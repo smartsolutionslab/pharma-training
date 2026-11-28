@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 /// <summary>
 /// The scope's EF Core outbox as the unit of work sees it: a real Wolverine <see cref="MessageContext"/>, so its
 /// <see cref="MessageContext.MultiFlushMode"/> is Wolverine's own, over a substituted runtime and with no message store.
-/// It keeps what is published and, on each save, records what that save's flush sends, by Wolverine 6.64.0's rule
+/// It keeps what is published and, on each save, records what that save's flush sends, by Wolverine 6.65.1's rule
 /// (<c>MessageContext.beginFlushAsync</c>): the first flush sends every envelope still outstanding, and a later one sends
 /// what was published since only under <see cref="MultiFlushMode.AllowMultiples"/>; under
 /// <see cref="MultiFlushMode.OnlyOnce"/> it sends nothing and leaves them outstanding. The overload with a mode sets it
