@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>
 /// What runs in the Container Apps environment: the edge, every service, Keycloak, the auth proxy in front of it and the
 /// broker, each a Container App with one replica always running; only the edge and the auth proxy are reachable from
-/// outside, and the Aspire dashboard is not deployed.
+/// outside. Staging has the Aspire dashboard, behind Azure's sign-in; production has none.
 /// </summary>
 public class AppHostComputeTests
 {
@@ -61,13 +61,30 @@ public class AppHostComputeTests
     }
 
     [Fact]
-    public async Task The_dashboard_is_not_deployed()
+    public async Task Staging_deploys_the_aspire_dashboard()
     {
         await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
         builder.Resources.OfType<AzureContainerAppEnvironmentResource>().ShouldHaveSingleItem();
 
         var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
 
-        bicep.Module("aca").ShouldNotContain("aspire-dashboard");
+        bicep.Module("aca").ShouldContain(
+            "aspire-dashboard",
+            Case.Sensitive,
+            "Staging's environment should have the Aspire dashboard, so its logs, traces and metrics can be read behind Azure's sign-in.");
+    }
+
+    [Fact]
+    public async Task Production_deploys_no_dashboard()
+    {
+        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+        builder.Resources.OfType<AzureContainerAppEnvironmentResource>().ShouldHaveSingleItem();
+
+        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+
+        bicep.Module("aca").ShouldNotContain(
+            "aspire-dashboard",
+            Case.Sensitive,
+            "Production's logs and traces hold real people's data; they stay in Log Analytics.");
     }
 }

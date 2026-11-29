@@ -5,8 +5,9 @@ namespace Aspire.Hosting;
 
 /// <summary>
 /// Where the published AppHost runs: one Azure Container Apps environment, <c>aca</c>, in publish mode alone
-/// (docs/adr/0005). Its Aspire dashboard is not deployed: it would show logs and traces, personal data among them, on a
-/// public URL; they stay in Log Analytics. Traffic between its apps is encrypted (peer traffic encryption), since Keycloak's
+/// (docs/adr/0005). Staging's has the Aspire dashboard (ADR 0048), a component of the environment that only someone Azure
+/// signs in and who holds a role on the environment opens; production's has none, since its logs and traces hold real
+/// people's data, and they stay in Log Analytics. Traffic between its apps is encrypted (peer traffic encryption), since Keycloak's
 /// tokens, the broker's messages and the services' answers cross it. It is declared with API version 2025-07-01, which has
 /// that setting, whatever version Aspire would write. No region is named here; the deployment chooses it.
 /// </summary>
@@ -23,7 +24,7 @@ public static class ContainerAppsEnvironment
         if (builder.ExecutionContext.IsPublishMode)
         {
             builder.AddAzureContainerAppEnvironment(Name)
-                .WithDashboard(false)
+                .WithDashboard(builder.Environment.EnvironmentName == DatabaseServerSize.Staging)
                 .ConfigureInfrastructure(infrastructure =>
                 {
                     var environment = infrastructure.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single();

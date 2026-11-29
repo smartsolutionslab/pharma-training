@@ -130,6 +130,7 @@ dotnet tool restore && dotnet aieval report --path TestResults/evals --output Te
 
 - `staging` signs in to Azure with the GitHub environment `staging`'s federated credential (OIDC, no client secret), refuses a resource group outside `northeurope`, reads every parameter from that environment's secrets and variables, and runs `aspire deploy -e staging`. It builds the images (each service, the edge with the web app inside, Keycloak, the MigrationRunner), pushes them to the environment's registry and deploys the Bicep.
 - `production` runs only when the run asks for it (the input `production`, off by default: `gh workflow run deploy.yml --ref main -f production=true`), and then starts only after `staging` succeeded and the `production` environment's reviewers approved, and does the same with `production`'s. Without it, the run ends with staging.
+- Staging's logs, traces and metrics are in its Aspire dashboard ([ADR 0048](docs/adr/0048-staging-has-the-aspire-dashboard.md)): `az containerapp env dotnet-component show -g <resource group> --environment <environment> -n aspire-dashboard --query properties.dashboardUrl -o tsv` names its address, and Azure signs you in before it opens; it needs a role on the environment (Contributor on the resource group has it). Production has no dashboard; its logs are in Log Analytics.
 
 A step that finds a secret or variable missing, or a broker password that is not URI-safe, fails naming it, never its value.
 
