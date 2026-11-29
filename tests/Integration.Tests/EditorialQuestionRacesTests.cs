@@ -151,6 +151,8 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
         //   3. the gate rolls back: the addition inserts its options and, at COMMIT, waits for the deleted chapter,
         //      for the removal, which waits for the addition.
         // PostgreSQL then ends one of the two as a deadlock (40P01) every round, and the deadlock count rises each round.
+        // The gate locks the whole table, so a test class outside EditorialDrafts that adds a question to a version of
+        // its own waits for it too: the waits count only this round's version's backends, never a bare count (#492).
         for (var round = 1; round <= DeadlockRounds; round++)
         {
             var id = await CreateAsync(client, cancellationToken);
@@ -162,9 +164,9 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             await using (var gate = await EditorialDatabase.LockAnswerOptionsAsync(connectionString, cancellationToken))
             {
                 added = client.PostAsJsonAsync(Questions(id), SingleChoice(chapter), cancellationToken);
-                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 1, cancellationToken);
+                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, id, 1, cancellationToken);
                 removed = client.DeleteAsync(Chapter(id, chapter), cancellationToken);
-                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 2, cancellationToken);
+                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, id, 2, cancellationToken);
                 await gate.RollbackAsync(cancellationToken);
             }
 
@@ -211,9 +213,9 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             await using (var gate = await EditorialDatabase.LockAnswerOptionsAsync(connectionString, cancellationToken))
             {
                 added = client.PostAsJsonAsync(Questions(id), SingleChoice(chapter), cancellationToken);
-                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 1, cancellationToken);
+                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, id, 1, cancellationToken);
                 removed = client.DeleteAsync(Chapter(id, chapter), cancellationToken);
-                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 2, cancellationToken);
+                await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, id, 2, cancellationToken);
                 await Task.Delay(held, cancellationToken);
                 await gate.RollbackAsync(cancellationToken);
             }
