@@ -1,6 +1,6 @@
 # 0046: Deployments are in Sweden Central, chosen by a probe
 
-**Status:** Accepted (the owner decided on 2026-11-29). Supersedes [0044](0044-deployments-are-in-north-europe.md): staging and production are deployed to `swedencentral`.
+**Status:** Superseded by [0047](0047-a-subscription-of-its-own-in-north-europe.md) (2026-11-29): a subscription of its own, in North Europe. Was: accepted (the owner decided on 2026-11-29). Supersedes [0044](0044-deployments-are-in-north-europe.md): staging and production are deployed to `swedencentral`.
 
 ## Context
 
