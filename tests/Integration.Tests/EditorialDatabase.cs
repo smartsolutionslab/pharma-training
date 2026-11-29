@@ -21,6 +21,23 @@ internal static class EditorialDatabase
         SELECT count(*) FROM behind
         """;
 
+    // As above, but only the backends of the requests for one version: the one whose transaction has updated the
+    // version's row (its xid is the row's xmax, visible to every session before it commits) and waits for the gate, and
+    // every backend that waits behind it. A request for another version, from a test class that runs alongside (an
+    // assessment or learning test publishing a course), waits for a gate that locks a whole table too, but neither
+    // holds this version's row nor waits behind the one that does, so it is not counted (#492).
+    private const string BlockedBehindGateForVersion =
+        """
+        WITH RECURSIVE behind(pid) AS (
+            SELECT activity.pid FROM pg_stat_activity activity
+            WHERE activity.backend_xid = (SELECT version.xmax FROM editorial.course_versions version WHERE version.id = @version)
+              AND @gate = ANY(pg_blocking_pids(activity.pid))
+            UNION
+            SELECT activity.pid FROM pg_stat_activity activity JOIN behind ON behind.pid = ANY(pg_blocking_pids(activity.pid))
+        )
+        SELECT count(*) FROM behind
+        """;
+
     public static async Task<string> ConnectionStringAsync(AspireFixture aspire, CancellationToken cancellationToken)
     {
         return await aspire.App.GetConnectionStringAsync("editorial-database", cancellationToken)
@@ -167,12 +184,26 @@ internal static class EditorialDatabase
     /// Polls the editorial database until the given number of backends wait for the gate, directly or behind each
     /// other, and fails the test when they do not within 30 seconds. It counts every backend behind the gate, whichever
     /// test sent it: a gate that locks a whole table holds every request that touches that table, so a test class whose
-    /// requests touch it must be in <see cref="EditorialDrafts"/>.
+    /// requests touch it must be in <see cref="EditorialDrafts"/>. Classes outside it that publish a course for a test
+    /// of their own touch the questions and options too; behind a gate on those tables, count one version's requests
+    /// with the overload below.
     /// </summary>
     public static Task WaitUntilBlockedAsync(string connectionString, VersionLock gate, int expected, CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
-        return WaitUntilAsync(connectionString, gate, expected, cancellationToken);
+        return WaitUntilAsync(connectionString, BlockedBehindGate, gate, null, expected, cancellationToken);
+    }
+
+    /// <summary>
+    /// As above, counting only the requests for <paramref name="version"/>: the first must have updated the version's
+    /// row before it waits for the gate, and the others wait behind it. For a gate that locks a whole table, which also
+    /// holds the requests of test classes outside <see cref="EditorialDrafts"/> that touch it for versions of their own.
+    /// </summary>
+    public static Task WaitUntilBlockedAsync(string connectionString, VersionLock gate, Guid version, int expected, CancellationToken cancellationToken)
+    {
+        Ensure.That(gate).IsNotNull();
+        Ensure.That(version).IsNotEmpty();
+        return WaitUntilAsync(connectionString, BlockedBehindGateForVersion, gate, version, expected, cancellationToken);
     }
 
     /// <summary>
@@ -357,14 +388,18 @@ internal static class EditorialDatabase
         }
     }
 
-    private static async Task WaitUntilAsync(string connectionString, VersionLock gate, int expected, CancellationToken cancellationToken)
+    private static async Task WaitUntilAsync(string connectionString, string blockedBehindGate, VersionLock gate, Guid? version, int expected, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand(BlockedBehindGate, connection);
+        await using var command = new NpgsqlCommand(blockedBehindGate, connection);
         command.Parameters.AddWithValue("gate", gate.ProcessId);
+        if (version is { } versionId)
+        {
+            command.Parameters.AddWithValue("version", versionId);
+        }
 
         var blocked = 0L;
         while (blocked < expected)
