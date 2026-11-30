@@ -5,8 +5,8 @@ using Aspire.Hosting.Testing;
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// In publish mode RabbitMQ is a container whose data outlives a restart on a named volume, with the user and password the
-/// deployment sets, and its management endpoint stays inside the environment. Every service connects as a user of its own
+/// In publish mode RabbitMQ is a container with the user and password the deployment sets; production's keeps its data
+/// on a named volume, staging's has none (Azure Files cannot hold the Erlang cookie's 0600, #498), and its management endpoint stays inside the environment. Every service connects as a user of its own
 /// (#183): the broker imports the users at every boot, through an entrypoint of its own, from definitions that carry no
 /// secret (each password is the placeholder <c>@@&lt;VARIABLE&gt;@@</c>), and reads every password as a Key Vault reference
 /// of its own, which the entrypoint fills in; each service reads its own connection string,
@@ -25,21 +25,43 @@ public class AppHostMessagingTests
     /// <summary>The broker's variable that holds the admin's user name, as RabbitMQ's image reads it.</summary>
     private const string AdminUser = "RABBITMQ_DEFAULT_USER";
 
-    [Fact]
-    public async Task The_broker_keeps_its_data_on_a_volume_with_explicit_credentials()
+    [Theory]
+    [InlineData(PublishedAppHost.Staging)]
+    [InlineData(PublishedAppHost.Production)]
+    public async Task The_broker_has_explicit_credentials_and_no_external_endpoint(string environment)
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
 
         var broker = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem();
-        var volume = broker.Annotations.OfType<ContainerMountAnnotation>().Where(mount => mount.Type == ContainerMountType.Volume).ShouldHaveSingleItem();
 
         broker.Name.ShouldBe("messaging");
-        volume.Target.ShouldBe("/var/lib/rabbitmq");
-        volume.Source.ShouldNotBeNullOrWhiteSpace();
         broker.UserNameParameter.ShouldNotBeNull("The broker's user is RabbitMQ's default, not a parameter.").Name.ShouldBe("messaging-username");
         broker.PasswordParameter.Name.ShouldBe("messaging-password");
         broker.PasswordParameter.Default.ShouldBeNull("The broker's password is generated; the deployment must set it.");
         broker.Annotations.OfType<EndpointAnnotation>().ShouldAllBe(endpoint => !endpoint.IsExternal);
+    }
+
+    [Fact]
+    public async Task Production_keeps_the_brokers_data_on_a_volume()
+    {
+        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+
+        var broker = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem();
+        var volume = broker.Annotations.OfType<ContainerMountAnnotation>().Where(mount => mount.Type == ContainerMountType.Volume).ShouldHaveSingleItem();
+
+        volume.Target.ShouldBe("/var/lib/rabbitmq");
+        volume.Source.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task Stagings_broker_has_no_volume()
+    {
+        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+
+        var broker = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem();
+
+        broker.Annotations.OfType<ContainerMountAnnotation>().ShouldBeEmpty(
+            "Staging's broker mounts a volume, which Container Apps backs with Azure Files: the Erlang cookie cannot be 0600 there and the broker never starts (#498). Its users, permissions and topology come from the definitions at every boot.");
     }
 
     [Fact]
