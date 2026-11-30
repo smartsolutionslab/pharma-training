@@ -139,21 +139,10 @@ jobs:
           fi
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e staging --non-interactive --nologo --clear-cache
 
-  # The MVP 1 flow against what staging now runs (#130, x1-staging.yml). Production does not wait for it: its reviewers see
-  # its result before they approve.
-  x1:
-    needs: staging
-    uses: ./.github/workflows/x1-staging.yml
-    # No secrets: the run's job reads its two from the staging environment it names, and inherit would hand it every
-    # secret this workflow holds (StagingEndToEndRunTakesNoSecretsFromItsCaller).
-
-  # The demo data on what staging now runs (#457, demo-seed-staging.yml, docs/adr/0042). Staging alone: production neither
-  # calls nor waits for it (DemoSeedRunsOnStagingAlone).
-  demo-seed:
-    needs: staging
-    uses: ./.github/workflows/demo-seed-staging.yml
-    # No secrets: the seed's job reads its three from the staging environment it names, and inherit would hand it every
-    # secret this workflow holds (StagingEndToEndRunTakesNoSecretsFromItsCaller).
+  # The MVP 1 flow (#130, x1-staging.yml) and the demo data (#457, demo-seed-staging.yml) run on their own once this run
+  # completes on main, against what staging then runs: GitHub gives a called workflow none of the staging environment's
+  # secrets (docs/adr/0049, StagingRunsStartOnTheirOwnAfterTheDeploy). Production neither calls nor waits for them; start
+  # a run with production after the staging run's x1-staging run is green.
 
   production:
     needs: staging

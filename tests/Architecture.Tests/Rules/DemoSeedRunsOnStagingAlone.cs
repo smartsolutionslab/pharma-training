@@ -6,11 +6,11 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <summary>
 /// The demo seeder (#457, docs/adr/0042) runs against staging alone, never production. Of the workflows, only
 /// <c>demo-seed-staging.yml</c> runs <c>src/DemoSeeder</c>, in jobs that name the environment <c>staging</c> and nothing
-/// else; it starts by hand or when <c>deploy.yml</c> calls it, with no input that could name another environment; it reads
+/// else; it starts by hand or on its own after a deploy (docs/adr/0049), with no input that could name another environment; it reads
 /// only <c>contents</c>, runs one at a time, and sets <c>DemoSeeder__Target: Staging</c> with the demo-seeder client's
 /// secret, the demo users' password and Mailpit's basic auth from staging's secrets (<c>DEMO_SEEDER_SECRET</c>,
-/// <c>DEMO_USERS_PASSWORD</c>, <c>MAILPIT_UI_AUTH</c>), and no other secret or administrator. In <c>deploy.yml</c> one job
-/// calls it, after the staging deploy; the production job neither calls it nor waits for it.
+/// <c>DEMO_USERS_PASSWORD</c>, <c>MAILPIT_UI_AUTH</c>), and no other secret or administrator. No workflow calls it, so
+/// neither <c>deploy.yml</c>'s production job nor anything else waits for it (StagingRunsStartOnTheirOwnAfterTheDeploy).
 /// </summary>
 public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
 {
@@ -18,7 +18,7 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
 
     private const string Seeder = "src/DemoSeeder";
 
-    private static readonly string[] Triggers = ["workflow_call", "workflow_dispatch"];
+    private static readonly string[] Triggers = ["workflow_dispatch", "workflow_run"];
 
     private static readonly Dictionary<string, string> SeederSecrets = new(StringComparer.Ordinal)
     {
@@ -27,7 +27,7 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
         ["DemoSeeder__MailpitAuth"] = "MAILPIT_UI_AUTH",
     };
 
-    public string Description => $"Only {Workflow} runs {Seeder}, in jobs with environment: staging, by hand or from deploy.yml after the staging deploy and never from production, with the target Staging and staging's own secrets.";
+    public string Description => $"Only {Workflow} runs {Seeder}, in jobs with environment: staging, by hand or on its own after a deploy and never from production, with the target Staging and staging's own secrets.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
@@ -57,9 +57,9 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
                     }
                 }
 
-                if ((Workflows.Scalar(job, "uses") ?? string.Empty).EndsWith(Workflow, StringComparison.Ordinal) && name != "deploy.yml")
+                if ((Workflows.Scalar(job, "uses") ?? string.Empty).EndsWith(Workflow, StringComparison.Ordinal))
                 {
-                    violations.Add($"{name} job '{id}' calls {Workflow}; only deploy.yml calls it, after the staging deploy.");
+                    violations.Add($"{name} job '{id}' calls {Workflow}; it runs on its own, after the deploy.");
                 }
             }
         }
@@ -72,16 +72,6 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
         else
         {
             violations.AddRange(RunChecks(run));
-        }
-
-        var (deploy, deployProblem) = Workflows.Load("deploy.yml");
-        if (deploy is null)
-        {
-            violations.Add(deployProblem!);
-        }
-        else
-        {
-            violations.AddRange(DeployChecks(deploy));
         }
 
         return violations;
@@ -99,7 +89,7 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
         };
         if (!triggers.SequenceEqual(Triggers, StringComparer.Ordinal))
         {
-            yield return $"{Workflow} runs on [{string.Join(", ", triggers)}]; it runs on workflow_dispatch and workflow_call alone.";
+            yield return $"{Workflow} runs on [{string.Join(", ", triggers)}]; it runs on workflow_dispatch and workflow_run alone.";
         }
 
         foreach (var trigger in Triggers.Where(trigger => Workflows.Value(Workflows.Value(on, trigger), "inputs") is not null))
@@ -165,48 +155,8 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
         }
     }
 
-    private static IEnumerable<string> DeployChecks(YamlMappingNode deploy)
-    {
-        var jobs = Workflows.Jobs(deploy).ToList();
-        var callers = jobs.Where(job => (Workflows.Scalar(job.Job, "uses") ?? string.Empty).EndsWith(Workflow, StringComparison.Ordinal)).ToList();
-        if (callers.Count != 1)
-        {
-            yield return $"deploy.yml has {callers.Count} job(s) that call {Workflow}; it has one, after the staging deploy.";
-        }
-
-        var staging = jobs.Where(job => Workflows.Scalar(job.Job, "environment") == "staging").Select(job => job.Id).ToList();
-        var production = jobs.Where(job => Workflows.Scalar(job.Job, "environment") == "production").ToList();
-        foreach (var (id, job) in callers)
-        {
-            if (!Needs(job).Any(staging.Contains))
-            {
-                yield return $"deploy.yml job '{id}' calls {Workflow} without needing the staging deploy job.";
-            }
-
-            if (id == "production" || Needs(job).Any(production.Select(each => each.Id).Contains))
-            {
-                yield return $"deploy.yml job '{id}' calls {Workflow} from production or after it.";
-            }
-        }
-
-        foreach (var (id, job) in production)
-        {
-            foreach (var caller in callers.Where(caller => Needs(job).Contains(caller.Id)))
-            {
-                yield return $"deploy.yml's production job '{id}' needs '{caller.Id}', which seeds staging; production neither calls nor waits for the demo seed.";
-            }
-        }
-    }
-
     private static bool RunsTheSeeder(YamlNode step) =>
         (Workflows.Scalar(step, "run") ?? string.Empty).Contains(Seeder, StringComparison.Ordinal);
-
-    private static IEnumerable<string> Needs(YamlNode job) => Workflows.Value(job, "needs") switch
-    {
-        YamlScalarNode { Value: { } need } => [need],
-        YamlSequenceNode needs => needs.Children.OfType<YamlScalarNode>().Select(need => need.Value ?? string.Empty),
-        _ => [],
-    };
 
     [GeneratedRegex(@"secrets\.([A-Za-z0-9_]+)", RegexOptions.None, 1000)]
     private static partial Regex SecretReference();
