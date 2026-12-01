@@ -58,6 +58,21 @@ public class AppHostMessagingTests
             $"The {environment} broker mounts a volume, which Container Apps backs with Azure Files: the Erlang cookie cannot be 0600 there and the broker never starts (#498, #531).");
     }
 
+    // Pinned in what Azure receives too, not only in Aspire's model (#531): the broker's Container App mounts nothing and
+    // names no Azure Files storage.
+    [Theory]
+    [InlineData(PublishedAppHost.Staging)]
+    [InlineData(PublishedAppHost.Production)]
+    public async Task No_deployed_brokers_container_app_mounts_azure_files(string environment)
+    {
+        var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
+
+        bicep.ContainerApps.ShouldContainKey("messaging");
+        var broker = bicep.ContainerApps["messaging"];
+        broker.ShouldNotContain("volumeMounts", Case.Sensitive, $"The {environment} broker's Container App mounts a volume (#531):\n{broker}");
+        broker.ShouldNotContain("AzureFile", Case.Sensitive, $"The {environment} broker's Container App names Azure Files storage (#531):\n{broker}");
+    }
+
     // Run mode is unchanged (#531): a local broker keeps its users and queues on a Docker volume, which holds the cookie's 0600.
     [Fact]
     public async Task Run_mode_keeps_the_brokers_data_on_a_volume()
