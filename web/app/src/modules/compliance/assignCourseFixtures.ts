@@ -50,6 +50,8 @@ export const hygiene: CatalogCourseDto = {
   versionNumber: 2,
   title: 'Hygiene in der Apotheke',
   validityMonths: 12,
+  description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+  thumbnailUrl: null,
 };
 
 export const labelling: CatalogCourseDto = {
@@ -58,6 +60,8 @@ export const labelling: CatalogCourseDto = {
   versionNumber: 1,
   title: 'Kennzeichnung von Rezepturen',
   validityMonths: 24,
+  description: null,
+  thumbnailUrl: null,
 };
 
 export const anna: ComplianceMemberDto = {

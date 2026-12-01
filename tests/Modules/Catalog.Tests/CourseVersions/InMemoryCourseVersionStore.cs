@@ -7,18 +7,25 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Tests.CourseVersions;
 /// <summary>
 /// The course versions and their retirements in memory, and the module's unit of work over them: what is added is
 /// stored only once committed. The current versions are listed as the store in Infrastructure lists them: the highest
-/// version of each course, while it is not retired, by title.
+/// version of each course, while it is not retired, by title. #509: the thumbnails Catalog copied, one per version, and
+/// how often they were looked up for a page, so a test sees a page read them in one query.
 /// </summary>
 internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalogUnitOfWork
 {
     private readonly List<CourseVersion> addedVersions = [];
     private readonly List<CourseVersionRetirement> addedRetirements = [];
+    private readonly List<CourseVersionThumbnail> addedThumbnails = [];
 
     public List<CourseVersion> Stored { get; } = [];
 
     public List<CourseVersionRetirement> Retirements { get; } = [];
 
+    public List<CourseVersionThumbnail> Thumbnails { get; } = [];
+
     public int Commits { get; private set; }
+
+    /// <summary>How many times <see cref="FindThumbnailsAsync"/> was asked.</summary>
+    public int ThumbnailQueries { get; private set; }
 
     public Task<bool> ExistsAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(version => version.Id == courseVersionId));
@@ -47,6 +54,23 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
         return Task.FromResult(new PagedResult<CourseVersion>(items, current.Count, page.Value, pageSize.Value));
     }
 
+    public Task<bool> HasThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+        Task.FromResult(Thumbnails.Any(thumbnail => thumbnail.CourseVersionId == courseVersionId));
+
+    public void Add(CourseVersionThumbnail thumbnail) => addedThumbnails.Add(thumbnail);
+
+    public Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+        Task.FromResult(Thumbnails.SingleOrDefault(thumbnail => thumbnail.CourseVersionId == courseVersionId) is { } thumbnail
+            ? Option<CourseVersionThumbnail>.Some(thumbnail)
+            : Option<CourseVersionThumbnail>.None);
+
+    public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<Guid> courseVersionIds, CancellationToken cancellationToken)
+    {
+        ThumbnailQueries++;
+        IReadOnlyList<CourseVersionThumbnail> found = [.. Thumbnails.Where(thumbnail => courseVersionIds.Contains(thumbnail.CourseVersionId))];
+        return Task.FromResult(found);
+    }
+
     public Task PublishAsync(IntegrationEvent integrationEvent) => Task.CompletedTask;
 
     public Task CommitAsync(CancellationToken cancellationToken)
@@ -55,6 +79,8 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
         addedVersions.Clear();
         Retirements.AddRange(addedRetirements);
         addedRetirements.Clear();
+        Thumbnails.AddRange(addedThumbnails);
+        addedThumbnails.Clear();
         Commits++;
         return Task.CompletedTask;
     }

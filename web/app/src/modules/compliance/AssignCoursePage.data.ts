@@ -32,6 +32,8 @@ export const examples: Record<string, unknown> = {
         versionNumber: 2,
         title: 'Hygiene in der Apotheke',
         validityMonths: 12,
+        description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+        thumbnailUrl: null,
       },
       {
         courseId: '0198c1a0-0000-7000-8000-0000000000c2',
@@ -39,6 +41,8 @@ export const examples: Record<string, unknown> = {
         versionNumber: 1,
         title: 'Kennzeichnung von Rezepturen',
         validityMonths: 24,
+        description: null,
+        thumbnailUrl: null,
       },
     ],
     totalCount: 22,

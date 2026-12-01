@@ -4,14 +4,15 @@ using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers;
 
 /// <summary>
-/// Stores a course version Editorial published, once. A published version never changes, so a version already stored
-/// means its event was handled, whatever the event's identifier: a second delivery changes nothing.
+/// Stores a course version Editorial published, once, with the course's description (V2, docs/adr/0051). A published
+/// version never changes, so a version already stored means its event was handled, whatever the event's identifier: a
+/// second delivery, or a republish with another description, changes nothing (docs/adr/0019).
 /// </summary>
-public sealed class CourseVersionPublishedV1Consumer(ICourseVersionStore versions, ICatalogUnitOfWork unitOfWork)
+public sealed class CourseVersionPublishedV2Consumer(ICourseVersionStore versions, ICatalogUnitOfWork unitOfWork)
 {
     private const string NoNul = "must not contain a NUL character.";
 
-    public async Task HandleAsync(CourseVersionPublishedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(CourseVersionPublishedV2 message, CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CourseId).IsNotEmpty();
@@ -33,6 +34,14 @@ public sealed class CourseVersionPublishedV1Consumer(ICourseVersionStore version
             EnsureNoNul(chapter.File, $"{at}.File");
         }
 
+        if (message.Description is not null)
+        {
+            Ensure.That(message.Description, nameof(message.Description))
+                .IsNotNullOrWhiteSpace()
+                .HasMaxLength(CourseVersion.DescriptionMaxLength);
+            EnsureNoNul(message.Description, nameof(message.Description));
+        }
+
         if (await versions.ExistsAsync(message.CourseVersionId, cancellationToken))
         {
             return;
@@ -45,6 +54,7 @@ public sealed class CourseVersionPublishedV1Consumer(ICourseVersionStore version
             VersionNumber = message.VersionNumber,
             Title = message.Title,
             ValidityMonths = message.ValidityMonths,
+            Description = message.Description,
             Chapters = [.. message.Chapters.Select(chapter => ToChapter(message.CourseVersionId, chapter))],
         });
         await unitOfWork.CommitAsync(cancellationToken);

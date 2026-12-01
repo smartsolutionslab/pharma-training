@@ -16,11 +16,12 @@ internal static class CourseVersionEvents
         new CourseChapterV1(Guid.CreateVersion7(), 3, "Checkliste", ChapterKindV1.Pdf, null, null, "blobs/checkliste.pdf"),
     ];
 
-    public static CourseVersionPublishedV1 Published(Guid courseId, Guid courseVersionId, int versionNumber, string title) =>
-        Published(courseId, courseVersionId, versionNumber, title, ThreeChapters());
+    /// <summary>#509: the version as Catalog takes it since V2, with the course's description, none unless given.</summary>
+    public static CourseVersionPublishedV2 PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string title, string? description = null) =>
+        PublishedV2(courseId, courseVersionId, versionNumber, title, ThreeChapters(), description);
 
-    public static CourseVersionPublishedV1 Published(Guid courseId, Guid courseVersionId, int versionNumber, string title, IReadOnlyList<CourseChapterV1> chapters) =>
-        new(courseId, courseVersionId, versionNumber, title, 24, chapters) { Metadata = NewMetadata() };
+    public static CourseVersionPublishedV2 PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string title, IReadOnlyList<CourseChapterV1> chapters, string? description = null) =>
+        new(courseId, courseVersionId, versionNumber, title, 24, chapters, description) { Metadata = NewMetadata() };
 
     public static CourseVersionRetiredV1 Retired(Guid courseId, Guid courseVersionId) =>
         new(courseId, courseVersionId) { Metadata = NewMetadata() };

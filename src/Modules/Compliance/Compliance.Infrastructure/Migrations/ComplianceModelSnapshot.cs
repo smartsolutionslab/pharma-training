@@ -17,14 +17,14 @@ partial class ComplianceModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125055822_AddErasedPersons";
+    public override string LastMigrationId => "20261201171544_AddCourseVersionThumbnails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("compliance")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.3.26522.148")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -153,6 +153,11 @@ partial class ComplianceModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("course_id");
 
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("description");
+
                 b.Property<int>("Number")
                     .HasColumnType("integer")
                     .HasColumnName("version_number");
@@ -194,6 +199,24 @@ partial class ComplianceModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_course_version_retirements_course_id");
 
                 b.ToTable("course_version_retirements", "compliance");
+            });
+
+        modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses.CourseVersionThumbnail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("type");
+
+                b.HasKey("Id")
+                    .HasName("pk_course_version_thumbnails");
+
+                b.ToTable("course_version_thumbnails", "compliance");
             });
 
         modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members.ErasedPerson", b =>

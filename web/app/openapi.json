@@ -3728,7 +3728,9 @@
           "courseVersionId",
           "versionNumber",
           "title",
-          "validityMonths"
+          "validityMonths",
+          "description",
+          "thumbnailUrl"
         ],
         "type": "object",
         "properties": {
@@ -3758,6 +3760,19 @@
               "string"
             ],
             "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
           }
         }
       },
@@ -3770,7 +3785,9 @@
           "validityMonths",
           "isRetired",
           "status",
-          "chapters"
+          "chapters",
+          "description",
+          "thumbnailUrl"
         ],
         "type": "object",
         "properties": {
@@ -3812,6 +3829,19 @@
             "items": {
               "$ref": "#/components/schemas/CatalogChapterDto"
             }
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
           }
         }
       },
@@ -4366,7 +4396,9 @@
           "state",
           "dueDate",
           "startCourseVersionId",
-          "continuesSession"
+          "continuesSession",
+          "description",
+          "thumbnailUrl"
         ],
         "type": "object",
         "properties": {
@@ -4397,6 +4429,19 @@
           },
           "continuesSession": {
             "type": "boolean"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
           }
         }
       },

@@ -64,15 +64,15 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
     {
         {
             "catalog",
-            ["catalog", CourseVersionPublished, CourseVersionRetired],
+            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired],
             ["catalog"],
-            ["catalog", CourseVersionPublished, CourseVersionRetired]
+            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired]
         },
         {
             "compliance",
-            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1", CourseVersionPublished, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
+            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
             ["compliance", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1"],
-            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseVersionPublished, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
+            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
         },
         {
             "editorial",

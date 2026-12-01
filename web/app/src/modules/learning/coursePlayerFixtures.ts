@@ -59,6 +59,8 @@ export function courseVersion(
     isRetired: false,
     status: 'Current',
     chapters,
+    description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+    thumbnailUrl: null,
   };
 }
 

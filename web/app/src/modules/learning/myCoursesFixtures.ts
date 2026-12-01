@@ -52,6 +52,8 @@ export const overdue: ComplianceMyAssignmentDto = {
   dueDate: '2026-11-20',
   startCourseVersionId: '0198c1a0-0000-7000-8000-0000000000e1',
   continuesSession: false,
+  description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+  thumbnailUrl: null,
 };
 
 /** Started, with the test locked after failed attempts: Continue resumes the running session's version. */
@@ -63,6 +65,8 @@ export const locked: ComplianceMyAssignmentDto = {
   dueDate: '2026-12-01',
   startCourseVersionId: '0198c1a0-0000-7000-8000-0000000000e2',
   continuesSession: true,
+  description: null,
+  thumbnailUrl: null,
 };
 
 /** Started: Continue resumes the running session's version. */
@@ -74,6 +78,8 @@ export const inProgress: ComplianceMyAssignmentDto = {
   dueDate: '2026-12-15',
   startCourseVersionId: '0198c1a0-0000-7000-8000-0000000000e3',
   continuesSession: true,
+  description: null,
+  thumbnailUrl: null,
 };
 
 /** Not started yet: Start opens the current version. */
@@ -85,6 +91,8 @@ export const open: ComplianceMyAssignmentDto = {
   dueDate: '2027-01-10',
   startCourseVersionId: '0198c1a0-0000-7000-8000-0000000000e4',
   continuesSession: false,
+  description: null,
+  thumbnailUrl: null,
 };
 
 /** Not started, and its latest version is retired: there is nothing to open. */
@@ -96,6 +104,8 @@ export const retired: ComplianceMyAssignmentDto = {
   dueDate: '2027-02-01',
   startCourseVersionId: null,
   continuesSession: false,
+  description: null,
+  thumbnailUrl: null,
 };
 
 /** The learner's courses, in the host's order. */
@@ -126,6 +136,8 @@ export function pagedCourses(total: number) {
       dueDate: '2027-03-15',
       startCourseVersionId: `0198c1a0-0000-7000-8003-0000000000${number}`,
       continuesSession: false,
+      description: null,
+      thumbnailUrl: null,
     };
   });
   return async (_pharmacyId: string, url: URL) => {

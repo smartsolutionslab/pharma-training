@@ -19,6 +19,8 @@ public sealed class CourseVersionConfiguration : IEntityTypeConfiguration<Course
         // As long as Editorial allows a course title to be.
         builder.Property(version => version.Title).HasColumnName("title").HasMaxLength(CourseTitle.MaxLength).IsRequired();
         builder.Property(version => version.Validity).HasColumnName("validity_months").IsRequired();
+        // As long as Editorial allows a course's description to be; none for a version published without one.
+        builder.Property(version => version.Description).HasColumnName("description").HasMaxLength(CourseDescription.MaxLength);
 
         // One version number per course; it also backs reading a course's versions.
         builder.HasIndex(version => new { version.Course, version.Number })

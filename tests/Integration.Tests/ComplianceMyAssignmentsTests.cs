@@ -17,9 +17,12 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string SessionStartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.LearningSessionStartedV1";
     private const string IssuedType = "SmartSolutionsLab.PharmaTraining.Contracts.Certification.CertificateIssuedV1";
+
+    /// <summary>#509: what Compliance consumes in V1's place, V1's payload with the course's description after it.</summary>
+    private const string PublishedV2Type = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
 
     private static readonly Lazy<TimeZoneInfo> GermanTime = new(() => TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
 
@@ -195,6 +198,30 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
         page.PageSize.ShouldBe(1);
     }
 
+    /// <summary>#509: a row carries the description of its course's latest version, which also names the course.</summary>
+    [Fact]
+    public async Task A_row_carries_the_description_of_its_courses_latest_version()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var setting = await PharmacyAsync(cancellationToken);
+        var courseId = Guid.CreateVersion7();
+        var title = $"Hygiene {Guid.CreateVersion7()}";
+        await DeliverAsync(PublishedV2Type, PublishedV2(courseId, 1, title, "Text A"), cancellationToken);
+        await DeliverAsync(PublishedV2Type, PublishedV2(courseId, 2, title, "Text B"), cancellationToken);
+        using var manager = await aspire.CreateHostClientAsync("developer");
+        await AssignAsync(manager, setting.Pharmacy, courseId, setting.EmployeeA.PersonId, DayInGermany(TimeProvider.System.GetUtcNow()).AddDays(30), cancellationToken);
+        using var anna = await aspire.CreateHostClientAsync("employee-a");
+
+        using var response = await anna.GetAsync(MyAssignmentsUri($"?pharmacyId={setting.Pharmacy}"), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+        var row = JsonSerializer.Deserialize<DescribedPage>(body, JsonSerializerOptions.Web).ShouldNotBeNull().Items.ShouldHaveSingleItem();
+        row.CourseTitle.ShouldBe(title);
+        row.Description.ShouldBe("Text B");
+        row.ThumbnailUrl.ShouldBeNull();
+    }
+
     private static Uri MyAssignmentsUri(string query = "") => new($"/compliance/me/assignments{query}", UriKind.Relative);
 
     private static Uri AssignmentsUri(Guid pharmacy) => new($"/compliance/pharmacies/{pharmacy}/assignments", UriKind.Relative);
@@ -250,6 +277,17 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
             title,
             24,
             [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            NewMetadata(TimeProvider.System.GetUtcNow()));
+
+    private static PublishedV2Event PublishedV2(Guid courseId, int number, string title, string? description) =>
+        new(
+            courseId,
+            Guid.CreateVersion7(),
+            number,
+            title,
+            24,
+            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            description,
             NewMetadata(TimeProvider.System.GetUtcNow()));
 
     /// <summary>employee-a's only row in the pharmacy.</summary>
@@ -329,6 +367,12 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     private sealed record IssuedEvent(Guid CertificateId, Guid PersonId, Guid CourseId, Guid CourseVersionId, DateTimeOffset IssuedAt, DateOnly ValidUntil, EventMetadata Metadata);
 
     private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+
+    private sealed record PublishedV2Event(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, string? Description, EventMetadata Metadata);
+
+    private sealed record DescribedPage(IReadOnlyList<DescribedRow> Items, int TotalCount);
+
+    private sealed record DescribedRow(Guid AssignmentId, string CourseTitle, string? Description, Uri? ThumbnailUrl);
 
     private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
 }
