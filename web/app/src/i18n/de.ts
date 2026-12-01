@@ -295,11 +295,6 @@ export const de = {
       course: {
         title: 'Schulung wählen',
         chosen: 'Gewählt: {title}',
-        columns: {
-          title: 'Titel',
-          version: 'Version',
-          validity: 'Gültigkeit',
-        },
         months: 'ein Monat | {count} Monate',
         choose: '{title} wählen',
         required: 'Wählen Sie eine Schulung.',
