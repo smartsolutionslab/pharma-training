@@ -152,14 +152,10 @@ public static partial class Messaging
             .WithImageSHA256(PublishedDigest)
             .WithSecret(AdminPasswordVariable, password, secrets)
             .WithSingleReplica();
-        // Staging's broker has no volume (#498): Container Apps backs a volume with Azure Files (SMB), which cannot hold
-        // the Erlang cookie's 0600, and the broker stopped at every boot. Its users, permissions and topology come from the
-        // definitions at every boot; what its queues hold is lost on a restart, and the services' outboxes send again
-        // what the broker never acknowledged. Production keeps its volume until #498 is decided.
-        if (builder.Environment.EnvironmentName != DatabaseServerSize.Staging)
-        {
-            published.WithDataVolume();
-        }
+        // No deployed broker has a volume (#531, the owner's interim decision on #498): Container Apps backs a volume with
+        // Azure Files (SMB), which cannot hold the Erlang cookie's 0600, and the broker stopped at every boot. Its users,
+        // permissions and topology come from the definitions at every boot; what its queues hold is lost on a restart, and
+        // the services' outboxes send again what the broker never acknowledged. Azure Service Bus replaces it (#532).
         // Each service's password is a secret the deployment sets (messaging-<module>-password), kept in the Key Vault.
         var publishedUsers = Users(builder, module => secrets.Secret($"{Name}-{module}-password"));
         // The definitions hold no password, only placeholders, so they are a plain value; the broker reads each password

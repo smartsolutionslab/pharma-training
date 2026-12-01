@@ -3,8 +3,8 @@
 # ComplianceRestart, PdfReaders) adds all of its measured time; any other class shares the runner with about three
 # others, so it adds a third. Only the balance depends on this: a class missing here weighs 5 and still runs.
 # Refresh it when one shard runs much longer than the others.
+334 OrganisationErasureMailOutageTests
 200 OrganisationInvitationMailOutageTests
-164 OrganisationErasureMailOutageTests
 77 PersonErasureTests
 72 KeycloakAdminOtpTests
 36 EditorialPdfReadersTests
@@ -54,6 +54,7 @@
 2 EditorialQuestionsTests
 2 ErasedPersonMessageSweepTests
 2 OrganisationMembersTests
+2 OrganisationErasureRequestTests
 1 EditorialRepublishFilesTests
 1 EditorialWorkflowTests
 1 OrganisationInvitationLinkLimitTests

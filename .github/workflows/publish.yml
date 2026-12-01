@@ -39,6 +39,7 @@ jobs:
       Parameters__keycloak-admin-password: placeholder
       Parameters__keycloak-erasure-client-secret: placeholder
       Parameters__smtp-from: placeholder
+      Parameters__owner-address: placeholder@example.com
       Parameters__frontend-url: https://placeholder.example
       Parameters__azure-openai-endpoint: https://eu.api.openai.com/v1
       Parameters__azure-openai-api-key: placeholder
