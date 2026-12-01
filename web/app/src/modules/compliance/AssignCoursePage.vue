@@ -132,7 +132,12 @@ watch(
   },
 );
 
-/** The version the address asks to choose, read once when the page opens; none for an id that is not one. */
+/**
+ * The version the address asks to choose, read once when the page opens; none for an id that is not one. Its answer may
+ * come late: it chooses the course only while nothing is chosen, the course step shows and the wizard was not started
+ * afresh meanwhile (another pharmacy), so whatever the user did first wins.
+ */
+const preselectedIn = generation;
 const preselected = z.uuid().safeParse(route.query.courseVersionId).data;
 const preselection = useGetCatalogCourseVersionsId(preselected ?? '', {
   query: { enabled: preselected !== undefined, retry: false },
@@ -145,7 +150,8 @@ watch(
       return;
     }
     preselectionSettled = true;
-    if (version !== undefined && version.status === 'Current' && !version.isRetired) {
+    const stillWanted = generation === preselectedIn && course.value === undefined && step.value === 'course';
+    if (stillWanted && version !== undefined && version.status === 'Current' && !version.isRetired) {
       course.value = {
         courseId: version.courseId,
         courseVersionId: version.courseVersionId,
@@ -359,10 +365,7 @@ function nameOf(personId: string) {
           {{ t(stepError.key, stepError.values ?? {}) }}
         </p>
 
-        <p v-if="step === 'course' && course !== undefined" role="status" class="text-body">
-          {{ t('compliance.assign.course.chosen', { title: course.title }) }}
-        </p>
-        <AssignCourseStep v-if="step === 'course'" :chosen="course?.courseId" @choose="choose" />
+        <AssignCourseStep v-if="step === 'course'" :chosen="course" @choose="choose" />
         <AssignLearnersStep
           v-else-if="step === 'learners'"
           :pharmacy-id="current.id"
