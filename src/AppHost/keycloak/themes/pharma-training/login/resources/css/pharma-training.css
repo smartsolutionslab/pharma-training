@@ -228,13 +228,25 @@ textarea {
   border-radius: calc(var(--radius) - 2px);
 }
 
-/* Keycloak's messages: the error alert on the card, its text in the destructive colour. */
+/* Keycloak's messages (a pending action's warning, an info, a success, an error) on the card, not on PatternFly's own
+ * greys and tints: each keeps PatternFly's coloured top border and title, framed in the theme's border. */
 .pf-v5-c-alert {
   --pf-v5-c-alert--BackgroundColor: var(--card);
   --pf-v5-c-alert--m-inline--m-danger--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-warning--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-info--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-success--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-custom--BackgroundColor: var(--card);
   --pf-v5-c-alert--m-danger--BorderTopColor: var(--destructive);
   --pf-v5-c-alert--m-danger__title--Color: var(--destructive);
   --pf-v5-c-alert__title--Color: var(--card-foreground);
+}
+
+.pf-v5-c-alert.pf-m-inline {
+  border-inline: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+  border-end-start-radius: var(--radius);
+  border-end-end-radius: var(--radius);
 }
 
 .pf-v5-c-alert.pf-m-danger {
