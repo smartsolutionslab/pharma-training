@@ -51,6 +51,52 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         (await ReadAsync(client, id, cancellationToken)).Status.ShouldBe("Draft");
     }
 
+    /// <summary>
+    /// #503: a course needs a description before it is submitted. The draft here is complete but for its description,
+    /// built step by step rather than with <see cref="EditorialWorkflow.ReadyToSubmitAsync"/>, which describes its drafts.
+    /// </summary>
+    [Fact]
+    public async Task A_complete_draft_without_a_description_is_refused_until_it_is_given_one()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("editor");
+        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
+        using (var blueprint = await client.PutAsJsonAsync(new Uri($"/editorial/course-versions/{id}/blueprint", UriKind.Relative), new { questions = 1, passingScorePercent = 80, validityMonths = 12 }, cancellationToken))
+        {
+            blueprint.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        var chapter = await AddChapterAsync(client, id, cancellationToken);
+        using (var question = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/questions", UriKind.Relative), new
+        {
+            chapterId = chapter,
+            text = "Wann desinfizieren Sie die Hände?",
+            type = "SingleChoice",
+            options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
+        }, cancellationToken))
+        {
+            question.StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+
+        using var undescribed = await StepAsync(client, id, "submit", cancellationToken);
+
+        undescribed.StatusCode.ShouldBe(HttpStatusCode.Conflict, await undescribed.Content.ReadAsStringAsync(cancellationToken));
+        (await CodeOfAsync(undescribed, cancellationToken)).ShouldBe("editorial.description-missing");
+        (await ReadAsync(client, id, cancellationToken)).Status.ShouldBe("Draft");
+
+        using (var described = await client.PutAsJsonAsync(new Uri($"/editorial/course-versions/{id}/description", UriKind.Relative), new { description = "Was die Apotheke täglich für saubere Hände tut." }, cancellationToken))
+        {
+            described.StatusCode.ShouldBe(HttpStatusCode.NoContent, await described.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        using var submitted = await StepAsync(client, id, "submit", cancellationToken);
+
+        submitted.StatusCode.ShouldBe(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync(cancellationToken));
+        (await ReadAsync(client, id, cancellationToken)).Status.ShouldBe("InReview");
+    }
+
     [Fact]
     public async Task A_submitted_version_refuses_chapter_changes_until_it_is_returned()
     {
