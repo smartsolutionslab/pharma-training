@@ -111,21 +111,21 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     }
 
     /// <summary>Holds the person until the unit of work ends (#513); here it only records the step.</summary>
-    public Task HoldPersonAsync(PersonId person, CancellationToken cancellationToken)
+    public Task<Result<Unit, LostRace>> HoldPersonAsync(PersonId person, CancellationToken cancellationToken)
     {
         ErasureSteps.Add("hold person");
-        return Task.CompletedTask;
+        return Task.FromResult(Held());
     }
 
     /// <summary>
     /// Holds each address until the unit of work ends, once each, in ascending order of its recipient id, as the database's
     /// store takes them (#513); here it only records the step, naming the addresses in that order.
     /// </summary>
-    public Task HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
+    public Task<Result<Unit, LostRace>> HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
     {
         var held = addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value).Select(address => address.Value);
         ErasureSteps.Add($"hold addresses {string.Join(',', held)}");
-        return Task.CompletedTask;
+        return Task.FromResult(Held());
     }
 
     /// <summary>
@@ -148,10 +148,21 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         return Task.FromResult(StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since));
     }
 
-    public Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken)
+    public Task<Result<Unit, LostRace>> HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken)
     {
         RequesterSteps.Add("hold");
-        return Task.CompletedTask;
+        return Task.FromResult(Held());
+    }
+
+    /// <summary>A hold as <see cref="HoldsTimeOut"/> says: the lost race of a wait past the lock timeout (55P03), or held.</summary>
+    private Result<Unit, LostRace> Held()
+    {
+        if (HoldsTimeOut)
+        {
+            return Failure(LostRaces.Deadlocked("55P03"));
+        }
+
+        return Success(Unit.Value);
     }
 
     /// <summary>Every stored pharmacy where the person is or was a member: a membership of theirs, whatever its status (#513).</summary>
