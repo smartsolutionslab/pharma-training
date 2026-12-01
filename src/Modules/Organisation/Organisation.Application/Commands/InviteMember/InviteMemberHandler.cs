@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// local queue; the consumer issues the link and mails it, so nothing after the commit depends on the request. Beyond
 /// the pharmacy's daily cap of invitation mails, within the address's cooldown (whichever pharmacy mailed it) or beyond
 /// the sender's daily cap across their pharmacies it answers 429 with the instant it may invite again, in that order,
-/// and commits nothing.
+/// and commits nothing. While the address belongs to a person whose erasure is pending and who is or was a member of the
+/// pharmacy it answers 409 (<see cref="ErasurePending"/>, #513), checked after the capability and before anything is
+/// counted; the address is held first, so an erasure request of it and this invitation commit one after the other.
 /// </summary>
 public sealed class InviteMemberHandler(
     IPharmacyStore pharmacies,
@@ -25,9 +27,6 @@ public sealed class InviteMemberHandler(
     ILogger<InviteMemberHandler> logger)
     : ICommandHandler<InviteMember, Result<Guid, ApiError>>
 {
-    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
-    private readonly IErasureStore erasures = erasures;
-
     public async Task<Result<Guid, ApiError>> HandleAsync(InviteMember command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
@@ -43,6 +42,14 @@ public sealed class InviteMemberHandler(
         if (access.IsFailure)
         {
             return Failure(access.Error);
+        }
+
+        // Held before the lookup and before the recipient and sender rows, in the erasure's lock order (#513).
+        await erasures.HoldAddressesAsync([command.Email], cancellationToken);
+        if (await erasures.IsPendingForAddressAsync(command.Pharmacy, command.Email, cancellationToken))
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.Pending());
         }
 
         // The whole operation (its mail limits, its request time and expiry) runs on the database's clock, which every

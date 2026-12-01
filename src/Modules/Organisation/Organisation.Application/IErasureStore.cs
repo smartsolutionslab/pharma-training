@@ -17,8 +17,31 @@ public interface IErasureStore
     /// <summary>The erasure with its steps as it is stored, for a query: nothing that changes it is saved.</summary>
     Task<Option<Erasure>> FindAsync(ErasureId id, CancellationToken cancellationToken);
 
-    /// <summary>The person's erasure whose confirmation is not handled yet, as it is stored; #513 reuses it.</summary>
+    /// <summary>
+    /// The person's erasure whose confirmation is not handled yet, as it is stored. The erasure request answers it, and
+    /// accepting an invitation or registering a pharmacy is refused while there is one (#513). Call
+    /// <see cref="HoldPersonAsync"/> first.
+    /// </summary>
     Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Begins the unit of work's transaction if none is open and holds the person until it commits or rolls back, so an
+    /// erasure request and an acceptance or registration by the same person commit one after the other (#513).
+    /// </summary>
+    Task HoldPersonAsync(PersonId person, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Begins the unit of work's transaction if none is open and holds each address, once, in ascending order of its
+    /// recipient id, until it commits or rolls back, so an erasure request and an invitation of one of the addresses
+    /// commit one after the other (#513). The person is held first, if at all; the requester and the invitation's rows after.
+    /// </summary>
+    Task HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether a person with a pending erasure holds the address on one of their memberships, in any pharmacy, and is or
+    /// was a member of the pharmacy: exactly the invitations their erasure request revoked there (#513).
+    /// </summary>
+    Task<bool> IsPendingForAddressAsync(PharmacyId pharmacy, EmailAddress address, CancellationToken cancellationToken);
 
     /// <summary>
     /// Holds the requester until the unit of work commits or rolls back, so their requests count one after the other: one

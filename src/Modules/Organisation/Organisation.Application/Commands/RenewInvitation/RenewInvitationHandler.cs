@@ -6,7 +6,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies.Ev
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RenewInvitation;
 
-/// <summary>Gives the open or expired invitation a fresh token valid for 14 more days, so the old link stops working. In the same commit it requests the new mail (InvitationMailRequestedV1), which the consumer sends. Within the invitation's cooldown, beyond the pharmacy's daily cap of invitation mails, within the address's cooldown (whichever pharmacy mailed it) or beyond the renewing manager's daily cap across their pharmacies it answers 429 with the instant it may renew, in that order, and commits nothing.</summary>
+/// <summary>Gives the open or expired invitation a fresh token valid for 14 more days, so the old link stops working. In the same commit it requests the new mail (InvitationMailRequestedV1), which the consumer sends. Within the invitation's cooldown, beyond the pharmacy's daily cap of invitation mails, within the address's cooldown (whichever pharmacy mailed it) or beyond the renewing manager's daily cap across their pharmacies it answers 429 with the instant it may renew, in that order, and commits nothing. While the invitation's address belongs to a person whose erasure is pending and who is or was a member of the pharmacy it answers 409 (<see cref="ErasurePending"/>, #513), checked after the capability and before anything is counted, with the address held first.</summary>
 public sealed class RenewInvitationHandler(
     IPharmacyStore pharmacies,
     IErasureStore erasures,
@@ -19,9 +19,6 @@ public sealed class RenewInvitationHandler(
     ILogger<RenewInvitationHandler> logger)
     : ICommandHandler<RenewInvitation, Result<Unit, ApiError>>
 {
-    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
-    private readonly IErasureStore erasures = erasures;
-
     public async Task<Result<Unit, ApiError>> HandleAsync(RenewInvitation command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
@@ -37,6 +34,19 @@ public sealed class RenewInvitationHandler(
         if (access.IsFailure)
         {
             return Failure(access.Error);
+        }
+
+        // A renewal mails the address again, as an invite does, so it is refused alike while its erasure is pending (#513).
+        // A membership that is no open invitation is left to the pharmacy, which refuses it as before.
+        var open = pharmacy.Memberships.SingleOrDefault(membership => membership.Id == command.Membership);
+        if (open is { Status: MembershipStatus.Invited, Email: { } address })
+        {
+            await erasures.HoldAddressesAsync([address], cancellationToken);
+            if (await erasures.IsPendingForAddressAsync(command.Pharmacy, address, cancellationToken))
+            {
+                await unitOfWork.RollbackAsync(cancellationToken);
+                return Failure(ErasureFailures.Pending());
+            }
         }
 
         // The whole operation (its mail limits, its request time and expiry) runs on the database's clock, which every

@@ -10,14 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// (MembershipStartedV1) in the same commit. The link dies with that commit; a save that lost a race saves and
 /// announces nothing (docs/adr/0002, docs/adr/0004). The expiry is checked on the database's clock, which stamped it, so
 /// a host whose clock is off neither accepts a run-out invitation nor refuses an open one; that instant also starts the
-/// membership.
+/// membership. While the person's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513), before the link
+/// is looked up; the person is held first, so their erasure request and this acceptance commit one after the other.
 /// </summary>
 public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, IDatabaseClock clock)
     : ICommandHandler<AcceptInvitation, Result<Guid, ApiError>>
 {
-    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
-    private readonly IErasureStore erasures = erasures;
-
     public async Task<Result<Guid, ApiError>> HandleAsync(AcceptInvitation command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
@@ -26,6 +24,14 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureS
         if (!command.Email.IsVerified)
         {
             return Failure(PharmacyFailures.EmailNotVerified());
+        }
+
+        // Before the link is looked up too, so the refusal reveals nothing about it (#513).
+        await erasures.HoldPersonAsync(command.Person, cancellationToken);
+        if ((await erasures.FindPendingForAsync(command.Person, cancellationToken)).HasValue)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.Pending());
         }
 
         var found = await pharmacies.LoadByInvitationAsync(InvitationTokenHash.Of(command.Token), cancellationToken);

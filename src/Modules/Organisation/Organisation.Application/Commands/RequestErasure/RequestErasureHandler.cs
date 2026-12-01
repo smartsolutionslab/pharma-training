@@ -11,8 +11,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// Answers the person's pending erasure, if there is one, before any pharmacy is read: no second erasure and no second
 /// mail (#514). Otherwise, in the pharmacies where the person is or was a member and only there (#513), it ends their
 /// active memberships and revokes the open invitations to their addresses, refused while they are the last active
-/// manager of a pharmacy; an invitation to one of the addresses elsewhere (a shared mailbox) stays open. It logs the erasure and requests its confirmation mail, all in one commit. Every
-/// pharmacy is checked before any is changed, so a refusal leaves each of them as it was. Names and addresses stay until
+/// manager of a pharmacy; an invitation to one of the addresses elsewhere (a shared mailbox) stays open. The person is
+/// held before their pending erasure is looked up, and each of their addresses before any pharmacy is read, so an
+/// acceptance, registration or invitation of them commits before this request reads or after it commits, never in
+/// between; every refusal after a hold rolls back at once. It logs the erasure and requests its confirmation mail, all
+/// in one commit. Every pharmacy is checked before any is changed, so a refusal leaves each of them as it was. Names and addresses stay until
 /// the confirmation is mailed (<see cref="Consumers.ErasureConfirmationMailRequestedV1Consumer"/>). The new erasure is
 /// counted with the actor's others in the alert's window, and beyond the threshold the owner's alert is requested in the
 /// same commit (<see cref="ErasureAlertMailRequestedV1"/>, #514): an alert, never a limit.
@@ -30,14 +33,19 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
     {
         Ensure.That(command).IsNotNull();
 
+        // Held in the erasure's lock order: the person, then their addresses, then the requester (#513).
+        await erasures.HoldPersonAsync(command.Person, cancellationToken);
+
         // The pending erasure is the answer, even where a new request would now be refused.
         var pending = await erasures.FindPendingForAsync(command.Person, cancellationToken);
         if (pending.HasValue)
         {
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Success(new RequestedErasure(pending.Value.Id.Value, Created: false));
         }
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
+        await erasures.HoldAddressesAsync(addresses, cancellationToken);
         var touched = await pharmacies.LoadWithMemberAsync(command.Person, cancellationToken);
 
         foreach (var pharmacy in touched)
@@ -45,6 +53,7 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
             var releasable = pharmacy.MayReleaseForErasure(command.Person);
             if (releasable.IsFailure)
             {
+                await unitOfWork.RollbackAsync(cancellationToken);
                 return Failure(Refusal(releasable.Error));
             }
         }
@@ -55,6 +64,7 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
             var released = pharmacy.ReleaseForErasure(command.Person, addresses, now);
             if (released.IsFailure)
             {
+                await unitOfWork.RollbackAsync(cancellationToken);
                 return Failure(Refusal(released.Error));
             }
         }
