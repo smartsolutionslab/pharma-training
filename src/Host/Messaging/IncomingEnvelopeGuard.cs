@@ -41,7 +41,8 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
         Ensure.That(envelope).IsNotNull();
         Ensure.That(incoming).IsNotNull();
 
-        // Only a module's integration event, as JSON, travels on Service Bus. Anything else (a scheduled-envelope wrapper,
+        // Only a module's integration event, as JSON, travels on Service Bus: judged by the type and content type Wolverine
+        // read into the envelope, which is what it dispatches and deserializes by, not by the message's raw properties. Anything else (a scheduled-envelope wrapper,
         // which Wolverine forwards to the destination the envelope inside names, an agent command, any other type) would be
         // handled by Wolverine's own handlers, outside the consumers' chains and their PublisherCheck. So its type is
         // replaced by one no handler has, which Wolverine dead-letters as an unknown message. Nothing may throw out of here:
@@ -76,7 +77,7 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
         }
 
         if (envelope.MessageType != RefusedMessageType
-            && (EventTopics.ModuleOf(incoming.Subject) is null || !string.Equals(incoming.ContentType, Json, StringComparison.Ordinal)))
+            && (EventTopics.ModuleOf(envelope.MessageType) is null || !string.Equals(envelope.ContentType, Json, StringComparison.Ordinal)))
         {
             Refuse(envelope, incoming, "no integration event of a module in " + Json);
         }

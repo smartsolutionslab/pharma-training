@@ -112,12 +112,16 @@ public class IncomingEnvelopeGuardTests
         inner.Received(1).MapEnvelopeToOutgoing(envelope, outgoing);
     }
 
-    /// <summary>A mapping that reads the subject as the type, as Wolverine's does.</summary>
+    /// <summary>A mapping that reads the subject as the type and the content type as is, as Wolverine's does.</summary>
     private static IAzureServiceBusEnvelopeMapper Passing(string? subject)
     {
         var inner = Substitute.For<IAzureServiceBusEnvelopeMapper>();
         inner.When(mapper => mapper.MapIncomingToEnvelope(Arg.Any<Envelope>(), Arg.Any<ServiceBusReceivedMessage>()))
-            .Do(call => call.Arg<Envelope>().MessageType = subject);
+            .Do(call =>
+            {
+                call.Arg<Envelope>().MessageType = subject;
+                call.Arg<Envelope>().ContentType = call.Arg<ServiceBusReceivedMessage>().ContentType;
+            });
         return inner;
     }
 
