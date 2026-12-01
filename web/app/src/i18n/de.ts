@@ -1169,7 +1169,6 @@ export const de = {
       'invalid-question-text': 'Eine Frage hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-question-type': 'Eine Frage ist Single Choice oder Multiple Choice.',
       'invalid-return-reason': 'Der Grund enthält unzulässige Steuer- oder Formatzeichen oder ist zu lang.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-status': 'Diesen Status gibt es nicht.',
       'invalid-thumbnail-file': 'Das Vorschaubild ist ungültig. Laden Sie es erneut hoch.',
       'invalid-thumbnail-type': 'Ein Vorschaubild ist ein PNG-, JPEG- oder WebP-Bild.',
@@ -1198,7 +1197,6 @@ export const de = {
       'republish-running': 'Eine Neuveröffentlichung läuft bereits. Bitte warten Sie, bis sie abgeschlossen ist.',
       'reviewer-name-missing':
         'Ihr Konto nennt keinen anzeigbaren Namen. Ergänzen Sie Ihr Profil und melden Sie sich erneut an.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'single-choice-one-correct': 'Eine Single-Choice-Frage hat genau eine richtige Antwort.',
       'test-incomplete': 'Der Test hat nicht die vorgegebene Anzahl Fragen.',
       'thumbnail-not-accepted': 'Die Datei ist kein PNG-, JPEG- oder WebP-Bild von höchstens 2 MiB.',

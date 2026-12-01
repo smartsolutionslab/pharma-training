@@ -111,7 +111,6 @@
 1 CertificationRoleTests
 1 CertificationSamplesTests
 1 EditorialTestDraftTests
-1 EditorialSamplesTests
 1 AssessmentSamplesTests
 1 EditorialEditorRoleTests
 1 EditorialModelLimitsTests
@@ -138,7 +137,6 @@
 1 AssessmentRoleTests
 1 LearningRoleTests
 1 AppHostStartupTests
-1 EditorialRoleTests
 1 AnnouncementSweepQueryPlanTests
 1 AppHostForwardedHeadersTests
 1 AppHostProjectLaunchTests

@@ -395,11 +395,6 @@
     "message": "A return's reason is 1 to 1000 characters after trimming, and holds no control or format characters but line breaks and tabs."
   },
   {
-    "code": "editorial.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "editorial.invalid-status",
     "status": 400,
     "message": "The status is one of Draft, InReview, Published, Superseded and Retired."
@@ -518,11 +513,6 @@
     "code": "editorial.reviewer-name-missing",
     "status": 403,
     "message": "The access token names no usable display name (claim `name`): it is missing, longer than 100 characters, or holds characters that cannot be shown."
-  },
-  {
-    "code": "editorial.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "editorial.single-choice-one-correct",

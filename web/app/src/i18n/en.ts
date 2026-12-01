@@ -1137,7 +1137,6 @@ export const en: MessageSchema = {
       'invalid-question-type': 'A question is single choice or multiple choice.',
       'invalid-return-reason':
         'The reason contains control or formatting characters that are not allowed, or is too long.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'invalid-status': 'This status does not exist.',
       'invalid-thumbnail-file': 'The thumbnail is invalid. Upload it again.',
       'invalid-thumbnail-type': 'A thumbnail is a PNG, JPEG or WebP image.',
@@ -1165,7 +1164,6 @@ export const en: MessageSchema = {
       'question-not-found': 'This question no longer exists in the version.',
       'republish-running': 'A republish is already running. Wait until it has finished.',
       'reviewer-name-missing': 'Your account gives no name that can be shown. Complete your profile and sign in again.',
-      'sample-not-found': 'This sample does not exist.',
       'single-choice-one-correct': 'A single-choice question has exactly one correct answer.',
       'test-incomplete': 'The test does not have the number of questions its blueprint asks for.',
       'thumbnail-not-accepted': 'The file is not a PNG, JPEG or WebP image of at most 2 MiB.',

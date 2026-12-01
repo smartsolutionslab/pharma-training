@@ -1410,25 +1410,6 @@
         }
       }
     },
-    "/editorial/permissions/manage": {
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PermissionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/editorial/course-versions/{id}/chapters": {
       "post": {
         "tags": [
@@ -2036,105 +2017,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EditorialRepublishedEventsDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/editorial/samples": {
-      "post": {
-        "tags": [
-          "Host"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateEditorialSampleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "maximum": 21474837,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfEditorialSampleDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/editorial/samples/{id}": {
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EditorialSampleDto"
                 }
               }
             }
@@ -4418,17 +4300,6 @@
           }
         }
       },
-      "CreateEditorialSampleRequest": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        }
-      },
       "CreateLearningSampleRequest": {
         "required": [
           "name"
@@ -5088,22 +4959,6 @@
               "string"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "EditorialSampleDto": {
-        "required": [
-          "id",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
           }
         }
       },
@@ -5959,47 +5814,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EditorialCourseVersionSummaryDto"
-            }
-          },
-          "totalCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
-      "PagedResultOfEditorialSampleDto": {
-        "required": [
-          "items",
-          "totalCount",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EditorialSampleDto"
             }
           },
           "totalCount": {
