@@ -136,13 +136,17 @@ textarea {
   --pf-v5-global--primary-color--100: var(--primary);
   --pf-v5-global--link--Color: var(--primary);
   --pf-v5-global--link--Color--hover: var(--primary);
-  margin: 0;
-  padding-block: var(--pf-v5-global--spacer--xl) 0;
+  /* 1px into main: the two halves meet at a fractional y, where the backdrop would show through as a hairline. */
+  margin: 0 0 -1px;
+  padding-block: var(--pf-v5-global--spacer--xl) 1px;
   padding-inline: var(--pf-v5-c-login__main-header--PaddingLeft) var(--pf-v5-c-login__main-header--PaddingRight);
   background-color: var(--card);
   color: var(--card-foreground);
   border-start-start-radius: calc(var(--radius) + 4px);
   border-start-end-radius: calc(var(--radius) + 4px);
+  /* The card's shadow on both halves, each cut at the seam, so main's shadow draws no line across the card. */
+  box-shadow: var(--elevation-1);
+  clip-path: inset(-0.5rem -0.5rem 0 -0.5rem);
 }
 
 .pf-v5-c-login__main {
@@ -150,6 +154,7 @@ textarea {
   color: var(--card-foreground);
   border-end-start-radius: calc(var(--radius) + 4px);
   border-end-end-radius: calc(var(--radius) + 4px);
+  clip-path: inset(0 -0.5rem -0.5rem -0.5rem);
 }
 
 .pf-v5-c-login__main-header {
