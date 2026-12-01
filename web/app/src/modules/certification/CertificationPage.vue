@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Award } from '@lucide/vue';
+import { Award, FileDown } from '@lucide/vue';
 import { computed, h, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -29,7 +29,11 @@ const day = (value: string) => i18n.global.d(calendarDate(value), 'date');
 
 const certificates = columnsOf<HeldCertificateDto>();
 const columns = certificates.columns([
-  certificates.accessor('courseTitle', translatedHeader('certification.mine.columns.course')),
+  // A long title (a German compound, a number) breaks anywhere rather than widening the table past a narrow page.
+  certificates.accessor('courseTitle', {
+    ...translatedHeader('certification.mine.columns.course'),
+    cell: ({ row }) => h('span', { class: 'wrap-anywhere' }, row.original.courseTitle),
+  }),
   certificates.accessor('issuedOn', {
     ...translatedHeader('certification.mine.columns.issuedOn'),
     cell: ({ row }) => day(row.original.issuedOn),
@@ -100,7 +104,8 @@ async function open(certificate: HeldCertificateDto) {
 </script>
 
 <template>
-  <main class="flex flex-col gap-6">
+  <!-- A container, so the PDF's action takes less room where the page is narrow, as beside the sidebar on a tablet. -->
+  <main class="@container/page flex flex-col gap-6">
     <h1 class="text-title">{{ t(titleKey) }}</h1>
     <p v-if="failure" role="alert" class="text-body text-destructive">
       {{ messageText(failure) }}
@@ -128,7 +133,8 @@ async function open(certificate: HeldCertificateDto) {
           :aria-busy="opening === row.certificateId || undefined"
           @click="open(row)"
         >
-          {{ t('certification.mine.open') }}
+          <FileDown aria-hidden="true" />
+          <span class="@max-2xl/page:sr-only">{{ t('certification.mine.open') }}</span>
         </Button>
       </template>
       <template #empty>

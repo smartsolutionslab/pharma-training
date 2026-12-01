@@ -54,7 +54,14 @@ const currentLanguage = computed(() => t('language.current', { language: t(langu
         <span v-if="name !== undefined" class="hidden max-w-40 truncate sm:inline">{{ name }}</span>
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent inline align="end" class="min-w-56" :aria-labelledby="labelId" @close-auto-focus="returnFocus">
+    <!-- No wider than the room the window leaves it, so a long name's label shortens rather than widening the menu. -->
+    <DropdownMenuContent
+      inline
+      align="end"
+      class="max-w-(--reka-dropdown-menu-content-available-width) min-w-56"
+      :aria-labelledby="labelId"
+      @close-auto-focus="returnFocus"
+    >
       <DropdownMenuLabel :id="labelId" class="truncate">{{ signedIn }}</DropdownMenuLabel>
       <DropdownMenuSeparator />
       <DropdownMenuSub>
