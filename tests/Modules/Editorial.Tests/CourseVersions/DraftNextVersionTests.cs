@@ -206,6 +206,7 @@ public class DraftNextVersionTests
         var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(first, approver, ApproversName, approvedAt).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(second, approver, ApproversName, approvedAt).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
         return version;

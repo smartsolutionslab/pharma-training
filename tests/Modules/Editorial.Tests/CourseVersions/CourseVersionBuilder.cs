@@ -26,14 +26,16 @@ internal static class CourseVersionBuilder
         return version;
     }
 
-    /// <summary>The description every draft the builder makes ready to submit holds (#503: required to submit and publish).</summary>
+    /// <summary>The description every version the builder submits holds (#503: required to submit and publish).</summary>
     public static readonly CourseDescription DefaultDescription = CourseDescription.From("Was die Apotheke täglich für saubere Hände tut.");
 
-    /// <summary>A draft with a description, one chapter and one approved question, as many as its blueprint asks: ready to be submitted.</summary>
+    /// <summary>
+    /// A draft with one chapter and one approved question, as many as its blueprint asks: ready to be submitted once it is
+    /// given a description (#503), which <see cref="InReview(out ChapterId, string)"/> gives it.
+    /// </summary>
     public static CourseVersion ReadyToSubmit(out ChapterId chapter, string title = "Hygiene 2027")
     {
         var version = DraftWithChapter(out chapter, title);
-        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
@@ -42,10 +44,11 @@ internal static class CourseVersionBuilder
 
     public static CourseVersion ReadyToSubmit(string title = "Hygiene 2027") => ReadyToSubmit(out _, title);
 
-    /// <summary>A draft with one chapter and one approved question, as many as its blueprint asks, submitted by the author.</summary>
+    /// <summary>A draft with a description, one chapter and one approved question, as many as its blueprint asks, submitted by the author.</summary>
     public static CourseVersion InReview(out ChapterId chapter, string title = "Hygiene 2027")
     {
         var version = ReadyToSubmit(out chapter, title);
+        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return version;
     }

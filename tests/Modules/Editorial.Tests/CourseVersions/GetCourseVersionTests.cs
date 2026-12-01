@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
@@ -18,7 +19,7 @@ public class GetCourseVersionTests
         version.ReorderChapters([second, first]).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
 
         var dto = read.Value;
         dto.Id.ShouldBe(version.Id.Value);
@@ -40,7 +41,7 @@ public class GetCourseVersionTests
         var version = Published();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
 
         read.Value.Status.ShouldBe(EditorialCourseVersionStatus.Published);
     }
@@ -48,7 +49,7 @@ public class GetCourseVersionTests
     [Fact]
     public async Task An_unknown_id_and_the_empty_guid_are_not_found()
     {
-        var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore());
+        var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore(), new FakeBlobUrls(new FakeTimeProvider()));
 
         var unknown = await handler.HandleAsync(new GetCourseVersion(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
         var empty = await handler.HandleAsync(new GetCourseVersion(Guid.Empty), TestContext.Current.CancellationToken);

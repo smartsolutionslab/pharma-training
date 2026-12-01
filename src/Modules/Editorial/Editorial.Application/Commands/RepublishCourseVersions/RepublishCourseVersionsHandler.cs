@@ -9,8 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>
 /// Announces again every course version Editorial announced (ADR 0019): a version with <c>PublishedAt</c> set gets its
-/// <c>CourseVersionPublishedV1</c> and then its <c>TestDefinitionPublishedV1</c>, then, when it has PDF or video chapters,
-/// its <c>ChapterFilesReleasedV1</c> with read URLs signed now, the way the publish signs them (#264), since the URLs
+/// <c>CourseVersionPublishedV1</c>, its <c>CourseVersionPublishedV2</c> (#503) and then its <c>TestDefinitionPublishedV1</c>,
+/// then, when it has PDF or video chapters, its <c>ChapterFilesReleasedV1</c>, and when it has a thumbnail, its
+/// <c>CourseThumbnailReleasedV1</c> (#503), with read URLs signed now, the way the publish signs them (#264), since the URLs
 /// first released lived fifteen minutes; and one with <c>RetiredAt</c> set its <c>CourseVersionRetiredV1</c> after them. The selection is by those fields, never by status, so a version marked
 /// published by hand and never announced is not sent. The versions go by course, then by version number, and each is
 /// committed on its own: it is loaded and its files signed first, since the outbox opens a transaction on the first publish and the load
@@ -55,6 +56,7 @@ public sealed partial class RepublishCourseVersionsHandler(
         var courseVersions = 0;
         var testDefinitions = 0;
         var fileReleases = 0;
+        var thumbnailReleases = 0;
         var retirements = 0;
         var completed = false;
         try
@@ -70,15 +72,24 @@ public sealed partial class RepublishCourseVersionsHandler(
 
                 var version = found.Value;
                 var fileRelease = false;
+                var thumbnailRelease = false;
                 if (version.PublishedAt is not null)
                 {
                     var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
+                    var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, cancellationToken);
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
+                    await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
                     if (readUrls.Count > 0)
                     {
                         await unitOfWork.PublishAsync(version.ToChapterFilesReleasedV1(readUrls));
                         fileRelease = true;
+                    }
+
+                    if (thumbnailUrl.HasValue)
+                    {
+                        await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
+                        thumbnailRelease = true;
                     }
                 }
 
@@ -101,6 +112,11 @@ public sealed partial class RepublishCourseVersionsHandler(
                     fileReleases++;
                 }
 
+                if (thumbnailRelease)
+                {
+                    thumbnailReleases++;
+                }
+
                 if (version.RetiredAt is not null)
                 {
                     retirements++;
@@ -111,10 +127,10 @@ public sealed partial class RepublishCourseVersionsHandler(
         }
         finally
         {
-            Log(command.Editor, new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements), completed);
+            Log(command.Editor, new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements, thumbnailReleases), completed);
         }
 
-        return Success(new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements).ToDto());
+        return Success(new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements, thumbnailReleases).ToDto());
     }
 
     /// <summary>

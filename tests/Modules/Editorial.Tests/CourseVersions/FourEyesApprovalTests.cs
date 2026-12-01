@@ -20,6 +20,7 @@ public class FourEyesApprovalTests
     {
         var next = NextOf(PublishedApprovedBy(Approver));
         next.Questions.ShouldHaveSingleItem().ReviewedBy.ShouldBe(Approver);
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
@@ -34,6 +35,7 @@ public class FourEyesApprovalTests
     public void With_four_eyes_off_the_approver_of_a_copied_question_publishes_the_next_version()
     {
         var next = NextOf(PublishedApprovedBy(Approver));
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.SingleEditor, Now);
@@ -50,6 +52,7 @@ public class FourEyesApprovalTests
         version.ApproveQuestion(id, Approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
         version.EditQuestion(id, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = version.Publish(Approver, ReviewPolicy.FourEyes, Now);
@@ -66,6 +69,7 @@ public class FourEyesApprovalTests
         var copied = next.Questions.ShouldHaveSingleItem();
         next.EditQuestion(copied.Id, MultipleChoice(copied.Chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         next.ApproveQuestion(copied.Id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
@@ -81,6 +85,7 @@ public class FourEyesApprovalTests
         var copied = next.Questions.ShouldHaveSingleItem();
         next.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(81), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         next.ApproveQuestion(copied.Id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
@@ -95,6 +100,7 @@ public class FourEyesApprovalTests
         var version = DraftWithQuestion(out _, out var id);
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(id, approver, ApproversName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
         return version;

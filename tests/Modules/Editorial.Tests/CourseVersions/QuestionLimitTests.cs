@@ -39,6 +39,7 @@ public class QuestionLimitTests
         var version = AtTheMaximum(out _);
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(QuestionCount.Maximum), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
 
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.InReview);

@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 public static class CourseVersionMappings
 {
     /// <summary>The version with the read URL its handler signed on its thumbnail, or none; a mapping does no I/O.</summary>
-    public static EditorialCourseVersionDto ToDto(this CourseVersion version, Uri? thumbnailUrl)
+    public static EditorialCourseVersionDto ToDto(this CourseVersion version, Uri? thumbnailUrl = null)
     {
         Ensure.That(version).IsNotNull();
 
