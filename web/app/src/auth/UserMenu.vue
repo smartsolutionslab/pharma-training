@@ -1,26 +1,73 @@
 <script setup lang="ts">
-import { LogOutIcon } from '@lucide/vue';
+import { LogOutIcon, UserIcon } from '@lucide/vue';
+import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCurrentUser } from '@/api/useCurrentUser';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { initialsOf } from '@/auth/initials';
 import { useAuth } from '@/auth/useAuth';
-import LanguageSwitch from '@/shell/LanguageSwitch.vue';
+import { type Language, type MessageKey } from '@/i18n';
+import { useMenuFocusReturn } from '@/lib/useMenuFocusReturn';
+import LanguageOptions from '@/shell/LanguageOptions.vue';
 
-// The app shell's user menu: who is signed in, as the host's /me names them, the language, and Sign out.
+// The header's user menu: the signed-in user's initials and name, as the host's /me names them, opening a menu with
+// the language and Sign out.
 const { signoutRedirect } = useAuth();
 const name = useCurrentUser();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const labelId = useId();
+const languagesId = useId();
+const returnFocus = useMenuFocusReturn('trigger');
+
+const languageNames: Record<Language, MessageKey> = { 'de-DE': 'language.de', 'en-GB': 'language.en' };
+
+const signedIn = computed(() =>
+  name.value === undefined ? t('auth.signedIn') : t('auth.signedInAs', { name: name.value }),
+);
+const initials = computed(() => (name.value === undefined ? '' : initialsOf(name.value)));
+const currentLanguage = computed(() => t('language.current', { language: t(languageNames[locale.value]) }));
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 px-2 text-sm">
-    <div class="flex items-center justify-between gap-2">
-      <span class="truncate">{{ name === undefined ? t('auth.signedIn') : t('auth.signedInAs', { name }) }}</span>
-      <Button variant="ghost" size="sm" @click="signoutRedirect()">
-        <LogOutIcon />
-        {{ t('auth.signOut') }}
+  <DropdownMenu>
+    <DropdownMenuTrigger as-child>
+      <Button ref="trigger" variant="ghost" size="sm" class="max-w-48 sm:max-w-56" :aria-label="signedIn">
+        <Avatar class="size-6" aria-hidden="true">
+          <AvatarFallback class="bg-primary text-caption text-primary-foreground">
+            <template v-if="initials !== ''">{{ initials }}</template>
+            <UserIcon v-else class="size-4" />
+          </AvatarFallback>
+        </Avatar>
+        <span v-if="name !== undefined" class="hidden max-w-40 truncate sm:inline">{{ name }}</span>
       </Button>
-    </div>
-    <LanguageSwitch />
-  </div>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent inline align="end" class="min-w-56" :aria-labelledby="labelId" @close-auto-focus="returnFocus">
+      <DropdownMenuLabel :id="labelId" class="truncate">{{ signedIn }}</DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>{{ currentLanguage }}</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent inline :aria-labelledby="languagesId">
+          <span :id="languagesId" hidden>{{ t('language.label') }}</span>
+          <LanguageOptions />
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem @select="signoutRedirect()">
+        <LogOutIcon aria-hidden="true" />
+        {{ t('auth.signOut') }}
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
 </template>
