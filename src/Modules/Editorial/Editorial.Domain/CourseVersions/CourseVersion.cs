@@ -559,13 +559,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             return Failure(CourseVersionErrors.Workflow.NotInReview(Id, Status));
         }
 
-        // Checked here too, not left to SubmitForReview: a version loaded in review may hold rows its rules never took,
-        // and one submitted before descriptions were required (#503) has none.
-        if (Description is null)
-        {
-            return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
-        }
-
+        // Checked here too, not left to SubmitForReview: a version loaded in review may hold rows its rules never took.
         if (questions.Count > QuestionCount.Maximum)
         {
             return Failure(CourseVersionErrors.Workflow.TooManyQuestions(Id));
@@ -597,6 +591,13 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             {
                 return Failure(defect.Value);
             }
+        }
+
+        // #503: checked after the content, as SubmitForReview checks it. Checked here too: a version submitted before
+        // descriptions were required has none.
+        if (Description is null)
+        {
+            return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
         }
 
         Status = CourseVersionStatus.Published;
