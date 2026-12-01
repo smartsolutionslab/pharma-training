@@ -1,4 +1,5 @@
 using System.Globalization;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
@@ -16,7 +17,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
 /// requests at most <c>Organisation:InvitationLimits:MailsPerSenderPerDay</c> invitation mails a UTC day (1 to 10000,
 /// 100 without it). A user accepts invitations at most <c>Organisation:AcceptLimit:PerMinute</c> times a
 /// minute (10 without it) and <c>Organisation:AcceptLimit:PerDay</c> times a day (100 without it), counted in the
-/// service's memory (docs/adr/0020). A value that is no whole number in range stops the host, naming the key.
+/// service's memory (docs/adr/0020). One support account's erasures alert the owner beyond
+/// <c>Organisation:ErasureAlert:Threshold</c> (1 to 10000, 5 without it) within <c>Organisation:ErasureAlert:Window</c>
+/// (<c>hh:mm:ss</c> or <c>d.hh:mm:ss</c>, one minute to one day, an hour without it), mailed to <c>Mail:OwnerAddress</c>
+/// where one is set (#514). A value that is no whole number in range, no duration in range or no address stops the host,
+/// naming the key.
 /// </summary>
 public static class OrganisationLimits
 {
@@ -39,7 +44,19 @@ public static class OrganisationLimits
 
     public const string MailsPerSenderPerDayKey = "Organisation:InvitationLimits:MailsPerSenderPerDay";
 
+    public const string ErasureAlertThresholdKey = "Organisation:ErasureAlert:Threshold";
+
+    public const string ErasureAlertWindowKey = "Organisation:ErasureAlert:Window";
+
+    public const string OwnerAddressKey = "Mail:OwnerAddress";
+
     private const int MostCooldownMinutes = 24 * 60;
+
+    private const int MostErasureAlertThreshold = 10000;
+
+    private static readonly TimeSpan LeastErasureAlertWindow = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan MostErasureAlertWindow = TimeSpan.FromDays(1);
 
     public static InvitationMailLimits InvitationMailsFrom(IConfiguration configuration)
     {
@@ -74,13 +91,50 @@ public static class OrganisationLimits
             UserRateWindow.Of(perDay, TimeSpan.FromDays(1)));
     }
 
-    /// <summary>TODO(#514) stub for the red tests: a placeholder that reads no configuration yet.</summary>
+    /// <summary>When one support account's erasures alert the owner, and the owner's address, if one is set (#514).</summary>
     public static ErasureAlertSettings ErasureAlertFrom(IConfiguration configuration)
     {
         Ensure.That(configuration).IsNotNull();
 
-        return new ErasureAlertSettings(0, TimeSpan.Zero, Option<EmailAddress>.None);
+        var threshold = WholeNumber(configuration, ErasureAlertThresholdKey, ErasureAlertSettings.DefaultThreshold, MostErasureAlertThreshold);
+        var window = Duration(configuration, ErasureAlertWindowKey, ErasureAlertSettings.DefaultWindow, LeastErasureAlertWindow, MostErasureAlertWindow);
+        return new ErasureAlertSettings(threshold, window, OwnerAddress(configuration));
     }
+
+    private static TimeSpan Duration(IConfiguration configuration, string key, TimeSpan fallback, TimeSpan least, TimeSpan most)
+    {
+        var value = configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
+
+        if (!SettingDuration.TryParse(value, out var duration) || duration < least || duration > most)
+        {
+            throw new InvalidOperationException(
+                $"The setting {key} is '{value}'; it accepts a duration from {Render(least)} to {Render(most)}, or nothing for {Render(fallback)}.");
+        }
+
+        return duration;
+    }
+
+    private static Option<EmailAddress> OwnerAddress(IConfiguration configuration)
+    {
+        var value = configuration[OwnerAddressKey];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return Option<EmailAddress>.None;
+        }
+
+        if (!EmailAddress.TryFrom(value, out var address))
+        {
+            throw new InvalidOperationException($"The setting {OwnerAddressKey} is '{value}'; it accepts an email address, or nothing for no owner's alert mail.");
+        }
+
+        return Option<EmailAddress>.Some(address);
+    }
+
+    private static string Render(TimeSpan duration) => duration.ToString("c", CultureInfo.InvariantCulture);
 
     private static int WholeNumber(IConfiguration configuration, string key, int fallback, int most)
     {
