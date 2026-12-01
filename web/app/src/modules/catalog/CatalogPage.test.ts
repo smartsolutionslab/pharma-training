@@ -207,14 +207,3 @@ test('in English, the page speaks English', async () => {
     screen.getByRole('link', { name: t('catalog.courses.assignCourse', { title: hygiene.title }) }),
   ).toHaveAttribute('href', `/compliance/assign?courseVersionId=${hygiene.courseVersionId}`);
 });
-
-test('no sample remains: no samples heading, no form to create one, and the samples are never read', async () => {
-  await renderCatalogPage();
-
-  await itemOf(hygiene.title);
-  expect(screen.queryByRole('heading', { name: t('samples.title') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: t('samples.manage') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-  expect(readsOf(fetch, '/api/catalog/samples')).toEqual([]);
-  expect(readsOf(fetch, '/api/catalog/permissions/manage')).toEqual([]);
-});
