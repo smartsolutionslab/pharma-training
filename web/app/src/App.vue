@@ -56,7 +56,12 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
       <SidebarRail />
     </Sidebar>
     <SidebarInset>
-      <header class="flex h-12 shrink-0 items-center gap-2 border-b bg-glass px-4 backdrop-blur-md md:rounded-t-xl">
+      <!-- Above the page (z-30 over its sticky table headers and popovers), so the menus it holds are too; the blur is
+           its ::before's, as a backdrop-filter on the header itself would make it the containing block of their fixed
+           position and carry them with the page when something scrolls it. -->
+      <header
+        class="relative z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-glass px-4 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:backdrop-blur-md md:rounded-t-xl"
+      >
         <SidebarTrigger class="-ml-1" />
         <Separator orientation="vertical" class="mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumbs />

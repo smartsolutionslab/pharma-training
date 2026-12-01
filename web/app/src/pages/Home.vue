@@ -38,8 +38,13 @@ async function chooseAndFocus(id: string) {
       <h2 :id="headingId" class="text-body font-semibold">{{ t('home.choosePharmacy') }}</h2>
       <ul class="flex flex-col gap-2">
         <li v-for="membership in memberships" :key="membership.id">
-          <Button variant="outline" class="h-auto flex-col items-start" @click="chooseAndFocus(membership.id)">
-            <span class="text-body font-medium">{{ membership.name }}</span>
+          <!-- A long name wraps inside the button, which keeps to the page's width on a phone. -->
+          <Button
+            variant="outline"
+            class="h-auto max-w-full flex-col items-start text-left whitespace-normal"
+            @click="chooseAndFocus(membership.id)"
+          >
+            <span class="max-w-full text-body font-medium wrap-anywhere">{{ membership.name }}</span>
             <span class="text-caption text-muted-foreground">{{ roleOf(membership.role) }}</span>
           </Button>
         </li>
