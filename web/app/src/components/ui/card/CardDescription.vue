@@ -11,7 +11,7 @@ const props = defineProps<{
 </script>
 
 <template>
-  <p data-slot="card-description" :class="cn('text-muted-foreground text-sm', props.class)">
+  <p data-slot="card-description" :class="cn('text-caption text-muted-foreground', props.class)">
     <slot />
   </p>
 </template>

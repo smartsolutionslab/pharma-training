@@ -16,7 +16,8 @@ import { titleKey } from './titleKey';
 // the course's picture, title, description, version and how long a certificate is valid, and, while the current
 // pharmacy's membership may assign courses, a link to assign it, the course chosen. Hiding the link is a convenience:
 // the host decides when assigning (ADR 0003). The catalog is the same for every pharmacy, so the page shown stays while
-// the next one loads. While the first page loads, skeleton cards take the list's place, so its heading comes with it.
+// the next one loads. While the first page loads, skeleton cards stand in for the section, whose heading shows with the
+// list.
 const pageSize = 20;
 const none: CatalogCourseDto[] = [];
 

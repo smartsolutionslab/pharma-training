@@ -295,6 +295,7 @@ export const de = {
       course: {
         title: 'Schulung wählen',
         chosen: 'Gewählt: {title}',
+        version: 'Version {number}',
         months: 'ein Monat | {count} Monate',
         choose: '{title} wählen',
         required: 'Wählen Sie eine Schulung.',
