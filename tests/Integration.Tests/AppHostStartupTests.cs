@@ -15,7 +15,6 @@ public class AppHostStartupTests
 {
     private const string Keycloak = "keycloak";
 
-    // RabbitMQ 4.3.8's multi-platform index digests: with the management plugin in run mode, without it published.
     // The Service Bus emulator 2.0.1 and SQL Server 2022 CU28's index digests (docs/adr/0053, src/AppHost/Wiring/Messaging.cs).
     private const string EmulatorDigest = "5a96d893b245031740f7d46e0fe5ff282d24b78c4b7d761dd57590f3f010a9b3";
 
