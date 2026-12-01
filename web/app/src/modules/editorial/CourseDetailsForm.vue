@@ -6,13 +6,14 @@ import { useGetEditorialCourseVersionsId } from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import { type MessageKey, t as translate } from '@/i18n';
+import { ApiError } from '@/api/baseApi';
 import { errorText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
 import type { FileProblem } from './chapterFile';
 import { courseDetailsSchema, descriptionMaxLength } from './courseDetailsSchema';
 import UploadProgress from './UploadProgress.vue';
 import { useCourseDetails } from './useCourseDetails';
-import { thumbnailAccept, thumbnailMaxBytes, useThumbnailUpload } from './useThumbnailUpload';
+import { thumbnailAccept, thumbnailMaxBytes, thumbnailProblem, useThumbnailUpload } from './useThumbnailUpload';
 
 interface CourseDetailsFormProps {
   /** The version whose description and thumbnail these are. */
@@ -63,22 +64,40 @@ watch(
   },
 );
 
-/** The description's length as the host counts it, in code points. */
-const count = computed(() => Array.from(description.value ?? '').length);
+/** The length of what saving sends, the trimmed text, as the host counts it: in UTF-16 code units. */
+const count = computed(() => (description.value ?? '').trim().length);
 
 // The refusals show once a save was refused, and follow the field from then on: nothing is refused while writing.
 const refused = ref(false);
-const errors = computed(() => (refused.value ? checked.value : {}));
+/** The host's refusal of the description itself, in the catalog's words, until the text changes. */
+const hostRefusal = ref<string>();
+watch(description, () => {
+  hostRefusal.value = undefined;
+});
+/** The refusal shown at the field: the form's own check first, else the host's. */
+const descriptionError = computed(() => {
+  const own = refused.value ? checked.value.description : undefined;
+  if (own !== undefined) {
+    return translate(own as MessageKey, { max: descriptionMaxLength });
+  }
+  return hostRefusal.value;
+});
 
 const save = handleSubmit(
   async ({ description: text }) => {
     const result = await describe(text);
     if (result.ok) {
       refused.value = false;
+      // The field shows what was saved, trimmed, though the host held that text already.
+      resetForm({ values: { description: text } });
       notify.success(translate('editorial.details.saved'));
-    } else {
-      notify.failure(errorText(result.error, 'editorial.details.saveFailed'));
+      return;
     }
+    const said = errorText(result.error, 'editorial.details.saveFailed');
+    if (result.error instanceof ApiError && result.error.code === 'editorial.invalid-description') {
+      hostRefusal.value = said;
+    }
+    notify.failure(said);
   },
   () => {
     refused.value = true;
@@ -98,14 +117,22 @@ const fileError = computed(() => {
     return undefined;
   }
   const { reason } = state;
-  return reason === 'wrongType' || reason === 'tooLarge' || reason === 'empty' ? fileProblemKeys[reason] : undefined;
+  if (reason !== 'wrongType' && reason !== 'tooLarge' && reason !== 'empty') {
+    return undefined;
+  }
+  // A refusal by the limit the host issued names that limit.
+  const maxBytes = upload.issuedLimits.value?.maxBytes ?? thumbnailMaxBytes;
+  return { key: fileProblemKeys[reason], max: maxBytes / 1_048_576 };
 });
+/** The image on its way to storage, while it can still be cancelled. */
 const uploading = computed(() => {
   const state = upload.state.value;
-  return state.status === 'requesting' || state.status === 'uploading' || state.status === 'attaching'
-    ? state
-    : undefined;
+  return state.status === 'requesting' || state.status === 'uploading' ? state : undefined;
 });
+/** Whether a thumbnail is being uploaded or set, or removed: the file input and Remove rest meanwhile. */
+const busy = computed(
+  () => uploading.value !== undefined || upload.state.value.status === 'attaching' || isRemoving.value,
+);
 /** The image going to storage, which names the progress bar. */
 const sending = ref<File>();
 
@@ -117,11 +144,28 @@ async function choose(event: Event) {
     return;
   }
   sending.value = file;
+  // A file refused before anything is sent changed nothing; any other may have, whatever came of it.
+  const asksHost = thumbnailProblem(file) === undefined;
   const blobName = await upload.start(versionId, file);
   if (blobName !== undefined) {
     notify.success(translate('editorial.details.thumbnailSaved'));
+  }
+  if (asksHost) {
     await refresh();
   }
+}
+
+/** Whether the preview was read again since it last loaded: an expired URL (15 minutes) is renewed once. */
+let previewRenewed = false;
+function previewFailed() {
+  if (previewRenewed) {
+    return;
+  }
+  previewRenewed = true;
+  void refresh();
+}
+function previewLoaded() {
+  previewRenewed = false;
 }
 
 async function remove() {
@@ -146,15 +190,15 @@ async function remove() {
           v-bind="descriptionAttributes"
           rows="4"
           aria-required="true"
-          :aria-invalid="errors.description ? true : undefined"
-          :aria-describedby="errors.description ? `${ids.count} ${ids.error}` : ids.count"
+          :aria-invalid="descriptionError ? true : undefined"
+          :aria-describedby="descriptionError ? `${ids.count} ${ids.error}` : ids.count"
           class="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive text-body w-full rounded-md border bg-transparent px-3 py-2 outline-none focus-visible:ring-3"
         ></textarea>
         <p :id="ids.count" class="text-caption text-muted-foreground tabular-nums">
           {{ t('editorial.details.descriptionCount', { count, max: descriptionMaxLength }) }}
         </p>
-        <p v-if="errors.description" :id="ids.error" role="alert" class="text-caption text-destructive">
-          {{ t(errors.description, { max: descriptionMaxLength }) }}
+        <p v-if="descriptionError" :id="ids.error" role="alert" class="text-caption text-destructive">
+          {{ descriptionError }}
         </p>
         <div class="flex justify-end">
           <Button type="submit" :disabled="isSaving">{{ t('editorial.details.save') }}</Button>
@@ -165,17 +209,13 @@ async function remove() {
           v-if="version.thumbnailUrl !== null"
           :src="version.thumbnailUrl"
           :alt="t('editorial.details.thumbnailAlt')"
+          @error="previewFailed"
+          @load="previewLoaded"
           class="aspect-video w-full max-w-xs rounded-md border object-cover"
         />
         <p v-else class="text-caption text-muted-foreground">{{ t('editorial.details.noThumbnail') }}</p>
         <div v-if="version.thumbnailUrl !== null">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            :disabled="isRemoving || uploading !== undefined"
-            @click="remove"
-          >
+          <Button type="button" variant="outline" size="sm" :disabled="busy" @click="remove">
             {{ t('editorial.details.removeThumbnail') }}
           </Button>
         </div>
@@ -184,7 +224,7 @@ async function remove() {
           :id="ids.thumbnail"
           type="file"
           :accept="thumbnailAccept"
-          :disabled="uploading !== undefined"
+          :disabled="busy"
           :aria-invalid="fileError ? true : undefined"
           :aria-describedby="fileError ? `${ids.hint} ${ids.thumbnailError}` : ids.hint"
           class="text-body file:bg-secondary file:text-secondary-foreground file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1"
@@ -192,7 +232,7 @@ async function remove() {
         />
         <p :id="ids.hint" class="text-caption text-muted-foreground">{{ t('editorial.details.thumbnailHint') }}</p>
         <p v-if="fileError" :id="ids.thumbnailError" role="alert" class="text-caption text-destructive">
-          {{ t(fileError, { max: thumbnailMaxBytes / 1_048_576 }) }}
+          {{ t(fileError.key, { max: fileError.max }) }}
         </p>
         <UploadProgress
           v-if="uploading !== undefined && sending !== undefined"
@@ -211,6 +251,8 @@ async function remove() {
         v-if="version.thumbnailUrl !== null"
         :src="version.thumbnailUrl"
         :alt="t('editorial.details.thumbnailAlt')"
+        @error="previewFailed"
+        @load="previewLoaded"
         class="aspect-video w-full max-w-xs rounded-md border object-cover"
       />
       <p v-else class="text-caption text-muted-foreground">{{ t('editorial.details.noThumbnail') }}</p>

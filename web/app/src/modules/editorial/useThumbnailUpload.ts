@@ -39,6 +39,14 @@ export type ThumbnailUploadState =
   | { status: 'cancelled' }
   | { status: 'failed'; reason: ThumbnailUploadFailure };
 
+/** Why the file cannot be a thumbnail, checked before anything is sent; undefined when it can. */
+export function thumbnailProblem(file: File): FileProblem | undefined {
+  if (thumbnailTypes[file.type] === undefined) {
+    return 'wrongType';
+  }
+  return fileProblem(file, { contentType: file.type, maxBytes: thumbnailMaxBytes });
+}
+
 function failureOf(error: unknown): ThumbnailUploadFailure {
   if (error instanceof UploadFailed) {
     if (error.status === 403) {
@@ -53,29 +61,37 @@ function failureOf(error: unknown): ThumbnailUploadFailure {
  * A course version's thumbnail on its way to storage (#503), the chapters' way (useChapterUpload): a PNG, JPEG or WebP
  * of at most 2 MiB, checked before anything is sent; an upload URL from the host, the file checked against what it
  * issued, one PUT to storage with progress, then the thumbnail set. start answers the blob's name once the thumbnail is
- * set, or undefined when the file was refused, the upload failed or was cancelled. Leaving aborts the upload.
+ * set, or undefined when the file was refused, the upload failed or was cancelled. Cancelling, or leaving, aborts the
+ * way to storage; once storage has the file, setting it as the thumbnail is no longer cancelled, since the host may
+ * have committed it already.
  */
 export function useThumbnailUpload() {
   const state = ref<ThumbnailUploadState>({ status: 'idle' });
+  /** The limits the host issued with the last upload URL, which a refusal of the file names. */
+  const issuedLimits = ref<{ contentType: string; maxBytes: number }>();
   let current: AbortController | undefined;
+  /** The upload that cancel aborts: the current one, until storage has its file. */
+  let cancellable: AbortController | undefined;
 
   const cancel = () => {
-    current?.abort();
+    cancellable?.abort();
   };
   onBeforeUnmount(cancel);
 
   const start = async (versionId: string, file: File): Promise<string | undefined> => {
     cancel();
     current = undefined;
+    cancellable = undefined;
+    issuedLimits.value = undefined;
     const type = thumbnailTypes[file.type];
-    const refused =
-      type === undefined ? 'wrongType' : fileProblem(file, { contentType: file.type, maxBytes: thumbnailMaxBytes });
+    const refused = thumbnailProblem(file);
     if (refused !== undefined || type === undefined) {
       state.value = { status: 'failed', reason: refused ?? 'wrongType' };
       return undefined;
     }
     const controller = new AbortController();
     current = controller;
+    cancellable = controller;
     const { signal } = controller;
     // A start superseded by a later one leaves the state to that one.
     const become = (next: ThumbnailUploadState) => {
@@ -89,7 +105,11 @@ export function useThumbnailUpload() {
       if (signal.aborted) {
         throw new UploadCancelled();
       }
-      const issuedRefusal = fileProblem(file, { contentType: issued.contentType, maxBytes: Number(issued.maxBytes) });
+      const limits = { contentType: issued.contentType, maxBytes: Number(issued.maxBytes) };
+      if (current === controller) {
+        issuedLimits.value = limits;
+      }
+      const issuedRefusal = fileProblem(file, limits);
       if (issuedRefusal !== undefined) {
         become({ status: 'failed', reason: issuedRefusal });
         return undefined;
@@ -104,8 +124,11 @@ export function useThumbnailUpload() {
           become({ status: 'uploading', loaded, total });
         },
       });
+      if (cancellable === controller) {
+        cancellable = undefined;
+      }
       become({ status: 'attaching' });
-      await putEditorialCourseVersionsIdThumbnail(versionId, { file: issued.blobName }, { signal });
+      await putEditorialCourseVersionsIdThumbnail(versionId, { file: issued.blobName });
       become({ status: 'done' });
       return issued.blobName;
     } catch (error) {
@@ -121,8 +144,11 @@ export function useThumbnailUpload() {
       if (current === controller) {
         current = undefined;
       }
+      if (cancellable === controller) {
+        cancellable = undefined;
+      }
     }
   };
 
-  return { state: readonly(state), start, cancel };
+  return { state: readonly(state), issuedLimits: readonly(issuedLimits), start, cancel };
 }
