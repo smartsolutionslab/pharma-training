@@ -54,12 +54,23 @@ const {
 });
 const [description, descriptionAttributes] = defineField('description');
 
-// The field shows what the host holds, again whenever that changes: once read, and once saved.
+/** What the field was last set to from the host, and what a save pending sent from it, as it was typed. */
+let synced: string | undefined;
+let sent: string | undefined;
+/** Whether the field holds no edit of the editor's: as last set from the host, or as a pending save sent it. */
+const untouched = () => description.value === synced || description.value === sent;
+function show(text: string) {
+  synced = text;
+  resetForm({ values: { description: text } });
+}
+
+// The field shows what the host holds, again whenever that changes: once read, and once saved. What the editor typed
+// meanwhile is kept.
 watch(
   () => version.value?.description,
   (held) => {
-    if (held !== undefined) {
-      resetForm({ values: { description: held ?? '' } });
+    if (held !== undefined && (synced === undefined || untouched())) {
+      show(held ?? '');
     }
   },
 );
@@ -85,11 +96,16 @@ const descriptionError = computed(() => {
 
 const save = handleSubmit(
   async ({ description: text }) => {
+    sent = description.value;
     const result = await describe(text);
+    const kept = untouched();
+    sent = undefined;
     if (result.ok) {
       refused.value = false;
-      // The field shows what was saved, trimmed, though the host held that text already.
-      resetForm({ values: { description: text } });
+      // The field shows what was saved, trimmed, though the host held that text already, unless it was edited meanwhile.
+      if (kept) {
+        show(text);
+      }
       notify.success(translate('editorial.details.saved'));
       return;
     }
