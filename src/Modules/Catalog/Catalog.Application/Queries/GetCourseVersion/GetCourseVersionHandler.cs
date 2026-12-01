@@ -1,9 +1,11 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Thumbnails;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
 
-public sealed class GetCourseVersionHandler(ICourseVersionStore versions)
+public sealed class GetCourseVersionHandler(ICourseVersionStore versions, IBlobUrls urls)
     : IQueryHandler<GetCourseVersion, Result<CatalogCourseVersionDto, ApiError>>
 {
     public async Task<Result<CatalogCourseVersionDto, ApiError>> HandleAsync(GetCourseVersion query, CancellationToken cancellationToken)
@@ -23,7 +25,14 @@ public sealed class GetCourseVersionHandler(ICourseVersionStore versions)
 
         var isRetired = await versions.IsRetiredAsync(query.Id, cancellationToken);
         var isSuperseded = await versions.HasNewerVersionAsync(version.Value.CourseId, version.Value.VersionNumber, cancellationToken);
-        return Success(version.Value.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded)));
+        var thumbnail = await versions.FindThumbnailAsync(query.Id, cancellationToken);
+        Uri? thumbnailUrl = null;
+        if (thumbnail.HasValue)
+        {
+            thumbnailUrl = await urls.SignReadUrlAsync(query.Id, thumbnail.Value.Type, cancellationToken);
+        }
+
+        return Success(version.Value.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded), thumbnailUrl));
     }
 
     // Derived from what is stored on every read, as the list decides the current version: nothing stored changes.

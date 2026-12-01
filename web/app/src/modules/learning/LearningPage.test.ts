@@ -156,7 +156,8 @@ test('the list keeps its semantics: a list with role list, one item per course',
   expect(within(list).getAllByRole('listitem')).toHaveLength(5);
 });
 
-test('while the courses load it says so to screen readers and shows three skeleton items, not a list', async () => {
+// #504: the skeletons are the card grid's, four cards in the card's shape (they were three items in a list's).
+test('while the courses load it says so to screen readers and shows four skeleton cards, not a list', async () => {
   host.assignments = never;
   await renderMyCoursesPage();
 
@@ -169,7 +170,13 @@ test('while the courses load it says so to screen readers and shows three skelet
       element.querySelector('[data-slot="skeleton"]') !== null &&
       element.parentElement?.closest('[aria-hidden="true"]') === null,
   );
-  expect(skeletonItems).toHaveLength(3);
+  expect(skeletonItems).toHaveLength(4);
+  for (const card of skeletonItems) {
+    expect(
+      card.querySelector('.aspect-video[data-slot="skeleton"]'),
+      'a skeleton card has a 16:9 picture',
+    ).not.toBeNull();
+  }
   expect(
     Array.from(main.querySelectorAll('[data-slot="skeleton"]')).every(
       (skeleton) => skeleton.closest('[aria-hidden="true"]') !== null,

@@ -1,6 +1,6 @@
 # 0011: Each service has a broker user of its own
 
-**Status:** Accepted (#183). The owner decided on 2026-11-22, in the review of #180, that each service gets its own broker user and secret parameters in run mode and once published. Amended after the review of 10e2dcd: user names are the modules' and placeholders like the passwords, and the broker's entrypoint fails closed (D3, D4). D5 (#202) adds the integrity of event types, which the owner required before going live in the review of #200.
+**Status:** Accepted (#183). The owner decided on 2026-11-22, in the review of #180, that each service gets its own broker user and secret parameters in run mode and once published. Amended after the review of 10e2dcd: user names are the modules' and placeholders like the passwords, and the broker's entrypoint fails closed (D3, D4). D5 (#202) adds the integrity of event types, which the owner required before going live in the review of #200. To be superseded by [ADR 0053](0053-deployed-messaging-runs-on-azure-service-bus.md) (Azure Service Bus, #532) once its step 5 is merged.
 
 ## Context
 
@@ -38,7 +38,7 @@
 - A service may bind an exchange of its own events to one it reads (`exchange.bind`) and so pass on events it already receives to its own consumers' subscribers. A service that reads an event can pass its content on in code anyway; accepted.
 - Payloads stay in clear on the broker's volume (Azure Files once deployed) and in each service's Wolverine outbox, inbox and dead-letter tables in its own database: `TestDefinitionPublishedV1`'s solutions sit in Editorial's outbox until sent and in Assessment's inbox and dead letters. Accepted.
 - Every boot re-imports the document, so a rotated password or a changed grant applies at the broker's next restart, and a new service host's user appears then. A user of a removed module is not deleted; remove it by hand (`rabbitmqctl delete_user`).
-- A new module needs nothing in the AppHost, the workflow or the edge, but a deployed environment needs its password secret (`MESSAGING_<MODULE>_PASSWORD`) before its next deploy; #129's setup list grows by one secret per module.
+- A new module needs nothing in the AppHost, the workflow or the edge, nor a secret of its own: a deployed environment derives its password from `MESSAGING_SERVICES_KEY` (amendment of 2026-11-30, below).
 - Every broker user name and password must be URI-safe (letters, digits, `-`, `.`, `_`, `~`): Main.bicep inserts them unescaped into the connection strings. The broker's entrypoint enforces it for every user name and password it puts into the definitions, so a deployment with an unsafe value, or a missing or empty one, gets a broker that does not start and a log line naming the variable, instead of a user whose password is the literal placeholder or empty.
 - Until this design, the definitions were the Key Vault secret `messaging-definitions`, and Aspire named that secret's Bicep parameter in `secrets.bicep` after the whole expression, an identifier of several thousand characters, which Bicep refuses (BCP024, limit 255). Every password is now a Key Vault reference of its own, and the definitions, holding only placeholders, a plain value. `AppHostBicepIdentifiersTests` publishes staging and production and fails on any declared Bicep symbol longer than 255 characters, since Aspire names parameters after the expressions it is handed and any other expression could do it again.
 - RabbitMQ's process does not hold the passwords, but the container's configuration does: every password variable stays in what `docker inspect` or the Container App's revision shows, and in the environment of a shell an operator opens with `docker exec` or `az containerapp exec`. Whoever may open a console on the broker may read every service's password, as they could read the definitions before; grant that access accordingly.
@@ -52,3 +52,22 @@
 - RabbitMQ's regular expressions let `$` match before a final newline, so `^(catalog)$` also matches `catalog\n`: a user can create resources only under its own names, with or without a trailing newline; accepted.
 - `fabric upgrade` may conflict on `src/AppHost/AppHost.csproj`, `src/AppHost/Wiring/Messaging.cs` and `src/Host/Wiring/Messaging.cs`, which this decision changes beyond the generated shape.
 - The entrypoint on Container Apps (the image's user, `/etc/rabbitmq/conf.d` being writable) and Khepri on the SMB volume are first observed in #129.
+
+## Amendment (2026-11-30): one key for the services' passwords
+
+- `deploy.yml` read each service's `MESSAGING_<MODULE>_PASSWORD` out of `toJSON(secrets)`, every secret of the environment at once, since a workflow cannot name a secret it learns at run time. GitHub took the workflow for a malicious one for that and held every deploy run until someone approved it in the web UI, which no API can do for a run that is not a fork's.
+- Each service's password is now HMAC-SHA256(`MESSAGING_SERVICES_KEY`, `<module>`) in hex (64 characters, URI-safe), computed in the deploy step for every service host found as before, with the key passed through the environment, never a command line, and each password masked. The environment holds one secret for all services, as it holds `DATABASE_ROLES_KEY` for every database role (ADR 0005); a new module needs none. The passwords stay distinct, and one does not lead to another or to the key; whoever holds the key holds them all, as with the roles. Rotation is: set a new key, deploy; the broker imports the new definitions at boot and the services start with the new connection strings in the same deploy.
+- The rule `WorkflowsNeverReadEverySecret` keeps `toJSON(secrets)` out of every workflow.
+
+## Amendment (2026-12-01): staging's broker has no volume
+
+- Published, Aspire gave the broker `/var/lib/rabbitmq` on a volume, which Container Apps backs with Azure Files (SMB). RabbitMQ refuses an Erlang cookie that is not `0600` (`Cookie file /var/lib/rabbitmq/.erlang.cookie must be accessible by owner only`), which SMB cannot hold, and stopped at every boot: staging's broker never ran (revision `ActivationFailed` since 2026-11-29). This is the risk "Khepri on the SMB volume" above named, observed.
+- Staging's broker has no volume (`Messaging.cs`). Its users, permissions and topology come from the definitions at every boot (D4); messages its queues hold are lost on a restart, and the services' outboxes send again what it never acknowledged. Production keeps the volume, so it is not deployed with this failure unnoticed: what replaces it, or the broker, is decided in #498 (Azure Service Bus).
+
+## Amendment (2026-12-01, #531): no deployed broker has a volume
+
+- The owner decided on #498, as an interim, that every deployed environment runs the broker without a data volume, production too. Keeping production's volume would deploy a broker that never starts, for the reason staging's did not.
+- So neither published broker has a volume (`Messaging.cs`). `AppHostMessagingTests.No_deployed_broker_has_a_volume` fails if one comes back, in either environment.
+- Run mode is unchanged: a local broker keeps its users and queues on a Docker volume, which holds the cookie's `0600` (`Run_mode_keeps_the_brokers_data_on_a_volume`).
+- **What it costs:** a deployed broker is volatile. At every boot it rebuilds its users, permissions, exchanges, queues and bindings from the definitions and the services' conventions (D4). Messages its queues held are lost on a restart; the services' outboxes keep and resend what the broker never acknowledged, but a message it had acknowledged and not yet delivered is gone. Accepted until Azure Service Bus replaces the broker (#532).
+- The bindings that had to be removed by hand "on an existing data volume" (Consequences) cannot outlive a restart any more.

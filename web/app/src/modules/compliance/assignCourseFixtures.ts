@@ -50,6 +50,8 @@ export const hygiene: CatalogCourseDto = {
   versionNumber: 2,
   title: 'Hygiene in der Apotheke',
   validityMonths: 12,
+  description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+  thumbnailUrl: null,
 };
 
 export const labelling: CatalogCourseDto = {
@@ -58,6 +60,8 @@ export const labelling: CatalogCourseDto = {
   versionNumber: 1,
   title: 'Kennzeichnung von Rezepturen',
   validityMonths: 24,
+  description: null,
+  thumbnailUrl: null,
 };
 
 export const anna: ComplianceMemberDto = {
@@ -197,12 +201,16 @@ export const membersPath = (pharmacy: MyPharmacyDto = markt) => `/api/compliance
 export const catalogPath = '/api/catalog/courses';
 
 /**
- * The page at /compliance/assign with a Pinia and a query client of its own that does not retry, so a failure shows at
- * once. The page reads the current pharmacy from the memberships, as the shell does.
+ * The page at /compliance/assign (or the address a test gives, reached from another if it says so) with a Pinia and a
+ * query client of its own that does not retry, so a failure shows at once. The page reads the current pharmacy from the
+ * memberships, as the shell does.
  */
-export async function renderAssignPage(options: { pinia?: Pinia } = {}) {
+export async function renderAssignPage(options: { pinia?: Pinia; address?: string; from?: string } = {}) {
   const router = createAppRouter(createMemoryHistory());
-  await router.push('/compliance/assign');
+  if (options.from !== undefined) {
+    await router.push(options.from);
+  }
+  await router.push(options.address ?? '/compliance/assign');
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const pinia = options.pinia ?? createPinia();
   render(AssignCoursePage, { global: { plugins: [router, pinia, [VueQueryPlugin, { queryClient }]] } });

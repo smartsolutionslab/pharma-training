@@ -25,7 +25,7 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
 
     private const string MembershipStarted = Contracts + "Organisation.MembershipStartedV1";
 
-    private const string CourseVersionPublished = Contracts + "Editorial.CourseVersionPublishedV1";
+    private const string CourseVersionPublished = Contracts + "Editorial.CourseVersionPublishedV2";
 
     private const string Forged = "SmartSolutionsLab.PharmaTraining.Host.Messaging.ForgedPublisherException";
 

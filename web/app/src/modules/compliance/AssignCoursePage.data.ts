@@ -20,7 +20,8 @@ const memberships = {
   pageSize: 100,
 };
 
-// The catalog (GET /catalog/courses), the last page of a longer list so the pager shows, and the pharmacy's members
+// The catalog (GET /catalog/courses), the last page of a longer list so the pager shows, one course with a description
+// and a thumbnail, one with neither, and the pharmacy's members
 // (GET /compliance/pharmacies/{id}/members), one of each job function but one.
 export const examples: Record<string, unknown> = {
   useGetOrganisationPharmaciesMine: memberships,
@@ -32,6 +33,10 @@ export const examples: Record<string, unknown> = {
         versionNumber: 2,
         title: 'Hygiene in der Apotheke',
         validityMonths: 12,
+        description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+        // A thumbnail as Catalog signs it (ADR 0051); the other course shows the placeholder.
+        thumbnailUrl:
+          'https://pharmatraining.blob.core.windows.net/catalog/course-versions/0198c1a0-0000-7000-8000-0000000000d1/thumbnail.png?sv=2025-05-05&sr=b&sp=r&rscd=attachment&sig=example',
       },
       {
         courseId: '0198c1a0-0000-7000-8000-0000000000c2',
@@ -39,6 +44,8 @@ export const examples: Record<string, unknown> = {
         versionNumber: 1,
         title: 'Kennzeichnung von Rezepturen',
         validityMonths: 24,
+        description: null,
+        thumbnailUrl: null,
       },
     ],
     totalCount: 22,

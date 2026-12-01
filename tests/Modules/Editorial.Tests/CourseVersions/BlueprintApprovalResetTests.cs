@@ -89,6 +89,7 @@ public class BlueprintApprovalResetTests
         var version = ReadyToSubmit();
         var question = version.Questions.ShouldHaveSingleItem().Id;
         version.SetBlueprint(Blueprint(1, 90, 12), Author).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var refused = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);

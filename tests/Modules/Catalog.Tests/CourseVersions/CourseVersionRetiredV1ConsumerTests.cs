@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
 
@@ -11,7 +12,7 @@ public class CourseVersionRetiredV1ConsumerTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV1Consumer(store, store).HandleAsync(CourseVersionEvents.Published(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
 
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
 
@@ -66,9 +67,9 @@ public class CourseVersionRetiredV1ConsumerTests
 
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
         store.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
-        await new CourseVersionPublishedV1Consumer(store, store).HandleAsync(CourseVersionEvents.Published(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
 
-        var version = await new GetCourseVersionHandler(store).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
+        var version = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
         version.Value.IsRetired.ShouldBeTrue();
         version.Value.Title.ShouldBe("Hygiene");
     }

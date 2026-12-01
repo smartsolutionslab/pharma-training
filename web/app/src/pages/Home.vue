@@ -32,20 +32,25 @@ async function chooseAndFocus(id: string) {
 </script>
 
 <template>
-  <main>
+  <main class="flex flex-col gap-6">
     <h1 ref="title" tabindex="-1" class="text-title focus:outline-none">{{ t('app.name') }}</h1>
-    <section v-if="asksForPharmacy" :aria-labelledby="headingId" class="flex flex-col gap-2 p-4">
+    <section v-if="asksForPharmacy" :aria-labelledby="headingId" class="flex flex-col gap-2">
       <h2 :id="headingId" class="text-body font-semibold">{{ t('home.choosePharmacy') }}</h2>
       <ul class="flex flex-col gap-2">
         <li v-for="membership in memberships" :key="membership.id">
-          <Button variant="outline" class="h-auto flex-col items-start" @click="chooseAndFocus(membership.id)">
-            <span class="text-body font-medium">{{ membership.name }}</span>
+          <!-- A long name wraps inside the button, which keeps to the page's width on a phone. -->
+          <Button
+            variant="outline"
+            class="h-auto max-w-full flex-col items-start text-left whitespace-normal"
+            @click="chooseAndFocus(membership.id)"
+          >
+            <span class="max-w-full text-body font-medium wrap-anywhere">{{ membership.name }}</span>
             <span class="text-caption text-muted-foreground">{{ roleOf(membership.role) }}</span>
           </Button>
         </li>
       </ul>
     </section>
-    <section v-if="hasNoPharmacy" :aria-labelledby="noPharmacyHeadingId" class="flex flex-col items-start gap-2 p-4">
+    <section v-if="hasNoPharmacy" :aria-labelledby="noPharmacyHeadingId" class="flex flex-col items-start gap-2">
       <h2 :id="noPharmacyHeadingId" class="text-body font-semibold">{{ t('home.noPharmacy.title') }}</h2>
       <p class="text-body">{{ t('home.noPharmacy.text') }}</p>
       <RouterLink to="/organisation/register" class="text-body text-primary underline underline-offset-4">

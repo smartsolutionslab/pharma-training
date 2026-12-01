@@ -24,4 +24,12 @@ public interface ICourseVersionStore
 
     /// <summary>Each of the courses as <see cref="FindCourseAsync"/> reads it; a course without a stored version is left out.</summary>
     Task<IReadOnlyList<PublishedCourse>> FindCoursesAsync(IReadOnlyCollection<CourseId> courses, CancellationToken cancellationToken);
+
+    /// <summary>Whether Compliance recorded its copy of the version's thumbnail.</summary>
+    Task<bool> HasThumbnailAsync(CourseVersionId version, CancellationToken cancellationToken);
+
+    void Add(CourseVersionThumbnail thumbnail);
+
+    /// <summary>The recorded thumbnails of the versions given, in one query, for a read: nothing that changes them is saved.</summary>
+    Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<CourseVersionId> versions, CancellationToken cancellationToken);
 }

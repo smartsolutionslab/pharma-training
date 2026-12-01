@@ -1,9 +1,9 @@
 name: demo-seed-staging
 
 # Seeds the demo data (#457, docs/adr/0042) into the deployed staging environment, never production: the same plan and
-# the same seeder as a local run (src/DemoSeeder), through staging's edge and with the target Staging. deploy.yml runs it
-# after each staging deploy; it can also be started by hand (Actions, demo-seed-staging, Run workflow). It takes no input,
-# so nothing can name another environment, and nothing here deploys or signs in to Azure.
+# the same seeder as a local run (src/DemoSeeder), through staging's edge and with the target Staging. It runs on its own
+# after each successful deploy on main; it can also be started by hand (Actions, demo-seed-staging, Run workflow). It takes
+# no input, so nothing can name another environment, and nothing here deploys or signs in to Azure.
 #
 # The seeder checks before it sends any credential that the edge's /api/config.json reports the deployment staging and
 # that the realm it names is https on Keycloak's host. It administers the demo users through Keycloak's admin API behind
@@ -13,9 +13,13 @@ name: demo-seed-staging
 # those secrets off the runner (StagingEndToEndRunKeepsNoTraces). A second run adds nothing.
 on:
   workflow_dispatch:
-  # Called by deploy.yml with no secrets: its job reads them from the staging environment it names
-  # (StagingEndToEndRunTakesNoSecretsFromItsCaller).
-  workflow_call:
+  # On its own once a deploy on main completes: GitHub gives a job the staging environment's secrets only in a run of its
+  # own, never when deploy.yml calls it (docs/adr/0049, StagingRunsStartOnTheirOwnAfterTheDeploy). The job below runs
+  # only when that deploy succeeded, and tests the commit it deployed.
+  workflow_run:
+    workflows: [deploy]
+    types: [completed]
+    branches: [main]
 
 # One seed at a time against staging; a second waits.
 concurrency:
@@ -27,12 +31,14 @@ permissions:
 
 jobs:
   seed:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: staging
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:

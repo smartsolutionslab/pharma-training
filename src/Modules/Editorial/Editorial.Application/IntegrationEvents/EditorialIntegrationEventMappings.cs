@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
@@ -9,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Integra
 /// How a course version is announced to other modules; pure, no I/O. The course version goes out with its chapters
 /// and without questions; its test, with the solutions, goes out separately and to Assessment only; the files of its PDF
 /// and video chapters go out with the read URLs Editorial signed on them, for Learning to copy (#41); its retirement
-/// names the course and the version.
+/// names the course and the version. Since #503 the version also goes out as V2, V1 with its description, and its
+/// thumbnail on its own with the read URL Editorial signed on it (docs/adr/0051).
 /// </summary>
 public static class EditorialIntegrationEventMappings
 {
@@ -37,6 +39,20 @@ public static class EditorialIntegrationEventMappings
                 chapter.Duration?.Value,
                 chapter.Text?.Value,
                 chapter.File?.Value))]);
+    }
+
+    /// <summary>V1's payload with the course's description after it (#503); none for a version published before descriptions.</summary>
+    public static CourseVersionPublishedV2 ToCourseVersionPublishedV2(this CourseVersion version)
+    {
+        var first = version.ToCourseVersionPublishedV1();
+        return new CourseVersionPublishedV2(
+            first.CourseId,
+            first.CourseVersionId,
+            first.VersionNumber,
+            first.Title,
+            first.ValidityMonths,
+            first.Chapters,
+            version.Description?.Value);
     }
 
     public static TestDefinitionPublishedV1 ToTestDefinitionPublishedV1(this CourseVersion version)
@@ -90,4 +106,27 @@ public static class EditorialIntegrationEventMappings
                 readUrls[chapter.Id].Url,
                 readUrls[chapter.Id].ExpiresAt))]);
     }
+
+    /// <summary>
+    /// The version's thumbnail, with the read URL signed on it and that URL's expiry; its type is read from the issued
+    /// name's extension. A version without a thumbnail of a known type is a bug of the caller, which releases one only
+    /// when it signed one, and it signs only a thumbnail of a known type.
+    /// </summary>
+    public static CourseThumbnailReleasedV1 ToCourseThumbnailReleasedV1(this CourseVersion version, BlobUrl readUrl)
+    {
+        Ensure.That(version).IsNotNull();
+        Ensure.That(readUrl).IsNotNull();
+
+        var thumbnail = version.Thumbnail ?? throw new UnreachableException($"The version {version.Id.Value} has no thumbnail to release.");
+        var type = ThumbnailUploads.TypeOf(thumbnail).Match(known => known, () => throw new UnreachableException($"The thumbnail '{thumbnail.Value}' was signed though it has no thumbnail's extension."));
+        return new CourseThumbnailReleasedV1(version.Id.Value, type.ToV1(), readUrl.Url, readUrl.ExpiresAt);
+    }
+
+    private static ThumbnailTypeV1 ToV1(this ThumbnailType type) => type switch
+    {
+        ThumbnailType.Png => ThumbnailTypeV1.Png,
+        ThumbnailType.Jpeg => ThumbnailTypeV1.Jpeg,
+        ThumbnailType.Webp => ThumbnailTypeV1.Webp,
+        _ => throw new UnreachableException($"{type} is no thumbnail type."),
+    };
 }

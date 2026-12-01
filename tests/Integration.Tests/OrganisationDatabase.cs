@@ -15,6 +15,8 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
 {
     private const string MailRequestType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.InvitationMailRequestedV1";
 
+    private const string ErasureConfirmationType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.ErasureConfirmationMailRequestedV1";
+
     /// <summary>The link hashes of the membership aliased <c>m</c>, in hash order, as one array: empty when it keeps none.</summary>
     private const string LinkHashes = "array(SELECT l.token_hash FROM organisation.invitation_links l WHERE l.membership_id = m.id ORDER BY l.token_hash)";
 
@@ -999,6 +1001,94 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             connection);
         command.Parameters.AddWithValue("id", envelope);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"There is no stored envelope {envelope}.");
+    }
+
+    /// <summary>
+    /// Writes a pending erasure of the person by hand (#514), as the request logs it, but without its confirmation mail
+    /// request: nothing handles it, so it stays pending for as long as the test needs.
+    /// </summary>
+    public async Task<Guid> InsertPendingErasureAsync(Guid person, Guid requestedBy, CancellationToken cancellationToken)
+    {
+        var erasure = Guid.CreateVersion7();
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO organisation.erasures (id, requested_by, requested_at, confirmation, confirmation_handled_at, person_id)
+            VALUES (@id, @requestedBy, now(), 'Pending', NULL, @person)
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", erasure);
+        command.Parameters.AddWithValue("requestedBy", requestedBy);
+        command.Parameters.AddWithValue("person", person);
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
+        return erasure;
+    }
+
+    /// <summary>How many erasures in the log hold the person, that is, are pending for them (#514).</summary>
+    public async Task<long> PendingErasuresOfAsync(Guid person, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM organisation.erasures WHERE person_id = @person", connection);
+        command.Parameters.AddWithValue("person", person);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
+    }
+
+    /// <summary>
+    /// Polls the service's dead letters until it holds the confirmation mail request of the erasure (#512), matched by
+    /// its body holding the erasure's id, and answers the dead letter's id. Fails the test when there is none within
+    /// <paramref name="within"/>.
+    /// </summary>
+    public async Task<Guid> ErasureConfirmationDeadLetterAsync(Guid erasure, TimeSpan within, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        var started = TimeProvider.System.GetTimestamp();
+        while (true)
+        {
+            await using var command = new NpgsqlCommand(
+                """
+                SELECT id FROM wolverine.wolverine_dead_letters
+                WHERE message_type = @type AND position(convert_to(@erasure, 'UTF8') in body) > 0
+                LIMIT 1
+                """,
+                connection);
+            command.Parameters.AddWithValue("type", ErasureConfirmationType);
+            command.Parameters.AddWithValue("erasure", erasure.ToString("D"));
+            if (await command.ExecuteScalarAsync(cancellationToken) is Guid deadLetter)
+            {
+                return deadLetter;
+            }
+
+            if (TimeProvider.System.GetElapsedTime(started) >= within)
+            {
+                throw new TimeoutException($"Organisation had not dead-lettered the confirmation mail request of erasure {erasure} after {within.TotalSeconds:0} s");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// The dead letters of the service whose body holds the id in its D form, as Wolverine's JSON writes a Guid, each as
+    /// <c>&lt;message type&gt; (replayable: &lt;bool&gt;)</c>; asks once, without waiting.
+    /// </summary>
+    public async Task<List<string>> DeadLettersHoldingAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT message_type || ' (replayable: ' || replayable::text || ')' FROM wolverine.wolverine_dead_letters
+            WHERE position(convert_to(@id, 'UTF8') in body) > 0
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", id.ToString("D"));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<string> rows = [];
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            rows.Add(reader.GetString(0));
+        }
+
+        return rows;
     }
 
     /// <summary>Marks the dead letter replayable, so Wolverine delivers it again.</summary>

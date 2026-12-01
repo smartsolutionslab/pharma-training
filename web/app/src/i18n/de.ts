@@ -14,10 +14,11 @@ import type { AssignmentStatus } from '@/components/status/assignmentStatus';
 // addresses the user as "Sie". vue-i18n reads @ { } | $ as syntax: write a literal one as {'@'}.
 export const de = {
   app: {
-    name: 'pharma-training',
+    name: 'Pharma Training',
   },
   language: {
     label: 'Sprache',
+    current: 'Sprache: {language}',
     de: 'Deutsch',
     en: 'English',
   },
@@ -69,6 +70,7 @@ export const de = {
   },
   theme: {
     label: 'Farbschema',
+    current: 'Farbschema: {theme}',
     light: 'Hell',
     dark: 'Dunkel',
     system: 'System',
@@ -125,6 +127,19 @@ export const de = {
         version: { title: 'Schulungsversion' },
         test: { title: 'Test' },
       },
+    },
+  },
+  catalog: {
+    courses: {
+      intro: 'Die veröffentlichten Schulungen. Weisen Sie eine Schulung Ihrem Team zu.',
+      title: 'Veröffentlichte Schulungen',
+      empty: 'Es ist noch keine Schulung veröffentlicht.',
+      loadFailed: 'Die Schulungen konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
+      version: 'Version {number}',
+      validity: 'Gültig einen Monat | Gültig {count} Monate',
+      assign: 'Zuweisen',
+      assignCourse: 'Zuweisen: {title}',
     },
   },
   certification: {
@@ -279,11 +294,8 @@ export const de = {
       failed: 'Die Schulung konnte nicht zugewiesen werden. Versuchen Sie es erneut.',
       course: {
         title: 'Schulung wählen',
-        columns: {
-          title: 'Titel',
-          version: 'Version',
-          validity: 'Gültigkeit',
-        },
+        chosen: 'Gewählt: {title}',
+        version: 'Version {number}',
         months: 'ein Monat | {count} Monate',
         choose: '{title} wählen',
         required: 'Wählen Sie eine Schulung.',
@@ -610,6 +622,28 @@ export const de = {
       durationRequired: 'Geben Sie die Dauer an, z. B. 12:30.',
       durationInvalid: 'Die Dauer liegt zwischen 0:01 und 240:00.',
     },
+    details: {
+      title: 'Beschreibung und Vorschaubild',
+      description: 'Beschreibung',
+      descriptionCount: '{count} von {max} Zeichen',
+      descriptionRequired: 'Beschreiben Sie die Schulung.',
+      descriptionTooLong: 'Eine Beschreibung hat höchstens {max} Zeichen.',
+      noDescription: 'Die Schulung hat noch keine Beschreibung.',
+      save: 'Beschreibung speichern',
+      saved: 'Die Beschreibung wurde gespeichert.',
+      saveFailed: 'Die Beschreibung konnte nicht gespeichert werden.',
+      thumbnail: 'Vorschaubild',
+      thumbnailHint: 'Ein PNG-, JPEG- oder WebP-Bild von höchstens 2 MiB.',
+      thumbnailAlt: 'Aktuelles Vorschaubild',
+      noThumbnail: 'Die Schulung hat kein Vorschaubild.',
+      thumbnailSaved: 'Das Vorschaubild wurde gespeichert.',
+      thumbnailWrongType: 'Wählen Sie ein PNG-, JPEG- oder WebP-Bild.',
+      thumbnailTooLarge: 'Das Bild ist zu groß: höchstens {max} MiB.',
+      thumbnailEmpty: 'Das Bild ist leer.',
+      removeThumbnail: 'Vorschaubild entfernen',
+      thumbnailRemoved: 'Das Vorschaubild wurde entfernt.',
+      thumbnailRemoveFailed: 'Das Vorschaubild konnte nicht entfernt werden.',
+    },
     upload: {
       progress: 'Upload von {name}',
       progressValue: '{percent} hochgeladen',
@@ -756,6 +790,8 @@ export const de = {
         title: 'Checkliste zur Veröffentlichung',
         done: 'Erfüllt:',
         open: 'Offen:',
+        description: 'Die Schulung hat eine Beschreibung.',
+        descriptionMissing: 'Die Schulung braucht eine Beschreibung.',
         chapters: 'Die Version hat Kapitel.',
         chaptersMissing: 'Die Version braucht mindestens ein Kapitel.',
         questions: 'Der Test hat die verlangte Frage. | Der Test hat alle {count} verlangten Fragen.',
@@ -1114,6 +1150,7 @@ export const de = {
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an der Version gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
       'course-version-not-found': 'Diese Version gibt es nicht mehr.',
+      'description-missing': 'Eine Schulung braucht eine Beschreibung, bevor sie eingereicht oder veröffentlicht wird.',
       'file-in-use': 'Diese Datei gehört schon zu einem anderen Kapitel der Version.',
       'four-eyes':
         'Mit Vier-Augen-Freigabe darf nicht veröffentlichen, wer die Version eingereicht oder ihre Testvorgaben zuletzt geändert hat. Bitten Sie eine andere Person aus der Redaktion.',
@@ -1126,6 +1163,7 @@ export const de = {
       'invalid-chapter-text': 'Der Text eines Kapitels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-chapter-title': 'Der Titel eines Kapitels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-course-title': 'Der Titel einer Schulung hat 1 bis {max} Zeichen und darf nicht leer sein.',
+      'invalid-description': 'Eine Beschreibung hat 1 bis 500 Zeichen reinen Text.',
       'invalid-passing-score': 'Die Bestehensgrenze liegt zwischen {min} und {max} Prozent.',
       'invalid-question-count': 'Ein Test hat {min} bis {max} Fragen.',
       'invalid-question-text': 'Eine Frage hat 1 bis {max} Zeichen und darf nicht leer sein.',
@@ -1133,6 +1171,8 @@ export const de = {
       'invalid-return-reason': 'Der Grund enthält unzulässige Steuer- oder Formatzeichen oder ist zu lang.',
       'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-status': 'Diesen Status gibt es nicht.',
+      'invalid-thumbnail-file': 'Das Vorschaubild ist ungültig. Laden Sie es erneut hoch.',
+      'invalid-thumbnail-type': 'Ein Vorschaubild ist ein PNG-, JPEG- oder WebP-Bild.',
       'invalid-upload-kind': 'Hochladen lassen sich nur Dateien für PDF- und Videokapitel.',
       'invalid-validity': 'Die Gültigkeit liegt zwischen {min} und {max} Monaten.',
       'invalid-video-duration': 'Ein Video dauert höchstens {hours} Stunden.',
@@ -1161,6 +1201,7 @@ export const de = {
       'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'single-choice-one-correct': 'Eine Single-Choice-Frage hat genau eine richtige Antwort.',
       'test-incomplete': 'Der Test hat nicht die vorgegebene Anzahl Fragen.',
+      'thumbnail-not-accepted': 'Die Datei ist kein PNG-, JPEG- oder WebP-Bild von höchstens 2 MiB.',
       'too-few-options': 'Eine Frage braucht mindestens {min} Antwortoptionen.',
       'too-many-questions': 'Ein Test hat höchstens {max} Fragen.',
       'too-much-content-to-draft':

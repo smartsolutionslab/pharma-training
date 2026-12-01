@@ -107,6 +107,8 @@ export function versionOf(
     chapters: [introduction, handout],
     questions: [handWritten, approvedAi, unreviewedAi],
     blueprint: { questions: 10, passingScorePercent: 80, validityMonths: 12 },
+    description: 'Was die Apotheke täglich für saubere Hände tut.',
+    thumbnailUrl: null,
     ...changes,
   };
 }

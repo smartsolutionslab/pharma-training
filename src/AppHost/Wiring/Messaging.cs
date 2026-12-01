@@ -6,7 +6,8 @@ using Aspire.Hosting.Azure;
 namespace Aspire.Hosting;
 
 /// <summary>
-/// The broker, RabbitMQ, as a container whose data outlives a restart on a named volume. In run mode it has its management
+/// The broker, RabbitMQ, as a container whose data outlives a restart on a named volume, published to staging without one
+/// (#498). In run mode it has its management
 /// UI and the admin user and password Aspire generates, as it always had. Published (docs/adr/0005), it is a Container App
 /// that never runs a second replica, without the management UI, with the admin user and password the deployment sets.
 /// No service holds the admin's credentials (docs/adr/0011): every service connects as a user of its own, named after its
@@ -149,9 +150,12 @@ public static partial class Messaging
         var password = secrets.Secret($"{Name}-password");
         var published = builder.AddRabbitMQ(Name, userName, password)
             .WithImageSHA256(PublishedDigest)
-            .WithDataVolume()
             .WithSecret(AdminPasswordVariable, password, secrets)
             .WithSingleReplica();
+        // No deployed broker has a volume (#531, the owner's interim decision on #498): Container Apps backs a volume with
+        // Azure Files (SMB), which cannot hold the Erlang cookie's 0600, and the broker stopped at every boot. Its users,
+        // permissions and topology come from the definitions at every boot; what its queues hold is lost on a restart, and
+        // the services' outboxes send again what the broker never acknowledged. Azure Service Bus replaces it (#532).
         // Each service's password is a secret the deployment sets (messaging-<module>-password), kept in the Key Vault.
         var publishedUsers = Users(builder, module => secrets.Secret($"{Name}-{module}-password"));
         // The definitions hold no password, only placeholders, so they are a plain value; the broker reads each password

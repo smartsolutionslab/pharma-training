@@ -198,3 +198,13 @@ test('no module, no page below a module and no detail page is for the public', (
 
   expect(pages.filter((page) => page.audience === 'public').map((page) => page.path)).toEqual([]);
 });
+
+// A module may be routable without a navigation entry (#506): Assessment's tests are reached from the course player,
+// and its own address, which has no page, leads to the learner's courses.
+test("only Assessment is routable without a navigation entry, and its own address leads to the learner's courses", () => {
+  expect(
+    moduleRoutes
+      .filter((route) => route.listed === false)
+      .map((route) => ({ path: route.path, redirect: 'redirect' in route ? route.redirect : undefined })),
+  ).toEqual([{ path: 'assessment', redirect: '/learning' }]);
+});

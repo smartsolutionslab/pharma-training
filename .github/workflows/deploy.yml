@@ -66,39 +66,31 @@ jobs:
             exit 1
           fi
           echo "Deploying to $RESOURCE_GROUP in $LOCATION."
-      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011, D3): the
-      # environment's secret MESSAGING_<MODULE>_PASSWORD for each service host, found as the AppHost finds them
-      # (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module is listed here. It names a missing or
-      # unsafe secret, never its value. SECRETS holds every secret of the environment: never run this step with set -x or
-      # echo a line that expands it, which would print them all (GitHub masks each value, not every encoding of it).
+      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011, D3), derived from the
+      # environment's one secret MESSAGING_SERVICES_KEY as HMAC-SHA256(key, <module>) in hex, for each service host found
+      # as the AppHost finds them (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module is listed here and a
+      # new one needs no secret of its own. The key reaches python3 through the environment, never a command line; no value
+      # is printed (WorkflowsNeverReadEverySecret).
       - name: Each service's broker password
         env:
-          SECRETS: ${{ toJSON(secrets) }}
+          MESSAGING_SERVICES_KEY: ${{ secrets.MESSAGING_SERVICES_KEY }}
         run: |
+          if [ "${#MESSAGING_SERVICES_KEY}" -lt 32 ]; then
+            echo "::error::The environment's secret MESSAGING_SERVICES_KEY is missing or shorter than 32 characters (openssl rand -hex 32)."
+            exit 1
+          fi
           count=0
-          failed=0
           for project in src/Services/*/Host/Host.csproj; do
             module="$(sed -n 's:.*<ModuleName>\(.*\)</ModuleName>.*:\1:p' "$project")"
             if [ -z "$module" ]; then
               echo "::error file=$project::$project names no <ModuleName>."
               exit 1
             fi
-            secret="MESSAGING_$(printf '%s' "$module" | tr '[:lower:]-' '[:upper:]_')_PASSWORD"
-            password="$(jq --raw-output --arg name "$secret" '.[$name] // empty' <<< "$SECRETS")"
-            if [ -z "$password" ]; then
-              echo "::error::The environment has no secret $secret, the broker password of $module."
-              failed=1
-              continue
-            fi
-            if ! [[ "$password" =~ ^[A-Za-z0-9._~-]+$ ]]; then
-              echo "::error::The secret $secret is not URI-safe; it may hold letters, digits, '-', '.', '_' and '~' alone."
-              failed=1
-              continue
-            fi
+            password="$(MODULE="$module" python3 -c 'import hashlib, hmac, os; print(hmac.new(os.environ["MESSAGING_SERVICES_KEY"].encode(), os.environ["MODULE"].encode(), hashlib.sha256).hexdigest())')"
+            echo "::add-mask::$password"
             echo "Parameters__messaging-$module-password=$password" >> "$GITHUB_ENV"
             count=$((count + 1))
           done
-          test "$failed" -eq 0
           echo "Set the broker password of $count services."
           test "$count" -gt 0
       - name: Deploy staging
@@ -116,6 +108,8 @@ jobs:
           Parameters__keycloak-admin-password: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
+          # The owner's address for operational alerts, a burst of erasures among them (#514); it has no default.
+          Parameters__owner-address: ${{ vars.OWNER_ADDRESS }}
           # Staging sends to a Mailpit of its own, whose inbox the staging end-to-end run reads behind this basic auth,
           # user:password (#130); it needs no relay.
           Parameters__mailpit-ui-auth: ${{ secrets.MAILPIT_UI_AUTH }}
@@ -139,21 +133,10 @@ jobs:
           fi
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e staging --non-interactive --nologo --clear-cache
 
-  # The MVP 1 flow against what staging now runs (#130, x1-staging.yml). Production does not wait for it: its reviewers see
-  # its result before they approve.
-  x1:
-    needs: staging
-    uses: ./.github/workflows/x1-staging.yml
-    # No secrets: the run's job reads its two from the staging environment it names, and inherit would hand it every
-    # secret this workflow holds (StagingEndToEndRunTakesNoSecretsFromItsCaller).
-
-  # The demo data on what staging now runs (#457, demo-seed-staging.yml, docs/adr/0042). Staging alone: production neither
-  # calls nor waits for it (DemoSeedRunsOnStagingAlone).
-  demo-seed:
-    needs: staging
-    uses: ./.github/workflows/demo-seed-staging.yml
-    # No secrets: the seed's job reads its three from the staging environment it names, and inherit would hand it every
-    # secret this workflow holds (StagingEndToEndRunTakesNoSecretsFromItsCaller).
+  # The MVP 1 flow (#130, x1-staging.yml) and the demo data (#457, demo-seed-staging.yml) run on their own once this run
+  # completes on main, against what staging then runs: GitHub gives a called workflow none of the staging environment's
+  # secrets (docs/adr/0049, StagingRunsStartOnTheirOwnAfterTheDeploy). Production neither calls nor waits for them; start
+  # a run with production after the staging run's x1-staging run is green.
 
   production:
     needs: staging
@@ -198,39 +181,31 @@ jobs:
             exit 1
           fi
           echo "Deploying to $RESOURCE_GROUP in $LOCATION."
-      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011, D3): the
-      # environment's secret MESSAGING_<MODULE>_PASSWORD for each service host, found as the AppHost finds them
-      # (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module is listed here. It names a missing or
-      # unsafe secret, never its value. SECRETS holds every secret of the environment: never run this step with set -x or
-      # echo a line that expands it, which would print them all (GitHub masks each value, not every encoding of it).
+      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011, D3), derived from the
+      # environment's one secret MESSAGING_SERVICES_KEY as HMAC-SHA256(key, <module>) in hex, for each service host found
+      # as the AppHost finds them (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module is listed here and a
+      # new one needs no secret of its own. The key reaches python3 through the environment, never a command line; no value
+      # is printed (WorkflowsNeverReadEverySecret).
       - name: Each service's broker password
         env:
-          SECRETS: ${{ toJSON(secrets) }}
+          MESSAGING_SERVICES_KEY: ${{ secrets.MESSAGING_SERVICES_KEY }}
         run: |
+          if [ "${#MESSAGING_SERVICES_KEY}" -lt 32 ]; then
+            echo "::error::The environment's secret MESSAGING_SERVICES_KEY is missing or shorter than 32 characters (openssl rand -hex 32)."
+            exit 1
+          fi
           count=0
-          failed=0
           for project in src/Services/*/Host/Host.csproj; do
             module="$(sed -n 's:.*<ModuleName>\(.*\)</ModuleName>.*:\1:p' "$project")"
             if [ -z "$module" ]; then
               echo "::error file=$project::$project names no <ModuleName>."
               exit 1
             fi
-            secret="MESSAGING_$(printf '%s' "$module" | tr '[:lower:]-' '[:upper:]_')_PASSWORD"
-            password="$(jq --raw-output --arg name "$secret" '.[$name] // empty' <<< "$SECRETS")"
-            if [ -z "$password" ]; then
-              echo "::error::The environment has no secret $secret, the broker password of $module."
-              failed=1
-              continue
-            fi
-            if ! [[ "$password" =~ ^[A-Za-z0-9._~-]+$ ]]; then
-              echo "::error::The secret $secret is not URI-safe; it may hold letters, digits, '-', '.', '_' and '~' alone."
-              failed=1
-              continue
-            fi
+            password="$(MODULE="$module" python3 -c 'import hashlib, hmac, os; print(hmac.new(os.environ["MESSAGING_SERVICES_KEY"].encode(), os.environ["MODULE"].encode(), hashlib.sha256).hexdigest())')"
+            echo "::add-mask::$password"
             echo "Parameters__messaging-$module-password=$password" >> "$GITHUB_ENV"
             count=$((count + 1))
           done
-          test "$failed" -eq 0
           echo "Set the broker password of $count services."
           test "$count" -gt 0
       - name: Deploy production
@@ -249,6 +224,8 @@ jobs:
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
           Parameters__smtp-host: ${{ vars.SMTP_HOST }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
+          # The owner's address for operational alerts, a burst of erasures among them (#514); it has no default.
+          Parameters__owner-address: ${{ vars.OWNER_ADDRESS }}
           Parameters__smtp-username: ${{ secrets.SMTP_USERNAME }}
           Parameters__smtp-password: ${{ secrets.SMTP_PASSWORD }}
           Parameters__frontend-url: ${{ vars.FRONTEND_URL }}

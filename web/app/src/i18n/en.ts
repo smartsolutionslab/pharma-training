@@ -3,10 +3,11 @@ import type { MessageSchema } from './de';
 // The English catalog. It follows the glossary's code column; the keys are the German catalog's.
 export const en: MessageSchema = {
   app: {
-    name: 'pharma-training',
+    name: 'Pharma Training',
   },
   language: {
     label: 'Language',
+    current: 'Language: {language}',
     de: 'Deutsch',
     en: 'English',
   },
@@ -58,6 +59,7 @@ export const en: MessageSchema = {
   },
   theme: {
     label: 'Theme',
+    current: 'Theme: {theme}',
     light: 'Light',
     dark: 'Dark',
     system: 'System',
@@ -114,6 +116,19 @@ export const en: MessageSchema = {
         version: { title: 'Course version' },
         test: { title: 'Test' },
       },
+    },
+  },
+  catalog: {
+    courses: {
+      intro: 'The published courses. Assign a course to your team.',
+      title: 'Published courses',
+      empty: 'No course has been published yet.',
+      loadFailed: 'The courses could not be loaded.',
+      retry: 'Try again',
+      version: 'Version {number}',
+      validity: 'Valid for one month | Valid for {count} months',
+      assign: 'Assign',
+      assignCourse: 'Assign: {title}',
     },
   },
   certification: {
@@ -266,11 +281,8 @@ export const en: MessageSchema = {
       failed: 'The course could not be assigned. Please try again.',
       course: {
         title: 'Choose a course',
-        columns: {
-          title: 'Title',
-          version: 'Version',
-          validity: 'Validity',
-        },
+        chosen: 'Chosen: {title}',
+        version: 'Version {number}',
         months: 'one month | {count} months',
         choose: 'Choose {title}',
         required: 'Choose a course.',
@@ -594,6 +606,28 @@ export const en: MessageSchema = {
       durationRequired: 'Enter the duration, e.g. 12:30.',
       durationInvalid: 'The duration is between 0:01 and 240:00.',
     },
+    details: {
+      title: 'Description and thumbnail',
+      description: 'Description',
+      descriptionCount: '{count} of {max} characters',
+      descriptionRequired: 'Describe the course.',
+      descriptionTooLong: 'A description has at most {max} characters.',
+      noDescription: 'The course has no description yet.',
+      save: 'Save description',
+      saved: 'The description was saved.',
+      saveFailed: 'The description could not be saved.',
+      thumbnail: 'Thumbnail',
+      thumbnailHint: 'A PNG, JPEG or WebP image of at most 2 MiB.',
+      thumbnailAlt: 'Current thumbnail',
+      noThumbnail: 'The course has no thumbnail.',
+      thumbnailSaved: 'The thumbnail was saved.',
+      thumbnailWrongType: 'Choose a PNG, JPEG or WebP image.',
+      thumbnailTooLarge: 'The image is too large: at most {max} MiB.',
+      thumbnailEmpty: 'The image is empty.',
+      removeThumbnail: 'Remove thumbnail',
+      thumbnailRemoved: 'The thumbnail was removed.',
+      thumbnailRemoveFailed: 'The thumbnail could not be removed.',
+    },
     upload: {
       progress: 'Uploading {name}',
       progressValue: '{percent} uploaded',
@@ -738,6 +772,8 @@ export const en: MessageSchema = {
         title: 'Publishing checklist',
         done: 'Done:',
         open: 'Open:',
+        description: 'The course has a description.',
+        descriptionMissing: 'The course needs a description.',
         chapters: 'The version has chapters.',
         chaptersMissing: 'The version needs at least one chapter.',
         questions:
@@ -1081,6 +1117,7 @@ export const en: MessageSchema = {
       'course-version-changed': 'The version has changed in the meantime. Reload it and repeat the change.',
       'concurrent-save': 'Another change to the version was saved at the same moment; nothing was saved. Try again.',
       'course-version-not-found': 'This version no longer exists.',
+      'description-missing': 'A course needs a description before it is submitted or published.',
       'file-in-use': 'This file already belongs to another chapter of the version.',
       'four-eyes':
         'Four-eyes approval does not let whoever submitted the version or last changed its test blueprint publish it. Ask another editor.',
@@ -1093,6 +1130,7 @@ export const en: MessageSchema = {
       'invalid-chapter-text': "A chapter's text has 1 to {max} characters and must not be blank.",
       'invalid-chapter-title': "A chapter's title has 1 to {max} characters and must not be blank.",
       'invalid-course-title': "A course's title has 1 to {max} characters and must not be blank.",
+      'invalid-description': 'A description has 1 to 500 characters of plain text.',
       'invalid-passing-score': 'The passing score is between {min} and {max} percent.',
       'invalid-question-count': 'A test has {min} to {max} questions.',
       'invalid-question-text': 'A question has 1 to {max} characters and must not be blank.',
@@ -1101,6 +1139,8 @@ export const en: MessageSchema = {
         'The reason contains control or formatting characters that are not allowed, or is too long.',
       'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'invalid-status': 'This status does not exist.',
+      'invalid-thumbnail-file': 'The thumbnail is invalid. Upload it again.',
+      'invalid-thumbnail-type': 'A thumbnail is a PNG, JPEG or WebP image.',
       'invalid-upload-kind': 'Only files for PDF and video chapters can be uploaded.',
       'invalid-validity': 'The validity is between {min} and {max} months.',
       'invalid-video-duration': 'A video lasts at most {hours} hours.',
@@ -1128,6 +1168,7 @@ export const en: MessageSchema = {
       'sample-not-found': 'This sample does not exist.',
       'single-choice-one-correct': 'A single-choice question has exactly one correct answer.',
       'test-incomplete': 'The test does not have the number of questions its blueprint asks for.',
+      'thumbnail-not-accepted': 'The file is not a PNG, JPEG or WebP image of at most 2 MiB.',
       'too-few-options': 'A question needs at least {min} answer options.',
       'too-many-questions': 'A test has at most {max} questions.',
       'too-much-content-to-draft':

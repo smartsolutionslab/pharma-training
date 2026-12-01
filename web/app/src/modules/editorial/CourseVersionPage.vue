@@ -20,6 +20,7 @@ import { notify } from '@/lib/notify';
 import ChapterForm from './ChapterForm.vue';
 import ChapterList from './ChapterList.vue';
 import ConfirmWorkflowDialog from './ConfirmWorkflowDialog.vue';
+import CourseDetailsForm from './CourseDetailsForm.vue';
 import { inboxStatuses } from './inboxQuery';
 import { publishChecklist, type PublishRefusal } from './publishChecklist';
 import PublishChecklist from './PublishChecklist.vue';
@@ -32,8 +33,8 @@ import { useDraftNextVersion } from './useDraftNextVersion';
 import { useReorderChapters } from './useReorderChapters';
 import { type WorkflowAction, workflowFailure, workflowFailureText } from './workflowErrors';
 
-// A course version (/editorial/versions/:id): its title, number and status, the way back to its inbox tab, and its
-// chapters. Only a draft can be changed; any other status says why not and shows its chapters read-only.
+// A course version (/editorial/versions/:id): its title, number and status, the way back to its inbox tab, its
+// description and thumbnail, and its chapters. Only a draft can be changed; any other status says why not and shows its chapters read-only.
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id ?? ''));
@@ -402,6 +403,7 @@ async function confirmRemove(chapter: EditorialChapterDto) {
         </div>
       </section>
       <ReturnHistory ref="returnHistory" :version-id="id" />
+      <CourseDetailsForm :version-id="id" />
       <section aria-labelledby="course-version-chapters" class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="course-version-chapters">{{ t('editorial.chapters.title') }}</h2>

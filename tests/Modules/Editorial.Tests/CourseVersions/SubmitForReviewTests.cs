@@ -16,6 +16,7 @@ public class SubmitForReviewTests
     public async Task A_complete_draft_is_submitted_by_the_caller()
     {
         var version = ReadyToSubmit();
+        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
         var submitted = await Handler().HandleAsync(new SubmitForReview(version.Id, Reviewer), TestContext.Current.CancellationToken);
@@ -76,6 +77,7 @@ public class SubmitForReviewTests
     public async Task A_submit_that_lost_a_race_answers_changed()
     {
         var version = ReadyToSubmit();
+        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));

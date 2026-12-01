@@ -28,6 +28,9 @@ public class EditorialRepublishTests(AspireFixture aspire)
 {
     private const string CourseVersionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
     private const string TestDefinitionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV1";
+    // #509: Catalog and Compliance take the version from V2; Learning still from V1.
+    private const string CourseVersionPublishedV2Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+
     private const string CourseVersionRetiredExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
 
     private const string ComplianceVersionsById = "select count(*) from compliance.course_versions where id = @id";
@@ -145,18 +148,21 @@ public class EditorialRepublishTests(AspireFixture aspire)
         await RepublishAsync(client, cancellationToken);
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedExchange, cancellationToken);
+        await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV2Exchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionRetiredExchange, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         var courseQueue = await Broker.BindQueueAsync(channel, CourseVersionPublishedExchange, cancellationToken);
+        var courseV2Queue = await Broker.BindQueueAsync(channel, CourseVersionPublishedV2Exchange, cancellationToken);
         var retiredQueue = await Broker.BindQueueAsync(channel, CourseVersionRetiredExchange, cancellationToken);
         await RepublishAsync(client, cancellationToken);
 
         var (courseMessage, _) = await Broker.ReceiveWithMessageIdAsync(channel, courseQueue, received => VersionOf(received) == published.Id, cancellationToken);
+        var (courseV2Message, _) = await Broker.ReceiveWithMessageIdAsync(channel, courseV2Queue, received => VersionOf(received) == published.Id, cancellationToken);
         var (retiredMessage, _) = await Broker.ReceiveWithMessageIdAsync(channel, retiredQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        await ComplianceDatabase.WaitUntilHandledAsync(aspire, courseMessage, cancellationToken);
+        await ComplianceDatabase.WaitUntilHandledAsync(aspire, courseV2Message, cancellationToken);
         await ComplianceDatabase.WaitUntilHandledAsync(aspire, retiredMessage, cancellationToken);
         await LearningDatabase.WaitUntilHandledAsync(aspire, courseMessage, cancellationToken);
-        await CatalogDatabase.WaitUntilHandledAsync(aspire, courseMessage, cancellationToken);
+        await CatalogDatabase.WaitUntilHandledAsync(aspire, courseV2Message, cancellationToken);
         await CatalogDatabase.WaitUntilHandledAsync(aspire, retiredMessage, cancellationToken);
 
         (await ComplianceDatabase.CountAsync(aspire, ComplianceVersionsById, published.Id, cancellationToken)).ShouldBe(1);
@@ -164,10 +170,10 @@ public class EditorialRepublishTests(AspireFixture aspire)
         (await LearningDatabase.CountAsync(aspire, LearningVersionsById, published.Id, cancellationToken)).ShouldBe(1);
         (await CatalogDatabase.CountAsync(aspire, CatalogVersionsById, published.Id, cancellationToken)).ShouldBe(1);
         (await CatalogDatabase.CountAsync(aspire, CatalogRetirementsById, published.Id, cancellationToken)).ShouldBe(1);
-        (await ComplianceDatabase.CountAsync(aspire, DeadLettersById, courseMessage, cancellationToken)).ShouldBe(0);
+        (await ComplianceDatabase.CountAsync(aspire, DeadLettersById, courseV2Message, cancellationToken)).ShouldBe(0);
         (await ComplianceDatabase.CountAsync(aspire, DeadLettersById, retiredMessage, cancellationToken)).ShouldBe(0);
         (await LearningDatabase.CountAsync(aspire, DeadLettersById, courseMessage, cancellationToken)).ShouldBe(0);
-        (await CatalogDatabase.CountAsync(aspire, DeadLettersById, courseMessage, cancellationToken)).ShouldBe(0);
+        (await CatalogDatabase.CountAsync(aspire, DeadLettersById, courseV2Message, cancellationToken)).ShouldBe(0);
         (await CatalogDatabase.CountAsync(aspire, DeadLettersById, retiredMessage, cancellationToken)).ShouldBe(0);
     }
 

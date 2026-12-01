@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text.Json;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Tests.CourseVersions;
 
@@ -11,7 +13,7 @@ public class GetCourseVersionTests
     [Fact]
     public async Task An_unknown_id_and_the_empty_guid_are_not_found()
     {
-        var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore());
+        var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore(), Substitute.For<IBlobUrls>());
         var id = Guid.CreateVersion7();
 
         var unknown = await handler.HandleAsync(new GetCourseVersion(id), TestContext.Current.CancellationToken);
@@ -30,10 +32,10 @@ public class GetCourseVersionTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        var published = CourseVersionEvents.Published(courseId, courseVersionId, 2, "Kühlkette in der Apotheke");
-        await new CourseVersionPublishedV1Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken);
+        var published = CourseVersionEvents.PublishedV2(courseId, courseVersionId, 2, "Kühlkette in der Apotheke");
+        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken);
 
-        var read = await new GetCourseVersionHandler(store).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
 
         var version = read.Value;
         version.CourseId.ShouldBe(courseId);
@@ -43,6 +45,8 @@ public class GetCourseVersionTests
         version.ValidityMonths.ShouldBe(24);
         version.IsRetired.ShouldBeFalse();
         version.Status.ShouldBe(CatalogCourseVersionStatus.Current);
+        version.Description.ShouldBeNull();
+        version.ThumbnailUrl.ShouldBeNull();
         var text = published.Chapters.Single(chapter => chapter.Position == 1);
         var video = published.Chapters.Single(chapter => chapter.Position == 2);
         var pdf = published.Chapters.Single(chapter => chapter.Position == 3);
@@ -63,10 +67,10 @@ public class GetCourseVersionTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV1Consumer(store, store).HandleAsync(CourseVersionEvents.Published(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
 
-        var read = await new GetCourseVersionHandler(store).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
 
         read.Value.CourseVersionId.ShouldBe(courseVersionId);
         read.Value.IsRetired.ShouldBeTrue();
@@ -171,6 +175,108 @@ public class GetCourseVersionTests
     }
 
     [Fact]
+    public async Task A_version_is_read_with_its_description()
+    {
+        var store = new InMemoryCourseVersionStore();
+        var courseVersionId = Guid.CreateVersion7();
+        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", "Hygiene in der Apotheke:\nHände, Flächen, Geräte."),
+            TestContext.Current.CancellationToken);
+
+        var read = await ReadAsync(store, courseVersionId);
+
+        read.Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
+    }
+
+    [Theory]
+    [InlineData(ThumbnailType.Png, "png", "image/png")]
+    [InlineData(ThumbnailType.Jpeg, "jpg", "image/jpeg")]
+    [InlineData(ThumbnailType.Webp, "webp", "image/webp")]
+    public async Task A_version_with_a_thumbnail_is_read_with_a_url_signed_for_catalogs_copy_for_fifteen_minutes_as_an_attachment(ThumbnailType type, string extension, string contentType)
+    {
+        var store = new InMemoryCourseVersionStore();
+        var urls = SigningUrls();
+        var courseVersionId = Guid.CreateVersion7();
+        await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
+        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = courseVersionId, Type = type });
+
+        var read = await ReadAsync(store, courseVersionId, urls);
+
+        var name = BlobName.From($"course-versions/{courseVersionId:D}/thumbnail.{extension}");
+        read.ThumbnailUrl.ShouldBe(SignedFor(name));
+        await urls.Received(1).CreateReadUrlAsync(name, BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment(contentType), Arg.Any<CancellationToken>());
+        urls.ReceivedCalls().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_version_without_a_thumbnail_is_read_without_a_url_and_nothing_is_signed()
+    {
+        var store = new InMemoryCourseVersionStore();
+        var urls = SigningUrls();
+        var courseVersionId = Guid.CreateVersion7();
+        var other = Guid.CreateVersion7();
+        await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
+        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = other, Type = ThumbnailType.Png });
+
+        var read = await ReadAsync(store, courseVersionId, urls);
+
+        read.ThumbnailUrl.ShouldBeNull();
+        urls.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_superseded_or_retired_version_is_read_with_its_own_thumbnail(bool retired)
+    {
+        var store = new InMemoryCourseVersionStore();
+        var urls = SigningUrls();
+        var courseId = Guid.CreateVersion7();
+        var v1 = Guid.CreateVersion7();
+        await PublishAsync(store, courseId, v1, 1);
+        await PublishAsync(store, courseId, Guid.CreateVersion7(), 2);
+        if (retired)
+        {
+            await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, v1), TestContext.Current.CancellationToken);
+        }
+
+        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = v1, Type = ThumbnailType.Png });
+
+        var read = await ReadAsync(store, v1, urls);
+
+        read.Status.ShouldBe(retired ? CatalogCourseVersionStatus.Retired : CatalogCourseVersionStatus.Superseded);
+        read.ThumbnailUrl.ShouldBe(SignedFor(BlobName.From($"course-versions/{v1:D}/thumbnail.png")));
+    }
+
+    [Fact]
+    public async Task An_unknown_version_signs_nothing()
+    {
+        var urls = SigningUrls();
+
+        var unknown = await new GetCourseVersionHandler(new InMemoryCourseVersionStore(), urls).HandleAsync(new GetCourseVersion(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+
+        unknown.IsSuccess.ShouldBeFalse();
+        urls.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    /// <summary>A failure to sign is broken infrastructure, not a refusal: it is thrown, and answers 500 (ADR 0051).</summary>
+    [Fact]
+    public async Task A_url_that_cannot_be_signed_throws()
+    {
+        var store = new InMemoryCourseVersionStore();
+        var urls = Substitute.For<IBlobUrls>();
+        var outage = new InvalidOperationException("The identity service did not answer.");
+        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
+        var courseVersionId = Guid.CreateVersion7();
+        await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
+        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = courseVersionId, Type = ThumbnailType.Png });
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => ReadAsync(store, courseVersionId, urls));
+
+        thrown.ShouldBeSameAs(outage);
+    }
+
+    [Fact]
     public void A_status_travels_by_name()
     {
         var json = JsonSerializer.Serialize(CatalogCourseVersionStatus.Superseded);
@@ -187,13 +293,24 @@ public class GetCourseVersionTests
     }
 
     private static Task PublishAsync(InMemoryCourseVersionStore store, Guid courseId, Guid courseVersionId, int versionNumber) =>
-        new CourseVersionPublishedV1Consumer(store, store).HandleAsync(
-            CourseVersionEvents.Published(courseId, courseVersionId, versionNumber, $"Hygiene {versionNumber}"),
+        new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV2(courseId, courseVersionId, versionNumber, $"Hygiene {versionNumber}"),
             TestContext.Current.CancellationToken);
 
-    private static async Task<CatalogCourseVersionDto> ReadAsync(InMemoryCourseVersionStore store, Guid courseVersionId)
+    private static async Task<CatalogCourseVersionDto> ReadAsync(InMemoryCourseVersionStore store, Guid courseVersionId, IBlobUrls? urls = null)
     {
-        var read = await new GetCourseVersionHandler(store).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, urls ?? Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
         return read.Value;
     }
+
+    /// <summary>Signs any name with a URL that names it, so a test sees which copy was signed.</summary>
+    private static IBlobUrls SigningUrls()
+    {
+        var urls = Substitute.For<IBlobUrls>();
+        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(new BlobUrl(SignedFor(call.Arg<BlobName>()), new DateTimeOffset(2026, 12, 1, 9, 15, 0, TimeSpan.Zero))));
+        return urls;
+    }
+
+    private static Uri SignedFor(BlobName name) => new($"https://catalog.blob.example/catalog/{name.Value}?sp=r&sig=signed");
 }

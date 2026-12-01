@@ -16,14 +16,14 @@ partial class CatalogModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261121180902_AddCourseVersions";
+    public override string LastMigrationId => "20261201171103_AddCourseVersionThumbnails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("catalog")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.3.26522.148")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -81,6 +81,11 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("course_id");
 
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("description");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasColumnType("text")
@@ -118,6 +123,24 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasName("pk_course_version_retirements");
 
                 b.ToTable("course_version_retirements", "catalog");
+            });
+
+        modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions.CourseVersionThumbnail", b =>
+            {
+                b.Property<Guid>("CourseVersionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("course_version_id");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("type");
+
+                b.HasKey("CourseVersionId")
+                    .HasName("pk_course_version_thumbnails");
+
+                b.ToTable("course_version_thumbnails", "catalog");
             });
 
         modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.Samples.Sample", b =>

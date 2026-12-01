@@ -13,8 +13,11 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
     private const string ChangedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipChangedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string RetiredType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
+
+    /// <summary>#509: what Compliance consumes in V1's place, V1's payload with the course's description after it.</summary>
+    private const string PublishedV2Type = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string EndingsById = "select count(*) from compliance.membership_endings where id = @id";
     private const string MembersByPerson = "select count(*) from compliance.members where person_id = @id";
     private const string RetirementsById = "select count(*) from compliance.course_version_retirements where id = @id";
@@ -130,6 +133,21 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         (await CourseVersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem()
             .ShouldBe(new CourseVersionRow(published.CourseId, 1, published.Title, 24));
         (await CountAsync(RetirementsById, published.CourseVersionId, cancellationToken)).ShouldBe(0);
+    }
+
+    /// <summary>#509: the description arrives with V2 and is stored beside the version, as it was sent.</summary>
+    [Fact]
+    public async Task A_version_published_with_a_description_is_stored_with_it()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
+        var described = new PublishedV2Event(published.CourseId, published.CourseVersionId, 1, published.Title, 24, published.Chapters, " Kühlkette:\nvom Wareneingang bis zur Abgabe. ", published.Metadata);
+
+        await DeliverAsync(PublishedV2Type, described, cancellationToken);
+
+        (await CourseVersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem()
+            .ShouldBe(new CourseVersionRow(published.CourseId, 1, published.Title, 24));
+        (await DescriptionsAsync(published.CourseVersionId, cancellationToken)).ShouldBe([" Kühlkette:\nvom Wareneingang bis zur Abgabe. "]);
     }
 
     [Fact]
@@ -270,6 +288,21 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         return rows;
     }
 
+    private async Task<List<string?>> DescriptionsAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    {
+        await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand("select description from compliance.course_versions where id = @id", connection);
+        command.Parameters.AddWithValue("id", courseVersionId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<string?> descriptions = [];
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            descriptions.Add(reader.IsDBNull(0) ? null : reader.GetString(0));
+        }
+
+        return descriptions;
+    }
+
     private Task<long> CountAsync(string query, Guid id, CancellationToken cancellationToken) =>
         ComplianceDatabase.CountAsync(aspire, query, id, cancellationToken);
 
@@ -286,6 +319,8 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
     private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
 
     private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+
+    private sealed record PublishedV2Event(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, string? Description, EventMetadata Metadata);
 
     private sealed record RetiredEvent(Guid CourseId, Guid CourseVersionId, EventMetadata Metadata);
 

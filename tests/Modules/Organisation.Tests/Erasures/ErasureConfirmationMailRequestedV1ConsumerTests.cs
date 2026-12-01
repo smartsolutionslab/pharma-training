@@ -177,7 +177,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
         setup.Home.Membership(setup.HomeMembership).Name.ShouldBeNull();
         setup.Home.Membership(setup.HomeMembership).Email.ShouldBeNull();
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress, "no address could be mailed");
+        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused, "Organisation held addresses, and the server refused every one for good");
         setup.Erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(setup.Erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -327,9 +327,40 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
 
         await mails.Received(1).SendAsync(Arg.Is<OutgoingMail>(mail => mail.To == address.Value), Arg.Any<CancellationToken>());
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress, "the account's address refused the mail for good");
+        erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused, "the account's address refused the mail for good");
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#512: addresses were held and every one refused for good; support must not read that as no address held.</summary>
+    [Fact]
+    public async Task Every_address_refused_for_good_records_the_confirmation_as_refused()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        await mails.Received(2).SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
+        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused);
+        setup.Erasure.ConfirmationHandledAt.ShouldBe(Timestamp.From(Start));
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#512, Q5: Organisation holds no address, and the account's verified address is refused for good.</summary>
+    [Fact]
+    public async Task An_account_address_refused_for_good_records_the_confirmation_as_refused()
+    {
+        var erasure = StoredErasure();
+        var address = EmailAddress.From($"account-{person.Value:N}@example.org");
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(new Account(Option<EmailAddress>.Some(address), IsServiceAccount: false, HoldsStaffRole: false)));
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        await mails.Received(1).SendAsync(Arg.Is<OutgoingMail>(mail => mail.To == address.Value), Arg.Any<CancellationToken>());
+        erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused);
         store.Commits.ShouldBe(1);
     }
 
@@ -347,6 +378,50 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         logger.Collector.Count.ShouldBeGreaterThan(0, "a dropped message is logged");
     }
 
+    /// <summary>#514: the commit that records the confirmation forgets the person's id on the erasure, whatever became of the mail.</summary>
+    [Theory]
+    [InlineData(ErasureConfirmation.Mailed)]
+    [InlineData(ErasureConfirmation.NoAddress)]
+    [InlineData(ErasureConfirmation.Refused)]
+    public async Task Handling_the_confirmation_forgets_the_pending_person(ErasureConfirmation outcome)
+    {
+        Erasure erasure;
+        if (outcome == ErasureConfirmation.NoAddress)
+        {
+            erasure = StoredErasure();
+        }
+        else
+        {
+            erasure = ReleasedPersonWithTwoAddresses().Erasure;
+        }
+
+        if (outcome == ErasureConfirmation.Refused)
+        {
+            mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+        }
+
+        erasure.Person.ShouldBe(person, "the pending erasure holds its person until the confirmation is handled");
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        erasure.Confirmation.ShouldBe(outcome);
+        erasure.Person.ShouldBeNull();
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#514: a confirmation that failed to send forgets nothing, so the erasure stays pending and is found by a second request.</summary>
+    [Fact]
+    public async Task A_failed_send_keeps_the_erasure_pending_with_its_person()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("The SMTP server is gone."));
+
+        await Should.ThrowAsync<IOException>(
+            () => Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken));
+
+        setup.Erasure.Person.ShouldBe(person);
+    }
+
     /// <summary>What the mail sender throws when the server refuses the recipient for good (550 5.1.1 on RCPT TO).</summary>
     private static MailNotSentException RecipientRefused() =>
         new("The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.", mayHaveBeenDelivered: false, recipientRefused: true);
@@ -359,7 +434,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
     private Erasure StoredErasure()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
     }

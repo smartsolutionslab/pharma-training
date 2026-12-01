@@ -49,6 +49,14 @@
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
   --sidebar-ring: oklch(0.546 0.245 262.881);
+  /* The project's own, outside the colour scheme: the brand's blue and turquoise (the logo), and the backdrop the page
+     lies on, a gradient from blue to turquoise with a glow in its upper corner. No text lies on it: the sidebar's glass
+     frosts it, whose text the contrast test checks over any backdrop, and the page is an opaque panel on it. */
+  --brand-blue: oklch(0.546 0.215 262.9);
+  --brand-turquoise: oklch(0.72 0.13 192);
+  --backdrop-from: oklch(0.84 0.1 255);
+  --backdrop-to: oklch(0.86 0.11 190);
+  --backdrop-glow: oklch(0.8 0.14 205);
 }
 
 .dark {
@@ -89,6 +97,11 @@
   --sidebar-primary: oklch(0.707 0.165 254.624);
   --sidebar-primary-foreground: oklch(0.282 0.091 267.935);
   --sidebar-ring: oklch(0.623 0.214 259.815);
+  --brand-blue: oklch(0.623 0.214 259.8);
+  --brand-turquoise: oklch(0.78 0.13 190);
+  --backdrop-from: oklch(0.3 0.12 262);
+  --backdrop-to: oklch(0.36 0.09 205);
+  --backdrop-glow: oklch(0.48 0.12 200);
 }
 
 /* fabric.yaml's font, inter, from its npm package (imported above, bundled with the app), and the type scale:
@@ -160,6 +173,10 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(48rem 32rem at 0% 0%, var(--backdrop-glow), transparent 70%),
+      linear-gradient(135deg, var(--backdrop-from), var(--backdrop-to));
+    background-attachment: fixed;
   }
   h1 {
     @apply text-title;

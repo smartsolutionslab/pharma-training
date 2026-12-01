@@ -305,6 +305,11 @@
     "message": "There is no such course version."
   },
   {
+    "code": "editorial.description-missing",
+    "status": 409,
+    "message": "A course needs a description before it is submitted or published."
+  },
+  {
     "code": "editorial.file-in-use",
     "status": 409,
     "message": "This file already belongs to another chapter of the version."
@@ -360,6 +365,11 @@
     "message": "A course's title is 1 to 150 characters and not blank."
   },
   {
+    "code": "editorial.invalid-description",
+    "status": 400,
+    "message": "A description is 1 to 500 characters of plain text."
+  },
+  {
     "code": "editorial.invalid-passing-score",
     "status": 400,
     "message": "A passing score is 0 to 100 percent."
@@ -393,6 +403,16 @@
     "code": "editorial.invalid-status",
     "status": 400,
     "message": "The status is one of Draft, InReview, Published, Superseded and Retired."
+  },
+  {
+    "code": "editorial.invalid-thumbnail-file",
+    "status": 400,
+    "message": "A thumbnail is the blob name a thumbnail upload for this version answered, never a URL."
+  },
+  {
+    "code": "editorial.invalid-thumbnail-type",
+    "status": 400,
+    "message": "A thumbnail is a Png, Jpeg or Webp image."
   },
   {
     "code": "editorial.invalid-upload-kind",
@@ -513,6 +533,11 @@
     "code": "editorial.test-incomplete",
     "status": 409,
     "message": "The test does not have the number of questions its blueprint asks for."
+  },
+  {
+    "code": "editorial.thumbnail-not-accepted",
+    "status": 400,
+    "message": "The file is not a PNG, JPEG or WebP image of at most 2 MiB."
   },
   {
     "code": "editorial.too-few-options",

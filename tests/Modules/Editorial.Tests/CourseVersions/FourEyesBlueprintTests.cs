@@ -42,6 +42,7 @@ public class FourEyesBlueprintTests
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(question, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
@@ -75,6 +76,7 @@ public class FourEyesBlueprintTests
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.SetBlueprint(OneQuestion(81), Reviewer).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
 
@@ -146,6 +148,7 @@ public class FourEyesBlueprintTests
         var version = InReviewWithBlueprintChangedBy(Reviewer);
         version.ReturnToDraft(Approver, ApproversName, ReturnReason.From("Kapitel 1 braucht eine Quelle."), Now).IsSuccess.ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
 
@@ -179,6 +182,7 @@ public class FourEyesBlueprintTests
         version.SetBlueprint(OneQuestion(90), Reviewer).IsSuccess.ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
@@ -199,6 +203,7 @@ public class FourEyesBlueprintTests
         version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
@@ -259,6 +264,7 @@ public class FourEyesBlueprintTests
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.SetBlueprint(OneQuestion(80), changer).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return version;
     }

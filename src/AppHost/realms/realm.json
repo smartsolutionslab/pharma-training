@@ -1,6 +1,8 @@
 {
   "realm": "pharma-training",
   "enabled": true,
+  "displayNameHtml": "Pharma Training",
+  "loginTheme": "pharma-training",
   "registrationAllowed": true,
   "verifyEmail": false,
   "eventsExpiration": 2592000,

@@ -4,13 +4,16 @@
 
 const versionId = '0198c1a0-0000-7000-8000-0000000000c1';
 
-// A draft (GET /editorial/course-versions/{id}) with a text, a PDF and a video chapter, and questions about two of them.
+// A draft (GET /editorial/course-versions/{id}) with a description of two short paragraphs and a thumbnail (#503), a
+// text, a PDF and a video chapter, and questions about two of them.
 const draft = {
   id: versionId,
   courseId: '0198c1a0-0000-7000-8000-0000000000d1',
   number: 2,
   title: 'Hygiene in der Apotheke',
   status: 'Draft',
+  description: 'Hände richtig waschen und desinfizieren.\n\nMit Übungen für den Alltag in der Offizin.',
+  thumbnailUrl: `http://127.0.0.1:10000/devstoreaccount1/editorial/course-versions/${versionId}/thumbnails/0198c1a0-0000-7000-8000-0000000000f9.png?sp=r&rsct=image%2Fpng&rscd=attachment&sig=fake`,
   chapters: [
     {
       id: '0198c1a0-0000-7000-8000-0000000000e1',
@@ -112,6 +115,8 @@ export const emptyExamples: Record<string, unknown> = {
     number: 1,
     title: 'Lagerung von Arzneimitteln',
     status: 'Draft',
+    description: null,
+    thumbnailUrl: null,
     chapters: [],
     questions: [],
     blueprint: { questions: 10, passingScorePercent: 80, validityMonths: 12 },

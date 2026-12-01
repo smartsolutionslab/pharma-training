@@ -14,6 +14,7 @@ public static class ErasureMappings
             erasure.RequestedAt.Value,
             erasure.RequestedBy.Value,
             erasure.Confirmation == ErasureConfirmation.Mailed,
+            erasure.Confirmation.ToDto(),
             erasure.ConfirmationHandledAt?.Value,
             [.. erasure.Steps
                 .OrderBy(step => step.CompletedAt)

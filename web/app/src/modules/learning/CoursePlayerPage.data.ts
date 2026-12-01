@@ -44,6 +44,8 @@ const version = {
       text: '## Merksätze\n\nHände **30 Sekunden** waschen.',
     },
   ],
+  description: 'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+  thumbnailUrl: null,
 };
 
 // The learner's session (POST /learning/sessions, GET /learning/sessions/{id}): the introduction done, the video at

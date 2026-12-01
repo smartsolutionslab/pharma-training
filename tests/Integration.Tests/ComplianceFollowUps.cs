@@ -21,7 +21,7 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     public const string AssignedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Compliance.CourseAssignedV1";
 
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const int Yearly = 12;
 
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);

@@ -52,6 +52,8 @@ const version: EditorialCourseVersionDto = {
   chapters: [a, b, c],
   questions: [],
   blueprint: { questions: 10, passingScorePercent: 80, validityMonths: 12 },
+  description: 'Was die Apotheke täglich für saubere Hände tut.',
+  thumbnailUrl: null,
 };
 
 // A query client of its own per test, holding the version; it does not retry, so a failure shows at once.

@@ -3,19 +3,20 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Domain;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 
 /// <summary>
-/// Compliance's copy of a course version Editorial published: its course, number, title and validity. Editorial owns
+/// Compliance's copy of a course version Editorial published: its course, number, title, validity and description, if any. Editorial owns
 /// it; Compliance stores it once, as it first arrived, and never changes it. Whether it is retired is a
 /// <see cref="CourseVersionRetirement"/> of its own.
 /// </summary>
 public sealed class CourseVersion : Entity<CourseVersionId>
 {
-    private CourseVersion(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, ValidityMonths validity)
+    private CourseVersion(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, ValidityMonths validity, CourseDescription? description)
         : base(id)
     {
         Course = course;
         Number = number;
         Title = title;
         Validity = validity;
+        Description = description;
     }
 
     public CourseId Course { get; }
@@ -26,13 +27,16 @@ public sealed class CourseVersion : Entity<CourseVersionId>
 
     public ValidityMonths Validity { get; }
 
-    public static CourseVersion Published(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, ValidityMonths validity)
+    /// <summary>The course's description as Editorial published it with this version; none when it had none or came as V1.</summary>
+    public CourseDescription? Description { get; }
+
+    public static CourseVersion Published(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, ValidityMonths validity, CourseDescription? description = null)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(course).IsNotNull();
         Ensure.That(number).IsNotNull();
         Ensure.That(title).IsNotNull();
         Ensure.That(validity).IsNotNull();
-        return new CourseVersion(id, course, number, title, validity);
+        return new CourseVersion(id, course, number, title, validity, description);
     }
 }

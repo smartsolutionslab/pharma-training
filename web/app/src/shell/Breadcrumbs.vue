@@ -29,7 +29,8 @@ interface Crumb {
 // Home, the module the address is in (by the title its routes.ts gives it, in the language shown), and each step of the address below it.
 const route = useRoute();
 const { t } = useI18n();
-// A module the user may not see is an unknown segment of the address to them: it is not named.
+// A module the user may not see is an unknown segment of the address to them: it is not named. So is a module
+// routable without a navigation entry, whoever sees it: it has no page of its own (below).
 const modules = useVisibleModules();
 // A page below a module is named by its title where the user may see it, whether or not they may see its module. Its
 // module, hidden from the user, is then named by its title too, as text: a link would lead to a page refused to them.
@@ -71,7 +72,10 @@ const crumbs = computed<Crumb[]>(() => {
   if (module !== undefined) {
     all.push({ label: t(module.titleKey), to: `/${first}`, link: true });
   } else if (hiddenModule !== undefined) {
-    all.push({ label: t(hiddenModule.titleKey), to: `/${first}`, link: false });
+    // A module routable without a navigation entry has no page of its own: no crumb, the page's follows Home.
+    if (hiddenModule.listed !== false) {
+      all.push({ label: t(hiddenModule.titleKey), to: `/${first}`, link: false });
+    }
   } else {
     all.push({ label: decodeURIComponent(first), to: `/${first}`, link: true });
   }
@@ -94,15 +98,16 @@ const crumbs = computed<Crumb[]>(() => {
 
 <!-- Where the user is, from the route hierarchy: every step a link but the current one. -->
 <template>
+  <!-- With little room the crumbs stay on one line and the labels shorten with an ellipsis. -->
   <Breadcrumb>
-    <BreadcrumbList>
+    <BreadcrumbList class="flex-nowrap">
       <template v-for="(crumb, index) in crumbs" :key="crumb.to">
-        <BreadcrumbSeparator v-if="index > 0" />
-        <BreadcrumbItem>
-          <BreadcrumbPage v-if="index === crumbs.length - 1">{{ crumb.label }}</BreadcrumbPage>
-          <span v-else-if="!crumb.link" class="text-muted-foreground">{{ crumb.label }}</span>
+        <BreadcrumbSeparator v-if="index > 0" class="shrink-0" />
+        <BreadcrumbItem class="min-w-0">
+          <BreadcrumbPage v-if="index === crumbs.length - 1" class="truncate">{{ crumb.label }}</BreadcrumbPage>
+          <span v-else-if="!crumb.link" class="truncate text-muted-foreground">{{ crumb.label }}</span>
           <BreadcrumbLink v-else as-child>
-            <RouterLink :to="crumb.to">{{ crumb.label }}</RouterLink>
+            <RouterLink :to="crumb.to" class="truncate">{{ crumb.label }}</RouterLink>
           </BreadcrumbLink>
         </BreadcrumbItem>
       </template>

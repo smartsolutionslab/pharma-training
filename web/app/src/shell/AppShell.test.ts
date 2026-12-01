@@ -192,11 +192,30 @@ const sidebarLinks = () =>
     .getAllByRole('link')
     .map((link) => link.textContent.trim());
 
+test('the sidebar shows the logo, named Pharma Training, not the name as text', async () => {
+  await renderAt('/');
+
+  expect(screen.getAllByRole('img', { name: 'Pharma Training' }).length).toBeGreaterThan(0);
+  expect(screen.queryByText('pharma-training')).not.toBeInTheDocument();
+});
+
+// The page does not stick to the shell's top and left edges: the area the page renders in keeps space around it.
+test('the page keeps space between itself and the edges of the shell', async () => {
+  await renderAt('/learning');
+
+  const page = (await screen.findByRole('heading', { level: 1, name: learning() })).closest('main');
+  expect(page?.parentElement?.className).toMatch(/(^|\s)p-4(\s|$)/);
+  expect(page?.parentElement?.className).toMatch(/(^|\s)md:p-6(\s|$)/);
+});
+
 test('the sidebar lists the start page and every module the user may see, from their routes', async () => {
   await renderAt('/');
 
   const navigation = within(screen.getByRole('navigation', { name: t('shell.navigation.label') }));
-  expect(sidebarLinks()).toEqual([home(), ...moduleRoutes.map((module) => t(module.titleKey))]);
+  expect(sidebarLinks()).toEqual([
+    home(),
+    ...moduleRoutes.filter((module) => module.listed !== false).map((module) => t(module.titleKey)),
+  ]);
   expect(navigation.getByRole('link', { name: home() })).toHaveAttribute('aria-current', 'page');
 });
 
@@ -217,13 +236,7 @@ const audiences = [
     who: 'an employee',
     roles: [],
     memberships: [dom],
-    pages: [
-      'shell.home',
-      'modules.assessment.title',
-      'modules.certification.title',
-      'modules.learning.title',
-      'modules.reports.title',
-    ],
+    pages: ['shell.home', 'modules.certification.title', 'modules.learning.title', 'modules.reports.title'],
     below: forEveryone,
   },
   {
@@ -232,7 +245,6 @@ const audiences = [
     memberships: [markt],
     pages: [
       'shell.home',
-      'modules.assessment.title',
       'modules.catalog.title',
       'modules.certification.title',
       'modules.compliance.title',
@@ -255,7 +267,6 @@ const audiences = [
     memberships: [dom],
     pages: [
       'shell.home',
-      'modules.assessment.title',
       'modules.certification.title',
       'modules.editorial.title',
       'modules.learning.title',
@@ -551,7 +562,7 @@ test.each([
       .map((option) => option.textContent.trim()),
   ).toEqual([
     home(),
-    ...moduleRoutes.map((module) => t(module.titleKey)),
+    ...moduleRoutes.filter((module) => module.listed !== false).map((module) => t(module.titleKey)),
     // renderAt's user also manages a pharmacy, so exporting the certificates (#297) and assigning a course (#37) are
     // theirs too, each listed with its module.
     ...titles(['modules.certification.pages.export.title', 'modules.compliance.pages.assign.title', ...forEditors]),
@@ -567,7 +578,7 @@ test('the keyboard alone goes to a page from the command palette', async () => {
 
   await user.keyboard('{Control>}k{/Control}');
   await screen.findByRole('dialog', { name: palette() });
-  await user.keyboard('{ArrowDown}'.repeat(moduleRoutes.length));
+  await user.keyboard('{ArrowDown}'.repeat(moduleRoutes.filter((module) => module.listed !== false).length));
   await vi.waitFor(() =>
     expect(screen.getByRole('option', { name: reportsTitle() })).toHaveAttribute('data-highlighted'),
   );
@@ -740,7 +751,6 @@ test('the sidebar and the breadcrumbs name the pages in German by default', asyn
       .map((link) => link.textContent.trim()),
   ).toEqual([
     'Startseite',
-    'Tests',
     'Schulungskatalog',
     'Meine Teilnahmebestätigungen',
     'Team-Matrix',
@@ -767,7 +777,6 @@ test('switching the language renames the pages in the sidebar, the breadcrumbs a
   await vi.waitFor(() =>
     expect(sidebarLinks()).toEqual([
       'Home',
-      'Tests',
       'Course catalogue',
       'My certificates',
       'Team matrix',
@@ -1021,4 +1030,29 @@ test('the page that accepts an invitation is listed neither in the sidebar nor i
       .getAllByRole('option')
       .map((option) => option.textContent.trim()),
   ).not.toContain(acceptInvitation());
+});
+
+// #501: the user is top right in the header, beside the search; the sidebar's foot holds only the theme switch.
+test('the header shows, at its right, the search and then the user menu', async () => {
+  await renderAt('/');
+
+  const header = within(screen.getByRole('banner'));
+  const search = header.getByRole('button', { name: new RegExp(`^${t('shell.palette.open')}`) });
+  const userMenu = header.getByText('The user menu');
+  expect(search.compareDocumentPosition(userMenu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('the sidebar footer holds only the theme switch, as one button', async () => {
+  await renderAt('/');
+
+  const footer = document.querySelector<HTMLElement>('[data-sidebar="footer"]');
+  if (footer === null) {
+    throw new Error('The sidebar has no footer.');
+  }
+  const buttons = within(footer).getAllByRole('button');
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]).toHaveAccessibleName(new RegExp(`^${t('theme.label')}: `));
+  expect(within(footer).queryByText('The user menu')).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: t('language.label') })).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: t('theme.label') })).not.toBeInTheDocument();
 });

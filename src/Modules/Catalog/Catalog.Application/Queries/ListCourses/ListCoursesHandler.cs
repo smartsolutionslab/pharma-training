@@ -1,9 +1,11 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Thumbnails;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.ListCourses;
 
-public sealed class ListCoursesHandler(ICourseVersionStore versions)
+public sealed class ListCoursesHandler(ICourseVersionStore versions, IBlobUrls urls)
     : IQueryHandler<ListCourses, Result<PagedResult<CatalogCourseDto>, ApiError>>
 {
     public async Task<Result<PagedResult<CatalogCourseDto>, ApiError>> HandleAsync(ListCourses query, CancellationToken cancellationToken)
@@ -11,7 +13,22 @@ public sealed class ListCoursesHandler(ICourseVersionStore versions)
         Ensure.That(query).IsNotNull();
 
         var page = await versions.ListCurrentAsync(query.Page, query.PageSize, cancellationToken);
-        var dtos = new PagedResult<CatalogCourseDto>([.. page.Items.Select(version => version.ToCatalogCourseDto())], page.TotalCount, page.Page, page.PageSize);
+        Dictionary<Guid, Uri> thumbnailUrls = [];
+        if (page.Items.Count > 0)
+        {
+            // One lookup for the page, and a URL signed only for a version whose copy is recorded: a row means the copy is there.
+            var thumbnails = await versions.FindThumbnailsAsync([.. page.Items.Select(version => version.Id)], cancellationToken);
+            foreach (var thumbnail in thumbnails)
+            {
+                thumbnailUrls[thumbnail.CourseVersionId] = await urls.SignReadUrlAsync(thumbnail.CourseVersionId, thumbnail.Type, cancellationToken);
+            }
+        }
+
+        var dtos = new PagedResult<CatalogCourseDto>(
+            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id)))],
+            page.TotalCount,
+            page.Page,
+            page.PageSize);
         return Success(dtos);
     }
 }

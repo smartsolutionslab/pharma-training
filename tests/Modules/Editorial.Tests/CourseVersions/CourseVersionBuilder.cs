@@ -26,7 +26,13 @@ internal static class CourseVersionBuilder
         return version;
     }
 
-    /// <summary>A draft with one chapter and one approved question, as many as its blueprint asks: ready to be submitted.</summary>
+    /// <summary>The description every version the builder submits holds (#503: required to submit and publish).</summary>
+    public static readonly CourseDescription DefaultDescription = CourseDescription.From("Was die Apotheke täglich für saubere Hände tut.");
+
+    /// <summary>
+    /// A draft with one chapter and one approved question, as many as its blueprint asks: ready to be submitted once it is
+    /// given a description (#503), which <see cref="InReview(out ChapterId, string)"/> gives it.
+    /// </summary>
     public static CourseVersion ReadyToSubmit(out ChapterId chapter, string title = "Hygiene 2027")
     {
         var version = DraftWithChapter(out chapter, title);
@@ -38,10 +44,11 @@ internal static class CourseVersionBuilder
 
     public static CourseVersion ReadyToSubmit(string title = "Hygiene 2027") => ReadyToSubmit(out _, title);
 
-    /// <summary>A draft with one chapter and one approved question, as many as its blueprint asks, submitted by the author.</summary>
+    /// <summary>A draft with a description, one chapter and one approved question, as many as its blueprint asks, submitted by the author.</summary>
     public static CourseVersion InReview(out ChapterId chapter, string title = "Hygiene 2027")
     {
         var version = ReadyToSubmit(out chapter, title);
+        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return version;
     }
@@ -55,6 +62,7 @@ internal static class CourseVersionBuilder
     public static CourseVersion InReviewWithASecondApprover(PersonId approver, bool approvedWhileInReview = true)
     {
         var version = DraftWithChapter(out var chapter);
+        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;

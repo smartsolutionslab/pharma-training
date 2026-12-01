@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class ComplianceCompletionTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string IssuedType = "SmartSolutionsLab.PharmaTraining.Contracts.Certification.CertificateIssuedV1";
     private const string CompletedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Compliance.AssignmentCompletedV1";
 

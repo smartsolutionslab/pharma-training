@@ -54,7 +54,7 @@ export function entryOf(path: string): ModuleEntry | undefined {
  * the address's second segment, otherwise the module the address is in; none for the start page or an address no
  * module has.
  */
-export function pageOf(path: string): ModulePage | ModuleDetail | ModuleEntry | undefined {
+export function pageOf(path: string): ModuleRoute | ModulePage | ModuleDetail | ModuleEntry | undefined {
   const entry = entryOf(path);
   if (entry !== undefined) {
     return entry;

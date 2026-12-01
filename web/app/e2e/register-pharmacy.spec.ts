@@ -57,7 +57,9 @@ test('a name with a direction override is refused by its code, in German and the
   await expect(page.getByText(hostFallback)).toHaveCount(0);
   await expect(page).toHaveURL(/\/organisation\/register$/);
 
-  await page.getByRole('group', { name: 'Sprache' }).getByRole('button', { name: 'English' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Angemeldet als developer' }).click();
+  await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Register a pharmacy', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Register pharmacy', exact: true }).click();
 

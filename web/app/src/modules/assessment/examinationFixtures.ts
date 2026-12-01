@@ -48,6 +48,8 @@ export function courseVersion(chapters: CatalogChapterDto[] = [introduction, hyg
     isRetired: false,
     status: 'Current',
     chapters,
+    description: null,
+    thumbnailUrl: null,
   };
 }
 

@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public class BrokerPublisherReloadTests(AspireFixture aspire)
 {
-    private const string CourseVersionPublished = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string CourseVersionPublished = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
 
     private const string CourseVersionsById = "select count(*) from compliance.course_versions where id = @id";
 

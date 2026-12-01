@@ -134,6 +134,9 @@ async function publishCourse(request: APIRequestContext, title: string, clip: Bu
     kind: 'Pdf',
     file: await upload(request, editor, version, 'Pdf', smallPdf()),
   });
+  await call(request, editor, 'PUT', `${versions}/description`, {
+    description: 'Was die Apotheke täglich für saubere Hände tut.',
+  });
   await call(request, editor, 'PUT', `${versions}/blueprint`, {
     questions: 1,
     passingScorePercent: 80,
