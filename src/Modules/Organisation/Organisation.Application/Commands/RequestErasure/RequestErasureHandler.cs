@@ -8,10 +8,13 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies.Ev
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RequestErasure;
 
 /// <summary>
-/// Ends the person's active memberships and revokes the open invitations to their addresses, refused while they are the
+/// Answers the person's pending erasure, if there is one, before any pharmacy is read: no second erasure and no second
+/// mail (#514). Otherwise it ends the person's active memberships and revokes the open invitations to their addresses, refused while they are the
 /// last active manager of a pharmacy; logs the erasure and requests its confirmation mail, all in one commit. Every
 /// pharmacy is checked before any is changed, so a refusal leaves each of them as it was. Names and addresses stay until
-/// the confirmation is mailed (<see cref="Consumers.ErasureConfirmationMailRequestedV1Consumer"/>).
+/// the confirmation is mailed (<see cref="Consumers.ErasureConfirmationMailRequestedV1Consumer"/>). The new erasure is
+/// counted with the actor's others in the alert's window, and beyond the threshold the owner's alert is requested in the
+/// same commit (<see cref="ErasureAlertMailRequestedV1"/>, #514): an alert, never a limit.
 /// </summary>
 public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time, ErasureAlertSettings alerts)
     : ICommandHandler<RequestErasure, Result<RequestedErasure, ApiError>>
@@ -25,8 +28,13 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
     public async Task<Result<RequestedErasure, ApiError>> HandleAsync(RequestErasure command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
-        // TODO(#514) stub for the red tests: the settings are taken but not used yet (no pending lookup, no burst count).
-        Ensure.That(alerts).IsNotNull();
+
+        // The pending erasure is the answer, even where a new request would now be refused.
+        var pending = await erasures.FindPendingForAsync(command.Person, cancellationToken);
+        if (pending.HasValue)
+        {
+            return Success(new RequestedErasure(pending.Value.Id.Value, Created: false));
+        }
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
         var touched = await pharmacies.LoadTouchingPersonAsync(command.Person, addresses, cancellationToken);
@@ -58,6 +66,13 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         var erasure = Erasure.Request(ErasureId.New(), command.Person, command.By, now);
         erasures.Add(erasure);
         await unitOfWork.PublishAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, command.Person.Value));
+
+        // The new erasure counts with the actor's others strictly inside the window; every one beyond the threshold alerts.
+        var count = await erasures.CountRequestedByAsync(command.By, Timestamp.From(now.Value - alerts.Window), cancellationToken) + 1;
+        if (count > alerts.Threshold)
+        {
+            await unitOfWork.PublishAsync(new ErasureAlertMailRequestedV1(erasure.Id.Value, command.By.Value, now.Value, count, alerts.Window));
+        }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
