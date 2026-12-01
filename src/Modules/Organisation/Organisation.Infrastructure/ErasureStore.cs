@@ -23,11 +23,12 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
 
-    /// <summary>TODO(#514) stub for the red tests; nothing calls it yet.</summary>
-    public Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("TODO(#514)");
+    /// <summary>Only a pending erasure holds its person, and the unique index keeps it to one per person.</summary>
+    public async Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken) =>
+        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(erasure => erasure.Person == person, cancellationToken) is { } erasure
+            ? Option<Erasure>.Some(erasure)
+            : Option<Erasure>.None;
 
-    /// <summary>TODO(#514) stub for the red tests; nothing calls it yet.</summary>
     public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("TODO(#514)");
+        context.Set<Erasure>().AsNoTracking().CountAsync(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since, cancellationToken);
 }

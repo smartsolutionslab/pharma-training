@@ -10,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Cons
 /// <summary>
 /// Mails the erasure's confirmation to each of the person's addresses (or, where Organisation holds none, to their
 /// Keycloak account's verified address, Q5), then forgets their name and addresses in every pharmacy, removes their
-/// invitation recipients and sender, records the confirmation and Organisation's step, announces the erasure as
+/// invitation recipients and sender, records the confirmation (which forgets the erasure's pending person, #514) and
+/// Organisation's step, announces the erasure as
 /// <see cref="PersonErasureRequestedV1"/> and requests the account's deletion as <see cref="AccountDeletionRequestedV1"/>,
 /// in one commit (#115). A confirmation that is handled already is not mailed again.
 /// <para>
