@@ -725,11 +725,6 @@
     "message": "A pharmacy's name is 1 to 120 characters and not blank."
   },
   {
-    "code": "organisation.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "organisation.invitation-changed",
     "status": 409,
     "message": "The invitation was changed while you accepted it. Open the link again."
@@ -788,11 +783,6 @@
     "code": "organisation.recipient-mailed-recently",
     "status": 429,
     "message": "This address was sent an invitation mail a moment ago; invite it once the waiting time has passed."
-  },
-  {
-    "code": "organisation.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "organisation.too-many-invitations-sent-today",

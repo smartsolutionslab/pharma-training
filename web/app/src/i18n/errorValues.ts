@@ -52,5 +52,4 @@ export const errorValues: Partial<Record<string, Readonly<Record<string, number>
   'compliance.invalid-sample-name': sampleName,
   'editorial.invalid-sample-name': sampleName,
   'learning.invalid-sample-name': sampleName,
-  'organisation.invalid-sample-name': sampleName,
 };

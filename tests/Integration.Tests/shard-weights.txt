@@ -102,7 +102,6 @@
 1 OrganisationSequentialInvitationsTests
 1 OrganisationInvitationBurstTests
 1 AppHostMessagingTests
-1 OrganisationSamplesTests
 1 EditorialFourEyesTests
 1 OrganisationErasureRoleTests
 1 CatalogSupersededVersionsTests
@@ -138,7 +137,6 @@
 1 AppHostBlobContainersTests
 1 AssessmentRoleTests
 1 LearningRoleTests
-1 OrganisationRoleTests
 1 AppHostStartupTests
 1 EditorialRoleTests
 1 AnnouncementSweepQueryPlanTests

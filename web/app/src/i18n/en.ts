@@ -1214,7 +1214,6 @@ export const en: MessageSchema = {
       'invalid-membership-role': 'The role is missing or unknown.',
       'invalid-pharmacy-name':
         "A pharmacy's name has 1 to {max} characters and contains no control or direction characters.",
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'invitation-changed': 'The invitation was changed at the same time. Try again.',
       'invitation-expired': 'The invitation has expired. Ask your pharmacy manager to send it again.',
       'invitation-for-another-address': "The invitation is for an email address other than your account's.",
@@ -1230,7 +1229,6 @@ export const en: MessageSchema = {
       'pharmacy-not-found': 'You are no longer a member of this pharmacy.',
       'recipient-mailed-recently':
         'An invitation was only just sent to this address. You can invite it again after a short wait.',
-      'sample-not-found': 'This sample does not exist.',
       'too-many-invitations-sent-today':
         'You have sent as many invitation emails today as you may. Try again tomorrow.',
       'too-many-invitations-today':

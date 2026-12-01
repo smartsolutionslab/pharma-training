@@ -2703,25 +2703,6 @@
         }
       }
     },
-    "/organisation/permissions/manage": {
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PermissionDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/organisation/erasures": {
       "post": {
         "tags": [
@@ -3239,105 +3220,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyPharmacyDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/organisation/samples": {
-      "post": {
-        "tags": [
-          "Host"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateOrganisationSampleRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "maximum": 21474837,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfOrganisationSampleDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/organisation/samples/{id}": {
-      "get": {
-        "tags": [
-          "Host"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrganisationSampleDto"
                 }
               }
             }
@@ -4558,17 +4440,6 @@
           }
         }
       },
-      "CreateOrganisationSampleRequest": {
-        "required": [
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        }
-      },
       "CurrentUser": {
         "required": [
           "name"
@@ -5706,22 +5577,6 @@
           "Employee"
         ]
       },
-      "OrganisationSampleDto": {
-        "required": [
-          "id",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          }
-        }
-      },
       "PagedResultOfAssessmentSampleDto": {
         "required": [
           "items",
@@ -6268,47 +6123,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MyPharmacyDto"
-            }
-          },
-          "totalCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
-      "PagedResultOfOrganisationSampleDto": {
-        "required": [
-          "items",
-          "totalCount",
-          "page",
-          "pageSize"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrganisationSampleDto"
             }
           },
           "totalCount": {

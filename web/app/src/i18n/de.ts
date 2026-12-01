@@ -1248,7 +1248,6 @@ export const de = {
       'invalid-membership-role': 'Die Rolle fehlt oder ist unbekannt.',
       'invalid-pharmacy-name':
         'Der Name einer Apotheke hat 1 bis {max} Zeichen und enthält keine Steuer- oder Richtungszeichen.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invitation-changed': 'Die Einladung wurde gerade gleichzeitig geändert. Versuchen Sie es erneut.',
       'invitation-expired': 'Die Einladung ist abgelaufen. Bitten Sie Ihren Apothekenleiter, sie erneut zu senden.',
       'invitation-for-another-address': 'Die Einladung gilt für eine andere E-Mail-Adresse als die Ihres Kontos.',
@@ -1267,7 +1266,6 @@ export const de = {
       'pharmacy-not-found': 'Sie sind nicht mehr Mitglied dieser Apotheke.',
       'recipient-mailed-recently':
         'An diese Adresse wurde gerade erst eine Einladung gesendet. Sie können sie nach einer kurzen Wartezeit erneut einladen.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'too-many-invitations-sent-today':
         'Sie haben heute so viele Einladungs-E-Mails gesendet, wie Sie dürfen. Versuchen Sie es morgen erneut.',
       'too-many-invitations-today':
