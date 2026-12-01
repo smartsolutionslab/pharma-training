@@ -13,7 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public class CatalogCourseVersionsTests(AspireFixture aspire)
 {
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    // #509: Catalog consumes V2 in V1's place; a payload without a description reads as V2 without one.
+    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string RetiredType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
 
     /// <summary>#509: what Catalog consumes in V1's place, V1's payload with the course's description after it.</summary>

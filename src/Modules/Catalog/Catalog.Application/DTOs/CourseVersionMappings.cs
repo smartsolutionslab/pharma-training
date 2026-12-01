@@ -4,14 +4,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
 
 public static class CourseVersionMappings
 {
-    public static CatalogCourseDto ToCatalogCourseDto(this CourseVersion version)
+    /// <summary>The course as listed; <paramref name="thumbnailUrl"/> is the URL the handler signed, if any.</summary>
+    public static CatalogCourseDto ToCatalogCourseDto(this CourseVersion version, Uri? thumbnailUrl)
     {
         Ensure.That(version).IsNotNull();
 
-        return new CatalogCourseDto(version.CourseId, version.Id, version.VersionNumber, version.Title, version.ValidityMonths);
+        return new CatalogCourseDto(version.CourseId, version.Id, version.VersionNumber, version.Title, version.ValidityMonths, version.Description, thumbnailUrl);
     }
 
-    public static CatalogCourseVersionDto ToCatalogCourseVersionDto(this CourseVersion version, CatalogCourseVersionStatus status)
+    /// <summary>The version as read; <paramref name="thumbnailUrl"/> is the URL the handler signed, if any.</summary>
+    public static CatalogCourseVersionDto ToCatalogCourseVersionDto(this CourseVersion version, CatalogCourseVersionStatus status, Uri? thumbnailUrl)
     {
         Ensure.That(version).IsNotNull();
 
@@ -23,7 +25,9 @@ public static class CourseVersionMappings
             version.ValidityMonths,
             status == CatalogCourseVersionStatus.Retired,
             status,
-            [.. version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId).Select(ToCatalogChapterDto)]);
+            [.. version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId).Select(ToCatalogChapterDto)],
+            version.Description,
+            thumbnailUrl);
     }
 
     private static CatalogChapterDto ToCatalogChapterDto(CourseChapter chapter) =>

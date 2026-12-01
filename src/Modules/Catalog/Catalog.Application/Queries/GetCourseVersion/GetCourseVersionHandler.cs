@@ -23,7 +23,7 @@ public sealed class GetCourseVersionHandler(ICourseVersionStore versions)
 
         var isRetired = await versions.IsRetiredAsync(query.Id, cancellationToken);
         var isSuperseded = await versions.HasNewerVersionAsync(version.Value.CourseId, version.Value.VersionNumber, cancellationToken);
-        return Success(version.Value.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded)));
+        return Success(version.Value.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded), null));
     }
 
     // Derived from what is stored on every read, as the list decides the current version: nothing stored changes.
