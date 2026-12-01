@@ -60,7 +60,9 @@ export async function publishCourse(request: APIRequestContext, title: string) {
   const chapter = (await (
     await call(request, editor, 'POST', `${versions}/chapters`, { title: 'Einleitung', kind: 'Text', text: 'Hallo.' })
   ).json()) as string;
-  await call(request, editor, 'PUT', `${versions}/description`, { description: 'Was die Apotheke täglich für saubere Hände tut.' });
+  await call(request, editor, 'PUT', `${versions}/description`, {
+    description: 'Was die Apotheke täglich für saubere Hände tut.',
+  });
   await call(request, editor, 'PUT', `${versions}/blueprint`, {
     questions: 1,
     passingScorePercent: 80,
