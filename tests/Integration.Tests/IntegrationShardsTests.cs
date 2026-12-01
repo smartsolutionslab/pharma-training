@@ -61,20 +61,53 @@ public class IntegrationShardsTests
         run.Error.ShouldContain("shard");
     }
 
+    /// <summary>
+    /// #521: with more shards than classes, a shard below the count has no class planned. Given no filter, it would run
+    /// every class of the project twice over, silently; it stops instead, naming the shard, before <c>dotnet test</c>.
+    /// The host lists two classes and <c>dotnet</c> is a stub that only says it ran, so nothing real starts either way.
+    /// </summary>
+    [Fact]
+    public async Task A_shard_with_no_class_planned_stops_before_running_the_tests()
+    {
+        using var stubs = new StubTools();
+
+        var run = await RunAsync(stubs.Environment, "run", "3", "4", stubs.Directory);
+
+        run.ExitCode.ShouldBe(1, run.Output + run.Error);
+        run.Error.ShouldContain("shard 3 of 4");
+        run.Output.ShouldNotContain(StubTools.DotnetRan, Case.Sensitive, "dotnet test started for a shard with no class planned");
+    }
+
+    /// <summary>#521: a shard that has classes planned still runs them, so the guard stops only an empty shard.</summary>
+    [Fact]
+    public async Task A_shard_with_classes_planned_runs_them()
+    {
+        using var stubs = new StubTools();
+
+        var run = await RunAsync(stubs.Environment, "run", "1", "4", stubs.Directory);
+
+        run.ExitCode.ShouldBe(0, run.Output + run.Error);
+        run.Output.ShouldContain(StubTools.DotnetRan);
+        run.Output.ShouldContain("--filter-class");
+    }
+
     private static async Task<List<string>> ListedClassesAsync()
     {
-        var run = await ProcessAsync(Host, "-list", "classes");
+        var run = await ProcessAsync(new Dictionary<string, string>(StringComparer.Ordinal), Host, "-list", "classes");
         run.ExitCode.ShouldBe(0, run.Error);
         return Lines(run.Output).Where(line => line.StartsWith("SmartSolutionsLab.", StringComparison.Ordinal)).ToList();
     }
 
     private static Task<CommandRun> RunAsync(params string[] arguments) =>
-        ProcessAsync("bash", [Script, .. arguments]);
+        ProcessAsync(new Dictionary<string, string>(StringComparer.Ordinal) { ["INTEGRATION_TESTS_HOST"] = Host }, "bash", [Script, .. arguments]);
+
+    private static Task<CommandRun> RunAsync(IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
+        ProcessAsync(environment, "bash", [Script, .. arguments]);
 
     private static string[] Lines(string output) =>
         output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static async Task<CommandRun> ProcessAsync(string command, params string[] arguments)
+    private static async Task<CommandRun> ProcessAsync(IReadOnlyDictionary<string, string> environment, string command, params string[] arguments)
     {
         var start = new ProcessStartInfo(command)
         {
@@ -87,7 +120,11 @@ public class IntegrationShardsTests
             start.ArgumentList.Add(argument);
         }
 
-        start.Environment["INTEGRATION_TESTS_HOST"] = Host;
+        foreach (var (name, value) in environment)
+        {
+            start.Environment[name] = value;
+        }
+
         using var limit = new CancellationTokenSource(Timeout);
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"{command} did not start.");
         var output = process.StandardOutput.ReadToEndAsync(limit.Token);
