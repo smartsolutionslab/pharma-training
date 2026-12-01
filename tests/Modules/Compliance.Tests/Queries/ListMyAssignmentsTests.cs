@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Queries.ListMyAssignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -36,6 +37,7 @@ public class ListMyAssignmentsTests
     private readonly InMemoryCourseVersionStore courses = new();
     private readonly InMemoryLearnerProgressStore progress = new();
     private readonly FakeTimeProvider time = new(Now);
+    private readonly IBlobUrls urls = SigningUrls();
 
     [Fact]
     public async Task The_caller_sees_only_their_own_active_assignments_in_that_pharmacy()
@@ -60,7 +62,7 @@ public class ListMyAssignmentsTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Items.ShouldBe(
         [
-            new ComplianceMyAssignmentDto(mine.Id.Value, hygiene.Course.Value, "Hygiene", ComplianceAssignmentState.Open, InThreeWeeks, hygiene.Version.Value, false),
+            new ComplianceMyAssignmentDto(mine.Id.Value, hygiene.Course.Value, "Hygiene", ComplianceAssignmentState.Open, InThreeWeeks, hygiene.Version.Value, false, null, null),
         ]);
         result.Value.TotalCount.ShouldBe(1);
         result.Value.Page.ShouldBe(1);
@@ -336,6 +338,148 @@ public class ListMyAssignmentsTests
         thrown.Message.ShouldContain(unknown.ToString());
     }
 
+    [Fact]
+    public async Task A_row_carries_the_description_of_its_courses_latest_version_not_the_first()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var course = CourseId.From(Guid.CreateVersion7());
+        Version(course, 1, "Hygiene", "Text A");
+        Version(course, 2, "Hygiene", "Text B");
+        Assigned(Anna, course, InThreeWeeks);
+
+        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+
+        row.Description.ShouldBe("Text B");
+    }
+
+    [Fact]
+    public async Task A_row_has_no_description_when_its_courses_latest_version_has_none()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var course = CourseId.From(Guid.CreateVersion7());
+        Version(course, 1, "Hygiene", "Text A");
+        Version(course, 2, "Hygiene");
+        Assigned(Anna, course, InThreeWeeks);
+
+        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+
+        row.Description.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_row_carries_a_url_signed_for_the_thumbnail_of_its_courses_latest_version_for_fifteen_minutes_as_an_attachment()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var course = CourseId.From(Guid.CreateVersion7());
+        var first = Version(course, 1, "Hygiene");
+        var latest = Version(course, 2, "Hygiene");
+        Thumbnail(first, ThumbnailType.Png);
+        Thumbnail(latest, ThumbnailType.Webp);
+        Assigned(Anna, course, InThreeWeeks);
+
+        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+
+        var name = BlobName.From($"course-versions/{latest.Value:D}/thumbnail.webp");
+        row.ThumbnailUrl.ShouldBe(SignedFor(name));
+        await urls.Received(1).CreateReadUrlAsync(name, BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/webp"), Arg.Any<CancellationToken>());
+        urls.ReceivedCalls().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_row_whose_only_thumbnail_is_an_older_versions_has_no_url_and_nothing_is_signed()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var course = CourseId.From(Guid.CreateVersion7());
+        Thumbnail(Version(course, 1, "Hygiene"), ThumbnailType.Png);
+        Version(course, 2, "Hygiene");
+        Assigned(Anna, course, InThreeWeeks);
+
+        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+
+        row.ThumbnailUrl.ShouldBeNull();
+        urls.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Only_the_rows_on_the_requested_page_are_signed()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var hygiene = Course("Hygiene");
+        var firstAid = Course("Erste Hilfe");
+        Thumbnail(hygiene.Version, ThumbnailType.Png);
+        Thumbnail(firstAid.Version, ThumbnailType.Png);
+        Assigned(Anna, hygiene.Course, new DateOnly(2026, 12, 1));
+        Assigned(Anna, firstAid.Course, InThreeWeeks);
+
+        var result = await ListAsync(Anna, PageOf(2), PageSizeOf(1));
+
+        result.Value.Items.ShouldHaveSingleItem().ThumbnailUrl.ShouldBe(SignedFor(BlobName.From($"course-versions/{firstAid.Version.Value:D}/thumbnail.png")));
+        urls.ReceivedCalls().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_thumbnails_of_a_page_are_looked_up_once()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var hygiene = Course("Hygiene");
+        var firstAid = Course("Erste Hilfe");
+        var privacy = Course("Datenschutz");
+        Thumbnail(hygiene.Version, ThumbnailType.Png);
+        Thumbnail(privacy.Version, ThumbnailType.Jpeg);
+        Assigned(Anna, hygiene.Course, InThreeWeeks);
+        Assigned(Anna, firstAid.Course, InThreeWeeks);
+        Assigned(Anna, privacy.Course, InThreeWeeks);
+
+        var result = await ListAsync(Anna);
+
+        result.Value.Items.Count.ShouldBe(3);
+        courses.ThumbnailQueries.ShouldBe(1);
+        urls.ReceivedCalls().Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task An_empty_page_looks_up_and_signs_no_thumbnail()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+
+        var result = await ListAsync(Anna);
+
+        result.Value.Items.ShouldBeEmpty();
+        courses.ThumbnailQueries.ShouldBe(0);
+        urls.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_non_member_is_refused_before_any_thumbnail_is_looked_up_or_signed()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, PharmacyId.From(Guid.CreateVersion7()), MembershipRole.Employee);
+        var hygiene = Course("Hygiene");
+        Thumbnail(hygiene.Version, ThumbnailType.Png);
+        Assigned(Anna, hygiene.Course, InThreeWeeks);
+
+        var result = await ListAsync(Anna);
+
+        result.IsSuccess.ShouldBeFalse();
+        courses.ThumbnailQueries.ShouldBe(0);
+        urls.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    /// <summary>A failure to sign is broken infrastructure, not a refusal: it is thrown, and answers 500 (ADR 0051).</summary>
+    [Fact]
+    public async Task A_url_that_cannot_be_signed_throws()
+    {
+        await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
+        var hygiene = Course("Hygiene");
+        Thumbnail(hygiene.Version, ThumbnailType.Png);
+        Assigned(Anna, hygiene.Course, InThreeWeeks);
+        var outage = new InvalidOperationException("The identity service did not answer.");
+        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => ListAsync(Anna));
+
+        thrown.ShouldBeSameAs(outage);
+    }
+
     private static Page PageOf(int value) =>
         Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"{value} is not a page.");
 
@@ -349,13 +493,34 @@ public class ListMyAssignmentsTests
         return (course, Version(course, 1, title));
     }
 
-    /// <summary>A further version of the course Compliance holds, with its number and title.</summary>
-    private CourseVersionId Version(CourseId course, int number, string title)
+    /// <summary>A further version of the course Compliance holds, with its number, title and description, if any.</summary>
+    private CourseVersionId Version(CourseId course, int number, string title, string? description = null)
     {
         var version = CourseVersionId.From(Guid.CreateVersion7());
-        courses.Versions.Add(CourseVersion.Published(version, course, VersionNumber.From(number), CourseTitle.From(title), ValidityMonths.From(24)));
+        courses.Versions.Add(CourseVersion.Published(
+            version,
+            course,
+            VersionNumber.From(number),
+            CourseTitle.From(title),
+            ValidityMonths.From(24),
+            description is null ? null : CourseDescription.From(description)));
         return version;
     }
+
+    /// <summary>A thumbnail Compliance copied and recorded for the version.</summary>
+    private void Thumbnail(CourseVersionId version, ThumbnailType type) =>
+        courses.Thumbnails.Add(CourseVersionThumbnail.Of(version, type));
+
+    /// <summary>Signs any name with a URL that names it, so a test sees which copy was signed.</summary>
+    private static IBlobUrls SigningUrls()
+    {
+        var urls = Substitute.For<IBlobUrls>();
+        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(new BlobUrl(SignedFor(call.Arg<BlobName>()), Now.AddMinutes(15))));
+        return urls;
+    }
+
+    private static Uri SignedFor(BlobName name) => new($"https://compliance.blob.example/compliance/{name.Value}?sp=r&sig=signed");
 
     /// <summary>An assignment of the course to the learner, assigned earlier and stored; the caller moves it on.</summary>
     private Assignment Assigned(PersonId learner, CourseId course, DateOnly dueDate, PharmacyId? pharmacy = null)
@@ -370,7 +535,7 @@ public class ListMyAssignmentsTests
         progress.Starts.Add(LearningSessionStart.Of(LearningSessionId.From(Guid.CreateVersion7()), learner, course, version, Timestamp.From(at)));
 
     private Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> ListAsync(PersonId learner, Page? page = null, PageSize? pageSize = null, TimeProvider? clock = null) =>
-        new ListMyAssignmentsHandler(members, assignments, courses, progress, clock ?? time).HandleAsync(
+        new ListMyAssignmentsHandler(members, assignments, courses, progress, urls, clock ?? time).HandleAsync(
             new ListMyAssignments(learner, Pharmacy, page ?? Page.First, pageSize ?? PageSize.Default),
             TestContext.Current.CancellationToken);
 }

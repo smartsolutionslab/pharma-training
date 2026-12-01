@@ -8,11 +8,12 @@ internal static class CourseVersionEvents
 {
     private static readonly DateTimeOffset PublishedAt = new(2026, 11, 21, 9, 0, 0, TimeSpan.Zero);
 
-    public static CourseVersionPublishedV1 Published(Guid courseId, Guid courseVersionId, int versionNumber, string title) =>
-        Published(courseId, courseVersionId, versionNumber, title, 24);
+    /// <summary>#509: the version as Compliance takes it since V2, with the course's description, none unless given.</summary>
+    public static CourseVersionPublishedV2 PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string title, string? description = null) =>
+        PublishedV2(courseId, courseVersionId, versionNumber, title, 24, description);
 
-    public static CourseVersionPublishedV1 Published(Guid courseId, Guid courseVersionId, int versionNumber, string title, int validityMonths) =>
-        new(courseId, courseVersionId, versionNumber, title, validityMonths, [new CourseChapterV1(Guid.CreateVersion7(), 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen", null)]) { Metadata = NewMetadata() };
+    public static CourseVersionPublishedV2 PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string title, int validityMonths, string? description = null) =>
+        new(courseId, courseVersionId, versionNumber, title, validityMonths, [new CourseChapterV1(Guid.CreateVersion7(), 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen", null)], description) { Metadata = NewMetadata() };
 
     public static CourseVersionRetiredV1 Retired(Guid courseId, Guid courseVersionId) =>
         new(courseId, courseVersionId) { Metadata = NewMetadata() };
