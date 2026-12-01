@@ -127,16 +127,26 @@ public partial class KeycloakLoginThemeTests(AspireFixture aspire)
             var formAction = LoginFormAction().Match(signIn);
             formAction.Success.ShouldBeTrue($"no sign-in form in: {signIn}");
             using var fields = new FormUrlEncodedContent(new Dictionary<string, string> { ["username"] = email, ["password"] = password, ["credentialId"] = string.Empty });
+            // Each answer is disposed on every path: the redirect it gives way to, a failed request or a failed assertion.
             var answer = await browser.PostAsync(Through(proxy, Address(formAction.Groups["action"].Value)), fields, cancellationToken);
-            for (var hops = 0; hops < 10 && answer.Headers.Location is { } location && !location.ToString().StartsWith(WebApp, StringComparison.Ordinal); hops++)
+            string page;
+            try
+            {
+                for (var hops = 0; hops < 10 && answer.Headers.Location is { } location && !location.ToString().StartsWith(WebApp, StringComparison.Ordinal); hops++)
+                {
+                    var next = Through(proxy, Address(location.ToString()));
+                    answer.Dispose();
+                    answer = await browser.GetAsync(next, cancellationToken);
+                }
+
+                page = await answer.Content.ReadAsStringAsync(cancellationToken);
+                answer.StatusCode.ShouldBe(HttpStatusCode.OK, page);
+            }
+            finally
             {
                 answer.Dispose();
-                answer = await browser.GetAsync(Through(proxy, Address(location.ToString())), cancellationToken);
             }
 
-            using var shown = answer;
-            var page = await shown.Content.ReadAsStringAsync(cancellationToken);
-            shown.StatusCode.ShouldBe(HttpStatusCode.OK, page);
             page.ShouldContain($"data-page-id=\"{pageId}\"", Case.Sensitive, $"After signing in with {action} pending, Keycloak did not show the page {pageId}: {page}");
             Stylesheets().Matches(page).Select(match => Address(match.Groups["href"].Value).AbsolutePath)
                 .ShouldContain(path => path.EndsWith($"{ThemePath}css/pharma-training.css", StringComparison.Ordinal), $"The page {pageId} does not link the theme's stylesheet.");
