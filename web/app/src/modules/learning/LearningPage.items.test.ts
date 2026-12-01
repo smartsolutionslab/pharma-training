@@ -1,9 +1,11 @@
-import { cleanup, screen, within } from '@testing-library/vue';
+import { cleanup, screen, waitFor, within } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setLanguage, t } from '@/i18n';
+import type { ComplianceMyAssignmentDto } from '@/api/generated';
 import { coursePath } from './coursePath';
 import {
   answering,
+  assignmentsOf,
   type Fetch,
   inProgress,
   locked,
@@ -13,6 +15,7 @@ import {
   overdue,
   renderMyCoursesPage,
   retired,
+  thumbnailOf,
 } from './myCoursesFixtures';
 
 // Each of my courses (#38, T3): its title, its status in the shared look (an icon and a word, never a colour alone),
@@ -42,6 +45,9 @@ async function itemOf(title: string): Promise<HTMLElement> {
   expect(item, `${title} is in a list item`).not.toBeNull();
   return item ?? heading;
 }
+
+/** A course's card in its list item: shadcn-vue's Card, which marks itself with data-slot="card" (#504). */
+const cardOf = (item: HTMLElement) => item.querySelector<HTMLElement>('[data-slot="card"]');
 
 /** The icons of an element: lucide's SVGs, which name their icon in their class. */
 const iconsIn = (element: Element) => Array.from(element.querySelectorAll('svg'));
@@ -96,13 +102,83 @@ describe('the status', () => {
   });
 });
 
+// #504: each course is a card with its picture (or the placeholder), its title as the card's heading and its
+// description as text.
+describe('the card', () => {
+  test('each course is a list item headed by its title, with its description', async () => {
+    await renderMyCoursesPage();
+
+    for (const course of myCourses) {
+      const item = await itemOf(course.courseTitle);
+      expect(cardOf(item), `${course.courseTitle} is on a card`).not.toBeNull();
+      if (course.description !== null) {
+        expect(within(item).getByText(course.description.split('\n')[0] ?? '', { exact: false })).toHaveClass(
+          'line-clamp-3',
+        );
+      }
+    }
+    expect(await itemOf(overdue.courseTitle)).toHaveTextContent(
+      'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+    );
+  });
+
+  test('a course without a description shows no words in its place', async () => {
+    await renderMyCoursesPage();
+
+    const item = await itemOf(locked.courseTitle);
+    expect(item.querySelectorAll('p.line-clamp-3')).toHaveLength(0);
+  });
+
+  test('a course with a picture shows it, decorative; one without shows the placeholder', async () => {
+    await renderMyCoursesPage();
+
+    const withPicture = await itemOf(open.courseTitle);
+    const image = withPicture.querySelector('img');
+    expect(image).toHaveAttribute('src', open.thumbnailUrl ?? '');
+    expect(image).toHaveAttribute('alt', '');
+    expect(image).toHaveAttribute('loading', 'lazy');
+    expect(within(withPicture).queryAllByRole('img')).toEqual([]);
+
+    const withoutPicture = await itemOf(overdue.courseTitle);
+    expect(withoutPicture.querySelector('img')).toBeNull();
+    expect(withoutPicture.querySelector('[data-slot="course-thumbnail-placeholder"]')).not.toBeNull();
+  });
+
+  // #509's review, N4: every answer signs the thumbnail anew; a card keeps the URL it shows, so nothing loads again.
+  test('a refetch that brings a newly signed URL for the same picture keeps the image’s src', async () => {
+    const version = '0198c1a0-0000-7000-8000-0000000000f4';
+    const pictured = (signature: string): ComplianceMyAssignmentDto => ({
+      ...open,
+      courseTitle: 'Rezepturen prüfen',
+      startCourseVersionId: version,
+      thumbnailUrl: thumbnailOf(version, signature),
+    });
+    let reads = 0;
+    const host = myCoursesHost();
+    host.assignments = async () => {
+      reads++;
+      return Response.json(assignmentsOf([pictured(reads === 1 ? 'n4-first' : 'n4-second')]));
+    };
+    fetch.mockImplementation(answering(host));
+    const { queryClient } = await renderMyCoursesPage();
+    const image = () => document.querySelector('img');
+    await waitFor(() => expect(image()).toHaveAttribute('src', thumbnailOf(version, 'n4-first')));
+
+    await queryClient.invalidateQueries();
+
+    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(image()).toHaveAttribute('src', thumbnailOf(version, 'n4-first'));
+  });
+});
+
 describe('the highlight', () => {
   test('only the overdue course has the red left border', async () => {
     await renderMyCoursesPage();
 
-    expect(await itemOf(overdue.courseTitle)).toHaveClass('border-l-4', 'border-l-destructive');
+    expect(cardOf(await itemOf(overdue.courseTitle))).toHaveClass('border-l-4', 'border-l-destructive');
     for (const course of [locked, inProgress, open, retired]) {
-      expect(await itemOf(course.courseTitle)).not.toHaveClass('border-l-destructive');
+      expect(cardOf(await itemOf(course.courseTitle))).not.toHaveClass('border-l-destructive');
     }
   });
 
@@ -115,13 +191,15 @@ describe('the highlight', () => {
     expect(item.textContent).toContain('War fällig am 20.11.2026');
   });
 
-  test('each course sits on the page’s background with a border, never on a card or a tint', async () => {
+  // #504: each course is a card now, opaque content with the first elevation (it was an item on the page's background).
+  test('each course sits on an opaque card with a border, never on glass or a tint', async () => {
     await renderMyCoursesPage();
 
     for (const course of myCourses) {
-      const item = await itemOf(course.courseTitle);
-      expect(item).toHaveClass('border', 'bg-background');
-      expect(item).not.toHaveClass('bg-card');
+      const card = cardOf(await itemOf(course.courseTitle));
+      expect(card).toHaveClass('border', 'bg-card', 'shadow-elevation-1');
+      expect(card).not.toHaveClass('bg-background');
+      expect(card?.className).not.toMatch(/backdrop-blur|bg-glass/);
     }
   });
 });

@@ -28,6 +28,8 @@ const assignment = (
   dueDate: string,
   startCourseVersionId: string | null,
   continuesSession: boolean,
+  description: string | null = null,
+  pictured = false,
 ) => ({
   assignmentId: `0198c1a0-0000-7000-8000-0000000000d${number}`,
   courseId: `0198c1a0-0000-7000-8000-0000000000c${number}`,
@@ -36,21 +38,59 @@ const assignment = (
   dueDate,
   startCourseVersionId,
   continuesSession,
-  description: null,
-  thumbnailUrl: null,
+  description,
+  // A thumbnail as Compliance signs it (ADR 0051); jsdom loads no image, so the card shows it as it would in a browser.
+  thumbnailUrl: pictured
+    ? `https://pharmatraining.blob.core.windows.net/compliance/course-versions/0198c1a0-0000-7000-8000-0000000000e${number}/thumbnail.png?sv=2025-05-05&sr=b&sp=r&rscd=attachment&sig=example`
+    : null,
 });
 
 /**
  * The caller's courses in the host's order: overdue first, then by due date. Every state the endpoint sends, a course
- * to continue, and one whose version is retired, so it cannot be started.
+ * to continue, and one whose version is retired, so it cannot be started. Most have a description, two a thumbnail;
+ * the others show the placeholder.
  */
 const assignments = {
   items: [
-    assignment(1, 'Hygiene in der Apotheke', 'Overdue', '2026-11-20', '0198c1a0-0000-7000-8000-0000000000e1', false),
+    assignment(
+      1,
+      'Hygiene in der Apotheke',
+      'Overdue',
+      '2026-11-20',
+      '0198c1a0-0000-7000-8000-0000000000e1',
+      false,
+      'Hände, Flächen und Geräte: wie die Apotheke Keime fernhält.',
+      true,
+    ),
     assignment(2, 'Datenschutz', 'Locked', '2026-12-01', '0198c1a0-0000-7000-8000-0000000000e2', true),
-    assignment(3, 'Notfallmanagement', 'InProgress', '2026-12-15', '0198c1a0-0000-7000-8000-0000000000e3', true),
-    assignment(4, 'Arzneimittelsicherheit', 'Open', '2027-01-10', '0198c1a0-0000-7000-8000-0000000000e4', false),
-    assignment(5, 'Betäubungsmittel', 'Open', '2027-02-01', null, false),
+    assignment(
+      3,
+      'Notfallmanagement',
+      'InProgress',
+      '2026-12-15',
+      '0198c1a0-0000-7000-8000-0000000000e3',
+      true,
+      'Was im Notfall zu tun ist:\nruhig bleiben, Hilfe rufen, erste Hilfe leisten.',
+      true,
+    ),
+    assignment(
+      4,
+      'Arzneimittelsicherheit',
+      'Open',
+      '2027-01-10',
+      '0198c1a0-0000-7000-8000-0000000000e4',
+      false,
+      'Wechselwirkungen erkennen und Patienten sicher beraten.',
+    ),
+    assignment(
+      5,
+      'Betäubungsmittel',
+      'Open',
+      '2027-02-01',
+      null,
+      false,
+      'Was das Betäubungsmittelgesetz von der Apotheke verlangt.',
+    ),
   ],
   totalCount: 5,
   page: 1,

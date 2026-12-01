@@ -43,6 +43,14 @@ export const ufer: MyPharmacyDto = {
   membershipId: '0198c1a0-0000-7000-8000-0000000000b2',
 };
 
+/**
+ * A course version's thumbnail as Compliance signs it (ADR 0051): the blob's path in Compliance's container, stable per
+ * version, and a query that differs with each signing.
+ */
+export function thumbnailOf(courseVersionId: string, signature = 'first') {
+  return `https://pharmatraining.blob.core.windows.net/compliance/course-versions/${courseVersionId}/thumbnail.png?sv=2025-05-05&se=2026-12-01T09%3A15%3A00Z&sr=b&sp=r&rscd=attachment&sig=${signature}`;
+}
+
 /** Overdue since 2026-11-20, never started: Start opens the current version. */
 export const overdue: ComplianceMyAssignmentDto = {
   assignmentId: '0198c1a0-0000-7000-8000-0000000000d1',
@@ -78,8 +86,8 @@ export const inProgress: ComplianceMyAssignmentDto = {
   dueDate: '2026-12-15',
   startCourseVersionId: '0198c1a0-0000-7000-8000-0000000000e3',
   continuesSession: true,
-  description: null,
-  thumbnailUrl: null,
+  description: 'Was im Notfall zu tun ist:\nruhig bleiben, Hilfe rufen, erste Hilfe leisten.',
+  thumbnailUrl: thumbnailOf('0198c1a0-0000-7000-8000-0000000000e3'),
 };
 
 /** Not started yet: Start opens the current version. */
@@ -91,8 +99,8 @@ export const open: ComplianceMyAssignmentDto = {
   dueDate: '2027-01-10',
   startCourseVersionId: '0198c1a0-0000-7000-8000-0000000000e4',
   continuesSession: false,
-  description: null,
-  thumbnailUrl: null,
+  description: 'Wechselwirkungen erkennen und Patienten sicher beraten.',
+  thumbnailUrl: thumbnailOf('0198c1a0-0000-7000-8000-0000000000e4'),
 };
 
 /** Not started, and its latest version is retired: there is nothing to open. */

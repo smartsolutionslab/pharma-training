@@ -10,6 +10,7 @@ import {
   myAssignmentsThroughApi,
   pharmacyName,
   publishCourse,
+  publishedDescription,
   registerPharmacy,
   type RegisteredPharmacy,
   signInTo,
@@ -100,6 +101,8 @@ test('the developer reads their courses by due date, each starting at its versio
     [later, laterVersion],
   ] as const) {
     const item = itemOf(page, course.title);
+    // #504: each course is a card with its description.
+    await expect(item.getByText(publishedDescription, { exact: true })).toBeVisible();
     await expect(item.getByText('Offen', { exact: true })).toBeVisible();
     await expect(item.getByText(`Fällig am ${germanDate(course.dueDate)}`, { exact: true })).toBeVisible();
     const start = item.getByRole('link', { name: `Starten: ${course.title}` });
