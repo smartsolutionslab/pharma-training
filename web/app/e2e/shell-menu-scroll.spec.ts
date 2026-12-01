@@ -21,6 +21,10 @@ test('bringing an open menu item into view leaves the page and the menu where th
   await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
   const english = page.getByRole('menuitemradio', { name: 'English' });
   await expect(english).toBeVisible();
+  // Measured once the submenu has finished opening: without reduced motion it zooms in.
+  await english.evaluate((item) =>
+    Promise.all((item.closest('[role="menu"]') ?? item).getAnimations({ subtree: true }).map((a) => a.finished)),
+  );
   const before = await english.boundingBox();
 
   await english.evaluate((item) => item.scrollIntoView({ block: 'start' }));

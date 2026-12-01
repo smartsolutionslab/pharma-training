@@ -34,6 +34,6 @@ test("the user menu is painted above the certificates' table", async ({ page }) 
   await expect(menu.getByRole('menuitem', { name: 'Abmelden' })).toBeVisible();
 
   for (const item of await menu.getByRole('menuitem').all()) {
-    expect(await paintedOnTop(item), await item.textContent()).toBe(true);
+    expect(await paintedOnTop(item), (await item.textContent()) ?? undefined).toBe(true);
   }
 });
