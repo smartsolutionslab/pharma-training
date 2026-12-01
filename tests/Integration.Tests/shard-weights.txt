@@ -115,13 +115,11 @@
 1 OrganisationAcceptLimitTests
 1 EditorialThumbnailRoleTests
 1 EditorialQuestionOriginTests
-1 ComplianceSamplesTests
 1 EditorialPublishedThumbnailEventsTests
 1 AppHostEdgeTests
 1 LearningSamplesTests
 1 PersonalMessagePurgeTests
 1 AppHostDemoSeederTests
-1 ComplianceRoleTests
 1 CertificationRetentionTests
 1 CatalogSamplesTests
 1 EditorialContentReviewTests

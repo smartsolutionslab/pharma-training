@@ -1127,13 +1127,11 @@ export const de = {
       'invalid-job-function': 'Diese Tätigkeit gibt es nicht.',
       'invalid-person': 'Eine der gewählten Personen ist ungültig. Laden Sie die Seite neu.',
       'invalid-recurrence': 'Die Wiederholung liegt zwischen {min} und {max} Monaten.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'learner-not-a-member': 'Eine gewählte Person ist kein Mitglied dieser Apotheke mehr.',
       'no-learners': 'Wählen Sie mindestens eine Person.',
       'own-assignment': 'Ihre eigene Zuweisung kann nur ein anderer Apothekenleiter ändern oder zurückziehen.',
       'pharmacy-missing': 'Wählen Sie eine Apotheke.',
       'pharmacy-not-found': 'Sie sind nicht mehr Mitglied dieser Apotheke.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'too-many-learners': 'Weisen Sie höchstens {max} Personen auf einmal zu.',
     },
     editorial: {

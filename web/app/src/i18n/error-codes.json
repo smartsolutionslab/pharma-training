@@ -220,11 +220,6 @@
     "message": "A recurrence is 1 to 60 months."
   },
   {
-    "code": "compliance.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "compliance.learner-not-a-member",
     "status": 422,
     "message": "A person to assign is not a member of this pharmacy."
@@ -248,11 +243,6 @@
     "code": "compliance.pharmacy-not-found",
     "status": 404,
     "message": "There is no pharmacy of yours with this id."
-  },
-  {
-    "code": "compliance.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "compliance.too-many-learners",
