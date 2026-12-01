@@ -31,11 +31,29 @@ broker of #531 (RabbitMQ without a volume) carries staging's events.
   - it gets *Azure Service Bus Data Receiver* on its own subscription to each topic it consumes, named after the module.
 
   No module may send to a topic it does not publish, or read another module's subscription. Nothing lists modules.
+- **The integrity of event types (ADR 0011's D5) rests on the topic, not on a sender's identity.**
+  - Service Bus tells a receiver nothing it vouches for about who sent a message: there is no counterpart of
+    RabbitMQ's checked `user_id`.
+  - Wolverine still dispatches by the `message-type` the sender sets. So *Data Sender* on its own topics alone would let
+    Organisation put a message typed as Editorial's `CourseVersionPublishedV1` on its own `MembershipStartedV1` topic,
+    and that topic's subscribers would handle it.
+  - Each topic carries exactly one event, and each subscription listens to exactly one topic. So a service refuses, and
+    dead-letters at once as D5 does, any envelope from Service Bus whose `message-type` is not the event of the topic it
+    arrived through.
+  - With the role assignments above, a module can then put only its own events into circulation. That is what D5
+    guaranteed.
+  - `BrokerPublishers`, `PublisherEnvelopeMapper`'s `user_id` header and `Messaging:Publishers` give way to that check
+    (step 3). Its tests replace `BrokerPublisherIntegrityTests` (step 4).
+  - The emulator has no RBAC: there the check still holds the message type to the topic, but any client may send to any
+    topic.
 - **Entities come from the deployment, not from the services.** Creating a topic or subscription needs the *Manage*
   right, which no service should hold. Published, the AppHost declares every topic and subscription in the Bicep, from
   `MessagingTopology`. Wolverine's `AutoProvision` stays for the emulator alone, where the services create what they
   need as fabric's pack does. A subscription that exists without a consumer, or a consumer without its subscription,
-  fails a test of the published model.
+  fails a test of the published model. Run mode may declare the same entities through Aspire
+  (`AddServiceBusTopic`, `AddServiceBusSubscription`), so the integration tests meet the entities Azure will have. If
+  it does, `AutoProvision` is off everywhere; step 2 decides, by whether Wolverine's entity names can be derived in
+  the AppHost.
 - **Topology as fabric generates it.** One topic per integration event, and one subscription per consuming module
   (`Messaging:Subscription`, the module's name), with Wolverine's topic-and-subscription conventional routing. Events
   between modules of one host stay on durable local queues, as now (docs/adr/0004). Dead letters stay in
@@ -52,6 +70,9 @@ broker of #531 (RabbitMQ without a volume) carries staging's events.
   it resolves those parts by hand, keeping Service Bus.
 
 ## The steps, one pull request each, red first
+
+Steps 2 and 3 land in one pull request. The AppHost's emulator and the hosts' Service Bus transport only work together:
+either alone stops every integration test that crosses the broker.
 
 1. This ADR.
 2. **AppHost.**
