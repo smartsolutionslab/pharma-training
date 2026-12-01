@@ -108,8 +108,6 @@
 1 CertificationUnitOfWorkTests
 1 EditorialChapterFilesTests
 1 AppHostStagingMailTests
-1 CertificationRoleTests
-1 CertificationSamplesTests
 1 EditorialTestDraftTests
 1 AssessmentSamplesTests
 1 EditorialEditorRoleTests

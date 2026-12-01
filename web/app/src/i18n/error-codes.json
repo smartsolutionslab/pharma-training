@@ -120,19 +120,9 @@
     "message": "A retention period is a whole number of years from 2 to 30."
   },
   {
-    "code": "certification.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "certification.pharmacy-not-found",
     "status": 404,
     "message": "You are not a member of this pharmacy, or it does not exist."
-  },
-  {
-    "code": "certification.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "certification.verification-limit-reached",
