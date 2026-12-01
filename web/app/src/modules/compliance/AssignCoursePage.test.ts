@@ -153,6 +153,7 @@ test('a course with a picture shows it, decorative; one without shows the placeh
     'https://pharmatraining.blob.core.windows.net/catalog/course-versions/0198c1a0-0000-7000-8000-0000000000d1/thumbnail.png?sv=2025-05-05&sig=step';
   state.courses = [{ ...hygiene, thumbnailUrl }, labelling];
   await renderAssignPage();
+  await chooseButton(hygiene);
 
   const pictured = await courseItemOf(hygiene.title);
   expect(pictured.querySelector('img')).toHaveAttribute('src', thumbnailUrl);
