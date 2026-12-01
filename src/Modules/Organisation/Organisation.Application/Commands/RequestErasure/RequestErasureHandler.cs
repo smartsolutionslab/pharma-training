@@ -9,8 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 
 /// <summary>
 /// Answers the person's pending erasure, if there is one, before any pharmacy is read: no second erasure and no second
-/// mail (#514). Otherwise it ends the person's active memberships and revokes the open invitations to their addresses, refused while they are the
-/// last active manager of a pharmacy; logs the erasure and requests its confirmation mail, all in one commit. Every
+/// mail (#514). Otherwise, in the pharmacies where the person is or was a member and only there (#513), it ends their
+/// active memberships and revokes the open invitations to their addresses, refused while they are the last active
+/// manager of a pharmacy; an invitation to one of the addresses elsewhere (a shared mailbox) stays open. It logs the erasure and requests its confirmation mail, all in one commit. Every
 /// pharmacy is checked before any is changed, so a refusal leaves each of them as it was. Names and addresses stay until
 /// the confirmation is mailed (<see cref="Consumers.ErasureConfirmationMailRequestedV1Consumer"/>). The new erasure is
 /// counted with the actor's others in the alert's window, and beyond the threshold the owner's alert is requested in the
@@ -37,7 +38,7 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         }
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
-        var touched = await pharmacies.LoadTouchingPersonAsync(command.Person, addresses, cancellationToken);
+        var touched = await pharmacies.LoadWithMemberAsync(command.Person, cancellationToken);
 
         foreach (var pharmacy in touched)
         {

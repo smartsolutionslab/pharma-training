@@ -306,13 +306,20 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// <summary>
     /// Releases the person for erasure (#115): ends their active membership here, refused with
     /// <see cref="LastManagerCannotLeave"/> while they are its last active manager, and revokes every open invitation to
-    /// one of their addresses. A refusal changes nothing.
+    /// one of their addresses. It acts only where the person is or was a member (#513): in a pharmacy where they have no
+    /// membership it changes nothing, so an invitation there to an address they share stays open. A refusal changes
+    /// nothing.
     /// </summary>
     public Result<Unit, DomainError> ReleaseForErasure(PersonId person, IReadOnlyCollection<EmailAddress> addresses, Timestamp now)
     {
         Ensure.That(person).IsNotNull();
         Ensure.That(addresses).IsNotNull();
         Ensure.That(now).IsNotNull();
+
+        if (!memberships.Any(m => m.Person == person))
+        {
+            return Success(Unit.Value);
+        }
 
         var releasable = MayReleaseForErasure(person);
         if (releasable.IsFailure)
@@ -354,30 +361,31 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     }
 
     /// <summary>
-    /// Forgets the name and address of every ended or revoked membership of the person or to one of their addresses
-    /// (#115), and answers the memberships it skipped because they are still invited or active. On a membership of
-    /// another person who held one of the addresses, only the address goes: their name is not the erased person's data.
+    /// Forgets the name and address of every ended membership of the person and of every revoked invitation to one of
+    /// their addresses (#115), and answers the memberships it skipped because they are still invited or active. It acts
+    /// only where the person is or was a member (#513): elsewhere it changes nothing and answers none. Another person's
+    /// membership is never touched, even one holding one of the addresses.
     /// </summary>
     public IReadOnlyList<MembershipId> ForgetPerson(PersonId person, IReadOnlyCollection<EmailAddress> addresses)
     {
         Ensure.That(person).IsNotNull();
         Ensure.That(addresses).IsNotNull();
 
+        if (!memberships.Any(m => m.Person == person))
+        {
+            return [];
+        }
+
         List<MembershipId> skipped = [];
-        foreach (var membership in memberships.Where(m => m.Person == person || (m.Email is { } email && addresses.Contains(email))))
+        foreach (var membership in memberships.Where(m => m.Person == person || (m.Person is null && m.Email is { } email && addresses.Contains(email))))
         {
             if (membership.Status is not (MembershipStatus.Ended or MembershipStatus.Revoked))
             {
                 skipped.Add(membership.Id);
             }
-            else if (membership.Person == person || membership.Person is null)
-            {
-                membership.Forget();
-            }
             else
             {
-                // Another person's membership that held one of the addresses: the address goes, their name is theirs.
-                membership.ForgetAddress();
+                membership.Forget();
             }
         }
 

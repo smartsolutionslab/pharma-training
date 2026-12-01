@@ -148,15 +148,6 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         return Task.CompletedTask;
     }
 
-    /// <summary>Every stored pharmacy where the person has a membership or one of the addresses is invited.</summary>
-    public Task<IReadOnlyList<Pharmacy>> LoadTouchingPersonAsync(PersonId person, IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
-    {
-        ErasureSteps.Add("load");
-        List<Pharmacy> touching = [.. Stored.Where(pharmacy => pharmacy.Memberships.Any(membership =>
-            membership.Person == person || (membership.Email is { } email && addresses.Contains(email))))];
-        return Task.FromResult<IReadOnlyList<Pharmacy>>(touching);
-    }
-
     /// <summary>Every stored pharmacy where the person is or was a member: a membership of theirs, whatever its status (#513).</summary>
     public Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(PersonId person, CancellationToken cancellationToken)
     {
