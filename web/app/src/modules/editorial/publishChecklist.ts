@@ -10,22 +10,25 @@ export type PublishRefusal = 'fourEyes' | 'publisherApproved';
  * is chosen by its values' `count`.
  */
 export interface ChecklistItem {
-  name: 'chapters' | 'questions' | 'approved' | 'submitted' | PublishRefusal;
+  name: 'description' | 'chapters' | 'questions' | 'approved' | 'submitted' | PublishRefusal;
   met: boolean;
   key: MessageKey;
   values: Record<string, number>;
 }
 
 /**
- * What blocks publishing a version: chapters, the blueprint's number of questions, every question approved, the version
+ * What blocks publishing a version: first its description (#503), then chapters, the blueprint's number of questions, every question approved, the version
  * submitted, and last, once this page's publish was refused by four eyes, why.
  */
 export function publishChecklist(
-  version: Pick<EditorialCourseVersionDto, 'status' | 'chapters' | 'questions' | 'blueprint'>,
+  version: Pick<EditorialCourseVersionDto, 'status' | 'chapters' | 'questions' | 'blueprint' | 'description'>,
   refusal?: PublishRefusal,
 ): ChecklistItem[] {
   const { required, held, approved } = testCounts(version);
   const items: ChecklistItem[] = [
+    version.description !== null && version.description.trim() !== ''
+      ? { name: 'description', met: true, key: 'editorial.workflow.checklist.description', values: {} }
+      : { name: 'description', met: false, key: 'editorial.workflow.checklist.descriptionMissing', values: {} },
     version.chapters.length > 0
       ? { name: 'chapters', met: true, key: 'editorial.workflow.checklist.chapters', values: {} }
       : { name: 'chapters', met: false, key: 'editorial.workflow.checklist.chaptersMissing', values: {} },
