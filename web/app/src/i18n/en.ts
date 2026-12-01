@@ -118,6 +118,19 @@ export const en: MessageSchema = {
       },
     },
   },
+  catalog: {
+    courses: {
+      intro: 'The published courses. Assign a course to your team.',
+      title: 'Published courses',
+      empty: 'No course has been published yet.',
+      loadFailed: 'The courses could not be loaded.',
+      retry: 'Try again',
+      version: 'Version {number}',
+      validity: 'Valid for one month | Valid for {count} months',
+      assign: 'Assign',
+      assignCourse: 'Assign: {title}',
+    },
+  },
   certification: {
     validity: {
       Valid: 'Valid',
@@ -268,11 +281,7 @@ export const en: MessageSchema = {
       failed: 'The course could not be assigned. Please try again.',
       course: {
         title: 'Choose a course',
-        columns: {
-          title: 'Title',
-          version: 'Version',
-          validity: 'Validity',
-        },
+        chosen: 'Chosen: {title}',
         months: 'one month | {count} months',
         choose: 'Choose {title}',
         required: 'Choose a course.',
