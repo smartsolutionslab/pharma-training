@@ -94,15 +94,16 @@ const crumbs = computed<Crumb[]>(() => {
 
 <!-- Where the user is, from the route hierarchy: every step a link but the current one. -->
 <template>
+  <!-- With little room the crumbs stay on one line and the labels shorten with an ellipsis. -->
   <Breadcrumb>
-    <BreadcrumbList>
+    <BreadcrumbList class="flex-nowrap">
       <template v-for="(crumb, index) in crumbs" :key="crumb.to">
-        <BreadcrumbSeparator v-if="index > 0" />
-        <BreadcrumbItem>
-          <BreadcrumbPage v-if="index === crumbs.length - 1">{{ crumb.label }}</BreadcrumbPage>
-          <span v-else-if="!crumb.link" class="text-muted-foreground">{{ crumb.label }}</span>
+        <BreadcrumbSeparator v-if="index > 0" class="shrink-0" />
+        <BreadcrumbItem class="min-w-0">
+          <BreadcrumbPage v-if="index === crumbs.length - 1" class="truncate">{{ crumb.label }}</BreadcrumbPage>
+          <span v-else-if="!crumb.link" class="truncate text-muted-foreground">{{ crumb.label }}</span>
           <BreadcrumbLink v-else as-child>
-            <RouterLink :to="crumb.to">{{ crumb.label }}</RouterLink>
+            <RouterLink :to="crumb.to" class="truncate">{{ crumb.label }}</RouterLink>
           </BreadcrumbLink>
         </BreadcrumbItem>
       </template>
