@@ -86,7 +86,7 @@ describe.each(visitors)('a visitor $visitor at a verification link', ({ auth }) 
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Bestätigung prüfen' })).toBeInTheDocument();
     const header = screen.getByRole('banner');
-    expect(within(header).getByText('pharma-training')).toBeInTheDocument();
+    expect(within(header).getByRole('img', { name: 'Pharma Training' })).toBeInTheDocument();
     expect(within(header).getByRole('group', { name: t('language.label') })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(header).getByRole('button', { name: 'English' })).toBeInTheDocument();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { RouterView, useRouter } from 'vue-router';
+import { RouterLink, RouterView, useRouter } from 'vue-router';
 import { Separator } from '@/components/ui/separator';
 import {
   Sidebar,
@@ -20,6 +20,7 @@ import CommandPalette from '@/shell/CommandPalette.vue';
 import { isPublicAddress } from '@/shell/audience';
 import PharmacySwitcher from '@/shell/PharmacySwitcher.vue';
 import PublicLayout from '@/shell/PublicLayout.vue';
+import AppLogo from '@/shell/AppLogo.vue';
 import ShellNavigation from '@/shell/ShellNavigation.vue';
 import ThemeToggle from '@/theme/ThemeToggle.vue';
 import UserMenu from '@/auth/UserMenu.vue';
@@ -36,10 +37,14 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
 
 <template>
   <PublicLayout v-if="isPublic" />
-  <SidebarProvider v-else>
-    <Sidebar>
+  <SidebarProvider v-else class="has-data-[variant=inset]:bg-transparent">
+    <Sidebar variant="inset">
       <SidebarHeader>
-        <p class="px-2 py-1 font-semibold">{{ t('app.name') }}</p>
+        <RouterLink
+          to="/"
+          class="rounded-md px-2 py-2 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          ><AppLogo
+        /></RouterLink>
         <PharmacySwitcher />
       </SidebarHeader>
       <SidebarContent>
@@ -52,15 +57,17 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
       <SidebarRail />
     </Sidebar>
     <SidebarInset>
-      <header class="flex h-12 shrink-0 items-center gap-2 border-b bg-glass px-4 backdrop-blur-md">
+      <header class="flex h-12 shrink-0 items-center gap-2 border-b bg-glass px-4 backdrop-blur-md md:rounded-t-xl">
         <SidebarTrigger class="-ml-1" />
         <Separator orientation="vertical" class="mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumbs />
         <CommandPalette />
       </header>
-      <AudienceGate>
-        <RouterView />
-      </AudienceGate>
+      <div class="flex min-w-0 flex-1 flex-col p-4 md:p-6 lg:p-8">
+        <AudienceGate>
+          <RouterView />
+        </AudienceGate>
+      </div>
     </SidebarInset>
     <Toaster :container-aria-label="t('toasts.region')" :toast-options="{ closeButtonAriaLabel: t('toasts.close') }" />
   </SidebarProvider>

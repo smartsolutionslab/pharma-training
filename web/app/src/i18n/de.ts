@@ -14,7 +14,7 @@ import type { AssignmentStatus } from '@/components/status/assignmentStatus';
 // addresses the user as "Sie". vue-i18n reads @ { } | $ as syntax: write a literal one as {'@'}.
 export const de = {
   app: {
-    name: 'pharma-training',
+    name: 'Pharma Training',
   },
   language: {
     label: 'Sprache',
