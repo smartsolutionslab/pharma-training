@@ -109,7 +109,6 @@
 1 EditorialChapterFilesTests
 1 AppHostStagingMailTests
 1 EditorialTestDraftTests
-1 AssessmentSamplesTests
 1 EditorialEditorRoleTests
 1 EditorialModelLimitsTests
 1 OrganisationAcceptLimitTests
@@ -127,7 +126,6 @@
 1 ListEndpointsArePagedTests
 1 AppHostParametersTests
 1 AppHostBlobContainersTests
-1 AssessmentRoleTests
 1 AppHostStartupTests
 1 AnnouncementSweepQueryPlanTests
 1 AppHostForwardedHeadersTests

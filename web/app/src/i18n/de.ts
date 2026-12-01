@@ -1074,12 +1074,10 @@ export const de = {
       'examination-not-unlocked':
         'Der Test ist gerade nicht freigeschaltet. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',
       'identity-incomplete': 'Ihre Anmeldung nennt keine Person. Melden Sie sich erneut an.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'no-open-attempt': 'Gerade läuft kein Testversuch. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',
       'option-not-in-question':
         'Diese Antwortoption gehört nicht zur Frage. Laden Sie die Seite neu und wählen Sie erneut.',
       'question-not-in-attempt': 'Diese Frage gehört nicht zu Ihrem aktuellen Testversuch. Laden Sie die Seite neu.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'single-choice-takes-one-option': 'Bei dieser Frage wählen Sie genau eine Antwortoption.',
       'test-definition-missing':
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',

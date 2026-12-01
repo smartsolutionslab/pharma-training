@@ -30,11 +30,6 @@
     "message": "The access token names no person (its subject is missing or no Guid)."
   },
   {
-    "code": "assessment.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "assessment.no-open-attempt",
     "status": 409,
     "message": "No test attempt is running at the moment."
@@ -48,11 +43,6 @@
     "code": "assessment.question-not-in-attempt",
     "status": 404,
     "message": "This question does not belong to this attempt."
-  },
-  {
-    "code": "assessment.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "assessment.single-choice-takes-one-option",
