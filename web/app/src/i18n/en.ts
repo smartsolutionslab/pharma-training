@@ -1081,6 +1081,7 @@ export const en: MessageSchema = {
       'course-version-changed': 'The version has changed in the meantime. Reload it and repeat the change.',
       'concurrent-save': 'Another change to the version was saved at the same moment; nothing was saved. Try again.',
       'course-version-not-found': 'This version no longer exists.',
+      'description-missing': 'A course needs a description before it is submitted or published.',
       'file-in-use': 'This file already belongs to another chapter of the version.',
       'four-eyes':
         'Four-eyes approval does not let whoever submitted the version or last changed its test blueprint publish it. Ask another editor.',

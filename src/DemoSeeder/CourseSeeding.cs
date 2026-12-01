@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 
 /// <summary>
 /// Brings a course version to Published through Editorial, as three people so four eyes holds whether it is on or off: the
-/// author drafts, adds the chapters, sets the blueprint before any approval (docs/adr/0007), adds the questions and
+/// author drafts, adds the chapters, sets the description (#503) and the blueprint before any approval (docs/adr/0007), adds the questions and
 /// submits; the approver approves every question; the publisher publishes. A version found in the list is continued from
 /// its status: a draft gets only its missing chapters and questions (by title and text), a published one nothing.
 /// </summary>
@@ -65,7 +65,7 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
     }
 
     /// <summary>
-    /// Adds the draft's missing chapters, its blueprint if it differs, then its missing questions; answers whether it changed
+    /// Adds the draft's missing chapters, its description and blueprint if they differ, then its missing questions; answers whether it changed
     /// anything. The blueprint asks every question the version holds, as Editorial requires of a version it lets submit
     /// and publish; its passing score and validity are the plan's.
     /// </summary>
@@ -82,6 +82,12 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
                 new JsonObject { ["title"] = chapter.Title, ["kind"] = "Text", ["text"] = chapter.Text },
                 cancellationToken);
             count.Add();
+            changed = true;
+        }
+
+        if (Json.Text(detail, "description") != course.Description)
+        {
+            await edge.CallAsync(editors.Author, HttpMethod.Put, $"/editorial/course-versions/{id}/description", new JsonObject { ["description"] = course.Description }, cancellationToken);
             changed = true;
         }
 

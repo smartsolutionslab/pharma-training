@@ -41,7 +41,7 @@ async function call(
   return response;
 }
 
-/** Makes the draft ready to publish: a text chapter, a blueprint of one question, that question approved. */
+/** Makes the draft ready to publish: a description, a text chapter, a blueprint of one question, that question approved. */
 async function prepare(request: APIRequestContext, authorization: string, id: string) {
   const chapter = (await (
     await call(request, authorization, 'POST', `${id}/chapters`, {
@@ -50,6 +50,7 @@ async function prepare(request: APIRequestContext, authorization: string, id: st
       text: '# Willkommen\n\nDas ist **wichtig**.',
     })
   ).json()) as string;
+  await call(request, authorization, 'PUT', `${id}/description`, { description: 'Was die Apotheke täglich für saubere Hände tut.' });
   await call(request, authorization, 'PUT', `${id}/blueprint`, {
     questions: 1,
     passingScorePercent: 80,
@@ -80,7 +81,10 @@ test('an editor submits, returns with a reason, submits again, publishes and ret
   const workflow = page.getByRole('region', { name: 'Prüfung und Veröffentlichung' });
   await expect(workflow).toBeVisible();
   const checklist = workflow.getByRole('list', { name: 'Checkliste zur Veröffentlichung' });
-  await expect(checklist.getByRole('listitem')).toHaveCount(4);
+  await expect(checklist.getByRole('listitem')).toHaveCount(5);
+  await expect(checklist.getByRole('listitem').filter({ hasText: 'Die Schulung hat eine Beschreibung.' })).toContainText(
+    'Erfüllt:',
+  );
   await expect(checklist.getByRole('listitem').filter({ hasText: 'Die Version hat Kapitel.' })).toContainText(
     'Erfüllt:',
   );

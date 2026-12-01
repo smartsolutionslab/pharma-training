@@ -107,6 +107,7 @@ public static class CourseVersionFailures
         NotInReview refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         NotPublished refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         NoChapters refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
+        DescriptionMissing refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         TooManyQuestions refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         TestIncomplete refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         QuestionNotApproved refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
@@ -139,7 +140,7 @@ public static class CourseVersionFailures
         PdfReadersBusy busy => PdfTextFailures.From(busy),
         // This arm documents the rule that these refusals are conflicts with the version's state; it does not enforce it,
         // since the discard arm below answers 409 for them all the same.
-        NotADraft or OrderDoesNotMatchChapters or FileInUse or TooManyQuestions or NotInReview or NotPublished or NoChapters or TestIncomplete
+        NotADraft or OrderDoesNotMatchChapters or FileInUse or TooManyQuestions or NotInReview or NotPublished or NoChapters or DescriptionMissing or TestIncomplete
             or QuestionNotApproved or QuestionAlreadyApproved => ApiError.From(error, HttpStatusCode.Conflict),
         _ => ApiError.From(error, HttpStatusCode.Conflict),
     };

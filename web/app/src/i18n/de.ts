@@ -1114,6 +1114,7 @@ export const de = {
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an der Version gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
       'course-version-not-found': 'Diese Version gibt es nicht mehr.',
+      'description-missing': 'Eine Schulung braucht eine Beschreibung, bevor sie eingereicht oder veröffentlicht wird.',
       'file-in-use': 'Diese Datei gehört schon zu einem anderen Kapitel der Version.',
       'four-eyes':
         'Mit Vier-Augen-Freigabe darf nicht veröffentlichen, wer die Version eingereicht oder ihre Testvorgaben zuletzt geändert hat. Bitten Sie eine andere Person aus der Redaktion.',

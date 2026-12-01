@@ -109,6 +109,7 @@ async function writeContent(request: APIRequestContext, authorization: string, v
       text: 'Waschen Sie die Hände 30 Sekunden lang.',
     })
   ).json()) as string;
+  await editorial(request, authorization, 'PUT', `${version}/description`, { description: 'Was die Apotheke täglich für saubere Hände tut.' });
   await editorial(request, authorization, 'PUT', `${version}/blueprint`, {
     questions: 1,
     passingScorePercent: 80,

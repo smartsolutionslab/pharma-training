@@ -194,6 +194,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         ("GET", "/editorial/course-versions", ListVersions),
         ("GET", "/editorial/course-versions/{id}", GetVersion),
         ("POST", "/editorial/course-versions/{id}/chapters", AddChapter),
+        ("PUT", "/editorial/course-versions/{id}/description", Describe),
         ("PUT", "/editorial/course-versions/{id}/blueprint", SetBlueprint),
         ("POST", "/editorial/course-versions/{id}/questions", AddQuestion),
         ("POST", "/editorial/course-versions/{id}/questions/{questionId}/approve", Approve),
@@ -356,6 +357,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
                 approvedAt = (DateTimeOffset?)null,
             }),
             blueprint = new { questions = version.Blueprint?.Questions ?? 0, passingScorePercent = version.Blueprint?.PassingScorePercent ?? 0, validityMonths = version.Blueprint?.ValidityMonths ?? 0 },
+            description = version.Description,
         });
     }
 
@@ -377,6 +379,12 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         var chapter = new Chapter(Id(), call.Body["title"]?.GetValue<string>() ?? string.Empty, call.Body["text"]?.GetValue<string>() ?? string.Empty);
         version.Chapters.Add(chapter);
         return Changed(FakeResponses.Created(chapter.Id, $"/editorial/course-versions/{version.Id}/chapters/{chapter.Id}"));
+    });
+
+    private HttpResponseMessage Describe(Call call) => InDraft(call, version =>
+    {
+        version.Description = call.Body["description"]?.GetValue<string>();
+        return Changed(FakeResponses.NoContent());
     });
 
     private HttpResponseMessage SetBlueprint(Call call) => InDraft(call, version =>
@@ -443,6 +451,11 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.course-version-incomplete");
         }
 
+        if (string.IsNullOrWhiteSpace(version.Description))
+        {
+            return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.description-missing");
+        }
+
         version.Status = "InReview";
         version.Submitter = call.User;
         return Changed(FakeResponses.Ok(new { }));
@@ -483,7 +496,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.next-version-refused");
         }
 
-        var next = new CourseVersion(Id(), version.CourseId, version.Number + 1, version.Title, call.User) { Blueprint = version.Blueprint };
+        var next = new CourseVersion(Id(), version.CourseId, version.Number + 1, version.Title, call.User) { Blueprint = version.Blueprint, Description = version.Description };
         var chapters = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var chapter in version.Chapters)
         {
@@ -851,6 +864,8 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         public string? Submitter { get; set; }
 
         public Blueprint? Blueprint { get; set; }
+
+        public string? Description { get; set; }
 
         public bool BlueprintChangedAfterApproval { get; set; }
 

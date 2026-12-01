@@ -481,6 +481,12 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             return Failure(CourseVersionErrors.Workflow.TestIncomplete(Id, Blueprint.Questions, QuestionCount.From(questions.Count)));
         }
 
+        // #503: checked after the content, so a draft is first told what it lacks to be complete.
+        if (Description is null)
+        {
+            return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
+        }
+
         SubmittedBy = editor;
         Status = CourseVersionStatus.InReview;
         Raise(new SubmittedForReview(Id, editor));
@@ -521,7 +527,13 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             return Failure(CourseVersionErrors.Workflow.NotInReview(Id, Status));
         }
 
-        // Checked here too, not left to SubmitForReview: a version loaded in review may hold rows its rules never took.
+        // Checked here too, not left to SubmitForReview: a version loaded in review may hold rows its rules never took,
+        // and one submitted before descriptions were required (#503) has none.
+        if (Description is null)
+        {
+            return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
+        }
+
         if (questions.Count > QuestionCount.Maximum)
         {
             return Failure(CourseVersionErrors.Workflow.TooManyQuestions(Id));
