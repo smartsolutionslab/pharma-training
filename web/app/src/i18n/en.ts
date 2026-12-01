@@ -1176,13 +1176,11 @@ export const en: MessageSchema = {
       'course-version-not-found': 'This course is not available yet. Try again shortly.',
       'course-version-retired': 'This course version was retired; you cannot start it anew.',
       'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'media-not-ready': 'The file is not ready yet. Try again shortly.',
       'membership-missing':
         'You are not an active member of any pharmacy. A membership that just started may take a moment.',
       'no-session-on-version': 'You have not started this course.',
       'progress-too-fast': 'The progress grows faster than the video can play.',
-      'sample-not-found': 'This sample does not exist.',
       'session-changed': 'Your learning session changed in the meantime. Try again.',
       'concurrent-save':
         'Another change to your learning session was saved at the same moment; nothing was saved. Try again.',

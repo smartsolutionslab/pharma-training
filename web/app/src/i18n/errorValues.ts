@@ -47,5 +47,4 @@ export const errorValues: Partial<Record<string, Readonly<Record<string, number>
   'compliance.too-many-learners': { max: maximumLearners },
   'assessment.invalid-sample-name': sampleName,
   'certification.invalid-retention-period': retentionYears,
-  'learning.invalid-sample-name': sampleName,
 };

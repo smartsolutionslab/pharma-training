@@ -1209,13 +1209,11 @@ export const de = {
       'course-version-not-found': 'Diese Schulung ist noch nicht verfügbar. Versuchen Sie es in Kürze erneut.',
       'course-version-retired': 'Diese Schulungsversion wurde zurückgezogen; Sie können sie nicht neu beginnen.',
       'identity-incomplete': 'Ihre Anmeldung nennt keine Person. Melden Sie sich erneut an.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'media-not-ready': 'Die Datei ist noch nicht bereit. Versuchen Sie es in Kürze erneut.',
       'membership-missing':
         'Sie sind in keiner Apotheke aktives Mitglied. Eine gerade begonnene Mitgliedschaft kann einen Moment brauchen.',
       'no-session-on-version': 'Sie haben diese Schulung nicht begonnen.',
       'progress-too-fast': 'Der Fortschritt wächst schneller, als das Video abgespielt werden kann.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'session-changed': 'Ihr Lerndurchlauf wurde inzwischen geändert. Versuchen Sie es erneut.',
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an Ihrem Lerndurchlauf gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',

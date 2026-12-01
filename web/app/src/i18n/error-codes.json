@@ -570,11 +570,6 @@
     "message": "The access token names no person (its subject is missing or no Guid)."
   },
   {
-    "code": "learning.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "learning.media-not-ready",
     "status": 409,
     "message": "The chapter's file has not been copied into Learning yet; ask again shortly."
@@ -593,11 +588,6 @@
     "code": "learning.progress-too-fast",
     "status": 422,
     "message": "The reported progress grows faster than the video can be played."
-  },
-  {
-    "code": "learning.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "learning.session-changed",

@@ -117,7 +117,6 @@
 1 EditorialQuestionOriginTests
 1 EditorialPublishedThumbnailEventsTests
 1 AppHostEdgeTests
-1 LearningSamplesTests
 1 PersonalMessagePurgeTests
 1 AppHostDemoSeederTests
 1 CertificationRetentionTests
@@ -129,7 +128,6 @@
 1 AppHostParametersTests
 1 AppHostBlobContainersTests
 1 AssessmentRoleTests
-1 LearningRoleTests
 1 AppHostStartupTests
 1 AnnouncementSweepQueryPlanTests
 1 AppHostForwardedHeadersTests
