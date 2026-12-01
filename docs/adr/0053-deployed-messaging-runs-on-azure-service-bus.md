@@ -104,3 +104,41 @@ either alone stops every integration test that crosses the broker.
   the deploy that ships it. A service started before its entities exist fails at startup, not silently.
 - Moving off the generator's transport costs a hand-merged `fabric upgrade` for these files, until fabric marks the
   transport changeable or this project records `azure-service-bus` through a fabric command that allows it.
+
+## Amendment (#532, steps 2 to 5): as built
+
+Steps 2 to 5 land in one pull request. Once the transport changes, the RabbitMQ-only tests and the deploy's messaging
+secrets have nothing left to test or set, so leaving them for later pull requests would break main in between.
+
+- **Entities from the AppHost in both modes.** Run mode declares the same topics and subscriptions as the Bicep
+  (`AddServiceBusTopic`, `AddServiceBusSubscription`). Wolverine's `AutoProvision` is off everywhere, so the integration
+  tests meet exactly the entities Azure will have.
+- **No management address, not even the emulator's.** Fabric's pack passes `messaging-management`; this project passes
+  none.
+  - A service makes no management request at all: it creates no entity and checks none (`TopicIsExternallyOwned`), and
+    Wolverine's system queues are off.
+  - Without the address, a management request would fail against the emulator just as it would 401 in Azure, where no
+    service holds *Manage*. So the integration tests show that no service needs it.
+  - On a deployed service, a start-up `401` or `UnauthorizedAccessException` from Service Bus therefore points at a
+    missing role, not at a missing entity (README, check 5).
+- **A topic nobody consumes yet.**
+  - The emulator refuses to start with a topic that has no subscription; Azure accepts one.
+  - In run mode alone, each such topic gets the subscription `unconsumed`. Its messages live five minutes and no one
+    reads them.
+  - The topic itself stays, so the publisher's sends succeed rather than retrying from its outbox without end.
+- **Dead letters stay Wolverine's.**
+  - Every subscription listener has the durable inbox (`UseDurableInboxOnAllListeners`). A message is stored in the
+    service's inbox and completed on Service Bus before any consumer runs.
+  - A message given up on is dead-lettered into `wolverine.wolverine_dead_letters`, never into a subscription's
+    `$DeadLetterQueue`. So is one the check below refuses.
+  - `BrokerPublisherIntegrityTests` and `PersonErasureTests` read the dead letters from the table.
+- **The check of D5, as built.**
+  - `EventTopics.RefusalOf` refuses, before every consumer, an envelope whose type is not the event of the topic named
+    in its listener's address (`asb://topic/<topic>/<subscription>`).
+  - `IncomingEnvelopeGuard` wraps Wolverine's Service Bus mapping and keeps what ADR 0011's mapper did besides the broker
+    user:
+    - a type that is no module's event in JSON is replaced by one no handler has;
+    - an unreadable message is refused under its sender's id rather than retried without end;
+    - a control character in the sender's `source` is escaped before it reaches a text column (#230, #232, #338).
+- **Images by digest.** The emulator 2.0.1 and its SQL Server, `2022-CU28-ubuntu-22.04`, are pinned by their index
+  digests, as the broker was (#445). Aspire's own SQL Server tag, `2022-latest`, moves with every update.
