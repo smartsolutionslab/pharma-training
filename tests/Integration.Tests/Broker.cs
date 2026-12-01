@@ -144,13 +144,35 @@ public static class Broker
             }
 
             received++;
-            var body = JsonSerializer.Deserialize<JsonElement>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
+            if (!TryParse(delivery, out var body))
+            {
+                continue;
+            }
+
             if (wanted(body))
             {
                 var messageId = delivery.MessageId
                     ?? throw new InvalidOperationException($"The wanted message arrived without a message id: {body.GetRawText()}");
                 return (Guid.Parse(messageId), body);
             }
+        }
+    }
+
+    /// <summary>
+    /// The body as JSON, or nothing for one that is not: other tests send malformed bodies through the same topics on
+    /// purpose (<see cref="BrokerPublisherIntegrityTests"/>), and a subscription of the test's own receives them too.
+    /// </summary>
+    private static bool TryParse(ServiceBusReceivedMessage delivery, out JsonElement body)
+    {
+        try
+        {
+            body = JsonSerializer.Deserialize<JsonElement>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
+            return true;
+        }
+        catch (JsonException)
+        {
+            body = default;
+            return false;
         }
     }
 

@@ -32,7 +32,7 @@ public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
         var retargeted = await RabbitMqOutboxCutover.RetargetAsync(await AdministratorAsync(cancellationToken), cancellationToken);
 
         retargeted.ShouldBeGreaterThanOrEqualTo(1, "The cutover retargeted no envelope left for RabbitMQ.");
-        var received = await Broker.ReceiveWithMessageIdAsync(channel, queue, body => body.GetProperty("membershipId").GetGuid() == membershipId, cancellationToken);
+        var received = await Broker.ReceiveWithMessageIdAsync(channel, queue, body => body.TryGetProperty("membershipId", out var started) && started.TryGetGuid(out var startedId) && startedId == membershipId, cancellationToken);
         received.MessageId.ShouldBe(id);
     }
 
