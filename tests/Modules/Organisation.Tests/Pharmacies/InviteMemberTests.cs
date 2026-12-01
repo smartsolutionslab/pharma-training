@@ -697,6 +697,58 @@ public class InviteMemberTests
         store.Commits.ShouldBe(1);
     }
 
+    // #513's review: a hold of the address waited for past the lock timeout answers the retryable lost race, not a 500.
+    [Fact]
+    public async Task An_invitation_whose_hold_times_out_answers_concurrent_save_and_saves_nothing()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner).Stored(store);
+        store.HoldsTimeOut = true;
+
+        var refused = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("an invitation whose hold timed out was saved");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Memberships.ShouldNotContain(membership => membership.Status == MembershipStatus.Invited);
+        store.ErasureSteps.ShouldBe([$"hold addresses {Invitee.Value}"]);
+        store.Published.ShouldBeEmpty();
+        store.StoredRecipients.ShouldBeEmpty();
+        store.StoredSenders.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
+    // #513's review: a refusal of the pharmacy's own, after the address is held, ends the transaction that holds it at once.
+    [Fact]
+    public async Task A_refusal_by_the_pharmacy_after_the_address_is_held_rolls_back_at_once()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner);
+        TestPharmacies.Invite(pharmacy, Invitee.Value);
+        pharmacy.Stored(store);
+
+        var refused = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        refused.Error.Code.ShouldBe("organisation.already-member-or-invited");
+        store.Rollbacks.ShouldBe(1, "the refusal left the address's hold to the end of the scope");
+        store.Commits.ShouldBe(0);
+    }
+
+    // #538's review: TryCommitAsync only answers the lost race; the handler ends the transaction that holds the address.
+    [Fact]
+    public async Task A_lost_race_after_the_address_is_held_rolls_back_at_once()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner).Stored(store);
+        store.LoseNextCommit();
+
+        var lost = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
+        store.Rollbacks.ShouldBe(1, "the lost race left the address's hold to the end of the scope");
+    }
+
     /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
     private static MembershipId AcceptAs(Pharmacy pharmacy, PersonId person, EmailAddress address)
     {

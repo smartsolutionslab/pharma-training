@@ -58,6 +58,12 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     /// </summary>
     public List<string> ErasureSteps { get; } = [];
 
+    /// <summary>
+    /// Whether every erasure hold waits past the lock timeout, as a hold another transaction keeps longer would (#513's
+    /// review). It still records its step.
+    /// </summary>
+    public bool HoldsTimeOut { get; set; }
+
     public int Commits { get; private set; }
 
     public int Rollbacks { get; private set; }

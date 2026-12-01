@@ -104,6 +104,23 @@ public class RegisterPharmacyTests
         store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the founder at once");
     }
 
+    // #513's review: a hold of the founder waited for past the lock timeout answers the retryable lost race, not a 500.
+    [Fact]
+    public async Task A_registration_whose_hold_times_out_answers_concurrent_save_and_saves_nothing()
+    {
+        var store = new InMemoryPharmacyStore { HoldsTimeOut = true };
+
+        var refused = await Handler(store).HandleAsync(Command("Stadt-Apotheke"), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("a registration whose hold timed out was saved");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        store.Stored.ShouldBeEmpty();
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
     private static RegisterPharmacyHandler Handler(InMemoryPharmacyStore store) =>
         new(store, store, store, new FakeTimeProvider(Start));
 

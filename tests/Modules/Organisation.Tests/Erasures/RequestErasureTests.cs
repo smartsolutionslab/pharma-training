@@ -471,6 +471,44 @@ public class RequestErasureTests
         store.Commits.ShouldBe(0);
     }
 
+    // #513's review: a hold waited for past the lock timeout is the lost race the save would answer, not a 500.
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_answers_concurrent_save_and_releases_at_once()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
+        pharmacy.Stored(store);
+        store.HoldsTimeOut = true;
+
+        var refused = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("an erasure whose hold timed out was requested");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Active);
+        store.StoredErasures.ShouldBeEmpty();
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
+    // #538's review: TryCommitAsync only answers the lost race; the handler ends the transaction that holds the person.
+    [Fact]
+    public async Task A_lost_race_after_the_holds_rolls_back_at_once()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
+        pharmacy.Stored(store);
+        store.LoseNextCommit();
+
+        var lost = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        lost.Error.Code.ShouldBe("organisation.concurrent-save");
+        store.Rollbacks.ShouldBe(1, "the lost race left the holds to the end of the scope");
+    }
+
     /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
     private static MembershipId AcceptAs(Pharmacy pharmacy, PersonId person, EmailAddress address)
     {
