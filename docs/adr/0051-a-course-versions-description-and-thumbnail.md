@@ -1,0 +1,38 @@
+# 0051: A course version's description and thumbnail travel in CourseVersionPublishedV2 and CourseThumbnailReleasedV1
+
+**Status:** Accepted (#503). Amends ADR 0002 (thumbnails are uploaded, checked and released like a chapter's file, and served as attachment-signed images) and ADR 0019 (the republish sends V2 and the thumbnail release too). Catalog's and Compliance's consumers and their answers are #509.
+
+## Context
+
+- #503 asks for a description and a thumbnail on a course, set by the editor in Editorial and shown on the course cards: in Catalog's list and in the learner's list of assigned courses.
+- The learner's list of assigned courses is Compliance's (`GET /compliance/me/assignments`), not Learning's: the Learning backend keeps only a version's chapter structure. So the modules that show a card are Catalog and Compliance.
+- Editorial announces a published version in `CourseVersionPublishedV1`, which Catalog, Compliance, Learning and Certification consume. A published event is never edited (AGENTS.md, "Module communication").
+- ADR 0002 settles how a module takes a browser's upload (a `Create`-only URL on its own container, the blob checked with `IStoredBlobs` before it is recorded), how another module gets the file (a 15-minute read URL Editorial releases in an event of its own, copied with `IBlobCopies`), and that a read URL is `Inline` only for `application/pdf` and `video/mp4`.
+- ADR 0019 lets an editor republish every published version's events, with read URLs signed when it runs.
+
+## Decision
+
+- **The description** is Editorial's value object `CourseDescription`: 1 to 500 characters (`string.Length`, counted before trimming, as `CourseTitle` counts), stored trimmed, plain text by `PlainText.IsPlain(text, allowLineBreaksAndTabs: true)`. It is set while the version is a draft (`PUT /editorial/course-versions/{id}/description`, `editorial.edit`) and can be replaced, not removed. A refusal is 400 `editorial.invalid-description`.
+- **A description is required to submit for review and to publish** (`editorial.description-missing`, 409, a case of the workflow error union). It is checked at `SubmitForReview` because a version is editable only as a draft, and again at `Publish`, so a version in review before #503 shipped is returned to draft, described and submitted again. Every list that shows a card needs a text to choose by; a placeholder picture is a fine fallback, a placeholder text is not. The thumbnail stays optional: an image costs the editor real work, which should not block a publish.
+- **The thumbnail** is an image the editor uploads like a chapter's file (ADR 0002), through its own route (`POST /editorial/course-versions/{id}/thumbnail-uploads`, then `PUT …/thumbnail`, and `DELETE …/thumbnail`, all `editorial.edit`, all draft only), because a chapter's upload kind maps to one content type and a thumbnail may be one of three:
+  - PNG (`image/png`, `.png`, leading `89 50 4E 47 0D 0A 1A 0A`), JPEG (`image/jpeg`, `.jpg`, `FF D8 FF`) and WebP (`image/webp`, `.webp`, `RIFF` at 0 to 3 and `WEBP` at 8 to 11). Not SVG (script-capable markup), GIF, AVIF, HEIC or `image/jpg`.
+  - 1 byte to 2 MiB (`ThumbnailUploads.MaxBytes`). Dimensions are not checked: no service decodes images, and the cards crop.
+  - The upload name is issued by the module, `course-versions/{version}/thumbnails/{guid v7}.png|.jpg|.webp`, and never collides with a chapter's name. The type is read back from the extension, so the version stores the name alone.
+  - It is accepted in `ChapterUploads.AcceptAsync`'s order: issued for this version, present (409 `editorial.upload-not-found`), a block blob not made by Copy Blob, with no Content-Disposition or Content-Encoding, of the type's content type and size, and only then its first 12 bytes, read with `If-Match`. Anything else is 400 `editorial.thumbnail-not-accepted`.
+- **`DraftNext` copies both** to the next version; the blob is shared, as copied chapter files share theirs (ADR 0002).
+- **A thumbnail is served attachment-signed.** A read URL names `rsct` the image's type and `rscd` `attachment`, for 15 minutes, on the serving module's own blob. `BlobReadHeaders.Inline` is not widened. Browsers apply Content-Disposition to navigations and downloads, not to an `<img>`, so the image renders on a card and a direct visit downloads it; the explicit image type is never sniffed into HTML. `GET /editorial/course-versions/{id}` answers `thumbnailUrl` signed this way on Editorial's blob, for the form's preview. A thumbnail URL is a bearer credential for 15 minutes and is answered only inside a response its endpoint already authorises.
+- **`CourseVersionPublishedV2`** (`src/Contracts/Editorial`) is V1's payload plus `string? Description`, null for a version published before #503. Editorial publishes it beside V1, which stays unchanged because Learning and Certification consume it and need nothing new. Catalog and Compliance move from V1 to V2 alone (#509), so their insert-once copies never need a "fill the description later" path.
+- **`CourseThumbnailReleasedV1`** (`CourseVersionId`, `ThumbnailTypeV1 Type`, `Uri ReadUrl`, `ExpiresAt`) releases the thumbnail in an event of its own, as `ChapterFilesReleasedV1` releases files. Inside V2, a URL that expired before its copy would dead-letter the whole version, and the course would be missing, not only its picture. Only Editorial may publish it (ADR 0011 D5), which is what makes trusting its URL safe.
+- **The order.** A publish and every republish send, in one unit of work: `CourseVersionPublishedV1`, `CourseVersionPublishedV2`, `TestDefinitionPublishedV1`, `ChapterFilesReleasedV1` (with file chapters), `CourseThumbnailReleasedV1` (with a thumbnail). The thumbnail's URL is signed before the first event is published, beside the files' (`ChapterFileReadUrls`), so a refused or lost publish signs and sends nothing.
+- **The consumers' rule** (#509). A V2 consumer deduplicates on `CourseVersionId` against its insert-once copy (ADR 0019). A thumbnail-release consumer copies into its own container under a name derived from the version, `course-versions/{version}/thumbnail.png|.jpg|.webp`, where a blob already there counts as copied, and records one row per version keyed by the version id; it does not wait for the version. Each signs URLs only for copies it has recorded and answers `thumbnailUrl: null` otherwise.
+
+## Consequences
+
+- Until #509 ships, Editorial publishes V2 and the release and nobody consumes them; the broker drops them, since no queue is bound. Catalog and Compliance keep reading V1.
+- Deploy note: a version published while Editorial and its consumers are at different versions reaches Catalog and Compliance only as V1, or not at all. Run `POST /editorial/course-versions/republish` once after the deploy (ADR 0019). Old V1 bindings of the `catalog` and `compliance` queues may linger on a broker with a volume after #509; Wolverine finds no handler for them and drops them.
+- A version published before #503 has no description and no thumbnail everywhere; a republish sends V2 with a null description for it, and consumers already holding it change nothing.
+- Every version in review when this ships must be returned to draft and described before it can be published.
+- The demo seeder (ADR 0042) sets a description before it submits a version.
+- Thumbnails join ADR 0002's blobs that are never deleted; the cleanup follow-up covers them.
+- A DTO's `thumbnailUrl` carries no expiry; a client keeps a list's `staleTime` under 15 minutes, or refetches on focus.
+- Retiring V1 (moving Learning and Certification to V2) is a follow-up.
