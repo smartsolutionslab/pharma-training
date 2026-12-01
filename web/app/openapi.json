@@ -5346,12 +5346,21 @@
           }
         }
       },
+      "OrganisationErasureConfirmation": {
+        "enum": [
+          "Pending",
+          "Mailed",
+          "NoAddress",
+          "Refused"
+        ]
+      },
       "OrganisationErasureDto": {
         "required": [
           "id",
           "requestedAt",
           "requestedBy",
           "confirmationMailed",
+          "confirmation",
           "confirmationHandledAt",
           "steps"
         ],
@@ -5371,6 +5380,9 @@
           },
           "confirmationMailed": {
             "type": "boolean"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/OrganisationErasureConfirmation"
           },
           "confirmationHandledAt": {
             "type": [
