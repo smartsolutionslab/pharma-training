@@ -5,8 +5,8 @@ using Aspire.Hosting.Testing;
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// In publish mode RabbitMQ is a container with the user and password the deployment sets; production's keeps its data
-/// on a named volume, staging's has none (Azure Files cannot hold the Erlang cookie's 0600, #498), and its management endpoint stays inside the environment. Every service connects as a user of its own
+/// In publish mode RabbitMQ is a container with the user and password the deployment sets; it has no data volume
+/// (Azure Files cannot hold the Erlang cookie's 0600, #498, #531), and its management endpoint stays inside the environment. Every service connects as a user of its own
 /// (#183): the broker imports the users at every boot, through an entrypoint of its own, from definitions that carry no
 /// secret (each password is the placeholder <c>@@&lt;VARIABLE&gt;@@</c>), and reads every password as a Key Vault reference
 /// of its own, which the entrypoint fills in; each service reads its own connection string,
@@ -41,27 +41,48 @@ public class AppHostMessagingTests
         broker.Annotations.OfType<EndpointAnnotation>().ShouldAllBe(endpoint => !endpoint.IsExternal);
     }
 
-    [Fact]
-    public async Task Production_keeps_the_brokers_data_on_a_volume()
+    // No deployed broker has a volume (#531, the owner's interim decision on #498): Container Apps backs one with Azure Files
+    // (SMB), which cannot hold the Erlang cookie's 0600, and the broker never starts. Its users, permissions and topology
+    // come from the definitions at every boot; what its queues hold is lost on a restart, and the services' outboxes send
+    // again what it never acknowledged.
+    [Theory]
+    [InlineData(PublishedAppHost.Staging)]
+    [InlineData(PublishedAppHost.Production)]
+    public async Task No_deployed_broker_has_a_volume(string environment)
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
+
+        var broker = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem();
+
+        broker.Annotations.OfType<ContainerMountAnnotation>().ShouldBeEmpty(
+            $"The {environment} broker mounts a volume, which Container Apps backs with Azure Files: the Erlang cookie cannot be 0600 there and the broker never starts (#498, #531).");
+    }
+
+    // Pinned in what Azure receives too, not only in Aspire's model (#531): the broker's Container App mounts nothing and
+    // names no Azure Files storage.
+    [Theory]
+    [InlineData(PublishedAppHost.Staging)]
+    [InlineData(PublishedAppHost.Production)]
+    public async Task No_deployed_brokers_container_app_mounts_azure_files(string environment)
+    {
+        var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
+
+        bicep.ContainerApps.ShouldContainKey("messaging");
+        var broker = bicep.ContainerApps["messaging"];
+        broker.ShouldNotContain("volumeMounts", Case.Sensitive, $"The {environment} broker's Container App mounts a volume (#531):\n{broker}");
+        broker.ShouldNotContain("AzureFile", Case.Sensitive, $"The {environment} broker's Container App names Azure Files storage (#531):\n{broker}");
+    }
+
+    // Run mode is unchanged (#531): a local broker keeps its users and queues on a Docker volume, which holds the cookie's 0600.
+    [Fact]
+    public async Task Run_mode_keeps_the_brokers_data_on_a_volume()
+    {
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(TestContext.Current.CancellationToken);
 
         var broker = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem();
         var volume = broker.Annotations.OfType<ContainerMountAnnotation>().Where(mount => mount.Type == ContainerMountType.Volume).ShouldHaveSingleItem();
 
         volume.Target.ShouldBe("/var/lib/rabbitmq");
-        volume.Source.ShouldNotBeNullOrWhiteSpace();
-    }
-
-    [Fact]
-    public async Task Stagings_broker_has_no_volume()
-    {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-
-        var broker = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem();
-
-        broker.Annotations.OfType<ContainerMountAnnotation>().ShouldBeEmpty(
-            "Staging's broker mounts a volume, which Container Apps backs with Azure Files: the Erlang cookie cannot be 0600 there and the broker never starts (#498). Its users, permissions and topology come from the definitions at every boot.");
     }
 
     [Fact]
