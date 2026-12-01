@@ -14,7 +14,7 @@ import { t } from '@/i18n';
 import { createAppRouter } from '@/router';
 
 // A public page (#54), /verify/:code, which a certificate's QR code opens: App.vue renders it in the public layout, a
-// header with the app's name and the language group above the page, and none of the shell. Nothing of the shell asks
+// header with the app's name and the language switch above the page, and none of the shell. Nothing of the shell asks
 // the host anything: GET /me and GET /organisation/pharmacies/mine would answer 401 to a visitor who is signed out.
 // The page renders as it is, without a stand-in, and the user menu and the memberships are not stood in for either:
 // the host below records every request, so a request the shell would send shows.
@@ -87,9 +87,11 @@ describe.each(visitors)('a visitor $visitor at a verification link', ({ auth }) 
     expect(await screen.findByRole('heading', { level: 1, name: 'Bestätigung prüfen' })).toBeInTheDocument();
     const header = screen.getByRole('banner');
     expect(within(header).getByRole('img', { name: 'Pharma Training' })).toBeInTheDocument();
-    expect(within(header).getByRole('group', { name: t('language.label') })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(header).getByRole('button', { name: 'English' })).toBeInTheDocument();
+    // One language switch, named after the current language.
+    expect(
+      within(header).getByRole('button', { name: `${t('language.label')}: ${t('language.de')}` }),
+    ).toBeInTheDocument();
+    expect(within(header).queryByRole('group', { name: t('language.label') })).not.toBeInTheDocument();
 
     // No sidebar, no navigation of the app, no breadcrumbs, no palette, no pharmacy switcher.
     expect(screen.queryAllByRole('navigation')).toEqual([]);
@@ -111,7 +113,9 @@ describe.each(visitors)('a visitor $visitor at a verification link', ({ auth }) 
     await renderAt(verifyAddress, auth);
     await screen.findByRole('heading', { level: 1, name: 'Bestätigung prüfen' });
 
-    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'English' }));
+    const header = within(screen.getByRole('banner'));
+    await user.click(header.getByRole('button', { name: 'Sprache: Deutsch' }));
+    await user.click(await header.findByRole('menuitemradio', { name: 'English' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Verify a certificate' })).toBeInTheDocument();
   });

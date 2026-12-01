@@ -1038,3 +1038,28 @@ test('the page that accepts an invitation is listed neither in the sidebar nor i
       .map((option) => option.textContent.trim()),
   ).not.toContain(acceptInvitation());
 });
+
+// #501: the user is top right in the header, beside the search; the sidebar's foot holds only the theme switch.
+test('the header shows, at its right, the search and then the user menu', async () => {
+  await renderAt('/');
+
+  const header = within(screen.getByRole('banner'));
+  const search = header.getByRole('button', { name: new RegExp(`^${t('shell.palette.open')}`) });
+  const userMenu = header.getByText('The user menu');
+  expect(search.compareDocumentPosition(userMenu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('the sidebar footer holds only the theme switch, as one button', async () => {
+  await renderAt('/');
+
+  const footer = document.querySelector<HTMLElement>('[data-sidebar="footer"]');
+  if (footer === null) {
+    throw new Error('The sidebar has no footer.');
+  }
+  const buttons = within(footer).getAllByRole('button');
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]).toHaveAccessibleName(new RegExp(`^${t('theme.label')}: `));
+  expect(within(footer).queryByText('The user menu')).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: t('language.label') })).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: t('theme.label') })).not.toBeInTheDocument();
+});
