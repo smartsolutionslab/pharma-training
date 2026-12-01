@@ -1,0 +1,85 @@
+# 0053: Deployed messaging runs on Azure Service Bus
+
+**Status:** Accepted (#532). The owner decided the transport on #498 (2026-12-01): Azure Service Bus Standard, with the
+emulator locally. They decided how to make the change on #532 (2026-12-01): by hand, from fabric's own pack. It
+supersedes ADR 0011 (each service has a broker user of its own) once step 5 below is merged. Until then the interim
+broker of #531 (RabbitMQ without a volume) carries staging's events.
+
+## Context
+
+- Staging's RabbitMQ never ran on Container Apps. Its data volume is Azure Files (SMB), which cannot hold the Erlang
+  cookie's `0600`. #531 runs it without a volume. That broker is volatile: messages its queues held are lost on a restart.
+- Running a broker ourselves also costs ADR 0011's machinery: a user and a password per service, derived in
+  `deploy.yml` from `MESSAGING_SERVICES_KEY`, definitions imported by an entrypoint of our own, and permission patterns
+  checked by tests.
+- `backend.bus.transport` is a choice fabric records (`fabric.yaml`). Fabric 0.10.0's catalog offers
+  `azure-service-bus` (`packs/backend/bus/transport/azure-service-bus`, tier supported). But `fabric change` refuses
+  it: only presentation choices may change after generation (fabric's ADR-0016 C2), and a transport is a protocol the
+  project's code builds on.
+
+## Decision
+
+- **Azure Service Bus Standard, one namespace per environment** (staging, production). Production stays on Standard,
+  not Premium: Premium's private endpoints and dedicated capacity cost far more than this application needs. Standard
+  is reached over its public endpoint, with Entra ID alone.
+- **No secrets.** Local (SAS) authentication is disabled on the namespace (`disableLocalAuth`). Each service reaches it
+  with its Container App's managed identity. The broker's users and passwords go, and so do `MESSAGING_USERNAME`,
+  `MESSAGING_PASSWORD` and `MESSAGING_SERVICES_KEY`.
+- **Least privilege per module, found by convention.** `MessagingTopology` already derives, from each module's code,
+  the integration events it publishes and those it consumes. From it:
+  - a module's identity gets *Azure Service Bus Data Sender* on the topic of each event it publishes;
+  - it gets *Azure Service Bus Data Receiver* on its own subscription to each topic it consumes, named after the module.
+
+  No module may send to a topic it does not publish, or read another module's subscription. Nothing lists modules.
+- **Entities come from the deployment, not from the services.** Creating a topic or subscription needs the *Manage*
+  right, which no service should hold. Published, the AppHost declares every topic and subscription in the Bicep, from
+  `MessagingTopology`. Wolverine's `AutoProvision` stays for the emulator alone, where the services create what they
+  need as fabric's pack does. A subscription that exists without a consumer, or a consumer without its subscription,
+  fails a test of the published model.
+- **Topology as fabric generates it.** One topic per integration event, and one subscription per consuming module
+  (`Messaging:Subscription`, the module's name), with Wolverine's topic-and-subscription conventional routing. Events
+  between modules of one host stay on durable local queues, as now (docs/adr/0004). Dead letters stay in
+  `wolverine.wolverine_dead_letters`, not in Service Bus's dead-letter sub-queue.
+- **Locally and in the integration tests, Aspire's Service Bus emulator** (`AddAzureServiceBus("messaging").RunAsEmulator()`),
+  with `messaging-management` for its management port, exactly as fabric's pack writes it.
+- **By hand, from fabric's pack.** Each change follows what fabric 0.10.0 writes for `azure-service-bus`. That output
+  was produced by generating this project's choices twice, with `rabbitmq` and with `azure-service-bus`, and diffing
+  the two: `AGENTS.md`'s transport section, `docs/adr/fabric/`, the package versions and references, the AppHost
+  resource and host wiring, and `src/Host/Wiring/Messaging.cs`. What fabric does not write (identities, RBAC, entities
+  in Bicep, deploy secrets) is this project's own.
+- **`fabric.yaml` keeps `backend.bus.transport: rabbitmq`.** Fabric's choices are not edited by hand. A
+  `fabric upgrade` therefore merges the RabbitMQ pack's output into files that no longer hold it. The person running
+  it resolves those parts by hand, keeping Service Bus.
+
+## The steps, one pull request each, red first
+
+1. This ADR.
+2. **AppHost.**
+   - Run mode: the emulator, replacing RabbitMQ, with `messaging-management` and `Messaging__Subscription` per service.
+   - Published: the namespace (Standard, local auth off) and every topic and subscription from `MessagingTopology`.
+   - The Data Sender and Data Receiver role assignments per module's identity.
+3. **Host messaging.**
+   - `WolverineFx.AzureServiceBus` with topic-and-subscription conventional routing, and the managed identity when
+     published.
+   - No system or response queues, which would need *Manage*.
+   - `BrokerPublishers` and the envelope mapper are kept or replaced as the transport needs.
+4. **Tests and rules.** The integration tests run against the emulator. The RabbitMQ-only tests go (broker users,
+   entrypoint, permission patterns, bindings), replaced by tests of the published entities and role assignments.
+5. **Deploy.** The messaging secrets go from `deploy.yml`, `publish.yml` and the README, and ADR 0011 is marked
+   superseded. After the deploy, staging's services connect to the namespace and an integration event crosses it.
+
+## Consequences
+
+- No broker of our own to run, patch or keep alive, and no broker password anywhere.
+- Service Bus Standard bills per operation, plus a base charge per namespace. Our volume is small. Wolverine's
+  polling of its subscriptions is part of that count.
+- **The emulator is for development and tests only** (its licence, fabric's ADR).
+  - It holds at most 50 queues and topics together. With one topic per integration event, that is room for about
+    45 events. The project has fewer today; a test fails before it outgrows the emulator.
+  - With its SQL Server it takes about 2.7 GB of images and 2 GB of memory, and about half a minute to become healthy.
+  - SQL Server has no arm64 image, so on Apple Silicon it runs under emulation (Rosetta in Docker Desktop). The README
+    says so.
+- A new consumer or a newly published event changes the Bicep, through `MessagingTopology`, so it reaches Azure with
+  the deploy that ships it. A service started before its entities exist fails at startup, not silently.
+- Moving off the generator's transport costs a hand-merged `fabric upgrade` for these files, until fabric marks the
+  transport changeable or this project records `azure-service-bus` through a fabric command that allows it.
