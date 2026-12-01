@@ -4,9 +4,9 @@ import { moduleRoutes } from '@/modules';
 import Home from '@/pages/Home.vue';
 
 /**
- * The start page, then every module's route, the pages below it, its detail pages and its entry pages (at their own
- * addresses, with their guards); tests pass createMemoryHistory(), the app
- * createWebHistory().
+ * The start page, then every module's route (its page, or where its address redirects), the pages below it, its
+ * detail pages and its entry pages (at their own addresses, with their guards); tests pass createMemoryHistory(), the
+ * app createWebHistory().
  */
 export function createAppRouter(history: RouterHistory) {
   return inViewTransitions(
@@ -15,7 +15,10 @@ export function createAppRouter(history: RouterHistory) {
       routes: [
         { path: '/', component: Home },
         ...moduleRoutes.flatMap((route) => [
-          { path: `/${route.path}`, component: route.component },
+          // A module without a page of its own redirects its address (checked first: a test may give every route a page).
+          route.redirect !== undefined
+            ? { path: `/${route.path}`, redirect: route.redirect }
+            : { path: `/${route.path}`, component: route.component },
           ...(route.pages ?? []).map((page) => ({ path: `/${route.path}/${page.path}`, component: page.component })),
           ...(route.details ?? []).map((detail) => ({
             path: `/${route.path}/${detail.path}`,
