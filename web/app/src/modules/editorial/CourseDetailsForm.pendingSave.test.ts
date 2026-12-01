@@ -2,7 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { EditorialCourseVersionDto } from '@/api/generated';
+import { type EditorialCourseVersionDto, getGetEditorialCourseVersionsIdQueryKey } from '@/api/generated';
 import { t } from '@/i18n';
 import CourseDetailsForm from './CourseDetailsForm.vue';
 
@@ -98,4 +98,25 @@ test('a field left as it was sent takes the saved, trimmed text', async () => {
 
   await waitFor(() => expect(notify.success).toHaveBeenCalled());
   await waitFor(() => expect(descriptionField()).toHaveValue('Erster Text.'));
+});
+
+test('typing during a save is kept when the page had read the version before the form mounted', async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  // As on CourseVersionPage: the version is in the cache before the form mounts, and the form reads it no second time.
+  queryClient.setQueryData(getGetEditorialCourseVersionsIdQueryKey(versionId), version);
+  render(CourseDetailsForm, { props: { versionId }, global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
+  expect(descriptionField()).toHaveValue('Alt.');
+  const user = userEvent.setup();
+  await user.clear(descriptionField());
+  await user.type(descriptionField(), 'Erster Text.');
+
+  await user.click(screen.getByRole('button', { name: t('editorial.details.save') }));
+  await waitFor(() => expect(host.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true));
+  await user.type(descriptionField(), ' Mehr.');
+  answer();
+
+  await waitFor(() => expect(notify.success).toHaveBeenCalled());
+  await waitFor(() => expect(reads()).toBeGreaterThan(0));
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(descriptionField()).toHaveValue('Erster Text. Mehr.');
 });
