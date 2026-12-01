@@ -212,7 +212,10 @@ test('the sidebar lists the start page and every module the user may see, from t
   await renderAt('/');
 
   const navigation = within(screen.getByRole('navigation', { name: t('shell.navigation.label') }));
-  expect(sidebarLinks()).toEqual([home(), ...moduleRoutes.map((module) => t(module.titleKey))]);
+  expect(sidebarLinks()).toEqual([
+    home(),
+    ...moduleRoutes.filter((module) => module.listed !== false).map((module) => t(module.titleKey)),
+  ]);
   expect(navigation.getByRole('link', { name: home() })).toHaveAttribute('aria-current', 'page');
 });
 
@@ -233,13 +236,7 @@ const audiences = [
     who: 'an employee',
     roles: [],
     memberships: [dom],
-    pages: [
-      'shell.home',
-      'modules.assessment.title',
-      'modules.certification.title',
-      'modules.learning.title',
-      'modules.reports.title',
-    ],
+    pages: ['shell.home', 'modules.certification.title', 'modules.learning.title', 'modules.reports.title'],
     below: forEveryone,
   },
   {
@@ -248,7 +245,6 @@ const audiences = [
     memberships: [markt],
     pages: [
       'shell.home',
-      'modules.assessment.title',
       'modules.catalog.title',
       'modules.certification.title',
       'modules.compliance.title',
@@ -271,7 +267,6 @@ const audiences = [
     memberships: [dom],
     pages: [
       'shell.home',
-      'modules.assessment.title',
       'modules.certification.title',
       'modules.editorial.title',
       'modules.learning.title',
@@ -567,7 +562,7 @@ test.each([
       .map((option) => option.textContent.trim()),
   ).toEqual([
     home(),
-    ...moduleRoutes.map((module) => t(module.titleKey)),
+    ...moduleRoutes.filter((module) => module.listed !== false).map((module) => t(module.titleKey)),
     // renderAt's user also manages a pharmacy, so exporting the certificates (#297) and assigning a course (#37) are
     // theirs too, each listed with its module.
     ...titles(['modules.certification.pages.export.title', 'modules.compliance.pages.assign.title', ...forEditors]),
@@ -583,7 +578,7 @@ test('the keyboard alone goes to a page from the command palette', async () => {
 
   await user.keyboard('{Control>}k{/Control}');
   await screen.findByRole('dialog', { name: palette() });
-  await user.keyboard('{ArrowDown}'.repeat(moduleRoutes.length));
+  await user.keyboard('{ArrowDown}'.repeat(moduleRoutes.filter((module) => module.listed !== false).length));
   await vi.waitFor(() =>
     expect(screen.getByRole('option', { name: reportsTitle() })).toHaveAttribute('data-highlighted'),
   );
@@ -756,7 +751,6 @@ test('the sidebar and the breadcrumbs name the pages in German by default', asyn
       .map((link) => link.textContent.trim()),
   ).toEqual([
     'Startseite',
-    'Tests',
     'Schulungskatalog',
     'Meine Teilnahmebestätigungen',
     'Team-Matrix',
@@ -783,7 +777,6 @@ test('switching the language renames the pages in the sidebar, the breadcrumbs a
   await vi.waitFor(() =>
     expect(sidebarLinks()).toEqual([
       'Home',
-      'Tests',
       'Course catalogue',
       'My certificates',
       'Team matrix',
