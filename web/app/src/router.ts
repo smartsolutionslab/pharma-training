@@ -4,9 +4,9 @@ import { moduleRoutes } from '@/modules';
 import Home from '@/pages/Home.vue';
 
 /**
- * The start page, then every module's route (its page, or where its address redirects), the pages below it, its detail pages and its entry pages (at their own
- * addresses, with their guards); tests pass createMemoryHistory(), the app
- * createWebHistory().
+ * The start page, then every module's route (its page, or where its address redirects), the pages below it, its
+ * detail pages and its entry pages (at their own addresses, with their guards); tests pass createMemoryHistory(), the
+ * app createWebHistory().
  */
 export function createAppRouter(history: RouterHistory) {
   return inViewTransitions(

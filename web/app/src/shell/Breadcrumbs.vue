@@ -29,7 +29,8 @@ interface Crumb {
 // Home, the module the address is in (by the title its routes.ts gives it, in the language shown), and each step of the address below it.
 const route = useRoute();
 const { t } = useI18n();
-// A module the user may not see is an unknown segment of the address to them: it is not named.
+// A module the user may not see is an unknown segment of the address to them: it is not named. So is a module
+// routable without a navigation entry, whoever sees it: it has no page of its own (below).
 const modules = useVisibleModules();
 // A page below a module is named by its title where the user may see it, whether or not they may see its module. Its
 // module, hidden from the user, is then named by its title too, as text: a link would lead to a page refused to them.

@@ -133,6 +133,7 @@ test.each(audiences)('the command palette offers $who no tests', async ({ member
   await user.keyboard('{Control>}k{/Control}');
   const dialog = await screen.findByRole('dialog', { name: t('shell.palette.title') });
 
+  expect(within(dialog).getByRole('option', { name: t('shell.home') })).toBeInTheDocument();
   expect(within(dialog).queryByRole('option', { name: t('modules.assessment.title') })).not.toBeInTheDocument();
 });
 

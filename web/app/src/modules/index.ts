@@ -15,9 +15,9 @@ export type Audience = 'employee' | 'manager' | 'editor' | 'signed-in' | 'public
  * sidebar, the breadcrumbs and the palette) and audience.
  */
 export interface ModulePage {
-  /** One segment: below the module for a module's page, the module's own for the module. */
+  /** One segment below the module. */
   path: string;
-  /** modules.<module>.title for a module, modules.<module>.pages.<page>.title for a page below it. */
+  /** modules.<module>.pages.<page>.title. */
   titleKey: MessageKey;
   /** Who the page is for; the shell shows it to them only. Hiding is a convenience: the backend's policies decide. */
   audience: Audience;
