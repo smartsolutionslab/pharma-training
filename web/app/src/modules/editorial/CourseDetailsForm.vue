@@ -54,8 +54,11 @@ const {
 });
 const [description, descriptionAttributes] = defineField('description');
 
-/** What the field was last set to from the host, and what a save pending sent from it, as it was typed. */
-let synced: string | undefined;
+/**
+ * What the field was last set to from the host, and what a save pending sent from it, as it was typed. A version the
+ * page had read before the form mounted set the field's initial value already.
+ */
+let synced: string | undefined = version.value === undefined ? undefined : (version.value.description ?? '');
 let sent: string | undefined;
 /** Whether the field holds no edit of the editor's: as last set from the host, or as a pending save sent it. */
 const untouched = () => description.value === synced || description.value === sent;
