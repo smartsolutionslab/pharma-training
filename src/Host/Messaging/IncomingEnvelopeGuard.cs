@@ -59,6 +59,10 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
                 envelope.Id = id;
             }
 
+            // Nor did it read the body, without which the inbox cannot store the envelope to dead-letter it.
+            envelope.Data = incoming.Body.ToArray();
+            envelope.ContentType = incoming.ContentType;
+
             Refuse(envelope, incoming, $"unreadable: {unreadable.GetType().Name}: {unreadable.Message}");
         }
 
