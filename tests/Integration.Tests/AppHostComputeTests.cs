@@ -27,14 +27,15 @@ public class AppHostComputeTests
     }
 
     [Fact]
-    public async Task The_edge_every_service_keycloak_the_auth_proxy_and_the_broker_are_container_apps()
+    public async Task The_edge_every_service_keycloak_and_the_auth_proxy_are_container_apps_and_messaging_is_none()
     {
         await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-        var expected = PublishedAppHost.Services(builder).Select(service => service.Name).Concat(["auth", "host", "keycloak", "messaging"]);
+        var expected = PublishedAppHost.Services(builder).Select(service => service.Name).Concat(["auth", "host", "keycloak"]);
 
         var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
 
         expected.Except(bicep.ContainerApps.Keys).ShouldBeEmpty("These are not published as Container Apps.");
+        bicep.ContainerApps.ShouldNotContainKey("messaging", "Messaging is a Service Bus namespace once published, not a broker of our own (docs/adr/0053).");
     }
 
     [Fact]
@@ -49,15 +50,13 @@ public class AppHostComputeTests
         }
     }
 
-    [Theory]
-    [InlineData("keycloak")]
-    [InlineData("messaging")]
-    public async Task Keycloak_and_the_broker_never_run_a_second_replica(string resource)
+    [Fact]
+    public async Task Keycloak_never_runs_a_second_replica()
     {
         var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
 
-        bicep.ContainerApps.ShouldContainKey(resource);
-        PublishedBicep.Block(bicep.ContainerApps[resource], "scale").ShouldMatch(@"maxReplicas:\s*1\b");
+        bicep.ContainerApps.ShouldContainKey("keycloak");
+        PublishedBicep.Block(bicep.ContainerApps["keycloak"], "scale").ShouldMatch(@"maxReplicas:\s*1\b");
     }
 
     [Fact]
