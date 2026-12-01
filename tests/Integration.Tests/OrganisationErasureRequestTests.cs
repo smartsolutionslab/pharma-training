@@ -19,6 +19,7 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
     private static readonly TimeSpan HandledTimeout = TimeSpan.FromSeconds(60);
 
     private readonly OrganisationDatabase database = new(aspire);
+    private readonly KeycloakAdmin keycloak = new(aspire);
 
     [Fact]
     public async Task A_second_request_while_the_erasure_is_pending_answers_it_with_200()
@@ -88,6 +89,42 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
         foreach (var person in persons)
         {
             alert.Text.ShouldNotContain(person.ToString(), Case.Insensitive, "the alert names an erased person");
+        }
+    }
+
+    /// <summary>
+    /// #514's review: with four erasures by one support account in the window, two of its requests at once must not both
+    /// count five and stay silent. A support account of its own keeps the other tests' erasures out of its count.
+    /// </summary>
+    [Fact]
+    public async Task Two_requests_at_once_past_the_threshold_still_mail_the_owner()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var name = $"erasure-burst-{Guid.CreateVersion7():N}@example.com";
+        var actor = await keycloak.CreateUserAsync(name, emailVerified: true, cancellationToken);
+        try
+        {
+            await keycloak.SetPasswordAsync(actor, name, cancellationToken);
+            // A new user carries the realm's default required actions, which refuse the password grant the test signs in with.
+            await keycloak.RequireActionsAsync(actor, [], cancellationToken);
+            await keycloak.GrantRealmRoleAsync(actor, "support", cancellationToken);
+            for (var i = 0; i < 4; i++)
+            {
+                await database.InsertPendingErasureAsync(Guid.CreateVersion7(), actor, cancellationToken);
+            }
+
+            using var first = await aspire.CreateHostClientAsync(name);
+            using var second = await aspire.CreateHostClientAsync(name);
+            var both = await Task.WhenAll(
+                CreatedAsync(first, Guid.CreateVersion7(), cancellationToken),
+                CreatedAsync(second, Guid.CreateVersion7(), cancellationToken));
+
+            var alert = await new Mailpit(aspire, TimeSpan.FromSeconds(60)).MessageToContainingAsync(OwnerAddress, actor.ToString(), cancellationToken);
+            both.ShouldContain(erasure => alert.Text.Contains(erasure.ToString(), StringComparison.Ordinal), "the alert names neither of the two erasures");
+        }
+        finally
+        {
+            await keycloak.DeleteUserAsync(actor, CancellationToken.None);
         }
     }
 

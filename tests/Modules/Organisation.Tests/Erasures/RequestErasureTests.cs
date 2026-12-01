@@ -296,6 +296,18 @@ public class RequestErasureTests
             .ShouldBe(new ErasureAlertMailRequestedV1(sixth.Value.Id, Support.Value, Start, 6, Hour));
     }
 
+    /// <summary>
+    /// #514's review: two requests by one actor at once must not both count the same four and stay below the threshold,
+    /// so the requester is held, until the commit, before their erasures are counted.
+    /// </summary>
+    [Fact]
+    public async Task The_requester_is_held_before_their_erasures_are_counted()
+    {
+        await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.RequesterSteps.ShouldBe(["hold", "count"]);
+    }
+
     [Fact]
     public async Task The_sixth_erasure_by_one_actor_within_the_window_requests_the_alert_mail()
     {

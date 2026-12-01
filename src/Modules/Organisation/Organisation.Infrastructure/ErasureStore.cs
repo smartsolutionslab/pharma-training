@@ -29,6 +29,9 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
 
+    // Red first (#514's review): the requester is not held yet.
+    public Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
         context.Set<Erasure>().AsNoTracking().CountAsync(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since, cancellationToken);
 }

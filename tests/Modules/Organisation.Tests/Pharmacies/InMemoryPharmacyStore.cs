@@ -48,6 +48,9 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     public List<Erasure> StoredErasures { get; } = [];
 
+    /// <summary>What the handler did with the erasure log's requesters, in order: "hold" and "count" (#514's review).</summary>
+    public List<string> RequesterSteps { get; } = [];
+
     public int Commits { get; private set; }
 
     public int Rollbacks { get; private set; }
@@ -92,8 +95,17 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? Option<Erasure>.Some(erasure) : Option<Erasure>.None);
 
     /// <summary>The stored erasures the actor requested strictly after <paramref name="since"/>, whatever their confirmation (#514).</summary>
-    public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
-        Task.FromResult(StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since));
+    public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken)
+    {
+        RequesterSteps.Add("count");
+        return Task.FromResult(StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since));
+    }
+
+    public Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken)
+    {
+        RequesterSteps.Add("hold");
+        return Task.CompletedTask;
+    }
 
     /// <summary>Every stored pharmacy where the person has a membership or one of the addresses is invited.</summary>
     public Task<IReadOnlyList<Pharmacy>> LoadTouchingPersonAsync(PersonId person, IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
