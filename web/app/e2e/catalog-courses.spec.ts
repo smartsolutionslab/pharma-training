@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   courseTitle,
   onePixelPng,
@@ -113,4 +113,39 @@ test('the cards keep their contrast in the light and the dark theme', async ({ p
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   await expect(cardOf(page, title)).toBeVisible();
   expect(await contrastViolations(page)).toEqual([]);
+});
+
+/** The width over the height of an element's box, as the browser lays it out. */
+async function aspectOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  expect(box, 'the element has a box').not.toBeNull();
+  return { ratio: (box?.width ?? 0) / (box?.height ?? 1), box };
+}
+
+// #504's verify: the placeholder of a course without a picture has the shape of a picture, 16:9, so every card in a
+// row is as tall as the others (it was square: 304.7×304.7 at 1280 px).
+test('a course without a picture shows a placeholder of a picture’s shape, 16:9, on the desktop and on a phone', async ({
+  page,
+}) => {
+  const label = 'Katalog Platzhalter';
+  const title = courseTitle(label);
+  await publishCourse(page.request, title);
+  const name = pharmacyName(label);
+  await registerPharmacy(page.request, name);
+  await signInTo(page, name);
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/catalog');
+    const placeholder = cardOf(page, title).locator('[data-slot="course-thumbnail-placeholder"]');
+    await expect(placeholder).toBeVisible();
+    const { ratio, box } = await aspectOf(placeholder);
+    expect(
+      Math.abs(ratio - 16 / 9),
+      `the placeholder at ${viewport.width} px is ${box?.width}×${box?.height}, not 16:9`,
+    ).toBeLessThanOrEqual(0.02);
+  }
 });
