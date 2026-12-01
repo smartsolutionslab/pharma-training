@@ -13,17 +13,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// pharmacy is checked before any is changed, so a refusal leaves each of them as it was. Names and addresses stay until
 /// the confirmation is mailed (<see cref="Consumers.ErasureConfirmationMailRequestedV1Consumer"/>).
 /// </summary>
-public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
-    : ICommandHandler<RequestErasure, Result<Guid, ApiError>>
+public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time, ErasureAlertSettings alerts)
+    : ICommandHandler<RequestErasure, Result<RequestedErasure, ApiError>>
 {
     private readonly IPharmacyStore pharmacies = pharmacies;
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
+    private readonly ErasureAlertSettings alerts = alerts;
 
-    public async Task<Result<Guid, ApiError>> HandleAsync(RequestErasure command, CancellationToken cancellationToken)
+    public async Task<Result<RequestedErasure, ApiError>> HandleAsync(RequestErasure command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
+        // TODO(#514) stub for the red tests: the settings are taken but not used yet (no pending lookup, no burst count).
+        Ensure.That(alerts).IsNotNull();
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
         var touched = await pharmacies.LoadTouchingPersonAsync(command.Person, addresses, cancellationToken);
@@ -52,7 +55,7 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
             await unitOfWork.PublishAsync(membershipEnded.ToIntegrationEvent());
         }
 
-        var erasure = Erasure.Request(ErasureId.New(), command.By, now);
+        var erasure = Erasure.Request(ErasureId.New(), command.Person, command.By, now);
         erasures.Add(erasure);
         await unitOfWork.PublishAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, command.Person.Value));
 
@@ -62,7 +65,7 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
             return Failure(ErasureFailures.LostRace(saved.Error));
         }
 
-        return Success(erasure.Id.Value);
+        return Success(new RequestedErasure(erasure.Id.Value, Created: true));
     }
 
     /// <summary>The last-manager refusal is the erasure's own; any other refusal is mapped as the pharmacies map it.</summary>

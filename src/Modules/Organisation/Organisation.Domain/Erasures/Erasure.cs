@@ -26,11 +26,16 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 
     public Timestamp? ConfirmationHandledAt { get; private set; }
 
+    /// <summary>TODO(#514) stub for the red tests: the person whose erasure is pending; never set yet.</summary>
+    public PersonId? Person { get; private set; }
+
     public IReadOnlyList<ErasureStep> Steps => steps;
 
-    public static Erasure Request(ErasureId id, PersonId requestedBy, Timestamp now)
+    /// <summary>TODO(#514) stub for the red tests: takes the person, and keeps it nowhere yet.</summary>
+    public static Erasure Request(ErasureId id, PersonId person, PersonId requestedBy, Timestamp now)
     {
         Ensure.That(id).IsNotNull();
+        Ensure.That(person).IsNotNull();
         Ensure.That(requestedBy).IsNotNull();
         Ensure.That(now).IsNotNull();
         return new Erasure(id, requestedBy, now);

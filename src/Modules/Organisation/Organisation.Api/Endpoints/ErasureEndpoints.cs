@@ -31,7 +31,14 @@ public sealed class ErasureEndpoints : IEndpoint
 
             // The empty Guid is no person's: PersonId.From refuses it, which the host answers with 400 invalid-argument.
             var command = new RequestErasure(PersonId.From(request.PersonId), caller.Value);
-            return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
+            // TODO(#514) stub for the red tests: still answers the id alone, and 201 whatever the request found.
+            var requested = await dispatcher.SendAsync(command, cancellationToken);
+            if (requested.IsFailure)
+            {
+                return Result<Guid, ApiError>.Failure(requested.Error).ToCreatedHttpResult(Location);
+            }
+
+            return Result<Guid, ApiError>.Success(requested.Value.Id).ToCreatedHttpResult(Location);
         }).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
 
         endpoints.MapGet("/erasures/{id:guid}", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>

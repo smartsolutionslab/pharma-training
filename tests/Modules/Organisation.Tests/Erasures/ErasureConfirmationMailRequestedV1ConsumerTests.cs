@@ -378,6 +378,50 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         logger.Collector.Count.ShouldBeGreaterThan(0, "a dropped message is logged");
     }
 
+    /// <summary>#514: the commit that records the confirmation forgets the person's id on the erasure, whatever became of the mail.</summary>
+    [Theory]
+    [InlineData(ErasureConfirmation.Mailed)]
+    [InlineData(ErasureConfirmation.NoAddress)]
+    [InlineData(ErasureConfirmation.Refused)]
+    public async Task Handling_the_confirmation_forgets_the_pending_person(ErasureConfirmation outcome)
+    {
+        Erasure erasure;
+        if (outcome == ErasureConfirmation.NoAddress)
+        {
+            erasure = StoredErasure();
+        }
+        else
+        {
+            erasure = ReleasedPersonWithTwoAddresses().Erasure;
+        }
+
+        if (outcome == ErasureConfirmation.Refused)
+        {
+            mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+        }
+
+        erasure.Person.ShouldBe(person, "the pending erasure holds its person until the confirmation is handled");
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        erasure.Confirmation.ShouldBe(outcome);
+        erasure.Person.ShouldBeNull();
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#514: a confirmation that failed to send forgets nothing, so the erasure stays pending and is found by a second request.</summary>
+    [Fact]
+    public async Task A_failed_send_keeps_the_erasure_pending_with_its_person()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("The SMTP server is gone."));
+
+        await Should.ThrowAsync<IOException>(
+            () => Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken));
+
+        setup.Erasure.Person.ShouldBe(person);
+    }
+
     /// <summary>What the mail sender throws when the server refuses the recipient for good (550 5.1.1 on RCPT TO).</summary>
     private static MailNotSentException RecipientRefused() =>
         new("The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.", mayHaveBeenDelivered: false, recipientRefused: true);
@@ -390,7 +434,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
     private Erasure StoredErasure()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
     }

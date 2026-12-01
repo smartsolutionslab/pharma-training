@@ -29,6 +29,8 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
         builder.Property(erasure => erasure.ConfirmationHandledAt).HasColumnName("confirmation_handled_at");
         // A redelivered confirmation and, later, the modules' completions race on this; the loser saves nothing and retries.
         builder.HasRowVersion();
+        // TODO(#514) stub for the red tests: the pending person is not mapped yet (no migration); the engineer maps it.
+        builder.Ignore(erasure => erasure.Person);
 
         // The completed steps, one row each, owned by the erasure; a module completes its step once.
         builder.OwnsMany(erasure => erasure.Steps, steps =>

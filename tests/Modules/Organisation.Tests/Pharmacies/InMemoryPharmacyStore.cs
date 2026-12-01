@@ -87,6 +87,14 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
 
     public Task<Option<Erasure>> FindAsync(ErasureId id, CancellationToken cancellationToken) => Task.FromResult(LookupErasure(id));
 
+    /// <summary>The one stored erasure that still holds the person, as the database's unique index filtered to pending ones finds it (#514).</summary>
+    public Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken) =>
+        Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? Option<Erasure>.Some(erasure) : Option<Erasure>.None);
+
+    /// <summary>The stored erasures the actor requested strictly after <paramref name="since"/>, whatever their confirmation (#514).</summary>
+    public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
+        Task.FromResult(StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since));
+
     /// <summary>Every stored pharmacy where the person has a membership or one of the addresses is invited.</summary>
     public Task<IReadOnlyList<Pharmacy>> LoadTouchingPersonAsync(PersonId person, IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
     {

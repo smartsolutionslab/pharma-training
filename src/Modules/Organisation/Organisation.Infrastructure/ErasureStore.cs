@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
@@ -21,4 +22,12 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken) is { } erasure
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
+
+    /// <summary>TODO(#514) stub for the red tests; nothing calls it yet.</summary>
+    public Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken) =>
+        throw new NotImplementedException("TODO(#514)");
+
+    /// <summary>TODO(#514) stub for the red tests; nothing calls it yet.</summary>
+    public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
+        throw new NotImplementedException("TODO(#514)");
 }

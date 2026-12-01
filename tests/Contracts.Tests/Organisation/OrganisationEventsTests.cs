@@ -74,4 +74,21 @@ public class OrganisationEventsTests
 
         json.ShouldNotContain("email", Case.Insensitive);
     }
+
+    /// <summary>#514: the burst alert carries the support account, the count and the window, never an erased person's address.</summary>
+    [Fact]
+    public void ErasureAlertMailRequestedV1_survives_the_wire()
+    {
+        var alert = new ErasureAlertMailRequestedV1(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            new DateTimeOffset(2027, 5, 3, 10, 0, 0, TimeSpan.Zero),
+            6,
+            TimeSpan.FromHours(1));
+
+        var json = Wire.ShouldSurviveTheWire(alert);
+
+        json.ShouldNotContain("email", Case.Insensitive);
+        json.ShouldNotContain("person", Case.Insensitive);
+    }
 }

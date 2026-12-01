@@ -74,6 +74,14 @@ public static class OrganisationLimits
             UserRateWindow.Of(perDay, TimeSpan.FromDays(1)));
     }
 
+    /// <summary>TODO(#514) stub for the red tests: a placeholder that reads no configuration yet.</summary>
+    public static ErasureAlertSettings ErasureAlertFrom(IConfiguration configuration)
+    {
+        Ensure.That(configuration).IsNotNull();
+
+        return new ErasureAlertSettings(0, TimeSpan.Zero, Option<EmailAddress>.None);
+    }
+
     private static int WholeNumber(IConfiguration configuration, string key, int fallback, int most)
     {
         var value = configuration[key];
