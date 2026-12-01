@@ -24,6 +24,7 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("POST", "course-versions/{id}/questions/{questionId}/approve")]
     [InlineData("POST", "course-versions/{id}/uploads")]
     [InlineData("PUT", "course-versions/{id}/blueprint")]
+    [InlineData("PUT", "course-versions/{id}/description")]
     [InlineData("GET", "course-versions/{id}/returns")]
     public async Task An_editor_reaches_the_route(string method, string route)
     {
@@ -75,6 +76,7 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("POST", "course-versions/{id}/questions/{questionId}/approve")]
     [InlineData("POST", "course-versions/{id}/uploads")]
     [InlineData("PUT", "course-versions/{id}/blueprint")]
+    [InlineData("PUT", "course-versions/{id}/description")]
     [InlineData("POST", "course-versions/{id}/submit")]
     [InlineData("POST", "course-versions/{id}/return")]
     [InlineData("POST", "course-versions/{id}/publish")]
@@ -107,6 +109,7 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("POST", "course-versions/{id}/questions/{questionId}/approve")]
     [InlineData("POST", "course-versions/{id}/uploads")]
     [InlineData("PUT", "course-versions/{id}/blueprint")]
+    [InlineData("PUT", "course-versions/{id}/description")]
     [InlineData("POST", "course-versions/{id}/submit")]
     [InlineData("POST", "course-versions/{id}/return")]
     [InlineData("POST", "course-versions/{id}/publish")]
@@ -123,6 +126,19 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
         using var response = await client.SendAsync(request, cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>#503: the description is set under editorial.edit; a signed-in user without the editor role is forbidden.</summary>
+    [Fact]
+    public async Task A_visitor_may_not_set_a_description()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("visitor");
+        using var request = Request("PUT", "course-versions/{id}/description", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+
+        using var response = await client.SendAsync(request, cancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     private static HttpRequestMessage Request(string method, string route, Guid id, Guid chapter, Guid question)
@@ -142,6 +158,7 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
                 ("POST", "course-versions/{id}/uploads") => JsonContent.Create(new { kind = "Pdf" }),
                 ("POST", "course-versions/{id}/questions") or ("PUT", "course-versions/{id}/questions/{questionId}") => JsonContent.Create(QuestionBody(chapter)),
                 ("PUT", "course-versions/{id}/blueprint") => JsonContent.Create(new { questions = 10, passingScorePercent = 80, validityMonths = 12 }),
+                ("PUT", "course-versions/{id}/description") => JsonContent.Create(new { description = "Was die Apotheke täglich für saubere Hände tut." }),
                 _ => null,
             },
         };
