@@ -9,5 +9,6 @@ public sealed record OrganisationErasureDto(
     DateTimeOffset RequestedAt,
     Guid RequestedBy,
     bool ConfirmationMailed,
+    OrganisationErasureConfirmation Confirmation,
     DateTimeOffset? ConfirmationHandledAt,
     IReadOnlyList<OrganisationErasureStepDto> Steps);

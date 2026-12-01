@@ -11,4 +11,7 @@ public enum ErasureConfirmation
 
     /// <summary>Organisation held no address for the person, so nothing was mailed.</summary>
     NoAddress,
+
+    /// <summary>Organisation held addresses for the person, but the mail server refused every one of them for good.</summary>
+    Refused,
 }

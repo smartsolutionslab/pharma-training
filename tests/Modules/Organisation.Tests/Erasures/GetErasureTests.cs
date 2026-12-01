@@ -1,4 +1,5 @@
 using System.Net;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.GetErasure;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -53,6 +54,29 @@ public class GetErasureTests
         read.Value.ConfirmationMailed.ShouldBeFalse();
         read.Value.ConfirmationHandledAt.ShouldBe(Start.AddMinutes(1));
         read.Value.Steps.ShouldBeEmpty();
+    }
+
+    /// <summary>#512: support reads which state the confirmation is in, a refusal apart from no address; mailed means Mailed alone.</summary>
+    [Theory]
+    [InlineData(ErasureConfirmation.Pending, OrganisationErasureConfirmation.Pending)]
+    [InlineData(ErasureConfirmation.Mailed, OrganisationErasureConfirmation.Mailed)]
+    [InlineData(ErasureConfirmation.NoAddress, OrganisationErasureConfirmation.NoAddress)]
+    [InlineData(ErasureConfirmation.Refused, OrganisationErasureConfirmation.Refused)]
+    public async Task The_confirmation_reads_back_by_its_state(ErasureConfirmation state, OrganisationErasureConfirmation expected)
+    {
+        var store = new InMemoryPharmacyStore();
+        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        if (state != ErasureConfirmation.Pending)
+        {
+            erasure.ConfirmationHandled(state, Timestamp.From(Start.AddMinutes(1)));
+        }
+
+        store.StoredErasures.Add(erasure);
+
+        var read = await new GetErasureHandler(store).HandleAsync(new GetErasure(erasure.Id.Value), TestContext.Current.CancellationToken);
+
+        read.Value.Confirmation.ShouldBe(expected);
+        read.Value.ConfirmationMailed.ShouldBe(state == ErasureConfirmation.Mailed);
     }
 
     [Fact]

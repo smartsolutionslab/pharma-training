@@ -177,7 +177,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
         setup.Home.Membership(setup.HomeMembership).Name.ShouldBeNull();
         setup.Home.Membership(setup.HomeMembership).Email.ShouldBeNull();
-        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress, "no address could be mailed");
+        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused, "Organisation held addresses, and the server refused every one for good");
         setup.Erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(setup.Erasure), ignoreOrder: true);
         store.Commits.ShouldBe(1);
@@ -327,9 +327,40 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
 
         await mails.Received(1).SendAsync(Arg.Is<OutgoingMail>(mail => mail.To == address.Value), Arg.Any<CancellationToken>());
-        erasure.Confirmation.ShouldBe(ErasureConfirmation.NoAddress, "the account's address refused the mail for good");
+        erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused, "the account's address refused the mail for good");
         erasure.Steps.ShouldHaveSingleItem().Module.ShouldBe(ErasureModule.Organisation);
         store.Published.ShouldBe(Announced(erasure), ignoreOrder: true);
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#512: addresses were held and every one refused for good; support must not read that as no address held.</summary>
+    [Fact]
+    public async Task Every_address_refused_for_good_records_the_confirmation_as_refused()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        await mails.Received(2).SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
+        setup.Erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused);
+        setup.Erasure.ConfirmationHandledAt.ShouldBe(Timestamp.From(Start));
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#512, Q5: Organisation holds no address, and the account's verified address is refused for good.</summary>
+    [Fact]
+    public async Task An_account_address_refused_for_good_records_the_confirmation_as_refused()
+    {
+        var erasure = StoredErasure();
+        var address = EmailAddress.From($"account-{person.Value:N}@example.org");
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(new Account(Option<EmailAddress>.Some(address), IsServiceAccount: false, HoldsStaffRole: false)));
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        await mails.Received(1).SendAsync(Arg.Is<OutgoingMail>(mail => mail.To == address.Value), Arg.Any<CancellationToken>());
+        erasure.Confirmation.ShouldBe(ErasureConfirmation.Refused);
         store.Commits.ShouldBe(1);
     }
 
