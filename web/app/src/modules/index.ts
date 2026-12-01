@@ -54,8 +54,14 @@ export interface ModuleEntry {
   beforeEnter?: NavigationGuardWithThis<undefined>;
 }
 
-/** What src/modules/<module>/routes.ts exports as `route`; the app finds every module's file by itself (no list to edit). */
-export interface ModuleRoute extends ModulePage {
+/** What every module's route declares, whether it has a page of its own or its address redirects. */
+interface ModuleRouteBase {
+  /** The module's own segment, /<module>. */
+  path: string;
+  /** modules.<module>.title. */
+  titleKey: MessageKey;
+  /** Who the module is for; the shell shows it to them only. Hiding is a convenience: the backend's policies decide. */
+  audience: Audience;
   /** The module's pages below its own, at /<module>/<page>; each is governed by its own audience. */
   pages?: ModulePage[];
   /** The module's detail pages, at /<module>/<detail's path>; each is governed by its own audience. */
@@ -63,6 +69,31 @@ export interface ModuleRoute extends ModulePage {
   /** The module's entry pages, each at its own absolute address and governed by its own audience. */
   entries?: ModuleEntry[];
 }
+
+/** A module with a page of its own at /<module>, listed in the sidebar and the palette, and named in the breadcrumbs. */
+interface ListedModuleRoute extends ModuleRouteBase {
+  component: Component;
+  /** Absent or true: the module is listed. */
+  listed?: true;
+  /** Never with a page of its own. */
+  redirect?: never;
+}
+
+/**
+ * A module routable without a navigation entry: its pages, details and entries are in the router under their own
+ * audiences, but the sidebar and the palette do not list the module, and the breadcrumbs give it no crumb of its own.
+ * It has no page of its own: its address, /<module>, redirects to `redirect`, an absolute address.
+ */
+interface UnlistedModuleRoute extends ModuleRouteBase {
+  listed: false;
+  /** Where /<module> leads, an absolute address (`/learning`). */
+  redirect: string;
+  /** Never: the module has no page of its own. */
+  component?: never;
+}
+
+/** What src/modules/<module>/routes.ts exports as `route`; the app finds every module's file by itself (no list to edit). */
+export type ModuleRoute = ListedModuleRoute | UnlistedModuleRoute;
 
 export const moduleRoutes = Object.values(
   import.meta.glob<ModuleRoute>('./*/routes.ts', { eager: true, import: 'route' }),

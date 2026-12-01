@@ -71,7 +71,10 @@ const crumbs = computed<Crumb[]>(() => {
   if (module !== undefined) {
     all.push({ label: t(module.titleKey), to: `/${first}`, link: true });
   } else if (hiddenModule !== undefined) {
-    all.push({ label: t(hiddenModule.titleKey), to: `/${first}`, link: false });
+    // A module routable without a navigation entry has no page of its own: no crumb, the page's follows Home.
+    if (hiddenModule.listed !== false) {
+      all.push({ label: t(hiddenModule.titleKey), to: `/${first}`, link: false });
+    }
   } else {
     all.push({ label: decodeURIComponent(first), to: `/${first}`, link: true });
   }
