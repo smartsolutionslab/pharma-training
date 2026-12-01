@@ -16,6 +16,9 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
     private const string RetiredType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
 
+    /// <summary>#509: what Catalog consumes in V1's place, V1's payload with the course's description after it.</summary>
+    private const string PublishedV2Type = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly string[] HiddenProperties = ["questions", "options", "answerOptions", "isCorrect", "file"];
@@ -44,6 +47,45 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         listed.ShouldHaveSingleItem().ShouldBe(new ListedCourse(published.CourseId, published.CourseVersionId, 1, published.Title, 24));
         HiddenPropertiesIn(await client.GetStringAsync(VersionUri(published.CourseVersionId), cancellationToken)).ShouldBeEmpty();
         HiddenPropertiesIn(await client.GetStringAsync(CoursesUri(1), cancellationToken)).ShouldBeEmpty();
+    }
+
+    /// <summary>#509: the description arrives with V2, and the version is read back and listed with it.</summary>
+    [Fact]
+    public async Task A_version_published_with_a_description_is_read_back_and_listed_with_it()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("developer");
+        var published = PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
+
+        await SendAsync(PublishedV2Type, published, Guid.CreateVersion7(), cancellationToken);
+
+        await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
+        var read = await client.GetFromJsonAsync<DescribedVersion>(VersionUri(published.CourseVersionId), cancellationToken);
+        read.ShouldNotBeNull();
+        read.Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
+        read.ThumbnailUrl.ShouldBeNull();
+        var listed = (await DescribedListedAsync(client, published.CourseId, cancellationToken)).ShouldHaveSingleItem();
+        listed.Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
+        listed.ThumbnailUrl.ShouldBeNull();
+    }
+
+    /// <summary>#509: a V2 without a description, as Editorial sends one for a version published before #503, answers none.</summary>
+    [Fact]
+    public async Task A_version_published_without_a_description_is_read_back_and_listed_without_one()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("developer");
+        var published = PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, null);
+
+        await SendAsync(PublishedV2Type, published, Guid.CreateVersion7(), cancellationToken);
+
+        await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
+        using var read = JsonDocument.Parse(await client.GetStringAsync(VersionUri(published.CourseVersionId), cancellationToken));
+        read.RootElement.TryGetProperty("description", out var description).ShouldBeTrue("Catalog answers no description property.");
+        description.ValueKind.ShouldBe(JsonValueKind.Null);
+        read.RootElement.TryGetProperty("thumbnailUrl", out var thumbnailUrl).ShouldBeTrue("Catalog answers no thumbnailUrl property.");
+        thumbnailUrl.ValueKind.ShouldBe(JsonValueKind.Null);
+        (await DescribedListedAsync(client, published.CourseId, cancellationToken)).ShouldHaveSingleItem().Description.ShouldBeNull();
     }
 
     [Fact]
@@ -384,6 +426,13 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
             ],
             NewMetadata());
 
+    /// <summary>V2 of <see cref="Published"/>: the same version, with the course's description after its chapters.</summary>
+    private static PublishedV2Event PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string? description)
+    {
+        var published = Published(courseId, courseVersionId, versionNumber);
+        return new(published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, published.Chapters, description, published.Metadata);
+    }
+
     private static RetiredEvent Retired(Guid courseId, Guid courseVersionId) => new(courseId, courseVersionId, NewMetadata());
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
@@ -465,6 +514,22 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         }
     }
 
+    /// <summary>Every entry of the course in the list with its description and thumbnail URL (#509), a page at a time.</summary>
+    private static async Task<List<DescribedCourse>> DescribedListedAsync(HttpClient client, Guid courseId, CancellationToken cancellationToken)
+    {
+        List<DescribedCourse> found = [];
+        for (var page = 1; ; page++)
+        {
+            var courses = await client.GetFromJsonAsync<DescribedCoursePage>(CoursesUri(page), cancellationToken);
+            courses.ShouldNotBeNull();
+            found.AddRange(courses.Items.Where(course => course.CourseId == courseId));
+            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount)
+            {
+                return found;
+            }
+        }
+    }
+
     /// <summary>The properties anywhere in the JSON that Catalog must never answer: questions, answers and blob references.</summary>
     private static List<string> HiddenPropertiesIn(string json)
     {
@@ -498,6 +563,14 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
 
     private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+
+    private sealed record PublishedV2Event(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, string? Description, EventMetadata Metadata);
+
+    private sealed record DescribedVersion(Guid CourseVersionId, string? Description, Uri? ThumbnailUrl);
+
+    private sealed record DescribedCourse(Guid CourseId, Guid CourseVersionId, string? Description, Uri? ThumbnailUrl);
+
+    private sealed record DescribedCoursePage(IReadOnlyList<DescribedCourse> Items, int TotalCount, int Page, int PageSize);
 
     private sealed record RetiredEvent(Guid CourseId, Guid CourseVersionId, EventMetadata Metadata);
 

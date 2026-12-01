@@ -25,7 +25,9 @@ public class BrokerPermissionsTests(AspireFixture aspire)
 
     private const string TestDefinitionPublished = Contracts + "Editorial.TestDefinitionPublishedV1";
 
-    private const string CourseVersionPublished = Contracts + "Editorial.CourseVersionPublishedV1";
+    private const string CourseThumbnailReleased = Contracts + "Editorial.CourseThumbnailReleasedV1";
+
+    private const string CourseVersionPublishedV2 = Contracts + "Editorial.CourseVersionPublishedV2";
 
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
@@ -141,7 +143,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
 
         var catalog = permissions.Where(candidate => candidate.User == Catalog && candidate.Vhost == "/").ShouldHaveSingleItem($"The broker gives '{Catalog}' no permission of its own.");
         BrokerUsers.Alternatives(catalog.Configure).ShouldBe(
-            [CourseVersionPublished, CourseVersionRetired, Catalog],
+            [CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Catalog],
             ignoreOrder: false,
             $"{Catalog} may configure {catalog.Configure} on the running broker.");
     }
@@ -249,7 +251,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         await using (var admin = await Broker.ConnectAsync(aspire, cancellationToken))
         {
-            await Broker.WaitForExchangeAsync(admin, CourseVersionPublished, cancellationToken);
+            await Broker.WaitForExchangeAsync(admin, CourseVersionPublishedV2, cancellationToken);
         }
 
         await using var catalog = await CatalogConnectionAsync(cancellationToken);
@@ -259,7 +261,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         {
             refusal = await BrokerUsers.RefusalOfAsync(
                 catalog,
-                channel => channel.ExchangeBindAsync("amq.direct", CourseVersionPublished, string.Empty, cancellationToken: cancellationToken),
+                channel => channel.ExchangeBindAsync("amq.direct", CourseVersionPublishedV2, string.Empty, cancellationToken: cancellationToken),
                 cancellationToken);
         }
         finally
@@ -267,10 +269,10 @@ public class BrokerPermissionsTests(AspireFixture aspire)
             // Allowed, every published course version would also reach amq.direct: the admin removes the binding at once.
             await using var admin = await Broker.ConnectAsync(aspire, cancellationToken);
             await using var channel = await admin.CreateChannelAsync(cancellationToken: cancellationToken);
-            await channel.ExchangeUnbindAsync("amq.direct", CourseVersionPublished, string.Empty, cancellationToken: cancellationToken);
+            await channel.ExchangeUnbindAsync("amq.direct", CourseVersionPublishedV2, string.Empty, cancellationToken: cancellationToken);
         }
 
-        ShouldBeRefused(refusal, $"binding the exchange {CourseVersionPublished} into amq.direct");
+        ShouldBeRefused(refusal, $"binding the exchange {CourseVersionPublishedV2} into amq.direct");
     }
 
     [Fact]

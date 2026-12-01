@@ -40,12 +40,14 @@ public class MessagingTopologyTests
 
     private const string LearningSessionStarted = Contracts + "Learning.LearningSessionStartedV1";
 
+    /// <summary>#509: Catalog takes the published version from V2, no longer from V1, and copies the released thumbnail.</summary>
     [Fact]
-    public void Catalog_consumes_the_two_course_version_exchanges_and_publishes_none()
+    public void Catalog_consumes_the_thumbnail_release_v2_of_the_published_version_and_its_retirement_and_publishes_none()
     {
         var (consumed, published) = MessagingTopology.Of("catalog");
 
-        consumed.ShouldBe([CourseVersionPublished, CourseVersionRetired], ignoreOrder: false);
+        consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired], ignoreOrder: false);
+        consumed.ShouldNotContain(CourseVersionPublished);
         published.ShouldBeEmpty();
     }
 
@@ -81,13 +83,15 @@ public class MessagingTopologyTests
         published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished], ignoreOrder: false);
     }
 
+    /// <summary>#509: Compliance takes the published version from V2, no longer from V1, and copies the released thumbnail.</summary>
     [Fact]
     public void Compliance_consumes_the_course_versions_the_memberships_the_learning_progress_and_the_certificates()
     {
         var (consumed, _) = MessagingTopology.Of("compliance");
 
+        consumed.ShouldNotContain(CourseVersionPublished);
         consumed.ShouldBe(
-            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseVersionPublished, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
+            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
             ignoreOrder: false);
     }
 
@@ -155,7 +159,7 @@ public class MessagingTopologyTests
     [Fact]
     public void The_module_is_matched_ignoring_case()
     {
-        MessagingTopology.Of("Catalog").Consumed.ShouldBe([CourseVersionPublished, CourseVersionRetired], ignoreOrder: false);
+        MessagingTopology.Of("Catalog").Consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired], ignoreOrder: false);
     }
 
     [Fact]
