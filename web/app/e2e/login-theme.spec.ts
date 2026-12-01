@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
+import { remote, userWithRequiredAction } from './keycloakAdmin';
 
 // #502: Keycloak's login page wears the app's look, the login theme pharma-training in src/AppHost/keycloak/themes: the
 // app's backdrop, one opaque card with the logo and the name, Inter, the app's primary colour, light and dark after the
@@ -82,9 +83,45 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await username.fill(nobody);
     await page.getByLabel('Password', { exact: true }).fill(crypto.randomUUID());
     await signIn.click();
-    await expect(page.locator('#input-error, .pf-v5-c-helper-text__item-text, [role="alert"]').first()).toBeVisible();
+    // keycloak.v2 shows a failed sign-in under the username field (field.ftl's input-error-<field>).
+    await expect(page.locator('#input-error-username')).toBeVisible();
 
     await expectAaContrast(page);
     await attachScreenshot(page, testInfo, `login-error-${colorScheme}`);
   });
+}
+
+// The pages a required action shows after signing in: the address to verify, a new password to set (the page users reach
+// from the mail an administrator sends). They need a user with that action pending, which only the local AppHost's
+// Keycloak can make here (e2e/keycloakAdmin.ts); against another environment they are skipped.
+const requiredActions = [
+  { action: 'VERIFY_EMAIL', pageId: 'login-login-verify-email', name: 'verify-email' },
+  { action: 'UPDATE_PASSWORD', pageId: 'login-login-update-password', name: 'update-password' },
+] as const;
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const { action, pageId, name } of requiredActions) {
+    test(`the ${name} page wears the app's look in ${colorScheme}, with AA contrast`, async ({ page }, testInfo) => {
+      test.skip(remote, "A user with a required action is made in the local AppHost's Keycloak alone.");
+      const user = userWithRequiredAction(action);
+      try {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await page.goto('/');
+        await page.getByLabel('Username or email').fill(user.username);
+        await page.getByLabel('Password', { exact: true }).fill(user.password);
+        await page.getByRole('button', { name: 'Sign In' }).click();
+
+        await expect(page.locator('body')).toHaveAttribute('data-page-id', pageId);
+        await expect(page.locator('#kc-header-wrapper')).toHaveText('Pharma Training');
+        await page.evaluate(() => document.fonts.ready);
+        const card = await resolved(page, 'var(--card)', 'backgroundColor');
+        expect(await computed(page.locator('.pf-v5-c-login__main'), 'backgroundColor')).toBe(card);
+
+        await expectAaContrast(page);
+        await attachScreenshot(page, testInfo, `${name}-${colorScheme}`);
+      } finally {
+        user.dispose();
+      }
+    });
+  }
 }
