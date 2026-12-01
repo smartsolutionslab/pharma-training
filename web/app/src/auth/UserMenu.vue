@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { initialsOf } from '@/auth/initials';
 import { useAuth } from '@/auth/useAuth';
-import { type Language, type MessageKey } from '@/i18n';
+import { i18n, type Language, type MessageKey } from '@/i18n';
 import { useMenuFocusReturn } from '@/lib/useMenuFocusReturn';
 import LanguageOptions from '@/shell/LanguageOptions.vue';
 
@@ -26,7 +26,9 @@ import LanguageOptions from '@/shell/LanguageOptions.vue';
 // the language and Sign out.
 const { signoutRedirect } = useAuth();
 const name = useCurrentUser();
-const { t, locale } = useI18n();
+const { t } = useI18n();
+// The language shown, typed as one of the app's: vue-i18n's own locale is any string.
+const { locale } = i18n.global;
 const labelId = useId();
 const languagesId = useId();
 const returnFocus = useMenuFocusReturn('trigger');

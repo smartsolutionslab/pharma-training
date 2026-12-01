@@ -10,13 +10,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { type Language, type MessageKey } from '@/i18n';
+import { i18n, type Language, type MessageKey } from '@/i18n';
 import { useMenuFocusReturn } from '@/lib/useMenuFocusReturn';
 import LanguageOptions from './LanguageOptions.vue';
 
 // The public header's language switch: one button naming the current language, which opens a menu of the languages.
 // Only PublicLayout shows it; in the shell the user menu switches the language.
-const { t, locale } = useI18n();
+const { t } = useI18n();
+// The language shown, typed as one of the app's: vue-i18n's own locale is any string.
+const { locale } = i18n.global;
 const labelId = useId();
 const returnFocus = useMenuFocusReturn('trigger');
 
