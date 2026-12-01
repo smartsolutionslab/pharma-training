@@ -13,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// topics of its own module's events and receive from its own subscriptions, and nothing else: no namespace-wide role, no
 /// key, no password.
 /// </summary>
-public class AppHostServiceBusTests
+public partial class AppHostServiceBusTests
 {
     private const string Messaging = "messaging";
 
@@ -176,36 +176,67 @@ public class AppHostServiceBusTests
 
             bicep.Files.ShouldContainKey(path, $"{module} has no messaging roles module: {string.Join(", ", bicep.Files.Keys.Where(key => key.Contains("roles", StringComparison.Ordinal)))}");
             var roles = bicep.Files[path];
-            Occurrences(roles, RoleDefinition(DataSender)).ShouldBe(published.Count, $"{module} should send to its {published.Count} events' topics alone:\n{roles}");
-            Occurrences(roles, RoleDefinition(DataReceiver)).ShouldBe(consumed.Count, $"{module} should receive from its {consumed.Count} subscriptions alone:\n{roles}");
-            foreach (var @event in published)
-            {
-                roles.ShouldContain($"'{Topic(@event)}'", Case.Sensitive, $"{module} may not send to its event {@event}'s topic:\n{roles}");
-            }
+            var expected = published.Select(@event => $"{DataSender} on topic {Topic(@event)}")
+                .Concat(consumed.Select(@event => $"{DataReceiver} on subscription {Topic(@event)}/{module.ToLowerInvariant()}"))
+                .Order(StringComparer.Ordinal)
+                .ToList();
 
-            foreach (var @event in consumed)
-            {
-                roles.ShouldContain($"'{Topic(@event)}'", Case.Sensitive, $"{module}'s subscription to {@event} is not in its roles:\n{roles}");
-            }
+            // Every assignment, by its role and the one entity it is scoped to: a role at the namespace, another role, or a
+            // subscription not the module's own shows up here, the emulator checks none of it (docs/adr/0053).
+            Assignments(roles).ShouldBe(expected, ignoreOrder: false, $"{module} should send to its own events' topics and receive from its own subscriptions, and hold nothing else:\n{roles}");
         }
     }
 
-    /// <summary>A role assignment's role, as the Bicep names it.</summary>
-    private static string RoleDefinition(string roleId) => $"roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '{roleId}')";
+    /// <summary>
+    /// Every role assignment of a roles module, as <c>&lt;role id&gt; on topic &lt;topic&gt;</c> or <c>&lt;role id&gt; on subscription
+    /// &lt;topic&gt;/&lt;subscription&gt;</c>, sorted; any other scope (the namespace, anything else) as <c>&lt;role id&gt; on
+    /// &lt;its kind&gt; &lt;identifier&gt;</c>, so it fails the comparison and is named.
+    /// </summary>
+    private static List<string> Assignments(string roles)
+    {
+        var entities = EntityPattern().Matches(roles).ToDictionary(
+            match => match.Groups["id"].Value,
+            match => (Kind: match.Groups["kind"].Value, Name: match.Groups["name"].Value, Parent: match.Groups["parent"].Value),
+            StringComparer.Ordinal);
+        List<string> assignments = [];
+        foreach (System.Text.RegularExpressions.Match assignment in AssignmentPattern().Matches(roles))
+        {
+            var role = assignment.Groups["role"].Value;
+            var scope = assignment.Groups["scope"].Value;
+            if (!entities.TryGetValue(scope, out var entity))
+            {
+                assignments.Add($"{role} on {scope}");
+            }
+            else if (entity.Kind == "topics/subscriptions" && entities.TryGetValue(entity.Parent, out var topic) && topic.Kind == "topics")
+            {
+                assignments.Add($"{role} on subscription {topic.Name}/{entity.Name}");
+            }
+            else
+            {
+                assignments.Add(entity.Kind switch
+                {
+                    "topics" => $"{role} on topic {entity.Name}",
+                    "" => $"{role} on namespace {scope}",
+                    _ => $"{role} on {entity.Kind} {scope}",
+                });
+            }
+        }
+
+        RoleDefinitionPattern().Count(roles).ShouldBe(assignments.Count, $"A role is named outside the module's role assignments:\n{roles}");
+        return [.. assignments.Order(StringComparer.Ordinal)];
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"resource (?<id>\w+) 'Microsoft\.ServiceBus/namespaces(?:/(?<kind>topics(?:/subscriptions)?))?@[^']+' existing = \{\s*name: (?:'(?<name>[^']*)'|\w+)(?:\s*parent: (?<parent>\w+))?")]
+    private static partial System.Text.RegularExpressions.Regex EntityPattern();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"resource \w+ 'Microsoft\.Authorization/roleAssignments@[^']+' = \{(?:(?!\nresource )[\s\S])*?roleDefinitionId: subscriptionResourceId\('Microsoft\.Authorization/roleDefinitions', '(?<role>[^']+)'\)(?:(?!\nresource )[\s\S])*?scope: (?<scope>\w+)")]
+    private static partial System.Text.RegularExpressions.Regex AssignmentPattern();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"roleDefinitionId:")]
+    private static partial System.Text.RegularExpressions.Regex RoleDefinitionPattern();
 
     /// <summary>The topic of an event, as Wolverine names it: the event's full name in lower case (docs/adr/0053).</summary>
     private static string Topic(string @event) => @event.ToLowerInvariant();
-
-    private static int Occurrences(string text, string value)
-    {
-        var count = 0;
-        for (var index = text.IndexOf(value, StringComparison.OrdinalIgnoreCase); index >= 0; index = text.IndexOf(value, index + value.Length, StringComparison.OrdinalIgnoreCase))
-        {
-            count++;
-        }
-
-        return count;
-    }
 
     private static async Task<IDistributedApplicationTestingBuilder> ModelAsync(string environment) =>
         environment == RunMode

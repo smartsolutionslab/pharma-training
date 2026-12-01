@@ -47,6 +47,12 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         var outcome = await OutcomeAsync(messageId, cancellationToken);
         outcome.ShouldBe(Outcome.DeadLettered(Forged), $"Compliance's inbox holds the forged course version {messageId} as {outcome}.");
         (await CourseVersionsAsync(courseVersion.CourseVersionId, cancellationToken)).ShouldBe(0, "Compliance stored the course version sent through the membership topic.");
+
+        // Dead-lettered in Wolverine's table, where it is replayed from, never in the subscription's own dead-letter queue
+        // (docs/adr/0053): the durable inbox completes the message on Service Bus before the check refuses it.
+        await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
+        var subscription = await connection.Administration.GetSubscriptionRuntimePropertiesAsync(Broker.Topic(MembershipStarted), "compliance", cancellationToken);
+        subscription.Value.DeadLetterMessageCount.ShouldBe(0, "Compliance's subscription to the membership topic holds native dead letters.");
     }
 
     [Fact]
