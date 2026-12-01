@@ -44,12 +44,12 @@ public class ApiPrefixTests
         using var client = edge.CreateClient();
         var token = TestTokens.For("developer");
 
-        using var response = await client.SendAsync(Requests.Data("/api/catalog/permissions/manage?probe=1", token), TestContext.Current.CancellationToken);
+        using var response = await client.SendAsync(Requests.Data("/api/catalog/courses?probe=1", token), TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET /api/catalog/permissions/manage answered {(int)response.StatusCode}; the edge should forward it to the catalog service.");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET /api/catalog/courses answered {(int)response.StatusCode}; the edge should forward it to the catalog service.");
         var received = edge.Service.Received.ShouldHaveSingleItem("The catalog service should receive the call exactly once.");
         received.ShouldBe(
-            new ReceivedRequest("GET", "/catalog/permissions/manage", "?probe=1", $"Bearer {token}"),
+            new ReceivedRequest("GET", "/catalog/courses", "?probe=1", $"Bearer {token}"),
             "The catalog service should receive the path without /api, with its query and the caller's token.");
     }
 
@@ -60,13 +60,13 @@ public class ApiPrefixTests
         using var client = edge.CreateClient();
 
         // Precondition: the prefix is stripped, or this test would only repeat today's behaviour.
-        using var prefixed = await client.SendAsync(Requests.Data("/api/catalog/samples"), TestContext.Current.CancellationToken);
-        prefixed.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue($"GET /api/catalog/samples answered {(int)prefixed.StatusCode} without reaching the catalog service; the edge does not strip /api yet.");
+        using var prefixed = await client.SendAsync(Requests.Data("/api/catalog/courses"), TestContext.Current.CancellationToken);
+        prefixed.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue($"GET /api/catalog/courses answered {(int)prefixed.StatusCode} without reaching the catalog service; the edge does not strip /api yet.");
 
-        using var plain = await client.SendAsync(Requests.Data("/catalog/samples"), TestContext.Current.CancellationToken);
+        using var plain = await client.SendAsync(Requests.Data("/catalog/courses"), TestContext.Current.CancellationToken);
 
-        plain.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue("GET /catalog/samples should still reach the catalog service.");
-        edge.Service.Received.Select(request => request.Path).ShouldBe(["/catalog/samples", "/catalog/samples"], "Both calls should reach the service as /catalog/samples.");
+        plain.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue("GET /catalog/courses should still reach the catalog service.");
+        edge.Service.Received.Select(request => request.Path).ShouldBe(["/catalog/courses", "/catalog/courses"], "Both calls should reach the service as /catalog/courses.");
     }
 
     [Fact]

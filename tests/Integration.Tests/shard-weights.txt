@@ -132,3 +132,4 @@
 1 AppHostProjectLaunchTests
 1 BrokerPermissionPatternTests
 1 OpenApiSolutionNamesTests
+1 SamplesAreGoneTests
