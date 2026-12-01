@@ -5,8 +5,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
 
 public static class MyAssignmentMappings
 {
-    /// <summary>The row on the learner's dashboard; without a version to open there is nothing to continue.</summary>
-    public static ComplianceMyAssignmentDto ToDto(this MyAssignment assignment)
+    /// <summary>
+    /// The row on the learner's dashboard; without a version to open there is nothing to continue.
+    /// <paramref name="thumbnailUrl"/> is the URL the handler signed for the latest version's thumbnail, if any.
+    /// </summary>
+    public static ComplianceMyAssignmentDto ToDto(this MyAssignment assignment, Uri? thumbnailUrl)
     {
         Ensure.That(assignment).IsNotNull();
 
@@ -19,6 +22,8 @@ public static class MyAssignmentMappings
             assignment.State.ToDto(),
             assignment.Assignment.DueDate.Value,
             startVersion,
-            continues);
+            continues,
+            assignment.Description?.Value,
+            thumbnailUrl);
     }
 }

@@ -48,7 +48,7 @@ public sealed class ListMyAssignmentsHandler(
         ];
 
         var page = rows.Skip(query.Page.Skip(query.PageSize)).Take(query.PageSize.Value);
-        return Success(new PagedResult<ComplianceMyAssignmentDto>([.. page.Select(row => row.ToDto())], rows.Count, query.Page.Value, query.PageSize.Value));
+        return Success(new PagedResult<ComplianceMyAssignmentDto>([.. page.Select(row => row.ToDto(null))], rows.Count, query.Page.Value, query.PageSize.Value));
     }
 
     private static MyAssignment Row(
@@ -65,6 +65,6 @@ public sealed class ListMyAssignmentsHandler(
         }
 
         var session = running.GetValueOrDefault(assignment.Course, Option<LearningSessionStart>.None);
-        return new MyAssignment(assignment, assignment.StateOn(today), course.Title, CourseStart.For(session, course));
+        return new MyAssignment(assignment, assignment.StateOn(today), course.Title, CourseStart.For(session, course), course.Latest.Id, course.Latest.Description);
     }
 }

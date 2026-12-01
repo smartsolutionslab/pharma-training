@@ -17,7 +17,7 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string EndingsById = "select count(*) from compliance.membership_endings where id = @id";
     private const string Withdrawn = "Von der Leitung zurückgezogen";
     private const string MembershipEnded = "Mitgliedschaft beendet";

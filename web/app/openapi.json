@@ -4396,7 +4396,9 @@
           "state",
           "dueDate",
           "startCourseVersionId",
-          "continuesSession"
+          "continuesSession",
+          "description",
+          "thumbnailUrl"
         ],
         "type": "object",
         "properties": {
@@ -4427,6 +4429,19 @@
           },
           "continuesSession": {
             "type": "boolean"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
           }
         }
       },

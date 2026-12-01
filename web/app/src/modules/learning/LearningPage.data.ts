@@ -36,6 +36,8 @@ const assignment = (
   dueDate,
   startCourseVersionId,
   continuesSession,
+  description: null,
+  thumbnailUrl: null,
 });
 
 /**
