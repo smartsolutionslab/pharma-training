@@ -190,6 +190,46 @@ public class SecurityHeadersTests
     }
 
     /// <summary>
+    /// A course version's thumbnail (#503, docs/adr/0051) is shown by an <c>img</c> from blob storage's signed read URL, so
+    /// <c>img-src</c> allows blob storage's origin, by itself and without a path, when the edge is given one: the same origin
+    /// <c>connect-src</c> and <c>media-src</c> allow. The origin is the account's, so it covers every module's container.
+    /// </summary>
+    [Fact]
+    public async Task The_page_may_show_images_from_blob_storage_when_the_edge_is_given_one()
+    {
+        var settings = new Dictionary<string, string>(StringComparer.Ordinal) { ["Edge:BlobEndpoint"] = BlobEndpoint };
+        await using var edge = await EdgeHost.ServingTheAppAsync(Environments.Production, settings);
+        using var client = edge.CreateClient();
+
+        using var response = await client.SendAsync(Requests.Navigation("/"), TestContext.Current.CancellationToken);
+
+        await response.ShouldBeTheAppAsync("A page load of /");
+        var policy = string.Join(", ", Values(response, "Content-Security-Policy"));
+        var images = Directives(policy).GetValueOrDefault("img-src") ?? [];
+        images.ShouldBe(
+            ["'self'", "data:", BlobOrigin],
+            ignoreOrder: true,
+            $"With Edge:BlobEndpoint {BlobEndpoint}, img-src should allow the edge, data: and blob storage's origin {BlobOrigin} (no path) alone, or a thumbnail's preview is blocked; Content-Security-Policy: {policy}");
+    }
+
+    [Fact]
+    public async Task The_page_may_show_images_from_no_other_origin_when_the_edge_is_given_no_blob_storage()
+    {
+        await using var edge = await EdgeHost.ServingTheAppAsync(Environments.Production);
+        using var client = edge.CreateClient();
+
+        using var response = await client.SendAsync(Requests.Navigation("/"), TestContext.Current.CancellationToken);
+
+        await response.ShouldBeTheAppAsync("A page load of /");
+        var policy = string.Join(", ", Values(response, "Content-Security-Policy"));
+        var images = Directives(policy).GetValueOrDefault("img-src") ?? [];
+        images.ShouldBe(
+            ["'self'", "data:"],
+            ignoreOrder: true,
+            $"Without Edge:BlobEndpoint, img-src should allow the edge and data: alone; Content-Security-Policy: {policy}");
+    }
+
+    /// <summary>
     /// The chapter player (#262) renders a PDF with pdf.js, which compiles WebAssembly: <c>'wasm-unsafe-eval'</c> allows that,
     /// and nothing else <c>'unsafe-eval'</c> would (no <c>eval</c>, no <c>new Function</c>).
     /// </summary>

@@ -95,6 +95,7 @@ public class CourseVersionTests
         version.SetBlueprint(Blueprint(questions: 2), Author);
         version.AddQuestion(NewQuestion(), Single(chapter), NewOption);
 
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).Error.Value.ShouldBeOfType<TestIncomplete>();
     }
 
@@ -220,6 +221,7 @@ public class CourseVersionTests
             version.ApproveQuestion(question, Author, AuthorsName, Now);
         }
 
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return version;
     }

@@ -118,6 +118,12 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
     /// <summary>Whether a blueprint was set after a question of its version was approved (docs/adr/0007: the seed never does).</summary>
     public bool BlueprintChangedAfterApproval => versions.Any(version => version.BlueprintChangedAfterApproval);
 
+    /// <summary>Whether the version has a description (#503).</summary>
+    public bool IsDescribed(string title, int number) => versions.Single(version => version.Title == title && version.Number == number).Description is not null;
+
+    /// <summary>Takes the version's description away, as a version submitted before #503 has none.</summary>
+    public void ForgetDescription(string title, int number) => versions.Single(version => version.Title == title && version.Number == number).Description = null;
+
     internal FakeAnswer Handle(HttpRequestMessage request, string body)
     {
         var uri = request.RequestUri ?? throw new InvalidOperationException("A request without a URI.");
@@ -194,10 +200,12 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         ("GET", "/editorial/course-versions", ListVersions),
         ("GET", "/editorial/course-versions/{id}", GetVersion),
         ("POST", "/editorial/course-versions/{id}/chapters", AddChapter),
+        ("PUT", "/editorial/course-versions/{id}/description", Describe),
         ("PUT", "/editorial/course-versions/{id}/blueprint", SetBlueprint),
         ("POST", "/editorial/course-versions/{id}/questions", AddQuestion),
         ("POST", "/editorial/course-versions/{id}/questions/{questionId}/approve", Approve),
         ("POST", "/editorial/course-versions/{id}/submit", Submit),
+        ("POST", "/editorial/course-versions/{id}/return", Return),
         ("POST", "/editorial/course-versions/{id}/publish", Publish),
         ("POST", "/editorial/course-versions/{id}/next", NextVersion),
         ("GET", "/catalog/courses", Catalog),
@@ -356,6 +364,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
                 approvedAt = (DateTimeOffset?)null,
             }),
             blueprint = new { questions = version.Blueprint?.Questions ?? 0, passingScorePercent = version.Blueprint?.PassingScorePercent ?? 0, validityMonths = version.Blueprint?.ValidityMonths ?? 0 },
+            description = version.Description,
         });
     }
 
@@ -377,6 +386,12 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         var chapter = new Chapter(Id(), call.Body["title"]?.GetValue<string>() ?? string.Empty, call.Body["text"]?.GetValue<string>() ?? string.Empty);
         version.Chapters.Add(chapter);
         return Changed(FakeResponses.Created(chapter.Id, $"/editorial/course-versions/{version.Id}/chapters/{chapter.Id}"));
+    });
+
+    private HttpResponseMessage Describe(Call call) => InDraft(call, version =>
+    {
+        version.Description = call.Body["description"]?.GetValue<string>();
+        return Changed(FakeResponses.NoContent());
     });
 
     private HttpResponseMessage SetBlueprint(Call call) => InDraft(call, version =>
@@ -443,6 +458,11 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.course-version-incomplete");
         }
 
+        if (string.IsNullOrWhiteSpace(version.Description))
+        {
+            return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.description-missing");
+        }
+
         version.Status = "InReview";
         version.Submitter = call.User;
         return Changed(FakeResponses.Ok(new { }));
@@ -466,12 +486,34 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.four-eyes-publish");
         }
 
+        if (string.IsNullOrWhiteSpace(version.Description))
+        {
+            return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.description-missing");
+        }
+
         foreach (var earlier in versions.Where(each => each.CourseId == version.CourseId && each.Status == "Published"))
         {
             earlier.Status = "Superseded";
         }
 
         version.Status = "Published";
+        return Changed(FakeResponses.Ok(new { }));
+    }
+
+    private HttpResponseMessage Return(Call call)
+    {
+        var version = versions.SingleOrDefault(each => each.Id == call.Route["id"]);
+        if (version is null)
+        {
+            return FakeResponses.Problem(HttpStatusCode.NotFound, "editorial.course-version-not-found");
+        }
+
+        if (version.Status != "InReview" || string.IsNullOrWhiteSpace(call.Body["reason"]?.GetValue<string>()))
+        {
+            return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.not-in-review");
+        }
+
+        version.Status = "Draft";
         return Changed(FakeResponses.Ok(new { }));
     }
 
@@ -483,7 +525,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.next-version-refused");
         }
 
-        var next = new CourseVersion(Id(), version.CourseId, version.Number + 1, version.Title, call.User) { Blueprint = version.Blueprint };
+        var next = new CourseVersion(Id(), version.CourseId, version.Number + 1, version.Title, call.User) { Blueprint = version.Blueprint, Description = version.Description };
         var chapters = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var chapter in version.Chapters)
         {
@@ -851,6 +893,8 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         public string? Submitter { get; set; }
 
         public Blueprint? Blueprint { get; set; }
+
+        public string? Description { get; set; }
 
         public bool BlueprintChangedAfterApproval { get; set; }
 

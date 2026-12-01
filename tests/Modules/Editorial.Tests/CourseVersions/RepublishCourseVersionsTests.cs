@@ -61,7 +61,7 @@ public class RepublishCourseVersionsTests
         events.OfType<CourseVersionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<TestDefinitionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<CourseVersionRetiredV1>().ShouldBeEmpty();
-        events.Count.ShouldBe(4);
+        events.Count.ShouldBe(6, "V1, V2 (#503) and the test definition of each");
     }
 
     [Fact]
@@ -92,6 +92,7 @@ public class RepublishCourseVersionsTests
         events.Select(Describe).ShouldBe(
         [
             (nameof(CourseVersionPublishedV1), version.Id.Value),
+            (nameof(CourseVersionPublishedV2), version.Id.Value),
             (nameof(TestDefinitionPublishedV1), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
         ]);
@@ -130,6 +131,7 @@ public class RepublishCourseVersionsTests
         foreach (var version in expectedOrder)
         {
             expected.Add((nameof(CourseVersionPublishedV1), version.Id.Value));
+            expected.Add((nameof(CourseVersionPublishedV2), version.Id.Value));
             expected.Add((nameof(TestDefinitionPublishedV1), version.Id.Value));
             if (version.Status == CourseVersionStatus.Retired)
             {
@@ -260,6 +262,7 @@ public class RepublishCourseVersionsTests
         store.Published.Skip(before).Select(Describe).ShouldBe(
         [
             (nameof(CourseVersionPublishedV1), version.Id.Value),
+            (nameof(CourseVersionPublishedV2), version.Id.Value),
             (nameof(TestDefinitionPublishedV1), version.Id.Value),
             (nameof(ChapterFilesReleasedV1), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
@@ -331,6 +334,8 @@ public class RepublishCourseVersionsTests
         announced switch
         {
             CourseVersionPublishedV1 published => (nameof(CourseVersionPublishedV1), published.CourseVersionId),
+            CourseVersionPublishedV2 published => (nameof(CourseVersionPublishedV2), published.CourseVersionId),
+            CourseThumbnailReleasedV1 released => (nameof(CourseThumbnailReleasedV1), released.CourseVersionId),
             TestDefinitionPublishedV1 test => (nameof(TestDefinitionPublishedV1), test.CourseVersionId),
             CourseVersionRetiredV1 retired => (nameof(CourseVersionRetiredV1), retired.CourseVersionId),
             ChapterFilesReleasedV1 released => (nameof(ChapterFilesReleasedV1), released.CourseVersionId),
@@ -370,6 +375,7 @@ public class RepublishCourseVersionsTests
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return version;
     }
@@ -393,6 +399,7 @@ public class RepublishCourseVersionsTests
         var drafted = await new DraftNextVersionHandler(store, store, store).HandleAsync(new DraftNextVersion(published.Id, Author), TestContext.Current.CancellationToken);
         drafted.IsSuccess.ShouldBeTrue();
         var next = store.Stored.Single(version => version.Id.Value == drafted.Value);
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         await PublishAsync(next);
         return next;

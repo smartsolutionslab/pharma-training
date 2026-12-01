@@ -345,6 +345,7 @@ public class CourseVersionCoverageTests
         var version = DraftWithChapter(out var chapter);
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var id = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
 
         version.ApproveQuestion(id, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
@@ -464,6 +465,7 @@ public class CourseVersionCoverageTests
         unapproved.AddChapter(TextChapter(chapter)).IsSuccess.ShouldBeTrue();
         unapproved.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         unapproved.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        unapproved.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         unapproved.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         var approved = InReview();
 

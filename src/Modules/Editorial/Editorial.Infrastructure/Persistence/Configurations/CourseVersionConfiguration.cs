@@ -19,6 +19,8 @@ public sealed class CourseVersionConfiguration : IEntityTypeConfiguration<Course
         builder.Property(version => version.Course).HasColumnName("course_id").IsRequired();
         builder.Property(version => version.Number).HasColumnName("number").IsRequired();
         builder.Property(version => version.Title).HasColumnName("title").HasMaxLength(CourseTitle.MaxLength).IsRequired();
+        builder.Property(version => version.Description).HasColumnName("description").HasMaxLength(CourseDescription.MaxLength);
+        builder.Property(version => version.Thumbnail).HasColumnName("thumbnail").HasMaxLength(BlobReference.MaxLength);
         builder.Property(version => version.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
         builder.Property(version => version.CreatedBy).HasColumnName("created_by").IsRequired();
         builder.Property(version => version.SubmittedBy).HasColumnName("submitted_by");

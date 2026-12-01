@@ -203,6 +203,7 @@ public class QuestionOriginTests
         List<QuestionId> drafted = [.. version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value];
         version.EditQuestion(drafted[0], SingleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         drafted.ForEach(id => version.ApproveQuestion(id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue());
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
 
@@ -238,6 +239,7 @@ public class QuestionOriginTests
         version.ApproveQuestion(handWritten, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         var drafted = version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
         version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
         return version;

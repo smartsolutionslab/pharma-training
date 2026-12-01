@@ -14,7 +14,11 @@ public class MessagingTopologyTests
 
     private const string ChapterFilesReleased = Contracts + "Editorial.ChapterFilesReleasedV1";
 
+    private const string CourseThumbnailReleased = Contracts + "Editorial.CourseThumbnailReleasedV1";
+
     private const string CourseVersionPublished = Contracts + "Editorial.CourseVersionPublishedV1";
+
+    private const string CourseVersionPublishedV2 = Contracts + "Editorial.CourseVersionPublishedV2";
 
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
@@ -63,14 +67,18 @@ public class MessagingTopologyTests
             ignoreOrder: false);
     }
 
-    /// <summary>#115: Editorial consumes the erasure request, its only event from another module, and announces its completion.</summary>
+    /// <summary>
+    /// #115: Editorial consumes the erasure request, its only event from another module, and announces its completion.
+    /// #503: it announces a published version in V2 beside V1, and releases its thumbnail, so its user may publish to both
+    /// exchanges, and it alone (ADR 0011 D5).
+    /// </summary>
     [Fact]
     public void Editorial_publishes_the_test_definition_the_released_files_and_its_erasure_completion_beside_the_course_versions_and_consumes_the_erasure_request()
     {
         var (consumed, published) = MessagingTopology.Of("editorial");
 
         consumed.ShouldBe([PersonErasureRequested], ignoreOrder: false);
-        published.ShouldBe([ChapterFilesReleased, CourseVersionPublished, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished], ignoreOrder: false);
+        published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished], ignoreOrder: false);
     }
 
     [Fact]

@@ -58,6 +58,8 @@ public static class CourseVersionErrors
 
         public static CourseVersionWorkflowError NoChapters(CourseVersionId version) => new NoChapters(version);
 
+        public static CourseVersionWorkflowError DescriptionMissing(CourseVersionId version) => new DescriptionMissing(version);
+
         public static CourseVersionWorkflowError TestIncomplete(CourseVersionId version, QuestionCount expected, QuestionCount actual) => new TestIncomplete(version, expected, actual);
 
         public static CourseVersionWorkflowError TooManyQuestions(CourseVersionId version) => new TooManyQuestions(version);

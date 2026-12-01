@@ -121,6 +121,7 @@ public sealed record SeedPlan(
     [
         new(
             Hygiene,
+            "Wie die Apotheke Hände, Flächen und Rezeptur sauber hält und wer im Hygieneplan wofür zuständig ist.",
             [
                 new("Händehygiene", "Die hygienische Händedesinfektion ist die wichtigste Einzelmaßnahme gegen die Übertragung von Erregern. Das Mittel wird mindestens 30 Sekunden lang auf allen Flächen der Hände verrieben.", [
                     Question("Wie lange dauert eine hygienische Händedesinfektion mindestens?", "30 Sekunden", "5 Sekunden", "5 Minuten"),
@@ -141,6 +142,7 @@ public sealed record SeedPlan(
             ]),
         new(
             Btm,
+            "Wie Betäubungsmittel beliefert, dokumentiert und aufbewahrt werden, vom BtM-Rezept bis zum Nachweis.",
             [
                 new("Grundlagen des BtM-Verkehrs", "Der Verkehr mit Betäubungsmitteln ist im Betäubungsmittelgesetz und in der Betäubungsmittel-Verschreibungsverordnung geregelt.", [
                     Question("Welches Gesetz regelt den Verkehr mit Betäubungsmitteln?", "Das Betäubungsmittelgesetz (BtMG)", "Allein das Ladenschlussgesetz", "Allein die Gewerbeordnung"),
@@ -157,6 +159,7 @@ public sealed record SeedPlan(
             []),
         new(
             Dsgvo,
+            "Wie Gesundheitsdaten am HV-Tisch und im Alltag geschützt werden und was bei einer Datenpanne zu tun ist.",
             [
                 new("Gesundheitsdaten", "Gesundheitsdaten gehören zu den besonderen Kategorien personenbezogener Daten und sind besonders geschützt.", [
                     Question("Was sind Gesundheitsdaten nach der DSGVO?", "Besondere Kategorien personenbezogener Daten", "Öffentlich zugängliche Daten", "Anonyme Statistikdaten"),
@@ -173,6 +176,7 @@ public sealed record SeedPlan(
             []),
         new(
             FirstAid,
+            "Was im Notfall in der Apotheke zu tun ist, vom Notruf bis zur Ersten Hilfe.",
             [
                 new("Der Notruf", "Den Rettungsdienst erreichen Sie europaweit unter der 112. Melden Sie, wo, was, wie viele Verletzte, und warten Sie auf Rückfragen.", [
                     Question("Welche Nummer wählen Sie für den Rettungsdienst?", "112", "110", "116 117"),

@@ -1825,6 +1825,39 @@
         }
       }
     },
+    "/editorial/course-versions/{id}/description": {
+      "put": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditorialDescriptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/editorial/course-versions/{id}/questions": {
       "post": {
         "tags": [
@@ -2145,6 +2178,100 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/editorial/course-versions/{id}/thumbnail-uploads": {
+      "post": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditorialThumbnailUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorialThumbnailUploadDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/editorial/course-versions/{id}/thumbnail": {
+      "put": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditorialThumbnailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -4705,7 +4832,9 @@
           "status",
           "chapters",
           "questions",
-          "blueprint"
+          "blueprint",
+          "description",
+          "thumbnailUrl"
         ],
         "type": "object",
         "properties": {
@@ -4745,6 +4874,19 @@
           },
           "blueprint": {
             "$ref": "#/components/schemas/EditorialTestBlueprintDto"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uri"
           }
         }
       },
@@ -4821,6 +4963,20 @@
           },
           "status": {
             "$ref": "#/components/schemas/EditorialCourseVersionStatus"
+          }
+        }
+      },
+      "EditorialDescriptionRequest": {
+        "required": [
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4972,7 +5128,8 @@
           "courseVersions",
           "testDefinitions",
           "fileReleases",
-          "retirements"
+          "retirements",
+          "thumbnailReleases"
         ],
         "type": "object",
         "properties": {
@@ -5001,6 +5158,14 @@
             "format": "int32"
           },
           "retirements": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "thumbnailReleases": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -5088,6 +5253,72 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "EditorialThumbnailRequest": {
+        "required": [
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EditorialThumbnailType": {
+        "enum": [
+          "Png",
+          "Jpeg",
+          "Webp"
+        ]
+      },
+      "EditorialThumbnailUploadDto": {
+        "required": [
+          "blobName",
+          "uploadUrl",
+          "expiresAt",
+          "contentType",
+          "maxBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "blobName": {
+            "type": "string"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "maxBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "EditorialThumbnailUploadRequest": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EditorialThumbnailType"
           }
         }
       },

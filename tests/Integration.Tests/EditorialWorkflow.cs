@@ -23,7 +23,10 @@ internal static class EditorialWorkflow
     /// <summary>Talks to the storage emulator directly, as the editor's browser does with a signed upload URL.</summary>
     private static readonly HttpClient Storage = new();
 
-    /// <summary>A new course's first version: a draft with one text chapter and one unapproved question, as many as its blueprint asks.</summary>
+    /// <summary>
+    /// A new course's first version: a draft with a description (#503: required to submit), one text chapter and one
+    /// unapproved question, as many as its blueprint asks.
+    /// </summary>
     public static async Task<WorkflowDraft> ReadyToSubmitAsync(HttpClient client, CancellationToken cancellationToken)
     {
         Ensure.That(client).IsNotNull();
@@ -35,6 +38,7 @@ internal static class EditorialWorkflow
             id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         }
 
+        await DescribeAsync(client, id, cancellationToken);
         using (var set = await client.PutAsJsonAsync(VersionPath(id, "blueprint"), new { questions = 1, passingScorePercent = 80, validityMonths = 12 }, cancellationToken))
         {
             set.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {VersionPath(id, "blueprint")} answered {(int)set.StatusCode}.");
@@ -60,6 +64,15 @@ internal static class EditorialWorkflow
         using var added = await client.PostAsJsonAsync(VersionPath(id, "chapters"), new { title = "Händehygiene", text = "Vor und nach …" }, cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {VersionPath(id, "chapters")} answered {(int)added.StatusCode}.");
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
+    }
+
+    /// <summary>Sets the version's description (#503), which a version needs before it is submitted.</summary>
+    public static async Task DescribeAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    {
+        Ensure.That(client).IsNotNull();
+
+        using var described = await client.PutAsJsonAsync(VersionPath(id, "description"), new { description = "Was die Apotheke täglich für saubere Hände tut." }, cancellationToken);
+        described.StatusCode.ShouldBe(HttpStatusCode.NoContent, $"PUT {VersionPath(id, "description")} answered {(int)described.StatusCode}.");
     }
 
     public static Task SubmitAsync(HttpClient client, Guid id, CancellationToken cancellationToken) =>
@@ -116,6 +129,7 @@ internal static class EditorialWorkflow
             id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         }
 
+        await DescribeAsync(client, id, cancellationToken);
         using (var set = await client.PutAsJsonAsync(VersionPath(id, "blueprint"), new { questions = 1, passingScorePercent = 80, validityMonths = 12 }, cancellationToken))
         {
             set.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {VersionPath(id, "blueprint")} answered {(int)set.StatusCode}.");

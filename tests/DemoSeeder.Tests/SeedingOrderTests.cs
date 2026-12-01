@@ -61,6 +61,7 @@ public class SeedingOrderTests
             ("POST", "/editorial/courses", Plans.Author),
             ("POST", "/editorial/course-versions/{id}/chapters", Plans.Author),
             ("POST", "/editorial/course-versions/{id}/chapters", Plans.Author),
+            ("PUT", "/editorial/course-versions/{id}/description", Plans.Author),
             ("PUT", "/editorial/course-versions/{id}/blueprint", Plans.Author),
             ("POST", "/editorial/course-versions/{id}/questions", Plans.Author),
             ("POST", "/editorial/course-versions/{id}/questions", Plans.Author),

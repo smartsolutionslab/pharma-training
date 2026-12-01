@@ -14,7 +14,8 @@ namespace Microsoft.AspNetCore.Builder;
 /// /assets/* (named by their content) cached for good. Without index.html in the web root, as in run mode where the dev
 /// server serves the app, nothing is added. Placed after UseApiPrefix, which routes the request. index.html is answered
 /// with its <see cref="ContentSecurityPolicy"/>, built once from the file as it is read here: its inline scripts' hashes,
-/// and calls to the identity provider's origin (Authentication:Authority) and blob storage's (Edge:BlobEndpoint, published).
+/// calls to the identity provider's origin (Authentication:Authority) and blob storage's (Edge:BlobEndpoint, published), and
+/// media and images from blob storage's.
 /// </summary>
 public static class SpaHosting
 {
@@ -34,6 +35,13 @@ public static class SpaHosting
 
     /// <summary>The addresses whose origins the page may play media from besides the edge and <c>blob:</c>: published, blob storage (#262).</summary>
     private static readonly string[] MediaAddresses = ["Edge:BlobEndpoint"];
+
+    /// <summary>
+    /// The addresses whose origins the page may show images from besides the edge and <c>data:</c>: published, blob storage,
+    /// where a course's thumbnail is read by its signed URL (#503). The origin is the storage account's, so it covers every
+    /// module's container on it.
+    /// </summary>
+    private static readonly string[] ImageAddresses = ["Edge:BlobEndpoint"];
 
     public static WebApplication UseSpaHosting(this WebApplication app)
     {
@@ -93,7 +101,7 @@ public static class SpaHosting
     {
         using var reader = new StreamReader(index.CreateReadStream(), System.Text.Encoding.UTF8);
         var page = reader.ReadToEnd();
-        return ContentSecurityPolicy.For(page, OriginsOf(ConnectAddresses, configuration), OriginsOf(MediaAddresses, configuration));
+        return ContentSecurityPolicy.For(page, OriginsOf(ConnectAddresses, configuration), OriginsOf(MediaAddresses, configuration), OriginsOf(ImageAddresses, configuration));
     }
 
     private static IEnumerable<string> OriginsOf(IEnumerable<string> keys, IConfiguration configuration) =>

@@ -167,8 +167,9 @@ describe('the checklist', () => {
     const list = checklist();
     expect(list?.tagName).toBe('UL');
     const items = within(list ?? document.body).getAllByRole('listitem');
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     const expected: [string, string][] = [
+      ['Erfüllt:', 'Die Schulung hat eine Beschreibung.'],
       ['Erfüllt:', 'Die Version hat Kapitel.'],
       ['Offen:', 'Der Test hat 3 von 10 verlangten Fragen.'],
       ['Offen:', 'Eine von 3 Fragen ist geprüft.'],
@@ -196,7 +197,7 @@ describe('the checklist', () => {
     await renderPage();
 
     const items = within(checklist() ?? document.body).getAllByRole('listitem');
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     for (const item of items) {
       expect(within(item).getByText(t('editorial.workflow.checklist.done'))).toBeInTheDocument();
     }
@@ -421,7 +422,7 @@ describe('publishing a version in review', () => {
     );
     expect(item).not.toBeNull();
     expect(within(item ?? document.body).getByText(t('editorial.workflow.checklist.open'))).toBeInTheDocument();
-    expect(within(checklist() ?? document.body).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(checklist() ?? document.body).getAllByRole('listitem')).toHaveLength(6);
   });
 
   test('refused by four eyes as an approver of its questions says why and adds that to the checklist', async () => {
@@ -506,7 +507,7 @@ describe('publishing a version in review', () => {
 
     await waitFor(() => expect(screen.getByText(statusText('InReview'))).toBeVisible());
     expect(checklistItem(fourEyes)).toBeNull();
-    expect(within(checklist() ?? document.body).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(checklist() ?? document.body).getAllByRole('listitem')).toHaveLength(5);
   });
 
   test('refused by four eyes drops the item on another version', async () => {

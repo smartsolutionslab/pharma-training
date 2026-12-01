@@ -52,6 +52,7 @@ public class AiTestDraftApplyTests
         var handedOut = new Queue<QuestionId>([first, second]);
         version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(chapter)], handedOut.Dequeue, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
 
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue("submitting does not ask for approval");
         var refused = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 

@@ -124,4 +124,32 @@ public class IdempotencyTests
         harness.App.EdgeRequests.ShouldNotContain(request => request.Route == "/learning/sessions/{id}/progress", "Progress on an exhausted examination's session would open a new round.");
         harness.App.Api.ProgressAfterExhaustion.ShouldBe(0);
     }
+
+    /// <summary>
+    /// #503: a version left in review by an earlier run, submitted before descriptions were required, has none and cannot be
+    /// published; the next run returns it to draft, describes it, submits it again and publishes it.
+    /// </summary>
+    [Fact]
+    public async Task A_version_left_in_review_without_a_description_is_returned_described_and_published()
+    {
+        var harness = new SeederHarness();
+        harness.App.FailOnce(HttpMethod.Post, "/editorial/course-versions/{id}/publish");
+        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(0, "The run should stop at the failed publish.");
+        harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "InReview")]);
+        harness.App.Api.ForgetDescription(Plans.Course, 1);
+        harness.App.Forget();
+
+        await harness.SeedAsync(Plans.OnePharmacyOneCourse());
+
+        harness.App.EdgeRequests.Where(request => request.IsWrite && request.Route.StartsWith("/editorial/", StringComparison.Ordinal))
+            .Select(request => (request.Method, request.Route)).ShouldBe(
+            [
+                ("POST", "/editorial/course-versions/{id}/return"),
+                ("PUT", "/editorial/course-versions/{id}/description"),
+                ("POST", "/editorial/course-versions/{id}/submit"),
+                ("POST", "/editorial/course-versions/{id}/publish"),
+            ]);
+        harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "Published")]);
+        harness.App.Api.IsDescribed(Plans.Course, 1).ShouldBeTrue();
+    }
 }

@@ -44,6 +44,6 @@ internal static class Plans
             .. Employees.Select((employee, index) => new DemoUser(employee, "Person", $"Nummer {index + 1}", $"{employee}@example.com", null)),
         ],
         [new DemoPharmacy(Pharmacy, Manager, [.. Employees.Select(employee => new DemoEmployee(employee, DemoJobFunction.Pta))])],
-        [new DemoCourse(Course, [Chapter(1), Chapter(2)], new DemoBlueprint(2, 80, 12), secondVersion ? [Chapter(3)] : [])],
+        [new DemoCourse(Course, "Beschreibung der Schulung.", [Chapter(1), Chapter(2)], new DemoBlueprint(2, 80, 12), secondVersion ? [Chapter(3)] : [])],
         scenarios);
 }

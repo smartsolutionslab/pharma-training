@@ -120,6 +120,7 @@ public class PublishCourseVersionTests
         var next = first.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
         next.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(81), RecurrenceInterval.Yearly), Approver).IsSuccess.ShouldBeTrue();
         next.ApproveQuestion(next.Questions.ShouldHaveSingleItem().Id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         store.Stored.AddRange([first, next]);
 
@@ -171,6 +172,7 @@ public class PublishCourseVersionTests
         var next = first.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         next.ReplaceChapter(TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"), Author).IsSuccess.ShouldBeTrue();
+        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         store.Stored.AddRange([first, next]);
 
@@ -235,7 +237,7 @@ public class PublishCourseVersionTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        store.Published.Count.ShouldBe(2);
+        store.Published.Count.ShouldBe(3, "V1, V2 (#503) and the test definition");
         store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Commits.ShouldBe(1);
@@ -310,7 +312,7 @@ public class PublishCourseVersionTests
         ]);
         store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
-        store.Published.Count.ShouldBe(3);
+        store.Published.Count.ShouldBe(4, "V1, V2 (#503), the test definition and the file release");
         store.Commits.ShouldBe(1);
     }
 
@@ -325,7 +327,7 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         urls.Reads.ShouldBeEmpty();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
-        store.Published.Count.ShouldBe(2);
+        store.Published.Count.ShouldBe(3, "V1, V2 (#503) and the test definition");
     }
 
     /// <summary>
@@ -353,7 +355,7 @@ public class PublishCourseVersionTests
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        calls.ShouldBe(["sign", "sign", "publish", "publish", "publish"]);
+        calls.ShouldBe(["sign", "sign", "publish", "publish", "publish", "publish"]);
     }
 
     /// <summary>A read URL is a bearer credential: a publish that is refused signs none, and sends no file.</summary>
@@ -386,6 +388,7 @@ public class PublishCourseVersionTests
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return version;
     }

@@ -47,6 +47,9 @@ async function publish(request: APIRequestContext, authorization: string, id: st
       text: '# Willkommen\n\nDas ist **wichtig**.',
     })
   ).json()) as string;
+  await call(request, authorization, 'PUT', `${id}/description`, {
+    description: 'Was die Apotheke täglich für saubere Hände tut.',
+  });
   await call(request, authorization, 'PUT', `${id}/blueprint`, {
     questions: 1,
     passingScorePercent: 80,

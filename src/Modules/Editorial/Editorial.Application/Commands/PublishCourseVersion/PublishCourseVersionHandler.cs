@@ -2,6 +2,8 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.PublishCourseVersion;
 
@@ -14,9 +16,17 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// When the version has PDF or video chapters, it also signs a fifteen-minute inline read URL on each file and releases
 /// them in the same save (<c>ChapterFilesReleasedV1</c>), for Learning to copy into its own container (#41, ADR 0002); a
 /// refused publish signs nothing. It signs before the first publish, which opens the outbox's transaction, so no
-/// signing runs while the version's rows are held.
+/// signing runs while the version's rows are held. Since #503 it also announces the version as
+/// <c>CourseVersionPublishedV2</c>, with its description, right after V1, and releases its thumbnail, when it has one,
+/// last, with a fifteen-minute attachment read URL (<c>CourseThumbnailReleasedV1</c>, docs/adr/0051).
 /// </summary>
-public sealed class PublishCourseVersionHandler(ICourseVersionStore versions, IEditorialUnitOfWork unitOfWork, IBlobUrls urls, ReviewSettings review, TimeProvider time)
+public sealed class PublishCourseVersionHandler(
+    ICourseVersionStore versions,
+    IEditorialUnitOfWork unitOfWork,
+    IBlobUrls urls,
+    ReviewSettings review,
+    TimeProvider time,
+    ILogger<PublishCourseVersionHandler>? logger = null)
     : ICommandHandler<PublishCourseVersion, Result<Unit, ApiError>>
 {
     public async Task<Result<Unit, ApiError>> HandleAsync(PublishCourseVersion command, CancellationToken cancellationToken)
@@ -45,11 +55,18 @@ public sealed class PublishCourseVersionHandler(ICourseVersionStore versions, IE
 
         // Before the first publish, which opens the outbox's transaction: signing may ask the storage service for a key.
         var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger ?? NullLogger<PublishCourseVersionHandler>.Instance, cancellationToken);
         await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
+        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
         await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
         if (readUrls.Count > 0)
         {
             await unitOfWork.PublishAsync(version.ToChapterFilesReleasedV1(readUrls));
+        }
+
+        if (thumbnailUrl.HasValue)
+        {
+            await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
