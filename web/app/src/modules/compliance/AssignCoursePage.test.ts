@@ -56,6 +56,17 @@ afterEach(() => {
 afterEach(cleanup);
 
 const stepList = () => screen.getByRole('list', { name: t('compliance.assign.steps.label') });
+/** The course step's section, named by its heading. */
+const stepRegion = () => screen.getByRole('region', { name: t('compliance.assign.course.title') });
+/** A course's list item on the course step, found by its title, the card's h3. */
+async function courseItemOf(title: string): Promise<HTMLElement> {
+  const heading = await within(stepRegion()).findByRole('heading', { level: 3, name: title });
+  const item = heading.closest<HTMLElement>('li');
+  expect(item, `${title} is in a list item`).not.toBeNull();
+  return item ?? heading;
+}
+/** A course's card in its list item: shadcn-vue's Card, which marks itself with data-slot="card". */
+const cardOf = (item: HTMLElement) => item.querySelector<HTMLElement>('[data-slot="card"]');
 const steps = ['course', 'learners', 'due', 'review'] as const;
 
 test('the page is at /compliance/assign, for managers, and named in the catalogs', () => {
@@ -112,21 +123,43 @@ test('a manager who may not assign courses in the pharmacy is told so, and shown
   expect(readsOf(host, catalogPath)).toEqual([]);
 });
 
-test('the course step lists the catalog by title, version and validity, a page of 20', async () => {
+// #504: the course step lists the catalog as cards (it was a table with the columns title, version and validity).
+test('the course step lists the catalog as cards: title, description, version and validity, a page of 20', async () => {
+  await renderAssignPage();
+
+  await chooseButton(hygiene);
+  const card = await courseItemOf(hygiene.title);
+  expect(card).toHaveTextContent(hygiene.description ?? '');
+  expect(card).toHaveTextContent(/Version\s*2\b/);
+  expect(card).toHaveTextContent(t('compliance.assign.course.months', { count: 12 }, 12));
+  const other = await courseItemOf(labelling.title);
+  expect(other).toHaveTextContent(/Version\s*1\b/);
+  expect(other).toHaveTextContent(t('compliance.assign.course.months', { count: 24 }, 24));
+  expect(within(stepRegion()).getAllByRole('listitem')).toHaveLength(2);
+  expect(readsOf(host, catalogPath)).toEqual([{ page: '1', pageSize: '20' }]);
+});
+
+test('the course step shows no table any more, and each card has its Choose button', async () => {
   await renderAssignPage();
 
   const choose = await chooseButton(hygiene);
-  expect(screen.getByRole('columnheader', { name: t('compliance.assign.course.columns.title') })).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: t('compliance.assign.course.columns.version') })).toBeInTheDocument();
-  expect(
-    screen.getByRole('columnheader', { name: t('compliance.assign.course.columns.validity') }),
-  ).toBeInTheDocument();
-  const row = within(choose.closest('tr') ?? document.body);
-  expect(row.getByRole('cell', { name: hygiene.title })).toBeInTheDocument();
-  expect(row.getByRole('cell', { name: '2' })).toBeInTheDocument();
-  expect(row.getByRole('cell', { name: t('compliance.assign.course.months', { count: 12 }, 12) })).toBeInTheDocument();
-  expect(await chooseButton(labelling)).toBeInTheDocument();
-  expect(readsOf(host, catalogPath)).toEqual([{ page: '1', pageSize: '20' }]);
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
+  expect(await courseItemOf(hygiene.title)).toContainElement(choose);
+});
+
+test('a course with a picture shows it, decorative; one without shows the placeholder', async () => {
+  const thumbnailUrl =
+    'https://pharmatraining.blob.core.windows.net/catalog/course-versions/0198c1a0-0000-7000-8000-0000000000d1/thumbnail.png?sv=2025-05-05&sig=step';
+  state.courses = [{ ...hygiene, thumbnailUrl }, labelling];
+  await renderAssignPage();
+
+  const pictured = await courseItemOf(hygiene.title);
+  expect(pictured.querySelector('img')).toHaveAttribute('src', thumbnailUrl);
+  expect(pictured.querySelector('img')).toHaveAttribute('alt', '');
+  const plain = await courseItemOf(labelling.title);
+  expect(plain.querySelector('img')).toBeNull();
+  expect(plain.querySelector('[data-slot="course-thumbnail-placeholder"]')).not.toBeNull();
 });
 
 test('the course step says which courses of how many it shows, and pages through a longer catalog', async () => {
@@ -141,7 +174,8 @@ test('the course step says which courses of how many it shows, and pages through
   expect(await screen.findByText(t('dataTable.showing', { first: '1', last: '20', total: '23' }))).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: t('dataTable.next') }));
 
-  expect(await screen.findByRole('cell', { name: 'Schulung 23' })).toBeInTheDocument();
+  // #504: the course on the next page is a card headed by its title (it was a table's cell).
+  expect(await screen.findByRole('heading', { level: 3, name: 'Schulung 23' })).toBeInTheDocument();
   expect(readsOf(host, catalogPath)).toContainEqual({ page: '2', pageSize: '20' });
 });
 
@@ -159,6 +193,28 @@ test('choosing a course presses its button and no other', async () => {
   await user.click(await chooseButton(labelling));
   expect(await chooseButton(labelling)).toHaveAttribute('aria-pressed', 'true');
   expect(await chooseButton(hygiene)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the chosen course is marked by a check beside its title and a ring, and a status line names it', async () => {
+  const user = userEvent.setup();
+  await renderAssignPage();
+
+  await chooseButton(hygiene);
+  expect(screen.queryByText(`Gewählt: ${hygiene.title}`)).not.toBeInTheDocument();
+  await user.click(await chooseButton(hygiene));
+
+  const chosen = await screen.findByText(`Gewählt: ${hygiene.title}`);
+  expect(chosen.closest('[role="status"]')).not.toBeNull();
+  const card = cardOf(await courseItemOf(hygiene.title));
+  expect(card).toHaveClass('ring-2', 'ring-primary');
+  const heading = within(await courseItemOf(hygiene.title)).getByRole('heading', { level: 3 });
+  expect(heading.parentElement?.querySelector('svg.lucide-check')).not.toBeNull();
+  expect(cardOf(await courseItemOf(labelling.title))).not.toHaveClass('ring-2');
+  expect((await courseItemOf(labelling.title)).querySelector('svg.lucide-check')).toBeNull();
+
+  await user.click(await chooseButton(labelling));
+  expect(await screen.findByText(`Gewählt: ${labelling.title}`)).toBeInTheDocument();
+  expect(screen.queryByText(`Gewählt: ${hygiene.title}`)).not.toBeInTheDocument();
 });
 
 // #477: the catalog is read again whenever the step shows, and a course published meanwhile can come before the others.
@@ -240,12 +296,35 @@ test('a catalog with no published course says so', async () => {
   expect(await screen.findByText(t('compliance.assign.course.empty'))).toBeInTheDocument();
 });
 
-test('the course step is busy while the catalog loads', async () => {
+// #504: the card grid's loading (it was the table's aria-busy): skeleton cards and a status, then a busy list that
+// keeps its cards while another page loads.
+test('while the catalog first loads, the course step says so and shows skeleton cards, not a list', async () => {
   state.catalog = () => new Promise<Response>(() => undefined);
 
   await renderAssignPage();
 
-  await waitFor(() => expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true'));
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(t('dataTable.loading')));
+  expect(screen.getByRole('status')).toHaveClass('sr-only');
+  expect(document.querySelectorAll('[aria-hidden="true"] [data-slot="skeleton"]').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(within(stepRegion()).queryByRole('list')).not.toBeInTheDocument();
+});
+
+test('while a newer page of the catalog loads, the list is busy and keeps its cards', async () => {
+  const user = userEvent.setup();
+  state.courses = Array.from({ length: 23 }, (_, index) => ({
+    ...hygiene,
+    courseId: `0198c1a0-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
+    title: `Schulung ${String(index + 1).padStart(2, '0')}`,
+  }));
+  await renderAssignPage();
+  await screen.findByRole('heading', { level: 3, name: 'Schulung 01' });
+
+  state.catalog = () => new Promise<Response>(() => undefined);
+  await user.click(screen.getByRole('button', { name: t('dataTable.next') }));
+
+  await waitFor(() => expect(within(stepRegion()).getByRole('list')).toHaveAttribute('aria-busy', 'true'));
+  expect(screen.getByRole('heading', { level: 3, name: 'Schulung 01' })).toBeInTheDocument();
 });
 
 test('a catalog that cannot be read says so in an alert, and Retry reads it again', async () => {
