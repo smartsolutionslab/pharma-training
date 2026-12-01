@@ -19,7 +19,8 @@ var migrations = builder.AddMigrations();
 // keeps in the AppHost's user secrets, the realm in ./realms is imported on first start in start-dev, and its data stays on
 // a volume. Published, the deployment sets the administrator and the mail server (Wiring/KeycloakSettings.cs); it runs an
 // image built with the published realm (./keycloak), imported once, and keeps its data in its own database as its own
-// role, keycloak_app, which its init container ensures (Wiring/KeycloakPublishing.cs); it never runs a second replica.
+// role, keycloak_app, which its init container ensures (Wiring/KeycloakPublishing.cs); it never runs a second replica. In
+// both modes it carries the realm's login theme in the app's look, ./keycloak/themes/pharma-training (docs/adr/0050).
 var keycloak = builder.AddContainer("keycloak", KeycloakPublishing.Image, KeycloakPublishing.Tag)
     .WithAdministrator(secrets)
     .WithMailServer(mail, secrets)

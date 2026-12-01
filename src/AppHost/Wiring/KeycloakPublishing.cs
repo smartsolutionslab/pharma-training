@@ -13,7 +13,9 @@ namespace Aspire.Hosting;
 /// with the password from the vault, a role its init container ensures (<see cref="Migrations.EnsuresOwnedSchemaFirst"/>,
 /// Q2 on #114). It serves plain HTTP behind the auth proxy (<see cref="AuthProxy"/>) and the Container Apps ingress, whose
 /// <c>X-Forwarded-*</c> headers it reads; its public address and the web app's origin come from the environment's default
-/// domain (<see cref="PublicAddresses"/>).
+/// domain (<see cref="PublicAddresses"/>). In both modes it carries the login theme <c>pharma-training</c>
+/// (<c>./keycloak/themes</c>, docs/adr/0050), which only the realm <c>pharma-training</c> names; never the server's default,
+/// which would dress the master realm too.
 /// </summary>
 public static class KeycloakPublishing
 {
@@ -34,12 +36,18 @@ public static class KeycloakPublishing
 
     private const string RealmImport = "/opt/keycloak/data/import";
 
+    // The realm's login theme (#502): one source in the published image's build context, bind-mounted in run mode.
+    private const string LoginTheme = "pharma-training";
+
+    private const string Themes = "/opt/keycloak/themes";
+
     // Where kcadm.sh is, and kcadm-otp.sh beside it: the administrator's sign-in with a one-time code (#278).
     private const string AdminTools = "/opt/keycloak/bin";
 
     /// <summary>
-    /// In run mode, <c>start-dev</c> with the development realm and a data volume; published, the built image, started
-    /// optimized, logging in to <paramref name="server"/>'s Keycloak database as its own role.
+    /// In run mode, <c>start-dev</c> with the development realm, the login theme (read-only, served uncached, so an edit
+    /// shows on reload) and a data volume; published, the built image, started optimized, logging in to
+    /// <paramref name="server"/>'s Keycloak database as its own role.
     /// </summary>
     public static IResourceBuilder<ContainerResource> WithRealmAndStore(
         this IResourceBuilder<ContainerResource> keycloak,
@@ -56,6 +64,7 @@ public static class KeycloakPublishing
             return keycloak
                 .WithArgs("start-dev", "--import-realm")
                 .WithBindMount("./realms", RealmImport, isReadOnly: true)
+                .WithBindMount($"./keycloak/themes/{LoginTheme}", $"{Themes}/{LoginTheme}", isReadOnly: true)
                 .WithVolume(VolumeNameGenerator.Generate(keycloak, "data"), "/opt/keycloak/data");
         }
 
@@ -98,7 +107,10 @@ public static class KeycloakPublishing
     /// <summary>
     /// The published image: built for PostgreSQL with health checks in one stage, run from another with the published realm
     /// in Keycloak's import directory, and <c>kcadm-otp.sh</c> beside kcadm.sh, which signs the administrator in with a
-    /// one-time code kcadm.sh cannot send (#278), executable whatever mode the checkout gave it (#331).
+    /// one-time code kcadm.sh cannot send (#278), executable whatever mode the checkout gave it (#331). The login theme is
+    /// copied after the built <c>/opt/keycloak</c>, which would otherwise replace it, readable and its directories
+    /// traversable by Keycloak's user whatever mode the checkout gave them (the copy is root's); a directory theme needs no
+    /// <c>kc.sh build</c>.
     /// </summary>
     private static string Dockerfile() =>
         $"""
@@ -110,6 +122,7 @@ public static class KeycloakPublishing
         COPY realm.json {RealmImport}/realm.json
         COPY KcadmOtp.java {AdminTools}/
         COPY --chmod=0755 kcadm-otp.sh {AdminTools}/
+        COPY --chmod=0755 themes/{LoginTheme} {Themes}/{LoginTheme}
 
         """;
 }

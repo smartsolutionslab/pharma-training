@@ -1,0 +1,264 @@
+/*
+ * The realm pharma-training's login pages in the app's look (#502, ADR 0050), on top of keycloak.v2's PatternFly 5.
+ * Loaded after keycloak.v2's css/styles.css (theme.properties). Selectors follow keycloak.v2's login template of
+ * Keycloak 26.6; e2e/login-theme.spec.ts fails when one stops matching after a bump of the image.
+ * No animation or transition of its own; no glass: the login page has no navigation and nothing floating.
+ */
+
+/* Inter Variable, as @fontsource-variable/inter declares it, served from the theme: never from a font host. Latin and
+ * latin-ext cover English and German. web/app/src/theme/loginTheme.test.ts keeps the files and faces equal to the
+ * package's. */
+
+/* inter-latin-ext-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* inter-latin-wght-normal */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* The app's tokens, copied from web/app/src/index.css (:root and .dark), which loginTheme.test.ts holds equal. Keycloak
+ * serves this page from its own origin, so it cannot load the app's stylesheet. Dark keys on the class keycloak.v2 puts on
+ * <html> while the system is dark, the one that also switches PatternFly's own palette, so the two never disagree. */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.129 0.042 264.695);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.129 0.042 264.695);
+  --muted-foreground: oklch(0.554 0.046 257.417);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.929 0.013 255.508);
+  --input: oklch(0.929 0.013 255.508);
+  --elevation-1: 0 1px 2px oklch(0.129 0.042 264.695 / 6%), 0 1px 3px oklch(0.129 0.042 264.695 / 10%);
+  --primary: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --ring: oklch(0.546 0.245 262.881);
+  --brand-blue: oklch(0.546 0.215 262.9);
+  --brand-turquoise: oklch(0.72 0.13 192);
+  --backdrop-from: oklch(0.84 0.1 255);
+  --backdrop-to: oklch(0.86 0.11 190);
+  --backdrop-glow: oklch(0.8 0.14 205);
+}
+
+:root.pf-v5-theme-dark {
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --elevation-1: 0 1px 2px oklch(0 0 0 / 30%), 0 1px 3px oklch(0 0 0 / 20%);
+  --primary: oklch(0.707 0.165 254.624);
+  --primary-foreground: oklch(0.282 0.091 267.935);
+  --ring: oklch(0.623 0.214 259.815);
+  --brand-blue: oklch(0.623 0.214 259.8);
+  --brand-turquoise: oklch(0.78 0.13 190);
+  --backdrop-from: oklch(0.3 0.12 262);
+  --backdrop-to: oklch(0.36 0.09 205);
+  --backdrop-glow: oklch(0.48 0.12 200);
+}
+
+/* PatternFly's globals mapped onto the tokens. PatternFly declares its light and dark globals under :where(), so this
+ * html-level rule wins in both palettes; the vars resolve against the palette in force. Keycloak's own look goes:
+ * no background logo, no coloured top border on the card. */
+html.login-pf {
+  --pf-v5-global--FontFamily--text: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--text--vf: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading--vf: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --pf-v5-global--primary-color--100: var(--primary);
+  --pf-v5-global--primary-color--200: color-mix(in oklch, var(--primary) 90%, var(--card));
+  --pf-v5-global--active-color--100: var(--ring);
+  --pf-v5-global--link--Color: var(--primary);
+  --pf-v5-global--link--Color--hover: var(--primary);
+  --pf-v5-global--BackgroundColor--100: var(--card);
+  --pf-v5-global--Color--100: var(--card-foreground);
+  --pf-v5-global--Color--200: var(--muted-foreground);
+  --pf-v5-global--BorderColor--100: var(--border);
+  --pf-v5-global--danger-color--100: var(--destructive);
+  --pf-v5-global--danger-color--200: var(--destructive);
+  --keycloak-bg-logo-url: none;
+  --keycloak-card-top-color: transparent;
+  color-scheme: light;
+}
+
+html.login-pf.pf-v5-theme-dark {
+  color-scheme: dark;
+}
+
+/* The app's backdrop, as index.css paints the app's body. No text lies on it: the header is part of the card below. */
+.login-pf body {
+  background:
+    radial-gradient(48rem 32rem at 0% 0%, var(--backdrop-glow), transparent 70%),
+    linear-gradient(135deg, var(--backdrop-from), var(--backdrop-to));
+  background-attachment: fixed;
+  background-color: var(--background);
+  color: var(--card-foreground);
+  font-family: var(--pf-v5-global--FontFamily--text);
+}
+
+input,
+button,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* One opaque card: the header with the logo on top, PatternFly's main (title and form) below, with no gap between. */
+.pf-v5-c-login {
+  --pf-v5-c-login__main--BackgroundColor: var(--card);
+  --pf-v5-c-login__main--BoxShadow: var(--elevation-1);
+  --pf-v5-c-login__main--MarginBottom: 0;
+  --pf-v5-c-login__main-header--PaddingTop: var(--pf-v5-global--spacer--lg);
+}
+
+#kc-header {
+  /* PatternFly gives the login header the globals of a dark surface; it is the card's top now. */
+  --pf-v5-global--Color--100: var(--card-foreground);
+  --pf-v5-global--Color--200: var(--muted-foreground);
+  --pf-v5-global--BackgroundColor--100: var(--card);
+  --pf-v5-global--BorderColor--100: var(--border);
+  --pf-v5-global--primary-color--100: var(--primary);
+  --pf-v5-global--link--Color: var(--primary);
+  --pf-v5-global--link--Color--hover: var(--primary);
+  /* 1px into main: the two halves meet at a fractional y, where the backdrop would show through as a hairline. */
+  margin: 0 0 -1px;
+  padding-block: var(--pf-v5-global--spacer--xl) 1px;
+  padding-inline: var(--pf-v5-c-login__main-header--PaddingLeft) var(--pf-v5-c-login__main-header--PaddingRight);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border-start-start-radius: calc(var(--radius) + 4px);
+  border-start-end-radius: calc(var(--radius) + 4px);
+  /* The card's shadow on both halves, each cut at the seam, so main's shadow draws no line across the card. */
+  box-shadow: var(--elevation-1);
+  clip-path: inset(-0.5rem -0.5rem 0 -0.5rem);
+}
+
+.pf-v5-c-login__main {
+  margin-block-start: 0;
+  color: var(--card-foreground);
+  border-end-start-radius: calc(var(--radius) + 4px);
+  border-end-end-radius: calc(var(--radius) + 4px);
+  clip-path: inset(0 -0.5rem -0.5rem -0.5rem);
+}
+
+.pf-v5-c-login__main-header {
+  border-block-start: 0;
+}
+
+/* The tile beside the name, which screen readers hear once: the tile is a background, with no text of its own.
+ * keycloak.v2 forces a light colour with !important; only !important on a more specific selector undoes it. */
+#kc-header #kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--card-foreground) !important;
+}
+
+#kc-header #kc-header-wrapper::before {
+  content: '';
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: url('../img/logo.svg') center / contain no-repeat;
+}
+
+/* Text, links and fields in the app's colours. */
+.pf-v5-c-title {
+  color: var(--card-foreground);
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent;
+  --pf-v5-c-form-control--Color: var(--card-foreground);
+  --pf-v5-c-form-control--before--BorderTopColor: var(--input);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--input);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--input);
+  --pf-v5-c-form-control--after--BorderBottomColor: var(--input);
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--ring);
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--ring);
+  --pf-v5-c-form-control--m-error--after--BorderBottomColor: var(--destructive);
+}
+
+/* The primary button in the app's primary colours. PatternFly sets these on .pf-v5-c-button itself, the dark ones too. */
+.pf-v5-c-button {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--primary);
+  --pf-v5-c-button--m-primary--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: color-mix(in oklch, var(--primary) 90%, var(--card));
+  --pf-v5-c-button--m-primary--hover--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: color-mix(in oklch, var(--primary) 90%, var(--card));
+  --pf-v5-c-button--m-primary--focus--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: color-mix(in oklch, var(--primary) 90%, var(--card));
+  --pf-v5-c-button--m-primary--active--Color: var(--primary-foreground);
+  --pf-v5-c-button--m-control--BackgroundColor: transparent;
+  --pf-v5-c-button--m-control--hover--BackgroundColor: transparent;
+  --pf-v5-c-button--m-control--focus--BackgroundColor: transparent;
+  --pf-v5-c-button--m-control--active--BackgroundColor: transparent;
+  --pf-v5-c-button--m-control--Color: var(--muted-foreground);
+  --pf-v5-c-button--m-control--hover--Color: var(--card-foreground);
+  --pf-v5-c-button--m-control--focus--Color: var(--card-foreground);
+  --pf-v5-c-button--m-control--active--Color: var(--card-foreground);
+  --pf-v5-c-button--m-control--after--BorderTopColor: var(--input);
+  --pf-v5-c-button--m-control--after--BorderRightColor: var(--input);
+  --pf-v5-c-button--m-control--after--BorderLeftColor: var(--input);
+  --pf-v5-c-button--m-control--after--BorderBottomColor: var(--input);
+  --pf-v5-c-button--m-primary--BorderRadius: calc(var(--radius) - 2px);
+  border-radius: calc(var(--radius) - 2px);
+}
+
+/* Keycloak's messages (a pending action's warning, an info, a success, an error) on the card, not on PatternFly's own
+ * greys and tints: each keeps PatternFly's coloured top border and title, framed in the theme's border. */
+.pf-v5-c-alert {
+  --pf-v5-c-alert--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-danger--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-warning--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-info--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-success--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-inline--m-custom--BackgroundColor: var(--card);
+  --pf-v5-c-alert--m-danger--BorderTopColor: var(--destructive);
+  --pf-v5-c-alert--m-danger__title--Color: var(--destructive);
+  --pf-v5-c-alert__title--Color: var(--card-foreground);
+}
+
+.pf-v5-c-alert.pf-m-inline {
+  border-inline: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+  border-end-start-radius: var(--radius);
+  border-end-end-radius: var(--radius);
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  --pf-v5-c-alert__title--Color: var(--destructive);
+  border: 1px solid var(--destructive);
+  border-radius: var(--radius);
+}
+
+/* Focus in the app's ring colour. */
+a:focus-visible,
+.pf-v5-c-button:focus-visible,
+.pf-v5-c-form-control:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

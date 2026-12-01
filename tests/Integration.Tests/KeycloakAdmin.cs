@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
@@ -74,6 +75,31 @@ internal sealed class KeycloakAdmin(AspireFixture aspire)
         using var administrator = await AdministratorAsync(cancellationToken);
         using var response = await administrator.GetAsync(new Uri($"/admin/realms/{Realm}/users/{user:D}", UriKind.Relative), cancellationToken);
         return response.StatusCode;
+    }
+
+    /// <summary>Gives the user a password that is not temporary, as kcadm.sh's <c>set-password</c> does.</summary>
+    public async Task SetPasswordAsync(Guid user, string password, CancellationToken cancellationToken)
+    {
+        using var administrator = await AdministratorAsync(cancellationToken);
+        using var reset = await administrator.PutAsJsonAsync(
+            new Uri($"/admin/realms/{Realm}/users/{user:D}/reset-password", UriKind.Relative),
+            new { type = "password", value = password, temporary = false },
+            cancellationToken);
+        reset.StatusCode.ShouldBe(HttpStatusCode.NoContent, await reset.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    /// <summary>Sets what the user must do on the next sign-in (<c>UPDATE_PASSWORD</c>, <c>VERIFY_EMAIL</c>, …), and nothing else.</summary>
+    public async Task RequireActionsAsync(Guid user, IReadOnlyList<string> actions, CancellationToken cancellationToken)
+    {
+        using var administrator = await AdministratorAsync(cancellationToken);
+        var address = new Uri($"/admin/realms/{Realm}/users/{user:D}", UriKind.Relative);
+
+        // The whole representation goes back: the realm's user profile refuses an update that leaves out a required attribute.
+        var representation = await administrator.GetFromJsonAsync<JsonObject>(address, cancellationToken);
+        representation.ShouldNotBeNull($"Keycloak answered no representation of the user {user:D}.");
+        representation["requiredActions"] = new JsonArray([.. actions.Select(action => (JsonNode?)action)]);
+        using var updated = await administrator.PutAsJsonAsync(address, representation, cancellationToken);
+        updated.StatusCode.ShouldBe(HttpStatusCode.NoContent, await updated.Content.ReadAsStringAsync(cancellationToken));
     }
 
     /// <summary>Gives the user the realm role, as an administrator does with kcadm.sh's <c>add-roles</c>.</summary>
