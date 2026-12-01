@@ -43,7 +43,7 @@ public class SmtpMailSenderDisconnectLogTests
         record.Message.ShouldNotContain(Recipient, Case.Insensitive);
         record.Message.ShouldNotContain("smtp.example.net", Case.Insensitive);
         record.Exception.ShouldBeNull();
-        await client.Received(1).SendAsync(Arg.Any<MimeKit.MimeMessage>(), Arg.Any<CancellationToken>(), Arg.Any<ITransferProgress>());
+        await client.Received(1).SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
