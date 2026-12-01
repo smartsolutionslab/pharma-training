@@ -5,7 +5,7 @@ test('a realm user signs in and sees the application', async ({ page }) => {
   await signIn(page);
 
   await expect(page.getByText('Angemeldet als developer')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'pharma-training' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pharma Training' })).toBeVisible();
 });
 
 test('a first answer of /me that fails is asked again, and the user is signed in', async ({ page }) => {

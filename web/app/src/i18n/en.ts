@@ -3,7 +3,7 @@ import type { MessageSchema } from './de';
 // The English catalog. It follows the glossary's code column; the keys are the German catalog's.
 export const en: MessageSchema = {
   app: {
-    name: 'pharma-training',
+    name: 'Pharma Training',
   },
   language: {
     label: 'Language',

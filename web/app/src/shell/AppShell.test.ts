@@ -192,6 +192,22 @@ const sidebarLinks = () =>
     .getAllByRole('link')
     .map((link) => link.textContent.trim());
 
+test('the sidebar shows the logo, named Pharma Training, not the name as text', async () => {
+  await renderAt('/');
+
+  expect(screen.getAllByRole('img', { name: 'Pharma Training' }).length).toBeGreaterThan(0);
+  expect(screen.queryByText('pharma-training')).not.toBeInTheDocument();
+});
+
+// The page does not stick to the shell's top and left edges: the area the page renders in keeps space around it.
+test('the page keeps space between itself and the edges of the shell', async () => {
+  await renderAt('/learning');
+
+  const page = (await screen.findByRole('heading', { level: 1, name: learning() })).closest('main');
+  expect(page?.parentElement?.className).toMatch(/(^|\s)p-4(\s|$)/);
+  expect(page?.parentElement?.className).toMatch(/(^|\s)md:p-6(\s|$)/);
+});
+
 test('the sidebar lists the start page and every module the user may see, from their routes', async () => {
   await renderAt('/');
 

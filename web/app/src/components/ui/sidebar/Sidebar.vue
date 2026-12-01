@@ -90,7 +90,7 @@ const { t } = useI18n();
     >
       <div
         data-sidebar="sidebar"
-        class="bg-sidebar-glass shadow-elevation-1 backdrop-blur-md group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border"
+        class="bg-sidebar-glass shadow-elevation-1 backdrop-blur-md group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=inset]:rounded-xl"
       >
         <slot />
       </div>

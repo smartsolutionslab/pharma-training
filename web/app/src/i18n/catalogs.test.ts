@@ -62,7 +62,7 @@ test('a message has the same placeholders in German and English', () => {
 
 // Names that read the same in every language: the brand, and each language in its own words on the switch.
 test.each([
-  ['app.name', 'pharma-training'],
+  ['app.name', 'Pharma Training'],
   ['language.de', 'Deutsch'],
   ['language.en', 'English'],
 ])('%s reads %s in both catalogs', (key, text) => {

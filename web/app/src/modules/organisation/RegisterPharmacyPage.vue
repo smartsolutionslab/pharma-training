@@ -60,7 +60,7 @@ function submit(event: Event) {
 </script>
 
 <template>
-  <main class="flex max-w-xl flex-col gap-4 p-4">
+  <main class="flex max-w-xl flex-col gap-4">
     <div class="flex flex-col gap-1">
       <h1 class="text-title">{{ t('organisation.register.title') }}</h1>
       <p class="text-body text-muted-foreground">{{ t('organisation.register.intro') }}</p>
