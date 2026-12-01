@@ -623,7 +623,7 @@ public partial class AppHostKeycloakTests
     [GeneratedRegex(@"(?m)^COPY\s+--from=\S+\s+/opt/keycloak/?\s+/opt/keycloak/?\s*$")]
     private static partial Regex CopyFromBuilder();
 
-    [GeneratedRegex(@"(?m)^COPY\s+themes/pharma-training/?\s+/opt/keycloak/themes/pharma-training/?\s*$")]
+    [GeneratedRegex(@"(?m)^COPY\s+(?:--chmod=\S+\s+)?themes/pharma-training/?\s+/opt/keycloak/themes/pharma-training/?\s*$")]
     private static partial Regex CopyTheme();
 
     /// <summary>An image named by its tag and its digest: <c>registry/name:tag@sha256:&lt;64 hex characters&gt;</c>.</summary>

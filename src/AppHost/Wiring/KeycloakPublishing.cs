@@ -108,7 +108,8 @@ public static class KeycloakPublishing
     /// The published image: built for PostgreSQL with health checks in one stage, run from another with the published realm
     /// in Keycloak's import directory, and <c>kcadm-otp.sh</c> beside kcadm.sh, which signs the administrator in with a
     /// one-time code kcadm.sh cannot send (#278), executable whatever mode the checkout gave it (#331). The login theme is
-    /// copied after the built <c>/opt/keycloak</c>, which would otherwise replace it; a directory theme needs no
+    /// copied after the built <c>/opt/keycloak</c>, which would otherwise replace it, readable and its directories
+    /// traversable by Keycloak's user whatever mode the checkout gave them (the copy is root's); a directory theme needs no
     /// <c>kc.sh build</c>.
     /// </summary>
     private static string Dockerfile() =>
@@ -121,7 +122,7 @@ public static class KeycloakPublishing
         COPY realm.json {RealmImport}/realm.json
         COPY KcadmOtp.java {AdminTools}/
         COPY --chmod=0755 kcadm-otp.sh {AdminTools}/
-        COPY themes/{LoginTheme} {Themes}/{LoginTheme}
+        COPY --chmod=0755 themes/{LoginTheme} {Themes}/{LoginTheme}
 
         """;
 }
