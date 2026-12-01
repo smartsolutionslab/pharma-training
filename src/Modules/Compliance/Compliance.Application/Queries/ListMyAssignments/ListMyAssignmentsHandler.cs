@@ -1,5 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Thumbnails;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
@@ -10,13 +12,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// Lists the learner's active assignments in the pharmacy after checking that they are a member there (docs/adr/0003,
 /// docs/adr/0015). A learner has a handful of them, so they are resolved, ordered and paged in memory: each state is the
 /// assignment's own <see cref="Assignment.StateOn"/> on today's German day, and the version to open follows the running
-/// session (docs/adr/0028).
+/// session (docs/adr/0028). The thumbnails of the page's rows are read in one query and a URL is signed only for a row
+/// whose course's latest version has one recorded (docs/adr/0051).
 /// </summary>
 public sealed class ListMyAssignmentsHandler(
     IMemberStore members,
     IAssignmentStore assignments,
     ICourseVersionStore courses,
     ILearnerProgressStore progress,
+    IBlobUrls urls,
     TimeProvider time)
     : IQueryHandler<ListMyAssignments, Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>>
 {
@@ -47,8 +51,31 @@ public sealed class ListMyAssignmentsHandler(
                 .ThenBy(row => row.Assignment.Id.Value),
         ];
 
-        var page = rows.Skip(query.Page.Skip(query.PageSize)).Take(query.PageSize.Value);
-        return Success(new PagedResult<ComplianceMyAssignmentDto>([.. page.Select(row => row.ToDto(null))], rows.Count, query.Page.Value, query.PageSize.Value));
+        List<MyAssignment> page = [.. rows.Skip(query.Page.Skip(query.PageSize)).Take(query.PageSize.Value)];
+        var thumbnailUrls = await SignThumbnailsAsync(page, cancellationToken);
+        return Success(new PagedResult<ComplianceMyAssignmentDto>(
+            [.. page.Select(row => row.ToDto(thumbnailUrls.GetValueOrDefault(row.LatestVersion)))],
+            rows.Count,
+            query.Page.Value,
+            query.PageSize.Value));
+    }
+
+    /// <summary>A read URL per latest version on the page whose thumbnail is recorded: a row means the copy is there.</summary>
+    private async Task<Dictionary<CourseVersionId, Uri>> SignThumbnailsAsync(List<MyAssignment> page, CancellationToken cancellationToken)
+    {
+        Dictionary<CourseVersionId, Uri> signed = [];
+        if (page.Count == 0)
+        {
+            return signed;
+        }
+
+        var thumbnails = await courses.FindThumbnailsAsync([.. page.Select(row => row.LatestVersion).Distinct()], cancellationToken);
+        foreach (var thumbnail in thumbnails)
+        {
+            signed[thumbnail.Id] = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
+        }
+
+        return signed;
     }
 
     private static MyAssignment Row(

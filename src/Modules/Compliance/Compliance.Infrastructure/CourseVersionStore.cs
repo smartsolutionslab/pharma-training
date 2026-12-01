@@ -59,4 +59,17 @@ public sealed class CourseVersionStore(ComplianceDbContext context) : ICourseVer
 
         return found;
     }
+
+    public Task<bool> HasThumbnailAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+        context.Set<CourseVersionThumbnail>().AnyAsync(thumbnail => thumbnail.Id == version, cancellationToken);
+
+    public void Add(CourseVersionThumbnail thumbnail) => context.Add(thumbnail);
+
+    public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<CourseVersionId> versions, CancellationToken cancellationToken)
+    {
+        Ensure.That(versions).IsNotNull();
+
+        List<CourseVersionId> asked = [.. versions.Distinct()];
+        return await context.Set<CourseVersionThumbnail>().AsNoTracking().Where(thumbnail => asked.Contains(thumbnail.Id)).ToListAsync(cancellationToken);
+    }
 }
