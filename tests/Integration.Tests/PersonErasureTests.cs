@@ -682,9 +682,9 @@ public class PersonErasureTests(AspireFixture aspire)
         var late = Guid.CreateVersion7();
         await Broker.SendAsync(aspire, StartedType, Started(Guid.CreateVersion7(), probe, employer), late, cancellationToken);
         var forged = Guid.CreateVersion7();
-        await Broker.SendUnvouchedAsync(aspire, StartedType, Started(Guid.CreateVersion7(), probe, employer), forged, cancellationToken);
+        await Broker.SendThroughAsync(aspire, ChangedType, StartedType, Started(Guid.CreateVersion7(), probe, employer), forged, cancellationToken);
         var barrier = Guid.CreateVersion7();
-        await Broker.SendUnvouchedAsync(aspire, StartedType, Started(Guid.CreateVersion7(), control, employer), barrier, cancellationToken);
+        await Broker.SendThroughAsync(aspire, ChangedType, StartedType, Started(Guid.CreateVersion7(), control, employer), barrier, cancellationToken);
         foreach (var service in SweptServices)
         {
             await WolverineStorageRows.WaitForDeadLetterAsync(aspire, service, barrier, cancellationToken);

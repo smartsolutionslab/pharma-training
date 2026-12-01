@@ -66,8 +66,12 @@ public class AppHostServiceBusTests
         modules.ShouldNotBeEmpty();
 
         var expectedTopics = modules.SelectMany(module => MessagingTopology.Of(module).Published).Select(Topic).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var consumed = modules.SelectMany(module => MessagingTopology.Of(module).Consumed).Select(Topic).ToHashSet(StringComparer.Ordinal);
+        // The emulator refuses a topic nobody subscribes to: in run mode alone, each such topic has one that no one reads.
+        var unconsumed = environment == RunMode ? expectedTopics.Where(topic => !consumed.Contains(topic)).Select(topic => $"{topic}/unconsumed") : [];
         var expectedSubscriptions = modules
             .SelectMany(module => MessagingTopology.Of(module).Consumed.Select(@event => $"{Topic(@event)}/{module.ToLowerInvariant()}"))
+            .Concat(unconsumed)
             .Order(StringComparer.Ordinal)
             .ToList();
         var topics = builder.Resources.OfType<AzureServiceBusTopicResource>().Select(topic => topic.TopicName).Order(StringComparer.Ordinal).ToList();
@@ -113,30 +117,20 @@ public class AppHostServiceBusTests
             .ShouldNotContain(name => name.StartsWith($"{Messaging}-", StringComparison.Ordinal), "A messaging user, password or key is still a parameter.");
     }
 
-    [Fact]
-    public async Task Run_mode_services_are_given_the_emulators_management_address()
-    {
-        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(TestContext.Current.CancellationToken);
-
-        foreach (var service in PublishedAppHost.Services(builder))
-        {
-            var variables = await EnvironmentAsync(builder, service);
-
-            variables.ShouldContainKey($"ConnectionStrings__{Messaging}-management", $"{service.Name} is not given the emulator's management address.");
-        }
-    }
-
+    // No service creates or checks an entity, so none is given a management address, not even the emulator's: a management
+    // request then fails in the integration tests as it would in Azure, where no service holds the Manage right
+    // (docs/adr/0053).
     [Theory]
-    [MemberData(nameof(EveryDeployment))]
-    public async Task Published_services_are_given_no_management_address(string environment)
+    [MemberData(nameof(EveryMode))]
+    public async Task No_service_is_given_a_management_address(string environment)
     {
-        await using var builder = await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
+        await using var builder = await ModelAsync(environment);
 
         foreach (var service in PublishedAppHost.Services(builder))
         {
             var variables = await EnvironmentAsync(builder, service);
 
-            variables.ShouldNotContainKey($"ConnectionStrings__{Messaging}-management", $"Published, {service.Name} must not be told a management address: it holds no Manage right.");
+            variables.ShouldNotContainKey($"ConnectionStrings__{Messaging}-management", $"{service.Name} is given a management address; no service may manage entities.");
         }
     }
 
@@ -150,7 +144,9 @@ public class AppHostServiceBusTests
         file.ShouldNotBeNull($"No module {Messaging}/{Messaging}.bicep: {string.Join(", ", bicep.Files.Keys)}");
         var text = bicep.Files[file];
         text.ShouldContain("Microsoft.ServiceBus/namespaces", Case.Sensitive);
-        text.ShouldMatch(@"sku:\s*\{\s*name:\s*'Standard'", $"The {environment} namespace is not Standard:\n{text}");
+        text.ShouldMatch(@"param sku string = 'Standard'", $"The {environment} namespace's sku is not Standard by default:\n{text}");
+        text.ShouldMatch(@"sku:\s*\{\s*name:\s*sku", $"The {environment} namespace does not take its sku from that parameter:\n{text}");
+        bicep.Files["main.bicep"].ShouldNotMatch(@"module messaging [^{]*\{[^}]*params:\s*\{[^}]*\bsku:", $"main.bicep gives the {environment} namespace a sku of its own.");
         text.ShouldMatch(@"disableLocalAuth:\s*true", $"The {environment} namespace takes keys (SAS):\n{text}");
     }
 
@@ -180,8 +176,8 @@ public class AppHostServiceBusTests
 
             bicep.Files.ShouldContainKey(path, $"{module} has no messaging roles module: {string.Join(", ", bicep.Files.Keys.Where(key => key.Contains("roles", StringComparison.Ordinal)))}");
             var roles = bicep.Files[path];
-            Occurrences(roles, DataSender).ShouldBe(published.Count, $"{module} should send to its {published.Count} events' topics alone:\n{roles}");
-            Occurrences(roles, DataReceiver).ShouldBe(consumed.Count, $"{module} should receive from its {consumed.Count} subscriptions alone:\n{roles}");
+            Occurrences(roles, RoleDefinition(DataSender)).ShouldBe(published.Count, $"{module} should send to its {published.Count} events' topics alone:\n{roles}");
+            Occurrences(roles, RoleDefinition(DataReceiver)).ShouldBe(consumed.Count, $"{module} should receive from its {consumed.Count} subscriptions alone:\n{roles}");
             foreach (var @event in published)
             {
                 roles.ShouldContain($"'{Topic(@event)}'", Case.Sensitive, $"{module} may not send to its event {@event}'s topic:\n{roles}");
@@ -193,6 +189,9 @@ public class AppHostServiceBusTests
             }
         }
     }
+
+    /// <summary>A role assignment's role, as the Bicep names it.</summary>
+    private static string RoleDefinition(string roleId) => $"roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '{roleId}')";
 
     /// <summary>The topic of an event, as Wolverine names it: the event's full name in lower case (docs/adr/0053).</summary>
     private static string Topic(string @event) => @event.ToLowerInvariant();
@@ -209,7 +208,7 @@ public class AppHostServiceBusTests
     }
 
     private static async Task<IDistributedApplicationTestingBuilder> ModelAsync(string environment) =>
-        environment is null
+        environment == RunMode
             ? await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(TestContext.Current.CancellationToken)
             : await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
 

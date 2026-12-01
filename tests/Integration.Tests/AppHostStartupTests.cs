@@ -16,9 +16,10 @@ public class AppHostStartupTests
     private const string Keycloak = "keycloak";
 
     // RabbitMQ 4.3.8's multi-platform index digests: with the management plugin in run mode, without it published.
-    private const string RunModeBrokerDigest = "8379d558577b24d4a4e543982102fd72707424862b3e0bb878fd3a90c346dc0e";
+    // The Service Bus emulator 2.0.1 and SQL Server 2022 CU28's index digests (docs/adr/0053, src/AppHost/Wiring/Messaging.cs).
+    private const string EmulatorDigest = "5a96d893b245031740f7d46e0fe5ff282d24b78c4b7d761dd57590f3f010a9b3";
 
-    private const string PublishedBrokerDigest = "5229e50888ca62aefe469dca4fbab87e3fa7289089b0a60f3eaf2cdb4e0ac4d1";
+    private const string SqlServerDigest = "4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f";
 
     private static readonly TimeSpan ModelTimeout = TimeSpan.FromMinutes(1);
 
@@ -57,28 +58,23 @@ public class AppHostStartupTests
             "The edge is healthy only once a user can sign in, which the integration tests and the web app wait for.");
     }
 
+    // A tag pushed again cannot change what every machine runs: the emulator and its SQL Server by digest, as the broker
+    // was (#445). Aspire's own SQL Server tag, 2022-latest, moves with every update.
     [Fact]
-    public async Task Run_mode_runs_RabbitMQ_4_3_8_with_its_management_plugin_by_digest()
+    public async Task Run_mode_runs_the_service_bus_emulator_and_its_sql_server_by_digest()
     {
         await using var builder = await RunModeAsync();
 
-        var image = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem()
-            .Annotations.OfType<ContainerImageAnnotation>().ShouldHaveSingleItem();
+        var images = builder.Resources
+            .Select(resource => (resource.Name, Image: resource.Annotations.OfType<ContainerImageAnnotation>().SingleOrDefault()))
+            .Where(resource => resource.Image is not null)
+            .ToDictionary(resource => resource.Name, resource => resource.Image!, StringComparer.Ordinal);
 
-        image.Image.ShouldBe("library/rabbitmq");
-        image.SHA256.ShouldBe(RunModeBrokerDigest);
-    }
-
-    [Fact]
-    public async Task Published_the_broker_runs_RabbitMQ_4_3_8_without_its_management_plugin_by_digest()
-    {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-
-        var image = builder.Resources.OfType<RabbitMQServerResource>().ShouldHaveSingleItem()
-            .Annotations.OfType<ContainerImageAnnotation>().ShouldHaveSingleItem();
-
-        image.Image.ShouldBe("library/rabbitmq");
-        image.SHA256.ShouldBe(PublishedBrokerDigest);
+        images.ShouldContainKey("messaging", "The emulator is no container in run mode.");
+        images["messaging"].Image.ShouldBe("azure-messaging/servicebus-emulator");
+        images["messaging"].SHA256.ShouldBe(EmulatorDigest);
+        var sqlServer = images.Where(image => image.Value.Image == "mssql/server").ShouldHaveSingleItem("The emulator's SQL Server is no container in run mode.");
+        sqlServer.Value.SHA256.ShouldBe(SqlServerDigest);
     }
 
     private static bool IsServiceHost(string projectPath)

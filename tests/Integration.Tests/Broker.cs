@@ -1,93 +1,99 @@
 using System.Text.Json;
 using Aspire.Hosting.Testing;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Exceptions;
+using Azure.Messaging.ServiceBus;
+using Azure.Messaging.ServiceBus.Administration;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// The tests' way into the application's RabbitMQ: listen to what a service announces on a queue of the test's own,
-/// or send an event as a publishing service's Wolverine does. It never declares an exchange, so it never conflicts
-/// with the arguments Wolverine gives one.
+/// The tests' way into the application's messaging, the Service Bus emulator (docs/adr/0053): listen to what a service
+/// announces on a subscription of the test's own to the event's topic, or send an event as a publishing service's
+/// Wolverine does. An event's topic is its full name in lower case. Topics come from the AppHost; the test makes and
+/// removes only its own subscriptions, through the emulator's management endpoint, which no service is given.
 /// </summary>
 public static class Broker
 {
+    private const string Messaging = "messaging";
+
+    private const string ManagementEndpoint = "emulatorhealth";
+
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>A connection of the test's own to the broker the application runs on.</summary>
-    public static async Task<IConnection> ConnectAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    /// <summary>Clients of the test's own to the emulator the application runs on.</summary>
+    public static async Task<BrokerConnection> ConnectAsync(AspireFixture aspire, CancellationToken cancellationToken)
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("messaging", cancellationToken)
-            ?? throw new InvalidOperationException("The broker has no connection string.");
-        var factory = new ConnectionFactory { Uri = new Uri(connectionString) };
-        return await factory.CreateConnectionAsync(cancellationToken);
+        Ensure.That(aspire).IsNotNull();
+
+        var connectionString = await aspire.App.GetConnectionStringAsync(Messaging, cancellationToken)
+            ?? throw new InvalidOperationException("Messaging has no connection string.");
+        var management = aspire.App.GetEndpoint(Messaging, ManagementEndpoint);
+        var administration = new ServiceBusAdministrationClient(
+            $"Endpoint=sb://{management.Host}:{management.Port};SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;");
+        return new BrokerConnection(new ServiceBusClient(connectionString), administration);
     }
 
-    /// <summary>
-    /// Waits until the exchange exists, asking for it without declaring it. Wolverine declares a publisher's exchange
-    /// when it first sends to it and a consumer's at startup.
-    /// </summary>
-    public static async Task WaitForExchangeAsync(IConnection connection, string exchange, CancellationToken cancellationToken)
+    /// <summary>Waits until the event's topic exists. The AppHost declares every topic, so it normally exists at once.</summary>
+    public static async Task WaitForExchangeAsync(BrokerConnection connection, string exchange, CancellationToken cancellationToken)
     {
+        Ensure.That(connection).IsNotNull();
+
+        var topic = Topic(exchange);
         var started = TimeProvider.System.GetTimestamp();
-        while (true)
+        while (!(await connection.Administration.TopicExistsAsync(topic, cancellationToken)).Value)
         {
-            // A passive declare of a missing exchange closes its channel, so every attempt gets a channel of its own.
-            await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-            try
+            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
-                await channel.ExchangeDeclarePassiveAsync(exchange, cancellationToken);
-                return;
+                throw new TimeoutException($"The topic {topic} did not exist after {WaitTimeout.TotalSeconds} s.");
             }
-            catch (OperationInterruptedException) when (TimeProvider.System.GetElapsedTime(started) < WaitTimeout)
-            {
-                await Task.Delay(PollInterval, cancellationToken);
-            }
-            catch (OperationInterruptedException missing)
-            {
-                throw new TimeoutException($"The exchange {exchange} did not exist after {WaitTimeout.TotalSeconds} s.", missing);
-            }
+
+            await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
-    /// <summary>A queue of the test's own, named by the broker and gone with the connection, bound to the event's exchange.</summary>
-    public static async Task<string> BindQueueAsync(IChannel channel, string exchange, CancellationToken cancellationToken)
+    /// <summary>A subscription of the test's own to the event's topic, removed with the channel; answers its name.</summary>
+    public static async Task<string> BindQueueAsync(BrokerChannel channel, string exchange, CancellationToken cancellationToken)
     {
-        var queue = await channel.QueueDeclareAsync(queue: string.Empty, durable: false, exclusive: true, autoDelete: true, cancellationToken: cancellationToken);
+        Ensure.That(channel).IsNotNull();
 
-        // Wolverine's exchanges fan out; "#" also matches every routing key should one be a topic exchange.
-        await channel.QueueBindAsync(queue.QueueName, exchange, routingKey: "#", cancellationToken: cancellationToken);
-        return queue.QueueName;
+        var topic = Topic(exchange);
+        var subscription = $"test-{Guid.CreateVersion7():N}"[..30];
+        await channel.Connection.Administration.CreateSubscriptionAsync(new CreateSubscriptionOptions(topic, subscription), cancellationToken);
+        channel.Owns(topic, subscription);
+        return $"{topic}/{subscription}";
     }
 
-    /// <summary>The first message on the queue that is the one wanted; the ones before it are taken off the queue.</summary>
-    public static async Task<T> ReceiveAsync<T>(IChannel channel, string queue, Func<T, bool> wanted, CancellationToken cancellationToken) =>
+    /// <summary>The first message on the subscription that is the one wanted; the ones before it are taken off.</summary>
+    public static async Task<T> ReceiveAsync<T>(BrokerChannel channel, string queue, Func<T, bool> wanted, CancellationToken cancellationToken) =>
         (await ReceiveUntilAsync(channel, queue, wanted, cancellationToken))[^1];
 
     /// <summary>
-    /// Every message on the queue, in the order the broker delivers them, up to and including the first that is the
-    /// last one wanted. A test that sends a last message after the ones it counts gets every one sent before it.
+    /// Every message on the subscription, in the order it delivers them, up to and including the first that is the last
+    /// one wanted. A test that sends a last message after the ones it counts gets every one sent before it.
     /// </summary>
-    public static async Task<IReadOnlyList<T>> ReceiveUntilAsync<T>(IChannel channel, string queue, Func<T, bool> last, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<T>> ReceiveUntilAsync<T>(BrokerChannel channel, string queue, Func<T, bool> last, CancellationToken cancellationToken)
     {
+        Ensure.That(channel).IsNotNull();
+        Ensure.That(last).IsNotNull();
+
         List<T> received = [];
+        var receiver = channel.ReceiverOf(queue);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            var delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+            var delivery = await receiver.ReceiveMessageAsync(PollInterval, cancellationToken);
             if (delivery is null)
             {
                 if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
                 {
-                    throw new TimeoutException($"The wanted message did not reach the queue within {WaitTimeout.TotalSeconds} s; {received.Count} others did.");
+                    throw new TimeoutException($"The wanted message did not reach the subscription within {WaitTimeout.TotalSeconds} s; {received.Count} others did.");
                 }
 
-                await Task.Delay(PollInterval, cancellationToken);
                 continue;
             }
 
-            var message = JsonSerializer.Deserialize<T>(delivery.Body.Span, JsonSerializerOptions.Web);
+            var message = JsonSerializer.Deserialize<T>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
             if (message is null)
             {
                 continue;
@@ -101,87 +107,88 @@ public static class Broker
         }
     }
 
+    /// <summary>The next message on the subscription, waiting a moment for one, or nothing.</summary>
+    public static async Task<T?> TryReceiveAsync<T>(BrokerChannel channel, string queue, CancellationToken cancellationToken)
+        where T : struct
+    {
+        Ensure.That(channel).IsNotNull();
+
+        var delivery = await channel.ReceiverOf(queue).ReceiveMessageAsync(PollInterval, cancellationToken);
+        return delivery is null ? null : JsonSerializer.Deserialize<T>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
+    }
+
     /// <summary>
-    /// The first message on the queue that is the one wanted, with the AMQP <c>message-id</c> it arrived under; the
-    /// ones before it are taken off the queue. Wolverine puts the envelope id there (see <see cref="SendAsync"/>), so a
-    /// fanout copy on a queue of the test's own carries the id that a consuming service's inbox stores for its copy.
+    /// The first message on the subscription that is the one wanted, with the <c>MessageId</c> it arrived under; the ones
+    /// before it are taken off. Wolverine puts the envelope id there, so a copy on a subscription of the test's own carries
+    /// the id that a consuming service's inbox stores for its copy.
     /// </summary>
-    public static async Task<(Guid MessageId, JsonElement Body)> ReceiveWithMessageIdAsync(IChannel channel, string queue, Func<JsonElement, bool> wanted, CancellationToken cancellationToken)
+    public static async Task<(Guid MessageId, JsonElement Body)> ReceiveWithMessageIdAsync(BrokerChannel channel, string queue, Func<JsonElement, bool> wanted, CancellationToken cancellationToken)
     {
         Ensure.That(channel).IsNotNull();
         Ensure.That(wanted).IsNotNull();
 
         var received = 0;
+        var receiver = channel.ReceiverOf(queue);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            var delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+            var delivery = await receiver.ReceiveMessageAsync(PollInterval, cancellationToken);
             if (delivery is null)
             {
                 if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
                 {
-                    throw new TimeoutException($"The wanted message did not reach the queue within {WaitTimeout.TotalSeconds} s; {received} others did.");
+                    throw new TimeoutException($"The wanted message did not reach the subscription within {WaitTimeout.TotalSeconds} s; {received} others did.");
                 }
 
-                await Task.Delay(PollInterval, cancellationToken);
                 continue;
             }
 
             received++;
-            var body = JsonSerializer.Deserialize<JsonElement>(delivery.Body.Span, JsonSerializerOptions.Web);
+            var body = JsonSerializer.Deserialize<JsonElement>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
             if (wanted(body))
             {
-                var messageId = delivery.BasicProperties.MessageId
-                    ?? throw new InvalidOperationException($"The wanted message arrived without a message-id: {body.GetRawText()}");
+                var messageId = delivery.MessageId
+                    ?? throw new InvalidOperationException($"The wanted message arrived without a message id: {body.GetRawText()}");
                 return (Guid.Parse(messageId), body);
             }
         }
     }
 
     /// <summary>
-    /// Sends an event as a publishing service's Wolverine does: with the credentials of the service whose module declares
-    /// the event (<c>Contracts.&lt;Module&gt;</c>), to the fanout exchange named after its type, which its consumer's
-    /// Wolverine declares, with the type, the envelope id and that service's user as <c>user_id</c> in the message's
-    /// properties and the event as camelCase JSON. A consumer refuses an event no user of its module sent (docs/adr/0011).
+    /// Sends an event as a publishing service's Wolverine does: to the event's topic, with the type as the message's
+    /// <c>Subject</c>, the envelope id as its <c>MessageId</c> and the event as camelCase JSON. The emulator checks no role,
+    /// so the test sends for any module.
     /// </summary>
     public static Task SendAsync<T>(AspireFixture aspire, string type, T message, Guid messageId, CancellationToken cancellationToken) =>
-        SendAsync(aspire, type, message, messageId, vouched: true, cancellationToken);
+        SendThroughAsync(aspire, type, type, message, messageId, cancellationToken);
 
     /// <summary>
-    /// As <see cref="SendAsync"/>, but without <c>user_id</c>: no broker user vouches for the publisher, so every
-    /// consumer's publisher check refuses the event as forged and Wolverine dead-letters it at once in every service bound
-    /// to the exchange (docs/adr/0011).
+    /// As <see cref="SendAsync"/>, but through the topic of another event, <paramref name="topicOf"/>: a forged type, which
+    /// every consumer's check refuses and Wolverine dead-letters at once in every service subscribed to that topic
+    /// (docs/adr/0053).
     /// </summary>
-    public static Task SendUnvouchedAsync<T>(AspireFixture aspire, string type, T message, Guid messageId, CancellationToken cancellationToken) =>
-        SendAsync(aspire, type, message, messageId, vouched: false, cancellationToken);
-
-    private static async Task SendAsync<T>(AspireFixture aspire, string type, T message, Guid messageId, bool vouched, CancellationToken cancellationToken)
+    public static async Task SendThroughAsync<T>(AspireFixture aspire, string topicOf, string type, T message, Guid messageId, CancellationToken cancellationToken)
     {
-        await using (var admin = await ConnectAsync(aspire, cancellationToken))
+        await using var connection = await ConnectAsync(aspire, cancellationToken);
+        await WaitForExchangeAsync(connection, topicOf, cancellationToken);
+        await using var sender = connection.Client.CreateSender(Topic(topicOf));
+        var outgoing = new ServiceBusMessage(JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web))
         {
-            await WaitForExchangeAsync(admin, type, cancellationToken);
-        }
-
-        var publisher = await BrokerUsers.ConnectionStringOfAsync(aspire, PublisherOf(type), cancellationToken);
-        await using var connection = await BrokerUsers.ConnectAsync(publisher, cancellationToken);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var properties = new BasicProperties
-        {
-            Type = type,
+            Subject = type,
             ContentType = "application/json",
             MessageId = messageId.ToString(),
-            DeliveryMode = DeliveryModes.Persistent,
-            UserId = vouched ? BrokerUsers.UserOf(publisher) : null,
         };
 
-        await channel.BasicPublishAsync(type, routingKey: string.Empty, mandatory: false, properties, JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web), cancellationToken);
+        await sender.SendMessageAsync(outgoing, cancellationToken);
     }
 
-    /// <summary>The service of the module that declares the event: <c>editorial</c> for <c>Contracts.Editorial.…</c>.</summary>
-    private static string PublisherOf(string type)
+    /// <summary>The topic of an event: its full name in lower case, as the AppHost and Wolverine name it.</summary>
+    public static string Topic(string exchange) => exchange.ToLowerInvariant();
+
+    /// <summary>The topic and subscription of a name <see cref="BindQueueAsync"/> answered.</summary>
+    internal static (string Topic, string Subscription) Split(string queue)
     {
-        const string Contracts = "SmartSolutionsLab.PharmaTraining.Contracts.";
-        type.ShouldStartWith(Contracts, customMessage: $"{type} is no integration event of a module.");
-        return type[Contracts.Length..type.IndexOf('.', Contracts.Length)].ToLowerInvariant();
+        var separator = queue.LastIndexOf('/');
+        return (queue[..separator], queue[(separator + 1)..]);
     }
 }

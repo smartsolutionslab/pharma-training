@@ -94,9 +94,8 @@ public class InvitationLinkLimitDeadLettersAtOnceTests
         {
             builder.UseEnvironment(Environments.Production);
             builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Messaging:Queue", "unused");
-            builder.UseSetting("Messaging:Publishers:unused", "unused");
+            builder.UseSetting("ConnectionStrings:messaging", "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;");
+            builder.UseSetting("Messaging:Subscription", "unused");
             builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
             builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
             builder.UseSetting("Mail:From", "noreply@example.com");

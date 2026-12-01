@@ -26,15 +26,14 @@ public class MessageRetentionTests
         options.Durability.KeepAfterMessageHandling.ShouldBe(Expected, "ADR 0036 relies on handled envelopes leaving after five minutes: reread it before moving this.");
     }
 
-    /// <summary>A service's messaging settings, with no password anywhere.</summary>
+    /// <summary>A service's messaging settings, the emulator's connection string among them.</summary>
     private static IConfiguration Configuration() =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["ConnectionStrings:database"] = "Host=localhost;Database=organisation",
-                ["ConnectionStrings:messaging"] = "amqp://organisation@localhost:5672",
-                ["Messaging:Queue"] = "organisation",
-                ["Messaging:Publishers:organisation"] = "organisation",
+                ["ConnectionStrings:messaging"] = "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+                ["Messaging:Subscription"] = "organisation",
             })
             .Build();
 }

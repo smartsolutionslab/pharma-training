@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Web;
-using RabbitMQ.Client;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
@@ -131,7 +130,7 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
     /// Binds a queue to each of the two exchanges. A version of the listener's own is published first, so Editorial has
     /// sent a test definition and Wolverine has declared its exchange, which no consumer declares yet.
     /// </summary>
-    private static async Task<PublishedListener> ListenAsync(HttpClient client, HttpClient publisher, IConnection connection, IChannel channel, CancellationToken cancellationToken)
+    private static async Task<PublishedListener> ListenAsync(HttpClient client, HttpClient publisher, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
     {
         await PublishedAsync(client, publisher, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedExchange, cancellationToken);

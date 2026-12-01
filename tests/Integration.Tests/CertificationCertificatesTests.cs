@@ -3,7 +3,6 @@ using System.Text.Json;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
-using RabbitMQ.Client.Exceptions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.CertificationIssuing;
 
@@ -97,10 +96,8 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredByAttempt, passed.AttemptId, 1, cancellationToken);
 
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var missing = await Should.ThrowAsync<OperationInterruptedException>(() => channel.ExchangeDeclarePassiveAsync(DocumentRequestedExchange, cancellationToken));
-
-        missing.ShutdownReason.ShouldNotBeNull().ReplyCode.ShouldBe((ushort)404, "the broker holds an exchange for CertificateDocumentRequestedV1");
+        (await connection.Administration.TopicExistsAsync(Broker.Topic(DocumentRequestedExchange), cancellationToken)).Value
+            .ShouldBeFalse("Service Bus holds a topic for CertificateDocumentRequestedV1, which stays in Certification's host.");
     }
 
     [Fact]

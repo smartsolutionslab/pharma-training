@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using RabbitMQ.Client;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningDatabase;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningSessions;
 
@@ -133,7 +132,7 @@ public class LearningSessionEventsTests(AspireFixture aspire)
     /// announces first, so Learning has sent the event and Wolverine has declared its exchange, which no consumer of
     /// this application declares before #45.
     /// </summary>
-    private async Task<string> ListenAsync(HttpClient client, IConnection connection, IChannel channel, string exchange, bool complete, CancellationToken cancellationToken)
+    private async Task<string> ListenAsync(HttpClient client, BrokerConnection connection, BrokerChannel channel, string exchange, bool complete, CancellationToken cancellationToken)
     {
         var warmUp = await StartedSessionAsync(client, cancellationToken);
         if (complete)
