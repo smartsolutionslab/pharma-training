@@ -48,8 +48,8 @@ function go(to: string) {
     @click="open = true"
   >
     <SearchIcon />
-    {{ t('shell.palette.open') }}
-    <CommandShortcut>{{ t('shell.palette.shortcut') }}</CommandShortcut>
+    <span class="max-sm:sr-only">{{ t('shell.palette.open') }}</span>
+    <CommandShortcut class="max-sm:hidden">{{ t('shell.palette.shortcut') }}</CommandShortcut>
   </Button>
   <CommandDialog v-model:open="open" :title="t('shell.palette.title')" :description="t('shell.palette.description')">
     <CommandInput :placeholder="t('shell.palette.open')" :aria-label="t('shell.palette.title')" />

@@ -56,7 +56,13 @@ function pick(value: unknown) {
 <template>
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
-      <Button ref="trigger" variant="ghost" size="sm" :aria-label="t('theme.current', { theme: current })">
+      <Button
+        ref="trigger"
+        variant="ghost"
+        size="sm"
+        class="self-start"
+        :aria-label="t('theme.current', { theme: current })"
+      >
         <component :is="icons[theme]" aria-hidden="true" />
         {{ current }}
       </Button>

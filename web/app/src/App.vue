@@ -52,7 +52,6 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
       </SidebarContent>
       <SidebarFooter>
         <ThemeToggle />
-        <UserMenu />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
@@ -62,6 +61,7 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
         <Separator orientation="vertical" class="mr-2 data-[orientation=vertical]:h-4" />
         <Breadcrumbs />
         <CommandPalette />
+        <UserMenu />
       </header>
       <div class="flex min-w-0 flex-1 flex-col p-4 md:p-6 lg:p-8">
         <AudienceGate>
