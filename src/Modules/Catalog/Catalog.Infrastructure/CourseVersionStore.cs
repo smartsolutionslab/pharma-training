@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Infrastructure;
 
 /// <summary>
-/// The course versions, their chapters and their retirements. The module's unit of work saves what is added; nothing
+/// The course versions, their chapters, their retirements and their thumbnails. The module's unit of work saves what is added; nothing
 /// is ever updated, so two deliveries of one version race only on its primary key.
 /// </summary>
 public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersionStore
@@ -51,5 +51,27 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
             .Take(pageSize.Value)
             .ToListAsync(cancellationToken);
         return new PagedResult<CourseVersion>(items, total, page.Value, pageSize.Value);
+    }
+
+    public Task<bool> HasThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+        context.Set<CourseVersionThumbnail>().AnyAsync(thumbnail => thumbnail.CourseVersionId == courseVersionId, cancellationToken);
+
+    public void Add(CourseVersionThumbnail thumbnail) => context.Add(thumbnail);
+
+    public async Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+        await context.Set<CourseVersionThumbnail>()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(thumbnail => thumbnail.CourseVersionId == courseVersionId, cancellationToken) is { } thumbnail
+            ? Option<CourseVersionThumbnail>.Some(thumbnail)
+            : Option<CourseVersionThumbnail>.None;
+
+    public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<Guid> courseVersionIds, CancellationToken cancellationToken)
+    {
+        Ensure.That(courseVersionIds).IsNotNull();
+
+        return await context.Set<CourseVersionThumbnail>()
+            .AsNoTracking()
+            .Where(thumbnail => courseVersionIds.Contains(thumbnail.CourseVersionId))
+            .ToListAsync(cancellationToken);
     }
 }
