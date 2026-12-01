@@ -1,13 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
-using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.Testing;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -23,10 +16,6 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public class AuthProxyPathTests(AspireFixture aspire)
 {
-    private const string Auth = "auth";
-
-    private const string ReverseProxy = "REVERSEPROXY__";
-
     private static readonly string[] Variants =
     [
         // At the root, outside every route.
@@ -113,10 +102,10 @@ public class AuthProxyPathTests(AspireFixture aspire)
     public async Task The_proxy_forwards_the_realms_discovery_document()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var proxy = await StartProxyAsync(PublishedAppHost.Production, cancellationToken);
-        using var client = Client();
+        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Production, cancellationToken);
+        using var client = PublishedAuthProxy.Client();
 
-        using var response = await client.GetAsync(Raw(proxy, $"/realms/{KeycloakAdmin.Realm}/.well-known/openid-configuration"), cancellationToken);
+        using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, $"/realms/{KeycloakAdmin.Realm}/.well-known/openid-configuration"), cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, "The proxy does not forward the realm's discovery document; the refused variants prove nothing.");
     }
@@ -129,12 +118,12 @@ public class AuthProxyPathTests(AspireFixture aspire)
     public async Task An_admin_path_the_proxy_forwards_answers_200_with_the_administrators_token()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var proxy = await StartProxyAsync(PublishedAppHost.Staging, cancellationToken);
+        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Staging, cancellationToken);
         using var identity = keycloak.Identity();
-        using var client = Client();
+        using var client = PublishedAuthProxy.Client();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await keycloak.AdminTokenAsync(identity, cancellationToken));
 
-        using var response = await client.GetAsync(Raw(proxy, $"/admin/realms/{KeycloakAdmin.Realm}/users/count"), cancellationToken);
+        using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, $"/admin/realms/{KeycloakAdmin.Realm}/users/count"), cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, "Through the proxy, the administrator's token does not reach a forwarded admin path; a 404 for the variants proves nothing.");
     }
@@ -143,16 +132,16 @@ public class AuthProxyPathTests(AspireFixture aspire)
     public async Task Percent_encoded_dot_segment_and_case_variants_of_admin_and_master_paths_are_refused()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var proxy = await StartProxyAsync(PublishedAppHost.Production, cancellationToken);
+        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Production, cancellationToken);
         using var identity = keycloak.Identity();
-        using var client = Client();
+        using var client = PublishedAuthProxy.Client();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await keycloak.AdminTokenAsync(identity, cancellationToken));
 
         List<string> answers = [];
         List<string> reached = [];
         foreach (var variant in Variants)
         {
-            using var response = await client.GetAsync(Raw(proxy, variant), cancellationToken);
+            using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, variant), cancellationToken);
             var answer = $"{variant} answered {(int)response.StatusCode} {response.StatusCode}";
             answers.Add(answer);
             if (response.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.BadRequest))
@@ -175,11 +164,11 @@ public class AuthProxyPathTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         ConcurrentQueue<string> forwarded = [];
-        await using var proxy = await StartProxyAsync(PublishedAppHost.Staging, cancellationToken, forwarded);
+        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Staging, cancellationToken, forwarded);
         using var identity = keycloak.Identity();
         var token = new AuthenticationHeaderValue("Bearer", await keycloak.AdminTokenAsync(identity, cancellationToken));
         identity.DefaultRequestHeaders.Authorization = token;
-        using var client = Client();
+        using var client = PublishedAuthProxy.Client();
         client.DefaultRequestHeaders.Authorization = token;
 
         foreach (var target in EscapeTargets)
@@ -193,7 +182,7 @@ public class AuthProxyPathTests(AspireFixture aspire)
         foreach (var escape in UsersRouteEscapes)
         {
             forwarded.Clear();
-            using var response = await client.GetAsync(Raw(proxy, escape), cancellationToken);
+            using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, escape), cancellationToken);
             var answer = $"{escape} answered {(int)response.StatusCode} {response.StatusCode}{(forwarded.IsEmpty ? string.Empty : " from Keycloak")}";
             answers.Add(answer);
             if ((int)response.StatusCode is < 400 or >= 500 || !forwarded.IsEmpty)
@@ -211,14 +200,14 @@ public class AuthProxyPathTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         ConcurrentQueue<string> forwarded = [];
-        await using var proxy = await StartProxyAsync(PublishedAppHost.Staging, cancellationToken, forwarded);
-        using var client = Client();
+        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Staging, cancellationToken, forwarded);
+        using var client = PublishedAuthProxy.Client();
 
         List<string> refused = [];
         foreach (var path in UsersRoutePaths)
         {
             forwarded.Clear();
-            using var response = await client.GetAsync(Raw(proxy, path), cancellationToken);
+            using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, path), cancellationToken);
             if (forwarded.IsEmpty)
             {
                 refused.Add($"{path} answered {(int)response.StatusCode} {response.StatusCode} from the proxy");
@@ -227,70 +216,4 @@ public class AuthProxyPathTests(AspireFixture aspire)
 
         refused.ShouldBeEmpty("Staging's proxy should forward every path the demo seeder and X1 send to Keycloak.");
     }
-
-    /// <summary>
-    /// The auth proxy as the environment publishes it, its cluster pointed at run mode's Keycloak; dispose it. Each request
-    /// it forwards goes into <paramref name="forwarded"/>.
-    /// </summary>
-    private async Task<WebApplication> StartProxyAsync(string environment, CancellationToken cancellationToken, ConcurrentQueue<string>? forwarded = null)
-    {
-        var keycloakAddress = $"{aspire.App.GetEndpoint("keycloak", "http")}".TrimEnd('/');
-        Dictionary<string, string?> settings;
-        await using (var model = await PublishedAppHost.ModelAsync(environment, cancellationToken))
-        {
-            var auth = model.Resources.SingleOrDefault(resource => resource.Name == Auth);
-            auth.ShouldNotBeNull("Published, there is no auth proxy.");
-            var context = new EnvironmentCallbackContext(model.ExecutionContext, auth, cancellationToken: cancellationToken);
-            foreach (var callback in auth.Annotations.OfType<EnvironmentCallbackAnnotation>())
-            {
-                await callback.Callback(context);
-            }
-
-            settings = context.EnvironmentVariables
-                .Where(variable => variable.Key.StartsWith(ReverseProxy, StringComparison.Ordinal))
-                .ToDictionary(
-                    variable => variable.Key.Replace("__", ":", StringComparison.Ordinal),
-                    variable => (string?)Setting(variable.Key, variable.Value, keycloakAddress),
-                    StringComparer.OrdinalIgnoreCase);
-        }
-
-        settings.ShouldNotBeEmpty("The published auth proxy configures no routes.");
-
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration.AddInMemoryCollection(settings);
-        builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
-        var proxy = builder.Build();
-
-        // Every request one of the proxy's routes matched, so it goes on to Keycloak: the only endpoints here are YARP's.
-        proxy.Use((context, next) =>
-        {
-            if (context.GetEndpoint() is not null)
-            {
-                forwarded?.Enqueue($"{context.Request.Path}");
-            }
-
-            return next(context);
-        });
-        proxy.MapReverseProxy();
-        await proxy.StartAsync(cancellationToken);
-        return proxy;
-    }
-
-    /// <summary>A setting of the published proxy as it reads it; a destination's address becomes run mode's Keycloak.</summary>
-    private static string Setting(string name, object value, string keycloakAddress)
-    {
-        if (name.EndsWith("__ADDRESS", StringComparison.Ordinal))
-        {
-            return keycloakAddress;
-        }
-
-        return value.ShouldBeOfType<string>($"The auth proxy's setting {name} is not a literal; this test cannot mirror it.");
-    }
-
-    /// <summary>The proxy's address and the path exactly as written: no dot segment removed, no escape decoded.</summary>
-    private static Uri Raw(WebApplication proxy, string path) =>
-        new($"{proxy.Urls.First().TrimEnd('/')}{path}", new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
-
-    private static HttpClient Client() => new(new SocketsHttpHandler { AllowAutoRedirect = false }, disposeHandler: true);
 }
