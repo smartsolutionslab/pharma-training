@@ -29,8 +29,23 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
 
-    // Red first (#514's review): the requester is not held yet.
-    public Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>
+    /// Begins the unit of work's transaction if none is open and takes a transaction-scoped advisory lock on the
+    /// requester, which ends with the transaction, committed or rolled back. A second request by the same actor waits
+    /// here, and its count, read after the first commit, includes the first's erasure (#514's review).
+    /// </summary>
+    public async Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken)
+    {
+        Ensure.That(requestedBy).IsNotNull();
+
+        if (context.Database.CurrentTransaction is null)
+        {
+            await context.Database.BeginTransactionAsync(cancellationToken);
+        }
+
+        var key = $"organisation.erasure-requester:{requestedBy.Value:D}";
+        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+    }
 
     public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
         context.Set<Erasure>().AsNoTracking().CountAsync(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since, cancellationToken);

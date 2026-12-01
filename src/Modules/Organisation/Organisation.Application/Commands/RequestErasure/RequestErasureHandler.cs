@@ -68,6 +68,9 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         await unitOfWork.PublishAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, command.Person.Value));
 
         // The new erasure counts with the actor's others strictly inside the window; every one beyond the threshold alerts.
+        // The requester is held until the commit, so two of their requests at once count one after the other and the later
+        // one counts the earlier one's erasure: neither can stay below the threshold by missing the other.
+        await erasures.HoldRequesterAsync(command.By, cancellationToken);
         var count = await erasures.CountRequestedByAsync(command.By, Timestamp.From(now.Value - alerts.Window), cancellationToken) + 1;
         if (count > alerts.Threshold)
         {
