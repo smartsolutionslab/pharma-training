@@ -1060,8 +1060,6 @@ export const en: MessageSchema = {
     },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
-      'sample-not-found': 'This sample does not exist.',
     },
     certification: {
       'capability-missing': 'Your role in this pharmacy does not allow this.',

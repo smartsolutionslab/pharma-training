@@ -121,12 +121,10 @@
 1 PersonalMessagePurgeTests
 1 AppHostDemoSeederTests
 1 CertificationRetentionTests
-1 CatalogSamplesTests
 1 EditorialContentReviewTests
 1 ServiceHostSendsMailTests
 1 AppHostBicepIdentifiersTests
 1 AppHostBrokerUsersTests
-1 CatalogRoleTests
 1 ListEndpointsArePagedTests
 1 AppHostParametersTests
 1 AppHostBlobContainersTests

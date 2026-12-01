@@ -1086,8 +1086,6 @@ export const de = {
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
     },
     certification: {
       'capability-missing': 'Ihre Rolle in dieser Apotheke erlaubt das nicht.',

@@ -70,16 +70,6 @@
     "message": "There is no such course version."
   },
   {
-    "code": "catalog.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
-    "code": "catalog.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
-  },
-  {
     "code": "certification.capability-missing",
     "status": 403,
     "message": "Your role in this pharmacy does not allow this."
