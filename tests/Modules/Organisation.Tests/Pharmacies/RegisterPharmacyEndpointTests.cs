@@ -90,7 +90,7 @@ public class RegisterPharmacyEndpointTests
 
     private static IDispatcher Dispatching(InMemoryPharmacyStore store)
     {
-        var handler = new RegisterPharmacyHandler(store, store, new FakeTimeProvider(Start));
+        var handler = new RegisterPharmacyHandler(store, store, store, new FakeTimeProvider(Start));
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
             .Returns(call => handler.HandleAsync((RegisterPharmacy)call.ArgAt<ICommand<Result<Guid, ApiError>>>(0), call.ArgAt<CancellationToken>(1)));

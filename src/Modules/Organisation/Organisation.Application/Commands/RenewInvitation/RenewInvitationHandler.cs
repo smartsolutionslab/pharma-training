@@ -9,6 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// <summary>Gives the open or expired invitation a fresh token valid for 14 more days, so the old link stops working. In the same commit it requests the new mail (InvitationMailRequestedV1), which the consumer sends. Within the invitation's cooldown, beyond the pharmacy's daily cap of invitation mails, within the address's cooldown (whichever pharmacy mailed it) or beyond the renewing manager's daily cap across their pharmacies it answers 429 with the instant it may renew, in that order, and commits nothing.</summary>
 public sealed class RenewInvitationHandler(
     IPharmacyStore pharmacies,
+    IErasureStore erasures,
     IInvitationRecipientStore recipients,
     IInvitationSenderStore senders,
     IOrganisationUnitOfWork unitOfWork,
@@ -18,6 +19,9 @@ public sealed class RenewInvitationHandler(
     ILogger<RenewInvitationHandler> logger)
     : ICommandHandler<RenewInvitation, Result<Unit, ApiError>>
 {
+    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
+    private readonly IErasureStore erasures = erasures;
+
     public async Task<Result<Unit, ApiError>> HandleAsync(RenewInvitation command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();

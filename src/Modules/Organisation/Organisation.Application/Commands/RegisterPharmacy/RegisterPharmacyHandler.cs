@@ -9,9 +9,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// Registers the pharmacy and announces it and the founder's membership to other modules, in the same commit as the
 /// pharmacy itself.
 /// </summary>
-public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
+public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
     : ICommandHandler<RegisterPharmacy, Result<Guid, ApiError>>
 {
+    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
+    private readonly IErasureStore erasures = erasures;
+
     public async Task<Result<Guid, ApiError>> HandleAsync(RegisterPharmacy command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();

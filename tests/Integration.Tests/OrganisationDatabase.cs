@@ -643,6 +643,33 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>
+    /// Opens a transaction that holds the address's erasure lock (#513), the transaction-scoped advisory lock an erasure
+    /// request and an invitation of the address take, so a request that holds that address waits for it until the
+    /// transaction ends; a request for any other address does not. The key names the address by its recipient id, never
+    /// in clear, and must match <c>ErasureLocks.AddressKey</c>. Disposing the lock releases it and closes its connection.
+    /// </summary>
+    public async Task<PharmacyLock> HoldErasureAddressAsync(string address, CancellationToken cancellationToken)
+    {
+        var connection = await OpenAsync(cancellationToken);
+        try
+        {
+            var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, transaction))
+            {
+                hold.Parameters.AddWithValue("key", $"organisation.erasure-address:{RecipientIdOf(address):D}");
+                await hold.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            return new PharmacyLock(connection, transaction);
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Opens a transaction that holds the person's invitation sender row (#375) with <c>FOR UPDATE</c>, so a request
     /// that locks that sender waits for it until the transaction ends; a request of any other sender does not. The person
     /// must have a row already. Disposing the lock closes its connection.

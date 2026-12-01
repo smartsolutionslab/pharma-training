@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// </summary>
 public sealed class InviteMemberHandler(
     IPharmacyStore pharmacies,
+    IErasureStore erasures,
     IInvitationRecipientStore recipients,
     IInvitationSenderStore senders,
     IOrganisationUnitOfWork unitOfWork,
@@ -24,6 +25,9 @@ public sealed class InviteMemberHandler(
     ILogger<InviteMemberHandler> logger)
     : ICommandHandler<InviteMember, Result<Guid, ApiError>>
 {
+    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
+    private readonly IErasureStore erasures = erasures;
+
     public async Task<Result<Guid, ApiError>> HandleAsync(InviteMember command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();

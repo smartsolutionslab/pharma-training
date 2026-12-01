@@ -43,6 +43,7 @@ internal static class BothClocks
         var services = new ServiceCollection();
         services
             .AddSingleton<IPharmacyStore>(store)
+            .AddSingleton<IErasureStore>(store)
             .AddSingleton<IOrganisationUnitOfWork>(store)
             .AddSingleton(host)
             .AddSingleton<IDatabaseClock>(new FakeDatabaseClock(database));

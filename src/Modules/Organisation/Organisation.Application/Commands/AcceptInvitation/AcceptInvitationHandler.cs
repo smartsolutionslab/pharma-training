@@ -12,9 +12,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// a host whose clock is off neither accepts a run-out invitation nor refuses an open one; that instant also starts the
 /// membership.
 /// </summary>
-public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IOrganisationUnitOfWork unitOfWork, IDatabaseClock clock)
+public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, IDatabaseClock clock)
     : ICommandHandler<AcceptInvitation, Result<Guid, ApiError>>
 {
+    // TODO(#513): stub for the red-first tests; the erasure-pending check reads it once implemented.
+    private readonly IErasureStore erasures = erasures;
+
     public async Task<Result<Guid, ApiError>> HandleAsync(AcceptInvitation command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();

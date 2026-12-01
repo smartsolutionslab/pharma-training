@@ -5,6 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.AcceptInvitation;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
@@ -307,6 +308,37 @@ public class AcceptInvitationTests
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         result.Error.Message.ShouldBe(PharmacyFailures.InvitationLinkNotFound().Message);
     }
+
+    // #513, owner decision 2: an accept is the other way a membership of the person starts after the erasure request,
+    // so a person whose erasure is pending cannot accept, whichever address the invitation names.
+    [Fact]
+    public async Task A_person_whose_erasure_is_pending_cannot_accept_and_nothing_is_saved()
+    {
+        PendingErasureOf(Anna);
+
+        var refused = await AcceptAsync(token, Anna, AnnaMail);
+
+        refused.IsFailure.ShouldBeTrue("a person whose erasure is pending accepted");
+        refused.Error.Code.ShouldBe("organisation.erasure-pending");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
+        pharmacy.Membership(invitation).InvitationLinks.ShouldHaveSingleItem();
+        store.Published.OfType<MembershipStartedV1>().ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the person at once");
+    }
+
+    [Fact]
+    public async Task The_person_is_held_before_their_pending_erasure_is_looked_up()
+    {
+        (await AcceptAsync(token, Anna, AnnaMail)).IsSuccess.ShouldBeTrue();
+
+        store.ErasureSteps.ShouldBe(["hold person", "find pending"]);
+    }
+
+    /// <summary>A pending erasure of the person in the log: its confirmation is not handled yet, so it holds the person.</summary>
+    private void PendingErasureOf(PersonId person) =>
+        store.StoredErasures.Add(Erasure.Request(ErasureId.New(), person, Owner, TestPharmacies.RegisteredAt));
 
     private static MembershipId Invite(Pharmacy pharmacy, EmailAddress email, InvitationToken token)
     {

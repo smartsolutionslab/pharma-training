@@ -3,6 +3,7 @@ using System.Net;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RegisterPharmacy;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
@@ -51,7 +52,7 @@ public class RegisterPharmacyTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(5));
 
-        var registered = await new RegisterPharmacyHandler(store, store, time)
+        var registered = await new RegisterPharmacyHandler(store, store, store, time)
             .HandleAsync(Command("Stadt-Apotheke", JobFunction.Pharmacist), TestContext.Current.CancellationToken);
 
         var pharmacy = store.Stored.ShouldHaveSingleItem();
@@ -85,8 +86,26 @@ public class RegisterPharmacyTests
         store.Commits.ShouldBe(0);
     }
 
+    // #513, owner decision 2: registering starts the founder's active membership, so it is refused while their erasure is pending.
+    [Fact]
+    public async Task A_founder_whose_erasure_is_pending_cannot_register_a_pharmacy()
+    {
+        var store = new InMemoryPharmacyStore();
+        store.StoredErasures.Add(Erasure.Request(ErasureId.New(), Owner, PersonId.From(Guid.CreateVersion7()), Timestamp.From(Start.AddMinutes(-5))));
+
+        var refused = await Handler(store).HandleAsync(Command("Stadt-Apotheke"), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("a founder whose erasure is pending registered a pharmacy");
+        refused.Error.Code.ShouldBe("organisation.erasure-pending");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        store.Stored.ShouldBeEmpty();
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the founder at once");
+    }
+
     private static RegisterPharmacyHandler Handler(InMemoryPharmacyStore store) =>
-        new(store, store, new FakeTimeProvider(Start));
+        new(store, store, store, new FakeTimeProvider(Start));
 
     private static RegisterPharmacy Command(string name, JobFunction jobFunction = JobFunction.Pharmacist, bool verified = true) =>
         new(PharmacyName.From(name), jobFunction, Owner, DisplayName.From("Olaf Owner"), AccountEmail.From(EmailAddress.From("owner@example.com"), verified));
