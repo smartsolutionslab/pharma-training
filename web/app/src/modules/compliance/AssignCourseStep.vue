@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils';
 // The wizard's first step: the published courses of the catalog as cards (ADR 0052), a page at a time, one of them
 // chosen, marked by a check beside its title and a ring as well as its pressed Choose button. The catalog is read again
 // each time the step shows, and a course published meanwhile comes first: the cards are the courses' own (by id), so a
-// Choose button pointed at stays that course's (#477). The page shown is kept while the next one loads.
+// Choose button pointed at stays that course's (#477). The page shown is kept while the next one loads. The Choose
+// button's label wraps, so a long title keeps it within its card.
 const props = defineProps<{ chosen?: string }>();
 const emit = defineEmits<{ choose: [course: CatalogCourseDto] }>();
 
@@ -71,6 +72,7 @@ const isChosen = (course: CatalogCourseDto) => props.chosen === course.courseId;
           <Button
             type="button"
             size="sm"
+            class="h-auto min-h-8 max-w-full shrink py-1.5 text-left whitespace-normal wrap-anywhere"
             :variant="isChosen(item) ? 'default' : 'outline'"
             :aria-pressed="isChosen(item)"
             @click="emit('choose', item)"

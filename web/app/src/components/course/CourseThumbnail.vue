@@ -53,7 +53,7 @@ function fail() {
     aria-hidden="true"
     class="flex aspect-video w-full items-center justify-center bg-linear-to-br from-(--brand-blue) to-(--brand-turquoise)"
   >
-    <svg :viewBox="brandMark.viewBox" class="h-1/3 w-auto" xmlns="http://www.w3.org/2000/svg">
+    <svg :viewBox="brandMark.viewBox" class="h-auto w-1/5" xmlns="http://www.w3.org/2000/svg">
       <path :d="brandMark.cross" fill="white" />
       <path
         :d="brandMark.tick"
