@@ -11,7 +11,7 @@ import App from '@/App.vue';
 import { signedInAsDeveloper } from '@/auth/signedInAsDeveloper';
 import { type Auth, authKey } from '@/auth/useAuth';
 import { createAppRouter } from '@/router';
-import { languages, setLanguage, t } from '@/i18n';
+import { i18n, languages, setLanguage, t } from '@/i18n';
 
 // The user menu asks the host's /me for the name; here it answers at once.
 vi.mock('@/api/useCurrentUser', () => ({ useCurrentUser: () => computed(() => 'developer') }));
@@ -108,6 +108,10 @@ const signedOut: Plugin = {
 // The pharmacy switcher's name for the developer's first pharmacy, in the language shown.
 const markets = () => t('shell.pharmacy.current', { name: 'Apotheke am Markt' });
 
+// The public header's language switch is named after the language shown: "Sprache: Deutsch", "Language: English".
+const currentLanguage = () =>
+  `${t('language.label')}: ${t(i18n.global.locale.value === 'en-GB' ? 'language.en' : 'language.de')}`;
+
 // Each language in turn: the texts differ, and so may what axe finds in them.
 describe.each(languages)('in %s', (language) => {
   beforeEach(() => {
@@ -180,8 +184,63 @@ describe.each(languages)('in %s', (language) => {
       switchOn();
       const container = await renderPublicLayout();
       await screen.findByRole('heading', { level: 1, name: t('modules.certification.entries.verify.title') });
-      // The public layout, not the shell: its header holds the language group.
-      expect(within(screen.getByRole('banner')).getByRole('group', { name: t('language.label') })).toBeInTheDocument();
+      // The public layout, not the shell: its header holds the language switch, named after the current language.
+      expect(within(screen.getByRole('banner')).getByRole('button', { name: currentLanguage() })).toBeInTheDocument();
+
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
+
+  // #501: the user menu in the header, with its language submenu open.
+  test.each(themes)(
+    'the open user menu with its language submenu open has no accessibility violations axe can find in the $name theme',
+    async ({ switchOn }) => {
+      switchOn();
+      const user = userEvent.setup();
+      const container = await renderShell();
+      await screen.findByRole('button', { name: markets() });
+      const header = within(screen.getByRole('banner'));
+
+      await user.click(header.getByRole('button', { name: t('auth.signedInAs', { name: 'developer' }) }));
+      const menu = await header.findByRole('menu', { name: t('auth.signedInAs', { name: 'developer' }) });
+      within(menu)
+        .getByRole('menuitem', { name: new RegExp(`^${t('language.label')}: `) })
+        .focus();
+      await user.keyboard('{ArrowRight}');
+      await header.findByRole('menu', { name: t('language.label') });
+
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
+
+  // #501: the theme switch at the sidebar's foot, its menu open.
+  test.each(themes)(
+    'the open theme menu has no accessibility violations axe can find in the $name theme',
+    async ({ switchOn }) => {
+      switchOn();
+      const user = userEvent.setup();
+      const container = await renderShell();
+      await screen.findByRole('button', { name: markets() });
+
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${t('theme.label')}: `) }));
+      await screen.findByRole('menu', { name: t('theme.label') });
+
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
+
+  // #501: the public header's language switch, its menu open.
+  test.each(themes)(
+    'the open language menu of the public layout has no accessibility violations axe can find in the $name theme',
+    async ({ switchOn }) => {
+      switchOn();
+      const user = userEvent.setup();
+      const container = await renderPublicLayout();
+      await screen.findByRole('heading', { level: 1, name: t('modules.certification.entries.verify.title') });
+      const header = within(screen.getByRole('banner'));
+
+      await user.click(header.getByRole('button', { name: currentLanguage() }));
+      await header.findByRole('menu', { name: t('language.label') });
 
       expect(await axe(container)).toHaveNoViolations();
     },

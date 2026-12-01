@@ -18,6 +18,7 @@ export const de = {
   },
   language: {
     label: 'Sprache',
+    current: 'Sprache: {language}',
     de: 'Deutsch',
     en: 'English',
   },
@@ -69,6 +70,7 @@ export const de = {
   },
   theme: {
     label: 'Farbschema',
+    current: 'Farbschema: {theme}',
     light: 'Hell',
     dark: 'Dunkel',
     system: 'System',

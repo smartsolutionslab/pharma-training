@@ -138,7 +138,8 @@ test('English in the header switches the page to English', async ({ page }) => {
   await page.goto(`/verify/${validCode}`);
   await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'Gültig' })).toBeVisible();
 
-  await page.getByRole('banner').getByRole('button', { name: 'English' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Sprache: Deutsch' }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Verify a certificate' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'Valid' })).toBeVisible();

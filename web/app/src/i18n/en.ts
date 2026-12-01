@@ -7,6 +7,7 @@ export const en: MessageSchema = {
   },
   language: {
     label: 'Language',
+    current: 'Language: {language}',
     de: 'Deutsch',
     en: 'English',
   },
@@ -58,6 +59,7 @@ export const en: MessageSchema = {
   },
   theme: {
     label: 'Theme',
+    current: 'Theme: {theme}',
     light: 'Light',
     dark: 'Dark',
     system: 'System',

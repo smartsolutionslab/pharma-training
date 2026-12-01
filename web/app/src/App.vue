@@ -52,16 +52,27 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
       </SidebarContent>
       <SidebarFooter>
         <ThemeToggle />
-        <UserMenu />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
     <SidebarInset>
-      <header class="flex h-12 shrink-0 items-center gap-2 border-b bg-glass px-4 backdrop-blur-md md:rounded-t-xl">
+      <!-- Above the page (z-30 over its sticky table headers and popovers), so the menus it holds are too; the blur is
+           its ::before's, as a backdrop-filter on the header itself would make it the containing block of their fixed
+           position and carry them with the page when something scrolls it. -->
+      <header
+        class="relative z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-glass px-4 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:backdrop-blur-md md:rounded-t-xl"
+      >
         <SidebarTrigger class="-ml-1" />
         <Separator orientation="vertical" class="mr-2 data-[orientation=vertical]:h-4" />
-        <Breadcrumbs />
-        <CommandPalette />
+        <!-- The breadcrumbs and the search compact by the room this group has beside the user, not by the window's
+             width: beside the expanded sidebar the header is far narrower than the window. It is the container, not
+             the header: a container's layout containment would make it the containing block of the user menu's fixed
+             position. The search's dialog renders at the end of the body. -->
+        <div class="@container/tools flex min-w-0 flex-1 items-center gap-2">
+          <Breadcrumbs class="min-w-0" />
+          <CommandPalette />
+        </div>
+        <UserMenu />
       </header>
       <div class="flex min-w-0 flex-1 flex-col p-4 md:p-6 lg:p-8">
         <AudienceGate>

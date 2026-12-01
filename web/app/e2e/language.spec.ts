@@ -1,34 +1,41 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './signIn';
+
+// The user menu in the header, named after the signed-in user in the language shown.
+const userMenu = (page: Page, name: string) => page.getByRole('banner').getByRole('button', { name });
 
 // The app starts in the browser's language if it is German or English, and in German otherwise; the user menu switches
 // it, and the choice holds across a reload. playwright.config.ts gives the browser German.
 test('the user switches to English, keeps it across a reload, and switches back', async ({ page }) => {
   await signIn(page);
-  await expect(page.getByText('Angemeldet als developer')).toBeVisible();
+  await expect(userMenu(page, 'Angemeldet als developer')).toBeVisible();
   const html = page.locator('html');
   await expect(html).toHaveAttribute('lang', 'de-DE');
 
-  await page.getByRole('group', { name: 'Sprache' }).getByRole('button', { name: 'English' }).click();
+  await userMenu(page, 'Angemeldet als developer').click();
+  await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
 
-  await expect(page.getByText('Signed in as developer')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(html).toHaveAttribute('lang', 'en-GB');
-  await expect(page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'English' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(userMenu(page, 'Signed in as developer')).toBeVisible();
+  await userMenu(page, 'Signed in as developer').click();
+  await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Language: English' }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
 
   await page.reload();
 
-  await expect(page.getByText('Signed in as developer')).toBeVisible();
+  await expect(userMenu(page, 'Signed in as developer')).toBeVisible();
   await expect(html).toHaveAttribute('lang', 'en-GB');
 
-  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Deutsch' }).click();
+  await userMenu(page, 'Signed in as developer').click();
+  await page.getByRole('menuitem', { name: 'Language: English' }).click();
+  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click();
 
-  await expect(page.getByText('Angemeldet als developer')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Abmelden' })).toBeVisible();
+  await expect(userMenu(page, 'Angemeldet als developer')).toBeVisible();
   await expect(html).toHaveAttribute('lang', 'de-DE');
+  await userMenu(page, 'Angemeldet als developer').click();
+  await expect(page.getByRole('menuitem', { name: 'Abmelden' })).toBeVisible();
 });
 
 test.describe('in a browser that prefers American English', () => {
@@ -37,7 +44,7 @@ test.describe('in a browser that prefers American English', () => {
   test('the app starts in English', async ({ page }) => {
     await signIn(page);
 
-    await expect(page.getByText('Signed in as developer')).toBeVisible();
+    await expect(userMenu(page, 'Signed in as developer')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   });
 });
@@ -48,7 +55,7 @@ test.describe('in a browser that prefers French', () => {
   test('the app starts in German', async ({ page }) => {
     await signIn(page);
 
-    await expect(page.getByText('Angemeldet als developer')).toBeVisible();
+    await expect(userMenu(page, 'Angemeldet als developer')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
   });
 });

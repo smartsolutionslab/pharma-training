@@ -10,7 +10,10 @@ import LanguageSwitch from '@/shell/LanguageSwitch.vue';
 
 <template>
   <div class="flex min-h-svh flex-col bg-background">
-    <header class="flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-glass px-4 backdrop-blur-md">
+    <!-- As the app's header (App.vue): above the page, the blur on its ::before so its menu stays fixed to the window. -->
+    <header
+      class="relative z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-glass px-4 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:backdrop-blur-md"
+    >
       <AppLogo />
       <LanguageSwitch />
     </header>

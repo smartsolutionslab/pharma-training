@@ -1,27 +1,44 @@
 <script setup lang="ts">
+import { LanguagesIcon } from '@lucide/vue';
+import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button } from '@/components/ui/button';
-import { type Language, languages, type MessageKey, setLanguage } from '@/i18n';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { i18n } from '@/i18n';
+import { languageNames } from '@/shell/languageNames';
+import { useMenuFocusReturn } from '@/lib/useMenuFocusReturn';
+import LanguageOptions from './LanguageOptions.vue';
 
-// The language group: one button per language, the current one pressed. The user menu and the public header show it.
-const { t, locale } = useI18n();
+// The public header's language switch: one button naming the current language, which opens a menu of the languages.
+// Only PublicLayout shows it; in the shell the user menu switches the language.
+const { t } = useI18n();
+// The language shown, typed as one of the app's: vue-i18n's own locale is any string.
+const { locale } = i18n.global;
+const labelId = useId();
+const returnFocus = useMenuFocusReturn('trigger');
 
 // Each language is named in its own words, the same in both catalogs.
-const labels: Record<Language, MessageKey> = { 'de-DE': 'language.de', 'en-GB': 'language.en' };
+const current = computed(() => t(languageNames[locale.value]));
 </script>
 
 <template>
-  <div role="group" :aria-label="t('language.label')" class="flex gap-1">
-    <Button
-      v-for="language in languages"
-      :key="language"
-      :variant="language === locale ? 'secondary' : 'ghost'"
-      size="sm"
-      :lang="language"
-      :aria-pressed="language === locale"
-      @click="setLanguage(language)"
-    >
-      {{ t(labels[language]) }}
-    </Button>
-  </div>
+  <DropdownMenu>
+    <DropdownMenuTrigger as-child>
+      <Button ref="trigger" variant="ghost" size="sm" :aria-label="t('language.current', { language: current })">
+        <LanguagesIcon aria-hidden="true" />
+        <span :lang="locale">{{ current }}</span>
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent inline align="end" :aria-labelledby="labelId" @close-auto-focus="returnFocus">
+      <DropdownMenuLabel :id="labelId">{{ t('language.label') }}</DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <LanguageOptions />
+    </DropdownMenuContent>
+  </DropdownMenu>
 </template>
