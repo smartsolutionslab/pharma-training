@@ -69,6 +69,7 @@ export const de = {
   },
   theme: {
     label: 'Farbschema',
+    current: 'Farbschema: {theme}',
     light: 'Hell',
     dark: 'Dunkel',
     system: 'System',
