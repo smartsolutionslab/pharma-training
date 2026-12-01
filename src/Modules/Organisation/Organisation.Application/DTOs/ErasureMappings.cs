@@ -5,9 +5,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs
 /// <summary>An erasure becomes its DTO here, and only here: its steps by completion, then module.</summary>
 public static class ErasureMappings
 {
-    // Red first (#512): a placeholder that is no state at all, until the confirmation is mapped.
-    private const OrganisationErasureConfirmation Unmapped = (OrganisationErasureConfirmation)(-1);
-
     public static OrganisationErasureDto ToDto(this Erasure erasure)
     {
         Ensure.That(erasure).IsNotNull();
@@ -17,7 +14,7 @@ public static class ErasureMappings
             erasure.RequestedAt.Value,
             erasure.RequestedBy.Value,
             erasure.Confirmation == ErasureConfirmation.Mailed,
-            Unmapped,
+            erasure.Confirmation.ToDto(),
             erasure.ConfirmationHandledAt?.Value,
             [.. erasure.Steps
                 .OrderBy(step => step.CompletedAt)

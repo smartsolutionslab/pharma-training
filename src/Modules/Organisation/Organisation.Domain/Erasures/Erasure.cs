@@ -39,7 +39,7 @@ public sealed class Erasure : AggregateRoot<ErasureId>
     /// <summary>Records what became of the confirmation mail; one that is handled already stays as it was.</summary>
     public void ConfirmationHandled(ErasureConfirmation confirmation, Timestamp now)
     {
-        Ensure.That((int)confirmation, nameof(confirmation)).Satisfies(value => value != (int)ErasureConfirmation.Pending, "A handled confirmation is mailed or had no address.");
+        Ensure.That((int)confirmation, nameof(confirmation)).Satisfies(value => value != (int)ErasureConfirmation.Pending, "A handled confirmation is mailed, refused or had no address.");
         Ensure.That(now).IsNotNull();
 
         if (Confirmation != ErasureConfirmation.Pending)
