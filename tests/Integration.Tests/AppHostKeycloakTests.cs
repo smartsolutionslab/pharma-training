@@ -30,6 +30,14 @@ public partial class AppHostKeycloakTests
 
     private const string DefaultDomain = "${aca_outputs_azure_container_apps_environment_default_domain}";
 
+    // #502: the realm pharma-training's login theme, in the image's build context and bind-mounted in run mode.
+    private const string LoginTheme = "pharma-training";
+
+    private const string ThemeTarget = $"/opt/keycloak/themes/{LoginTheme}";
+
+    // What run mode runs; the published environments are PublishedAppHost's.
+    private const string RunMode = "run";
+
     private static readonly TimeSpan ModelTimeout = TimeSpan.FromMinutes(1);
 
     [Fact]
@@ -47,11 +55,13 @@ public partial class AppHostKeycloakTests
         (await ArgumentsAsync(keycloak)).Select(argument => $"{argument}").ShouldBe(["start-dev", "--import-realm"]);
 
         var mounts = keycloak.Annotations.OfType<ContainerMountAnnotation>().ToList();
-        var realms = mounts.Where(mount => mount.Type == ContainerMountType.BindMount).ShouldHaveSingleItem("Run mode should bind-mount the development realms alone.");
-        Path.GetFileName(Path.TrimEndingDirectorySeparator(realms.Source.ShouldNotBeNull())).ShouldBe("realms");
-        Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(realms.Source))).ShouldBe("AppHost");
-        realms.Target.ShouldBe("/opt/keycloak/data/import");
-        realms.IsReadOnly.ShouldBeTrue("The development realms are mounted writable.");
+        // #502: the development realms and the login theme, both read-only, and nothing else.
+        var binds = mounts.Where(mount => mount.Type == ContainerMountType.BindMount).ToList();
+        binds.Select(mount => $"{BindSource(mount)} -> {mount.Target}").Order(StringComparer.Ordinal).ShouldBe(
+            [$"AppHost/keycloak/themes/{LoginTheme} -> {ThemeTarget}", "AppHost/realms -> /opt/keycloak/data/import"],
+            ignoreOrder: false,
+            "Run mode should bind-mount the development realms and the login theme alone.");
+        binds.Where(mount => !mount.IsReadOnly).Select(mount => mount.Target).ShouldBeEmpty("Run mode mounts a bind writable.");
         var data = mounts.Where(mount => mount.Type == ContainerMountType.Volume).ShouldHaveSingleItem("Run mode should keep Keycloak's data on one volume.");
         data.Target.ShouldBe("/opt/keycloak/data");
 
@@ -154,6 +164,64 @@ public partial class AppHostKeycloakTests
         dockerfile.ShouldMatch(@"(?m)^COPY\s+--from=\S+\s+/opt/keycloak/?\s+/opt/keycloak/?\s*$", $"Keycloak's Dockerfile does not copy the built /opt/keycloak into the stage it runs:\n{dockerfile}");
         dockerfile.ShouldMatch(@"(?m)^COPY\s+realm\.json\s+/opt/keycloak/data/import/realm\.json\s*$", $"Keycloak's Dockerfile does not copy the published realm to /opt/keycloak/data/import/realm.json:\n{dockerfile}");
         dockerfile.ShouldMatch(@"(?m)^COPY\s+--chmod=0?755\s+kcadm-otp\.sh\s+/opt/keycloak/bin/", $"Keycloak's Dockerfile should make kcadm-otp.sh executable itself (#331), not rely on the mode the checkout gave it:\n{dockerfile}");
+    }
+
+    /// <summary>
+    /// #502: the published image carries the login theme the realm names, copied from the build context into the stage it
+    /// runs, after the built <c>/opt/keycloak</c>, which would otherwise replace it. A directory theme needs no
+    /// <c>kc.sh build</c>.
+    /// </summary>
+    [Fact]
+    public async Task The_published_image_carries_the_login_theme()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, cancellationToken);
+        var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == Keycloak);
+        var build = keycloak.Annotations.OfType<DockerfileBuildAnnotation>().Single();
+        build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost.");
+        await using var app = await builder.BuildAsync(cancellationToken);
+
+        var dockerfile = await build.DockerfileFactory(new DockerfileFactoryContext
+        {
+            Services = app.Services,
+            Resource = keycloak,
+            CancellationToken = cancellationToken,
+        });
+
+        var lastStage = dockerfile[FromLine().Matches(dockerfile).Last().Index..];
+        var copiedKeycloak = CopyFromBuilder().Match(lastStage);
+        copiedKeycloak.Success.ShouldBeTrue($"The last stage of Keycloak's Dockerfile does not copy the built /opt/keycloak:\n{dockerfile}");
+        var copiedTheme = CopyTheme().Match(lastStage);
+        copiedTheme.Success.ShouldBeTrue($"The last stage of Keycloak's Dockerfile does not COPY themes/{LoginTheme} {ThemeTarget}:\n{dockerfile}");
+        copiedTheme.Index.ShouldBeGreaterThan(copiedKeycloak.Index, $"Keycloak's Dockerfile copies the login theme before the built /opt/keycloak, which replaces it:\n{dockerfile}");
+
+        var properties = Path.Combine(build.ContextPath, "themes", LoginTheme, "login", "theme.properties");
+        File.Exists(properties).ShouldBeTrue($"The build context {build.ContextPath} holds no themes/{LoginTheme}/login/theme.properties.");
+    }
+
+    /// <summary>
+    /// #502: the login theme is the realm <c>pharma-training</c>'s alone, named in its realm.json. A server-wide default
+    /// (<c>--spi-theme--default</c>, <c>KC_SPI_THEME_*</c>) would dress the master realm and the admin console too.
+    /// </summary>
+    [Theory]
+    [InlineData(RunMode)]
+    [InlineData(PublishedAppHost.Staging)]
+    [InlineData(PublishedAppHost.Production)]
+    public async Task No_keycloak_theme_is_made_the_servers_default(string environment)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ModelTimeout);
+        await using var builder = environment == RunMode
+            ? await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(timeout.Token)
+            : await PublishedAppHost.ModelAsync(environment, cancellationToken);
+        var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == Keycloak);
+
+        var variables = (await EnvironmentAsync(builder.ExecutionContext, keycloak)).Keys;
+        var arguments = (await ArgumentsAsync(keycloak)).Select(argument => $"{argument}");
+
+        variables.Where(name => name.StartsWith("KC_SPI_THEME", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"In {environment}, Keycloak's environment makes a theme the server's default.");
+        arguments.Where(argument => argument.StartsWith("--spi-theme", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"In {environment}, Keycloak's arguments make a theme the server's default.");
     }
 
     /// <summary>
@@ -487,6 +555,15 @@ public partial class AppHostKeycloakTests
         problems.ShouldBeEmpty();
     }
 
+    /// <summary>A bind mount's source by its last two directories, <c>AppHost/realms</c>, wherever the checkout is.</summary>
+    private static string BindSource(ContainerMountAnnotation mount)
+    {
+        var source = Path.TrimEndingDirectorySeparator(mount.Source ?? string.Empty);
+        var parts = source.Split(Path.DirectorySeparatorChar);
+        var appHost = Array.LastIndexOf(parts, "AppHost");
+        return appHost < 0 ? source : string.Join('/', parts[appHost..]);
+    }
+
     /// <summary>Keycloak's own container in its published module.</summary>
     private static string MainContainer(PublishedBicep bicep)
     {
@@ -542,6 +619,12 @@ public partial class AppHostKeycloakTests
 
     [GeneratedRegex(@"(?m)^FROM\s+(?<image>\S+)")]
     private static partial Regex FromLine();
+
+    [GeneratedRegex(@"(?m)^COPY\s+--from=\S+\s+/opt/keycloak/?\s+/opt/keycloak/?\s*$")]
+    private static partial Regex CopyFromBuilder();
+
+    [GeneratedRegex(@"(?m)^COPY\s+themes/pharma-training/?\s+/opt/keycloak/themes/pharma-training/?\s*$")]
+    private static partial Regex CopyTheme();
 
     /// <summary>An image named by its tag and its digest: <c>registry/name:tag@sha256:&lt;64 hex characters&gt;</c>.</summary>
     [GeneratedRegex(@"^'?[^\s'@]+:[^\s'@/]+@sha256:[0-9a-f]{64}'?$")]
