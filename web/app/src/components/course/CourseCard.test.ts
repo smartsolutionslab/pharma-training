@@ -88,7 +88,7 @@ test('the meta and the actions render in the card, the actions after the descrip
 
   const card = cardIn(container);
   expect(card).not.toBeNull();
-  const inCard = within(card ?? container);
+  const inCard = within(card ?? document.body);
   const meta = inCard.getByText('Version 2');
   const action = inCard.getByRole('button', { name: 'Zuweisen' });
   const description = inCard.getByText(course.description);
