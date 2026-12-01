@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RequestErasure;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -19,6 +20,8 @@ public class RequestErasureTests
     private static readonly DateTimeOffset Start = new(2027, 5, 3, 10, 0, 0, TimeSpan.Zero);
     private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
+    private static readonly PersonId OtherSupport = PersonId.From(Guid.CreateVersion7());
+    private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
 
     private readonly InMemoryPharmacyStore store = new();
     private readonly FakeTimeProvider time = new(Start);
@@ -138,14 +141,16 @@ public class RequestErasureTests
 
         requested.IsSuccess.ShouldBeTrue();
         var erasure = store.StoredErasures.ShouldHaveSingleItem();
-        erasure.Id.Value.ShouldBe(requested.Value);
+        erasure.Id.Value.ShouldBe(requested.Value.Id);
+        requested.Value.Created.ShouldBeTrue();
+        erasure.Person.ShouldBe(person, "the pending erasure holds its person, so a second request finds it (#514)");
         erasure.RequestedBy.ShouldBe(Support);
         erasure.RequestedAt.ShouldBe(Timestamp.From(Start));
         erasure.Confirmation.ShouldBe(ErasureConfirmation.Pending);
         erasure.ConfirmationHandledAt.ShouldBeNull();
         erasure.Steps.ShouldBeEmpty();
         store.Published.OfType<ErasureConfirmationMailRequestedV1>().ShouldHaveSingleItem()
-            .ShouldBe(new ErasureConfirmationMailRequestedV1(requested.Value, person.Value));
+            .ShouldBe(new ErasureConfirmationMailRequestedV1(requested.Value.Id, person.Value));
         store.Published.OfType<PersonErasureRequestedV1>().ShouldBeEmpty("the erasure is announced once its confirmation is mailed");
         store.Commits.ShouldBe(1);
     }
@@ -177,8 +182,8 @@ public class RequestErasureTests
 
         requested.IsSuccess.ShouldBeTrue();
         pharmacy.Membership(member).Status.ShouldBe(MembershipStatus.Active);
-        store.Published.ShouldHaveSingleItem().ShouldBe(new ErasureConfirmationMailRequestedV1(requested.Value, stranger.Value));
-        store.StoredErasures.ShouldHaveSingleItem().Id.Value.ShouldBe(requested.Value);
+        store.Published.ShouldHaveSingleItem().ShouldBe(new ErasureConfirmationMailRequestedV1(requested.Value.Id, stranger.Value));
+        store.StoredErasures.ShouldHaveSingleItem().Id.Value.ShouldBe(requested.Value.Id);
         store.Commits.ShouldBe(1);
     }
 
@@ -200,5 +205,228 @@ public class RequestErasureTests
         store.StoredErasures.ShouldBeEmpty();
     }
 
-    private RequestErasureHandler Handler() => new(store, store, store, time);
+    // #514, owner decision 1: a second request for a person whose erasure is pending answers that erasure.
+    [Fact]
+    public async Task A_second_request_while_one_is_pending_answers_that_erasure_and_creates_nothing()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
+        pharmacy.Stored(store);
+        var pending = StoredErasure(person, Support, Start.AddMinutes(-5));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue();
+        requested.Value.ShouldBe(new RequestedErasure(pending.Id.Value, Created: false));
+        store.StoredErasures.ShouldHaveSingleItem().ShouldBeSameAs(pending);
+        pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Active, "the pending answer changes no pharmacy");
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_pending_erasure_is_answered_before_any_pharmacy_is_checked()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var managed = TestPharmacies.Register(person, "Einzige-Leitung-Apotheke").Stored(store);
+        var founder = TestPharmacies.FounderOf(managed);
+        var pending = StoredErasure(person, Support, Start.AddMinutes(-5));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue("the pending erasure is the answer, although the person is now the last manager");
+        requested.Value.ShouldBe(new RequestedErasure(pending.Id.Value, Created: false));
+        managed.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
+        managed.DomainEvents.ShouldBeEmpty();
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_pending_erasure_of_another_person_answers_nothing()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var someoneElses = StoredErasure(PersonId.From(Guid.CreateVersion7()), Support, Start.AddMinutes(-5));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue();
+        requested.Value.Created.ShouldBeTrue();
+        requested.Value.Id.ShouldNotBe(someoneElses.Id.Value);
+        store.StoredErasures.Count.ShouldBe(2);
+        store.StoredErasures.Single(erasure => erasure.Id.Value == requested.Value.Id).Person.ShouldBe(person);
+        store.Commits.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_request_after_the_confirmation_was_handled_creates_a_new_erasure()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var handled = StoredErasure(person, Support, Start.AddMinutes(-30));
+        handled.ConfirmationHandled(ErasureConfirmation.NoAddress, Timestamp.From(Start.AddMinutes(-29)));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue();
+        requested.Value.Created.ShouldBeTrue();
+        requested.Value.Id.ShouldNotBe(handled.Id.Value);
+        var created = store.StoredErasures.Single(erasure => erasure.Id.Value == requested.Value.Id);
+        created.Person.ShouldBe(person, "the new erasure is pending, so it holds its person");
+        handled.Person.ShouldBeNull();
+        store.Published.OfType<ErasureConfirmationMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureConfirmationMailRequestedV1(requested.Value.Id, person.Value));
+        store.Commits.ShouldBe(1);
+    }
+
+    // #514, owner decision 3: one actor starting more than the threshold of erasures within the window alerts the owner.
+    [Fact]
+    public async Task Five_erasures_by_one_actor_within_the_window_request_no_alert()
+    {
+        ErasuresBy(Support, 4, Start.AddMinutes(-59));
+
+        var fifth = await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        fifth.IsSuccess.ShouldBeTrue();
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldBeEmpty("five erasures within the hour are not more than five");
+
+        var sixth = await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(sixth.Value.Id, Support.Value, Start, 6, Hour));
+    }
+
+    /// <summary>
+    /// #514's review: two requests by one actor at once must not both count the same four and stay below the threshold,
+    /// so the requester is held, until the commit, before their erasures are counted.
+    /// </summary>
+    [Fact]
+    public async Task The_requester_is_held_before_their_erasures_are_counted()
+    {
+        await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.RequesterSteps.ShouldBe(["hold", "count"]);
+    }
+
+    [Fact]
+    public async Task The_sixth_erasure_by_one_actor_within_the_window_requests_the_alert_mail()
+    {
+        ErasuresBy(Support, 5, Start.AddMinutes(-59));
+        var person = PersonId.From(Guid.CreateVersion7());
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue();
+        requested.Value.Created.ShouldBeTrue();
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(requested.Value.Id, Support.Value, Start, 6, Hour));
+        store.Published.OfType<ErasureConfirmationMailRequestedV1>().ShouldHaveSingleItem();
+        store.Commits.ShouldBe(1, "the alert is requested in the erasure's own commit");
+    }
+
+    [Fact]
+    public async Task Every_erasure_beyond_the_threshold_requests_an_alert()
+    {
+        ErasuresBy(Support, 6, Start.AddMinutes(-30));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(requested.Value.Id, Support.Value, Start, 7, Hour));
+    }
+
+    [Fact]
+    public async Task Erasures_at_or_before_the_window_start_are_not_counted()
+    {
+        ErasuresBy(Support, 5, Start.AddMinutes(-60));
+        ErasuresBy(Support, 5, Start.AddMinutes(-61));
+        ErasuresBy(Support, 5, Start.AddMinutes(-59).AddSeconds(-59));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(requested.Value.Id, Support.Value, Start, 6, Hour), "only the five strictly inside the hour and the new one count");
+    }
+
+    [Fact]
+    public async Task Erasures_by_another_actor_are_not_counted()
+    {
+        ErasuresBy(OtherSupport, 10, Start.AddMinutes(-10));
+        ErasuresBy(Support, 5, Start.AddMinutes(-10));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(requested.Value.Id, Support.Value, Start, 6, Hour), "the other account's ten erasures count for it, not for this one");
+    }
+
+    [Fact]
+    public async Task A_pending_answer_requests_no_alert()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        ErasuresBy(Support, 5, Start.AddMinutes(-10));
+        var pending = StoredErasure(person, Support, Start.AddMinutes(-5));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.Value.ShouldBe(new RequestedErasure(pending.Id.Value, Created: false));
+        store.Published.ShouldBeEmpty("a pending answer creates nothing, so it counts nothing and alerts nothing");
+        store.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_refused_request_requests_no_alert()
+    {
+        var lastManager = PersonId.From(Guid.CreateVersion7());
+        TestPharmacies.Register(lastManager, "Einzige-Leitung-Apotheke").Stored(store);
+        ErasuresBy(Support, 5, Start.AddMinutes(-10));
+
+        var refused = await Handler().HandleAsync(new RequestErasure(lastManager, Support), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue();
+        store.Published.ShouldBeEmpty();
+
+        var requested = await Handler().HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(requested.Value.Id, Support.Value, Start, 6, Hour), "the refused request was not counted");
+    }
+
+    [Fact]
+    public async Task The_threshold_and_window_come_from_the_settings()
+    {
+        var window = TimeSpan.FromMinutes(10);
+        var settings = new ErasureAlertSettings(2, window, Option<EmailAddress>.None);
+        ErasuresBy(Support, 3, Start.AddMinutes(-11));
+        ErasuresBy(Support, 1, Start.AddMinutes(-9));
+
+        var second = await Handler(settings).HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        second.IsSuccess.ShouldBeTrue();
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldBeEmpty("two within ten minutes are not more than two");
+
+        var third = await Handler(settings).HandleAsync(new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support), TestContext.Current.CancellationToken);
+
+        store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
+            .ShouldBe(new ErasureAlertMailRequestedV1(third.Value.Id, Support.Value, Start, 3, window));
+    }
+
+    private RequestErasureHandler Handler(ErasureAlertSettings? settings = null) => new(store, store, store, time, settings ?? ErasureAlertSettings.Default);
+
+    /// <summary>An erasure in the log, pending (its confirmation not handled yet) unless the test handles it.</summary>
+    private Erasure StoredErasure(PersonId person, PersonId by, DateTimeOffset requestedAt)
+    {
+        var erasure = Erasure.Request(ErasureId.New(), person, by, Timestamp.From(requestedAt));
+        store.StoredErasures.Add(erasure);
+        return erasure;
+    }
+
+    /// <summary>So many erasures of other persons requested by the actor at the instant.</summary>
+    private void ErasuresBy(PersonId by, int count, DateTimeOffset requestedAt)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            StoredErasure(PersonId.From(Guid.CreateVersion7()), by, requestedAt);
+        }
+    }
 }

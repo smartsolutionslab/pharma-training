@@ -5,8 +5,10 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// The erasure log (#115): one row per request and one per module that completed its part. It holds neither the erased
-/// person's id, name nor address, only the support staff member who asked.
+/// The erasure log (#115): one row per request and one per module that completed its part. It holds the erased person's
+/// id only while the erasure is pending (#514), in <c>person_id</c>, which a unique index filtered to non-null rows keeps
+/// to one pending erasure per person; it never holds their name or address. An actor's erasures are indexed by when they
+/// were requested, for the burst count every new erasure runs.
 /// </summary>
 public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
 {
@@ -29,6 +31,15 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
         builder.Property(erasure => erasure.ConfirmationHandledAt).HasColumnName("confirmation_handled_at");
         // A redelivered confirmation and, later, the modules' completions race on this; the loser saves nothing and retries.
         builder.HasRowVersion();
+        // The person while the erasure is pending, NULL once its confirmation is handled; two requests for one person at the
+        // same instant both insert, and the index refuses the second (409 already-exists).
+        builder.Property(erasure => erasure.Person).HasColumnName("person_id");
+        builder.HasIndex(erasure => erasure.Person)
+            .IsUnique()
+            .HasFilter("person_id IS NOT NULL")
+            .HasDatabaseName("ix_erasures_person_id_pending");
+        builder.HasIndex(erasure => new { erasure.RequestedBy, erasure.RequestedAt })
+            .HasDatabaseName("ix_erasures_requested_by_requested_at");
 
         // The completed steps, one row each, owned by the erasure; a module completes its step once.
         builder.OwnsMany(erasure => erasure.Steps, steps =>

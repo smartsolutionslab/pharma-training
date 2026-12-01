@@ -1004,6 +1004,36 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>
+    /// Writes a pending erasure of the person by hand (#514), as the request logs it, but without its confirmation mail
+    /// request: nothing handles it, so it stays pending for as long as the test needs.
+    /// </summary>
+    public async Task<Guid> InsertPendingErasureAsync(Guid person, Guid requestedBy, CancellationToken cancellationToken)
+    {
+        var erasure = Guid.CreateVersion7();
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO organisation.erasures (id, requested_by, requested_at, confirmation, confirmation_handled_at, person_id)
+            VALUES (@id, @requestedBy, now(), 'Pending', NULL, @person)
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", erasure);
+        command.Parameters.AddWithValue("requestedBy", requestedBy);
+        command.Parameters.AddWithValue("person", person);
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
+        return erasure;
+    }
+
+    /// <summary>How many erasures in the log hold the person, that is, are pending for them (#514).</summary>
+    public async Task<long> PendingErasuresOfAsync(Guid person, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM organisation.erasures WHERE person_id = @person", connection);
+        command.Parameters.AddWithValue("person", person);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
+    }
+
+    /// <summary>
     /// Polls the service's dead letters until it holds the confirmation mail request of the erasure (#512), matched by
     /// its body holding the erasure's id, and answers the dead letter's id. Fails the test when there is none within
     /// <paramref name="within"/>.
