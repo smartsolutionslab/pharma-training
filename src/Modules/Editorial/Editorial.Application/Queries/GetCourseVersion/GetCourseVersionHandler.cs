@@ -1,10 +1,15 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
 
-public sealed class GetCourseVersionHandler(ICourseVersionStore versions)
+/// <summary>
+/// Reads one version, with a fifteen-minute read URL on its thumbnail (#503), signed as an attachment of the image's type
+/// so the editor's form shows a preview; a version without one signs nothing.
+/// </summary>
+public sealed class GetCourseVersionHandler(ICourseVersionStore versions, IBlobUrls urls)
     : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto, ApiError>>
 {
     public async Task<Result<EditorialCourseVersionDto, ApiError>> HandleAsync(GetCourseVersion query, CancellationToken cancellationToken)
@@ -22,6 +27,7 @@ public sealed class GetCourseVersionHandler(ICourseVersionStore versions)
             return Failure(CourseVersionFailures.NotFound(query.Id));
         }
 
-        return Success(version.Value.ToDto());
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version.Value, cancellationToken);
+        return Success(version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null)));
     }
 }

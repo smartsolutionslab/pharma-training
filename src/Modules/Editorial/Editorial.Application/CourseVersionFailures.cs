@@ -55,6 +55,12 @@ public static class CourseVersionFailures
 
     public static ApiError UploadNotAccepted() => new UploadNotAccepted();
 
+    public static ApiError InvalidThumbnailType() => new InvalidThumbnailType();
+
+    public static ApiError InvalidThumbnailFile() => new InvalidThumbnailFile();
+
+    public static ApiError ThumbnailNotAccepted() => new ThumbnailNotAccepted();
+
     public static ApiError NotFound(Guid id) => new CourseVersionNotFound(id);
 
     /// <summary>A save that lost a race: another change to the same version was saved since this one loaded it.</summary>

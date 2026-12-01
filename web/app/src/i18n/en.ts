@@ -1103,6 +1103,8 @@ export const en: MessageSchema = {
         'The reason contains control or formatting characters that are not allowed, or is too long.',
       'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'invalid-status': 'This status does not exist.',
+      'invalid-thumbnail-file': 'The thumbnail is invalid. Upload it again.',
+      'invalid-thumbnail-type': 'A thumbnail is a PNG, JPEG or WebP image.',
       'invalid-upload-kind': 'Only files for PDF and video chapters can be uploaded.',
       'invalid-validity': 'The validity is between {min} and {max} months.',
       'invalid-video-duration': 'A video lasts at most {hours} hours.',
@@ -1130,6 +1132,7 @@ export const en: MessageSchema = {
       'sample-not-found': 'This sample does not exist.',
       'single-choice-one-correct': 'A single-choice question has exactly one correct answer.',
       'test-incomplete': 'The test does not have the number of questions its blueprint asks for.',
+      'thumbnail-not-accepted': 'The file is not a PNG, JPEG or WebP image of at most 2 MiB.',
       'too-few-options': 'A question needs at least {min} answer options.',
       'too-many-questions': 'A test has at most {max} questions.',
       'too-much-content-to-draft':

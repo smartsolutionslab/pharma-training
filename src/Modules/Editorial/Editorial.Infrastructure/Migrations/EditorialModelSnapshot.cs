@@ -17,7 +17,7 @@ partial class EditorialModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201101909_AddCourseVersionDescription";
+    public override string LastMigrationId => "20261201102711_AddCourseVersionThumbnail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -190,6 +190,11 @@ partial class EditorialModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("SubmittedBy")
                     .HasColumnType("uuid")
                     .HasColumnName("submitted_by");
+
+                b.Property<string>("Thumbnail")
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)")
+                    .HasColumnName("thumbnail");
 
                 b.Property<string>("Title")
                     .IsRequired()

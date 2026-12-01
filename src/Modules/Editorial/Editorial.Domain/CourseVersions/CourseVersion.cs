@@ -38,6 +38,12 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// <summary>The course's description (#503), required to submit and to publish; null until an editor sets one.</summary>
     public CourseDescription? Description { get; private set; }
 
+    /// <summary>
+    /// The blob of the course's thumbnail (#503), an image whose upload the Application checked; null while there is none.
+    /// A next version shares it, as copied chapters share their files (docs/adr/0002).
+    /// </summary>
+    public BlobReference? Thumbnail { get; private set; }
+
     public TestBlueprint Blueprint { get; private set; } = default!;
 
     public CourseVersionStatus Status { get; private set; }
@@ -117,7 +123,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             return Failure(CourseVersionErrors.NotPublished(Id, Status));
         }
 
-        var next = new CourseVersion(id, Course, Number.Next(), Title, Blueprint, editor) { Description = Description };
+        var next = new CourseVersion(id, Course, Number.Next(), Title, Blueprint, editor) { Description = Description, Thumbnail = Thumbnail };
         var chapterIds = new Dictionary<ChapterId, ChapterId>();
         foreach (var chapter in chapters)
         {
@@ -282,6 +288,32 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         }
 
         Description = description;
+        return Success(Unit.Value);
+    }
+
+    /// <summary>Sets or replaces a draft's thumbnail (#503). Like the description it is no test content.</summary>
+    public Result<Unit, DomainError> SetThumbnail(BlobReference thumbnail)
+    {
+        Ensure.That(thumbnail).IsNotNull();
+
+        if (!IsDraft)
+        {
+            return Failure(CourseVersionErrors.NotADraft(Id, Status));
+        }
+
+        Thumbnail = thumbnail;
+        return Success(Unit.Value);
+    }
+
+    /// <summary>Takes a draft's thumbnail away (#503); a draft without one stays as it is.</summary>
+    public Result<Unit, DomainError> RemoveThumbnail()
+    {
+        if (!IsDraft)
+        {
+            return Failure(CourseVersionErrors.NotADraft(Id, Status));
+        }
+
+        Thumbnail = null;
         return Success(Unit.Value);
     }
 

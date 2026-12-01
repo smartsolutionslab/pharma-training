@@ -1135,6 +1135,8 @@ export const de = {
       'invalid-return-reason': 'Der Grund enthält unzulässige Steuer- oder Formatzeichen oder ist zu lang.',
       'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-status': 'Diesen Status gibt es nicht.',
+      'invalid-thumbnail-file': 'Das Vorschaubild ist ungültig. Laden Sie es erneut hoch.',
+      'invalid-thumbnail-type': 'Ein Vorschaubild ist ein PNG-, JPEG- oder WebP-Bild.',
       'invalid-upload-kind': 'Hochladen lassen sich nur Dateien für PDF- und Videokapitel.',
       'invalid-validity': 'Die Gültigkeit liegt zwischen {min} und {max} Monaten.',
       'invalid-video-duration': 'Ein Video dauert höchstens {hours} Stunden.',
@@ -1163,6 +1165,7 @@ export const de = {
       'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'single-choice-one-correct': 'Eine Single-Choice-Frage hat genau eine richtige Antwort.',
       'test-incomplete': 'Der Test hat nicht die vorgegebene Anzahl Fragen.',
+      'thumbnail-not-accepted': 'Die Datei ist kein PNG-, JPEG- oder WebP-Bild von höchstens 2 MiB.',
       'too-few-options': 'Eine Frage braucht mindestens {min} Antwortoptionen.',
       'too-many-questions': 'Ein Test hat höchstens {max} Fragen.',
       'too-much-content-to-draft':
