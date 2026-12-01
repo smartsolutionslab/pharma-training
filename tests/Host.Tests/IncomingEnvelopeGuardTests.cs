@@ -31,6 +31,7 @@ public class IncomingEnvelopeGuardTests
         new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(envelope, Received(MembershipStarted, "application/json", id));
 
         envelope.Id.ShouldBe(id);
+        envelope.Data.ShouldBe(System.Text.Encoding.UTF8.GetBytes("{}"), "The inbox cannot store a refused envelope without its body.");
         envelope.MessageType.ShouldBe(IncomingEnvelopeGuard.RefusedMessageType);
         envelope.Headers[IncomingEnvelopeGuard.RefusedTypeHeader].ShouldNotBeNull().ShouldContain(failure.Name);
     }
