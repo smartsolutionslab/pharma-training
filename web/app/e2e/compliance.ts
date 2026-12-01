@@ -49,20 +49,42 @@ export async function call(
   return response;
 }
 
+/** The description every course publishCourse publishes has (a version needs one to be submitted, #503). */
+export const publishedDescription = 'Was die Apotheke täglich für saubere Hände tut.';
+
+/** A PNG of one transparent pixel, as e2e/editorial-course-details.spec.ts uploads it. */
+export const onePixelPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 /**
- * Publishes a course with the title as editor: a chapter, a blueprint of one question, that question approved, then
- * submitted and published; waits until the catalog's first page lists it for the developer, and answers its course id.
+ * Publishes a course with the title as editor: a chapter, a description, a blueprint of one question, that question
+ * approved, then submitted and published; waits until the catalog's first page lists it for the developer, and answers
+ * its course id. With a thumbnail, the PNG goes to the upload URL the host issues (one PUT, as the editor's browser
+ * sends it) and is set on the version; the catalog learns of the released thumbnail by its own event, so the wait goes
+ * on until the catalog answers the course with a thumbnailUrl.
  */
-export async function publishCourse(request: APIRequestContext, title: string) {
+export async function publishCourse(request: APIRequestContext, title: string, options: { thumbnail?: Buffer } = {}) {
   const editor = await accessToken(request, 'editor');
   const version = (await (await call(request, editor, 'POST', 'editorial/courses', { title })).json()) as string;
   const versions = `editorial/course-versions/${version}`;
   const chapter = (await (
     await call(request, editor, 'POST', `${versions}/chapters`, { title: 'Einleitung', kind: 'Text', text: 'Hallo.' })
   ).json()) as string;
-  await call(request, editor, 'PUT', `${versions}/description`, {
-    description: 'Was die Apotheke täglich für saubere Hände tut.',
-  });
+  await call(request, editor, 'PUT', `${versions}/description`, { description: publishedDescription });
+  if (options.thumbnail !== undefined) {
+    const issued = (await (
+      await call(request, editor, 'POST', `${versions}/thumbnail-uploads`, { type: 'Png' })
+    ).json()) as { uploadUrl: string; blobName: string };
+    const stored = await request.fetch(issued.uploadUrl, {
+      method: 'PUT',
+      headers: { 'x-ms-blob-type': 'BlockBlob', 'content-type': 'image/png' },
+      data: options.thumbnail,
+    });
+    expect(stored.status(), `PUT the thumbnail answered ${stored.status()}: ${await stored.text()}`).toBe(201);
+    await call(request, editor, 'PUT', `${versions}/thumbnail`, { file: issued.blobName });
+  }
   await call(request, editor, 'PUT', `${versions}/blueprint`, {
     questions: 1,
     passingScorePercent: 80,
@@ -92,11 +114,20 @@ export async function publishCourse(request: APIRequestContext, title: string) {
           headers: { Authorization: reader },
           params: { page: 1, pageSize: 20 },
         });
-        const page = (await response.json()) as { items: { courseId: string; title: string }[] };
-        courseId = page.items.find((course) => course.title === title)?.courseId ?? '';
-        return page.items.map((course) => course.title);
+        const page = (await response.json()) as {
+          items: { courseId: string; title: string; thumbnailUrl: string | null }[];
+        };
+        const found = page.items.find((course) => course.title === title);
+        courseId = found?.courseId ?? '';
+        // A course with a thumbnail counts as listed once the catalog has its thumbnail too.
+        return page.items
+          .filter((course) => options.thumbnail === undefined || course.thumbnailUrl !== null)
+          .map((course) => course.title);
       },
-      { message: `the catalog's first page lists ${title}`, timeout: 30_000 },
+      {
+        message: `the catalog's first page lists ${title}${options.thumbnail === undefined ? '' : ' with its thumbnail'}`,
+        timeout: 30_000,
+      },
     )
     .toContain(title);
   return courseId;

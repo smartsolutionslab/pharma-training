@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { brandMark } from './brandMark';
 
 defineOptions({ name: 'AppLogo' });
 
@@ -30,9 +31,9 @@ const words = computed(() => {
       </linearGradient>
     </defs>
     <rect width="36" height="36" rx="9" :fill="`url(#${gradient})`" />
-    <path d="M14 7h8v7h7v8h-7v7h-8v-7H7v-8h7z" fill="white" />
+    <path :d="brandMark.cross" fill="white" />
     <path
-      d="M14.5 18.5l3 3 5-6"
+      :d="brandMark.tick"
       fill="none"
       :stroke="`url(#${gradient})`"
       stroke-width="2.6"

@@ -2,7 +2,14 @@
 import { useForm } from 'vee-validate';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { CatalogCourseDto, ComplianceMemberDto, ComplianceRefusedLearnerDto } from '@/api/generated';
+import { useRoute, useRouter } from 'vue-router';
+import { z } from 'zod';
+import {
+  type CatalogCourseDto,
+  type ComplianceMemberDto,
+  type ComplianceRefusedLearnerDto,
+  useGetCatalogCourseVersionsId,
+} from '@/api/generated';
 import { Button } from '@/components/ui/button';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import { type MessageKey, t as translate } from '@/i18n';
@@ -19,6 +26,9 @@ import { type DueDateCode, useAssignCourse } from './useAssignCourse';
 
 // Assigning a course (#37): a course from the catalog, the learners, a due date with an optional yearly recurrence,
 // a review, then the result. One step shows at a time; the state is the page's and belongs to the current pharmacy.
+// The catalog's Assign link opens it with a course chosen (#504): ?courseVersionId=<id> chooses that version's course
+// if the catalog counts it current and not retired (for display only: the host decides when assigning, ADR 0033), and
+// leaves the address once read; anything else chooses nothing and says nothing.
 const steps = ['course', 'learners', 'due', 'review'] as const;
 type Step = (typeof steps)[number] | 'result';
 
@@ -43,6 +53,8 @@ const clock = () => new Date();
 const schema = createAssignSchema(clock);
 
 const { t, d, n } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const { current } = useCurrentPharmacy();
 const { assign } = useAssignCourse();
 
@@ -109,8 +121,64 @@ function reset() {
   resetForm({ values: { dueDate: '', repeatYearly: false } });
 }
 
-// Switching the pharmacy starts the wizard afresh: the selection is of another pharmacy's members.
-watch(() => current.value?.id, reset);
+// Switching the pharmacy starts the wizard afresh: the selection is of another pharmacy's members. The pharmacy becoming
+// known after the page opened is no switch, so a course chosen through the address outlasts it.
+watch(
+  () => current.value?.id,
+  (id, previous) => {
+    if (previous !== undefined && id !== previous) {
+      reset();
+    }
+  },
+);
+
+/**
+ * The version the address asks to choose, read once when the page opens; none for an id that is not one. Its answer may
+ * come late: it chooses the course only while nothing is chosen, the course step shows and the wizard was not started
+ * afresh meanwhile (another pharmacy), so whatever the user did first wins.
+ */
+const preselectedIn = generation;
+const preselected = z.uuid().safeParse(route.query.courseVersionId).data;
+const preselection = useGetCatalogCourseVersionsId(preselected ?? '', {
+  query: { enabled: preselected !== undefined, retry: false },
+});
+let preselectionSettled = preselected === undefined;
+watch(
+  [preselection.data, preselection.isError],
+  ([version, failed]) => {
+    if (preselectionSettled || (version === undefined && !failed)) {
+      return;
+    }
+    preselectionSettled = true;
+    const stillWanted = generation === preselectedIn && course.value === undefined && step.value === 'course';
+    if (stillWanted && version !== undefined && version.status === 'Current' && !version.isRetired) {
+      course.value = {
+        courseId: version.courseId,
+        courseVersionId: version.courseVersionId,
+        versionNumber: version.versionNumber,
+        title: version.title,
+        validityMonths: version.validityMonths,
+        description: version.description,
+        thumbnailUrl: version.thumbnailUrl,
+      };
+    }
+    forgetPreselection();
+  },
+  { immediate: true },
+);
+
+/** The address without the course to choose, replaced, so Back never chooses it again. */
+function forgetPreselection() {
+  if (route.query.courseVersionId === undefined) {
+    return;
+  }
+  const query = { ...route.query };
+  delete query.courseVersionId;
+  void router.replace({ query });
+}
+if (preselected === undefined) {
+  forgetPreselection();
+}
 
 async function refuse(key: MessageKey, refusalValues?: Record<string, unknown>) {
   stepError.value = { key, values: refusalValues };
@@ -297,7 +365,7 @@ function nameOf(personId: string) {
           {{ t(stepError.key, stepError.values ?? {}) }}
         </p>
 
-        <AssignCourseStep v-if="step === 'course'" :chosen="course?.courseId" @choose="choose" />
+        <AssignCourseStep v-if="step === 'course'" :chosen="course" @choose="choose" />
         <AssignLearnersStep
           v-else-if="step === 'learners'"
           :pharmacy-id="current.id"

@@ -129,6 +129,19 @@ export const de = {
       },
     },
   },
+  catalog: {
+    courses: {
+      intro: 'Die veröffentlichten Schulungen. Weisen Sie eine Schulung Ihrem Team zu.',
+      title: 'Veröffentlichte Schulungen',
+      empty: 'Es ist noch keine Schulung veröffentlicht.',
+      loadFailed: 'Die Schulungen konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
+      version: 'Version {number}',
+      validity: 'Gültig einen Monat | Gültig {count} Monate',
+      assign: 'Zuweisen',
+      assignCourse: 'Zuweisen: {title}',
+    },
+  },
   certification: {
     validity: {
       Valid: 'Gültig',
@@ -281,11 +294,8 @@ export const de = {
       failed: 'Die Schulung konnte nicht zugewiesen werden. Versuchen Sie es erneut.',
       course: {
         title: 'Schulung wählen',
-        columns: {
-          title: 'Titel',
-          version: 'Version',
-          validity: 'Gültigkeit',
-        },
+        chosen: 'Gewählt: {title}',
+        version: 'Version {number}',
         months: 'ein Monat | {count} Monate',
         choose: '{title} wählen',
         required: 'Wählen Sie eine Schulung.',

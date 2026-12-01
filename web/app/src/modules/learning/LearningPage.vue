@@ -48,7 +48,7 @@ watch(
 const page = computed(() => (switching.value ? 1 : address.value.page));
 
 const { assignments, items, paging } = useMyCourses(current, page);
-const { data, error, isPending, isFetching } = assignments;
+const { data, error, isPending, isFetching, dataUpdatedAt } = assignments;
 
 const failure = computed(() => (error.value === null ? undefined : myCoursesFailure(error.value)));
 const failureText = computed(() => (failure.value === undefined ? undefined : messageText(failure.value)));
@@ -122,6 +122,7 @@ watch(
       :paging="paging"
       :pending="isPending"
       :busy="isFetching"
+      :received-at="dataUpdatedAt"
       @update:page="choosePage"
     >
       <template #empty>
