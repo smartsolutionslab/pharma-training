@@ -22,7 +22,13 @@ public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IErasureS
             return Failure(PharmacyFailures.EmailNotVerified());
         }
 
-        await erasures.HoldPersonAsync(command.Founder, cancellationToken);
+        var held = await erasures.HoldPersonAsync(command.Founder, cancellationToken);
+        if (held.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.LostRace(held.Error));
+        }
+
         if ((await erasures.FindPendingForAsync(command.Founder, cancellationToken)).HasValue)
         {
             await unitOfWork.RollbackAsync(cancellationToken);

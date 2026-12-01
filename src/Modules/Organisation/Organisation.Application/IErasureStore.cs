@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
@@ -28,14 +29,22 @@ public interface IErasureStore
     /// Begins the unit of work's transaction if none is open and holds the person until it commits or rolls back, so an
     /// erasure request and an acceptance or registration by the same person commit one after the other (#513).
     /// </summary>
-    Task HoldPersonAsync(PersonId person, CancellationToken cancellationToken);
+    /// <remarks>
+    /// A wait past the store's lock timeout ends as a lost race (<see cref="SaveDeadlocked"/>), having held nothing; the
+    /// transaction is then broken, so the command rolls it back and answers the retryable 409 (#513's review).
+    /// </remarks>
+    Task<Result<Unit, LostRace>> HoldPersonAsync(PersonId person, CancellationToken cancellationToken);
 
     /// <summary>
     /// Begins the unit of work's transaction if none is open and holds each address, once, in ascending order of its
     /// recipient id, until it commits or rolls back, so an erasure request and an invitation of one of the addresses
     /// commit one after the other (#513). The person is held first, if at all; the requester and the invitation's rows after.
     /// </summary>
-    Task HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken);
+    /// <remarks>
+    /// A wait past the store's lock timeout ends as a lost race (<see cref="SaveDeadlocked"/>), having held nothing; the
+    /// transaction is then broken, so the command rolls it back and answers the retryable 409 (#513's review).
+    /// </remarks>
+    Task<Result<Unit, LostRace>> HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether a person with a pending erasure holds the address on one of their memberships, in any pharmacy, and is or
@@ -48,7 +57,11 @@ public interface IErasureStore
     /// waits here until the other's erasure is committed and counts it (#514's review). Call it before
     /// <see cref="CountRequestedByAsync"/>.
     /// </summary>
-    Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken);
+    /// <remarks>
+    /// A wait past the store's lock timeout ends as a lost race (<see cref="SaveDeadlocked"/>), having held nothing; the
+    /// transaction is then broken, so the command rolls it back and answers the retryable 409 (#513's review).
+    /// </remarks>
+    Task<Result<Unit, LostRace>> HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken);
 
     /// <summary>How many erasures the actor requested after <paramref name="since"/>, whatever their confirmation.</summary>
     Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken);

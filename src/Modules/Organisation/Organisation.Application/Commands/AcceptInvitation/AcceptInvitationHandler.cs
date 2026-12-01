@@ -27,7 +27,13 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureS
         }
 
         // Before the link is looked up too, so the refusal reveals nothing about it (#513).
-        await erasures.HoldPersonAsync(command.Person, cancellationToken);
+        var held = await erasures.HoldPersonAsync(command.Person, cancellationToken);
+        if (held.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(PharmacyFailures.InvitationLostRace(held.Error));
+        }
+
         if ((await erasures.FindPendingForAsync(command.Person, cancellationToken)).HasValue)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
@@ -35,8 +41,10 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureS
         }
 
         var found = await pharmacies.LoadByInvitationAsync(InvitationTokenHash.Of(command.Token), cancellationToken);
+        // Every refusal after the hold ends the transaction that holds the person at once (#513's review).
         if (!found.HasValue)
         {
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.InvitationLinkNotFound());
         }
 
@@ -46,6 +54,7 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureS
         var accepted = pharmacy.AcceptInvitation(command.Token, command.Person, command.Name, command.Email.Value, now);
         if (accepted.IsFailure)
         {
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.From(accepted.Error));
         }
 
@@ -57,6 +66,8 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureS
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
         {
+            // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.InvitationLostRace(saved.Error));
         }
 

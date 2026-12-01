@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
@@ -36,22 +37,28 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// back. A second request by the same actor waits here, and its count, read after the first commit, includes the
     /// first's erasure (#514's review).
     /// </summary>
-    public Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken) =>
+    public Task<Result<Unit, LostRace>> HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken) =>
         HoldAsync(ErasureLocks.RequesterKey(requestedBy), cancellationToken);
 
     /// <summary>Takes the person's transaction-scoped advisory lock (#513).</summary>
-    public Task HoldPersonAsync(PersonId person, CancellationToken cancellationToken) =>
+    public Task<Result<Unit, LostRace>> HoldPersonAsync(PersonId person, CancellationToken cancellationToken) =>
         HoldAsync(ErasureLocks.PersonKey(person), cancellationToken);
 
     /// <summary>Takes each address's transaction-scoped advisory lock once, in ascending order of its recipient id (#513).</summary>
-    public async Task HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
+    public async Task<Result<Unit, LostRace>> HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
     {
         Ensure.That(addresses).IsNotNull();
 
         foreach (var address in addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value))
         {
-            await HoldAsync(ErasureLocks.AddressKey(address), cancellationToken);
+            var held = await HoldAsync(ErasureLocks.AddressKey(address), cancellationToken);
+            if (held.IsFailure)
+            {
+                return held;
+            }
         }
+
+        return Success(Unit.Value);
     }
 
     /// <summary>
@@ -76,15 +83,30 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
 
     /// <summary>
     /// Begins the unit of work's transaction if none is open and takes the key's transaction-scoped advisory lock, which
-    /// ends with the transaction, committed or rolled back.
+    /// ends with the transaction, committed or rolled back. The wait is bounded by <see cref="InvitationMailRows.LockTimeout"/>,
+    /// as the invitation's rows are, for this statement alone: the transaction's own <c>lock_timeout</c> is put back once
+    /// the lock is held, so the command's later statements wait as they did before. A wait past it fails with 55P03,
+    /// answered as a lost race (<see cref="SaveDeadlocked"/>); the transaction is broken then, and the caller rolls it back.
     /// </summary>
-    private async Task HoldAsync(string key, CancellationToken cancellationToken)
+    private async Task<Result<Unit, LostRace>> HoldAsync(string key, CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is null)
         {
             await context.Database.BeginTransactionAsync(cancellationToken);
         }
 
-        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+        try
+        {
+            var previous = await context.Database.SqlQueryRaw<string>("SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(cancellationToken);
+            await context.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '" + InvitationMailRows.LockTimeout + "'", cancellationToken);
+            await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+            await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", cancellationToken);
+        }
+        catch (Exception exception) when (InvitationMailRows.TimedOut(exception) is { } timedOut)
+        {
+            return Failure(LostRaces.Deadlocked(timedOut.SqlState));
+        }
+
+        return Success(Unit.Value);
     }
 }

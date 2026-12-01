@@ -45,7 +45,13 @@ public sealed class InviteMemberHandler(
         }
 
         // Held before the lookup and before the recipient and sender rows, in the erasure's lock order (#513).
-        await erasures.HoldAddressesAsync([command.Email], cancellationToken);
+        var held = await erasures.HoldAddressesAsync([command.Email], cancellationToken);
+        if (held.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value));
+        }
+
         if (await erasures.IsPendingForAddressAsync(command.Pharmacy, command.Email, cancellationToken))
         {
             await unitOfWork.RollbackAsync(cancellationToken);
@@ -65,6 +71,8 @@ public sealed class InviteMemberHandler(
             limits);
         if (invited.IsFailure)
         {
+            // Ends the transaction that holds the address now, as every refusal after the hold does (#513's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.From(invited.Error));
         }
 
@@ -87,6 +95,8 @@ public sealed class InviteMemberHandler(
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
         {
+            // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
         }
 

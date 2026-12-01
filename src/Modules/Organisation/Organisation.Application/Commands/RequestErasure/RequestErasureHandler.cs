@@ -34,7 +34,12 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         Ensure.That(command).IsNotNull();
 
         // Held in the erasure's lock order: the person, then their addresses, then the requester (#513).
-        await erasures.HoldPersonAsync(command.Person, cancellationToken);
+        var personHeld = await erasures.HoldPersonAsync(command.Person, cancellationToken);
+        if (personHeld.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.LostRace(personHeld.Error));
+        }
 
         // The pending erasure is the answer, even where a new request would now be refused.
         var pending = await erasures.FindPendingForAsync(command.Person, cancellationToken);
@@ -45,7 +50,13 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         }
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
-        await erasures.HoldAddressesAsync(addresses, cancellationToken);
+        var addressesHeld = await erasures.HoldAddressesAsync(addresses, cancellationToken);
+        if (addressesHeld.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.LostRace(addressesHeld.Error));
+        }
+
         var touched = await pharmacies.LoadWithMemberAsync(command.Person, cancellationToken);
 
         foreach (var pharmacy in touched)
@@ -81,7 +92,13 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         // The new erasure counts with the actor's others strictly inside the window; every one beyond the threshold alerts.
         // The requester is held until the commit, so two of their requests at once count one after the other and the later
         // one counts the earlier one's erasure: neither can stay below the threshold by missing the other.
-        await erasures.HoldRequesterAsync(command.By, cancellationToken);
+        var requesterHeld = await erasures.HoldRequesterAsync(command.By, cancellationToken);
+        if (requesterHeld.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.LostRace(requesterHeld.Error));
+        }
+
         var count = await erasures.CountRequestedByAsync(command.By, Timestamp.From(now.Value - alerts.Window), cancellationToken) + 1;
         if (count > alerts.Threshold)
         {
@@ -91,6 +108,8 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
         {
+            // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(ErasureFailures.LostRace(saved.Error));
         }
 

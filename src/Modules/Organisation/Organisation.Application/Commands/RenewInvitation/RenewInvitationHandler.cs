@@ -41,7 +41,13 @@ public sealed class RenewInvitationHandler(
         var open = pharmacy.Memberships.SingleOrDefault(membership => membership.Id == command.Membership);
         if (open is { Status: MembershipStatus.Invited, Email: { } address })
         {
-            await erasures.HoldAddressesAsync([address], cancellationToken);
+            var held = await erasures.HoldAddressesAsync([address], cancellationToken);
+            if (held.IsFailure)
+            {
+                await unitOfWork.RollbackAsync(cancellationToken);
+                return Failure(PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value));
+            }
+
             if (await erasures.IsPendingForAddressAsync(command.Pharmacy, address, cancellationToken))
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
@@ -57,6 +63,9 @@ public sealed class RenewInvitationHandler(
         var changed = pharmacy.RenewInvitation(command.Membership, now, limits);
         if (changed.IsFailure)
         {
+            // Ends the transaction that holds the address now, as every refusal after the hold does (#513's review); with
+            // no hold taken, there is nothing to roll back and this does nothing.
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.From(changed.Error));
         }
 
@@ -82,6 +91,8 @@ public sealed class RenewInvitationHandler(
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
         {
+            // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
         }
 

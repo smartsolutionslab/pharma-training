@@ -61,7 +61,7 @@ internal static class InvitationMailRows
     }
 
     /// <summary>The 55P03 that ended a statement's wait for a lock, however it is wrapped; none for any other failure.</summary>
-    private static PostgresException? TimedOut(Exception exception) => exception switch
+    public static PostgresException? TimedOut(Exception exception) => exception switch
     {
         PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable } timedOut => timedOut,
         { InnerException: { } inner } => TimedOut(inner),
