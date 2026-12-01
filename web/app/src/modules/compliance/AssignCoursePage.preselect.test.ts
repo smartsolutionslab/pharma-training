@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/vue';
+import { cleanup, screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CatalogCourseDto, CatalogCourseVersionDto, CatalogCourseVersionStatus } from '@/api/generated';
@@ -6,6 +6,7 @@ import { t } from '@/i18n';
 import { useSelectedPharmacyStore } from '@/stores/selectedPharmacy';
 import {
   anna,
+  catalogPath,
   chooseButton,
   dom,
   type Fetch,
@@ -238,4 +239,80 @@ test('the assignment sent carries the course chosen through the address', async 
       body: { courseId: hygiene.courseId, personIds: [anna.personId], dueDate: '2027-03-15', recurrenceMonths: null },
     },
   ]);
+});
+
+// #504's review: the version's answer may come late. What the user did meanwhile wins: a course chosen by hand stays
+// chosen, and a pharmacy switch drops the preselection (spec 1.6), whenever the answer arrives.
+describe('an answer that comes late', () => {
+  /** The version's answer, held back until the test releases it. */
+  function heldBack() {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    versions[hygiene.courseVersionId] = async () => {
+      await released;
+      return Response.json(versionOf(hygiene));
+    };
+    return () => release();
+  }
+
+  test('does not replace a course the user chose meanwhile: the review names the course chosen by hand', async () => {
+    const user = userEvent.setup();
+    const release = heldBack();
+    const { queryClient } = await renderAssignPage({ address: addressOf(hygiene.courseVersionId) });
+    await waitFor(() => expect(readsOf(host, versionPath(hygiene.courseVersionId))).toHaveLength(1));
+
+    await user.click(await chooseButton(labelling));
+    await user.click(nextButton());
+    await stepHeading('compliance.assign.learners.title');
+    release();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    await user.click(await memberCheckbox(anna));
+    await user.click(nextButton());
+    await stepHeading('compliance.assign.due.title');
+    await setDueDate('2027-03-15');
+    await user.click(nextButton());
+    const review = await stepHeading('compliance.assign.review.title');
+    const section = review.closest('section') ?? document.body;
+    expect(within(section).getAllByRole('definition')[0]).toHaveTextContent(labelling.title);
+    expect(section).not.toHaveTextContent(hygiene.title);
+  });
+
+  test('chooses nothing once the pharmacy was switched before it came', async () => {
+    const release = heldBack();
+    state.memberships = [markt, dom];
+    localStorage.setItem('pharmacy', markt.id);
+    const { pinia, queryClient } = await renderAssignPage({ address: addressOf(hygiene.courseVersionId) });
+    await chooseButton(hygiene);
+    await waitFor(() => expect(readsOf(host, versionPath(hygiene.courseVersionId))).toHaveLength(1));
+
+    useSelectedPharmacyStore(pinia).choose(dom.id);
+    await waitFor(() => expect(readsOf(host, catalogPath).length).toBeGreaterThan(0));
+    release();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(await chooseButton(hygiene)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(chosenLine(hygiene))).not.toBeInTheDocument();
+  });
+});
+
+// A status that is in the page from the start is announced when its text changes; one that appears with its text may
+// not be. The course step keeps its status, empty until a course is chosen.
+test('the course step’s status is there before a course is chosen, and then names it', async () => {
+  const user = userEvent.setup();
+  await renderAssignPage();
+  await chooseButton(hygiene);
+
+  const region = screen.getByRole('region', { name: t('compliance.assign.course.title') });
+  const statuses = within(region).queryAllByRole('status');
+  expect(statuses, 'one status on the course step, empty').toHaveLength(1);
+  const status = statuses[0] ?? region;
+  expect(status).toHaveTextContent(/^$/);
+
+  await user.click(await chooseButton(hygiene));
+
+  await waitFor(() => expect(status).toHaveTextContent(chosenLine(hygiene)));
+  expect(status).toBeInTheDocument();
 });
