@@ -55,6 +55,8 @@ public class AppHostPublishParametersTests
     [InlineData("keycloak-admin-username", "admin")]
     [InlineData("smtp-host", null, PublishedAppHost.Production)]
     [InlineData("smtp-from", null)]
+    [InlineData("owner-address", null)]
+    [InlineData("owner-address", null, PublishedAppHost.Production)]
     public async Task The_settings_beside_the_secrets_are_explicit_parameters(string name, string? defaultValue, string environment = PublishedAppHost.Staging)
     {
         // The relay's host exists in production alone; staging sends to its Mailpit (#130).

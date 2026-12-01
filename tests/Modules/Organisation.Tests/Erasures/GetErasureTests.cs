@@ -17,7 +17,7 @@ public class GetErasureTests
     public async Task An_erasure_is_read_with_its_steps_in_order()
     {
         var store = new InMemoryPharmacyStore();
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start.AddMinutes(1)));
         erasure.CompleteStep(ErasureModule.From("compliance"), Timestamp.From(Start.AddMinutes(5)));
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start.AddMinutes(1)));
@@ -45,7 +45,7 @@ public class GetErasureTests
     public async Task An_erasure_whose_person_had_no_address_was_not_mailed()
     {
         var store = new InMemoryPharmacyStore();
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, Timestamp.From(Start.AddMinutes(1)));
         store.StoredErasures.Add(erasure);
 
@@ -65,7 +65,7 @@ public class GetErasureTests
     public async Task The_confirmation_reads_back_by_its_state(ErasureConfirmation state, OrganisationErasureConfirmation expected)
     {
         var store = new InMemoryPharmacyStore();
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
         if (state != ErasureConfirmation.Pending)
         {
             erasure.ConfirmationHandled(state, Timestamp.From(Start.AddMinutes(1)));

@@ -88,7 +88,7 @@ public class CertificationErasureCompletedV1ConsumerTests
 
     private Erasure Logged()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
     }

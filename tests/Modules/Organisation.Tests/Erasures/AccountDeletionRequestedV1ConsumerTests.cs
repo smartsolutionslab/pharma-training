@@ -186,7 +186,7 @@ public class AccountDeletionRequestedV1ConsumerTests
     /// <summary>The erasure as the mail consumer leaves it: logged, with Organisation's step done.</summary>
     private Erasure Forgotten()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;

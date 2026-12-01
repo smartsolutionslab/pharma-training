@@ -80,6 +80,8 @@ jobs:
           Parameters__keycloak-admin-password: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
+          # The owner's address for operational alerts, a burst of erasures among them (#514); it has no default.
+          Parameters__owner-address: ${{ vars.OWNER_ADDRESS }}
           # Staging sends to a Mailpit of its own, whose inbox the staging end-to-end run reads behind this basic auth,
           # user:password (#130); it needs no relay.
           Parameters__mailpit-ui-auth: ${{ secrets.MAILPIT_UI_AUTH }}
@@ -165,6 +167,8 @@ jobs:
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
           Parameters__smtp-host: ${{ vars.SMTP_HOST }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
+          # The owner's address for operational alerts, a burst of erasures among them (#514); it has no default.
+          Parameters__owner-address: ${{ vars.OWNER_ADDRESS }}
           Parameters__smtp-username: ${{ secrets.SMTP_USERNAME }}
           Parameters__smtp-password: ${{ secrets.SMTP_PASSWORD }}
           Parameters__frontend-url: ${{ vars.FRONTEND_URL }}
