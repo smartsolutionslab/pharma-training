@@ -73,9 +73,10 @@ public static class ThumbnailUploads
 
     /// <summary>
     /// The type of a thumbnail a version holds, read from its extension. A version's thumbnail is a name the module issued,
-    /// possibly for the version it was drafted from, so only the extension is read, not the version in the name.
+    /// possibly for the version it was drafted from, so only the extension is read, not the version in the name. None for a
+    /// name with no thumbnail's extension, which only a row changed past the module's rules holds.
     /// </summary>
-    public static ThumbnailType TypeOf(BlobReference thumbnail)
+    public static Option<ThumbnailType> TypeOf(BlobReference thumbnail)
     {
         Ensure.That(thumbnail).IsNotNull();
 
@@ -83,11 +84,11 @@ public static class ThumbnailUploads
         {
             if (thumbnail.Value.EndsWith(ExtensionOf(type), StringComparison.Ordinal))
             {
-                return type;
+                return Option<ThumbnailType>.Some(type);
             }
         }
 
-        throw new UnreachableException($"The thumbnail '{thumbnail.Value}' is no name the module issued.");
+        return Option<ThumbnailType>.None;
     }
 
     /// <summary>The content type the browser uploads a thumbnail of the type with.</summary>

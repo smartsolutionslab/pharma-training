@@ -109,7 +109,8 @@ public static class EditorialIntegrationEventMappings
 
     /// <summary>
     /// The version's thumbnail, with the read URL signed on it and that URL's expiry; its type is read from the issued
-    /// name's extension. A version without a thumbnail is a bug of the caller, which releases one only when it signed one.
+    /// name's extension. A version without a thumbnail of a known type is a bug of the caller, which releases one only
+    /// when it signed one, and it signs only a thumbnail of a known type.
     /// </summary>
     public static CourseThumbnailReleasedV1 ToCourseThumbnailReleasedV1(this CourseVersion version, BlobUrl readUrl)
     {
@@ -117,7 +118,8 @@ public static class EditorialIntegrationEventMappings
         Ensure.That(readUrl).IsNotNull();
 
         var thumbnail = version.Thumbnail ?? throw new UnreachableException($"The version {version.Id.Value} has no thumbnail to release.");
-        return new CourseThumbnailReleasedV1(version.Id.Value, ThumbnailUploads.TypeOf(thumbnail).ToV1(), readUrl.Url, readUrl.ExpiresAt);
+        var type = ThumbnailUploads.TypeOf(thumbnail).Match(known => known, () => throw new UnreachableException($"The thumbnail '{thumbnail.Value}' was signed though it has no thumbnail's extension."));
+        return new CourseThumbnailReleasedV1(version.Id.Value, type.ToV1(), readUrl.Url, readUrl.ExpiresAt);
     }
 
     private static ThumbnailTypeV1 ToV1(this ThumbnailType type) => type switch

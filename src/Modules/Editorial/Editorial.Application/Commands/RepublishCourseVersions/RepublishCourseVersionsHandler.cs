@@ -76,7 +76,7 @@ public sealed partial class RepublishCourseVersionsHandler(
                 if (version.PublishedAt is not null)
                 {
                     var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-                    var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, cancellationToken);
+                    var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
