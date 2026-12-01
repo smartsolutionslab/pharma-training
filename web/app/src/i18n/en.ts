@@ -282,6 +282,11 @@ export const en: MessageSchema = {
       course: {
         title: 'Choose a course',
         chosen: 'Chosen: {title}',
+        columns: {
+          title: 'Title',
+          version: 'Version',
+          validity: 'Validity',
+        },
         months: 'one month | {count} months',
         choose: 'Choose {title}',
         required: 'Choose a course.',
