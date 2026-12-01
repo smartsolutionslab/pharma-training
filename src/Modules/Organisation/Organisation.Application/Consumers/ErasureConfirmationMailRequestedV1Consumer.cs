@@ -16,7 +16,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Cons
 /// <para>
 /// It is idempotent by the erasure's state, not by <c>Metadata.EventIdentifier</c>: a send that failed must be sent
 /// again, and the handled confirmation is the key. An address the mail server refuses for good (a 5xx reply to RCPT TO) is
-/// given up and logged by the erasure's id only; the confirmation counts as mailed when any address took it. Any other
+/// given up and logged by the erasure's id only; the confirmation counts as mailed when any address took it, and as refused
+/// when there were addresses and the server refused every one (#512), so support never reads that as no address. Any other
 /// failed send forgets nothing and rethrows, so Wolverine retries and finally dead-letters the message, which holds ids
 /// only. When a send returned and a later one or the commit failed,
 /// the retry mails the addresses again (the gap ADR 0004 accepts for invitations). A membership that is invited or active
@@ -102,7 +103,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         await senders.RemoveAsync(person, cancellationToken);
 
         var now = Timestamp.From(time.GetUtcNow());
-        erasure.ConfirmationHandled(Confirmation(mailed), now);
+        erasure.ConfirmationHandled(Confirmation(confirmTo.Count, mailed), now);
         erasure.CompleteStep(ErasureModule.Organisation, now);
         await unitOfWork.PublishAsync(new PersonErasureRequestedV1(erasure.Id.Value, person.Value));
         // The account's deletion is Organisation's own work item, in the same commit: a Keycloak outage then retries the
@@ -139,12 +140,17 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         return [];
     }
 
-    /// <summary>Mailed when at least one address took the mail; no address when none was held or every one was refused.</summary>
-    private static ErasureConfirmation Confirmation(int mailed)
+    /// <summary>No address when none was held; refused when every address was refused for good (#512); mailed otherwise.</summary>
+    private static ErasureConfirmation Confirmation(int addresses, int mailed)
     {
-        if (mailed == 0)
+        if (addresses == 0)
         {
             return ErasureConfirmation.NoAddress;
+        }
+
+        if (mailed == 0)
+        {
+            return ErasureConfirmation.Refused;
         }
 
         return ErasureConfirmation.Mailed;

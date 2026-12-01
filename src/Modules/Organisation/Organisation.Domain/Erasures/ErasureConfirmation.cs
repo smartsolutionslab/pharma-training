@@ -6,9 +6,12 @@ public enum ErasureConfirmation
     /// <summary>Not handled yet: the mail is due.</summary>
     Pending,
 
-    /// <summary>Mailed to every address Organisation held for the person.</summary>
+    /// <summary>Mailed: at least one of the person's addresses took the mail.</summary>
     Mailed,
 
-    /// <summary>Organisation held no address for the person, so nothing was mailed.</summary>
+    /// <summary>No address was held for the person (neither Organisation's nor a verified account address), so nothing was mailed.</summary>
     NoAddress,
+
+    /// <summary>Addresses were held for the person, but the mail server refused every one of them for good (#512).</summary>
+    Refused,
 }

@@ -111,6 +111,7 @@ public class PersonErasureTests(AspireFixture aspire)
         confirmation.Text.ShouldNotContain(probe.Person.ToString());
         var read = await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
         read.ConfirmationMailed.ShouldBeTrue();
+        read.Confirmation.ShouldBe("Mailed", "the state travels by name (#512)");
         read.ConfirmationHandledAt.ShouldNotBeNull();
         var ended = await database.MemberAsync(membership, cancellationToken);
         ended.Status.ShouldBe("Ended");
@@ -623,6 +624,7 @@ public class PersonErasureTests(AspireFixture aspire)
 
         var read = await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
         read.ConfirmationMailed.ShouldBeFalse("an unverified address is not mailed");
+        read.Confirmation.ShouldBe("NoAddress", "no verified address was held");
         (await mailpit.CountToAsync(accountAddress, cancellationToken)).ShouldBe(0);
         (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(HttpStatusCode.NotFound, "the erased person's Keycloak account still exists");
     }
@@ -982,7 +984,7 @@ public class PersonErasureTests(AspireFixture aspire)
         public IReadOnlyList<CertificationIssuing.CertificateRow> All => [Retained, Old, Outside];
     }
 
-    private sealed record ErasureRead(Guid Id, DateTimeOffset RequestedAt, Guid RequestedBy, bool ConfirmationMailed, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+    private sealed record ErasureRead(Guid Id, DateTimeOffset RequestedAt, Guid RequestedBy, bool ConfirmationMailed, string Confirmation, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
 
     private sealed record ErasureStepRead(string Module, DateTimeOffset CompletedAt);
 
