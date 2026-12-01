@@ -88,7 +88,7 @@ public class SmtpMailSenderRecipientRefusalTests
             ? new SmtpCommandException(step, status, MailboxAddress.Parse(Recipient), text)
             : new SmtpCommandException(step, status, text);
         var client = Substitute.For<ISmtpClient>();
-        client.SendAsync(Arg.Any<MimeMessage>(), Arg.Any<CancellationToken>(), Arg.Any<ITransferProgress>()).ThrowsAsync(refusal);
+        client.SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(refusal);
         var sender = new SmtpMailSender(Settings.Of((ServerKey, "smtp://127.0.0.1:25"), (FromKey, "noreply@example.com")), new FakeTimeProvider(), () => client);
 
         return await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Mail, TestContext.Current.CancellationToken));
