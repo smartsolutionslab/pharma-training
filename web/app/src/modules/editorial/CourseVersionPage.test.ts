@@ -1457,3 +1457,43 @@ describe('a new version', () => {
     );
   });
 });
+
+// The course's description and thumbnail (#503) have a section of their own on the page: editable on a draft, read-only
+// otherwise. What the form does is CourseDetailsForm.test.ts's.
+describe('the description and thumbnail', () => {
+  const thumbnailUrl = `http://127.0.0.1:10000/devstoreaccount1/editorial/course-versions/${versionId}/thumbnails/0198c1a0-0000-7000-8000-0000000000f9.png?sp=r&sig=def`;
+
+  test('a draft shows its section, with the description in its field and the thumbnail as the preview', async () => {
+    version = Object.assign(versionOf('Draft'), { description: 'Hände richtig waschen.', thumbnailUrl });
+    await renderPage();
+
+    const section = await screen.findByRole('region', { name: t('editorial.details.title') });
+    expect(within(section).getByRole('textbox', { name: t('editorial.details.description') })).toHaveValue(
+      'Hände richtig waschen.',
+    );
+    expect(within(section).getByRole('img', { name: t('editorial.details.thumbnailAlt') })).toHaveAttribute(
+      'src',
+      thumbnailUrl,
+    );
+    expect(within(section).getByLabelText(t('editorial.details.thumbnail'))).toHaveAttribute('type', 'file');
+  });
+
+  test('the checklist of a draft without a description has the description open, first', async () => {
+    version = Object.assign(versionOf('Draft'), { description: null, thumbnailUrl: null });
+    await renderPage();
+
+    const checklist = screen.getByRole('list', { name: t('editorial.workflow.checklist.title') });
+    const first = within(checklist).getAllByRole('listitem')[0];
+    expect(first).toHaveTextContent(t('editorial.workflow.checklist.descriptionMissing'));
+    expect(first).toHaveTextContent(t('editorial.workflow.checklist.open'));
+  });
+
+  test('a published version shows its section read-only', async () => {
+    version = Object.assign(versionOf('Published'), { description: 'Hände richtig waschen.', thumbnailUrl: null });
+    await renderPage();
+
+    const section = await screen.findByRole('region', { name: t('editorial.details.title') });
+    expect(within(section).getByText('Hände richtig waschen.')).toBeInTheDocument();
+    expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});

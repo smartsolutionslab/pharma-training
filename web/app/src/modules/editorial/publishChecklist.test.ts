@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import type { EditorialQuestionDto } from '@/api/generated';
+import type { EditorialCourseVersionDto, EditorialQuestionDto } from '@/api/generated';
 import { setLanguage, t } from '@/i18n';
 import { approvedAi, handWritten, questionsUpTo, versionOf } from './courseTestFixtures';
 import { type ChecklistItem, publishChecklist } from './publishChecklist';
 
 // What blocks publishing a version (#26), as the course version page lists it for a draft and a version in review:
-// chapters, the blueprint's number of questions, every question approved, the version submitted, and, once this page's
+// the description (#503), first, chapters, the blueprint's number of questions, every question approved, the version submitted, and, once this page's
 // publish was refused by four eyes, why. Each item is met or open, with its catalog key and the values its text names.
 // The blueprint's count may come as a string (int64 in the OpenAPI document).
 
@@ -15,11 +15,32 @@ const approved = (count: number): EditorialQuestionDto[] =>
 
 const item = (items: ChecklistItem[], name: ChecklistItem['name']) => items.find((each) => each.name === name);
 
+/** The version with a description (#503), which it needs to be submitted and published. */
+const described = (version: EditorialCourseVersionDto) => ({ ...version, description: 'Hände richtig waschen.' });
+
 describe('a draft', () => {
-  test('lists chapters, questions, approval and submission, in that order, and only those', () => {
+  test('lists the description, chapters, questions, approval and submission, in that order, and only those', () => {
     const items = publishChecklist(versionOf('Draft'));
 
-    expect(items.map(({ name }) => name)).toEqual(['chapters', 'questions', 'approved', 'submitted']);
+    expect(items.map(({ name }) => name)).toEqual(['description', 'chapters', 'questions', 'approved', 'submitted']);
+  });
+
+  test('with a description has that met', () => {
+    expect(item(publishChecklist(described(versionOf('Draft'))), 'description')).toEqual({
+      name: 'description',
+      met: true,
+      key: 'editorial.workflow.checklist.description',
+      values: {},
+    });
+  });
+
+  test('without a description has that open', () => {
+    expect(item(publishChecklist({ ...versionOf('Draft'), description: null }), 'description')).toEqual({
+      name: 'description',
+      met: false,
+      key: 'editorial.workflow.checklist.descriptionMissing',
+      values: {},
+    });
   });
 
   test('with chapters has that met', () => {
@@ -153,8 +174,14 @@ describe('a version in review', () => {
     });
   });
 
+  test('without a description, as one submitted before #503, has that open', () => {
+    const version = { ...versionOf('InReview', { questions: approved(10) }), description: null };
+
+    expect(item(publishChecklist(version), 'description')?.met).toBe(false);
+  });
+
   test('ready to publish has every item met', () => {
-    const version = versionOf('InReview', { questions: approved(10) });
+    const version = described(versionOf('InReview', { questions: approved(10) }));
 
     expect(publishChecklist(version).every(({ met }) => met)).toBe(true);
   });
@@ -162,7 +189,14 @@ describe('a version in review', () => {
   test('whose publish four eyes refused because the editor submitted it adds that, open, last', () => {
     const items = publishChecklist(versionOf('InReview', { questions: approved(10) }), 'fourEyes');
 
-    expect(items.map(({ name }) => name)).toEqual(['chapters', 'questions', 'approved', 'submitted', 'fourEyes']);
+    expect(items.map(({ name }) => name)).toEqual([
+      'description',
+      'chapters',
+      'questions',
+      'approved',
+      'submitted',
+      'fourEyes',
+    ]);
     expect(items.at(-1)).toEqual({
       name: 'fourEyes',
       met: false,
@@ -175,6 +209,7 @@ describe('a version in review', () => {
     const items = publishChecklist(versionOf('InReview', { questions: approved(10) }), 'publisherApproved');
 
     expect(items.map(({ name }) => name)).toEqual([
+      'description',
       'chapters',
       'questions',
       'approved',
@@ -195,6 +230,20 @@ const texts: [string, Record<string, number>, number | undefined, string, string
   ['editorial.workflow.checklist.title', {}, undefined, 'Checkliste zur Veröffentlichung', 'Publishing checklist'],
   ['editorial.workflow.checklist.done', {}, undefined, 'Erfüllt:', 'Done:'],
   ['editorial.workflow.checklist.open', {}, undefined, 'Offen:', 'Open:'],
+  [
+    'editorial.workflow.checklist.description',
+    {},
+    undefined,
+    'Die Schulung hat eine Beschreibung.',
+    'The course has a description.',
+  ],
+  [
+    'editorial.workflow.checklist.descriptionMissing',
+    {},
+    undefined,
+    'Die Schulung braucht eine Beschreibung.',
+    'The course needs a description.',
+  ],
   ['editorial.workflow.checklist.chapters', {}, undefined, 'Die Version hat Kapitel.', 'The version has chapters.'],
   [
     'editorial.workflow.checklist.chaptersMissing',
