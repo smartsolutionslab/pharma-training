@@ -18,6 +18,7 @@ export const de = {
   },
   language: {
     label: 'Sprache',
+    current: 'Sprache: {language}',
     de: 'Deutsch',
     en: 'English',
   },

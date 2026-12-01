@@ -7,6 +7,7 @@ export const en: MessageSchema = {
   },
   language: {
     label: 'Language',
+    current: 'Language: {language}',
     de: 'Deutsch',
     en: 'English',
   },
