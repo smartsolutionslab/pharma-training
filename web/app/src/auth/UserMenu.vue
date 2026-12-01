@@ -18,7 +18,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { initialsOf } from '@/auth/initials';
 import { useAuth } from '@/auth/useAuth';
-import { i18n, type Language, type MessageKey } from '@/i18n';
+import { i18n } from '@/i18n';
+import { languageNames } from '@/shell/languageNames';
 import { useMenuFocusReturn } from '@/lib/useMenuFocusReturn';
 import LanguageOptions from '@/shell/LanguageOptions.vue';
 
@@ -32,8 +33,6 @@ const { locale } = i18n.global;
 const labelId = useId();
 const languagesId = useId();
 const returnFocus = useMenuFocusReturn('trigger');
-
-const languageNames: Record<Language, MessageKey> = { 'de-DE': 'language.de', 'en-GB': 'language.en' };
 
 const signedIn = computed(() =>
   name.value === undefined ? t('auth.signedIn') : t('auth.signedInAs', { name: name.value }),
@@ -61,6 +60,7 @@ const currentLanguage = computed(() => t('language.current', { language: t(langu
       <DropdownMenuSub>
         <DropdownMenuSubTrigger>{{ currentLanguage }}</DropdownMenuSubTrigger>
         <DropdownMenuSubContent inline :aria-labelledby="languagesId">
+          <!-- reka labels a submenu by its trigger with aria-labelledby, which an aria-label cannot override. -->
           <span :id="languagesId" hidden>{{ t('language.label') }}</span>
           <LanguageOptions />
         </DropdownMenuSubContent>

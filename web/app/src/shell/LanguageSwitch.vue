@@ -10,7 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { i18n, type Language, type MessageKey } from '@/i18n';
+import { i18n } from '@/i18n';
+import { languageNames } from '@/shell/languageNames';
 import { useMenuFocusReturn } from '@/lib/useMenuFocusReturn';
 import LanguageOptions from './LanguageOptions.vue';
 
@@ -23,8 +24,7 @@ const labelId = useId();
 const returnFocus = useMenuFocusReturn('trigger');
 
 // Each language is named in its own words, the same in both catalogs.
-const labels: Record<Language, MessageKey> = { 'de-DE': 'language.de', 'en-GB': 'language.en' };
-const current = computed(() => t(labels[locale.value]));
+const current = computed(() => t(languageNames[locale.value]));
 </script>
 
 <template>
