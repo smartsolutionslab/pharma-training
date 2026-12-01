@@ -12,15 +12,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  backend:
+  # The backend's tests run in parallel jobs (#519): one job alone came up against its 25 minutes, Integration.Tests
+  # taking 15 of them. unit runs the format check and every test project but Integration.Tests; integration runs that in
+  # shards (.github/scripts/integration-shard.sh); backend, the check branch protection requires, waits for both and
+  # runs the coverage gate over all of their reports, as test.sh does in one run locally.
+  unit:
     runs-on: ubuntu-latest
-    # Measured (#126): green runs took at most 12.0 minutes, failing ones 10.8; twice the longest, with room.
-    timeout-minutes: 25
-    # The integration tests start the AppHost through Aspire's testing host.
-    # Aspire's orchestrator also asks podman whether it runs unless the runtime is named; GitHub's runners carry podman,
-    # and that call can hang past the job and fail the AppHost's dependency check.
-    env:
-      ASPIRE_CONTAINER_RUNTIME: docker
+    # Measured (#519): about 6 minutes; twice that, with room.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -31,6 +30,36 @@ jobs:
       - name: Check formatting
         run: bash .github/scripts/format.sh --verify-no-changes
       - run: dotnet build build.proj -c Release
+      - name: Test
+        run: bash .github/scripts/test.sh --reports coverage --no-gate --skip tests/Integration.Tests/Integration.Tests.csproj
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-unit
+          path: coverage/
+          if-no-files-found: error
+
+  integration:
+    runs-on: ubuntu-latest
+    # Measured (#519): about 10 minutes per shard, the build and the application's start included; twice that.
+    timeout-minutes: 20
+    strategy:
+      # Every shard runs to the end, so one failing shard does not hide another's failures.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: integration (${{ matrix.shard }}/3)
+    # The integration tests start the AppHost through Aspire's testing host.
+    # Aspire's orchestrator also asks podman whether it runs unless the runtime is named; GitHub's runners carry podman,
+    # and that call can hang past the job and fail the AppHost's dependency check.
+    env:
+      ASPIRE_CONTAINER_RUNTIME: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dnx --yes aspire.cli@17.0.0 -- setup --install-path "$HOME/.aspire"
+      - run: dotnet build build.proj -c Release
       # The integration tests start the whole application, the web app included.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -39,7 +68,39 @@ jobs:
         with:
           node-version: 22
       - name: Test
-        run: bash .github/scripts/test.sh
+        run: bash .github/scripts/integration-shard.sh run ${{ matrix.shard }} 3 coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-integration-${{ matrix.shard }}
+          path: coverage/
+          if-no-files-found: error
+
+  backend:
+    runs-on: ubuntu-latest
+    needs: [unit, integration]
+    # Runs even when a job it needs failed or was cancelled, and fails then: a required check that is skipped would count
+    # as passed.
+    if: ${{ always() }}
+    timeout-minutes: 10
+    steps:
+      - name: Every test job passed
+        env:
+          UNIT: ${{ needs.unit.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+        run: |
+          echo "unit: $UNIT, integration: $INTEGRATION"
+          [ "$UNIT" = success ] && [ "$INTEGRATION" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage/
+          merge-multiple: true
+      - name: Coverage gate
+        run: dotnet msbuild .github/scripts/coverage-gate.proj -nologo -p:CoverageDirectory="$PWD/coverage"
 
   frontend:
     runs-on: ubuntu-latest
