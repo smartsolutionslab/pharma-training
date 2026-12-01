@@ -34,8 +34,6 @@ jobs:
       Parameters__postgres-username: placeholder
       Parameters__postgres-password: placeholder
       Parameters__database-roles-key: placeholder-database-roles-key-32-characters
-      Parameters__messaging-username: placeholder
-      Parameters__messaging-password: placeholder
       Parameters__keycloak-admin-password: placeholder
       Parameters__keycloak-erasure-client-secret: placeholder
       Parameters__smtp-from: placeholder
@@ -55,23 +53,6 @@ jobs:
         run: |
           dotnet tool install aspire.cli --version 17.0.0 --tool-path "$HOME/.aspire/bin"
           "$HOME/.aspire/bin/aspire" setup --install-path "$HOME/.aspire"
-      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011): a placeholder for each
-      # service host, found as the AppHost finds them (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module
-      # is listed here.
-      - name: Placeholders for each service's broker password
-        run: |
-          count=0
-          for project in src/Services/*/Host/Host.csproj; do
-            module="$(sed -n 's:.*<ModuleName>\(.*\)</ModuleName>.*:\1:p' "$project")"
-            if [ -z "$module" ]; then
-              echo "::error file=$project::$project names no <ModuleName>."
-              exit 1
-            fi
-            echo "Parameters__messaging-$module-password=placeholder" >> "$GITHUB_ENV"
-            count=$((count + 1))
-          done
-          echo "Set a broker password placeholder for $count services."
-          test "$count" -gt 0
       # What one environment declares alone (#130): production sends through the relay, staging to a Mailpit of its own.
       # A step guarded by its environment's name is that environment's (DeployWorkflowSetsEveryPublishedParameter).
       - name: Placeholders for production's relay

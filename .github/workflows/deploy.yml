@@ -5,7 +5,8 @@ name: deploy
 # deploys staging alone by default. It is the only path to Azure, and it runs only when someone starts it, at the
 # branch or tag they choose; rolling back is running it again at an earlier tag (README, "Roll back"). Every value comes
 # from the GitHub environment the job runs in: the secret or variable named like the parameter in upper snake case
-# (Parameters__postgres-password from POSTGRES_PASSWORD), and one MESSAGING_<MODULE>_PASSWORD per service. The one-time
+# (Parameters__postgres-password from POSTGRES_PASSWORD). Messaging needs none: each service reaches Service Bus under its
+# own managed identity (docs/adr/0053). The one-time
 # setup is in the README, "Deploy (Azure Container Apps)".
 on:
   workflow_dispatch:
@@ -66,33 +67,6 @@ jobs:
             exit 1
           fi
           echo "Deploying to $RESOURCE_GROUP in $LOCATION."
-      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011, D3), derived from the
-      # environment's one secret MESSAGING_SERVICES_KEY as HMAC-SHA256(key, <module>) in hex, for each service host found
-      # as the AppHost finds them (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module is listed here and a
-      # new one needs no secret of its own. The key reaches python3 through the environment, never a command line; no value
-      # is printed (WorkflowsNeverReadEverySecret).
-      - name: Each service's broker password
-        env:
-          MESSAGING_SERVICES_KEY: ${{ secrets.MESSAGING_SERVICES_KEY }}
-        run: |
-          if [ "${#MESSAGING_SERVICES_KEY}" -lt 32 ]; then
-            echo "::error::The environment's secret MESSAGING_SERVICES_KEY is missing or shorter than 32 characters (openssl rand -hex 32)."
-            exit 1
-          fi
-          count=0
-          for project in src/Services/*/Host/Host.csproj; do
-            module="$(sed -n 's:.*<ModuleName>\(.*\)</ModuleName>.*:\1:p' "$project")"
-            if [ -z "$module" ]; then
-              echo "::error file=$project::$project names no <ModuleName>."
-              exit 1
-            fi
-            password="$(MODULE="$module" python3 -c 'import hashlib, hmac, os; print(hmac.new(os.environ["MESSAGING_SERVICES_KEY"].encode(), os.environ["MODULE"].encode(), hashlib.sha256).hexdigest())')"
-            echo "::add-mask::$password"
-            echo "Parameters__messaging-$module-password=$password" >> "$GITHUB_ENV"
-            count=$((count + 1))
-          done
-          echo "Set the broker password of $count services."
-          test "$count" -gt 0
       - name: Deploy staging
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -103,8 +77,6 @@ jobs:
           Parameters__postgres-username: ${{ vars.POSTGRES_USERNAME }}
           Parameters__postgres-password: ${{ secrets.POSTGRES_PASSWORD }}
           Parameters__database-roles-key: ${{ secrets.DATABASE_ROLES_KEY }}
-          Parameters__messaging-username: ${{ vars.MESSAGING_USERNAME }}
-          Parameters__messaging-password: ${{ secrets.MESSAGING_PASSWORD }}
           Parameters__keycloak-admin-password: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
@@ -179,33 +151,6 @@ jobs:
             exit 1
           fi
           echo "Deploying to $RESOURCE_GROUP in $LOCATION."
-      # Every service has a broker password of its own, messaging-<module>-password (docs/adr/0011, D3), derived from the
-      # environment's one secret MESSAGING_SERVICES_KEY as HMAC-SHA256(key, <module>) in hex, for each service host found
-      # as the AppHost finds them (src/Services/*/Host/Host.csproj and its <ModuleName>), so no module is listed here and a
-      # new one needs no secret of its own. The key reaches python3 through the environment, never a command line; no value
-      # is printed (WorkflowsNeverReadEverySecret).
-      - name: Each service's broker password
-        env:
-          MESSAGING_SERVICES_KEY: ${{ secrets.MESSAGING_SERVICES_KEY }}
-        run: |
-          if [ "${#MESSAGING_SERVICES_KEY}" -lt 32 ]; then
-            echo "::error::The environment's secret MESSAGING_SERVICES_KEY is missing or shorter than 32 characters (openssl rand -hex 32)."
-            exit 1
-          fi
-          count=0
-          for project in src/Services/*/Host/Host.csproj; do
-            module="$(sed -n 's:.*<ModuleName>\(.*\)</ModuleName>.*:\1:p' "$project")"
-            if [ -z "$module" ]; then
-              echo "::error file=$project::$project names no <ModuleName>."
-              exit 1
-            fi
-            password="$(MODULE="$module" python3 -c 'import hashlib, hmac, os; print(hmac.new(os.environ["MESSAGING_SERVICES_KEY"].encode(), os.environ["MODULE"].encode(), hashlib.sha256).hexdigest())')"
-            echo "::add-mask::$password"
-            echo "Parameters__messaging-$module-password=$password" >> "$GITHUB_ENV"
-            count=$((count + 1))
-          done
-          echo "Set the broker password of $count services."
-          test "$count" -gt 0
       - name: Deploy production
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -216,8 +161,6 @@ jobs:
           Parameters__postgres-username: ${{ vars.POSTGRES_USERNAME }}
           Parameters__postgres-password: ${{ secrets.POSTGRES_PASSWORD }}
           Parameters__database-roles-key: ${{ secrets.DATABASE_ROLES_KEY }}
-          Parameters__messaging-username: ${{ vars.MESSAGING_USERNAME }}
-          Parameters__messaging-password: ${{ secrets.MESSAGING_PASSWORD }}
           Parameters__keycloak-admin-password: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
           Parameters__smtp-host: ${{ vars.SMTP_HOST }}
