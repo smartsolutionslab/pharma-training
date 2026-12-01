@@ -1093,6 +1093,7 @@ export const en: MessageSchema = {
       'invalid-chapter-text': "A chapter's text has 1 to {max} characters and must not be blank.",
       'invalid-chapter-title': "A chapter's title has 1 to {max} characters and must not be blank.",
       'invalid-course-title': "A course's title has 1 to {max} characters and must not be blank.",
+      'invalid-description': 'A description has 1 to 500 characters of plain text.',
       'invalid-passing-score': 'The passing score is between {min} and {max} percent.',
       'invalid-question-count': 'A test has {min} to {max} questions.',
       'invalid-question-text': 'A question has 1 to {max} characters and must not be blank.',

@@ -35,6 +35,9 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     public CourseTitle Title { get; private set; } = default!;
 
+    /// <summary>The course's description (#503), required to submit and to publish; null until an editor sets one.</summary>
+    public CourseDescription? Description { get; private set; }
+
     public TestBlueprint Blueprint { get; private set; } = default!;
 
     public CourseVersionStatus Status { get; private set; }
@@ -114,7 +117,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             return Failure(CourseVersionErrors.NotPublished(Id, Status));
         }
 
-        var next = new CourseVersion(id, Course, Number.Next(), Title, Blueprint, editor);
+        var next = new CourseVersion(id, Course, Number.Next(), Title, Blueprint, editor) { Description = Description };
         var chapterIds = new Dictionary<ChapterId, ChapterId>();
         foreach (var chapter in chapters)
         {
@@ -262,6 +265,23 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         }
 
         Title = title;
+        return Success(Unit.Value);
+    }
+
+    /// <summary>
+    /// Sets or replaces a draft's description (#503). It is no test content: it sends no question back to review and
+    /// records nobody for four eyes.
+    /// </summary>
+    public Result<Unit, DomainError> Describe(CourseDescription description)
+    {
+        Ensure.That(description).IsNotNull();
+
+        if (!IsDraft)
+        {
+            return Failure(CourseVersionErrors.NotADraft(Id, Status));
+        }
+
+        Description = description;
         return Success(Unit.Value);
     }
 

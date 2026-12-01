@@ -1126,6 +1126,7 @@ export const de = {
       'invalid-chapter-text': 'Der Text eines Kapitels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-chapter-title': 'Der Titel eines Kapitels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-course-title': 'Der Titel einer Schulung hat 1 bis {max} Zeichen und darf nicht leer sein.',
+      'invalid-description': 'Eine Beschreibung hat 1 bis 500 Zeichen reinen Text.',
       'invalid-passing-score': 'Die Bestehensgrenze liegt zwischen {min} und {max} Prozent.',
       'invalid-question-count': 'Ein Test hat {min} bis {max} Fragen.',
       'invalid-question-text': 'Eine Frage hat 1 bis {max} Zeichen und darf nicht leer sein.',

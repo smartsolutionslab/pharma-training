@@ -14,6 +14,8 @@ public static class CourseVersionFailures
 
     public static ApiError InvalidChapterTitle() => new InvalidChapterTitle();
 
+    public static ApiError InvalidDescription() => new InvalidDescription();
+
     public static ApiError InvalidChapterText() => new InvalidChapterText();
 
     public static ApiError InvalidChapterOrder() => new InvalidChapterOrder();
