@@ -1,5 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -101,6 +103,34 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         // answer, not the edge's that no destination is up.
         using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
         ((int)again.StatusCode).ShouldBeLessThan(500, $"Compliance answered {(int)again.StatusCode} after its restart.");
+    }
+
+    /// <summary>
+    /// #580: a host that crashes natively (a segfault, a bus error) logs nothing either; the runtime then writes a mini dump
+    /// of it into the run's dump directory, which CI keeps when a shard fails. A kill by SIGKILL leaves none, which tells
+    /// the two apart too.
+    /// </summary>
+    [Fact]
+    public async Task Every_service_host_writes_a_mini_dump_into_the_runs_dump_directory_when_it_crashes()
+    {
+        var model = aspire.App.Services.GetRequiredService<DistributedApplicationModel>();
+        var execution = aspire.App.Services.GetRequiredService<DistributedApplicationExecutionContext>();
+
+        foreach (var service in aspire.Services)
+        {
+            var resource = model.Resources.OfType<DotnetProjectResource>().Single(each => each.Name == service);
+            var context = new EnvironmentCallbackContext(execution, resource, cancellationToken: TestContext.Current.CancellationToken);
+            foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
+            {
+                await callback.Callback(context);
+            }
+
+            context.EnvironmentVariables.ShouldContainKeyAndValue("DOTNET_DbgEnableMiniDump", "1", $"{service} writes no dump when it crashes.");
+            context.EnvironmentVariables.ShouldContainKey("DOTNET_DbgMiniDumpName", $"{service} names no dump file.");
+            context.EnvironmentVariables["DOTNET_DbgMiniDumpName"].ShouldBeOfType<string>().ShouldStartWith(AspireFixture.DumpDirectory, Case.Sensitive);
+        }
+
+        Directory.Exists(AspireFixture.DumpDirectory).ShouldBeTrue("The fixture creates the dump directory before the hosts start.");
     }
 
     /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
