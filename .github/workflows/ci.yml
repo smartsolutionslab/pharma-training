@@ -113,9 +113,20 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    # A broken web image fails frontend, the check the board and the review step watch, not only a job of its own (#568).
+    # It runs even when web-image failed or was cancelled, and fails then: a required check that is skipped would count as
+    # passed.
+    needs: web-image
+    if: ${{ always() }}
     # Measured (#126): runs took at most 3.5 minutes.
     timeout-minutes: 10
     steps:
+      - name: The web image built
+        env:
+          WEB_IMAGE: ${{ needs.web-image.result }}
+        run: |
+          echo "web-image: $WEB_IMAGE"
+          [ "$WEB_IMAGE" = success ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
