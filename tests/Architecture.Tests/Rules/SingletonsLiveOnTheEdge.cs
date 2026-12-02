@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -76,9 +77,8 @@ public sealed class SingletonsLiveOnTheEdge : IArchitectureRule
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Messaging:Queue", "unused");
-            builder.UseSetting("Messaging:Publishers:unused", "unused");
+            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
+            builder.UseSetting("Messaging:Subscription", "unused");
             builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
             builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
             builder.UseSetting("Mail:From", "noreply@example.com");

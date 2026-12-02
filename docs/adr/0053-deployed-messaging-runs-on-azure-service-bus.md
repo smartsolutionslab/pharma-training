@@ -104,3 +104,67 @@ either alone stops every integration test that crosses the broker.
   the deploy that ships it. A service started before its entities exist fails at startup, not silently.
 - Moving off the generator's transport costs a hand-merged `fabric upgrade` for these files, until fabric marks the
   transport changeable or this project records `azure-service-bus` through a fabric command that allows it.
+
+## Amendment (#532, steps 2 to 5): as built
+
+Steps 2 to 5 land in one pull request. Once the transport changes, the RabbitMQ-only tests and the deploy's messaging
+secrets have nothing left to test or set, so leaving them for later pull requests would break main in between.
+
+- **Entities from the AppHost in both modes.** Run mode declares the same topics and subscriptions as the Bicep
+  (`AddServiceBusTopic`, `AddServiceBusSubscription`). Wolverine's `AutoProvision` is off everywhere, so the integration
+  tests meet exactly the entities Azure will have.
+- **No management address, not even the emulator's.** Fabric's pack passes `messaging-management`; this project passes
+  none.
+  - A service makes no management request at all: it creates no entity and checks none (`TopicIsExternallyOwned`), and
+    Wolverine's system queues are off.
+  - Without the address, a management request would fail against the emulator just as it would 401 in Azure, where no
+    service holds *Manage*. So the integration tests show that no service needs it.
+  - On a deployed service, a start-up `401` or `UnauthorizedAccessException` from Service Bus therefore points at a
+    missing role, not at a missing entity (README, check 5).
+- **A topic nobody consumes yet.**
+  - The emulator refuses to start with a topic that has no subscription; Azure accepts one.
+  - In run mode alone, each such topic gets the subscription `unconsumed`. Its messages live five minutes and no one
+    reads them.
+  - The topic itself stays, so the publisher's sends succeed rather than retrying from its outbox without end.
+- **Dead letters stay Wolverine's.**
+  - Every subscription listener has the durable inbox (`UseDurableInboxOnAllListeners`). A message is stored in the
+    service's inbox and completed on Service Bus before any consumer runs.
+  - A message given up on is dead-lettered into `wolverine.wolverine_dead_letters`, never into a subscription's
+    `$DeadLetterQueue`. So is one the check below refuses.
+  - `BrokerPublisherIntegrityTests` and `PersonErasureTests` read the dead letters from the table.
+  - **The one exception: the inbox cannot store the message.** Wolverine's system queues stay off, since their reply
+    queue is named per node and no service may create a queue. So a message the listener cannot put in the inbox (its
+    database is down) is requeued by sending a copy to the event's topic, which the consumer's role refuses in Azure.
+    The original then stays locked until its lock lapses, and Service Bus delivers it again. Each module's subscription
+    is delivered up to 20 times (the emulator's limit of 10 in run mode), which rides out about 20 minutes of outage at
+    the default one-minute lock. After that the message lands in the subscription's own `$DeadLetterQueue`, and the
+    README says how to send it back ([owner decision, 2026-12-02](https://github.com/smartsolutionslab/pharma-training/pull/537#issuecomment-7349602461)).
+- **The check of D5, as built.**
+  - `EventTopics.RefusalOf` refuses, before every consumer, an envelope whose type is not the event of the topic named
+    in its listener's address (`asb://topic/<topic>/<subscription>`).
+  - `IncomingEnvelopeGuard` wraps Wolverine's Service Bus mapping and keeps what ADR 0011's mapper did besides the broker
+    user:
+    - a type that is no module's event in JSON is replaced by one no handler has;
+    - an unreadable message is refused under its sender's id rather than retried without end;
+    - a control character in the sender's `source` is escaped before it reaches a text column (#230, #232, #338).
+- **Images by digest.** The emulator 2.0.1 and its SQL Server, `2022-CU28-ubuntu-22.04`, are pinned by their index
+  digests, as the broker was (#445). Aspire's own SQL Server tag, `2022-latest`, moves with every update.
+- **Where the publisher proof holds, and where it does not.**
+  - Under RabbitMQ, the proof that an event came from its own module was the AMQP `user_id`, and the broker enforced it
+    in run mode and in the integration tests as well.
+  - Now it is RBAC alone, and only in a deployment. The emulator gives every service its root key, so no live test can
+    show that a service is refused a send to another module's topic. `AppHostServiceBusTests` pins the role assignments
+    in the published Bicep instead, and the topic check above still refuses a forged type in every mode.
+  - Standard is reached over its public endpoint. Microsoft Entra ID, through the managed identities and their roles, is
+    the only barrier in front of the namespace; there is no network one.
+- **Keys for the emulator alone.** A host refuses a connection string that carries a key unless it is the emulator's
+  (`UseDevelopmentEmulator=true`), so a published service never starts on a key, whatever the namespace allows.
+- **Owner decisions on review (2026-12-02, on #532).**
+  - Standard's 256 KB message limit: a course version's content travels by claim check (#547), and Editorial stops
+    sending the older events that still embed it (#553). #532 is not deployed to Azure before both have merged.
+  - The switch itself is drained first, by the README's "Switch messaging from RabbitMQ to Service Bus".
+    `RabbitMqOutboxCutover` in the MigrationRunner is a backstop for outgoing envelopes, not a migration of the inbox
+    or the dead letters, which a new host refuses as not having come through their event's topic.
+  - A message the inbox cannot store is redelivered up to 20 times, then dead-lettered natively; the edge stays closed
+    after the deploy until every service runs its new revision (two-phase deploy). Both recorded on #537:
+    https://github.com/smartsolutionslab/pharma-training/pull/537#issuecomment-7349602461.

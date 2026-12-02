@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Npgsql;
-using RabbitMQ.Client;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentAttempts;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentDatabase;
 
@@ -127,20 +126,16 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     }
 
     /// <summary>Every message the queue receives while the test watches it, for several passes of every sweep.</summary>
-    private static async Task<List<JsonElement>> ReceivedWhileWatchingAsync(IChannel channel, string queue, CancellationToken cancellationToken)
+    private static async Task<List<JsonElement>> ReceivedWhileWatchingAsync(BrokerChannel channel, string queue, CancellationToken cancellationToken)
     {
         List<JsonElement> received = [];
         var started = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(started) < Watched)
         {
-            var delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
-            if (delivery is null)
+            if (await Broker.TryReceiveAsync<JsonElement>(channel, queue, cancellationToken) is { } message)
             {
-                await Task.Delay(PollInterval, cancellationToken);
-                continue;
+                received.Add(message);
             }
-
-            received.Add(JsonSerializer.Deserialize<JsonElement>(delivery.Body.Span, JsonSerializerOptions.Web));
         }
 
         return received;

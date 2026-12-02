@@ -1,6 +1,6 @@
 # 0011: Each service has a broker user of its own
 
-**Status:** Accepted (#183). The owner decided on 2026-11-22, in the review of #180, that each service gets its own broker user and secret parameters in run mode and once published. Amended after the review of 10e2dcd: user names are the modules' and placeholders like the passwords, and the broker's entrypoint fails closed (D3, D4). D5 (#202) adds the integrity of event types, which the owner required before going live in the review of #200. To be superseded by [ADR 0053](0053-deployed-messaging-runs-on-azure-service-bus.md) (Azure Service Bus, #532) once its step 5 is merged.
+**Status:** Accepted (#183). The owner decided on 2026-11-22, in the review of #180, that each service gets its own broker user and secret parameters in run mode and once published. Amended after the review of 10e2dcd: user names are the modules' and placeholders like the passwords, and the broker's entrypoint fails closed (D3, D4). D5 (#202) adds the integrity of event types, which the owner required before going live in the review of #200. **Superseded by [ADR 0053](0053-deployed-messaging-runs-on-azure-service-bus.md)** (Azure Service Bus, #532): no service has a broker user any more. D5's guarantee is kept by the topic check and the incoming guard ADR 0053 describes.
 
 ## Context
 

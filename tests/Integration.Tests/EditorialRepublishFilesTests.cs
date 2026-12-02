@@ -32,7 +32,8 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
     private static readonly HttpClient Storage = new();
 
     /// <summary>
-    /// The queue is bound after the version was published, so only the republish can bring its release. The URL expires
+    /// The subscription is made after the version was published, so it receives the republish's release, and at most a late
+    /// copy of the publish's own, which the test passes over. The URL expires
     /// fifteen minutes after it was signed, rounded down to the second, so one signed at the republish expires no earlier
     /// than fifteen minutes after the request went out, less that second.
     /// </summary>
@@ -55,7 +56,14 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
 
         counts.FileReleases.ShouldBeGreaterThanOrEqualTo(1);
         counts.FileReleases.ShouldBeLessThanOrEqualTo(counts.CourseVersions);
-        var released = await Broker.ReceiveAsync<JsonElement>(channel, queue, received => VersionOf(received) == versionId, cancellationToken);
+        // The version's own release, from its publish, may still reach the subscription after it is made: the outbox sends it
+        // after the publish answers. The republish's is the one whose URL was signed after the republish went out.
+        var signedFrom = republishedFrom.Add(UrlLifetime).AddSeconds(-1);
+        var released = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            queue,
+            received => VersionOf(received) == versionId && received.GetProperty("files").EnumerateArray().All(file => file.GetProperty("expiresAt").GetDateTimeOffset() >= signedFrom),
+            cancellationToken);
         var file = released.GetProperty("files").EnumerateArray().ShouldHaveSingleItem();
         file.GetProperty("chapterId").GetGuid().ShouldBe(chapterId);
         file.GetProperty("kind").GetString().ShouldBe("Pdf");

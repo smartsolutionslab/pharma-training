@@ -3,11 +3,11 @@ using SmartSolutionsLab.PharmaTraining.Host.Messaging;
 namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
 
 /// <summary>
-/// Which module a broker message's type names (#230). Only a name whose module and event are made of
+/// Which module a message type names (#230, docs/adr/0053). Only a name whose module and event are made of
 /// <c>[A-Za-z0-9_]</c> names one: a type with any other character, a NUL among them, is refused like an unknown type,
 /// since PostgreSQL refuses to store it in the inbox and Wolverine would requeue the message without end.
 /// </summary>
-public class BrokerPublishersTests
+public class EventModuleNamesTests
 {
     private const string Contracts = "SmartSolutionsLab.PharmaTraining.Contracts.";
 
@@ -17,7 +17,7 @@ public class BrokerPublishersTests
     [InlineData(Contracts + "Some_Module2.Event_V2", "Some_Module2")]
     public void A_contracts_event_names_its_module(string typeName, string module)
     {
-        BrokerPublishers.ModuleOf(typeName).ShouldBe(module);
+        EventTopics.ModuleOf(typeName).ShouldBe(module);
     }
 
     [Theory]
@@ -48,7 +48,7 @@ public class BrokerPublishersTests
     [InlineData(null)]
     public void A_type_that_is_no_plain_contracts_event_names_no_module(string? typeName)
     {
-        BrokerPublishers.ModuleOf(typeName).ShouldBeNull($"ModuleOf accepted the type {Escaped(typeName)}.");
+        EventTopics.ModuleOf(typeName).ShouldBeNull($"ModuleOf accepted the type {Escaped(typeName)}.");
     }
 
     /// <summary>The type name with every character outside printable ASCII spelt as its code point, so a failure shows it.</summary>

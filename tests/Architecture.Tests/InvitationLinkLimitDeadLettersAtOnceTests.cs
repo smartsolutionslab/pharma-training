@@ -7,6 +7,7 @@ using SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using Wolverine;
 using Wolverine.ErrorHandling;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests;
 
@@ -94,9 +95,8 @@ public class InvitationLinkLimitDeadLettersAtOnceTests
         {
             builder.UseEnvironment(Environments.Production);
             builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
-            builder.UseSetting("Messaging:Queue", "unused");
-            builder.UseSetting("Messaging:Publishers:unused", "unused");
+            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
+            builder.UseSetting("Messaging:Subscription", "unused");
             builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
             builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
             builder.UseSetting("Mail:From", "noreply@example.com");

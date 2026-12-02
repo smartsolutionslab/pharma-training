@@ -74,6 +74,10 @@ await using (await MigrationGate.EnterAsync(administrator, host.Services.GetRequ
     // Wolverine does not make.
     await ModuleMessageStorage.BuildAsync(administrator, CancellationToken.None);
 
+    // What the outbox still holds for RabbitMQ goes to its event's topic instead, before the service starts on Service Bus
+    // (#532, docs/adr/0053); once nothing is left for RabbitMQ, this changes nothing.
+    await RabbitMqOutboxCutover.RetargetAsync(administrator, CancellationToken.None);
+
     // After every migration of the run, so the role's grants cover what they made and it never keeps write access to a
     // migration history table they made. The run fails, naming the object and the role, if the role owns anything in the
     // database, and takes back any CREATE it holds on a schema.

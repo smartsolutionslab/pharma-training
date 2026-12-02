@@ -1,302 +1,214 @@
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Azure;
+using Azure.Provisioning;
+using Azure.Provisioning.ServiceBus;
 
 namespace Aspire.Hosting;
 
 /// <summary>
-/// The broker, RabbitMQ, as a container whose data outlives a restart on a named volume, published to staging without one
-/// (#498). In run mode it has its management
-/// UI and the admin user and password Aspire generates, as it always had. Published (docs/adr/0005), it is a Container App
-/// that never runs a second replica, without the management UI, with the admin user and password the deployment sets.
-/// No service holds the admin's credentials (docs/adr/0011): every service connects as a user of its own, named after its
-/// module, who may configure, write and read its own queue, the exchanges of its own module's events and the exchanges of
-/// the events it consumes (<see cref="MessagingTopology"/>), and nothing else. The broker imports those users, the admin
-/// and their permissions at every boot from a definitions document the AppHost composes, handed to it as the environment
-/// variable <c>BROKER_DEFINITIONS</c>. The document carries no user name and no password: each is the placeholder
-/// <c>@@&lt;VARIABLE&gt;@@</c> of a variable of the broker's own (<c>RABBITMQ_DEFAULT_USER</c> and <c>RABBITMQ_DEFAULT_PASS</c>
-/// for the admin, <c>BROKER_USER_&lt;MODULE&gt;</c> and <c>BROKER_PASSWORD_&lt;MODULE&gt;</c> for each service), which the
-/// entrypoint fills in and checks. Published, every password and each service's connection string are Key Vault secrets;
-/// the document is a plain value.
+/// Messaging on Azure Service Bus (docs/adr/0053, #532): Aspire's emulator in run mode, a Standard namespace without local
+/// (SAS) authentication once published, as Aspire writes it. Every integration event a module publishes has a topic, named
+/// after the event's full name in lower case as Wolverine names it, and every module that consumes it a subscription of
+/// its own, named after the module, both from <see cref="MessagingTopology"/>: nothing lists a module, and the integration
+/// tests meet the entities Azure will have. The services create none (Wolverine's provisioning stays off), so no service
+/// holds the Manage right, and none is given a management address. Published, a service's identity may send to the topics of its own module's events (Azure Service
+/// Bus Data Sender, scoped to each topic) and receive from its own subscriptions (Data Receiver, scoped to each), and
+/// nothing else; the namespace grants no app a role of its own. The pieces fabric's azure-service-bus pack writes (the
+/// emulator, <c>Messaging__Subscription</c>) are written as the pack writes them; its management address and Wolverine's
+/// provisioning are left out on purpose (docs/adr/0053).
 /// </summary>
-public static partial class Messaging
+public static class Messaging
 {
     private const string Name = "messaging";
 
-    private const string DefinitionsVariable = "BROKER_DEFINITIONS";
+    private const string NamespaceNameParameter = "messaging_outputs_name";
 
-    private const string VirtualHost = "/";
+    // The emulator and the SQL Server it keeps its entities in, as Aspire 17 runs them, by their digests so every machine
+    // runs the same and a tag pushed again cannot change it (as RabbitMQ's were, #445). Aspire's default SQL Server tag,
+    // 2022-latest, moves with every update; 2022-CU28-ubuntu-22.04 is what it named on 2026-12-01. To move either, take the
+    // new tag's index digest (docker buildx imagetools inspect mcr.microsoft.com/<image>:<tag>) and name both here.
+    private const string EmulatorTag = "2.0.1";
 
-    private const string AdminUserVariable = "RABBITMQ_DEFAULT_USER";
+    private const string EmulatorDigest = "5a96d893b245031740f7d46e0fe5ff282d24b78c4b7d761dd57590f3f010a9b3";
 
-    private const string AdminPasswordVariable = "RABBITMQ_DEFAULT_PASS";
+    private const string SqlServerTag = "2022-CU28-ubuntu-22.04";
 
-    private const string UserVariablePrefix = "BROKER_USER_";
+    private const string SqlServerDigest = "4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f";
 
-    private const string PasswordVariablePrefix = "BROKER_PASSWORD_";
+    // Azure's built-in roles, by id.
+    private const string DataSenderRoleId = "69a216fc-b8fb-44d8-bc22-1f3c2cd27a39";
 
-    // RabbitMQ 4.3.8's multi-platform index digests, with its management plugin in run mode and without it published, so
-    // every machine and every deployment runs the same broker and a tag pushed again cannot change it, as with Mailpit
-    // (#445). A floating 4.3 tag left a machine on 4.3.7, which refused a permission pattern over 1024 bytes and stopped at
-    // boot. Aspire names the image by its digest alone; to move it, take the new tag's digests from Docker Hub
-    // (docker buildx imagetools inspect rabbitmq:<version>-management and rabbitmq:<version>), name the version here and
-    // check BrokerPermissionPattern.MaximumLength against it.
-    private const string RunModeDigest = "8379d558577b24d4a4e543982102fd72707424862b3e0bb878fd3a90c346dc0e";
+    private const string DataReceiverRoleId = "4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0";
 
-    private const string PublishedDigest = "5229e50888ca62aefe469dca4fbab87e3fa7289089b0a60f3eaf2cdb4e0ac4d1";
+    // In run mode, the subscription of a topic no module consumes yet, which the emulator requires and no one reads.
+    private const string Unconsumed = "unconsumed";
+
+    private static readonly TimeSpan UnconsumedLifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// The broker's entrypoint. It fills in each placeholder <c>@@&lt;VARIABLE&gt;@@</c> it finds in the definitions, the
-    /// document's own, not the variables that happen to be set, and fails closed: the boot fails, naming the variable and
-    /// never printing its value, when a placeholder names a variable that is not one of the broker's user or password
-    /// variables, or one that is not set, empty or holds a character outside <c>[A-Za-z0-9._~-]</c> (URI-safe, as the
-    /// connection strings need, and needing no escape in JSON; spelled out, so no locale widens it), when two user
-    /// variables name the same user, or when anything that looks like a placeholder is left. No value holds <c>@</c>, so no
-    /// value can bring in another placeholder. It writes the document to the container's own layer (never the data
-    /// volume) and has RabbitMQ load it at boot. Both files are root's and readable by the group rabbitmq alone (0640), so
-    /// the broker can read its definitions but not change them. The image lets the user rabbitmq own <c>/etc/rabbitmq</c>
-    /// and its <c>conf.d</c>, so a process of an earlier boot of the same container could have left a symlink at either
-    /// directory or at either file: the boot fails unless both directories are directories of their own, each file's path
-    /// is cleared before it is written, a write never replaces a regular file that reappeared meanwhile (<c>noclobber</c>,
-    /// which bash applies to regular files alone), each file is created under the script's <c>umask</c> of 077 (so it is
-    /// root's alone until handed over, and RabbitMQ starts with 077 too), and, as root, its owner is changed rather than a
-    /// symlink's target's and its mode set to 0640 by <c>chmod</c> on the regular file just written, which also undoes
-    /// whatever a default ACL left on <c>conf.d</c> would have given it. It then starts the image's own entrypoint in its place without
-    /// the admin's password or any <c>BROKER_*</c> variable, as <c>env</c> lists them: bash does not see one whose name is
-    /// not a shell identifier, so it could not unset it, yet would hand it on. The image starts as root and its entrypoint
-    /// runs RabbitMQ as the user rabbitmq.
+    /// How often a subscription delivers a message before it dead-letters it natively. Wolverine's system queues are off,
+    /// so a requeue's copy, sent to the topic, is refused in Azure, where the consumer may not send there: the message
+    /// stays locked until the lock lapses and is delivered again. Twenty deliveries at the default lock of a minute ride
+    /// out a short outage of the service's inbox database (docs/adr/0053). The emulator takes at most ten, its own limit,
+    /// which run mode and the integration tests use.
     /// </summary>
-    private const string Entrypoint = """
-        set -eu
-        set -o noclobber
-        umask 077
-        placeholder='@@([A-Za-z0-9_]+)@@'
-        safe='^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~-]+$'
-        refuse() { printf '%s\n' "$1" >&2; exit 1; }
-        for directory in /etc/rabbitmq /etc/rabbitmq/conf.d; do
-          [ -d "$directory" ] && [ ! -L "$directory" ] || refuse "$directory is not a directory of its own (missing, or a symlink); the broker's config is written there."
-        done
-        declare -A users=()
-        definitions="$BROKER_DEFINITIONS"
-        while [[ "$definitions" =~ $placeholder ]]; do
-          variable="${BASH_REMATCH[1]}"
-          case "$variable" in
-            RABBITMQ_DEFAULT_USER|BROKER_USER_?*|RABBITMQ_DEFAULT_PASS|BROKER_PASSWORD_?*) ;;
-            *) refuse "The broker definitions hold the placeholder of $variable, which is not one of the broker's user or password variables.";;
-          esac
-          [ -n "${!variable+set}" ] || refuse "$variable is not set; the broker definitions need it."
-          value="${!variable}"
-          [ -n "$value" ] || refuse "$variable is empty; the broker definitions need a value."
-          [[ "$value" =~ $safe ]] || refuse "$variable holds a character other than A-Z, a-z, 0-9, '.', '_', '~' and '-', which the broker definitions refuse."
-          case "$variable" in
-            RABBITMQ_DEFAULT_USER|BROKER_USER_*)
-              [ -z "${users[$value]+set}" ] || refuse "${users[$value]} and $variable name the same broker user."
-              users[$value]="$variable";;
-          esac
-          definitions="${definitions//"@@$variable@@"/"$value"}"
-        done
-        unset value users
-        case "$definitions" in *@@*) refuse "The broker definitions hold a placeholder that names no variable; a placeholder is @@<VARIABLE>@@ of letters, digits and _.";; esac
-        rm -f /tmp/rabbitmq-definitions.json
-        printf '%s' "$definitions" > /tmp/rabbitmq-definitions.json
-        unset definitions
-        rm -f /etc/rabbitmq/conf.d/90-definitions.conf
-        printf 'load_definitions = /tmp/rabbitmq-definitions.json\n' > /etc/rabbitmq/conf.d/90-definitions.conf
-        if [ "$(id -u)" = 0 ]; then
-          chown -h root:rabbitmq /tmp/rabbitmq-definitions.json /etc/rabbitmq/conf.d/90-definitions.conf
-          chmod 0640 /tmp/rabbitmq-definitions.json /etc/rabbitmq/conf.d/90-definitions.conf
-        fi
-        unset RABBITMQ_DEFAULT_PASS
-        drop=()
-        while IFS= read -r -d '' entry; do
-          case "${entry%%=*}" in BROKER_*) drop+=(-u "${entry%%=*}");; esac
-        done < <(env -0)
-        exec env "${drop[@]}" docker-entrypoint.sh rabbitmq-server
-        """;
+    private const int MostDeliveries = 20;
 
-    public static MessagingBroker AddMessaging(this IDistributedApplicationBuilder builder, DeploymentSecrets secrets)
+    private const int MostDeliveriesOfTheEmulator = 10;
+
+    // An Aspire resource name: letters, digits and hyphens, at most 64 characters.
+    private const int MaximumResourceNameLength = 64;
+
+    public static MessagingBroker AddMessaging(this IDistributedApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(secrets);
 
-        if (!secrets.IsPublishing)
+        // No app is granted Aspire's default role on the namespace (Data Owner): each service gets its own, per topic and
+        // per subscription, below.
+        var messaging = builder.AddAzureServiceBus(Name).ClearDefaultRoleAssignments();
+        if (builder.ExecutionContext.IsRunMode)
         {
-            var broker = builder.AddRabbitMQ(Name)
-                .WithManagementPlugin()
-                .WithImageSHA256(RunModeDigest)
-                .WithDataVolume();
-            // Each service's password is generated once and kept in the AppHost's user secrets, like the admin's, so the
-            // users on the data volume keep theirs; letters and digits alone, so it needs no escaping in a URI or in JSON.
-            var users = Users(builder, module => builder.AddParameter($"{Name}-{module}-password", new GenerateParameterDefault { MinLength = 22, Special = false }, secret: true, persist: true));
-            var address = broker.Resource.PrimaryEndpoint.Property(EndpointProperty.HostAndPort);
-            WithDefinitionsAtBoot(broker).WithEnvironment(DefinitionsVariable, Definitions(users));
-            foreach (var user in users)
+            messaging.RunAsEmulator(emulator => emulator
+                .WithImageTag(EmulatorTag)
+                .WithImageSHA256(EmulatorDigest)
+                .WithSqlServer(sqlServer => sqlServer.WithImageTag(SqlServerTag).WithImageSHA256(SqlServerDigest)));
+        }
+
+        var modules = builder.ServiceHosts().Select(service => service.Module).Order(StringComparer.Ordinal).ToList();
+        var topics = new SortedDictionary<string, IResourceBuilder<AzureServiceBusTopicResource>>(StringComparer.Ordinal);
+        foreach (var @event in modules.SelectMany(module => MessagingTopology.Of(module).Published).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            topics.Add(@event, messaging.AddServiceBusTopic(ResourceName([.. EventSegments(@event)]), Topic(@event)));
+        }
+
+        var consumedTopics = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var module in modules)
+        {
+            foreach (var @event in MessagingTopology.Of(module).Consumed)
             {
-                broker.WithEnvironment(UserVariable(user.Module), user.Module).WithEnvironment(PasswordVariable(user.Module), user.Password);
+                if (!topics.TryGetValue(@event, out var topic))
+                {
+                    throw new InvalidOperationException($"The module '{module}' consumes {@event}, which no service host publishes; there is no topic to subscribe to (docs/adr/0053).");
+                }
+
+                topic.AddServiceBusSubscription(ResourceName([module, .. EventSegments(@event)]), Subscription(module))
+                    .WithProperties(subscription => subscription.MaxDeliveryCount = builder.ExecutionContext.IsRunMode ? MostDeliveriesOfTheEmulator : MostDeliveries);
+                consumedTopics.Add(@event);
             }
-
-            // The module is URI-safe (Users checks it), so it goes in as it is.
-            return new MessagingBroker(
-                broker,
-                UserNames(users),
-                users.ToDictionary(
-                    user => user.Module,
-                    user => ReferenceExpression.Create($"amqp://{user.Module}:{user.Password.Resource:uri}@{address}"),
-                    StringComparer.Ordinal));
         }
 
-        var userName = builder.AddParameter($"{Name}-username");
-        var password = secrets.Secret($"{Name}-password");
-        var published = builder.AddRabbitMQ(Name, userName, password)
-            .WithImageSHA256(PublishedDigest)
-            .WithSecret(AdminPasswordVariable, password, secrets)
-            .WithSingleReplica();
-        // No deployed broker has a volume (#531, the owner's interim decision on #498): Container Apps backs a volume with
-        // Azure Files (SMB), which cannot hold the Erlang cookie's 0600, and the broker stopped at every boot. Its users,
-        // permissions and topology come from the definitions at every boot; what its queues hold is lost on a restart, and
-        // the services' outboxes send again what the broker never acknowledged. Azure Service Bus replaces it (#532).
-        // Each service's password is a secret the deployment sets (messaging-<module>-password), kept in the Key Vault.
-        var publishedUsers = Users(builder, module => secrets.Secret($"{Name}-{module}-password"));
-        // The definitions hold no password, only placeholders, so they are a plain value; the broker reads each password
-        // as a Key Vault reference of its own. Stored in the vault, the document would get a Bicep parameter named after
-        // the whole expression, longer than Bicep allows (BCP024).
-        WithDefinitionsAtBoot(published).WithEnvironment(DefinitionsVariable, Definitions(publishedUsers));
-        foreach (var user in publishedUsers)
+        // The emulator refuses to start with a topic nobody subscribes to, which Azure takes: an event no other module
+        // consumes yet gets, in run mode alone, a subscription that keeps what it receives for a few minutes and is read by
+        // no one (docs/adr/0053).
+        if (builder.ExecutionContext.IsRunMode)
         {
-            published.WithEnvironment(UserVariable(user.Module), user.Module).WithSecret(PasswordVariable(user.Module), user.Password, secrets);
-        }
-        // The Key Vault's Bicep cannot read a Container App's endpoint: given the broker's own connection string, it would
-        // write amqp://user:password@ without host and port. A Container App with TCP ingress is reached inside the
-        // environment by its name on its target port, which is what Aspire writes for a service that references the
-        // broker; each service's secret names the same, from the model. Main.bicep does not URI-escape a value it
-        // assembles, so every user and password on the broker must be URI-safe (docs/adr/0005, 0011). The admin's
-        // connection string is not stored: no app reads it.
-        var endpoint = published.Resource.PrimaryEndpoint.EndpointAnnotation;
-        var publishedAddress = $"{published.Resource.Name}:{endpoint.TargetPort ?? throw new InvalidOperationException($"{Name}'s {endpoint.Name} endpoint has no target port.")}";
-        foreach (var user in publishedUsers)
-        {
-            secrets.Store($"{Name}-{user.Module}-connection-string", ReferenceExpression.Create($"amqp://{user.Module}:{user.Password.Resource}@{publishedAddress}"));
+            foreach (var (@event, topic) in topics.Where(topic => !consumedTopics.Contains(topic.Key)))
+            {
+                topic.AddServiceBusSubscription(ResourceName([.. EventSegments(@event), Unconsumed]), Unconsumed)
+                    .WithProperties(subscription => subscription.DefaultMessageTimeToLive = UnconsumedLifetime);
+            }
         }
 
-        return new MessagingBroker(published, UserNames(publishedUsers), []);
+        return new MessagingBroker(messaging);
     }
 
     /// <summary>
-    /// The broker's connection string, <c>messaging</c>, of the module's own user, and the queue named after the module,
-    /// for a service that waits for the broker: in run mode as a value, published as a Key Vault secret.
+    /// Messaging's connection string, <c>messaging</c>, and the service's own subscription, <c>Messaging__Subscription</c>
+    /// (the module's name), for a service that waits for it. No service is given a management address, in either mode: it
+    /// creates and checks no entity, so the emulator shows a management request as the failure Azure would. Published,
+    /// the connection string is the namespace's address alone, and the service's identity is granted what its module
+    /// sends and receives (docs/adr/0053).
     /// </summary>
-    public static IResourceBuilder<T> WithMessaging<T>(this IResourceBuilder<T> service, MessagingBroker broker, DeploymentSecrets secrets, string module)
-        where T : IResourceWithEnvironment, IResourceWithWaitSupport
+    public static IResourceBuilder<T> WithMessaging<T>(this IResourceBuilder<T> service, MessagingBroker broker, string module)
+        where T : IResourceWithEnvironment, IResourceWithWaitSupport, IComputeResource
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(broker);
-        ArgumentNullException.ThrowIfNull(secrets);
         ArgumentException.ThrowIfNullOrWhiteSpace(module);
 
-        service.WithEnvironment("Messaging__Queue", module).WaitFor(broker.Resource);
-        // Every module's user name, so the service knows whose events a message's user_id vouches for (docs/adr/0011):
-        // RabbitMQ refuses a user_id other than the connection's, and the service refuses an event of a module other than
-        // the one whose user sent it. User names are no secret.
-        foreach (var (publisher, userName) in broker.UserNames)
+        service.WithEnvironment($"ConnectionStrings__{Name}", broker.Resource.Resource.ConnectionStringExpression)
+            .WithEnvironment("Messaging__Subscription", module)
+            .WaitFor(broker.Resource);
+        if (!service.ApplicationBuilder.ExecutionContext.IsPublishMode)
         {
-            service.WithEnvironment($"Messaging__Publishers__{publisher}", userName);
+            return service;
         }
 
-        if (!secrets.IsPublishing)
+        var (consumed, published) = MessagingTopology.Of(module);
+        if (consumed.Count == 0 && published.Count == 0)
         {
-            return service.WithEnvironment($"ConnectionStrings__{Name}", broker.ConnectionStringOf(module));
+            return service;
         }
 
-        IAzureKeyVaultSecretReference connectionString = secrets.Stored($"{Name}-{module}-connection-string").Resource;
-        return service.WithEnvironment($"ConnectionStrings__{Name}", connectionString);
+        var identity = service.IdentityOf();
+        service.ApplicationBuilder.AddAzureInfrastructure($"{service.Resource.Name}-roles-{Name}", infrastructure => Grant(infrastructure, module, consumed, published))
+            .WithParameter(RoleAssignments.PrincipalId, identity.PrincipalId)
+            .WithParameter(NamespaceNameParameter, broker.Resource.Resource.NameOutputReference);
+        return service;
     }
 
-    /// <summary>The broker user of each module, by module: the module itself, since every user is named after its module.</summary>
-    private static SortedDictionary<string, string> UserNames(List<BrokerUser> users) =>
-        new(users.ToDictionary(user => user.Module, user => user.Module, StringComparer.Ordinal), StringComparer.Ordinal);
-
-    /// <summary>
-    /// A user per service host, named after its module, in ordinal order. No parameter overrides the name (docs/adr/0011): an
-    /// overridden name could equal another user's and take over that user's definitions entry. A module whose name is not
-    /// URI-safe, or two modules whose variables would be one, stop the AppHost here rather than the broker at its boot.
-    /// </summary>
-    private static List<BrokerUser> Users(IDistributedApplicationBuilder builder, Func<string, IResourceBuilder<ParameterResource>> password)
+    /// <summary>The topic of an integration event: its full name in lower case, as Wolverine names it (docs/adr/0053).</summary>
+    public static string Topic(string @event)
     {
-        var modules = builder.ServiceHosts().Select(service => service.Module).Order(StringComparer.Ordinal).ToList();
-        foreach (var module in modules.Where(module => !UriSafe().IsMatch(module)))
-        {
-            throw new InvalidOperationException($"The module '{module}' cannot name a broker user: a user name is letters, digits, '.', '_', '~' and '-' alone (docs/adr/0011).");
-        }
-
-        foreach (var shared in modules.GroupBy(PasswordVariable, StringComparer.Ordinal).Where(group => group.Count() > 1))
-        {
-            throw new InvalidOperationException($"The modules {string.Join(" and ", shared)} would share the broker variables {shared.Key} and {UserVariable(shared.First())}.");
-        }
-
-        return [.. modules.Select(module => new BrokerUser(module, password(module), MessagingTopology.Of(module)))];
+        ArgumentException.ThrowIfNullOrWhiteSpace(@event);
+        return @event.ToLowerInvariant();
     }
 
-    /// <summary>
-    /// The broker's variable that holds a service user's password: the module in upper case, any character but an ASCII
-    /// letter or digit as <c>_</c>, so it is a shell variable's name.
-    /// </summary>
-    private static string PasswordVariable(string module) => PasswordVariablePrefix + VariableSuffix(module);
-
-    /// <summary>The broker's variable that holds a service user's name, spelled as its password's.</summary>
-    private static string UserVariable(string module) => UserVariablePrefix + VariableSuffix(module);
-
-    private static string VariableSuffix(string module) =>
-        string.Concat(module.ToUpperInvariant().Select(character => char.IsAsciiLetterOrDigit(character) ? character : '_'));
-
-    /// <summary>The text that stands for a variable's value in the definitions until the broker's entrypoint fills it in.</summary>
-    private static string Placeholder(string variable) => $"@@{variable}@@";
-
-    /// <summary>The broker's own entrypoint, which has RabbitMQ import <c>BROKER_DEFINITIONS</c> at every boot.</summary>
-    private static IResourceBuilder<RabbitMQServerResource> WithDefinitionsAtBoot(IResourceBuilder<RabbitMQServerResource> broker) =>
-        broker.WithEntrypoint("/bin/bash").WithArgs("-c", Entrypoint);
-
-    /// <summary>
-    /// The definitions RabbitMQ imports at boot: the vhost, the admin with every permission, and each service's user with
-    /// its own (docs/adr/0011). Importing definitions, RabbitMQ seeds no default user, so the admin is in them too. No user
-    /// name or password goes in: each is the placeholder of the broker's variable that holds it, which the entrypoint fills
-    /// in and checks, so the document is the same text in both modes and for every deployment.
-    /// </summary>
-    private static string Definitions(List<BrokerUser> users)
+    /// <summary>A module's subscription to each topic it consumes: the module's name in lower case, as Wolverine names it.</summary>
+    public static string Subscription(string module)
     {
-        var admin = Placeholder(AdminUserVariable);
-        JsonArray accounts = [new JsonObject { ["name"] = admin, ["password"] = Placeholder(AdminPasswordVariable), ["tags"] = new JsonArray("administrator") }];
-        JsonArray permissions = [Permission(admin, ".*", ".*", ".*")];
-        foreach (var user in users)
-        {
-            var name = Placeholder(UserVariable(user.Module));
-            var (consumed, published) = user.Topology;
-            accounts.Add(new JsonObject { ["name"] = name, ["password"] = Placeholder(PasswordVariable(user.Module)), ["tags"] = new JsonArray() });
-            permissions.Add(Permission(
-                name,
-                BrokerPermissionPattern.Of(user.Module, [user.Module, .. published, .. consumed]),
-                BrokerPermissionPattern.Of(user.Module, [user.Module, .. published]),
-                BrokerPermissionPattern.Of(user.Module, [user.Module, .. consumed])));
-        }
-
-        return new JsonObject
-        {
-            ["vhosts"] = new JsonArray(new JsonObject { ["name"] = VirtualHost }),
-            ["users"] = accounts,
-            ["permissions"] = permissions,
-        }.ToJsonString();
+        ArgumentException.ThrowIfNullOrWhiteSpace(module);
+        return module.ToLowerInvariant();
     }
 
-    private static JsonObject Permission(string user, string configure, string write, string read) => new()
+    /// <summary>Data Sender on each topic the module publishes to, Data Receiver on each of its subscriptions, and no more.</summary>
+    private static void Grant(AzureResourceInfrastructure infrastructure, string module, IReadOnlyList<string> consumed, IReadOnlyList<string> published)
     {
-        ["user"] = user,
-        ["vhost"] = VirtualHost,
-        ["configure"] = configure,
-        ["write"] = write,
-        ["read"] = read,
-    };
+        var principalId = new ProvisioningParameter(RoleAssignments.PrincipalId, typeof(string));
+        var namespaceName = new ProvisioningParameter(NamespaceNameParameter, typeof(string));
+        infrastructure.Add(principalId);
+        infrastructure.Add(namespaceName);
 
-    /// <summary>What a broker user's name and password may hold: URI-safe, and nothing JSON escapes (docs/adr/0011).</summary>
-    [GeneratedRegex(@"\A[A-Za-z0-9._~-]+\z", RegexOptions.CultureInvariant)]
-    private static partial Regex UriSafe();
+        var serviceBus = ServiceBusNamespace.FromExisting(Name);
+        serviceBus.Name = namespaceName;
+        infrastructure.Add(serviceBus);
+
+        for (var index = 0; index < published.Count; index++)
+        {
+            var topic = ServiceBusTopic.FromExisting($"published{index}");
+            topic.Name = Topic(published[index]);
+            topic.Parent = serviceBus;
+            infrastructure.Add(topic);
+            infrastructure.Add(RoleAssignments.Grant(topic, topic.Id, "ServiceBusDataSender", DataSenderRoleId, principalId));
+        }
+
+        for (var index = 0; index < consumed.Count; index++)
+        {
+            var topic = ServiceBusTopic.FromExisting($"consumed{index}");
+            topic.Name = Topic(consumed[index]);
+            topic.Parent = serviceBus;
+            var subscription = ServiceBusSubscription.FromExisting($"subscription{index}");
+            subscription.Name = Subscription(module);
+            subscription.Parent = topic;
+            infrastructure.Add(topic);
+            infrastructure.Add(subscription);
+            infrastructure.Add(RoleAssignments.Grant(subscription, subscription.Id, "ServiceBusDataReceiver", DataReceiverRoleId, principalId));
+        }
+    }
+
+    /// <summary>The module and the event's name of <c>…Contracts.&lt;Module&gt;.&lt;Event&gt;</c>.</summary>
+    private static string[] EventSegments(string @event)
+    {
+        var segments = @event.Split('.');
+        return [segments[^2], segments[^1]];
+    }
+
+    /// <summary>An Aspire resource name of the segments, in lower case, joined by hyphens.</summary>
+    private static string ResourceName(string[] segments)
+    {
+        var name = string.Join('-', segments).ToLowerInvariant();
+        return name.Length <= MaximumResourceNameLength
+            ? name
+            : throw new InvalidOperationException($"The messaging resource name '{name}' is longer than {MaximumResourceNameLength} characters; shorten the module's or the event's name (docs/adr/0053).");
+    }
 }
