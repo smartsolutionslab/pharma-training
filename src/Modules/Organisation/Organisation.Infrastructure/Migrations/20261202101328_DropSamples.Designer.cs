@@ -12,8 +12,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persi
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Migrations;
 
 [DbContext(typeof(OrganisationDbContext))]
-[Migration("20261201212413_DropSamples")]
-partial class _20261201212413_DropSamples
+[Migration("20261202101328_DropSamples")]
+partial class _20261202101328_DropSamples
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -42,6 +42,10 @@ partial class _20261201212413_DropSamples
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("confirmation_handled_at");
 
+                b.Property<Guid?>("Person")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
                 b.Property<DateTimeOffset>("RequestedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("requested_at");
@@ -57,6 +61,14 @@ partial class _20261201212413_DropSamples
                     .HasColumnName("xmin");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Person")
+                    .IsUnique()
+                    .HasDatabaseName("ix_erasures_person_id_pending")
+                    .HasFilter("person_id IS NOT NULL");
+
+                b.HasIndex("RequestedBy", "RequestedAt")
+                    .HasDatabaseName("ix_erasures_requested_by_requested_at");
 
                 b.ToTable("erasures", "organisation");
             });

@@ -302,8 +302,13 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         stored.TokenHashes.ShouldBe([HashOf(token)]);
     }
 
+    /// <summary>
+    /// Since #513 an accept holds its person (an erasure's lock) before it reads anything, so two accepts by one user run
+    /// one after the other: the second finds the link used and answers 404 invitation-not-found, never a pharmacy. The
+    /// save race an accept can still lose, to a revoke or renewal, answers 409 invitation-changed (the test below).
+    /// </summary>
     [Fact]
-    public async Task Of_two_accepts_of_one_link_at_once_one_succeeds_and_the_other_is_told_the_invitation_changed_without_the_pharmacy()
+    public async Task Of_two_accepts_of_one_link_at_once_one_succeeds_and_the_other_finds_the_link_used_without_the_pharmacy()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var (pharmacy, membership, token) = await InvitedAsync("employee-a", cancellationToken);
@@ -322,9 +327,9 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         try
         {
             var described = await DescribeAsync(responses, cancellationToken);
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict], ignoreOrder: true, described);
-            var lost = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
-            await ShouldBeRefusedAsync(lost, HttpStatusCode.Conflict, "organisation.invitation-changed", cancellationToken);
+            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.NotFound], ignoreOrder: true, described);
+            var lost = responses.Single(response => response.StatusCode == HttpStatusCode.NotFound);
+            await ShouldBeRefusedAsync(lost, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
             (await lost.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(pharmacy.ToString(), Case.Insensitive);
             var person = await database.SubjectOfAsync("employee-a");
             (await database.ActiveMembershipsOfAsync(person, cancellationToken))

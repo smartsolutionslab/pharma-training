@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Migrations;
 
 /// <inheritdoc />
-public partial class _20261201212413_DropSamples : Migration
+public partial class _20261202101328_DropSamples : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

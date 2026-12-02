@@ -630,6 +630,11 @@
     "message": "This erasure does not exist."
   },
   {
+    "code": "organisation.erasure-pending",
+    "status": 409,
+    "message": "The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete."
+  },
+  {
     "code": "organisation.erasure-refused-last-manager",
     "status": 409,
     "message": "The person is the last active manager of a pharmacy. Make another member manager there first."

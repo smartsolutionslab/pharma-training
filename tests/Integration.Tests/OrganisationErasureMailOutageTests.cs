@@ -58,6 +58,48 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
         }
     }
 
+    /// <summary>
+    /// #514: the outage keeps the erasure pending, so a second request for the person answers it with 200 and requests no
+    /// second confirmation: once the dead letter is replayed, the person's address holds one confirmation mail.
+    /// </summary>
+    [Fact]
+    public async Task A_second_request_during_an_smtp_outage_answers_the_pending_erasure_and_mails_once()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var person = Guid.CreateVersion7();
+        var address = $"erasure-twice-{person:N}@example.com";
+        using var owner = await aspire.CreateHostClientAsync("owner");
+        using var support = await aspire.CreateHostClientAsync("support");
+        var pharmacy = await RegisterAsync(owner, cancellationToken);
+        await database.InsertMembershipOfPersonAsync(pharmacy, person, address, "Active", cancellationToken, $"Erasure Twice {person:N}");
+
+        await StopMailpitAsync(cancellationToken);
+        try
+        {
+            var erasure = await RequestAsync(support, person, cancellationToken);
+            var erasureId = Guid.Parse(erasure.OriginalString.Split('/')[^1]);
+
+            using (var again = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken))
+            {
+                var body = await again.Content.ReadAsStringAsync(cancellationToken);
+                again.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+                (await again.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id.ShouldBe(erasureId);
+            }
+
+            var deadLetter = await database.ErasureConfirmationDeadLetterAsync(erasureId, DeadLetterTimeout, cancellationToken);
+
+            await StartMailpitAsync(cancellationToken);
+            await database.ReplayAsync(deadLetter, cancellationToken);
+            await WaitUntilMailedAsync(support, erasure, cancellationToken);
+
+            (await new Mailpit(aspire).CountToAsync(address, cancellationToken)).ShouldBe(1, "the second request mailed a second confirmation");
+        }
+        finally
+        {
+            await StartMailpitAsync(CancellationToken.None);
+        }
+    }
+
     private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
     {
         using var created = await client.PostAsJsonAsync(new Uri("/organisation/pharmacies", UriKind.Relative), new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);

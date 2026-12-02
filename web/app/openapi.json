@@ -1998,7 +1998,7 @@
     "/organisation/erasures": {
       "post": {
         "tags": [
-          "Host"
+          "ErasureEndpoints"
         ],
         "requestBody": {
           "content": {
@@ -2011,13 +2011,22 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationErasureDto"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "string",
-                  "format": "uuid"
+                  "$ref": "#/components/schemas/OrganisationErasureDto"
                 }
               }
             }
@@ -5391,6 +5400,9 @@
     },
     {
       "name": "LearningSessionEndpoints"
+    },
+    {
+      "name": "ErasureEndpoints"
     }
   ]
 }

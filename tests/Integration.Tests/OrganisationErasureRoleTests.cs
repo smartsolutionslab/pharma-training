@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -19,8 +20,19 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
 
         using var response = await client.PostAsJsonAsync(Erasures, new { personId = Guid.CreateVersion7() }, TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, body);
         response.Headers.Location.ShouldNotBeNull().OriginalString.ShouldStartWith("/organisation/erasures/");
+
+        // #514: the POST answers the erasure as OrganisationErasureDto. Its confirmation is not asserted: the consumer may
+        // have handled it before the read-back.
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.ValueKind.ShouldBe(JsonValueKind.Object, $"the POST answered no erasure: {body}");
+        var erasure = json.RootElement;
+        response.Headers.Location.OriginalString.ShouldBe($"/organisation/erasures/{erasure.GetProperty("id").GetGuid()}");
+        erasure.GetProperty("requestedBy").GetGuid().ShouldBe(await new OrganisationDatabase(aspire).SubjectOfAsync("support"));
+        erasure.GetProperty("requestedAt").GetDateTimeOffset().ShouldBeInRange(TimeProvider.System.GetUtcNow().AddMinutes(-5), TimeProvider.System.GetUtcNow().AddMinutes(1));
+        erasure.GetProperty("steps").ValueKind.ShouldBe(JsonValueKind.Array);
     }
 
     [Theory]

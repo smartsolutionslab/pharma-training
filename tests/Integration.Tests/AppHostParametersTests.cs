@@ -71,6 +71,11 @@ public class AppHostParametersTests
         var mailFrom = builder.Resources.OfType<ParameterResource>().SingleOrDefault(parameter => parameter.Name == "mail-from");
         mailFrom.ShouldNotBeNull("the AppHost has no parameter mail-from");
         (await mailFrom.GetValueAsync(timeout.Token)).ShouldBe("noreply@example.com");
+        // #514: the owner's address for operational alerts; in run mode Mailpit catches them. It is not the realm user
+        // owner's address (owner@example.com), so an alert never lands among that user's mails.
+        var ownerAddress = builder.Resources.OfType<ParameterResource>().SingleOrDefault(parameter => parameter.Name == "owner-address");
+        ownerAddress.ShouldNotBeNull("the AppHost has no parameter owner-address");
+        (await ownerAddress.GetValueAsync(timeout.Token)).ShouldBe("alerts@example.com");
         var mail = builder.Resources.OfType<IResourceWithConnectionString>().SingleOrDefault(resource => resource.Name == "mail");
         mail.ShouldNotBeNull("the AppHost has no connection string mail");
         mail.ConnectionStringExpression.ValueExpression.ShouldStartWith("smtp://", Case.Sensitive, "in run mode the services send to Mailpit's SMTP endpoint, without credentials");
@@ -88,6 +93,8 @@ public class AppHostParametersTests
             environment["ConnectionStrings__mail"].ShouldBe("{mail.connectionString}");
             environment.ShouldContainKey("Mail__From", $"{service.Name} sends mail but does not read Mail:From.");
             environment["Mail__From"].ShouldBe("{mail-from.value}");
+            environment.ShouldContainKey("Mail__OwnerAddress", $"{service.Name} sends mail but does not read Mail:OwnerAddress.");
+            environment["Mail__OwnerAddress"].ShouldBe("{owner-address.value}");
             environment.ShouldContainKey("Frontend__BaseUrl", $"{service.Name} sends mail but does not read Frontend:BaseUrl.");
             environment["Frontend__BaseUrl"].ShouldContain("{web.bindings.http.", Case.Sensitive);
         }
@@ -115,6 +122,7 @@ public class AppHostParametersTests
 
             environment.ShouldNotContainKey("ConnectionStrings__mail", $"{service.Name} sends no mail but reads the connection string mail.");
             environment.ShouldNotContainKey("Mail__From", $"{service.Name} sends no mail but reads Mail:From.");
+            environment.ShouldNotContainKey("Mail__OwnerAddress", $"{service.Name} sends no mail but reads Mail:OwnerAddress.");
             if (LinksToFrontend(service))
             {
                 // A host that prints links into the web app without mailing gets its address alone (#50).

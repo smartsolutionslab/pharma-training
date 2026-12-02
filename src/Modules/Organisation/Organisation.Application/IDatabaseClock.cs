@@ -10,6 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// </summary>
 public interface IDatabaseClock
 {
-    /// <summary>The database's current instant, in UTC.</summary>
+    /// <summary>
+    /// The database's current instant, in UTC, as of the read: within a transaction it moves on, so a command that waited
+    /// for a lock reads the instant after the wait (#513's review).
+    /// </summary>
     Task<Timestamp> NowAsync(CancellationToken cancellationToken);
 }

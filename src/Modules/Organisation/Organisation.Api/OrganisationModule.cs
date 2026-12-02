@@ -18,6 +18,7 @@ public sealed class OrganisationModule : IModule
         services.AddModuleMail(configuration);
         services.AddSingleton(OrganisationLimits.InvitationMailsFrom(configuration));
         services.AddSingleton(OrganisationLimits.RecipientAndSenderMailsFrom(configuration));
+        services.AddSingleton(OrganisationLimits.ErasureAlertFrom(configuration));
 
         // Organisation deletes an erased person's Keycloak account (#115 slice 6, docs/adr/0041): its host says so with
         // <ManagesAccounts>, from which the AppHost gives it Keycloak:Accounts, checked at start-up. A host without that

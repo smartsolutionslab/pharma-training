@@ -5,6 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.AcceptInvitation;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
@@ -307,6 +308,87 @@ public class AcceptInvitationTests
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         result.Error.Message.ShouldBe(PharmacyFailures.InvitationLinkNotFound().Message);
     }
+
+    // #513, owner decision 2: an accept is the other way a membership of the person starts after the erasure request,
+    // so a person whose erasure is pending cannot accept, whichever address the invitation names.
+    [Fact]
+    public async Task A_person_whose_erasure_is_pending_cannot_accept_and_nothing_is_saved()
+    {
+        PendingErasureOf(Anna);
+
+        var refused = await AcceptAsync(token, Anna, AnnaMail);
+
+        refused.IsFailure.ShouldBeTrue("a person whose erasure is pending accepted");
+        refused.Error.Code.ShouldBe("organisation.erasure-pending");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
+        pharmacy.Membership(invitation).InvitationLinks.ShouldHaveSingleItem();
+        store.Published.OfType<MembershipStartedV1>().ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the person at once");
+    }
+
+    [Fact]
+    public async Task The_person_is_held_before_their_pending_erasure_is_looked_up()
+    {
+        (await AcceptAsync(token, Anna, AnnaMail)).IsSuccess.ShouldBeTrue();
+
+        store.ErasureSteps.ShouldBe(["hold person", "find pending"]);
+    }
+
+    // #513's review: a hold of the person waited for past the lock timeout answers the retryable lost race, not a 500.
+    [Fact]
+    public async Task An_accept_whose_hold_times_out_answers_concurrent_save_and_saves_nothing()
+    {
+        store.HoldsTimeOut = true;
+
+        var refused = await AcceptAsync(token, Anna, AnnaMail);
+
+        refused.IsFailure.ShouldBeTrue("an accept whose hold timed out was accepted");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
+        store.ErasureSteps.ShouldBe(["hold person"]);
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
+    // #513's review: a refusal after the person is held ends the transaction that holds them at once.
+    [Fact]
+    public async Task An_unknown_link_after_the_person_is_held_rolls_back_at_once()
+    {
+        var refused = await AcceptAsync(Token(), Anna, AnnaMail);
+
+        refused.Error.ShouldBe(PharmacyFailures.InvitationLinkNotFound());
+        store.Rollbacks.ShouldBe(1, "the refusal left the person's hold to the end of the scope");
+        store.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_refusal_by_the_pharmacy_after_the_person_is_held_rolls_back_at_once()
+    {
+        var refused = await AcceptAsync(token, Anna, EmailAddress.From("someone-else@example.org"));
+
+        refused.Error.Code.ShouldBe("organisation.invitation-for-another-address");
+        store.Rollbacks.ShouldBe(1, "the refusal left the person's hold to the end of the scope");
+        store.Commits.ShouldBe(0);
+    }
+
+    // #538's review: TryCommitAsync only answers the lost race; the handler ends the transaction that holds the person.
+    [Fact]
+    public async Task A_lost_race_after_the_person_is_held_rolls_back_at_once()
+    {
+        store.LoseNextCommit();
+
+        var lost = await AcceptAsync(token, Anna, AnnaMail);
+
+        lost.Error.Code.ShouldBe("organisation.invitation-changed");
+        store.Rollbacks.ShouldBe(1, "the lost race left the person's hold to the end of the scope");
+    }
+
+    /// <summary>A pending erasure of the person in the log: its confirmation is not handled yet, so it holds the person.</summary>
+    private void PendingErasureOf(PersonId person) =>
+        store.StoredErasures.Add(Erasure.Request(ErasureId.New(), person, Owner, TestPharmacies.RegisteredAt));
 
     private static MembershipId Invite(Pharmacy pharmacy, EmailAddress email, InvitationToken token)
     {

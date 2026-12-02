@@ -324,6 +324,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"There is no pharmacy {pharmacy}.");
     }
 
+    /// <summary>The database's instant as a statement reads it now, which a clock on another host need not match.</summary>
+    public async Task<DateTimeOffset> NowAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("SELECT clock_timestamp()", connection);
+        return new DateTimeOffset((DateTime)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException("The database answered no instant.")), TimeSpan.Zero);
+    }
+
     /// <summary>The database's UTC day, which the module counts invitation mails on (docs/adr/0004).</summary>
     public async Task<DateOnly> TodayUtcAsync(CancellationToken cancellationToken)
     {
@@ -631,6 +639,59 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             {
                 row.Parameters.AddWithValue("id", RecipientIdOf(address));
                 (await row.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"The address {address} has a recipient row already.");
+            }
+
+            return new PharmacyLock(connection, transaction);
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Opens a transaction that holds the address's erasure lock (#513), the transaction-scoped advisory lock an erasure
+    /// request and an invitation of the address take, so a request that holds that address waits for it until the
+    /// transaction ends; a request for any other address does not. The key names the address by its recipient id, never
+    /// in clear, and must match <c>ErasureLocks.AddressKey</c>. Disposing the lock releases it and closes its connection.
+    /// </summary>
+    public async Task<PharmacyLock> HoldErasureAddressAsync(string address, CancellationToken cancellationToken)
+    {
+        var connection = await OpenAsync(cancellationToken);
+        try
+        {
+            var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, transaction))
+            {
+                hold.Parameters.AddWithValue("key", $"organisation.erasure-address:{RecipientIdOf(address):D}");
+                await hold.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            return new PharmacyLock(connection, transaction);
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Opens a transaction that holds the person's erasure lock (#513), the transaction-scoped advisory lock an erasure
+    /// request, an acceptance and a registration of the person take, so each waits for it until the transaction ends. The
+    /// key must match <c>ErasureLocks.PersonKey</c>. Disposing the lock releases it and closes its connection.
+    /// </summary>
+    public async Task<PharmacyLock> HoldErasurePersonAsync(Guid person, CancellationToken cancellationToken)
+    {
+        var connection = await OpenAsync(cancellationToken);
+        try
+        {
+            var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, transaction))
+            {
+                hold.Parameters.AddWithValue("key", $"organisation.erasure-person:{person:D}");
+                await hold.ExecuteNonQueryAsync(cancellationToken);
             }
 
             return new PharmacyLock(connection, transaction);
@@ -1001,6 +1062,36 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             connection);
         command.Parameters.AddWithValue("id", envelope);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"There is no stored envelope {envelope}.");
+    }
+
+    /// <summary>
+    /// Writes a pending erasure of the person by hand (#514), as the request logs it, but without its confirmation mail
+    /// request: nothing handles it, so it stays pending for as long as the test needs.
+    /// </summary>
+    public async Task<Guid> InsertPendingErasureAsync(Guid person, Guid requestedBy, CancellationToken cancellationToken)
+    {
+        var erasure = Guid.CreateVersion7();
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            INSERT INTO organisation.erasures (id, requested_by, requested_at, confirmation, confirmation_handled_at, person_id)
+            VALUES (@id, @requestedBy, now(), 'Pending', NULL, @person)
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", erasure);
+        command.Parameters.AddWithValue("requestedBy", requestedBy);
+        command.Parameters.AddWithValue("person", person);
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
+        return erasure;
+    }
+
+    /// <summary>How many erasures in the log hold the person, that is, are pending for them (#514).</summary>
+    public async Task<long> PendingErasuresOfAsync(Guid person, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM organisation.erasures WHERE person_id = @person", connection);
+        command.Parameters.AddWithValue("person", person);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
     /// <summary>

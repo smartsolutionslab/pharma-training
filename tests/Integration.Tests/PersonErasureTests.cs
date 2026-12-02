@@ -101,6 +101,8 @@ public class PersonErasureTests(AspireFixture aspire)
         var employer = await RegisterAsync(owner, cancellationToken);
         var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
         var inviting = await RegisterAsync(owner, cancellationToken);
+        // #513: the erasure acts only where the person is or was a member, so they were one here too.
+        await database.InsertMembershipOfPersonAsync(inviting, probe.Person, probe.Address, "Ended", cancellationToken, probe.Name);
         var invitation = await database.InsertInvitationAsync(inviting, probe.Address, Hash(), "Invited", cancellationToken);
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
@@ -126,6 +128,41 @@ public class PersonErasureTests(AspireFixture aspire)
         (await mailpit.CountToAsync(probe.Address, cancellationToken)).ShouldBe(1, "the confirmation is mailed once");
     }
 
+    /// <summary>
+    /// #513, owner decision A, the shared mailbox: an invitation to the person's address in a pharmacy they never belonged
+    /// to stays open with its address and link, and another person's membership that held the address keeps it and its
+    /// name, even in the person's own pharmacy. Only the person's own membership forgets the address.
+    /// </summary>
+    [Fact]
+    public async Task An_invitation_to_the_persons_address_where_they_never_belonged_stays_open_and_another_persons_membership_keeps_it()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var probe = Probe.New();
+        var colleague = Probe.New() with { Address = probe.Address };
+        using var owner = await aspire.CreateHostClientAsync("owner");
+        using var support = await aspire.CreateHostClientAsync("support");
+        var employer = await RegisterAsync(owner, cancellationToken);
+        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var colleagues = await database.InsertMembershipOfPersonAsync(employer, colleague.Person, colleague.Address, "Ended", cancellationToken, colleague.Name);
+        var elsewhere = await RegisterAsync(owner, cancellationToken);
+        var hash = Hash();
+        var invitation = await database.InsertInvitationAsync(elsewhere, probe.Address, hash, "Invited", cancellationToken);
+
+        var erasure = await RequestAsync(support, probe.Person, cancellationToken);
+        await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
+
+        var open = await database.MemberAsync(invitation, cancellationToken);
+        open.Status.ShouldBe("Invited", "the person never belonged to that pharmacy, so its invitation to the shared address stays open");
+        open.TokenHashes.ShouldBe([hash]);
+        (await database.EmailOfMembershipAsync(invitation, cancellationToken)).ShouldBe(probe.Address);
+        var kept = await database.MemberAsync(colleagues, cancellationToken);
+        kept.Name.ShouldBe(colleague.Name, "another person's membership is never touched");
+        (await database.EmailOfMembershipAsync(colleagues, cancellationToken)).ShouldBe(probe.Address, "another person's membership is never touched, even one holding the same address");
+        (await database.EmailOfMembershipAsync(membership, cancellationToken)).ShouldBeNull();
+        (await mailpit.MessagesToAsync(probe.Address, 1, cancellationToken)).ShouldHaveSingleItem().Subject.ShouldBe(ConfirmationSubject);
+        (await mailpit.CountToAsync(probe.Address, cancellationToken)).ShouldBe(1, "the confirmation is mailed once");
+    }
+
     [Fact]
     public async Task No_organisation_table_or_message_holds_the_persons_name_or_address()
     {
@@ -136,6 +173,8 @@ public class PersonErasureTests(AspireFixture aspire)
         var employer = await RegisterAsync(owner, cancellationToken);
         await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
         var inviting = await RegisterAsync(owner, cancellationToken);
+        // #513: the erasure acts only where the person is or was a member, so they were one here too.
+        await database.InsertMembershipOfPersonAsync(inviting, probe.Person, probe.Address, "Ended", cancellationToken, probe.Name);
         await database.InsertInvitationAsync(inviting, probe.Address, Hash(), "Invited", cancellationToken);
         var sweep = new PersonalDataSweep(aspire, "organisation-database", "organisation", "wolverine");
         (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldContain("organisation.memberships.name", "the probe was not planted where the sweep looks");
