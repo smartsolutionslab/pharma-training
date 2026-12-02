@@ -86,6 +86,40 @@ public partial class AppHostServiceBusTests
         subscriptions.ShouldBe(expectedSubscriptions, $"Every module needs a subscription of its own to each event it consumes, and no other. Subscriptions: {string.Join(", ", subscriptions)}");
     }
 
+    /// <summary>
+    /// Wolverine's system queues stay off, so a requeue from a subscription would send its copy to the topic, which the
+    /// consumer may not send to in Azure (docs/adr/0053). Its message then stays locked until the lock lapses, and Service
+    /// Bus delivers it again: twenty deliveries, at the default lock of a minute, ride out a short outage of the service's
+    /// inbox database before the message goes to the subscription's own dead-letter queue.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EveryMode))]
+    public async Task Every_modules_subscription_is_delivered_up_to_twenty_times(string environment)
+    {
+        await using var builder = await ModelAsync(environment);
+
+        var subscriptions = builder.Resources.OfType<AzureServiceBusSubscriptionResource>()
+            .Where(subscription => subscription.SubscriptionName != "unconsumed")
+            .ToList();
+
+        subscriptions.ShouldNotBeEmpty();
+        subscriptions.Where(subscription => subscription.MaxDeliveryCount != 20)
+            .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}: {subscription.MaxDeliveryCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "the default"}")
+            .ShouldBeEmpty("Every module's subscription is delivered up to twenty times.");
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryDeployment))]
+    public async Task The_published_namespace_delivers_every_modules_subscription_up_to_twenty_times(string environment)
+    {
+        var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
+        var text = bicep.Files[$"{Messaging}/{Messaging}.bicep"];
+        await using var builder = await ModelAsync(environment);
+        var subscriptions = builder.Resources.OfType<AzureServiceBusSubscriptionResource>().Count(subscription => subscription.SubscriptionName != "unconsumed");
+
+        MaxDeliveryCountPattern().Count(text).ShouldBe(subscriptions, text);
+    }
+
     // The emulator holds at most 50 queues and topics together (docs/adr/0053); with one topic per event, the project
     // must not outgrow it, or the integration tests stop starting.
     [Fact]
@@ -231,6 +265,9 @@ public partial class AppHostServiceBusTests
 
     [System.Text.RegularExpressions.GeneratedRegex(@"resource \w+ 'Microsoft\.Authorization/roleAssignments@[^']+' = \{(?:(?!\nresource )[\s\S])*?roleDefinitionId: subscriptionResourceId\('Microsoft\.Authorization/roleDefinitions', '(?<role>[^']+)'\)(?:(?!\nresource )[\s\S])*?scope: (?<scope>\w+)")]
     private static partial System.Text.RegularExpressions.Regex AssignmentPattern();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bmaxDeliveryCount:\s*20\b")]
+    private static partial System.Text.RegularExpressions.Regex MaxDeliveryCountPattern();
 
     [System.Text.RegularExpressions.GeneratedRegex(@"roleDefinitionId:")]
     private static partial System.Text.RegularExpressions.Regex RoleDefinitionPattern();
