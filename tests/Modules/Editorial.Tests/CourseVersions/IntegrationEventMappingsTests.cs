@@ -154,6 +154,67 @@ public class IntegrationEventMappingsTests
         Should.Throw<GuardException>(() => version.ToChapterFilesReleasedV1(onlyThePdf));
     }
 
+    /// <summary>#547: the content document holds the chapters exactly as V1 and V2 carry them, in order, with their text.</summary>
+    [Fact]
+    public void The_content_document_holds_every_chapter_in_order_with_its_text_kind_duration_and_file()
+    {
+        var version = PublishedWithEveryKind(out var text, out var pdf, out var video);
+
+        var content = version.ToCourseVersionContentV1();
+
+        content.CourseVersionId.ShouldBe(version.Id.Value);
+        content.Chapters.Select(chapter => chapter.ChapterId).ShouldBe([text.Value, pdf.Value, video.Value]);
+        content.Chapters.Select(chapter => chapter.Position).ShouldBe([1, 2, 3]);
+        content.Chapters.Select(chapter => chapter.Title).ShouldBe(["Grundlagen", "Merkblatt", "Praxis"]);
+        content.Chapters.Select(chapter => chapter.Kind).ShouldBe([ChapterKindV1.Text, ChapterKindV1.Pdf, ChapterKindV1.Video]);
+        content.Chapters.Select(chapter => chapter.VideoDurationSeconds).ShouldBe([null, null, 754]);
+        content.Chapters.Select(chapter => chapter.Text).ShouldBe(["# Grundlagen", null, null]);
+        content.Chapters.Select(chapter => chapter.File).ShouldBe([null, "courses/kuehlkette/merkblatt.pdf", "courses/kuehlkette/praxis.mp4"]);
+        content.Chapters.ShouldBe(version.ToCourseVersionPublishedV2().Chapters);
+    }
+
+    /// <summary>#547: V3 is V2 without its chapters, plus the claim check it is given.</summary>
+    [Fact]
+    public void V3_carries_v2s_fields_and_the_given_claim_check()
+    {
+        var version = PublishedWithEveryKind(out _, out _, out _);
+        var release = new ContentReleaseV1(
+            new string('a', 64),
+            new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/content-{new string('a', 64)}.json?sp=r&sig=content"),
+            new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+        var second = version.ToCourseVersionPublishedV2();
+
+        var announced = version.ToCourseVersionPublishedV3(release);
+
+        announced.CourseId.ShouldBe(second.CourseId);
+        announced.CourseVersionId.ShouldBe(second.CourseVersionId);
+        announced.VersionNumber.ShouldBe(second.VersionNumber);
+        announced.Title.ShouldBe("Kühlkette 2027");
+        announced.ValidityMonths.ShouldBe(24);
+        announced.Description.ShouldBe(CourseVersionBuilder.DefaultDescription.Value);
+        announced.Content.ShouldBe(release);
+    }
+
+    /// <summary>#547: on the wire V3 holds no chapter and no chapter's text, only the claim check.</summary>
+    [Fact]
+    public void V3_carries_no_chapter_and_no_chapter_text()
+    {
+        var version = PublishedWithEveryKind(out _, out _, out _);
+        var release = new ContentReleaseV1(new string('b', 64), new Uri("https://blobs.example/editorial-blobs/content.json?sp=r&sig=content"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+
+        // An unpublished event's Metadata throws when read; this fills a test copy only, as the unit of work would.
+        var announced = version.ToCourseVersionPublishedV3(release) with
+        {
+            Metadata = new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()),
+        };
+        var json = JsonSerializer.Serialize(announced, JsonSerializerOptions.Web);
+
+        var (names, values) = Read(json);
+        names.ShouldNotContain("chapters", json);
+        values.ShouldNotContain(value => value.Contains("# Grundlagen", StringComparison.Ordinal), json);
+        values.ShouldNotContain("courses/kuehlkette/merkblatt.pdf", json);
+    }
+
     /// <summary>docs/domain/README.md: "höchstens 3 Versuche", later perhaps configurable; fixed for MVP 1.</summary>
     [Fact]
     public void The_maximum_of_attempts_is_three() =>

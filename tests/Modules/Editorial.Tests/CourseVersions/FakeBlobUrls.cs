@@ -12,6 +12,10 @@ internal sealed class FakeBlobUrls(TimeProvider time) : IBlobUrls
 
     public List<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> Reads { get; } = [];
 
+    /// <summary>The reads signed on anything but a published content document (#547), which every publish and republish signs.</summary>
+    public IEnumerable<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> ReadsBesideContent =>
+        Reads.Where(read => !read.Name.Value.Contains("/published/content-", StringComparison.Ordinal));
+
     public Task<BlobUrl> CreateUploadUrlAsync(BlobName name, BlobUrlLifetime lifetime, CancellationToken cancellationToken)
     {
         Uploads.Add((name, lifetime));

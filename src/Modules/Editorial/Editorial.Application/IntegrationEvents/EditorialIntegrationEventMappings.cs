@@ -55,6 +55,21 @@ public static class EditorialIntegrationEventMappings
             version.Description?.Value);
     }
 
+    /// <summary>The version's chapters as the content document the claim check points at (#547, docs/adr/0054). Stub.</summary>
+    public static CourseVersionContentV1 ToCourseVersionContentV1(this CourseVersion version)
+    {
+        Ensure.That(version).IsNotNull();
+        throw new NotImplementedException("#547 T3: map the version to its content document.");
+    }
+
+    /// <summary>V2's fields without the chapters, and the claim check on the content document (#547, docs/adr/0054). Stub.</summary>
+    public static CourseVersionPublishedV3 ToCourseVersionPublishedV3(this CourseVersion version, ContentReleaseV1 content)
+    {
+        Ensure.That(version).IsNotNull();
+        Ensure.That(content).IsNotNull();
+        throw new NotImplementedException("#547 T3: map the version to V3.");
+    }
+
     public static TestDefinitionPublishedV1 ToTestDefinitionPublishedV1(this CourseVersion version)
     {
         Ensure.That(version).IsNotNull();

@@ -37,6 +37,7 @@ public sealed partial class RepublishCourseVersionsHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IBlobUrls urls,
+    IBlobWrites writes,
     IRepublishLock runLock,
     ILogger<RepublishCourseVersionsHandler> logger)
     : ICommandHandler<RepublishCourseVersions, Result<EditorialRepublishedEventsDto, ApiError>>
@@ -44,6 +45,7 @@ public sealed partial class RepublishCourseVersionsHandler(
     public async Task<Result<EditorialRepublishedEventsDto, ApiError>> HandleAsync(RepublishCourseVersions command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
+        Ensure.That(writes).IsNotNull();
 
         var taken = await runLock.TryTakeAsync(cancellationToken);
         if (!taken.HasValue)

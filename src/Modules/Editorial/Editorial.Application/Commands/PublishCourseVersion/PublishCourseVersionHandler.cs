@@ -24,6 +24,7 @@ public sealed class PublishCourseVersionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IBlobUrls urls,
+    IBlobWrites writes,
     ReviewSettings review,
     TimeProvider time,
     ILogger<PublishCourseVersionHandler>? logger = null)
@@ -32,6 +33,7 @@ public sealed class PublishCourseVersionHandler(
     public async Task<Result<Unit, ApiError>> HandleAsync(PublishCourseVersion command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
+        Ensure.That(writes).IsNotNull();
 
         var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
         if (!found.HasValue)
