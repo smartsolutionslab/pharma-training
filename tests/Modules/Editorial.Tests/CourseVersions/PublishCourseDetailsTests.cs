@@ -10,8 +10,8 @@ using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVers
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
 
 /// <summary>
-/// #503: publishing announces the version twice, as V1 and as V2 with its description, then its test, its files and its
-/// thumbnail, in that order and in one unit of work. The thumbnail's read URL is signed for fifteen minutes as an
+/// #503, #553: publishing announces the version as V3 with its description, then its test as V2, its files and its
+/// thumbnail, in that order and in one unit of work; never as V1, V2 or test definition V1. The thumbnail's read URL is signed for fifteen minutes as an
 /// attachment of its type, before the first publish; a version without a thumbnail releases none, and a refused publish
 /// signs nothing.
 /// </summary>
@@ -33,7 +33,7 @@ public class PublishCourseDetailsTests
     }
 
     [Fact]
-    public async Task A_version_with_a_thumbnail_is_announced_as_v1_v2_its_test_and_its_thumbnail_in_that_order_in_one_commit()
+    public async Task A_version_with_a_thumbnail_is_announced_as_v3_its_test_and_its_thumbnail_in_that_order_in_one_commit()
     {
         var version = InReviewWithDetails(".png", out var thumbnail);
         store.Stored.Add(version);
@@ -43,17 +43,14 @@ public class PublishCourseDetailsTests
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
-            typeof(TestDefinitionPublishedV1),
             typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
-        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(6);
-        var second = store.Published.OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem();
-        second.CourseVersionId.ShouldBe(version.Id.Value);
-        second.Description.ShouldBe(Text);
+        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(3);
+        var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        announced.CourseVersionId.ShouldBe(version.Id.Value);
+        announced.Description.ShouldBe(Text);
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
@@ -90,10 +87,7 @@ public class PublishCourseDetailsTests
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
-            typeof(TestDefinitionPublishedV1),
             typeof(TestDefinitionPublishedV2),
             typeof(ChapterFilesReleasedV1),
             typeof(CourseThumbnailReleasedV1),
@@ -112,10 +106,7 @@ public class PublishCourseDetailsTests
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
-            typeof(TestDefinitionPublishedV1),
             typeof(TestDefinitionPublishedV2),
         ]);
         urls.ReadsBesideContent.ShouldBeEmpty();
@@ -144,8 +135,8 @@ public class PublishCourseDetailsTests
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         calls.ShouldBe(
-            ["sign", "sign", "sign", "publish", "publish", "publish", "publish", "publish", "publish"],
-            "the thumbnail's, the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, and the thumbnail");
+            ["sign", "sign", "sign", "publish", "publish", "publish"],
+            "the thumbnail's, the content's and the test definition's URLs, then V3, the test as V2, and the thumbnail");
     }
 
     /// <summary>A read URL is a bearer credential: a refused publish signs none and releases no thumbnail.</summary>

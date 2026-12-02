@@ -29,8 +29,6 @@ public class BrokerPermissionsTests(AspireFixture aspire)
 
     private const string CourseThumbnailReleased = Contracts + "Editorial.CourseThumbnailReleasedV1";
 
-    private const string CourseVersionPublishedV2 = Contracts + "Editorial.CourseVersionPublishedV2";
-
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
     private const string CourseVersionPublishedV3 = Contracts + "Editorial.CourseVersionPublishedV3";
@@ -55,17 +53,17 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         ShutdownEventArgs? refusal;
         try
         {
-            refusal = await BrokerUsers.RefusalOfAsync(catalog, channel => channel.QueueBindAsync(Catalog, TestDefinitionPublished, string.Empty, cancellationToken: cancellationToken), cancellationToken);
+            refusal = await BrokerUsers.RefusalOfAsync(catalog, channel => channel.QueueBindAsync(Catalog, TestDefinitionPublishedV2, string.Empty, cancellationToken: cancellationToken), cancellationToken);
         }
         finally
         {
             // Allowed, the binding would route every solution to Catalog: the admin removes it again at once.
             await using var admin = await Broker.ConnectAsync(aspire, cancellationToken);
             await using var channel = await admin.CreateChannelAsync(cancellationToken: cancellationToken);
-            await channel.QueueUnbindAsync(Catalog, TestDefinitionPublished, string.Empty, cancellationToken: cancellationToken);
+            await channel.QueueUnbindAsync(Catalog, TestDefinitionPublishedV2, string.Empty, cancellationToken: cancellationToken);
         }
 
-        ShouldBeRefused(refusal, $"binding the queue {Catalog} to {TestDefinitionPublished}");
+        ShouldBeRefused(refusal, $"binding the queue {Catalog} to {TestDefinitionPublishedV2}");
     }
 
     [Fact]
@@ -101,10 +99,10 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         var body = JsonSerializer.SerializeToUtf8Bytes(new { courseVersionId = Guid.CreateVersion7() }, JsonSerializerOptions.Web);
         var refusal = await BrokerUsers.RefusalOfAsync(
             catalog,
-            channel => channel.BasicPublishAsync(TestDefinitionPublished, string.Empty, mandatory: false, new BasicProperties { ContentType = "application/json" }, body, cancellationToken).AsTask(),
+            channel => channel.BasicPublishAsync(TestDefinitionPublishedV2, string.Empty, mandatory: false, new BasicProperties { ContentType = "application/json" }, body, cancellationToken).AsTask(),
             cancellationToken);
 
-        ShouldBeRefused(refusal, $"publishing to {TestDefinitionPublished}");
+        ShouldBeRefused(refusal, $"publishing to {TestDefinitionPublishedV2}");
     }
 
     [Fact]
@@ -284,7 +282,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         await using (var admin = await Broker.ConnectAsync(aspire, cancellationToken))
         {
-            await Broker.WaitForExchangeAsync(admin, CourseVersionPublishedV2, cancellationToken);
+            await Broker.WaitForExchangeAsync(admin, CourseVersionPublishedV3, cancellationToken);
         }
 
         await using var catalog = await CatalogConnectionAsync(cancellationToken);
@@ -294,7 +292,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         {
             refusal = await BrokerUsers.RefusalOfAsync(
                 catalog,
-                channel => channel.ExchangeBindAsync("amq.direct", CourseVersionPublishedV2, string.Empty, cancellationToken: cancellationToken),
+                channel => channel.ExchangeBindAsync("amq.direct", CourseVersionPublishedV3, string.Empty, cancellationToken: cancellationToken),
                 cancellationToken);
         }
         finally
@@ -302,10 +300,10 @@ public class BrokerPermissionsTests(AspireFixture aspire)
             // Allowed, every published course version would also reach amq.direct: the admin removes the binding at once.
             await using var admin = await Broker.ConnectAsync(aspire, cancellationToken);
             await using var channel = await admin.CreateChannelAsync(cancellationToken: cancellationToken);
-            await channel.ExchangeUnbindAsync("amq.direct", CourseVersionPublishedV2, string.Empty, cancellationToken: cancellationToken);
+            await channel.ExchangeUnbindAsync("amq.direct", CourseVersionPublishedV3, string.Empty, cancellationToken: cancellationToken);
         }
 
-        ShouldBeRefused(refusal, $"binding the exchange {CourseVersionPublishedV2} into amq.direct");
+        ShouldBeRefused(refusal, $"binding the exchange {CourseVersionPublishedV3} into amq.direct");
     }
 
     [Fact]
@@ -368,8 +366,8 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         await BrokerUsers.ConnectAsync(await BrokerUsers.ConnectionStringOfAsync(aspire, Catalog, cancellationToken), cancellationToken);
 
     /// <summary>
-    /// The test definition's exchange, which Editorial's Wolverine declares on its first send: a version is published, so a
-    /// refusal below is not the broker missing the exchange.
+    /// The test definition's exchange (V2 since #553, the only one Editorial still sends), which Editorial's Wolverine
+    /// declares on its first send: a version is published, so a refusal below is not the broker missing the exchange.
     /// </summary>
     private async Task TestDefinitionExchangeExistsAsync(CancellationToken cancellationToken)
     {
@@ -377,7 +375,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
         using var publisher = await aspire.CreateHostClientAsync(EditorialWorkflow.Publisher);
         await EditorialWorkflow.PublishedAsync(editor, publisher, cancellationToken);
         await using var admin = await Broker.ConnectAsync(aspire, cancellationToken);
-        await Broker.WaitForExchangeAsync(admin, TestDefinitionPublished, cancellationToken);
+        await Broker.WaitForExchangeAsync(admin, TestDefinitionPublishedV2, cancellationToken);
     }
 
     /// <summary>

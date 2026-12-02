@@ -6,6 +6,7 @@ using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.PublishCourseVersion;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions.CourseVersionBuilder;
 
@@ -238,11 +239,29 @@ public class PublishCourseVersionTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        store.Published.Count.ShouldBe(5, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547)");
-        store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
-        store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+        store.Published.Count.ShouldBe(2, "V3 and test definition V2 (#547), and nothing unbounded (#553)");
+        store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>
+    /// #553: V1, V2 and test definition V1 carry a version's chapters and questions in the message, so a large version
+    /// exceeds what Service Bus Standard accepts; nothing consumes them since #547, and a publish sends none of them.
+    /// </summary>
+    [Fact]
+    public async Task A_publish_sends_no_course_version_v1_or_v2_and_no_test_definition_v1()
+    {
+        var version = InReviewWithFiles(out _, out _);
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var types = store.Published.Select(announced => announced.GetType()).ToList();
+        types.ShouldNotContain(typeof(CourseVersionPublishedV1));
+        types.ShouldNotContain(typeof(CourseVersionPublishedV2));
+        types.ShouldNotContain(typeof(TestDefinitionPublishedV1));
     }
 
     /// <summary>The superseded predecessor was announced when it was published; superseding it announces nothing of it.</summary>
@@ -256,10 +275,7 @@ public class PublishCourseVersionTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(next.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
-        store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
-        store.Published.OfType<CourseVersionPublishedV1>().ShouldNotContain(announced => announced.CourseVersionId == first.Id.Value);
-        store.Published.OfType<TestDefinitionPublishedV1>().ShouldNotContain(announced => announced.CourseVersionId == first.Id.Value);
+        store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
     }
 
@@ -276,8 +292,7 @@ public class PublishCourseVersionTests
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV1>());
-        await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV1>());
+        await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV2>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
         store.Published.ShouldBeEmpty();
@@ -314,9 +329,9 @@ public class PublishCourseVersionTests
             new ReleasedChapterFileV1(pdf.Value, ChapterKindV1.Pdf, pdfUrl.Url, Start.AddMinutes(15)),
             new ReleasedChapterFileV1(video.Value, ChapterKindV1.Video, videoUrl.Url, Start.AddMinutes(15)),
         ]);
-        store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
-        store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
-        store.Published.Count.ShouldBe(6, "V1, V2 (#503), V3 (#547), the test definition as V1 and V2 (#547) and the file release");
+        store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+        store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+        store.Published.Count.ShouldBe(3, "V3, test definition V2 (#547) and the file release, and nothing unbounded (#553)");
         store.Commits.ShouldBe(1);
     }
 
@@ -365,7 +380,7 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
-        store.Published.Count.ShouldBe(5, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547)");
+        store.Published.Count.ShouldBe(2, "V3 and test definition V2 (#547); V1, V2 and test definition V1 no longer go out (#553)");
     }
 
     /// <summary>
@@ -394,7 +409,7 @@ public class PublishCourseVersionTests
 
         published.IsSuccess.ShouldBeTrue();
         calls.ShouldBe(
-            ["sign", "sign", "sign", "sign", "publish", "publish", "publish", "publish", "publish", "publish"],
+            ["sign", "sign", "sign", "sign", "publish", "publish", "publish"],
             "the two files', the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, and the files");
     }
 
@@ -469,7 +484,7 @@ public class PublishCourseVersionTests
 
         published.IsSuccess.ShouldBeTrue();
         calls.ShouldBe(
-            ["write", "write", "publish", "publish", "publish", "publish", "publish"],
+            ["write", "write", "publish", "publish"],
             "the content and the test definition, then V1, V2, V3 and the test as V1 and V2");
         var (name, content) = written.Where(write => write.Name.Value.Contains("/published/content-", StringComparison.Ordinal)).ShouldHaveSingleItem();
         name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/content-{ContentDocuments.Sha256Of(content)}.json"));
@@ -502,9 +517,9 @@ public class PublishCourseVersionTests
         announced.Content.ShouldBe(new ContentReleaseV1(hash, urls.UrlFor(written.Name, lifetime, "r").Url, Start.AddMinutes(15)));
     }
 
-    /// <summary>docs/adr/0054: V1, V2, V3, the test definition as V1 then V2, then the file release, in one commit.</summary>
+    /// <summary>docs/adr/0054, #553: V3, then test definition V2, then the file release, in one commit.</summary>
     [Fact]
-    public async Task V3_is_published_right_after_v2_and_test_definition_v2_right_after_test_definition_v1()
+    public async Task V3_test_definition_v2_and_the_file_release_are_published_in_that_order_in_one_commit()
     {
         var version = InReviewWithFiles(out _, out _);
         store.Stored.Add(version);
@@ -514,10 +529,7 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         store.PublishedPerCommit.ShouldHaveSingleItem().Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
-            typeof(TestDefinitionPublishedV1),
             typeof(TestDefinitionPublishedV2),
             typeof(ChapterFilesReleasedV1),
         ]);
@@ -569,8 +581,8 @@ public class PublishCourseVersionTests
         stored.Options.Select(option => option.AnswerOptionId).ShouldBe([.. question.Options.Select(option => option.Id.Value)]);
         stored.Options.Select(option => option.IsCorrect).ShouldBe([.. question.Options.Select(option => option.Correctness == Correctness.Correct)]);
         written.Content.ShouldBe(
-            ContentDocuments.Serialize(new TestDefinitionContentV1(version.Id.Value, store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().Questions)),
-            "the document is test definition V1's questions, serialized by ContentDocuments");
+            ContentDocuments.Serialize(version.ToTestDefinitionContentV1()),
+            "the document is the version's questions, serialized by ContentDocuments");
     }
 
     /// <summary>
@@ -623,11 +635,10 @@ public class PublishCourseVersionTests
         var written = writes.TestDefinitionWrites.ShouldHaveSingleItem();
         var hash = ContentDocuments.Sha256Of(written.Content);
         urls.TestDefinitionReads.ShouldBe([(written.Name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
-        var first = store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem();
         var announced = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
-        announced.CourseId.ShouldBe(first.CourseId);
+        announced.CourseId.ShouldBe(version.Course.Value);
         announced.CourseVersionId.ShouldBe(version.Id.Value);
-        announced.PassingScorePercent.ShouldBe(first.PassingScorePercent);
+        announced.PassingScorePercent.ShouldBe(version.Blueprint.PassingScore.Value);
         announced.MaxAttempts.ShouldBe(3);
         announced.Questions.ShouldBe(new ContentReleaseV1(hash, urls.UrlFor(written.Name, lifetime, "r").Url, Start.AddMinutes(15)));
     }

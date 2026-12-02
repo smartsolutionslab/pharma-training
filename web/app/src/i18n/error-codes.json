@@ -30,11 +30,6 @@
     "message": "The access token names no person (its subject is missing or no Guid)."
   },
   {
-    "code": "assessment.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "assessment.no-open-attempt",
     "status": 409,
     "message": "No test attempt is running at the moment."
@@ -50,11 +45,6 @@
     "message": "This question does not belong to this attempt."
   },
   {
-    "code": "assessment.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
-  },
-  {
     "code": "assessment.single-choice-takes-one-option",
     "status": 422,
     "message": "The question is single choice: choose exactly one option."
@@ -68,16 +58,6 @@
     "code": "catalog.course-version-not-found",
     "status": 404,
     "message": "There is no such course version."
-  },
-  {
-    "code": "catalog.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
-    "code": "catalog.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "certification.capability-missing",
@@ -120,19 +100,9 @@
     "message": "A retention period is a whole number of years from 2 to 30."
   },
   {
-    "code": "certification.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "certification.pharmacy-not-found",
     "status": 404,
     "message": "You are not a member of this pharmacy, or it does not exist."
-  },
-  {
-    "code": "certification.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "certification.verification-limit-reached",
@@ -230,11 +200,6 @@
     "message": "A recurrence is 1 to 60 months."
   },
   {
-    "code": "compliance.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "compliance.learner-not-a-member",
     "status": 422,
     "message": "A person to assign is not a member of this pharmacy."
@@ -258,11 +223,6 @@
     "code": "compliance.pharmacy-not-found",
     "status": 404,
     "message": "There is no pharmacy of yours with this id."
-  },
-  {
-    "code": "compliance.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "compliance.too-many-learners",
@@ -395,11 +355,6 @@
     "message": "A return's reason is 1 to 1000 characters after trimming, and holds no control or format characters but line breaks and tabs."
   },
   {
-    "code": "editorial.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "editorial.invalid-status",
     "status": 400,
     "message": "The status is one of Draft, InReview, Published, Superseded and Retired."
@@ -520,11 +475,6 @@
     "message": "The access token names no usable display name (claim `name`): it is missing, longer than 100 characters, or holds characters that cannot be shown."
   },
   {
-    "code": "editorial.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
-  },
-  {
     "code": "editorial.single-choice-one-correct",
     "status": 422,
     "message": "A single-choice question has exactly one correct answer."
@@ -610,11 +560,6 @@
     "message": "The access token names no person (its subject is missing or no Guid)."
   },
   {
-    "code": "learning.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "learning.media-not-ready",
     "status": 409,
     "message": "The chapter's file has not been copied into Learning yet; ask again shortly."
@@ -633,11 +578,6 @@
     "code": "learning.progress-too-fast",
     "status": 422,
     "message": "The reported progress grows faster than the video can be played."
-  },
-  {
-    "code": "learning.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "learning.session-changed",
@@ -730,11 +670,6 @@
     "message": "A pharmacy's name is 1 to 120 characters and not blank."
   },
   {
-    "code": "organisation.invalid-sample-name",
-    "status": 400,
-    "message": "A sample's name is 1 to 100 characters and not blank."
-  },
-  {
     "code": "organisation.invitation-changed",
     "status": 409,
     "message": "The invitation was changed while you accepted it. Open the link again."
@@ -793,11 +728,6 @@
     "code": "organisation.recipient-mailed-recently",
     "status": 429,
     "message": "This address was sent an invitation mail a moment ago; invite it once the waiting time has passed."
-  },
-  {
-    "code": "organisation.sample-not-found",
-    "status": 404,
-    "message": "There is no such sample."
   },
   {
     "code": "organisation.too-many-invitations-sent-today",

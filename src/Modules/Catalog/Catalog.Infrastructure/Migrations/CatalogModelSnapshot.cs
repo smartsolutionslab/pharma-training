@@ -16,7 +16,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201171103_AddCourseVersionThumbnails";
+    public override string LastMigrationId => "20261201214153_DropSamples";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -141,23 +141,6 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasName("pk_course_version_thumbnails");
 
                 b.ToTable("course_version_thumbnails", "catalog");
-            });
-
-        modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.Samples.Sample", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("name");
-
-                b.HasKey("Id");
-
-                b.ToTable("samples", "catalog");
             });
 
         modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions.CourseChapter", b =>

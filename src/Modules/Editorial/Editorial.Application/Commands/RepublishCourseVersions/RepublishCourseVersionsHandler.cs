@@ -9,12 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>
 /// Announces again every course version Editorial announced (ADR 0019): a version with <c>PublishedAt</c> set gets its
-/// <c>CourseVersionPublishedV1</c>, its <c>CourseVersionPublishedV2</c> (#503) and then its <c>TestDefinitionPublishedV1</c>,
+/// <c>CourseVersionPublishedV3</c> and its <c>TestDefinitionPublishedV2</c> (#547), with its content and test definition
+/// documents written again under the same hashes (the write finds them already there) and read URLs on them signed now,
 /// then, when it has PDF or video chapters, its <c>ChapterFilesReleasedV1</c>, and when it has a thumbnail, its
-/// <c>CourseThumbnailReleasedV1</c> (#503), with read URLs signed now, and, right after V2, its
-/// <c>CourseVersionPublishedV3</c> (#547) with its content document written again under the same hash (the write finds it
-/// already there) and a read URL on it signed now, the way the publish signs them (#264), since the URLs
-/// first released lived fifteen minutes; and one with <c>RetiredAt</c> set its <c>CourseVersionRetiredV1</c> after them. The selection is by those fields, never by status, so a version marked
+/// <c>CourseThumbnailReleasedV1</c> (#503), with read URLs signed now, the way the publish signs them (#264), since the URLs
+/// first released lived fifteen minutes; and one with <c>RetiredAt</c> set its <c>CourseVersionRetiredV1</c> after them.
+/// Since #553 it no longer sends <c>CourseVersionPublishedV1</c>, <c>CourseVersionPublishedV2</c> or
+/// <c>TestDefinitionPublishedV1</c>, as the publish no longer does. The selection is by those fields, never by status, so a version marked
 /// published by hand and never announced is not sent. The versions go by course, then by version number, and each is
 /// committed on its own: it is loaded and its files signed first, since the outbox opens a transaction on the first publish and the load
 /// must not run inside one, then its events are published and committed. A republished payload is the one the current
@@ -81,10 +82,7 @@ public sealed partial class RepublishCourseVersionsHandler(
                     var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
                     var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
                     var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
-                    await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
-                    await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
-                    await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
                     if (readUrls.Count > 0)
                     {

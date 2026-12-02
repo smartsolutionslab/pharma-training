@@ -57,11 +57,11 @@ public class SpaHostingTests
         using var client = edge.CreateClient();
         await ShouldServeTheAppAsync(client);
 
-        using var response = await client.SendAsync(Requests.Data("/catalog/samples"), TestContext.Current.CancellationToken);
+        using var response = await client.SendAsync(Requests.Data("/catalog/courses"), TestContext.Current.CancellationToken);
 
-        await response.ShouldNotBeTheAppAsync("A call for data (Accept: application/json) to /catalog/samples");
-        response.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue($"A call for data to /catalog/samples answered {(int)response.StatusCode} without reaching the catalog service.");
-        edge.Service.Received.Select(request => request.Path).ShouldBe(["/catalog/samples"]);
+        await response.ShouldNotBeTheAppAsync("A call for data (Accept: application/json) to /catalog/courses");
+        response.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue($"A call for data to /catalog/courses answered {(int)response.StatusCode} without reaching the catalog service.");
+        edge.Service.Received.Select(request => request.Path).ShouldBe(["/catalog/courses"]);
     }
 
     [Fact]
@@ -71,10 +71,10 @@ public class SpaHostingTests
         using var client = edge.CreateClient();
         await ShouldServeTheAppAsync(client);
 
-        using var response = await client.SendAsync(Requests.Navigation("/catalog/samples", HttpMethod.Post), TestContext.Current.CancellationToken);
+        using var response = await client.SendAsync(Requests.Navigation("/catalog/courses", HttpMethod.Post), TestContext.Current.CancellationToken);
 
-        await response.ShouldNotBeTheAppAsync("A POST to /catalog/samples that accepts text/html");
-        edge.Service.Received.Select(request => $"{request.Method} {request.Path}").ShouldBe(["POST /catalog/samples"], "Only a GET or HEAD is a page load; a POST goes to the module's service.");
+        await response.ShouldNotBeTheAppAsync("A POST to /catalog/courses that accepts text/html");
+        edge.Service.Received.Select(request => $"{request.Method} {request.Path}").ShouldBe(["POST /catalog/courses"], "Only a GET or HEAD is a page load; a POST goes to the module's service.");
     }
 
     [Theory]

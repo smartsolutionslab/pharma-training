@@ -18,9 +18,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 
 /// <summary>
 /// An editor republishes what Editorial announced about its course versions (#189), for a subscriber that bound its
-/// queue after the events went out: every version that was published gets its <see cref="CourseVersionPublishedV1"/>
-/// and its <see cref="TestDefinitionPublishedV1"/> again, and every version that was retired its
-/// <see cref="CourseVersionRetiredV1"/>, by course and version number, one commit per version. A published version with
+/// queue after the events went out: every version that was published gets its <see cref="CourseVersionPublishedV3"/>
+/// and its <see cref="TestDefinitionPublishedV2"/> again (never V1, V2 or test definition V1 since #553), and every
+/// version that was retired its <see cref="CourseVersionRetiredV1"/>, by course and version number, one commit per version. A published version with
 /// PDF or video chapters gets its <see cref="ChapterFilesReleasedV1"/> too, with read URLs signed when it runs (#264),
 /// since the ones first released expired fifteen minutes after the publish. The versions reach
 /// their states through the module's own handlers on the same store, so the events first announced are in
@@ -59,11 +59,10 @@ public class RepublishCourseVersionsTests
 
         republished.IsSuccess.ShouldBeTrue();
         var events = store.Published.Skip(before).ToList();
-        events.OfType<CourseVersionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
-        events.OfType<TestDefinitionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
+        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<CourseVersionRetiredV1>().ShouldBeEmpty();
-        events.Count.ShouldBe(10, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547) of each");
+        events.Count.ShouldBe(4, "V3 and test definition V2 (#547) of each, and nothing unbounded (#553)");
     }
 
     [Fact]
@@ -77,8 +76,8 @@ public class RepublishCourseVersionsTests
         await RepublishAsync();
 
         var events = store.Published.Skip(before).ToList();
-        events.OfType<CourseVersionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
-        events.OfType<TestDefinitionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
+        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
+        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
     }
 
     [Fact]
@@ -93,10 +92,7 @@ public class RepublishCourseVersionsTests
         var events = store.Published.Skip(before).ToList();
         events.Select(Describe).ShouldBe(
         [
-            (nameof(CourseVersionPublishedV1), version.Id.Value),
-            (nameof(CourseVersionPublishedV2), version.Id.Value),
             (nameof(CourseVersionPublishedV3), version.Id.Value),
-            (nameof(TestDefinitionPublishedV1), version.Id.Value),
             (nameof(TestDefinitionPublishedV2), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
         ]);
@@ -134,10 +130,7 @@ public class RepublishCourseVersionsTests
         List<(string Type, Guid Version)> expected = [];
         foreach (var version in expectedOrder)
         {
-            expected.Add((nameof(CourseVersionPublishedV1), version.Id.Value));
-            expected.Add((nameof(CourseVersionPublishedV2), version.Id.Value));
             expected.Add((nameof(CourseVersionPublishedV3), version.Id.Value));
-            expected.Add((nameof(TestDefinitionPublishedV1), version.Id.Value));
             expected.Add((nameof(TestDefinitionPublishedV2), version.Id.Value));
             if (version.Status == CourseVersionStatus.Retired)
             {
@@ -291,10 +284,7 @@ public class RepublishCourseVersionsTests
 
         store.Published.Skip(before).Select(Describe).ShouldBe(
         [
-            (nameof(CourseVersionPublishedV1), version.Id.Value),
-            (nameof(CourseVersionPublishedV2), version.Id.Value),
             (nameof(CourseVersionPublishedV3), version.Id.Value),
-            (nameof(TestDefinitionPublishedV1), version.Id.Value),
             (nameof(TestDefinitionPublishedV2), version.Id.Value),
             (nameof(ChapterFilesReleasedV1), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
@@ -334,7 +324,7 @@ public class RepublishCourseVersionsTests
     /// <summary>
     /// #547: the republish releases each published version's test definition again, the way the publish did: the same
     /// document under the same hash name, which the create-only write finds already there, with a read URL signed when it
-    /// runs, as test definition V2 right after test definition V1.
+    /// runs, as test definition V2 right after V3.
     /// </summary>
     [Fact]
     public async Task A_published_version_has_its_test_definition_released_again_under_the_same_hash_with_a_url_signed_when_it_is_republished()
@@ -410,6 +400,26 @@ public class RepublishCourseVersionsTests
         store.Commits.ShouldBe(0);
     }
 
+    /// <summary>
+    /// #553: V1, V2 and test definition V1 carry a version's chapters and questions in the message, so a large version
+    /// exceeds what Service Bus Standard accepts; nothing consumes them since #547, and a republish sends none of them.
+    /// </summary>
+    [Fact]
+    public async Task A_republish_sends_no_course_version_v1_or_v2_and_no_test_definition_v1()
+    {
+        var first = await PublishedAsync("Hygiene 2027");
+        await PublishedNextAsync(first);
+        await RetiredAsync(first);
+        var before = store.Published.Count;
+
+        await RepublishAsync();
+
+        var types = store.Published.Skip(before).Select(announced => announced.GetType()).ToList();
+        types.ShouldNotContain(typeof(CourseVersionPublishedV1));
+        types.ShouldNotContain(typeof(CourseVersionPublishedV2));
+        types.ShouldNotContain(typeof(TestDefinitionPublishedV1));
+    }
+
     private static int CompareByCourseAndNumber(CourseVersion left, CourseVersion right)
     {
         var byCourse = left.Course.Value.CompareTo(right.Course.Value);
@@ -424,11 +434,8 @@ public class RepublishCourseVersionsTests
     private static (string Type, Guid Version) Describe(IntegrationEvent announced) =>
         announced switch
         {
-            CourseVersionPublishedV1 published => (nameof(CourseVersionPublishedV1), published.CourseVersionId),
-            CourseVersionPublishedV2 published => (nameof(CourseVersionPublishedV2), published.CourseVersionId),
             CourseVersionPublishedV3 published => (nameof(CourseVersionPublishedV3), published.CourseVersionId),
             CourseThumbnailReleasedV1 released => (nameof(CourseThumbnailReleasedV1), released.CourseVersionId),
-            TestDefinitionPublishedV1 test => (nameof(TestDefinitionPublishedV1), test.CourseVersionId),
             TestDefinitionPublishedV2 test => (nameof(TestDefinitionPublishedV2), test.CourseVersionId),
             CourseVersionRetiredV1 retired => (nameof(CourseVersionRetiredV1), retired.CourseVersionId),
             ChapterFilesReleasedV1 released => (nameof(ChapterFilesReleasedV1), released.CourseVersionId),

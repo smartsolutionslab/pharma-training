@@ -17,7 +17,7 @@ partial class EditorialModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201102711_AddCourseVersionThumbnail";
+    public override string LastMigrationId => "20261201212944_DropSamples";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -362,23 +362,6 @@ partial class EditorialModelSnapshot : ModelSnapshot
                 b.HasIndex("CourseVersionId");
 
                 b.ToTable("course_version_questions", "editorial");
-            });
-
-        modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.Samples.Sample", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("name");
-
-                b.HasKey("Id");
-
-                b.ToTable("samples", "editorial");
             });
 
         modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions.AnswerOption", b =>

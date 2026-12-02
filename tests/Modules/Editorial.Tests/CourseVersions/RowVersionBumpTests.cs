@@ -1,6 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.Samples;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -65,12 +64,12 @@ public sealed class RowVersionBumpTests : IDisposable
     [Fact]
     public async Task An_entity_without_a_row_version_is_left_as_it_is()
     {
-        var sample = Sample.Create(SampleId.New(), SampleName.From("Sample"));
-        context.Attach(sample);
+        var tombstone = ErasedPerson.Of(PersonId.From(Guid.CreateVersion7()), Now);
+        context.Attach(tombstone);
 
         await BumpAsync();
 
-        context.Entry(sample).State.ShouldBe(EntityState.Unchanged);
+        context.Entry(tombstone).State.ShouldBe(EntityState.Unchanged);
     }
 
     [Fact]

@@ -6,7 +6,5 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// </summary>
 public static class EditorialPolicyNames
 {
-    public const string Manage = "editorial.manage";
-
     public const string Edit = "editorial.edit";
 }
