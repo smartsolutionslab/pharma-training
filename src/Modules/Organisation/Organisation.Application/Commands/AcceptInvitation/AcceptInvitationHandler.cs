@@ -10,9 +10,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// (MembershipStartedV1) in the same commit. The link dies with that commit; a save that lost a race saves and
 /// announces nothing (docs/adr/0002, docs/adr/0004). The expiry is checked on the database's clock, which stamped it, so
 /// a host whose clock is off neither accepts a run-out invitation nor refuses an open one; that instant also starts the
-/// membership.
+/// membership. While the person's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513), before the link
+/// is looked up; the person is held first, so their erasure request and this acceptance commit one after the other.
 /// </summary>
-public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IOrganisationUnitOfWork unitOfWork, IDatabaseClock clock)
+public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, IDatabaseClock clock)
     : ICommandHandler<AcceptInvitation, Result<Guid, ApiError>>
 {
     public async Task<Result<Guid, ApiError>> HandleAsync(AcceptInvitation command, CancellationToken cancellationToken)
@@ -25,9 +26,25 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IOrganisa
             return Failure(PharmacyFailures.EmailNotVerified());
         }
 
+        // Before the link is looked up too, so the refusal reveals nothing about it (#513).
+        var held = await erasures.HoldPersonAsync(command.Person, cancellationToken);
+        if (held.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(PharmacyFailures.InvitationLostRace(held.Error));
+        }
+
+        if ((await erasures.FindPendingForAsync(command.Person, cancellationToken)).HasValue)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.Pending());
+        }
+
         var found = await pharmacies.LoadByInvitationAsync(InvitationTokenHash.Of(command.Token), cancellationToken);
+        // Every refusal after the hold ends the transaction that holds the person at once (#513's review).
         if (!found.HasValue)
         {
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.InvitationLinkNotFound());
         }
 
@@ -37,6 +54,7 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IOrganisa
         var accepted = pharmacy.AcceptInvitation(command.Token, command.Person, command.Name, command.Email.Value, now);
         if (accepted.IsFailure)
         {
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.From(accepted.Error));
         }
 
@@ -48,6 +66,8 @@ public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IOrganisa
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
         {
+            // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.InvitationLostRace(saved.Error));
         }
 

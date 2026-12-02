@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Cons
 
 /// <summary>
 /// Mails the erasure's confirmation to each of the person's addresses (or, where Organisation holds none, to their
-/// Keycloak account's verified address, Q5), then forgets their name and addresses in every pharmacy, removes their
+/// Keycloak account's verified address, Q5), then forgets their name and addresses in the pharmacies where they are or
+/// were a member and only there (#513): their own memberships and the revoked invitations to their addresses. Another
+/// person's membership is never touched, even one holding one of the addresses. It removes their
 /// invitation recipients and sender, records the confirmation (which forgets the erasure's pending person, #514) and
 /// Organisation's step, announces the erasure as
 /// <see cref="PersonErasureRequestedV1"/> and requests the account's deletion as <see cref="AccountDeletionRequestedV1"/>,
@@ -22,7 +24,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Cons
 /// failed send forgets nothing and rethrows, so Wolverine retries and finally dead-letters the message, which holds ids
 /// only. When a send returned and a later one or the commit failed,
 /// the retry mails the addresses again (the gap ADR 0004 accepts for invitations). A membership that is invited or active
-/// again by now (opened after the request) is not forgotten and is logged. A lost race throws, and the retry reloads.
+/// again by now is not forgotten and is logged; since nothing new starts for the person while the erasure is pending
+/// (#513), only one created before #513 can be. A lost race throws, and the retry reloads.
 /// </para>
 /// </summary>
 public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
@@ -87,7 +90,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
             }
         }
 
-        var touched = await pharmacies.LoadTouchingPersonAsync(person, addresses, cancellationToken);
+        var touched = await pharmacies.LoadWithMemberAsync(person, cancellationToken);
         foreach (var pharmacy in touched)
         {
             foreach (var skipped in pharmacy.ForgetPerson(person, addresses))

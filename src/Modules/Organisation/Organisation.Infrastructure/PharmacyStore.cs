@@ -97,15 +97,13 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     private IQueryable<Pharmacy> WithMemberships() =>
         context.Set<Pharmacy>().AsNoTracking().Include(pharmacy => pharmacy.Memberships);
 
-    public async Task<IReadOnlyList<Pharmacy>> LoadTouchingPersonAsync(PersonId person, IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(PersonId person, CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
-        Ensure.That(addresses).IsNotNull();
 
-        List<EmailAddress> wanted = [.. addresses];
         return await context.Set<Pharmacy>()
             .Include(pharmacy => pharmacy.Memberships)
-            .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person || wanted.Contains(membership.Email!)))
+            .Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person))
             .OrderBy(pharmacy => pharmacy.Id)
             .ToListAsync(cancellationToken);
     }

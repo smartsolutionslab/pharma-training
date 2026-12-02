@@ -1,10 +1,12 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RequestErasure;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies;
 
@@ -13,7 +15,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// <summary>
 /// Support requests a person's erasure (#115): their active memberships end and are announced, the open invitations to
 /// their addresses are revoked, the erasure is logged and its confirmation mail requested, all in one commit; refused
-/// while the person is a pharmacy's last active manager.
+/// while the person is a pharmacy's last active manager. Only pharmacies where the person is or was a member are touched
+/// (#513, owner decision A).
 /// </summary>
 public class RequestErasureTests
 {
@@ -105,7 +108,7 @@ public class RequestErasureTests
     }
 
     [Fact]
-    public async Task Open_invitations_to_the_persons_addresses_are_revoked_in_every_pharmacy()
+    public async Task Open_invitations_to_the_persons_addresses_are_revoked_where_they_are_or_were_a_member()
     {
         var person = PersonId.From(Guid.CreateVersion7());
         var home = TestPharmacies.Register(Owner, "Stadt-Apotheke");
@@ -113,19 +116,24 @@ public class RequestErasureTests
         var address = home.Membership(membership).Email!;
         home.Stored(store);
         var second = TestPharmacies.Register(Owner, "Markt-Apotheke");
-        var toPersonInSecond = TestPharmacies.Invite(second, address.Value);
+        var former = TestPharmacies.AddMember(second, person, MembershipRole.Employee);
+        second.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        var toPersonInSecond = TestPharmacies.Invite(second, address.Value, TestPharmacies.RegisteredAt.PlusDays(2));
         var toSomeoneElse = TestPharmacies.Invite(second, "someone-else@example.org");
         second.Stored(store);
         var third = TestPharmacies.Register(Owner, "Rosen-Apotheke");
-        var toPersonInThird = TestPharmacies.Invite(third, address.Value);
+        var toAddressInThird = TestPharmacies.Invite(third, address.Value);
         third.Stored(store);
 
         var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
 
         requested.IsSuccess.ShouldBeTrue();
-        second.Membership(toPersonInSecond).Status.ShouldBe(MembershipStatus.Revoked);
-        third.Membership(toPersonInThird).Status.ShouldBe(MembershipStatus.Revoked);
+        second.Membership(toPersonInSecond).Status.ShouldBe(MembershipStatus.Revoked, "the person was a member there");
         second.Membership(toSomeoneElse).Status.ShouldBe(MembershipStatus.Invited);
+        var open = third.Membership(toAddressInThird);
+        open.Status.ShouldBe(MembershipStatus.Invited, "the person never belonged to the third pharmacy, so its invitation to the address stays open (#513, owner decision A)");
+        open.Email.ShouldBe(address);
+        third.DomainEvents.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
     }
 
@@ -409,6 +417,107 @@ public class RequestErasureTests
 
         store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
             .ShouldBe(new ErasureAlertMailRequestedV1(third.Value.Id, Support.Value, Start, 3, window));
+    }
+
+    /// <summary>
+    /// #513: the request holds the person before it looks up their pending erasure, and each of their addresses before it
+    /// reads a pharmacy, so an invitation, an accept or a registration for them commits either before it, and is seen, or
+    /// after it, and is refused.
+    /// </summary>
+    [Fact]
+    public async Task The_person_and_their_addresses_are_held_before_any_pharmacy_is_read()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var home = TestPharmacies.Register(Owner, "Stadt-Apotheke");
+        var membership = TestPharmacies.AddMember(home, person, MembershipRole.Employee);
+        var first = home.Membership(membership).Email!;
+        home.Stored(store);
+        var second = EmailAddress.From($"erika-{person.Value:N}@example.net");
+        var elsewhere = TestPharmacies.Register(Owner, "Markt-Apotheke");
+        var former = AcceptAs(elsewhere, person, second);
+        elsewhere.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        elsewhere.Stored(store);
+        var held = string.Join(',', new[] { first, second }.OrderBy(address => InvitationRecipientId.For(address).Value).Select(address => address.Value));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue();
+        store.ErasureSteps.ShouldBe(["hold person", "find pending", $"hold addresses {held}", "load"]);
+    }
+
+    [Fact]
+    public async Task A_pending_answer_releases_the_holds_at_once()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var pending = StoredErasure(person, Support, Start.AddMinutes(-5));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.Value.ShouldBe(new RequestedErasure(pending.Id.Value, Created: false));
+        store.Rollbacks.ShouldBe(1, "the pending answer ends the transaction that holds the person at once (#513)");
+        store.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task The_last_manager_refusal_releases_the_holds_at_once()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        TestPharmacies.Register(person, "Einzige-Leitung-Apotheke").Stored(store);
+
+        var refused = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        refused.Error.Code.ShouldBe("organisation.erasure-refused-last-manager");
+        store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the person and their addresses at once (#513)");
+        store.Commits.ShouldBe(0);
+    }
+
+    // #513's review: a hold waited for past the lock timeout is the lost race the save would answer, not a 500.
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_answers_concurrent_save_and_releases_at_once()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
+        pharmacy.Stored(store);
+        store.HoldsTimeOut = true;
+
+        var refused = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("an erasure whose hold timed out was requested");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Active);
+        store.StoredErasures.ShouldBeEmpty();
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
+    // #538's review: TryCommitAsync only answers the lost race; the handler ends the transaction that holds the person.
+    [Fact]
+    public async Task A_lost_race_after_the_holds_rolls_back_at_once()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
+        pharmacy.Stored(store);
+        store.LoseNextCommit();
+
+        var lost = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        lost.Error.Code.ShouldBe("organisation.concurrent-save");
+        store.Rollbacks.ShouldBe(1, "the lost race left the holds to the end of the scope");
+    }
+
+    /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
+    private static MembershipId AcceptAs(Pharmacy pharmacy, PersonId person, EmailAddress address)
+    {
+        var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
+        var membership = MembershipId.New();
+        pharmacy.Invite(membership, address, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        pharmacy.AcceptInvitation(token, person, DisplayName.From("Erika Erased"), address, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        return membership;
     }
 
     private RequestErasureHandler Handler(ErasureAlertSettings? settings = null) => new(store, store, store, time, settings ?? ErasureAlertSettings.Default);
