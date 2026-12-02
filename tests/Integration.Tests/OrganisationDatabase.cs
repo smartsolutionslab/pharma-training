@@ -17,6 +17,8 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
 
     private const string ErasureConfirmationType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.ErasureConfirmationMailRequestedV1";
 
+    private const string NeverWaited = "the concurrent requests never waited for the gate";
+
     /// <summary>The link hashes of the membership aliased <c>m</c>, in hash order, as one array: empty when it keeps none.</summary>
     private const string LinkHashes = "array(SELECT l.token_hash FROM organisation.invitation_links l WHERE l.membership_id = m.id ORDER BY l.token_hash)";
 
@@ -664,7 +666,7 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
             await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, transaction))
             {
-                hold.Parameters.AddWithValue("key", $"organisation.erasure-address:{RecipientIdOf(address):D}");
+                hold.Parameters.AddWithValue("key", ErasureAddressKey(address));
                 await hold.ExecuteNonQueryAsync(cancellationToken);
             }
 
@@ -755,88 +757,65 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>
-    /// Polls the organisation database until the given number of backends wait for the gate, directly or behind each
-    /// other, and fails the test when they do not within 30 seconds. Other tests run against the same database at the
-    /// same time, so a backend counts only when its wait leads back to the gate's own backend: a second request that
-    /// waits for a row behind the first is blocked by the first, not by the gate.
+    /// Polls the organisation database until the given number of backends wait for the gate's rows or keys, directly or
+    /// behind each other through rows and keys, and fails the test when they do not within 30 seconds. Other tests run
+    /// against the same database at the same time, so a backend counts only when it waits for a row, transaction or
+    /// advisory key the gate holds, or for one a backend already counted holds (#561): a second request that waits for a
+    /// row behind the first is blocked by the first, not by the gate. A backend queued on a table, the gate's or a counted
+    /// request's, is never counted, whoever sent it.
     /// </summary>
     public Task WaitUntilBlockedAsync(PharmacyLock gate, int expected, CancellationToken cancellationToken) =>
         WaitUntilBlockedAsync(gate, expected, TimeSpan.FromSeconds(30), cancellationToken);
 
     /// <summary>As above, failing the test when they do not within <paramref name="within"/>.</summary>
     public async Task WaitUntilBlockedAsync(PharmacyLock gate, int expected, TimeSpan within, CancellationToken cancellationToken) =>
-        (await TryWaitUntilBlockedAsync(gate, expected, within, cancellationToken)).ShouldBeTrue("the concurrent requests never waited for the lock on the pharmacy");
+        (await TryWaitUntilBlockedAsync(gate, expected, within, cancellationToken)).ShouldBeTrue(NeverWaited);
 
     /// <summary>
     /// As above, answering whether the given number of backends wait for the gate within <paramref name="within"/>
     /// instead of failing the test when they do not.
     /// </summary>
-    public async Task<bool> TryWaitUntilBlockedAsync(PharmacyLock gate, int expected, TimeSpan within, CancellationToken cancellationToken)
-    {
-        var blocked = await BlockedWithinAsync(gate, expected, within, cancellationToken);
-        if (blocked < expected)
-        {
-            return false;
-        }
+    public Task<bool> TryWaitUntilBlockedAsync(PharmacyLock gate, int expected, TimeSpan within, CancellationToken cancellationToken) =>
+        TryWaitUntilAsync(BehindRowsAndKeys(gate), expected, within, cancellationToken);
 
-        blocked.ShouldBe(expected);
-        return true;
-    }
-
-    /// <summary>Polls until at least one backend waits for the gate, and fails the test when none does within 30 seconds.</summary>
+    /// <summary>Polls until at least one backend waits for the gate's rows or keys, and fails the test when none does within 30 seconds.</summary>
     public async Task WaitUntilAnyBlockedAsync(PharmacyLock gate, CancellationToken cancellationToken) =>
-        (await BlockedWithinAsync(gate, 1, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
+        (await BlockedWithinAsync(BehindRowsAndKeys(gate), 1, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
 
     /// <summary>
-    /// The number of backends waiting for the gate, polled until it reaches <paramref name="atLeast"/> or
-    /// <paramref name="within"/> has passed, whichever comes first.
+    /// For a gate that locks a whole table (<see cref="LockInvitationSendersAsync"/>, <see cref="LockInvitationRecipientsAsync"/>):
+    /// polls until the given number of backends of the test's <paramref name="addresses"/> wait for the gate, and fails
+    /// the test when they do not within 30 seconds (#561). A backend counts when the gate blocks it and it holds the
+    /// erasure key of one of the addresses, which every invite and renewal takes before the recipient and sender rows
+    /// (ADR 0036), or when it waits behind one so counted through rows and keys. An invitation of another address,
+    /// another test's, waits at the same gate but holds no key of these, so it is not counted.
     /// </summary>
-    private async Task<long> BlockedWithinAsync(PharmacyLock gate, int atLeast, TimeSpan within, CancellationToken cancellationToken)
-    {
-        Ensure.That(gate).IsNotNull();
-        var deadline = TimeProvider.System.GetUtcNow() + within;
-        await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand(
-            """
-            WITH RECURSIVE behind(pid) AS (
-                SELECT activity.pid FROM pg_stat_activity activity WHERE @gate = ANY(pg_blocking_pids(activity.pid))
-                UNION
-                SELECT activity.pid FROM pg_stat_activity activity JOIN behind ON behind.pid = ANY(pg_blocking_pids(activity.pid))
-            )
-            SELECT count(*) FROM behind
-            """,
-            connection);
-        command.Parameters.AddWithValue("gate", gate.ProcessId);
+    public Task WaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, CancellationToken cancellationToken) =>
+        WaitUntilBlockedAsync(gate, addresses, expected, TimeSpan.FromSeconds(30), cancellationToken);
 
-        while (true)
-        {
-            var blocked = (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
-            if (blocked >= atLeast || TimeProvider.System.GetUtcNow() >= deadline)
-            {
-                return blocked;
-            }
+    /// <summary>As above, failing the test when they do not within <paramref name="within"/>.</summary>
+    public async Task WaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, TimeSpan within, CancellationToken cancellationToken) =>
+        (await TryWaitUntilBlockedAsync(gate, addresses, expected, within, cancellationToken)).ShouldBeTrue(NeverWaited);
 
-            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
-        }
-    }
+    /// <summary>As above, answering whether they wait within <paramref name="within"/> instead of failing the test.</summary>
+    public Task<bool> TryWaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, TimeSpan within, CancellationToken cancellationToken) =>
+        TryWaitUntilAsync(BehindAddresses(gate, addresses), expected, within, cancellationToken);
+
+    /// <summary>Polls until at least one backend of the test's <paramref name="addresses"/> waits for the gate, and fails the test when none does within 30 seconds.</summary>
+    public async Task WaitUntilAnyBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, CancellationToken cancellationToken) =>
+        (await BlockedWithinAsync(BehindAddresses(gate, addresses), 1, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
 
     /// <summary>
-    /// The backends waiting for the gate's backend that hold a lock on the service's durable inbox
-    /// (<c>wolverine.wolverine_incoming_envelopes</c>): requests that stored an envelope there in their open transaction
-    /// before they came to wait for the gate's rows.
+    /// The backends that wait directly for a row, transaction or key the gate's backend holds and hold a lock on the
+    /// service's durable inbox (<c>wolverine.wolverine_incoming_envelopes</c>): requests that stored an envelope there in
+    /// their open transaction before they came to wait for the gate's rows. A backend queued on a table the gate holds
+    /// is not counted, whatever else it holds (#561).
     /// </summary>
     public async Task<long> WaitersHoldingIncomingEnvelopesAsync(PharmacyLock gate, CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand(
-            """
-            SELECT count(DISTINCT activity.pid) FROM pg_stat_activity activity
-            JOIN pg_locks held ON held.pid = activity.pid AND held.granted
-            WHERE @gate = ANY(pg_blocking_pids(activity.pid))
-              AND held.relation = 'wolverine.wolverine_incoming_envelopes'::regclass
-            """,
-            connection);
+        await using var command = new NpgsqlCommand(GateWaiters.DirectWaitersHoldingIncomingEnvelopes, connection);
         command.Parameters.AddWithValue("gate", gate.ProcessId);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
@@ -1218,6 +1197,72 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         var token = await aspire.RequestAccessTokenAsync(user);
         var payload = Base64Url.DecodeFromChars(token.Split('.')[1]);
         return JsonDocument.Parse(Encoding.UTF8.GetString(payload));
+    }
+
+    /// <summary>
+    /// The name of the address's erasure lock (#513, ADR 0036), the key an erasure request and an invitation of the
+    /// address hold as <c>hashtextextended(name, 0)</c>: the address by its recipient id, never in clear. It must match
+    /// <c>ErasureLocks.AddressKey</c>.
+    /// </summary>
+    private static string ErasureAddressKey(string address) => $"organisation.erasure-address:{RecipientIdOf(address):D}";
+
+    /// <summary>The count of the backends behind the gate's rows and keys (<see cref="GateWaiters.BehindRowsAndKeys"/>).</summary>
+    private static (string Sql, NpgsqlParameter[] Parameters) BehindRowsAndKeys(PharmacyLock gate)
+    {
+        Ensure.That(gate).IsNotNull();
+        return (GateWaiters.BehindRowsAndKeys, [new NpgsqlParameter("gate", gate.ProcessId)]);
+    }
+
+    /// <summary>The count of the backends of the addresses behind a table gate (<see cref="GateWaiters.BehindAddresses"/>).</summary>
+    private static (string Sql, NpgsqlParameter[] Parameters) BehindAddresses(PharmacyLock gate, IReadOnlyCollection<string> addresses)
+    {
+        Ensure.That(gate).IsNotNull();
+        Ensure.That(addresses).IsNotNull();
+        return (
+            GateWaiters.BehindAddresses,
+            [
+                new NpgsqlParameter("gate", gate.ProcessId),
+                new NpgsqlParameter("keys", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = addresses.Select(ErasureAddressKey).ToArray() },
+            ]);
+    }
+
+    /// <summary>
+    /// Answers whether the query counts <paramref name="expected"/> backends within <paramref name="within"/>, and fails
+    /// the test when it counts more.
+    /// </summary>
+    private async Task<bool> TryWaitUntilAsync((string Sql, NpgsqlParameter[] Parameters) behind, int expected, TimeSpan within, CancellationToken cancellationToken)
+    {
+        var blocked = await BlockedWithinAsync(behind, expected, within, cancellationToken);
+        if (blocked < expected)
+        {
+            return false;
+        }
+
+        blocked.ShouldBe(expected);
+        return true;
+    }
+
+    /// <summary>
+    /// The number of backends the query counts, polled until it reaches <paramref name="atLeast"/> or
+    /// <paramref name="within"/> has passed, whichever comes first.
+    /// </summary>
+    private async Task<long> BlockedWithinAsync((string Sql, NpgsqlParameter[] Parameters) behind, int atLeast, TimeSpan within, CancellationToken cancellationToken)
+    {
+        var deadline = TimeProvider.System.GetUtcNow() + within;
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(behind.Sql, connection);
+        command.Parameters.AddRange(behind.Parameters);
+
+        while (true)
+        {
+            var blocked = (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
+            if (blocked >= atLeast || TimeProvider.System.GetUtcNow() >= deadline)
+            {
+                return blocked;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+        }
     }
 
     private async Task<NpgsqlConnection> OpenAsync(CancellationToken cancellationToken)
