@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Integra
 /// and without questions; its test, with the solutions, goes out separately and to Assessment only; the files of its PDF
 /// and video chapters go out with the read URLs Editorial signed on them, for Learning to copy (#41); its retirement
 /// names the course and the version. Since #503 the version also goes out as V2, V1 with its description, and its
-/// thumbnail on its own with the read URL Editorial signed on it (docs/adr/0051).
+/// thumbnail on its own with the read URL Editorial signed on it (docs/adr/0051). Since #547 the chapters also go out
+/// as a content document, and V3 carries V2's fields with a claim check on that document instead of the chapters
+/// (docs/adr/0054).
 /// </summary>
 public static class EditorialIntegrationEventMappings
 {
@@ -55,19 +57,27 @@ public static class EditorialIntegrationEventMappings
             version.Description?.Value);
     }
 
-    /// <summary>The version's chapters as the content document the claim check points at (#547, docs/adr/0054). Stub.</summary>
+    /// <summary>The version's chapters as the content document the claim check points at (#547, docs/adr/0054): V2's chapters, in order, with their text.</summary>
     public static CourseVersionContentV1 ToCourseVersionContentV1(this CourseVersion version)
     {
-        Ensure.That(version).IsNotNull();
-        throw new NotImplementedException("#547 T3: map the version to its content document.");
+        var first = version.ToCourseVersionPublishedV1();
+        return new CourseVersionContentV1(first.CourseVersionId, first.Chapters);
     }
 
-    /// <summary>V2's fields without the chapters, and the claim check on the content document (#547, docs/adr/0054). Stub.</summary>
+    /// <summary>V2's fields without the chapters, and the claim check on the content document (#547, docs/adr/0054).</summary>
     public static CourseVersionPublishedV3 ToCourseVersionPublishedV3(this CourseVersion version, ContentReleaseV1 content)
     {
         Ensure.That(version).IsNotNull();
         Ensure.That(content).IsNotNull();
-        throw new NotImplementedException("#547 T3: map the version to V3.");
+
+        return new CourseVersionPublishedV3(
+            version.Course.Value,
+            version.Id.Value,
+            version.Number.Value,
+            version.Title.Value,
+            version.Blueprint.Validity.Value,
+            version.Description?.Value,
+            content);
     }
 
     public static TestDefinitionPublishedV1 ToTestDefinitionPublishedV1(this CourseVersion version)

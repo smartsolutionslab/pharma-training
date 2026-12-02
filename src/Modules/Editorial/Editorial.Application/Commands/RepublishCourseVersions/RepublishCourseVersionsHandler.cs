@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// Announces again every course version Editorial announced (ADR 0019): a version with <c>PublishedAt</c> set gets its
 /// <c>CourseVersionPublishedV1</c>, its <c>CourseVersionPublishedV2</c> (#503) and then its <c>TestDefinitionPublishedV1</c>,
 /// then, when it has PDF or video chapters, its <c>ChapterFilesReleasedV1</c>, and when it has a thumbnail, its
-/// <c>CourseThumbnailReleasedV1</c> (#503), with read URLs signed now, the way the publish signs them (#264), since the URLs
+/// <c>CourseThumbnailReleasedV1</c> (#503), with read URLs signed now, and, right after V2, its
+/// <c>CourseVersionPublishedV3</c> (#547) with its content document written again under the same hash (the write finds it
+/// already there) and a read URL on it signed now, the way the publish signs them (#264), since the URLs
 /// first released lived fifteen minutes; and one with <c>RetiredAt</c> set its <c>CourseVersionRetiredV1</c> after them. The selection is by those fields, never by status, so a version marked
 /// published by hand and never announced is not sent. The versions go by course, then by version number, and each is
 /// committed on its own: it is loaded and its files signed first, since the outbox opens a transaction on the first publish and the load
@@ -45,7 +47,6 @@ public sealed partial class RepublishCourseVersionsHandler(
     public async Task<Result<EditorialRepublishedEventsDto, ApiError>> HandleAsync(RepublishCourseVersions command, CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
-        Ensure.That(writes).IsNotNull();
 
         var taken = await runLock.TryTakeAsync(cancellationToken);
         if (!taken.HasValue)
@@ -79,8 +80,10 @@ public sealed partial class RepublishCourseVersionsHandler(
                 {
                     var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
                     var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
+                    var content = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
+                    await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
                     if (readUrls.Count > 0)
                     {
