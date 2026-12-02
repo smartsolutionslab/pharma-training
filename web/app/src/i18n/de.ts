@@ -1238,6 +1238,8 @@ export const de = {
       'email-not-verified':
         'Ihre E-Mail-Adresse ist noch nicht bestätigt. Bestätigen Sie sie über den Link in der Bestätigungs-E-Mail und versuchen Sie es dann erneut.',
       'erasure-not-found': 'Diese Löschung gibt es nicht.',
+      'erasure-pending':
+        'Die Daten der Person mit dieser Adresse oder diesem Konto werden gerade gelöscht. Bis die Löschung abgeschlossen ist, kann für sie keine Einladung und keine Mitgliedschaft begonnen werden.',
       'erasure-refused-last-manager':
         'Die Person ist die letzte aktive Leitung einer Apotheke. Ernennen Sie dort zuerst ein anderes Mitglied zur Leitung.',
       'identity-incomplete': 'Ihr Konto nennt keinen Namen oder keine gültige E-Mail-Adresse. Ergänzen Sie Ihr Profil.',

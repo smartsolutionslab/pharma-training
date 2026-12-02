@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -55,6 +56,20 @@ public sealed partial class AspireFixture : IAsyncLifetime
     private TimeSpan startedIn;
 
     public DistributedApplication App => app ?? throw new InvalidOperationException("The application has not started.");
+
+    /// <summary>The service hosts the fixture waits for and watches: every project resource no other waits to finish.</summary>
+    public IReadOnlyList<string> Services { get; private set; } = [];
+
+    /// <summary>Each time a service stopped during the run, as the fixture saw it.</summary>
+    public IReadOnlyCollection<ServiceStop> ServiceStops => [.. serviceStops];
+
+    private readonly ConcurrentQueue<ServiceStop> serviceStops = new();
+
+    private readonly ConcurrentDictionary<string, string> serviceStates = new(StringComparer.Ordinal);
+
+    private readonly CancellationTokenSource stopWatching = new();
+
+    private Task watching = Task.CompletedTask;
 
     public async ValueTask InitializeAsync()
     {
@@ -156,14 +171,74 @@ public sealed partial class AspireFixture : IAsyncLifetime
                 .WithEnvironment($"{module}__ErasedPersonMessageSweep__Interval", ErasedPersonMessageSweepInterval.ToString("c", CultureInfo.InvariantCulture));
         }
 
+        // A service host is every project resource no other resource waits to complete; the migration runners finish by
+        // design and are waited on that way (#543).
+        var completing = builder.Resources
+            .SelectMany(resource => resource.Annotations.OfType<WaitAnnotation>())
+            .Where(wait => wait.WaitType == WaitType.WaitForCompletion)
+            .Select(wait => wait.Resource.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Services = [.. builder.Resources.OfType<DotnetProjectResource>().Select(resource => resource.Name).Where(name => !completing.Contains(name)).Order(StringComparer.Ordinal)];
+
         app = await builder.BuildAsync(timeout.Token);
+        logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<AspireFixture>();
+
+        // Watched from before the start to the end of the run, so a service that ends, at start-up or later, is named in
+        // the run's log with its state and exit code; a host that ends without a word leaves nothing else to go on (#543).
+        watching = WatchServicesAsync(app, stopWatching.Token);
         await app.StartAsync(timeout.Token);
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("host", timeout.Token);
+        await WaitUntilEveryServiceIsHealthyAsync(app, timeout.Token);
 
         // In the run's log, so a slow start shows how close it came to the limit before it ever reaches it.
         startedIn = TimeProvider.System.GetElapsedTime(started);
-        logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<AspireFixture>();
         LogStarted(logger, startedIn, StartupTimeout);
+    }
+
+    /// <summary>
+    /// Waits until every service host is healthy, so no test meets a service still starting; one that never gets there
+    /// fails the start, named with its last state, instead of leaving tests to time out against it one by one (#543).
+    /// </summary>
+    private async Task WaitUntilEveryServiceIsHealthyAsync(DistributedApplication application, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.WhenAll(Services.Select(service => application.ResourceNotifications.WaitForResourceHealthyAsync(service, cancellationToken)));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            var states = Services.Select(service => $"{service}: {serviceStates.GetValueOrDefault(service, "no state seen")}");
+            throw new TimeoutException($"Not every service host became healthy within {StartupTimeout}. Last states: {string.Join(", ", states)}.");
+        }
+    }
+
+    /// <summary>Records and logs each time a service host stops: enters Exited, Finished or FailedToStart from another state.</summary>
+    private async Task WatchServicesAsync(DistributedApplication application, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var change in application.ResourceNotifications.WatchAsync(cancellationToken))
+            {
+                var service = change.Resource.Name;
+                var state = change.Snapshot.State?.Text;
+                if (state is null || !Services.Contains(service, StringComparer.Ordinal))
+                {
+                    continue;
+                }
+
+                var previous = serviceStates.GetValueOrDefault(service);
+                serviceStates[service] = state;
+                if (KnownResourceStates.TerminalStates.Contains(state) && previous != state)
+                {
+                    var stop = new ServiceStop(service, state, change.Snapshot.ExitCode, TimeProvider.System.GetUtcNow());
+                    serviceStops.Enqueue(stop);
+                    LogServiceStopped(logger!, stop.Service, stop.State, stop.ExitCode, stop.At);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The run is over.
+        }
     }
 
     public HttpClient CreateHostClient() => App.CreateHttpClient("host");
@@ -204,11 +279,24 @@ public sealed partial class AspireFixture : IAsyncLifetime
             if (logger is not null)
             {
                 LogStarted(logger, startedIn, StartupTimeout);
+                foreach (var stop in serviceStops)
+                {
+                    LogServiceStopped(logger, stop.Service, stop.State, stop.ExitCode, stop.At);
+                }
             }
 
+            await stopWatching.CancelAsync();
+            await watching;
             await app.DisposeAsync();
         }
+
+        stopWatching.Dispose();
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Service host {Service} stopped: {State}, exit code {ExitCode}, at {At:O}. A test may stop one on purpose (ComplianceRestart); any other stop leaves its service's tests to time out (#543).")]
+    private static partial void LogServiceStopped(ILogger logger, string service, string state, int? exitCode, DateTimeOffset at);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The application started in {Elapsed} (limit {StartupTimeout})")]
     private static partial void LogStarted(ILogger logger, TimeSpan elapsed, TimeSpan startupTimeout);

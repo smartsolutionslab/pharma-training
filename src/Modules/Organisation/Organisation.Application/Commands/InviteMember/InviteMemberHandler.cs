@@ -11,10 +11,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// local queue; the consumer issues the link and mails it, so nothing after the commit depends on the request. Beyond
 /// the pharmacy's daily cap of invitation mails, within the address's cooldown (whichever pharmacy mailed it) or beyond
 /// the sender's daily cap across their pharmacies it answers 429 with the instant it may invite again, in that order,
-/// and commits nothing.
+/// and commits nothing. While the address belongs to a person whose erasure is pending and who is or was a member of the
+/// pharmacy it answers 409 (<see cref="ErasurePending"/>, #513), checked after the capability and before anything is
+/// counted; the address is held first, so an erasure request of it and this invitation commit one after the other.
 /// </summary>
 public sealed class InviteMemberHandler(
     IPharmacyStore pharmacies,
+    IErasureStore erasures,
     IInvitationRecipientStore recipients,
     IInvitationSenderStore senders,
     IOrganisationUnitOfWork unitOfWork,
@@ -41,6 +44,20 @@ public sealed class InviteMemberHandler(
             return Failure(access.Error);
         }
 
+        // Held before the lookup and before the recipient and sender rows, in the erasure's lock order (#513).
+        var held = await erasures.HoldAddressesAsync([command.Email], cancellationToken);
+        if (held.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value));
+        }
+
+        if (await erasures.IsPendingForAddressAsync(command.Pharmacy, command.Email, cancellationToken))
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.Pending());
+        }
+
         // The whole operation (its mail limits, its request time and expiry) runs on the database's clock, which every
         // instance shares, so a clock days apart cannot lift or lock the limits (docs/adr/0004).
         var now = await clock.NowAsync(cancellationToken);
@@ -54,6 +71,8 @@ public sealed class InviteMemberHandler(
             limits);
         if (invited.IsFailure)
         {
+            // Ends the transaction that holds the address now, as every refusal after the hold does (#513's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.From(invited.Error));
         }
 
@@ -76,6 +95,8 @@ public sealed class InviteMemberHandler(
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure)
         {
+            // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
+            await unitOfWork.RollbackAsync(cancellationToken);
             return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
         }
 

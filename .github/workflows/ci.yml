@@ -69,6 +69,15 @@ jobs:
           node-version: 22
       - name: Test
         run: bash .github/scripts/integration-shard.sh run ${{ matrix.shard }} 3 coverage
+      # A service host that ends without a word (#543) may have been killed by the kernel, which only the kernel's log
+      # tells; on a failure the job shows its kills and the runner's memory. The fixture names any stopped service with
+      # its exit code in the test log ("Service host … stopped").
+      - name: Kernel kills and memory
+        if: failure()
+        run: |
+          free -m
+          # The echo sits inside the braces: the step runs without pipefail, so after the pipe only tail's status counts (#545).
+          { sudo dmesg --ctime | grep -iE 'out of memory|oom|killed process' || echo "No kill in the kernel's log."; } | tail -n 20
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-integration-${{ matrix.shard }}

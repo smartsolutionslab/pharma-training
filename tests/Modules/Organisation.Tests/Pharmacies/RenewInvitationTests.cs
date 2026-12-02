@@ -8,6 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RenewInvitation;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -41,7 +42,7 @@ public class RenewInvitationTests
         time.Advance(TimeSpan.FromDays(daysOld) + TimeSpan.FromMinutes(10));
         var now = Start.AddDays(daysOld).AddMinutes(10);
 
-        var renewed = await new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance)
+        var renewed = await new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         renewed.IsSuccess.ShouldBeTrue();
@@ -166,7 +167,7 @@ public class RenewInvitationTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(4));
 
-        var refused = await new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance)
+        var refused = await new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse("an invitation was renewed 4 minutes after its invite");
@@ -190,7 +191,7 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
-        var refused = await new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var refused = await new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
@@ -213,7 +214,7 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
-        var renewed = await new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var renewed = await new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning)
@@ -237,7 +238,7 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
-        var refused = await new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), capOfOne, RecipientAndSenderMailLimits.Default, logger)
+        var refused = await new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), capOfOne, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning)
@@ -257,7 +258,7 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
-        var refused = await new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var refused = await new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         logger.Collector.GetSnapshot().ShouldNotContain(record => record.Level == LogLevel.Warning);
@@ -275,6 +276,7 @@ public class RenewInvitationTests
             .AddSingleton<IPharmacyStore>(store)
             .AddSingleton<IInvitationRecipientStore>(store)
             .AddSingleton<IInvitationSenderStore>(store)
+            .AddSingleton<IErasureStore>(store)
             .AddSingleton<IOrganisationUnitOfWork>(store)
             .AddSingleton<TimeProvider>(new FakeTimeProvider(Start.AddDays(3)))
             .AddSingleton<IDatabaseClock>(new FakeDatabaseClock(new FakeTimeProvider(Start.AddMinutes(4))))
@@ -393,10 +395,103 @@ public class RenewInvitationTests
         refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
     }
 
-    private static RenewInvitationHandler Handler(InMemoryPharmacyStore store, FakeTimeProvider time, RecipientAndSenderMailLimits? recipientAndSender = null) =>
-        new(store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, recipientAndSender ?? RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance);
+    // #513, owner decision 2: a renewal mails the address again as an invite does, so it is refused alike while the
+    // address's erasure is pending in the pharmacy. The invitation is one made before #513, during the erasure.
+    [Fact]
+    public async Task Renewing_an_invitation_to_an_address_whose_erasure_is_pending_is_refused()
+    {
+        var store = new InMemoryPharmacyStore();
+        var erased = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        var former = AcceptAs(pharmacy, erased, Invitee);
+        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        var invitation = TestPharmacies.Invite(pharmacy, Invitee.Value, TestPharmacies.RegisteredAt.PlusDays(2));
+        pharmacy.Stored(store);
+        store.StoredErasures.Add(Erasure.Request(ErasureId.New(), erased, Anna, Timestamp.From(Start.AddMinutes(-5))));
+        var version = pharmacy.Membership(invitation).InvitationVersion;
 
-    private static RenewInvitationHandler Handler(InMemoryPharmacyStore store) => new(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance);
+        var refused = await Handler(store).HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("a renewal to an address whose erasure is pending was accepted");
+        refused.Error.Code.ShouldBe("organisation.erasure-pending");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(invitation).InvitationVersion.ShouldBe(version);
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the address at once");
+    }
+
+    // #513's review: a hold of the address waited for past the lock timeout answers the retryable lost race, not a 500.
+    [Fact]
+    public async Task A_renewal_whose_hold_times_out_answers_concurrent_save_and_saves_nothing()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner);
+        var invitation = TestPharmacies.Invite(pharmacy, Invitee.Value, TestPharmacies.RegisteredAt);
+        pharmacy.Stored(store);
+        store.HoldsTimeOut = true;
+        var version = pharmacy.Membership(invitation).InvitationVersion;
+
+        var refused = await Handler(store).HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("a renewal whose hold timed out was saved");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Membership(invitation).InvitationVersion.ShouldBe(version);
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
+    // #513's review: a refusal of the pharmacy's own, after the address is held, ends the transaction that holds it at once.
+    [Fact]
+    public async Task A_refusal_by_the_pharmacy_after_the_address_is_held_rolls_back_at_once()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner);
+        var invitation = pharmacy.Invite(MembershipId.New(), Invitee, JobFunction.Pta, MembershipRole.Employee, Timestamp.From(Start), InvitationMailLimits.Default).Value;
+        pharmacy.Stored(store);
+        var time = new FakeTimeProvider(Start);
+        time.Advance(TimeSpan.FromMinutes(4));
+
+        var refused = await Handler(store, time).HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
+
+        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        store.Rollbacks.ShouldBe(1, "the refusal left the address's hold to the end of the scope");
+        store.Commits.ShouldBe(0);
+    }
+
+    // #538's review: TryCommitAsync only answers the lost race; the handler ends the transaction that holds the address.
+    [Fact]
+    public async Task A_lost_race_after_the_address_is_held_rolls_back_at_once()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner);
+        var invitation = TestPharmacies.Invite(pharmacy, Invitee.Value);
+        pharmacy.Stored(store);
+        store.LoseNextCommit();
+
+        var lost = await Handler(store).HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
+
+        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
+        store.Rollbacks.ShouldBe(1, "the lost race left the address's hold to the end of the scope");
+    }
+
+    /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
+    private static MembershipId AcceptAs(Pharmacy pharmacy, PersonId person, EmailAddress address)
+    {
+        var token = Token();
+        var membership = MembershipId.New();
+        pharmacy.Invite(membership, address, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        pharmacy.AcceptInvitation(token, person, DisplayName.From("Erika Erased"), address, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        return membership;
+    }
+
+    private static RenewInvitationHandler Handler(InMemoryPharmacyStore store, FakeTimeProvider time, RecipientAndSenderMailLimits? recipientAndSender = null) =>
+        new(store, store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, recipientAndSender ?? RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance);
+
+    private static RenewInvitationHandler Handler(InMemoryPharmacyStore store) => new(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<RenewInvitationHandler>.Instance);
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
 }

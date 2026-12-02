@@ -1204,6 +1204,8 @@ export const en: MessageSchema = {
       'email-not-verified':
         'Your email address has not been verified yet. Verify it with the link in the verification email, then try again.',
       'erasure-not-found': 'This erasure does not exist.',
+      'erasure-pending':
+        'The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete.',
       'erasure-refused-last-manager':
         'The person is the last active manager of a pharmacy. Make another member manager there first.',
       'identity-incomplete': 'Your account gives no name or valid email address. Complete your profile.',

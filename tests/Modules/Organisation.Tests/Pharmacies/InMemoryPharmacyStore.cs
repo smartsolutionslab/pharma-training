@@ -51,6 +51,19 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     /// <summary>What the handler did with the erasure log's requesters, in order: "hold" and "count" (#514's review).</summary>
     public List<string> RequesterSteps { get; } = [];
 
+    /// <summary>
+    /// What the handler did with the erasure log's holds and lookups and the person's pharmacies, in order (#513):
+    /// "hold person", "find pending", "hold addresses &lt;a,b&gt;" (in the order the store holds them), "pending address"
+    /// and "load".
+    /// </summary>
+    public List<string> ErasureSteps { get; } = [];
+
+    /// <summary>
+    /// Whether every erasure hold waits past the lock timeout, as a hold another transaction keeps longer would (#513's
+    /// review). It still records its step.
+    /// </summary>
+    public bool HoldsTimeOut { get; set; }
+
     public int Commits { get; private set; }
 
     public int Rollbacks { get; private set; }
@@ -91,8 +104,42 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     public Task<Option<Erasure>> FindAsync(ErasureId id, CancellationToken cancellationToken) => Task.FromResult(LookupErasure(id));
 
     /// <summary>The one stored erasure that still holds the person, as the database's unique index filtered to pending ones finds it (#514).</summary>
-    public Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken) =>
-        Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? Option<Erasure>.Some(erasure) : Option<Erasure>.None);
+    public Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken)
+    {
+        ErasureSteps.Add("find pending");
+        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? Option<Erasure>.Some(erasure) : Option<Erasure>.None);
+    }
+
+    /// <summary>Holds the person until the unit of work ends (#513); here it only records the step.</summary>
+    public Task<Result<Unit, LostRace>> HoldPersonAsync(PersonId person, CancellationToken cancellationToken)
+    {
+        ErasureSteps.Add("hold person");
+        return Task.FromResult(Held());
+    }
+
+    /// <summary>
+    /// Holds each address until the unit of work ends, once each, in ascending order of its recipient id, as the database's
+    /// store takes them (#513); here it only records the step, naming the addresses in that order.
+    /// </summary>
+    public Task<Result<Unit, LostRace>> HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
+    {
+        var held = addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value).Select(address => address.Value);
+        ErasureSteps.Add($"hold addresses {string.Join(',', held)}");
+        return Task.FromResult(Held());
+    }
+
+    /// <summary>
+    /// Whether a stored pending erasure's person holds the address on one of their memberships, in any pharmacy, and is or
+    /// was a member of the pharmacy (#513).
+    /// </summary>
+    public Task<bool> IsPendingForAddressAsync(PharmacyId pharmacy, EmailAddress address, CancellationToken cancellationToken)
+    {
+        ErasureSteps.Add("pending address");
+        var memberships = Stored.SelectMany(stored => stored.Memberships.Select(membership => (Pharmacy: stored.Id, Membership: membership))).ToList();
+        return Task.FromResult(StoredErasures.Any(erasure => erasure.Person is { } person
+            && memberships.Any(held => held.Membership.Person == person && held.Membership.Email == address)
+            && memberships.Any(held => held.Membership.Person == person && held.Pharmacy == pharmacy)));
+    }
 
     /// <summary>The stored erasures the actor requested strictly after <paramref name="since"/>, whatever their confirmation (#514).</summary>
     public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken)
@@ -101,18 +148,29 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         return Task.FromResult(StoredErasures.Count(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since));
     }
 
-    public Task HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken)
+    public Task<Result<Unit, LostRace>> HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken)
     {
         RequesterSteps.Add("hold");
-        return Task.CompletedTask;
+        return Task.FromResult(Held());
     }
 
-    /// <summary>Every stored pharmacy where the person has a membership or one of the addresses is invited.</summary>
-    public Task<IReadOnlyList<Pharmacy>> LoadTouchingPersonAsync(PersonId person, IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
+    /// <summary>A hold as <see cref="HoldsTimeOut"/> says: the lost race of a wait past the lock timeout (55P03), or held.</summary>
+    private Result<Unit, LostRace> Held()
     {
-        List<Pharmacy> touching = [.. Stored.Where(pharmacy => pharmacy.Memberships.Any(membership =>
-            membership.Person == person || (membership.Email is { } email && addresses.Contains(email))))];
-        return Task.FromResult<IReadOnlyList<Pharmacy>>(touching);
+        if (HoldsTimeOut)
+        {
+            return Failure(LostRaces.Deadlocked("55P03"));
+        }
+
+        return Success(Unit.Value);
+    }
+
+    /// <summary>Every stored pharmacy where the person is or was a member: a membership of theirs, whatever its status (#513).</summary>
+    public Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(PersonId person, CancellationToken cancellationToken)
+    {
+        ErasureSteps.Add("load");
+        List<Pharmacy> withMember = [.. Stored.Where(pharmacy => pharmacy.Memberships.Any(membership => membership.Person == person))];
+        return Task.FromResult<IReadOnlyList<Pharmacy>>(withMember);
     }
 
     /// <summary>The distinct addresses of the person's stored memberships, in every pharmacy.</summary>

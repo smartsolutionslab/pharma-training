@@ -214,8 +214,8 @@ public class InvitationLimitEndpointTests
 
     private static IDispatcher Dispatching(InMemoryPharmacyStore store, TimeProvider database, InvitationMailLimits limits, RecipientAndSenderMailLimits recipientAndSender)
     {
-        var invite = new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(database), limits, recipientAndSender, NullLogger<InviteMemberHandler>.Instance);
-        var renew = new RenewInvitationHandler(store, store, store, store, new FakeDatabaseClock(database), limits, recipientAndSender, NullLogger<RenewInvitationHandler>.Instance);
+        var invite = new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(database), limits, recipientAndSender, NullLogger<InviteMemberHandler>.Instance);
+        var renew = new RenewInvitationHandler(store, store, store, store, store, new FakeDatabaseClock(database), limits, recipientAndSender, NullLogger<RenewInvitationHandler>.Instance);
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
             .Returns(call => invite.HandleAsync((InviteMember)call.ArgAt<ICommand<Result<Guid, ApiError>>>(0), call.ArgAt<CancellationToken>(1)));
