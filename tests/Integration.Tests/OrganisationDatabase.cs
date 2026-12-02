@@ -788,6 +788,38 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         (await BlockedWithinAsync(gate, 1, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
 
     /// <summary>
+    /// For a gate that locks a whole table: polls until the given number of backends of the test's
+    /// <paramref name="addresses"/> wait for the gate (#561). Red first: it counts as the overload without addresses does
+    /// until the scoped query replaces it.
+    /// </summary>
+    public Task WaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, CancellationToken cancellationToken)
+    {
+        Ensure.That(addresses).IsNotNull();
+        return WaitUntilBlockedAsync(gate, expected, cancellationToken);
+    }
+
+    /// <summary>As above, failing the test when they do not within <paramref name="within"/>.</summary>
+    public Task WaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, TimeSpan within, CancellationToken cancellationToken)
+    {
+        Ensure.That(addresses).IsNotNull();
+        return WaitUntilBlockedAsync(gate, expected, within, cancellationToken);
+    }
+
+    /// <summary>As above, answering whether they wait within <paramref name="within"/> instead of failing the test.</summary>
+    public Task<bool> TryWaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, TimeSpan within, CancellationToken cancellationToken)
+    {
+        Ensure.That(addresses).IsNotNull();
+        return TryWaitUntilBlockedAsync(gate, expected, within, cancellationToken);
+    }
+
+    /// <summary>Polls until at least one backend of the test's <paramref name="addresses"/> waits for the gate.</summary>
+    public Task WaitUntilAnyBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, CancellationToken cancellationToken)
+    {
+        Ensure.That(addresses).IsNotNull();
+        return WaitUntilAnyBlockedAsync(gate, cancellationToken);
+    }
+
+    /// <summary>
     /// The number of backends waiting for the gate, polled until it reaches <paramref name="atLeast"/> or
     /// <paramref name="within"/> has passed, whichever comes first.
     /// </summary>
