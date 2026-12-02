@@ -1,6 +1,6 @@
 # 0054: A course version's content travels by claim check, and a consumer asks for a new release when its URL expired
 
-**Status:** Accepted (#547; the owner chose this read mechanism over consumers reading Editorial's container, and put the test definition in scope, on 2026-12-02). The owner decided on #532 (2026-12-02) that a published version's content travels by
+**Status:** Accepted (#547; the owner chose this read mechanism over consumers reading Editorial's container, and put the test definition in scope, on 2026-12-02); amended for #553: `CourseVersionPublishedV1`, `CourseVersionPublishedV2` and `TestDefinitionPublishedV1` are no longer published, by the publish or the republish. The owner decided on #532 (2026-12-02) that a published version's content travels by
 claim check; #547 left it to the spec to decide how a consumer reads it after a retry, a republish or a replay days
 later. Amends ADR 0002 (Editorial writes content documents with `IBlobWrites` and releases them like files; modules read
 a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVersionPublishedV3` and
@@ -70,14 +70,15 @@ a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVer
   Assessment reads `TestDefinitionContentV1`. Certification and Compliance use V3's identity fields and never touch the
   claim check. Only Assessment may consume `TestDefinitionPublishedV2` or read `TestDefinitionContentV1`
   (`SolutionsGoOnlyToAssessment`).
-- **V1, V2 and test definition V1 keep being published, unconsumed,** in the order V1, V2, V3, test definition V1,
-  test definition V2, file release, thumbnail release, retired. A follow-up stops them.
+- **V1, V2 and test definition V1 are no longer published** (#553). #547 kept publishing them, unconsumed; #553 stopped
+  them. Their contracts stay in `src/Contracts`, unchanged. The order within a version is V3, test definition V2, file
+  release, thumbnail release, retired.
 
 ## Consequences
 
-- No integration event's body grows with a course's content once the follow-up stops V1, V2 and test definition V1;
-  until then those three can still wait in Editorial's outbox on Service Bus Standard for a large version, without
-  holding back V3 or anything else (Wolverine sends per topic).
+- No integration event's body grows with a course's content: since #553 Editorial no longer sends V1, V2 or test
+  definition V1. One of those still waiting in Editorial's outbox from before the deploy that brings #553 can wait there
+  on Service Bus Standard for a large version, without holding back V3 or anything else (Wolverine sends per topic).
 - A replay days later works without an editor: one request and one release, a few KB each. A backlog longer than 14
   minutes may cost another round; it converges once the backlog clears.
 - No new Azure resource, role assignment, credential or setting. Five new topics (34 events of the emulator's room for
@@ -90,6 +91,7 @@ a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVer
   chapters or a release per file is the owner's decision, left to a follow-up.
 - Deploy: remove by hand the durable bindings of V1, V2 and test definition V1 to their former consumers' queues on a
   broker that keeps its data (ADR 0011), or the subscriptions on Service Bus if the deployment leaves them, then run the
-  republish once (ADR 0019), as ADR 0051 required for V2.
+  republish once (ADR 0019), as ADR 0051 required for V2. Since #553 nothing new goes to those bindings; removing them
+  still keeps an event left over from before the deploy from becoming a dead letter per former consumer.
 - `0054` was the next free number when this was written (0002 and 0007 are each held twice already). If it is taken when
   #547 merges, this file and every reference to it are renumbered.
