@@ -72,9 +72,9 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
         },
         {
             "compliance",
-            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
+            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
             ["compliance", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1"],
-            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
+            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
         },
         {
             "editorial",

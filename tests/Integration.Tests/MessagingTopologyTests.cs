@@ -87,15 +87,19 @@ public class MessagingTopologyTests
         published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished], ignoreOrder: false);
     }
 
-    /// <summary>#509: Compliance takes the published version from V2, no longer from V1, and copies the released thumbnail.</summary>
+    /// <summary>
+    /// #509: Compliance takes the published version from V2, no longer from V1, and copies the released thumbnail. #547:
+    /// it takes it from V3, no longer from V2 (docs/adr/0054).
+    /// </summary>
     [Fact]
     public void Compliance_consumes_the_course_versions_the_memberships_the_learning_progress_and_the_certificates()
     {
         var (consumed, _) = MessagingTopology.Of("compliance");
 
         consumed.ShouldNotContain(CourseVersionPublished);
+        consumed.ShouldNotContain(CourseVersionPublishedV2);
         consumed.ShouldBe(
-            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
+            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
             ignoreOrder: false);
     }
 
@@ -107,6 +111,17 @@ public class MessagingTopologyTests
 
         consumed.ShouldContain(PersonErasureRequested);
         published.ShouldContain(ComplianceErasureCompleted);
+    }
+
+    /// <summary>#547: Certification takes the published version from V3, no longer from V1 (docs/adr/0054).</summary>
+    [Fact]
+    public void Certification_consumes_the_published_course_version_from_v3_only()
+    {
+        var (consumed, _) = MessagingTopology.Of("certification");
+
+        consumed.ShouldNotContain(CourseVersionPublished);
+        consumed.ShouldNotContain(CourseVersionPublishedV2);
+        consumed.ShouldContain(CourseVersionPublishedV3);
     }
 
     /// <summary>
