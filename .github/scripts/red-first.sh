@@ -3,7 +3,7 @@
 # Usage: red-first.sh <pull request body file> <base> <head> <author>
 # <base> is the base branch as it is now (origin/<base branch>), never the event's base.sha: the checked-out merge ref is
 # built from the base as it is now, and a diff from an older base would count the commits merged into it since as the
-# pull request's own (#429). A dependency update by Dependabot (manifests and lockfiles only) quotes no failing test; the
+# pull request's own (#429). A dependency update by Dependabot (manifests and lockfiles only, or a Dockerfile's FROM lines) quotes no failing test; the
 # base branch's dependency-update.sh decides it, the pull request's copy only while the base has none.
 set -euo pipefail
 

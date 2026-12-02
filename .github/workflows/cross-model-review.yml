@@ -28,7 +28,7 @@ name: cross-model-review
 #
 # A dependency update by Dependabot is not reviewed by a model: Dependabot's runs get a read-only token and no
 # secrets. choose decides it with the base branch's dependency-update.sh (the pull request's author is
-# dependabot[bot], and it changes dependency manifests and lockfiles only); review and report then pass with a note,
+# dependabot[bot], and it changes dependency manifests and lockfiles only, or a Dockerfile's FROM lines); review and report then pass with a note,
 # and every other check still applies.
 on:
   pull_request:
