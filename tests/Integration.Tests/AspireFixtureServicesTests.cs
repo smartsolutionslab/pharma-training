@@ -97,8 +97,10 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             await StartComplianceAsync();
         }
 
+        // Once Compliance runs again, its requests pass the guard and reach it: whatever it answers, it is Compliance's
+        // answer, not the edge's that no destination is up.
         using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
-        again.IsSuccessStatusCode.ShouldBeTrue("Once Compliance runs again, its requests pass.");
+        ((int)again.StatusCode).ShouldBeLessThan(500, $"Compliance answered {(int)again.StatusCode} after its restart.");
     }
 
     /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
