@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 
 namespace SmartSolutionsLab.PharmaTraining.Contracts.Tests.Editorial;
@@ -243,6 +246,145 @@ public class EditorialEventsTests
             ["CourseVersionId:Guid", "Type:ThumbnailTypeV1", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"],
             ignoreOrder: false);
     }
+
+    [Fact]
+    public void CourseVersionPublishedV3_survives_the_wire()
+    {
+        var published = new CourseVersionPublishedV3(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            3,
+            "Hygiene in der Apotheke",
+            24,
+            "Was die Apotheke täglich für saubere Hände tut.",
+            new ContentReleaseV1(
+                new string('a', 64),
+                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/0193/published/content-aaaa.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=fake"),
+                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))));
+
+        var json = Wire.ShouldSurviveTheWire(published);
+
+        json.ShouldContain("\"content\":{\"sha256\":", Case.Sensitive);
+        json.ShouldContain("rsct=application%2Fjson", Case.Sensitive);
+    }
+
+    /// <summary>#547: V3 is V2 without its chapters, which travel by claim check, and with the claim check last.</summary>
+    [Fact]
+    public void CourseVersionPublishedV3_is_V2_without_its_chapters_and_with_the_content_release_after_it()
+    {
+        Parameters(typeof(CourseVersionPublishedV3)).ShouldBe(
+            ["CourseId:Guid", "CourseVersionId:Guid", "VersionNumber:Int32", "Title:String", "ValidityMonths:Int32", "Description:String", "Content:ContentReleaseV1"],
+            ignoreOrder: false);
+        Parameters(typeof(ContentReleaseV1)).ShouldBe(["Sha256:String", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"], ignoreOrder: false);
+        typeof(CourseVersionPublishedV3).IsSubclassOf(typeof(IntegrationEvent)).ShouldBeTrue();
+        typeof(CourseVersionPublishedV3).IsSealed.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// #547: the event's body is bounded by its fields alone: no chapter, no chapter's text, no question or solution, at
+    /// any depth; the content is only reachable through the claim check's URL.
+    /// </summary>
+    [Fact]
+    public void CourseVersionPublishedV3_carries_no_chapter_text_or_question()
+    {
+        List<Type> types = [];
+        List<string> parameters = [];
+        Walk(typeof(CourseVersionPublishedV3), types, parameters);
+
+        types.ShouldNotContain(typeof(CourseChapterV1));
+        types.ShouldNotContain(typeof(CourseVersionContentV1));
+        types.ShouldNotContain(typeof(ChapterKindV1));
+        types.ShouldNotContain(typeof(TestQuestionV1));
+        types.ShouldNotContain(typeof(AnswerOptionV1));
+        types.ShouldNotContain(typeof(QuestionTypeV1));
+        parameters.ShouldNotContain("Chapters");
+        parameters.ShouldNotContain("Text");
+        parameters.ShouldNotContain("Questions");
+        parameters.ShouldNotContain("Options");
+        parameters.ShouldNotContain("IsCorrect");
+    }
+
+    /// <summary>
+    /// #547: the worst case V3 (a 150-character title and a 500-character description, both of characters the wire escapes
+    /// as six bytes each, and a 2 KB read URL) stays far below Service Bus Standard's 256 KB: below 16 KiB.
+    /// </summary>
+    [Fact]
+    public void The_worst_case_CourseVersionPublishedV3_serializes_below_16_KiB()
+    {
+        var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{Guid.CreateVersion7()}/published/content-{new string('f', 64)}.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=";
+        var readUrl = new Uri(prefix + new string('A', 2048 - prefix.Length));
+        var published = new CourseVersionPublishedV3(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            int.MaxValue,
+            new string('ü', 150),
+            int.MaxValue,
+            new string('ß', 500),
+            new ContentReleaseV1(new string('f', 64), readUrl, DateTimeOffset.MaxValue));
+
+        var json = Wire.ShouldSurviveTheWire(published);
+        var bytes = Encoding.UTF8.GetByteCount(json);
+
+        readUrl.AbsoluteUri.Length.ShouldBe(2048);
+        bytes.ShouldBeGreaterThan(2048 + 650, "the worst case's title, description and URL are all on the wire");
+        bytes.ShouldBeLessThan(16 * 1024);
+    }
+
+    /// <summary>#547: the content document round-trips through the one serializer Editorial and its consumers share.</summary>
+    [Fact]
+    public void ContentDocuments_round_trips_a_course_version_content()
+    {
+        var document = Content(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+
+        var back = ContentDocuments.Deserialize<CourseVersionContentV1>(ContentDocuments.Serialize(document));
+
+        back.CourseVersionId.ShouldBe(document.CourseVersionId);
+        back.Chapters.ShouldBe(document.Chapters, ignoreOrder: false);
+    }
+
+    /// <summary>
+    /// #547: serialization is deterministic, so a republish of the same version writes the same bytes, finds the same hash
+    /// and so the same blob name; the hash is SHA-256 of those bytes, 64 lower-case hex characters.
+    /// </summary>
+    [Fact]
+    public void ContentDocuments_gives_identical_bytes_and_hash_twice()
+    {
+        var version = Guid.CreateVersion7();
+        var text = Guid.CreateVersion7();
+        var pdf = Guid.CreateVersion7();
+        var video = Guid.CreateVersion7();
+
+        var first = ContentDocuments.Serialize(Content(version, text, pdf, video));
+        var second = ContentDocuments.Serialize(Content(version, text, pdf, video));
+        var hash = ContentDocuments.Sha256Of(first);
+
+        second.ShouldBe(first);
+        ContentDocuments.Sha256Of(second).ShouldBe(hash);
+        hash.ShouldBe(Convert.ToHexStringLower(SHA256.HashData(first)));
+        Regex.IsMatch(hash, "^[0-9a-f]{64}$").ShouldBeTrue(hash);
+    }
+
+    /// <summary>#547: the document is written with the web defaults: camelCase names, the kind by name, no indentation.</summary>
+    [Fact]
+    public void ContentDocuments_writes_camel_case_the_kind_by_name_and_no_indentation()
+    {
+        var json = Encoding.UTF8.GetString(ContentDocuments.Serialize(Content(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7())));
+
+        json.ShouldStartWith("{\"courseVersionId\":", Case.Sensitive);
+        json.ShouldContain("\"chapters\":[{\"chapterId\":", Case.Sensitive);
+        json.ShouldContain("\"kind\":\"Video\"", Case.Sensitive);
+        json.ShouldNotContain("\n");
+    }
+
+    /// <summary>A version's content with a text, a PDF and a video chapter, the text in German.</summary>
+    private static CourseVersionContentV1 Content(Guid version, Guid text, Guid pdf, Guid video) =>
+        new(
+            version,
+            [
+                new CourseChapterV1(text, 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen\n\nHände waschen, „gründlich“.", null),
+                new CourseChapterV1(pdf, 2, "Handout", ChapterKindV1.Pdf, null, null, "course-versions/hygiene/v3/handout.pdf"),
+                new CourseChapterV1(video, 3, "Praxis", ChapterKindV1.Video, 754, null, "course-versions/hygiene/v3/praxis.mp4"),
+            ]);
 
     /// <summary>The primary constructor's parameters as "Name:Type", in order, nullability aside.</summary>
     private static List<string> Parameters(Type type)

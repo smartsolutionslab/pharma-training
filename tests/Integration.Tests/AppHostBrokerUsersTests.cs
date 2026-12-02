@@ -28,6 +28,8 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
 
     private const string CourseVersionPublishedV2 = Contracts + "Editorial.CourseVersionPublishedV2";
 
+    private const string CourseVersionPublishedV3 = Contracts + "Editorial.CourseVersionPublishedV3";
+
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
     private const string TestDefinitionPublished = Contracts + "Editorial.TestDefinitionPublishedV1";
@@ -76,8 +78,8 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
         },
         {
             "editorial",
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, PersonErasureRequested],
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, PersonErasureRequested],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished],
             ["editorial", PersonErasureRequested]
         },
         {
