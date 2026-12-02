@@ -91,6 +91,7 @@ public class PublishCourseDetailsTests
         [
             typeof(CourseVersionPublishedV1),
             typeof(CourseVersionPublishedV2),
+            typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
             typeof(ChapterFilesReleasedV1),
             typeof(CourseThumbnailReleasedV1),
@@ -111,6 +112,7 @@ public class PublishCourseDetailsTests
         [
             typeof(CourseVersionPublishedV1),
             typeof(CourseVersionPublishedV2),
+            typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
         ]);
         urls.ReadsBesideContent.ShouldBeEmpty();
