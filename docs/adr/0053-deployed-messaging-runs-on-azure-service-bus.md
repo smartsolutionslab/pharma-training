@@ -132,6 +132,13 @@ secrets have nothing left to test or set, so leaving them for later pull request
   - A message given up on is dead-lettered into `wolverine.wolverine_dead_letters`, never into a subscription's
     `$DeadLetterQueue`. So is one the check below refuses.
   - `BrokerPublisherIntegrityTests` and `PersonErasureTests` read the dead letters from the table.
+  - **The one exception: the inbox cannot store the message.** Wolverine's system queues stay off, since their reply
+    queue is named per node and no service may create a queue. So a message the listener cannot put in the inbox (its
+    database is down) is requeued by sending a copy to the event's topic, which the consumer's role refuses in Azure.
+    The original then stays locked until its lock lapses, and Service Bus delivers it again. Each module's subscription
+    is delivered up to 20 times (the emulator's limit of 10 in run mode), which rides out about 20 minutes of outage at
+    the default one-minute lock. After that the message lands in the subscription's own `$DeadLetterQueue`, and the
+    README says how to send it back (owner decision, 2026-12-02).
 - **The check of D5, as built.**
   - `EventTopics.RefusalOf` refuses, before every consumer, an envelope whose type is not the event of the topic named
     in its listener's address (`asb://topic/<topic>/<subscription>`).
