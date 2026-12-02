@@ -165,16 +165,17 @@ The app has no ingress, and only someone whose Entra sign-in may create apps in 
 
 Do this once per environment, `staging` and `production`, with `az` signed in as someone who may create resource groups, app registrations and role assignments. Values go into the GitHub environment's secrets and variables, never into a commit, an issue or a chat.
 
-1. **Resource providers**, once per subscription: `az provider register --namespace <namespace>` for `Microsoft.App`, `Microsoft.OperationalInsights`, `Microsoft.ContainerRegistry`, `Microsoft.KeyVault`, `Microsoft.DBforPostgreSQL`, `Microsoft.Storage`, `Microsoft.ManagedIdentity` and `Microsoft.Network`.
+1. **Resource providers**, once per subscription: `az provider register --namespace <namespace>` for `Microsoft.App`, `Microsoft.OperationalInsights`, `Microsoft.ContainerRegistry`, `Microsoft.KeyVault`, `Microsoft.DBforPostgreSQL`, `Microsoft.Storage`, `Microsoft.ManagedIdentity`, `Microsoft.Network` and `Microsoft.ServiceBus`.
 2. **A resource group** in North Europe ([ADR 0047](docs/adr/0047-a-subscription-of-its-own-in-north-europe.md)), created beforehand so the deploying identity's roles can be scoped to it: `az group create --name <resource group> --location northeurope`. `aspire deploy` creates everything else in it: the Container Apps environment `aca` with its Log Analytics workspace, the container registry, the Key Vault `secrets`, the PostgreSQL Flexible Server `postgres`, the virtual network `network` with the private endpoints of the server, the vault and the blobs ([ADR 0038](docs/adr/0038-the-database-and-the-vault-are-reached-through-the-network-alone.md)), the storage account, every app's managed identity and the Service Bus namespace (`messaging`), the Container Apps (`host`, `auth`, `keycloak`, each service, the `migrations` job). Azure's names carry a suffix Aspire adds; list them with `az resource list -g <resource group> -o table`.
 3. **An Entra app registration for the deploy**, one per environment so staging's identity cannot touch production:
    - `az ad app create --display-name <name>`, then `az ad sp create --id <app id>`.
    - A federated credential (`az ad app federated-credential create --id <app id> --parameters <file>`): issuer `https://token.actions.githubusercontent.com`, subject `repo:<owner>/<repository>:environment:<staging or production>`, or, where the repository uses GitHub's immutable subject claims, the prefix `gh api repos/<owner>/<repository>/actions/oidc/customization/sub` prints (`repo:<owner>@<owner id>/<repository>@<repository id>`) followed by `:environment:<staging or production>`; a subject that does not match fails `azure/login`, audience `api://AzureADTokenExchange`. No client secret is created.
-   - On the resource group only: `Contributor`, and `Role Based Access Control Administrator`, since the deploy assigns roles to the apps' identities (Key Vault Secrets User per secret, the storage roles, AcrPull). Give the second one a condition that lets it assign and remove those four roles alone, so the deploying identity cannot make itself or anyone else `Owner`:
+   - On the resource group only: `Contributor`, and `Role Based Access Control Administrator`, since the deploy assigns roles to the apps' identities (Key Vault Secrets User per secret, the storage roles, AcrPull, and the Service Bus roles per topic and subscription). Give the second one a condition that lets it assign and remove those six roles alone, so the deploying identity cannot make itself or anyone else `Owner`:
 
      ```bash
-     roles='4633458b-17de-408a-b874-0445c86b69e6, 7f951dda-4ed3-4680-a7ca-43fe172d538d, ba92f5b4-2d11-453d-a403-e96b0029c9fe, db58b8e5-c6ad-4a2a-8342-4190687cbf4a'
-     # Key Vault Secrets User, AcrPull, Storage Blob Data Contributor, Storage Blob Delegator: what the published Bicep assigns.
+     roles='4633458b-17de-408a-b874-0445c86b69e6, 7f951dda-4ed3-4680-a7ca-43fe172d538d, ba92f5b4-2d11-453d-a403-e96b0029c9fe, db58b8e5-c6ad-4a2a-8342-4190687cbf4a, 69a216fc-b8fb-44d8-bc22-1f3c2cd27a39, 4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0'
+     # Key Vault Secrets User, AcrPull, Storage Blob Data Contributor, Storage Blob Delegator, Azure Service Bus Data Sender,
+     # Azure Service Bus Data Receiver: what the published Bicep assigns (AppHostDeployPermissionsTests checks the list).
      az role assignment create --assignee <app id> --role "Role Based Access Control Administrator" \
        --scope "$(az group show --name <resource group> --query id -o tsv)" --condition-version 2.0 --condition \
        "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$roles})) AND ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$roles}))"
@@ -335,6 +336,33 @@ A release whose migration backfills `announced_events` for a type the sweeps did
 
 1. Deploy it when nobody submits a test or reports progress (outside training hours), and note when the run starts.
 2. Once every app shows only the new revision active (`az containerapp revision list -g <resource group> -n <app> -o table`), search the services' logs for the sweep's Warning `Re-announced <type> of stream <stream> at version <version>, stored at <time> without its announcement.` with a stored time between the run's start and that moment. Each one is an announcement that went out twice. Record each on the release's issue with its stream and version, so that whoever owns Learning can correct the lock it counted twice.
+
+### Switch messaging from RabbitMQ to Service Bus (#532)
+
+The first deploy with Service Bus ([ADR 0053](docs/adr/0053-deployed-messaging-runs-on-azure-service-bus.md)) replaces RabbitMQ in an environment that already runs. The new revisions have no RabbitMQ transport, so a message still on its way through RabbitMQ when they start would be lost or refused. Drain it first, then deploy. An environment deployed for the first time with Service Bus needs none of this.
+
+**Not before #547**, which keeps a course version's content out of its event: without it, a large course version's announcement exceeds Standard's 256 KB limit and stays in Editorial's outbox.
+
+1. **Once per environment, before the deploy** (as someone who may register providers and assign roles in the subscription):
+   - Register the provider and wait until it is registered: `az provider register --namespace Microsoft.ServiceBus`, then `az provider show --namespace Microsoft.ServiceBus --query registrationState` answers `"Registered"`.
+   - Let the deploying identity assign the Service Bus roles: delete its `Role Based Access Control Administrator` assignment (`az role assignment list --assignee <app id> --role "Role Based Access Control Administrator" --scope "$(az group show --name <resource group> --query id -o tsv)" --query "[].id" -o tsv`, then `az role assignment delete --ids <id>`), and create it again with the six roles of the one-time setup's step 3.
+2. **Stop new events.** Outside training hours, deactivate the edge's active revision, so nobody signs in or changes anything: `az containerapp revision list -g <resource group> -n host -o table`, then `az containerapp revision deactivate -g <resource group> -n host --revision <revision>`. The services keep running and deliver what is still on its way.
+3. **Wait until everything is delivered.** In each module's database, as in [Operators inside the network](#operators-inside-the-network), repeat until all three answer `0`:
+
+   ```sql
+   SELECT count(*) FROM wolverine.wolverine_outgoing_envelopes;
+   SELECT count(*) FROM wolverine.wolverine_incoming_envelopes WHERE status <> 'Handled';
+   SELECT count(*) FROM wolverine.wolverine_dead_letters WHERE replayable;
+   ```
+
+   and RabbitMQ holds nothing: `az containerapp exec -g <resource group> -n messaging --command "rabbitmqctl list_queues name messages"` lists `0` for every queue.
+4. **Replay old dead letters now or never.** A dead letter received from RabbitMQ (`SELECT id, message_type, exception_type FROM wolverine.wolverine_dead_letters WHERE received_at LIKE 'rabbitmq://%';`) cannot be replayed after the switch: a new revision refuses anything that did not come through its event's topic. Replay the ones worth it now (`UPDATE wolverine.wolverine_dead_letters SET replayable = true WHERE id = '<id>';`) and repeat step 3. The rest stay as a record.
+5. **Deploy** with `deploy.yml`. Its MigrationRunner sends any outgoing envelope still addressed to RabbitMQ through its Service Bus topic instead (`RabbitMqOutboxCutover`), a backstop for what step 3 missed.
+6. **Check, then remove RabbitMQ.**
+   - Run check 5 of [What to check after the first deploy](#what-to-check-after-the-first-deploy). The deploy gave the edge a new active revision.
+   - In each module's database, `SELECT count(*) FROM wolverine.wolverine_outgoing_envelopes WHERE destination LIKE 'rabbitmq://%';` answers `0`. If an old revision stored one after the MigrationRunner ran, start the job again, `az containerapp job start -g <resource group> -n migrations`; it retargets the rest.
+   - `rabbitmqctl list_queues name messages` still lists `0` everywhere. A message there was sent after its consumer had switched. For Editorial's events, republish (`POST /editorial/course-versions/republish`, [ADR 0019](docs/adr/0019-editorials-course-version-events-may-be-republished.md)); record any other on #532 with its queue, type and count before going on.
+   - Delete the RabbitMQ app, `az containerapp delete -g <resource group> -n messaging`, and the environment's `MESSAGING_USERNAME`, `MESSAGING_PASSWORD` and `MESSAGING_SERVICES_KEY`.
 
 ### Roll back
 

@@ -7,9 +7,11 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// the switch is stored with a RabbitMQ destination, <c>rabbitmq://exchange/&lt;event's full name&gt;</c>, which no transport
 /// of the new hosts can deliver. Before the service starts, the MigrationRunner retargets every such envelope to the event's
 /// topic, <c>asb://topic/&lt;event's full name in lower case&gt;</c>, as Wolverine names it, so the service recovers and sends
-/// it through Service Bus like any other and nothing announced before the deploy is lost. It is one statement, as the
-/// administrator, and does nothing once no envelope for RabbitMQ is left; the inbox and the dead letters keep their old
-/// source as text, since they are handled and replayed from the database.
+/// it through Service Bus like any other. It is one statement, as the administrator, and does nothing once no envelope for
+/// RabbitMQ is left. It is a backstop, not the cutover: the README's "Switch messaging from RabbitMQ to Service Bus" drains
+/// the outboxes, the inboxes, the replayable dead letters and RabbitMQ before the deploy. An inbox row or dead letter
+/// received from RabbitMQ is not retargeted: a new host refuses it as not having come through its event's topic, which is
+/// why the procedure empties the inboxes and replays old dead letters first.
 /// </summary>
 public static class RabbitMqOutboxCutover
 {

@@ -142,3 +142,19 @@ secrets have nothing left to test or set, so leaving them for later pull request
     - a control character in the sender's `source` is escaped before it reaches a text column (#230, #232, #338).
 - **Images by digest.** The emulator 2.0.1 and its SQL Server, `2022-CU28-ubuntu-22.04`, are pinned by their index
   digests, as the broker was (#445). Aspire's own SQL Server tag, `2022-latest`, moves with every update.
+- **Where the publisher proof holds, and where it does not.**
+  - Under RabbitMQ, the proof that an event came from its own module was the AMQP `user_id`, and the broker enforced it
+    in run mode and in the integration tests as well.
+  - Now it is RBAC alone, and only in a deployment. The emulator gives every service its root key, so no live test can
+    show that a service is refused a send to another module's topic. `AppHostServiceBusTests` pins the role assignments
+    in the published Bicep instead, and the topic check above still refuses a forged type in every mode.
+  - Standard is reached over its public endpoint. Microsoft Entra ID, through the managed identities and their roles, is
+    the only barrier in front of the namespace; there is no network one.
+- **Keys for the emulator alone.** A host refuses a connection string that carries a key unless it is the emulator's
+  (`UseDevelopmentEmulator=true`), so a published service never starts on a key, whatever the namespace allows.
+- **Owner decisions on review (2026-12-02, on #532).**
+  - Standard's 256 KB message limit: a course version's content travels by claim check (#547). #532 is not deployed to
+    Azure before that lands.
+  - The switch itself is drained first, by the README's "Switch messaging from RabbitMQ to Service Bus".
+    `RabbitMqOutboxCutover` in the MigrationRunner is a backstop for outgoing envelopes, not a migration of the inbox
+    or the dead letters, which a new host refuses as not having come through their event's topic.
