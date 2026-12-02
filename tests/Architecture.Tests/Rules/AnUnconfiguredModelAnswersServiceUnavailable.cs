@@ -7,6 +7,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -109,7 +110,7 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
         {
             builder.UseEnvironment(Environments.Production);
             builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;");
+            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
             builder.UseSetting("Messaging:Subscription", "unused");
             builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
             builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");

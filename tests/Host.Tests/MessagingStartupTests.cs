@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
 
@@ -10,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
 /// </summary>
 public class MessagingStartupTests
 {
-    private const string Emulator = "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;";
+    private static readonly string Emulator = ServiceBusEmulator.ConnectionString();
 
     [Fact]
     public void A_service_without_its_subscription_stops_the_host_at_start()

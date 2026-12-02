@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Wolverine;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
 
@@ -32,7 +33,7 @@ public class MessageRetentionTests
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["ConnectionStrings:database"] = "Host=localhost;Database=organisation",
-                ["ConnectionStrings:messaging"] = "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;",
+                ["ConnectionStrings:messaging"] = ServiceBusEmulator.ConnectionString(),
                 ["Messaging:Subscription"] = "organisation",
             })
             .Build();

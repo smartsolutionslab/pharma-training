@@ -24,4 +24,9 @@
     <PackageReference Include="WolverineFx.AzureServiceBus" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The emulator's fixed, public connection string, shared rather than copied into each test (docs/adr/0053). -->
+    <Compile Include="../Fakes/ServiceBusEmulator.cs" Link="Fakes/ServiceBusEmulator.cs" />
+  </ItemGroup>
+
 </Project>
