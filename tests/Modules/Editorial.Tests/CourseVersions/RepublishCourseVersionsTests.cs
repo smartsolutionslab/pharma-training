@@ -245,6 +245,30 @@ public class RepublishCourseVersionsTests
         original.Files.Select(file => file.ExpiresAt).ShouldAllBe(expiresAt => expiresAt == Start.AddMinutes(15));
     }
 
+    /// <summary>
+    /// #554: the republish releases a version's files the way the publish does, at most twenty per release, in chapter
+    /// order, in the version's one commit; the run still counts one file release per version.
+    /// </summary>
+    [Fact]
+    public async Task A_version_with_more_files_than_one_release_holds_has_them_released_again_across_several_in_one_commit()
+    {
+        var version = InReviewWithPdfs(41, out var pdfs);
+        store.Stored.Add(version);
+        await PublishAsync(version);
+        var before = store.Published.Count;
+        var commitsBefore = store.Commits;
+
+        var republished = await RepublishAsync();
+
+        republished.IsSuccess.ShouldBeTrue();
+        republished.Value.FileReleases.ShouldBe(1);
+        var releases = store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ToList();
+        releases.Select(release => release.Files.Count).ShouldBe([20, 20, 1]);
+        releases.ShouldAllBe(release => release.CourseVersionId == version.Id.Value);
+        releases.SelectMany(release => release.Files).Select(file => file.ChapterId).ShouldBe(pdfs.Select(pdf => pdf.Value));
+        (store.Commits - commitsBefore).ShouldBe(1);
+    }
+
     /// <summary>The files go out as they first did, in the version's commit after its test definition, and before its retirement.</summary>
     [Fact]
     public async Task A_retired_version_with_files_is_announced_published_test_definition_files_then_retired_in_one_commit()
@@ -448,6 +472,26 @@ public class RepublishCourseVersionsTests
         video = ChapterId.New();
         version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From("Merkblatt"), BlobReference.From(PdfFile(version)), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
         version.AddChapter(Chapter.OfVideo(video, ChapterTitle.From("Praxis"), BlobReference.From(VideoFile(version)), VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
+        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        return version;
+    }
+
+    /// <summary>A version with a text chapter, then the given number of PDF chapters, and one approved question, submitted by the author.</summary>
+    private static CourseVersion InReviewWithPdfs(int count, out List<ChapterId> pdfs)
+    {
+        var version = DraftWithChapter(out var text);
+        pdfs = [];
+        for (var index = 0; index < count; index++)
+        {
+            var pdf = ChapterId.New();
+            pdfs.Add(pdf);
+            version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From($"Merkblatt {index + 1}"), BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+        }
+
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();

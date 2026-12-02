@@ -24,6 +24,13 @@ public static class EditorialIntegrationEventMappings
     /// </summary>
     public const int MaxAttempts = 3;
 
+    /// <summary>
+    /// The most files one <see cref="ChapterFilesReleasedV1"/> carries (#554, docs/adr/0054): a version's files go out
+    /// across as many releases as they need, so no release grows with the version. Twenty files with 2 KB read URLs stay
+    /// below 64 KiB, a quarter of Service Bus Standard's 256 KB (docs/adr/0053).
+    /// </summary>
+    public const int FilesPerRelease = 20;
+
     public static CourseVersionPublishedV1 ToCourseVersionPublishedV1(this CourseVersion version)
     {
         Ensure.That(version).IsNotNull();
@@ -131,10 +138,12 @@ public static class EditorialIntegrationEventMappings
 
     /// <summary>
     /// The version's PDF and video chapters, in chapter order, each with the read URL signed on its file and that URL's
-    /// expiry; text chapters have no file and are left out. A file chapter without a URL is a bug of the caller, which
-    /// signs one per file chapter, and is refused rather than released without its file.
+    /// expiry, released <see cref="FilesPerRelease"/> at a time (#554): the first release holds the first twenty, the
+    /// next the next twenty, and none when the version has no file chapter. Text chapters have no file and are left out.
+    /// A file chapter without a URL is a bug of the caller, which signs one per file chapter, and is refused rather than
+    /// released without its file.
     /// </summary>
-    public static ChapterFilesReleasedV1 ToChapterFilesReleasedV1(this CourseVersion version, IReadOnlyDictionary<ChapterId, BlobUrl> readUrls)
+    public static IReadOnlyList<ChapterFilesReleasedV1> ToChapterFileReleasesV1(this CourseVersion version, IReadOnlyDictionary<ChapterId, BlobUrl> readUrls)
     {
         Ensure.That(version).IsNotNull();
         Ensure.That(readUrls).IsNotNull();
@@ -145,13 +154,13 @@ public static class EditorialIntegrationEventMappings
             Ensure.That(chapter.Id.Value.ToString(), nameof(readUrls)).Satisfies(_ => readUrls.ContainsKey(chapter.Id), "Every PDF and video chapter needs a signed read URL.");
         }
 
-        return new ChapterFilesReleasedV1(
+        return [.. files.Chunk(FilesPerRelease).Select(chunk => new ChapterFilesReleasedV1(
             version.Id.Value,
-            [.. files.Select(chapter => new ReleasedChapterFileV1(
+            [.. chunk.Select(chapter => new ReleasedChapterFileV1(
                 chapter.Id.Value,
                 chapter.Kind.ToV1(),
                 readUrls[chapter.Id].Url,
-                readUrls[chapter.Id].ExpiresAt))]);
+                readUrls[chapter.Id].ExpiresAt))]))];
     }
 
     /// <summary>
