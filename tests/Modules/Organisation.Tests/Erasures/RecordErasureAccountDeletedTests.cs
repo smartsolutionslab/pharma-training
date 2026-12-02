@@ -102,6 +102,29 @@ public class RecordErasureAccountDeletedTests
         await accounts.DidNotReceiveWithAnyArgs().FindAsync(default!, TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// #573's review: before its confirmation is handled, Organisation has not yet forgotten the person, and the erasure's
+    /// hold on them is what keeps a second request and new invitations away. So the step is refused until then, whatever
+    /// Keycloak says, and Keycloak is not asked.
+    /// </summary>
+    [Fact]
+    public async Task An_erasure_whose_confirmation_is_not_handled_yet_is_refused_with_its_own_code()
+    {
+        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
+        store.StoredErasures.Add(erasure);
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+
+        var refused = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue();
+        refused.Error.Code.ShouldBe("organisation.erasure-confirmation-pending");
+        refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
+        erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
+        erasure.Person.ShouldBe(person);
+        store.Commits.ShouldBe(0);
+        await accounts.DidNotReceiveWithAnyArgs().FindAsync(default!, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task A_save_that_lost_a_race_answers_concurrent_save()
     {
