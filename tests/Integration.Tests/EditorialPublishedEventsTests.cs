@@ -47,8 +47,11 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         }
 
         var marker = await PublishedAsync(client, publisher, cancellationToken);
-        var courses = await Broker.ReceiveUntilAsync<JsonElement>(channel, listener.CourseQueue, received => VersionOf(received) == marker.Id, cancellationToken);
-        var tests = await Broker.ReceiveUntilAsync<JsonElement>(channel, listener.TestQueue, received => VersionOf(received) == marker.Id, cancellationToken);
+        // Service Bus keeps no order between two sends of the outbox, so the marker's message may come before the
+        // version's: receive until both have come (docs/adr/0053). A second announcement of the version sent before the
+        // marker's would still be among them.
+        var courses = await Broker.ReceiveUntilAsync<JsonElement>(channel, listener.CourseQueue, Both(published.Id, marker.Id), cancellationToken);
+        var tests = await Broker.ReceiveUntilAsync<JsonElement>(channel, listener.TestQueue, Both(published.Id, marker.Id), cancellationToken);
 
         var course = courses.Where(received => VersionOf(received) == published.Id).ShouldHaveSingleItem();
         course.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
@@ -141,6 +144,13 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
     }
 
     private static Guid VersionOf(JsonElement received) => received.GetProperty("courseVersionId").GetGuid();
+
+    /// <summary>True once messages for both versions have been received, in whichever order they came.</summary>
+    private static Func<JsonElement, bool> Both(Guid first, Guid second)
+    {
+        HashSet<Guid> missing = [first, second];
+        return received => missing.Remove(VersionOf(received)) && missing.Count == 0;
+    }
 
     private static Uri CatalogVersionUri(Guid id) => new($"/catalog/course-versions/{id}", UriKind.Relative);
 
