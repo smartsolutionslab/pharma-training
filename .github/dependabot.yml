@@ -55,6 +55,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript stays on 6.x: vue-tsc 3.3.14 loads typescript/lib/tsc, which TypeScript 7 no longer exports, so the
+      # build fails (#548, #113). Remove this entry once a vue-tsc release supports TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   # The base image of the web app's build (web/Dockerfile), which the edge's image carries.
   - package-ecosystem: docker
