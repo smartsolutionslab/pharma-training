@@ -40,8 +40,10 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    # Measured (#519): about 10 minutes per shard, the build and the application's start included; twice that.
-    timeout-minutes: 20
+    # Measured (#519): about 10 minutes per shard, the build and the application's start included. The test step stops at
+    # 18 (#580); the job's limit leaves room around it for checkout, setup and the build (about two minutes) and for the
+    # diagnostics and the dump upload after a failure, so those still run when the tests run long.
+    timeout-minutes: 25
     strategy:
       # Every shard runs to the end, so one failing shard does not hide another's failures.
       fail-fast: false
@@ -68,8 +70,8 @@ jobs:
         with:
           node-version: 26
       - name: Test
-        # Below the job's limit, so a shard that runs long fails this step instead of having the job cancelled, and the
-        # step below still runs and shows what happened (#580).
+        # Well below the job's limit, so a shard that runs long fails this step instead of having the job cancelled, and
+        # the steps below still run and show what happened (#580).
         timeout-minutes: 18
         run: bash .github/scripts/integration-shard.sh run ${{ matrix.shard }} 3 coverage
       # A service host that ends without a word (#543, #580) may have been killed by the kernel or by systemd-oomd, or

@@ -65,9 +65,19 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             var stop = await StopComplianceAsync(cancellationToken);
 
             stop.Memory.ShouldNotBeNull("The stop carries the memory of its moment.");
-            stop.Memory.AvailableMegabytes.ShouldNotBeNull().ShouldBeGreaterThan(0);
-            stop.Memory.Largest.ShouldNotBeEmpty("The processes holding the most memory are named.");
-            stop.Memory.Largest.ShouldAllBe(process => process.Contains(" MB ", StringComparison.Ordinal));
+            if (OperatingSystem.IsLinux())
+            {
+                stop.Memory.AvailableMegabytes.ShouldNotBeNull().ShouldBeGreaterThan(0);
+                stop.Memory.Largest.ShouldNotBeEmpty("The processes holding the most memory are named.");
+                stop.Memory.Largest.ShouldAllBe(process => process.Contains(" MB ", StringComparison.Ordinal));
+            }
+            else
+            {
+                // Without /proc the snapshot says it does not know, rather than failing the run.
+                stop.Memory.AvailableMegabytes.ShouldBeNull();
+                stop.Memory.Largest.ShouldBeEmpty();
+                stop.Memory.ToString().ShouldContain("available unknown MB", Case.Sensitive);
+            }
         }
         finally
         {
