@@ -8,13 +8,14 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <summary>
 /// The web app users get is built by <c>web/Dockerfile</c>, which the AppHost builds only in publish mode, so no test ran
 /// on its Node version until CI does (#565): #328 showed green although its image could not be built, Node 26 shipping
-/// no corepack. CI sets up the Node major version the Dockerfile builds with, and builds the image itself.
+/// no corepack. CI sets up the Node major version the Dockerfile builds with, and builds the image itself, in a job
+/// <c>frontend</c> waits for, so a broken image fails a check the board watches (#568).
 /// </summary>
 public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
 {
     private const string Dockerfile = "web/Dockerfile";
 
-    public string Description => "Every workflow sets up the Node major version web/Dockerfile builds with, and a workflow builds web/Dockerfile.";
+    public string Description => "Every workflow sets up the Node major version web/Dockerfile builds with, and a workflow builds web/Dockerfile in a job its frontend job needs.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
@@ -37,6 +38,7 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
         var major = shipped.Groups["major"].Value;
         List<string> violations = [];
         var builds = false;
+        var watched = false;
         foreach (var path in Directory.EnumerateFiles(workflows)
             .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".yaml", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal))
@@ -52,6 +54,18 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
             {
                 // WorkflowActionsArePinned names a file that is not valid YAML.
                 continue;
+            }
+
+            foreach (var document in stream.Documents)
+            {
+                var frontendNeeds = Needs(Value(Value(document.RootNode, "jobs"), "frontend"));
+                foreach (var (job, buildsImage) in ImageJobs(document.RootNode))
+                {
+                    if (buildsImage && frontendNeeds.Contains(job))
+                    {
+                        watched = true;
+                    }
+                }
             }
 
             foreach (var step in stream.Documents.SelectMany(document => Steps(document.RootNode)))
@@ -77,6 +91,10 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
         {
             violations.Add($"No workflow step builds {Dockerfile} (docker build --file {Dockerfile} ...), so a base image that cannot build it passes CI.");
         }
+        else if (!watched)
+        {
+            violations.Add($"The job that builds {Dockerfile} is not among its workflow's frontend job's needs, so a broken image fails no check the board watches.");
+        }
 
         return violations;
     }
@@ -87,6 +105,21 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
         from step in Value(job, "steps") is YamlSequenceNode steps ? steps.Children : Enumerable.Empty<YamlNode>()
         where step is YamlMappingNode
         select (YamlMappingNode)step;
+
+    /// <summary>Every job of the workflow, and whether one of its steps builds <see cref="Dockerfile"/>.</summary>
+    private static IEnumerable<(string Job, bool BuildsImage)> ImageJobs(YamlNode workflow) =>
+        from job in Value(workflow, "jobs") is YamlMappingNode jobs ? jobs.Children : Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>()
+        let name = job.Key is YamlScalarNode { Value: { } value } ? value : string.Empty
+        let steps = Value(job.Value, "steps") is YamlSequenceNode sequence ? sequence.Children.OfType<YamlMappingNode>() : []
+        select (name, steps.Any(step => Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(Dockerfile, StringComparison.Ordinal)));
+
+    /// <summary>A job's <c>needs</c>, given as one name or a list.</summary>
+    private static HashSet<string> Needs(YamlNode? job) => Value(job, "needs") switch
+    {
+        YamlScalarNode { Value: { } one } => [with(StringComparer.Ordinal), one],
+        YamlSequenceNode many => [with(StringComparer.Ordinal), .. many.Children.OfType<YamlScalarNode>().Select(need => need.Value ?? string.Empty)],
+        _ => [with(StringComparer.Ordinal)],
+    };
 
     private static YamlNode? Value(YamlNode? node, string key) =>
         node is YamlMappingNode mapping && mapping.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
