@@ -115,8 +115,7 @@ public static class Broker
                 continue;
             }
 
-            var message = JsonSerializer.Deserialize<T>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
-            if (message is null)
+            if (!TryParse<T>(delivery, out var message))
             {
                 continue;
             }
@@ -184,12 +183,15 @@ public static class Broker
     /// The body as JSON, or nothing for one that is not: other tests send malformed bodies through the same topics on
     /// purpose (<see cref="BrokerPublisherIntegrityTests"/>), and a subscription of the test's own receives them too.
     /// </summary>
-    private static bool TryParse(ServiceBusReceivedMessage delivery, out JsonElement body)
+    private static bool TryParse(ServiceBusReceivedMessage delivery, out JsonElement body) => TryParse<JsonElement>(delivery, out body);
+
+    /// <summary>The body as a <typeparamref name="T"/>, or nothing for one that is not JSON of that shape.</summary>
+    private static bool TryParse<T>(ServiceBusReceivedMessage delivery, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? body)
     {
         try
         {
-            body = JsonSerializer.Deserialize<JsonElement>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
-            return true;
+            body = JsonSerializer.Deserialize<T>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
+            return body is not null;
         }
         catch (JsonException)
         {
