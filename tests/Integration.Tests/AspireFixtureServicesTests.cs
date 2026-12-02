@@ -45,10 +45,85 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         }
         finally
         {
-            var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StartCommand, CancellationToken.None);
-            started.Success.ShouldBeTrue($"Compliance did not start: {started.Message}");
-            using var healthy = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-            await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(ComplianceResource, healthy.Token);
+            await StartComplianceAsync();
         }
+    }
+
+    /// <summary>
+    /// #580: a host that ends by a signal logs nothing, and the machine's memory at the end of the job says nothing about
+    /// the moment it ended. So a stop is recorded with the memory the machine had then: what was available, the kernel's
+    /// memory pressure, and the processes holding the most.
+    /// </summary>
+    [Fact]
+    public async Task A_service_that_stops_is_recorded_with_the_memory_the_machine_had_then()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        try
+        {
+            var stop = await StopComplianceAsync(cancellationToken);
+
+            stop.Memory.ShouldNotBeNull("The stop carries the memory of its moment.");
+            stop.Memory.AvailableMegabytes.ShouldNotBeNull().ShouldBeGreaterThan(0);
+            stop.Memory.Largest.ShouldNotBeEmpty("The processes holding the most memory are named.");
+            stop.Memory.Largest.ShouldAllBe(process => process.Contains(" MB ", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await StartComplianceAsync();
+        }
+    }
+
+    /// <summary>
+    /// #580: a request through the edge to a service whose host has stopped fails at once, naming the stop, instead of
+    /// meeting retries and a 30-second timeout; once the host runs again, requests pass as before.
+    /// </summary>
+    [Fact]
+    public async Task A_request_to_a_stopped_service_fails_at_once_naming_the_stop()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("developer");
+        try
+        {
+            await StopComplianceAsync(cancellationToken);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+
+            var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken));
+
+            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "The request fails at once, without retries.");
+            thrown.Message.ShouldContain("Service host compliance stopped", Case.Sensitive);
+        }
+        finally
+        {
+            await StartComplianceAsync();
+        }
+
+        using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
+        again.IsSuccessStatusCode.ShouldBeTrue("Once Compliance runs again, its requests pass.");
+    }
+
+    /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
+    private async Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken)
+    {
+        var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource);
+        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StopCommand, cancellationToken);
+        stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        while (aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource) == stopsBefore)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
+        }
+
+        return aspire.ServiceStops.Last(stop => stop.Service == ComplianceResource);
+    }
+
+    /// <summary>Starts Compliance again, whatever happened, and waits at most two minutes until it is healthy.</summary>
+    private async Task StartComplianceAsync()
+    {
+        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StartCommand, CancellationToken.None);
+        started.Success.ShouldBeTrue($"Compliance did not start: {started.Message}");
+        using var healthy = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(ComplianceResource, healthy.Token);
     }
 }
