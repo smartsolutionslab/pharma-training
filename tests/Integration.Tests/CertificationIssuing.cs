@@ -37,8 +37,10 @@ internal static class CertificationIssuing
     }
 
     /// <summary>
-    /// A fresh pharmacy the client's user manages from now on: other tests issue <c>developer</c> certificates of their own,
-    /// back-dated as far as last year, which an export of a membership started long ago would rightly hold. Answers its id.
+    /// A fresh pharmacy the client's user manages from now on. Answers its id. Other tests issue <c>developer</c> certificates
+    /// of their own, back-dated as far as last year and also at the current instant: an export whose period reaches today
+    /// would hold a certificate issued to its manager in the moments after this start, so such a test manages through an
+    /// <see cref="OwnManager"/> instead of <c>developer</c> (#540).
     /// </summary>
     public static async Task<Guid> ManagedPharmacyAsync(AspireFixture aspire, HttpClient manager, CancellationToken cancellationToken)
     {
