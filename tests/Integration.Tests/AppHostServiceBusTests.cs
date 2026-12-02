@@ -90,22 +90,24 @@ public partial class AppHostServiceBusTests
     /// Wolverine's system queues stay off, so a requeue from a subscription would send its copy to the topic, which the
     /// consumer may not send to in Azure (docs/adr/0053). Its message then stays locked until the lock lapses, and Service
     /// Bus delivers it again: twenty deliveries, at the default lock of a minute, ride out a short outage of the service's
-    /// inbox database before the message goes to the subscription's own dead-letter queue.
+    /// inbox database before the message goes to the subscription's own dead-letter queue. The emulator refuses more than
+    /// ten, so run mode keeps its maximum.
     /// </summary>
     [Theory]
     [MemberData(nameof(EveryMode))]
     public async Task Every_modules_subscription_is_delivered_up_to_twenty_times(string environment)
     {
         await using var builder = await ModelAsync(environment);
+        var most = environment == RunMode ? 10 : 20;
 
         var subscriptions = builder.Resources.OfType<AzureServiceBusSubscriptionResource>()
             .Where(subscription => subscription.SubscriptionName != "unconsumed")
             .ToList();
 
         subscriptions.ShouldNotBeEmpty();
-        subscriptions.Where(subscription => subscription.MaxDeliveryCount != 20)
+        subscriptions.Where(subscription => subscription.MaxDeliveryCount != most)
             .Select(subscription => $"{subscription.Parent.TopicName}/{subscription.SubscriptionName}: {subscription.MaxDeliveryCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "the default"}")
-            .ShouldBeEmpty("Every module's subscription is delivered up to twenty times.");
+            .ShouldBeEmpty($"Every module's subscription is delivered up to {most} times.");
     }
 
     [Theory]
