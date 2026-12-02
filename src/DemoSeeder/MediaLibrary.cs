@@ -10,8 +10,14 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// was checked are uploaded. With <c>DemoSeeder:MediaMirror</c> (tests alone) every item is fetched from
 /// <c>{mirror}/{id}</c> instead, and its bytes are taken as they are.
 /// </summary>
-internal sealed class MediaLibrary(HttpClient http, Uri? mirror)
+internal sealed class MediaLibrary(HttpClient http, Uri? mirror, TimeProvider time)
 {
+    /// <summary>
+    /// How long one download may take, headers and body together, on the seeder's clock: HttpClient's own 100 seconds,
+    /// which cover only the headers once the body is read as a stream (review of #574).
+    /// </summary>
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromSeconds(100);
+
     private readonly Dictionary<string, byte[]> downloaded = [with(StringComparer.Ordinal)];
 
     public async Task<byte[]> GetAsync(DemoMedia item, CancellationToken cancellationToken)
@@ -25,16 +31,18 @@ internal sealed class MediaLibrary(HttpClient http, Uri? mirror)
             ? new Uri(item.Download ?? throw new SeedingException($"The media item {item.Id} has no download."))
             : new Uri($"{mirror.ToString().TrimEnd('/')}/{Uri.EscapeDataString(item.Id)}");
         byte[] content;
+        using var deadline = new CancellationTokenSource(DownloadTimeout, time);
+        using var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, download.Token);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 throw new SeedingException($"Downloading the media item {item.Id} answered {(int)response.StatusCode}.");
             }
 
-            content = await ReadBoundedAsync(item, response.Content, cancellationToken);
+            content = await ReadBoundedAsync(item, response.Content, download.Token);
         }
         catch (HttpRequestException failure)
         {

@@ -39,7 +39,7 @@ internal static class Seeder
             await pharmacies.EnsureAsync(pharmacy, cancellationToken);
         }
 
-        var uploads = new MediaUploads(edge, http, new MediaLibrary(http, settings.MediaMirror), plan.Media, plan.Editors.Author, settings.Staging);
+        var uploads = new MediaUploads(edge, http, new MediaLibrary(http, settings.MediaMirror, time), plan.Media, plan.Editors.Author, settings.Staging);
         var courses = new CourseSeeding(plan.Editors, edge, uploads, count, output);
         var scenarios = new ScenarioSeeding(plan, edge, poller, pharmacies, courses, time, count, output);
         var catalog = plan.Courses.Where(course => course.Topic is not null).Select(course => course.Title).ToHashSet(StringComparer.Ordinal);
