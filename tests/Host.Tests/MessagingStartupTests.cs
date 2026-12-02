@@ -41,6 +41,26 @@ public class MessagingStartupTests
     }
 
     [Fact]
+    public void A_key_for_a_real_namespace_marked_as_the_emulator_stops_the_host_at_start()
+    {
+        var configuration = Configuration(ServiceBusEmulator.ConnectionString("sb://pharma.servicebus.windows.net"), subscription: "compliance");
+
+        Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
+            .Message.ShouldContain("only the emulator's");
+    }
+
+    [Theory]
+    [InlineData("sb://localhost")]
+    [InlineData("sb://localhost:5672")]
+    [InlineData("sb://127.0.0.1:5672")]
+    public void A_service_given_the_emulator_on_this_machine_starts(string endpoint)
+    {
+        var configuration = Configuration(ServiceBusEmulator.ConnectionString(endpoint), subscription: "compliance");
+
+        Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
+    }
+
+    [Fact]
     public void A_service_given_the_emulators_connection_string_and_its_subscription_starts()
     {
         var configuration = Configuration(Emulator, subscription: "compliance");
