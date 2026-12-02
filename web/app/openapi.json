@@ -2064,6 +2064,36 @@
         }
       }
     },
+    "/organisation/erasures/{id}/steps/keycloak": {
+      "post": {
+        "tags": [
+          "ErasureEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationErasureDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisation/pharmacies/{id}/invitations": {
       "get": {
         "tags": [
