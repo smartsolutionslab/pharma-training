@@ -126,7 +126,8 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
         await WaitUntilHandledAsync(aspire, second, cancellationToken);
 
         List<string> copies = [];
-        await foreach (var blob in learning.GetBlobsAsync(BlobTraits.None, BlobStates.None, $"course-versions/{versionId:D}/", cancellationToken))
+        // #547: Learning also keeps its copy of the version's content document beside it, which is no chapter file.
+        await foreach (var blob in learning.GetBlobsAsync(BlobTraits.None, BlobStates.None, $"course-versions/{versionId:D}/chapters/", cancellationToken))
         {
             copies.Add(blob.Name);
         }

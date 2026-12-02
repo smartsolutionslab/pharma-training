@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 
 /// <summary>
-/// The stock media of a run (docs/adr/0054): each item is downloaded once, when a course first needs it uploaded, and kept
+/// The stock media of a run (docs/adr/0056): each item is downloaded once, when a course first needs it uploaded, and kept
 /// for the rest of the run. A download carries no credential, follows no redirect and is sent once; anything but a 200 whose
 /// length and sha256 are the manifest's stops the run, naming the item and never its URL, so only the bytes whose licence
 /// was checked are uploaded. With <c>DemoSeeder:MediaMirror</c> (tests alone) every item is fetched from

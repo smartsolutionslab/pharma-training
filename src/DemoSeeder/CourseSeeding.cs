@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 
 /// <summary>
 /// Brings a course version to Published through Editorial, as three people so four eyes holds whether it is on or off: the
-/// author drafts, adds the chapters (a video chapter's clip uploaded first, docs/adr/0054), sets the description (#503),
+/// author drafts, adds the chapters (a video chapter's clip uploaded first, docs/adr/0056), sets the description (#503),
 /// the thumbnail (uploaded likewise) and the blueprint before any approval (docs/adr/0007), adds the questions and
 /// submits; the approver approves every question; the publisher publishes. A version found in the list is continued from
 /// its status: a draft gets only its missing chapters and questions (by title and text) and its thumbnail if it has none,

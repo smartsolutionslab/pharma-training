@@ -41,7 +41,7 @@ public class CourseVersionRetiredV1ConsumerTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
 
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
 
@@ -59,7 +59,7 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseVersionId = Guid.CreateVersion7();
 
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
 
         store.Retirements.ShouldHaveSingleItem();
         store.Versions.ShouldHaveSingleItem();

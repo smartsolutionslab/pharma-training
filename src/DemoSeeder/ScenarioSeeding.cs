@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// shows decides what is left: a certificate is done; an assignment InProgress is done for a learner who starts or fails
 /// once, Locked for one who exhausts the examination. A learner who acted is waited for until Compliance shows the outcome.
 /// A video chapter is reported only once its declared duration has passed on the <see cref="TimeProvider"/> since the
-/// session's last answer, so Learning's playback check (docs/adr/0024, 0054) holds without a refusal to poll on.
+/// session's last answer, so Learning's playback check (docs/adr/0024, 0056) holds without a refusal to poll on.
 /// </summary>
 internal sealed class ScenarioSeeding(
     SeedPlan plan,

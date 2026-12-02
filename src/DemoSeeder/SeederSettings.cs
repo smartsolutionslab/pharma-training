@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// password, never a password-based administrator, at an https Keycloak and an https Mailpit behind its basic auth. Once
 /// the edge's <c>/api/config.json</c> is read, <see cref="TryAccept"/> checks what it reports before any credential is sent:
 /// with the target Staging the deployment must be staging, and the realm users sign in at must be https on Keycloak's
-/// host; with Local, loopback. <c>MediaMirror</c>, a setting for tests alone (docs/adr/0054), is accepted only with the
+/// host; with Local, loopback. <c>MediaMirror</c>, a setting for tests alone (docs/adr/0056), is accepted only with the
 /// target Local and a loopback http(s) URL. A refusal names the key, never its value.
 /// </summary>
 internal sealed record SeederSettings(

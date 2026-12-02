@@ -679,9 +679,12 @@ public class InviteMemberTests
         store.Commits.ShouldBe(1);
     }
 
-    /// <summary>Guard: once the erasure's confirmation is handled it holds no person any more, and the address may be invited again.</summary>
+    /// <summary>
+    /// Guard: once the erasure's step keycloak is recorded it holds no person any more (#539), and the address may be invited
+    /// again. (In the database the confirmation has also taken the address off the person's memberships by then.)
+    /// </summary>
     [Fact]
-    public async Task The_address_may_be_invited_again_once_the_erasure_is_handled()
+    public async Task The_address_may_be_invited_again_once_the_erasure_lets_go_of_the_person()
     {
         var store = new InMemoryPharmacyStore();
         var erased = PersonId.From(Guid.CreateVersion7());
@@ -689,7 +692,9 @@ public class InviteMemberTests
         var former = AcceptAs(pharmacy, erased, Invitee);
         pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
         pharmacy.Stored(store);
-        PendingErasureOf(store, erased).ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
+        var erasure = PendingErasureOf(store, erased);
+        erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
+        erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(Start));
 
         var invited = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
 

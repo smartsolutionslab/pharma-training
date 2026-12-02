@@ -10,8 +10,8 @@ using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVers
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
 
 /// <summary>
-/// #503: publishing announces the version twice, as V1 and as V2 with its description, then its test, its files and its
-/// thumbnail, in that order and in one unit of work. The thumbnail's read URL is signed for fifteen minutes as an
+/// #503, #553: publishing announces the version as V3 with its description, then its test as V2, its files and its
+/// thumbnail, in that order and in one unit of work; never as V1, V2 or test definition V1. The thumbnail's read URL is signed for fifteen minutes as an
 /// attachment of its type, before the first publish; a version without a thumbnail releases none, and a refused publish
 /// signs nothing.
 /// </summary>
@@ -24,6 +24,7 @@ public class PublishCourseDetailsTests
     private readonly InMemoryCourseVersionStore store = new();
     private readonly FakeTimeProvider time;
     private readonly FakeBlobUrls urls;
+    private readonly InMemoryBlobWrites writes = new();
 
     public PublishCourseDetailsTests()
     {
@@ -32,7 +33,7 @@ public class PublishCourseDetailsTests
     }
 
     [Fact]
-    public async Task A_version_with_a_thumbnail_is_announced_as_v1_v2_its_test_and_its_thumbnail_in_that_order_in_one_commit()
+    public async Task A_version_with_a_thumbnail_is_announced_as_v3_its_test_and_its_thumbnail_in_that_order_in_one_commit()
     {
         var version = InReviewWithDetails(".png", out var thumbnail);
         store.Stored.Add(version);
@@ -42,18 +43,17 @@ public class PublishCourseDetailsTests
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
-            typeof(TestDefinitionPublishedV1),
+            typeof(CourseVersionPublishedV3),
+            typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
-        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(4);
-        var second = store.Published.OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem();
-        second.CourseVersionId.ShouldBe(version.Id.Value);
-        second.Description.ShouldBe(Text);
+        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(3);
+        var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        announced.CourseVersionId.ShouldBe(version.Id.Value);
+        announced.Description.ShouldBe(Text);
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
-        urls.Reads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
+        urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
         store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
             new CourseThumbnailReleasedV1(version.Id.Value, ThumbnailTypeV1.Png, urls.UrlFor(name, lifetime, "r").Url, Start.AddMinutes(15)));
     }
@@ -69,8 +69,8 @@ public class PublishCourseDetailsTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        urls.Reads.ShouldHaveSingleItem().Headers.ShouldBe(BlobReadHeaders.Attachment(contentType));
-        urls.Reads.ShouldHaveSingleItem().Name.ShouldBe(BlobName.From(thumbnail.Value));
+        urls.ReadsBesideContent.ShouldHaveSingleItem().Headers.ShouldBe(BlobReadHeaders.Attachment(contentType));
+        urls.ReadsBesideContent.ShouldHaveSingleItem().Name.ShouldBe(BlobName.From(thumbnail.Value));
         store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().Type.ShouldBe(type);
     }
 
@@ -87,9 +87,8 @@ public class PublishCourseDetailsTests
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
-            typeof(TestDefinitionPublishedV1),
+            typeof(CourseVersionPublishedV3),
+            typeof(TestDefinitionPublishedV2),
             typeof(ChapterFilesReleasedV1),
             typeof(CourseThumbnailReleasedV1),
         ]);
@@ -107,11 +106,10 @@ public class PublishCourseDetailsTests
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         store.Published.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
-            typeof(TestDefinitionPublishedV1),
+            typeof(CourseVersionPublishedV3),
+            typeof(TestDefinitionPublishedV2),
         ]);
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
     }
 
     /// <summary>The thumbnail's URL is signed before the first publish opens the outbox's transaction, as the files' are.</summary>
@@ -132,11 +130,13 @@ public class PublishCourseDetailsTests
         unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
         unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
 
-        var published = await new PublishCourseVersionHandler(store, unitOfWork, signer, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, unitOfWork, signer, new InMemoryBlobWrites(), ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        calls.ShouldBe(["sign", "publish", "publish", "publish", "publish"]);
+        calls.ShouldBe(
+            ["sign", "sign", "sign", "publish", "publish", "publish"],
+            "the thumbnail's, the content's and the test definition's URLs, then V3, the test as V2, and the thumbnail");
     }
 
     /// <summary>A read URL is a bearer credential: a refused publish signs none and releases no thumbnail.</summary>
@@ -178,5 +178,5 @@ public class PublishCourseDetailsTests
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
     }
 
-    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(store, store, urls, review, time);
+    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(store, store, urls, writes, review, time);
 }

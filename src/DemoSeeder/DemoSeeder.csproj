@@ -14,7 +14,7 @@
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The catalog courses and the stock media manifest of #505, as data (docs/adr/0054). -->
+  <!-- The catalog courses and the stock media manifest of #505, as data (docs/adr/0056). -->
   <ItemGroup>
     <EmbeddedResource Include="demo-catalog.json" LogicalName="demo-catalog.json" />
     <EmbeddedResource Include="demo-media.json" LogicalName="demo-media.json" />

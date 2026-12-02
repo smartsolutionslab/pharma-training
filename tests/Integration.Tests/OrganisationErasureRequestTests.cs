@@ -38,15 +38,19 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
         (await database.PendingErasuresOfAsync(person, cancellationToken)).ShouldBe(1);
     }
 
+    /// <summary>
+    /// #539: the erasure holds its person until the account's step completes, so only then does a new request create a
+    /// new erasure. An unknown person has no account, which counts as deleted, so the step follows the confirmation.
+    /// </summary>
     [Fact]
-    public async Task A_request_after_the_confirmation_was_handled_creates_a_new_erasure()
+    public async Task A_request_after_the_accounts_step_completed_creates_a_new_erasure()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         // Organisation holds nothing of an unknown person, so its confirmation is handled at once as NoAddress.
         var person = Guid.CreateVersion7();
         using var support = await aspire.CreateHostClientAsync("support");
         var first = await CreatedAsync(support, person, cancellationToken);
-        await WaitUntilHandledAsync(support, first, cancellationToken);
+        await WaitUntilAsync(support, first, read => read.Steps.Any(step => step.Module == "keycloak"), "its step keycloak recorded", cancellationToken);
 
         using var response = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken);
 
@@ -144,7 +148,7 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
     }
 
     /// <summary>Reads the erasure until its confirmation is handled, for at most <see cref="HandledTimeout"/>; fails naming the last read.</summary>
-    private static async Task WaitUntilHandledAsync(HttpClient support, Guid erasure, CancellationToken cancellationToken)
+    private static async Task WaitUntilAsync(HttpClient support, Guid erasure, Func<ErasureRead, bool> reached, string what, CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -153,19 +157,21 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
             var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
-            if (read is { ConfirmationHandledAt: not null })
+            if (read is not null && reached(read))
             {
                 return;
             }
 
             if (TimeProvider.System.GetElapsedTime(started) >= HandledTimeout)
             {
-                throw new TimeoutException($"The confirmation of erasure {erasure} was not handled within {HandledTimeout.TotalSeconds:0} s: {body}");
+                throw new TimeoutException($"Erasure {erasure} did not have {what} within {HandledTimeout.TotalSeconds:0} s: {body}");
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
     }
 
-    private sealed record ErasureRead(Guid Id, DateTimeOffset? ConfirmationHandledAt);
+    private sealed record ErasureRead(Guid Id, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+
+    private sealed record ErasureStepRead(string Module);
 }

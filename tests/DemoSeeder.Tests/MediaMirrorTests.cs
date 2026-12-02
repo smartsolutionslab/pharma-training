@@ -1,7 +1,7 @@
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 
 /// <summary>
-/// <c>DemoSeeder:MediaMirror</c> (#505, docs/adr/0054), a setting for tests alone: with it every media item is fetched from
+/// <c>DemoSeeder:MediaMirror</c> (#505, docs/adr/0056), a setting for tests alone: with it every media item is fetched from
 /// <c>{MediaMirror}/{id}</c> instead of its download URL, and its length and hash are not checked, since a mirror serves a
 /// test's synthetic bytes. It is accepted only with the target Local and a loopback http(s) URL; otherwise the settings
 /// are refused with exit code 2 before any call, naming the key and never its value.

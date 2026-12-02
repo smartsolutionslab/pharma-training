@@ -82,7 +82,7 @@ describe('the resolved lint config', () => {
   );
 
   test('leaves a test file alone', async () => {
-    const config = (await eslint.calculateConfigForFile('src/modules/catalog/CatalogPageSamples.test.ts')) as {
+    const config = (await eslint.calculateConfigForFile('src/modules/catalog/CatalogPage.test.ts')) as {
       rules?: Record<string, unknown>;
     };
 

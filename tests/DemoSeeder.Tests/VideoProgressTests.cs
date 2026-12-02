@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 
 /// <summary>
-/// A learner watches a video chapter at playback pace (#505, docs/adr/0024 and 0054): its progress is reported at 100 only
+/// A learner watches a video chapter at playback pace (#505, docs/adr/0024 and 0056): its progress is reported at 100 only
 /// once the chapter's full declared duration has passed on the seeder's <see cref="TimeProvider"/> since the session's
 /// last answered start or progress, so Learning's 0.8 of it is met with a margin. Text chapters are reported at once.
 /// <c>learning.progress-too-fast</c> is no code the seeder polls on: a refusal stops the run, and nothing is sent again.

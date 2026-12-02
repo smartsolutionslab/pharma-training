@@ -36,13 +36,13 @@ public class InheritedThumbnailTests
         var next = NextInReview(first);
         store.Stored.AddRange([first, next]);
 
-        var published = await new PublishCourseVersionHandler(store, store, urls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, store, urls, new InMemoryBlobWrites(), ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(next.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         next.Thumbnail.ShouldBe(thumbnail);
         thumbnail.Value.ShouldStartWith($"course-versions/{first.Id.Value:D}/thumbnails/");
-        urls.Reads.ShouldBe([(BlobName.From(thumbnail.Value), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/webp"))]);
+        urls.ReadsBesideContent.ShouldBe([(BlobName.From(thumbnail.Value), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/webp"))]);
         var released = store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem();
         released.CourseVersionId.ShouldBe(next.Id.Value);
         released.Type.ShouldBe(ThumbnailTypeV1.Webp);
@@ -57,11 +57,11 @@ public class InheritedThumbnailTests
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var published = await new PublishCourseVersionHandler(store, store, urls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, store, urls, new InMemoryBlobWrites(), ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<CourseThumbnailReleasedV1>().ShouldBeEmpty();
     }
 

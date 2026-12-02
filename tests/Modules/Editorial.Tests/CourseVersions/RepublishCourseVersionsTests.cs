@@ -18,9 +18,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 
 /// <summary>
 /// An editor republishes what Editorial announced about its course versions (#189), for a subscriber that bound its
-/// queue after the events went out: every version that was published gets its <see cref="CourseVersionPublishedV1"/>
-/// and its <see cref="TestDefinitionPublishedV1"/> again, and every version that was retired its
-/// <see cref="CourseVersionRetiredV1"/>, by course and version number, one commit per version. A published version with
+/// queue after the events went out: every version that was published gets its <see cref="CourseVersionPublishedV3"/>
+/// and its <see cref="TestDefinitionPublishedV2"/> again (never V1, V2 or test definition V1 since #553), and every
+/// version that was retired its <see cref="CourseVersionRetiredV1"/>, by course and version number, one commit per version. A published version with
 /// PDF or video chapters gets its <see cref="ChapterFilesReleasedV1"/> too, with read URLs signed when it runs (#264),
 /// since the ones first released expired fifteen minutes after the publish. The versions reach
 /// their states through the module's own handlers on the same store, so the events first announced are in
@@ -40,6 +40,7 @@ public class RepublishCourseVersionsTests
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeBlobUrls publishUrls;
     private readonly FakeBlobUrls urls;
+    private readonly InMemoryBlobWrites writes = new();
 
     public RepublishCourseVersionsTests()
     {
@@ -58,10 +59,10 @@ public class RepublishCourseVersionsTests
 
         republished.IsSuccess.ShouldBeTrue();
         var events = store.Published.Skip(before).ToList();
-        events.OfType<CourseVersionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
-        events.OfType<TestDefinitionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
+        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
+        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<CourseVersionRetiredV1>().ShouldBeEmpty();
-        events.Count.ShouldBe(6, "V1, V2 (#503) and the test definition of each");
+        events.Count.ShouldBe(4, "V3 and test definition V2 (#547) of each, and nothing unbounded (#553)");
     }
 
     [Fact]
@@ -75,8 +76,8 @@ public class RepublishCourseVersionsTests
         await RepublishAsync();
 
         var events = store.Published.Skip(before).ToList();
-        events.OfType<CourseVersionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
-        events.OfType<TestDefinitionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
+        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
+        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
     }
 
     [Fact]
@@ -91,9 +92,8 @@ public class RepublishCourseVersionsTests
         var events = store.Published.Skip(before).ToList();
         events.Select(Describe).ShouldBe(
         [
-            (nameof(CourseVersionPublishedV1), version.Id.Value),
-            (nameof(CourseVersionPublishedV2), version.Id.Value),
-            (nameof(TestDefinitionPublishedV1), version.Id.Value),
+            (nameof(CourseVersionPublishedV3), version.Id.Value),
+            (nameof(TestDefinitionPublishedV2), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
         ]);
     }
@@ -130,9 +130,8 @@ public class RepublishCourseVersionsTests
         List<(string Type, Guid Version)> expected = [];
         foreach (var version in expectedOrder)
         {
-            expected.Add((nameof(CourseVersionPublishedV1), version.Id.Value));
-            expected.Add((nameof(CourseVersionPublishedV2), version.Id.Value));
-            expected.Add((nameof(TestDefinitionPublishedV1), version.Id.Value));
+            expected.Add((nameof(CourseVersionPublishedV3), version.Id.Value));
+            expected.Add((nameof(TestDefinitionPublishedV2), version.Id.Value));
             if (version.Status == CourseVersionStatus.Retired)
             {
                 expected.Add((nameof(CourseVersionRetiredV1), version.Id.Value));
@@ -230,7 +229,7 @@ public class RepublishCourseVersionsTests
 
         await RepublishAsync();
 
-        urls.Reads.ShouldBe(
+        urls.ReadsBesideContent.ShouldBe(
         [
             (pdfFile, lifetime, BlobReadHeaders.Inline("application/pdf")),
             (videoFile, lifetime, BlobReadHeaders.Inline("video/mp4")),
@@ -244,6 +243,30 @@ public class RepublishCourseVersionsTests
             new ReleasedChapterFileV1(video.Value, ChapterKindV1.Video, urls.UrlFor(videoFile, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)),
         ]);
         original.Files.Select(file => file.ExpiresAt).ShouldAllBe(expiresAt => expiresAt == Start.AddMinutes(15));
+    }
+
+    /// <summary>
+    /// #554: the republish releases a version's files the way the publish does, at most twenty per release, in chapter
+    /// order, in the version's one commit; the run still counts one file release per version.
+    /// </summary>
+    [Fact]
+    public async Task A_version_with_more_files_than_one_release_holds_has_them_released_again_across_several_in_one_commit()
+    {
+        var version = InReviewWithPdfs(41, out var pdfs);
+        store.Stored.Add(version);
+        await PublishAsync(version);
+        var before = store.Published.Count;
+        var commitsBefore = store.Commits;
+
+        var republished = await RepublishAsync();
+
+        republished.IsSuccess.ShouldBeTrue();
+        republished.Value.FileReleases.ShouldBe(1);
+        var releases = store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ToList();
+        releases.Select(release => release.Files.Count).ShouldBe([20, 20, 1]);
+        releases.ShouldAllBe(release => release.CourseVersionId == version.Id.Value);
+        releases.SelectMany(release => release.Files).Select(file => file.ChapterId).ShouldBe(pdfs.Select(pdf => pdf.Value));
+        (store.Commits - commitsBefore).ShouldBe(1);
     }
 
     /// <summary>The files go out as they first did, in the version's commit after its test definition, and before its retirement.</summary>
@@ -261,13 +284,71 @@ public class RepublishCourseVersionsTests
 
         store.Published.Skip(before).Select(Describe).ShouldBe(
         [
-            (nameof(CourseVersionPublishedV1), version.Id.Value),
-            (nameof(CourseVersionPublishedV2), version.Id.Value),
-            (nameof(TestDefinitionPublishedV1), version.Id.Value),
+            (nameof(CourseVersionPublishedV3), version.Id.Value),
+            (nameof(TestDefinitionPublishedV2), version.Id.Value),
             (nameof(ChapterFilesReleasedV1), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
         ]);
         (store.Commits - commitsBefore).ShouldBe(1);
+    }
+
+    /// <summary>
+    /// #547: the republish releases each published version's content again, the way the publish did: the same document
+    /// under the same hash name, which the create-only write finds already there, with a read URL signed when it runs.
+    /// </summary>
+    [Fact]
+    public async Task A_published_version_has_its_content_released_again_under_the_same_hash_with_a_url_signed_when_it_is_republished()
+    {
+        var version = await PublishedAsync("Hygiene 2027");
+        var original = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        time.Advance(TimeSpan.FromHours(2));
+        var before = store.Published.Count;
+        var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
+
+        var republished = await RepublishAsync();
+
+        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        var contentWrites = writes.ContentWrites;
+        contentWrites.Count.ShouldBe(2, "one write at the publish, one at the republish");
+        contentWrites[0].Name.ShouldBe(contentWrites[1].Name);
+        contentWrites[1].Outcome.ShouldBe(BlobWriteOutcome.AlreadyThere);
+        var name = contentWrites[1].Name;
+        name.Value.ShouldBe($"course-versions/{version.Id.Value:D}/published/content-{original.Content.Sha256}.json");
+        urls.ContentReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
+        var released = store.Published.Skip(before).OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        released.CourseVersionId.ShouldBe(version.Id.Value);
+        released.Content.ShouldBe(new ContentReleaseV1(original.Content.Sha256, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)));
+        original.Content.ExpiresAt.ShouldBe(Start.AddMinutes(15));
+    }
+
+    /// <summary>
+    /// #547: the republish releases each published version's test definition again, the way the publish did: the same
+    /// document under the same hash name, which the create-only write finds already there, with a read URL signed when it
+    /// runs, as test definition V2 right after V3.
+    /// </summary>
+    [Fact]
+    public async Task A_published_version_has_its_test_definition_released_again_under_the_same_hash_with_a_url_signed_when_it_is_republished()
+    {
+        var version = await PublishedAsync("Hygiene 2027");
+        var original = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
+        time.Advance(TimeSpan.FromHours(2));
+        var before = store.Published.Count;
+        var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
+
+        var republished = await RepublishAsync();
+
+        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        var testWrites = writes.TestDefinitionWrites;
+        testWrites.Count.ShouldBe(2, "one write at the publish, one at the republish");
+        testWrites[0].Name.ShouldBe(testWrites[1].Name);
+        testWrites[1].Outcome.ShouldBe(BlobWriteOutcome.AlreadyThere);
+        var name = testWrites[1].Name;
+        name.Value.ShouldBe($"course-versions/{version.Id.Value:D}/published/test-definition-{original.Questions.Sha256}.json");
+        urls.TestDefinitionReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
+        var released = store.Published.Skip(before).OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
+        released.CourseVersionId.ShouldBe(version.Id.Value);
+        released.Questions.ShouldBe(new ContentReleaseV1(original.Questions.Sha256, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)));
+        original.Questions.ExpiresAt.ShouldBe(Start.AddMinutes(15));
     }
 
     /// <summary>A text-only version released no files when it was published, so its republish signs and releases none either.</summary>
@@ -279,7 +360,7 @@ public class RepublishCourseVersionsTests
 
         var republished = await RepublishAsync();
 
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
         republished.Value.FileReleases.ShouldBe(0);
     }
@@ -319,6 +400,26 @@ public class RepublishCourseVersionsTests
         store.Commits.ShouldBe(0);
     }
 
+    /// <summary>
+    /// #553: V1, V2 and test definition V1 carry a version's chapters and questions in the message, so a large version
+    /// exceeds what Service Bus Standard accepts; nothing consumes them since #547, and a republish sends none of them.
+    /// </summary>
+    [Fact]
+    public async Task A_republish_sends_no_course_version_v1_or_v2_and_no_test_definition_v1()
+    {
+        var first = await PublishedAsync("Hygiene 2027");
+        await PublishedNextAsync(first);
+        await RetiredAsync(first);
+        var before = store.Published.Count;
+
+        await RepublishAsync();
+
+        var types = store.Published.Skip(before).Select(announced => announced.GetType()).ToList();
+        types.ShouldNotContain(typeof(CourseVersionPublishedV1));
+        types.ShouldNotContain(typeof(CourseVersionPublishedV2));
+        types.ShouldNotContain(typeof(TestDefinitionPublishedV1));
+    }
+
     private static int CompareByCourseAndNumber(CourseVersion left, CourseVersion right)
     {
         var byCourse = left.Course.Value.CompareTo(right.Course.Value);
@@ -333,10 +434,9 @@ public class RepublishCourseVersionsTests
     private static (string Type, Guid Version) Describe(IntegrationEvent announced) =>
         announced switch
         {
-            CourseVersionPublishedV1 published => (nameof(CourseVersionPublishedV1), published.CourseVersionId),
-            CourseVersionPublishedV2 published => (nameof(CourseVersionPublishedV2), published.CourseVersionId),
+            CourseVersionPublishedV3 published => (nameof(CourseVersionPublishedV3), published.CourseVersionId),
             CourseThumbnailReleasedV1 released => (nameof(CourseThumbnailReleasedV1), released.CourseVersionId),
-            TestDefinitionPublishedV1 test => (nameof(TestDefinitionPublishedV1), test.CourseVersionId),
+            TestDefinitionPublishedV2 test => (nameof(TestDefinitionPublishedV2), test.CourseVersionId),
             CourseVersionRetiredV1 retired => (nameof(CourseVersionRetiredV1), retired.CourseVersionId),
             ChapterFilesReleasedV1 released => (nameof(ChapterFilesReleasedV1), released.CourseVersionId),
             _ => throw new InvalidOperationException($"Editorial announced an unexpected {announced.GetType().Name}."),
@@ -380,8 +480,28 @@ public class RepublishCourseVersionsTests
         return version;
     }
 
+    /// <summary>A version with a text chapter, then the given number of PDF chapters, and one approved question, submitted by the author.</summary>
+    private static CourseVersion InReviewWithPdfs(int count, out List<ChapterId> pdfs)
+    {
+        var version = DraftWithChapter(out var text);
+        pdfs = [];
+        for (var index = 0; index < count; index++)
+        {
+            var pdf = ChapterId.New();
+            pdfs.Add(pdf);
+            version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From($"Merkblatt {index + 1}"), BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+        }
+
+        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
+        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        return version;
+    }
+
     private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
-        new RepublishCourseVersionsHandler(store, store, urls, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
+        new RepublishCourseVersionsHandler(store, store, urls, writes, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
             .HandleAsync(new RepublishCourseVersions(Author), TestContext.Current.CancellationToken);
 
     /// <summary>A new course's first version, published through the handler by the reviewer.</summary>
@@ -407,7 +527,7 @@ public class RepublishCourseVersionsTests
 
     private async Task PublishAsync(CourseVersion version)
     {
-        var published = await new PublishCourseVersionHandler(store, store, publishUrls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, store, publishUrls, writes, ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);

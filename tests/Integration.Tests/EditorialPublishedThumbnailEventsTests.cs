@@ -7,7 +7,7 @@ using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflo
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// #503: publishing a version with a description and a thumbnail puts <c>CourseVersionPublishedV2</c>, with the
+/// #503: publishing a version with a description and a thumbnail puts <c>CourseVersionPublishedV3</c> (#553: no longer V2), with the
 /// description, and <c>CourseThumbnailReleasedV1</c>, with a read URL Editorial signed on its own container for fifteen
 /// minutes as an image attachment, on the broker. A version of the test's own is published first, so Wolverine has
 /// declared both exchanges, which no queue was bound to before.
@@ -15,11 +15,11 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 [Collection(EditorialDrafts.Name)]
 public class EditorialPublishedThumbnailEventsTests(AspireFixture aspire)
 {
-    private const string CourseVersionPublishedV2Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string CourseVersionPublishedV3Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV3";
     private const string CourseThumbnailReleasedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseThumbnailReleasedV1";
 
     [Fact]
-    public async Task Publishing_a_version_with_a_description_and_a_thumbnail_puts_v2_and_the_thumbnail_release_on_the_broker()
+    public async Task Publishing_a_version_with_a_description_and_a_thumbnail_puts_v3_and_the_thumbnail_release_on_the_broker()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -27,9 +27,9 @@ public class EditorialPublishedThumbnailEventsTests(AspireFixture aspire)
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         await PublishedWithDetailsAsync(client, publisher, "Zum Aufwärmen.", cancellationToken);
-        await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV2Exchange, cancellationToken);
+        await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV3Exchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseThumbnailReleasedExchange, cancellationToken);
-        var announcements = await Broker.BindQueueAsync(channel, CourseVersionPublishedV2Exchange, cancellationToken);
+        var announcements = await Broker.BindQueueAsync(channel, CourseVersionPublishedV3Exchange, cancellationToken);
         var releases = await Broker.BindQueueAsync(channel, CourseThumbnailReleasedExchange, cancellationToken);
 
         var signedAfter = TimeProvider.System.GetUtcNow();
@@ -39,7 +39,7 @@ public class EditorialPublishedThumbnailEventsTests(AspireFixture aspire)
         announced.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
         announced.GetProperty("versionNumber").GetInt32().ShouldBe(1);
         announced.GetProperty("description").GetString().ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
-        announced.GetProperty("chapters").EnumerateArray().ShouldHaveSingleItem().GetProperty("chapterId").GetGuid().ShouldBe(published.Chapter);
+        announced.GetProperty("content").GetProperty("sha256").GetString().ShouldNotBeNullOrWhiteSpace();
 
         var released = await Broker.ReceiveAsync<JsonElement>(channel, releases, received => VersionOf(received) == published.Id, cancellationToken);
         released.GetProperty("type").GetString().ShouldBe("Png");

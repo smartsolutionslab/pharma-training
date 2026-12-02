@@ -21,6 +21,9 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
 
     public int Commits { get; private set; }
 
+    /// <summary>#547: every integration event published through the unit of work, in order.</summary>
+    public List<IntegrationEvent> Published { get; } = [];
+
     public Task<bool> ExistsAsync(CourseVersionId version, CancellationToken cancellationToken) =>
         Task.FromResult(Versions.Any(stored => stored.Id == version.Value));
 
@@ -60,7 +63,11 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
     /// <summary>Stores a retirement as if its event had been handled, for tests that start from a version Learning knows is retired.</summary>
     public void Retire(CourseVersionRetirement retirement) => Retirements.Add(retirement);
 
-    public Task PublishAsync(IntegrationEvent integrationEvent) => Task.CompletedTask;
+    public Task PublishAsync(IntegrationEvent integrationEvent)
+    {
+        Published.Add(integrationEvent);
+        return Task.CompletedTask;
+    }
 
     public Task CommitAsync(CancellationToken cancellationToken)
     {

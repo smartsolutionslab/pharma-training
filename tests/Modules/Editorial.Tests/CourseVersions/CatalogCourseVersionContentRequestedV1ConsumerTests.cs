@@ -1,0 +1,62 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Contracts;
+using SmartSolutionsLab.PharmaTraining.Contracts.Catalog;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ReleaseCourseVersionContent;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
+
+namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
+
+/// <summary>
+/// #547: Catalog found its claim check expired and asked for the version's content again (docs/adr/0054); Editorial
+/// dispatches <see cref="ReleaseCourseVersionContent"/> for that version, every time it is asked, and refuses a request
+/// without a version by its name before dispatching anything.
+/// </summary>
+public class CatalogCourseVersionContentRequestedV1ConsumerTests
+{
+    private readonly IDispatcher dispatcher = Substitute.For<IDispatcher>();
+
+    public CatalogCourseVersionContentRequestedV1ConsumerTests()
+    {
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+    }
+
+    [Fact]
+    public async Task A_request_dispatches_the_release_of_the_version_it_names()
+    {
+        var version = Guid.CreateVersion7();
+
+        await new CatalogCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(Requested(version), TestContext.Current.CancellationToken);
+
+        await dispatcher.Received(1).SendAsync(
+            Arg.Is<ICommand<Result<Unit, ApiError>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
+            Arg.Any<CancellationToken>());
+        dispatcher.ReceivedCalls().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_request_made_twice_dispatches_the_release_twice()
+    {
+        var consumer = new CatalogCourseVersionContentRequestedV1Consumer(dispatcher);
+        var requested = Requested(Guid.CreateVersion7());
+
+        await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
+
+        await dispatcher.Received(2).SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_request_without_a_version_is_refused_by_its_name_and_nothing_dispatched()
+    {
+        var refused = await Should.ThrowAsync<GuardException>(() =>
+            new CatalogCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(Requested(Guid.Empty), TestContext.Current.CancellationToken));
+
+        refused.ParamName.ShouldBe(nameof(CatalogCourseVersionContentRequestedV1.CourseVersionId));
+        dispatcher.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    private static CatalogCourseVersionContentRequestedV1 Requested(Guid version) =>
+        new(version) { Metadata = new EventMetadata(Guid.CreateVersion7(), new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero)) };
+}

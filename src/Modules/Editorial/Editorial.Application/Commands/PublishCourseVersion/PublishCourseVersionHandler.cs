@@ -10,20 +10,24 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <summary>
 /// Publishes the version and supersedes the course's published versions in one save (ADR 0007), so a course never
 /// keeps two: a predecessor changed by another save since it was loaded makes the commit lose its race, and nothing
-/// is saved. Only a publish that succeeds supersedes anything. In the same save it announces the version
-/// (<c>CourseVersionPublishedV1</c>, without questions) and its test (<c>TestDefinitionPublishedV1</c>, with the
-/// solutions, for Assessment only) through the unit of work, so a refused or lost publish sends nothing (ADR 0002).
-/// When the version has PDF or video chapters, it also signs a fifteen-minute inline read URL on each file and releases
-/// them in the same save (<c>ChapterFilesReleasedV1</c>), for Learning to copy into its own container (#41, ADR 0002); a
-/// refused publish signs nothing. It signs before the first publish, which opens the outbox's transaction, so no
-/// signing runs while the version's rows are held. Since #503 it also announces the version as
-/// <c>CourseVersionPublishedV2</c>, with its description, right after V1, and releases its thumbnail, when it has one,
-/// last, with a fifteen-minute attachment read URL (<c>CourseThumbnailReleasedV1</c>, docs/adr/0051).
+/// is saved. Only a publish that succeeds supersedes anything. In the same save it announces the version and its test
+/// through the unit of work, so a refused or lost publish sends nothing (ADR 0002): it writes the version's chapters as a
+/// content document under its hash and the test's questions (with the solutions, for Assessment only) as a test
+/// definition document, and announces them as <c>CourseVersionPublishedV3</c> and <c>TestDefinitionPublishedV2</c>, each
+/// with a claim check on its document (#547, docs/adr/0054). Since #553 it no longer sends
+/// <c>CourseVersionPublishedV1</c>, <c>CourseVersionPublishedV2</c> or <c>TestDefinitionPublishedV1</c>, whose size grew
+/// with the course. When the version has PDF or video chapters, it also signs a fifteen-minute inline read URL on each
+/// file and releases them in the same save (<c>ChapterFilesReleasedV1</c>), for Learning to copy into its own container
+/// (#41, ADR 0002); a refused publish signs nothing. It releases its thumbnail, when it has one, last, with a
+/// fifteen-minute attachment read URL (<c>CourseThumbnailReleasedV1</c>, #503, docs/adr/0051). It signs and writes the
+/// documents before the first publish, which opens the outbox's transaction, so none of that runs while the version's
+/// rows are held; a publish that loses its race may leave the documents written, and sends nothing.
 /// </summary>
 public sealed class PublishCourseVersionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     IBlobUrls urls,
+    IBlobWrites writes,
     ReviewSettings review,
     TimeProvider time,
     ILogger<PublishCourseVersionHandler>? logger = null)
@@ -56,12 +60,15 @@ public sealed class PublishCourseVersionHandler(
         // Before the first publish, which opens the outbox's transaction: signing may ask the storage service for a key.
         var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
         var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger ?? NullLogger<PublishCourseVersionHandler>.Instance, cancellationToken);
-        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
-        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
-        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
+        var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
+        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
+        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
         if (readUrls.Count > 0)
         {
-            await unitOfWork.PublishAsync(version.ToChapterFilesReleasedV1(readUrls));
+            foreach (var release in version.ToChapterFileReleasesV1(readUrls))
+            {
+                await unitOfWork.PublishAsync(release);
+            }
         }
 
         if (thumbnailUrl.HasValue)

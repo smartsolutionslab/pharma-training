@@ -12,7 +12,7 @@ using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVers
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
 
 /// <summary>
-/// #503: a republish (ADR 0019) sends every published version's <see cref="CourseVersionPublishedV2"/> beside its V1, and
+/// #503, #553: a republish (ADR 0019) sends every published version's <see cref="CourseVersionPublishedV3"/>, never V1 or V2, and
 /// each one's thumbnail again in a <see cref="CourseThumbnailReleasedV1"/> with a URL signed when it runs, and counts the
 /// releases it sent. A version published before #503 has no description and goes out with none.
 /// </summary>
@@ -24,6 +24,7 @@ public class RepublishCourseDetailsTests
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeBlobUrls publishUrls;
     private readonly FakeBlobUrls urls;
+    private readonly InMemoryBlobWrites writes = new();
 
     public RepublishCourseDetailsTests()
     {
@@ -32,7 +33,7 @@ public class RepublishCourseDetailsTests
     }
 
     [Fact]
-    public async Task Every_published_version_is_announced_again_as_v1_then_v2_then_its_test_then_its_thumbnail()
+    public async Task Every_published_version_is_announced_again_as_v3_then_its_test_then_its_thumbnail()
     {
         var version = PublishCourseDetailsTests.InReviewWithDetails(".png", out var thumbnail);
         await PublishAsync(version);
@@ -45,15 +46,14 @@ public class RepublishCourseDetailsTests
         var events = store.Published.Skip(before).ToList();
         events.Select(announced => announced.GetType()).ShouldBe(
         [
-            typeof(CourseVersionPublishedV1),
-            typeof(CourseVersionPublishedV2),
-            typeof(TestDefinitionPublishedV1),
+            typeof(CourseVersionPublishedV3),
+            typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
-        events.OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem().Description.ShouldBe(version.Description.ShouldNotBeNull().Value);
+        events.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().Description.ShouldBe(version.Description.ShouldNotBeNull().Value);
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
-        urls.Reads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
+        urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
         events.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
             new CourseThumbnailReleasedV1(version.Id.Value, ThumbnailTypeV1.Png, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(1).AddMinutes(15)),
             "the URL first released expired fifteen minutes after the publish; the republish signs its own");
@@ -79,16 +79,16 @@ public class RepublishCourseDetailsTests
         republished.Value.CourseVersions.ShouldBe(3);
         republished.Value.FileReleases.ShouldBe(0);
         republished.Value.ThumbnailReleases.ShouldBe(2);
-        store.Published.Skip(before).OfType<CourseVersionPublishedV2>().Count().ShouldBe(3);
+        store.Published.Skip(before).OfType<CourseVersionPublishedV3>().Count().ShouldBe(3);
         store.Published.Skip(before).OfType<CourseThumbnailReleasedV1>().Count().ShouldBe(2);
     }
 
     /// <summary>
     /// A version published before #503 has no description and no thumbnail: its row is loaded so, past today's rule, and
-    /// the republish announces it as V2 with a null description and releases no thumbnail.
+    /// the republish announces it as V3 with a null description and releases no thumbnail.
     /// </summary>
     [Fact]
-    public async Task A_version_published_before_descriptions_is_announced_again_as_v2_without_one()
+    public async Task A_version_published_before_descriptions_is_announced_again_as_v3_without_one()
     {
         var version = DraftWithChapter(out var chapter);
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
@@ -104,20 +104,20 @@ public class RepublishCourseDetailsTests
         var republished = await RepublishAsync();
 
         republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
-        store.Published.Skip(before).OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem().Description.ShouldBeNull();
+        store.Published.Skip(before).OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().Description.ShouldBeNull();
         store.Published.Skip(before).OfType<CourseThumbnailReleasedV1>().ShouldBeEmpty();
         republished.Value.ThumbnailReleases.ShouldBe(0);
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
     }
 
     private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
-        new RepublishCourseVersionsHandler(store, store, urls, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
+        new RepublishCourseVersionsHandler(store, store, urls, writes, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
             .HandleAsync(new RepublishCourseVersions(Author), TestContext.Current.CancellationToken);
 
     private async Task PublishAsync(CourseVersion version)
     {
         store.Stored.Add(version);
-        var published = await new PublishCourseVersionHandler(store, store, publishUrls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, store, publishUrls, writes, ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
     }
