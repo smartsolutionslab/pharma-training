@@ -58,11 +58,24 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
 
             foreach (var document in stream.Documents)
             {
-                var frontendNeeds = Needs(Value(Value(document.RootNode, "jobs"), "frontend"));
+                var frontend = Value(Value(document.RootNode, "jobs"), "frontend");
+                var frontendNeeds = Needs(frontend);
                 foreach (var (job, buildsImage) in ImageJobs(document.RootNode))
                 {
-                    if (buildsImage && frontendNeeds.Contains(job))
+                    if (!buildsImage || !frontendNeeds.Contains(job))
                     {
+                        continue;
+                    }
+
+                    // A job whose need failed is skipped, and a skipped required check counts as passed: frontend runs
+                    // always and fails itself on the image job's result, as backend does on its own needs.
+                    if (Scalar(frontend, "if") is { } condition && condition.Contains("always()", StringComparison.Ordinal) && ChecksResultOf(frontend, job))
+                    {
+                        watched = true;
+                    }
+                    else
+                    {
+                        violations.Add($"{file}: frontend needs {job}, but a failed {job} skips frontend, and a skipped required check counts as passed. Give frontend `if: ${{{{ always() }}}}` and a first step that fails unless needs.{job}.result is success, as backend does.");
                         watched = true;
                     }
                 }
@@ -112,6 +125,20 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
         let name = job.Key is YamlScalarNode { Value: { } value } ? value : string.Empty
         let steps = Value(job.Value, "steps") is YamlSequenceNode sequence ? sequence.Children.OfType<YamlMappingNode>() : []
         select (name, steps.Any(step => Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(Dockerfile, StringComparison.Ordinal)));
+
+    /// <summary>Whether a step of the job reads <c>needs.&lt;need&gt;.result</c>, in its <c>env</c> or its <c>run</c>.</summary>
+    private static bool ChecksResultOf(YamlNode? job, string need)
+    {
+        var result = $"needs.{need}.result";
+        return JobSteps(job).Any(step =>
+            Scalar(step, "run")?.Contains(result, StringComparison.Ordinal) == true
+            || (Value(step, "env") is YamlMappingNode env
+                && env.Children.Values.OfType<YamlScalarNode>().Any(entry => entry.Value?.Contains(result, StringComparison.Ordinal) == true)));
+    }
+
+    /// <summary>The steps of one job.</summary>
+    private static IEnumerable<YamlMappingNode> JobSteps(YamlNode? job) =>
+        Value(job, "steps") is YamlSequenceNode steps ? steps.Children.OfType<YamlMappingNode>() : [];
 
     /// <summary>A job's <c>needs</c>, given as one name or a list.</summary>
     private static HashSet<string> Needs(YamlNode? job) => Value(job, "needs") switch
