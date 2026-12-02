@@ -45,7 +45,7 @@ You need:
 
 - The .NET SDK 11.0.100, or a later feature band of 11.0 (`global.json`).
 - Docker, installed and running: the AppHost starts the project's database and services in containers, and the integration tests do too.
-- Node.js 22 and pnpm 10, the major `web/package.json`'s `packageManager` pins (`corepack enable` provides it): the AppHost's `web` resource runs `pnpm` and does not start without both on `PATH`.
+- Node.js 26, the version `web/Dockerfile` builds the app with, and pnpm 10, the major `web/package.json`'s `packageManager` pins. Node 26 ships no corepack, so install it first: `npm install --global corepack@0.36.0 && corepack enable`. The AppHost's `web` resource runs `pnpm` and does not start without both on `PATH`.
 
 Then start the AppHost, which starts everything else:
 

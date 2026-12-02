@@ -1,0 +1,116 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
+
+/// <summary>
+/// The web app users get is built by <c>web/Dockerfile</c>, which the AppHost builds only in publish mode, so no test ran
+/// on its Node version until CI does (#565): #328 showed green although its image could not be built, Node 26 shipping
+/// no corepack. CI sets up the Node major version the Dockerfile builds with, and builds the image itself.
+/// </summary>
+public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
+{
+    private const string Dockerfile = "web/Dockerfile";
+
+    public string Description => "Every workflow sets up the Node major version web/Dockerfile builds with, and a workflow builds web/Dockerfile.";
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        var root = RepositoryRoot();
+        var dockerfile = Path.Combine(root, Dockerfile);
+        var workflows = Path.Combine(root, ".github", "workflows");
+        if (!File.Exists(dockerfile) || !Directory.Exists(workflows))
+        {
+            return [];
+        }
+
+        var shipped = NodeImage().Match(File.ReadAllText(dockerfile));
+        if (!shipped.Success)
+        {
+            return [$"{Dockerfile} builds from no node image (FROM node:<major>...)."];
+        }
+
+        var major = shipped.Groups["major"].Value;
+        List<string> violations = [];
+        var builds = false;
+        foreach (var path in Directory.EnumerateFiles(workflows)
+            .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".yaml", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal))
+        {
+            var file = Path.GetRelativePath(root, path).Replace('\\', '/');
+            var stream = new YamlStream();
+            try
+            {
+                using var reader = new StreamReader(path);
+                stream.Load(reader);
+            }
+            catch (YamlException)
+            {
+                // WorkflowActionsArePinned names a file that is not valid YAML.
+                continue;
+            }
+
+            foreach (var step in stream.Documents.SelectMany(document => Steps(document.RootNode)))
+            {
+                if (Scalar(step, "uses") is { } uses && uses.StartsWith("actions/setup-node@", StringComparison.Ordinal))
+                {
+                    var version = Scalar(Value(step, "with"), "node-version");
+                    var configured = version is null ? null : LeadingMajor().Match(version);
+                    if (configured is not { Success: true } || configured.Value != major)
+                    {
+                        violations.Add($"{file}:{step.Start.Line.ToString(CultureInfo.InvariantCulture)}: sets up Node {version ?? "(no node-version)"}, but {Dockerfile} builds with Node {major}.");
+                    }
+                }
+
+                if (Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(Dockerfile, StringComparison.Ordinal))
+                {
+                    builds = true;
+                }
+            }
+        }
+
+        if (!builds)
+        {
+            violations.Add($"No workflow step builds {Dockerfile} (docker build --file {Dockerfile} ...), so a base image that cannot build it passes CI.");
+        }
+
+        return violations;
+    }
+
+    /// <summary>Every <c>jobs.&lt;job&gt;.steps[*]</c> mapping.</summary>
+    private static IEnumerable<YamlMappingNode> Steps(YamlNode workflow) =>
+        from job in Value(workflow, "jobs") is YamlMappingNode jobs ? jobs.Children.Values : Enumerable.Empty<YamlNode>()
+        from step in Value(job, "steps") is YamlSequenceNode steps ? steps.Children : Enumerable.Empty<YamlNode>()
+        where step is YamlMappingNode
+        select (YamlMappingNode)step;
+
+    private static YamlNode? Value(YamlNode? node, string key) =>
+        node is YamlMappingNode mapping && mapping.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
+
+    private static string? Scalar(YamlNode? node, string key) => Value(node, key) is YamlScalarNode { Value: { } value } ? value : null;
+
+    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
+    }
+
+    [GeneratedRegex(@"^FROM\s+(?:--platform=\S+\s+)?node:(?<major>\d+)", RegexOptions.Multiline)]
+    private static partial Regex NodeImage();
+
+    [GeneratedRegex(@"^\d+")]
+    private static partial Regex LeadingMajor();
+
+    [GeneratedRegex(@"\bdocker\s+(?:buildx\s+)?build\b")]
+    private static partial Regex DockerBuild();
+}
