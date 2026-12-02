@@ -136,6 +136,45 @@ public class CatalogPlanTests
         SeedPlan.Demo.Courses.Where(course => TheFour.Contains(course.Title, StringComparer.Ordinal)).ShouldAllBe(course => course.Topic == null, "The four courses of #457 are no catalog course.");
     }
 
+    /// <summary>
+    /// #505's done-when: each catalog course has a thumbnail and at least one video chapter, both media the manifest pins, a
+    /// thumbnail an image and a video chapter a video, so the card views show a picture and a learner can play a video.
+    /// </summary>
+    [Fact]
+    public void Every_catalog_course_has_a_thumbnail_and_a_video_chapter_the_manifest_pins()
+    {
+        var media = SeedPlan.Demo.Media.ToDictionary(item => item.Id, StringComparer.Ordinal);
+
+        foreach (var course in Catalog())
+        {
+            course.Thumbnail.ShouldNotBeNull($"{course.Title} has no thumbnail.");
+            media.ShouldContainKey(course.Thumbnail, $"{course.Title}'s thumbnail {course.Thumbnail} is not in demo-media.json.");
+            media[course.Thumbnail].Kind.ShouldBe(DemoMediaKind.Image, $"{course.Title}'s thumbnail {course.Thumbnail} is not an image.");
+
+            List<string> videos = [.. course.Chapters.Select(chapter => chapter.Video).OfType<string>()];
+            videos.ShouldNotBeEmpty($"{course.Title} has no video chapter.");
+            foreach (var video in videos)
+            {
+                media.ShouldContainKey(video, $"{course.Title}'s video {video} is not in demo-media.json.");
+                media[video].Kind.ShouldBe(DemoMediaKind.Video, $"{course.Title}'s video {video} is not a video.");
+            }
+        }
+    }
+
+    /// <summary>#505: the approved list of 26 clips, each with its poster image; nothing pinned goes unused.</summary>
+    [Fact]
+    public void The_manifest_pins_the_approved_26_clips_with_their_images_and_the_catalog_uses_every_item()
+    {
+        var media = SeedPlan.Demo.Media;
+        var catalog = Catalog();
+        HashSet<string> used = [.. catalog.Select(course => course.Thumbnail).OfType<string>(), .. catalog.SelectMany(course => course.Chapters).Select(chapter => chapter.Video).OfType<string>()];
+
+        media.Count(item => item.Kind == DemoMediaKind.Video).ShouldBe(26);
+        media.Count(item => item.Kind == DemoMediaKind.Image).ShouldBe(26);
+        media.Select(item => item.Id).Where(id => !used.Contains(id)).ShouldBeEmpty("Every pinned item is used by a catalog course.");
+        new DemoMediaManifest(media).Validate(DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime)).ShouldBeEmpty("The committed manifest has no problem.");
+    }
+
     /// <summary>The plan's catalog courses: every course but the four of #457. A plan without any fails the test.</summary>
     private static List<DemoCourse> Catalog()
     {
