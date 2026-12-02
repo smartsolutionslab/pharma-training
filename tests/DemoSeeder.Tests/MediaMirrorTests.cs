@@ -102,6 +102,27 @@ public class MediaMirrorTests
         harness.App.Storage.Blobs[thumbnail].Content.ShouldBe(image);
     }
 
+    /// <summary>
+    /// Review of #574: a download is read only up to the most bytes it may have, so an unexpectedly large answer never fills
+    /// the seeder's memory. A mirror's bytes are not checked against the manifest, but they are still bounded by the
+    /// kind's limit (2 MiB for an image), and more stops the run naming the item.
+    /// </summary>
+    [Fact]
+    public async Task With_a_mirror_a_download_above_the_kinds_limit_stops_the_run_naming_the_item()
+    {
+        var harness = new SeederHarness();
+        harness.App.Media.Serve(new Uri($"{Mirror}/{Plans.Video.Id}"), Plans.VideoBytes, "video/mp4");
+        harness.App.Media.Serve(new Uri($"{Mirror}/{Plans.Image.Id}"), new byte[DemoMediaManifest.MostImageBytes + 1], "image/jpeg");
+
+        var exitCode = await harness.RunAsync(Plans.WithMedia(), LocalSettings.Build(values => values[Key] = Mirror));
+
+        var output = harness.Output.ToString();
+        exitCode.ShouldBe(1, $"An image above 2 MiB should stop the run. Output:\n{output}");
+        output.ShouldContain(Plans.Image.Id, Case.Sensitive);
+        output.ShouldContain("more than 2097152 bytes", Case.Sensitive);
+        harness.App.Api.ThumbnailOf(Plans.VideoCourse, 1).ShouldBeNull("Bytes above the limit are never uploaded.");
+    }
+
     private static SeederHarness Mirrored(string mirror)
     {
         var harness = new SeederHarness();
