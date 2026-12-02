@@ -1,16 +1,30 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.ReleaseCourseVersionContent;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consumers;
 
 /// <summary>
-/// Learning asked for a published version's content again (#547, docs/adr/0054): dispatches
-/// <c>ReleaseCourseVersionContent</c>. Not implemented yet: red first.
+/// Learning asked for a published version's content again, its claim check having expired before it copied the document
+/// (#547, docs/adr/0054): dispatches <see cref="ReleaseCourseVersionContent"/> for that version, every time it is asked.
+/// A second request makes a second release, which Learning drops by key once it holds the version.
 /// </summary>
 public sealed class LearningCourseVersionContentRequestedV1Consumer(IDispatcher dispatcher)
 {
     private readonly IDispatcher dispatcher = dispatcher;
 
-    public Task HandleAsync(LearningCourseVersionContentRequestedV1 message, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task HandleAsync(LearningCourseVersionContentRequestedV1 message, CancellationToken cancellationToken)
+    {
+        // Refused here, by its name, so a poison message dead-letters with a reason that says which field.
+        Ensure.That(message).IsNotNull();
+        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
+
+        var released = await dispatcher.SendAsync(new ReleaseCourseVersionContent(CourseVersionId.From(message.CourseVersionId)), cancellationToken);
+        if (released is FailureOutcome<ApiError> failure)
+        {
+            // The release answers success for any version, published or not; a failure is a bug, retried and dead-lettered.
+            throw new InvalidOperationException($"Releasing course version {message.CourseVersionId:D} failed: {failure.Error.Code}.");
+        }
+    }
 }
