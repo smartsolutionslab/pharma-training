@@ -138,7 +138,7 @@ secrets have nothing left to test or set, so leaving them for later pull request
     The original then stays locked until its lock lapses, and Service Bus delivers it again. Each module's subscription
     is delivered up to 20 times (the emulator's limit of 10 in run mode), which rides out about 20 minutes of outage at
     the default one-minute lock. After that the message lands in the subscription's own `$DeadLetterQueue`, and the
-    README says how to send it back (owner decision, 2026-12-02).
+    README says how to send it back ([owner decision, 2026-12-02](https://github.com/smartsolutionslab/pharma-training/pull/537#issuecomment-7349602461)).
 - **The check of D5, as built.**
   - `EventTopics.RefusalOf` refuses, before every consumer, an envelope whose type is not the event of the topic named
     in its listener's address (`asb://topic/<topic>/<subscription>`).
@@ -165,3 +165,6 @@ secrets have nothing left to test or set, so leaving them for later pull request
   - The switch itself is drained first, by the README's "Switch messaging from RabbitMQ to Service Bus".
     `RabbitMqOutboxCutover` in the MigrationRunner is a backstop for outgoing envelopes, not a migration of the inbox
     or the dead letters, which a new host refuses as not having come through their event's topic.
+  - A message the inbox cannot store is redelivered up to 20 times, then dead-lettered natively; the edge stays closed
+    after the deploy until every service runs its new revision (two-phase deploy). Both recorded on #537:
+    https://github.com/smartsolutionslab/pharma-training/pull/537#issuecomment-7349602461.
