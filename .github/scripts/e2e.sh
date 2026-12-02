@@ -15,7 +15,10 @@ log="$(mktemp)"
 # Plain `dotnet run`: Aspire's CLI, which it hands the AppHost to, starts the Debug build whatever -c says.
 # Values only the tests give the AppHost's parameters, as arguments: Aspire's CLI passes those on to the AppHost, but not
 # an environment variable whose name has a hyphen, as every Parameters__<name> does.
-dotnet run --project src/AppHost --launch-profile http -- --Parameters:azure-openai-endpoint=https://not-a-real-resource.openai.azure.com --Parameters:azure-openai-api-key=not-a-real-key < /dev/null > "$log" 2>&1 &
+# The demo seed is off, as in the integration tests: no spec reads its data, and since #505 it drafts 104 courses and
+# downloads stock media from Pexels and Pixabay, which would load Editorial while the specs run and make them depend on
+# those hosts (docs/adr/0056).
+dotnet run --project src/AppHost --launch-profile http -- --Parameters:azure-openai-endpoint=https://not-a-real-resource.openai.azure.com --Parameters:azure-openai-api-key=not-a-real-key --DemoSeeder:Enabled=false < /dev/null > "$log" 2>&1 &
 apphost=$!
 
 stop() {
