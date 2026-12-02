@@ -48,6 +48,8 @@ public class MessagingTopologyTests
 
     private const string LearningContentRequested = Contracts + "Learning.LearningCourseVersionContentRequestedV1";
 
+    private const string AssessmentTestDefinitionRequested = Contracts + "Assessment.AssessmentTestDefinitionRequestedV1";
+
     /// <summary>
     /// #509: Catalog copies the released thumbnail. #547: it takes the published version from V3, no longer from V2, and
     /// asks Editorial for its content again when the claim check expired (docs/adr/0054).
@@ -87,16 +89,32 @@ public class MessagingTopologyTests
     /// #115: Editorial consumes the erasure request, its only event from another module, and announces its completion.
     /// #503: it announces a published version in V2 beside V1, and releases its thumbnail, so its user may publish to both
     /// exchanges, and it alone (ADR 0011 D5). #547: and in V3, whose content travels by claim check (docs/adr/0054), and it
-    /// releases a version again when Catalog or Learning asks for its content; its test goes out as test definition V2 too,
-    /// whose questions travel by claim check.
+    /// releases a version again when Catalog or Learning asks for its content, or Assessment for its test definition; its test
+    /// goes out as test definition V2 too, whose questions travel by claim check.
     /// </summary>
     [Fact]
     public void Editorial_publishes_the_test_definition_the_released_files_and_its_erasure_completion_beside_the_course_versions_and_consumes_the_erasure_request_and_the_content_requests()
     {
         var (consumed, published) = MessagingTopology.Of("editorial");
 
-        consumed.ShouldBe([CatalogContentRequested, LearningContentRequested, PersonErasureRequested], ignoreOrder: false);
+        consumed.ShouldBe([AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested], ignoreOrder: false);
         published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2], ignoreOrder: false);
+    }
+
+    /// <summary>
+    /// #547: Assessment takes the published test from test definition V2, no longer from V1, and asks Editorial for its
+    /// test definition again when the claim check expired (docs/adr/0054); it publishes its attempts' outcomes as before.
+    /// </summary>
+    [Fact]
+    public void Assessment_consumes_test_definition_v2_and_the_content_completions_and_publishes_its_test_definition_request_beside_the_outcomes()
+    {
+        var (consumed, published) = MessagingTopology.Of("assessment");
+
+        consumed.ShouldNotContain(TestDefinitionPublished);
+        consumed.ShouldBe([TestDefinitionPublishedV2, ContentCompleted], ignoreOrder: false);
+        published.ShouldBe(
+            [AssessmentTestDefinitionRequested, Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Assessment.TestFailedV1", Contracts + "Assessment.TestPassedV1"],
+            ignoreOrder: false);
     }
 
     /// <summary>

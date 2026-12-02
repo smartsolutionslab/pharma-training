@@ -17,6 +17,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public class BrokerPermissionsTests(AspireFixture aspire)
 {
+    private const string Assessment = "assessment";
+
     private const string Catalog = "catalog";
 
     private const string Compliance = "compliance";
@@ -34,6 +36,10 @@ public class BrokerPermissionsTests(AspireFixture aspire)
     private const string CourseVersionPublishedV3 = Contracts + "Editorial.CourseVersionPublishedV3";
 
     private const string CatalogContentRequested = Contracts + "Catalog.CatalogCourseVersionContentRequestedV1";
+
+    private const string AssessmentTestDefinitionRequested = Contracts + "Assessment.AssessmentTestDefinitionRequestedV1";
+
+    private const string TestDefinitionPublishedV2 = Contracts + "Editorial.TestDefinitionPublishedV2";
 
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
@@ -150,6 +156,29 @@ public class BrokerPermissionsTests(AspireFixture aspire)
             [CatalogContentRequested, CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Catalog],
             ignoreOrder: false,
             $"{Catalog} may configure {catalog.Configure} on the running broker.");
+    }
+
+    /// <summary>
+    /// #547: on the running broker, Assessment configures test definition V2, no longer V1, and the exchange of its request
+    /// for a test definition, beside its own queue and events; Editorial reads that request.
+    /// </summary>
+    [Fact]
+    public async Task Assessment_configures_test_definition_v2_and_its_request_and_editorial_reads_the_request()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var management = await BrokerUsers.ManagementClientAsync(aspire, cancellationToken);
+
+        var permissions = await management.GetFromJsonAsync<List<Permission>>(new Uri("/api/permissions", UriKind.Relative), cancellationToken) ?? [];
+
+        var assessment = permissions.Where(candidate => candidate.User == Assessment && candidate.Vhost == "/").ShouldHaveSingleItem($"The broker gives '{Assessment}' no permission of its own.");
+        var configure = BrokerUsers.Alternatives(assessment.Configure);
+        configure.ShouldContain(TestDefinitionPublishedV2, $"{Assessment} may configure {assessment.Configure} on the running broker.");
+        configure.ShouldContain(AssessmentTestDefinitionRequested, $"{Assessment} may configure {assessment.Configure} on the running broker.");
+        configure.ShouldNotContain(TestDefinitionPublished, $"{Assessment} may configure {assessment.Configure} on the running broker.");
+        BrokerUsers.Alternatives(assessment.Write).ShouldContain(AssessmentTestDefinitionRequested, $"{Assessment} may write {assessment.Write} on the running broker.");
+
+        var editorial = permissions.Where(candidate => candidate.User == "editorial" && candidate.Vhost == "/").ShouldHaveSingleItem("The broker gives 'editorial' no permission of its own.");
+        BrokerUsers.Alternatives(editorial.Read).ShouldContain(AssessmentTestDefinitionRequested, $"editorial may read {editorial.Read} on the running broker.");
     }
 
     [Fact]

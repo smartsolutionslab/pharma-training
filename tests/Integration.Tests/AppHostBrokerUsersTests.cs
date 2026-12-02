@@ -64,12 +64,23 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
 
     private const string LearningContentRequested = Contracts + "Learning.LearningCourseVersionContentRequestedV1";
 
+    private const string AssessmentTestDefinitionRequested = Contracts + "Assessment.AssessmentTestDefinitionRequestedV1";
+
+    private const string TestFailed = Contracts + "Assessment.TestFailedV1";
+
     /// <summary>The default exchange's name in RabbitMQ's permissions.</summary>
     private const string DefaultExchange = "amq.default";
 
-    /// <summary>The grants D1 of #183 works out for five modules: configure, write and read.</summary>
+    /// <summary>The grants D1 of #183 works out for six modules: configure, write and read.</summary>
     public static TheoryData<string, string[], string[], string[]> Grants { get; } = new()
     {
+        {
+            // #547: Assessment reads test definition V2, no longer V1, and asks Editorial for its test definition again.
+            "assessment",
+            ["assessment", AssessmentTestDefinitionRequested, AttemptsExhausted, TestFailed, TestPassed, ContentCompleted, TestDefinitionPublishedV2],
+            ["assessment", AssessmentTestDefinitionRequested, AttemptsExhausted, TestFailed, TestPassed],
+            ["assessment", ContentCompleted, TestDefinitionPublishedV2]
+        },
         {
             "catalog",
             ["catalog", CatalogContentRequested, CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired],
@@ -84,9 +95,9 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
         },
         {
             "editorial",
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2, AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
             ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2],
-            ["editorial", CatalogContentRequested, LearningContentRequested, PersonErasureRequested]
+            ["editorial", AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested]
         },
         {
             "learning",

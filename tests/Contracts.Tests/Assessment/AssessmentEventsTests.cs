@@ -39,4 +39,15 @@ public class AssessmentEventsTests
             Guid.CreateVersion7(),
             [Guid.CreateVersion7(), Guid.CreateVersion7()]));
     }
+
+    /// <summary>#547: Assessment asks Editorial for a version's test definition again by the version's id alone (docs/adr/0054).</summary>
+    [Fact]
+    public void AssessmentTestDefinitionRequestedV1_survives_the_wire()
+    {
+        var version = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new AssessmentTestDefinitionRequestedV1(version));
+
+        json.ShouldContain(version.ToString());
+    }
 }
