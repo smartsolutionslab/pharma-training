@@ -45,6 +45,17 @@ public static class Messaging
 
     private static readonly TimeSpan UnconsumedLifetime = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// How often a subscription delivers a message before it dead-letters it natively. Wolverine's system queues are off,
+    /// so a requeue's copy, sent to the topic, is refused in Azure, where the consumer may not send there: the message
+    /// stays locked until the lock lapses and is delivered again. Twenty deliveries at the default lock of a minute ride
+    /// out a short outage of the service's inbox database (docs/adr/0053). The emulator takes at most ten, its own limit,
+    /// which run mode and the integration tests use.
+    /// </summary>
+    private const int MostDeliveries = 20;
+
+    private const int MostDeliveriesOfTheEmulator = 10;
+
     // An Aspire resource name: letters, digits and hyphens, at most 64 characters.
     private const int MaximumResourceNameLength = 64;
 
@@ -80,7 +91,8 @@ public static class Messaging
                     throw new InvalidOperationException($"The module '{module}' consumes {@event}, which no service host publishes; there is no topic to subscribe to (docs/adr/0053).");
                 }
 
-                topic.AddServiceBusSubscription(ResourceName([module, .. EventSegments(@event)]), Subscription(module));
+                topic.AddServiceBusSubscription(ResourceName([module, .. EventSegments(@event)]), Subscription(module))
+                    .WithProperties(subscription => subscription.MaxDeliveryCount = builder.ExecutionContext.IsRunMode ? MostDeliveriesOfTheEmulator : MostDeliveries);
                 consumedTopics.Add(@event);
             }
         }
