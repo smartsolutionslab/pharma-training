@@ -84,6 +84,15 @@ jobs:
           # The echo sits inside the braces: the step runs without pipefail, so after the pipe only tail's status counts (#545).
           { sudo dmesg --ctime | grep -iE 'out of memory|oom|killed process|segfault|traps:|general protection' || echo "No kill or crash in the kernel's log."; } | tail -n 20
           { sudo journalctl --no-pager -u systemd-oomd 2> /dev/null | grep -iE 'kill' || echo "No kill by systemd-oomd."; } | tail -n 20
+          ls -l /tmp/pharma-training-dumps 2> /dev/null || echo "No dump: no service host crashed natively."
+      # The mini dumps of service hosts that crashed natively (AspireFixture.DumpDirectory, #580); none for a SIGKILL.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() || cancelled()
+        with:
+          name: dumps-integration-${{ matrix.shard }}
+          path: /tmp/pharma-training-dumps/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-integration-${{ matrix.shard }}

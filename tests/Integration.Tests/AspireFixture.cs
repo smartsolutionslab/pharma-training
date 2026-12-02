@@ -57,6 +57,12 @@ public sealed partial class AspireFixture : IAsyncLifetime
 
     public DistributedApplication App => app ?? throw new InvalidOperationException("The application has not started.");
 
+    /// <summary>
+    /// Where a service host that crashes natively writes its mini dump (#580): one directory per machine, which CI uploads
+    /// when a shard fails. A host ended by SIGKILL writes none.
+    /// </summary>
+    public static readonly string DumpDirectory = Path.Combine(Path.GetTempPath(), "pharma-training-dumps");
+
     /// <summary>The service hosts the fixture waits for and watches: every project resource no other waits to finish.</summary>
     public IReadOnlyList<string> Services { get; private set; } = [];
 
@@ -182,6 +188,17 @@ public sealed partial class AspireFixture : IAsyncLifetime
             .Select(wait => wait.Resource.Name)
             .ToHashSet(StringComparer.Ordinal);
         Services = [.. builder.Resources.OfType<DotnetProjectResource>().Select(resource => resource.Name).Where(name => !completing.Contains(name)).Order(StringComparer.Ordinal)];
+
+        // A host that crashes natively logs nothing; the runtime then writes a small dump of it, named after the
+        // executable, its pid and the time, which CI keeps when a shard fails (#580).
+        Directory.CreateDirectory(DumpDirectory);
+        foreach (var service in Services)
+        {
+            builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == service))
+                .WithEnvironment("DOTNET_DbgEnableMiniDump", "1")
+                .WithEnvironment("DOTNET_DbgMiniDumpType", "1")
+                .WithEnvironment("DOTNET_DbgMiniDumpName", Path.Combine(DumpDirectory, "%e.%p.%t.dmp"));
+        }
 
         // Every client the tests take from the app refuses at once a request to a service whose host has stopped (#580).
         builder.Services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(() => new StoppedServiceGuard(StopOf)));
