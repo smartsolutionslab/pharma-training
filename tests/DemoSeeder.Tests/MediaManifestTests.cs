@@ -176,13 +176,13 @@ public class MediaManifestTests
         RefusedFor(Image with { DurationSeconds = 5 }, "durationSeconds");
 
     [Theory]
-    [InlineData(DemoMediaKind.Video, 8_000_001)]
+    [InlineData(DemoMediaKind.Video, 16_000_001)]
     [InlineData(DemoMediaKind.Image, 2_097_153)]
-    public void A_video_above_8_MB_or_an_image_above_2_MiB_is_refused(DemoMediaKind kind, long bytes)
+    public void A_video_above_16_MB_or_an_image_above_2_MiB_is_refused(DemoMediaKind kind, long bytes)
     {
         RefusedFor((kind == DemoMediaKind.Video ? Video : Image) with { Bytes = bytes }, "bytes");
-        new DemoMediaManifest([Video with { Bytes = 8_000_000 }, Image with { Bytes = 2_097_152 }]).Validate(Today)
-            .ShouldBeEmpty("8,000,000 bytes for a video and 2 MiB (ThumbnailUploads.MaxBytes) for an image are the most.");
+        new DemoMediaManifest([Video with { Bytes = 16_000_000 }, Image with { Bytes = 2_097_152 }]).Validate(Today)
+            .ShouldBeEmpty("16,000,000 bytes for a 1080p video (#505, the owner's decision of 2026-12-02) and 2 MiB (ThumbnailUploads.MaxBytes) for an image are the most.");
     }
 
     [Theory]
@@ -211,16 +211,31 @@ public class MediaManifestTests
         new DemoMediaManifest([Image with { ContentType = contentType }]).Validate(Today).ShouldBeEmpty();
 
     [Theory]
-    [InlineData(1920, 1080)]
-    [InlineData(1281, 720)]
-    [InlineData(1280, 721)]
-    public void A_video_larger_than_720p_is_refused(int width, int height)
+    [InlineData(1921, 1080)]
+    [InlineData(1920, 1081)]
+    [InlineData(1081, 1920)]
+    [InlineData(1080, 1921)]
+    [InlineData(2048, 1080)]
+    [InlineData(3840, 2160)]
+    public void A_video_larger_than_1080p_either_way_is_refused(int width, int height)
     {
         var problems = new DemoMediaManifest([Video with { Width = width, Height = height }]).Validate(Today);
 
         problems.ShouldContain(problem => problem.Item == Video.Id && (problem.Field == "width" || problem.Field == "height"), $"A {width} x {height} video should be refused. Problems: {string.Join("; ", problems)}");
         new DemoMediaManifest([Image with { Width = 6000, Height = 4000 }]).Validate(Today).ShouldBeEmpty("Images are not limited in size: cards crop them.");
     }
+
+    /// <summary>
+    /// #505, the owner's decision of 2026-12-02: a video may be 1080p, landscape or portrait, so its longer side is at most
+    /// 1920 and its shorter side at most 1080.
+    /// </summary>
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(1080, 1920)]
+    [InlineData(1366, 720)]
+    [InlineData(720, 1366)]
+    public void A_1080p_video_landscape_or_portrait_is_valid(int width, int height) =>
+        new DemoMediaManifest([Video with { Width = width, Height = height }]).Validate(Today).ShouldBeEmpty();
 
     [Fact]
     public void Two_items_with_the_same_id_download_or_sha256_are_refused()
