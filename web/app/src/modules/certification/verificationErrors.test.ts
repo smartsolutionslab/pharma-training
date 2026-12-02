@@ -26,9 +26,9 @@ test('429 certification.verification-limit-reached is an alert with the page’s
 });
 
 test('another of the module’s own refusals the catalog knows is an alert in the catalog’s text', () => {
-  expect(verificationOutcome(new ApiError(404, problem(404, 'certification.sample-not-found')))).toEqual({
+  expect(verificationOutcome(new ApiError(404, problem(404, 'certification.pharmacy-not-found')))).toEqual({
     kind: 'alert',
-    message: { key: 'errors.certification.sample-not-found', values: {} },
+    message: { key: 'errors.certification.pharmacy-not-found', values: {} },
   });
 });
 

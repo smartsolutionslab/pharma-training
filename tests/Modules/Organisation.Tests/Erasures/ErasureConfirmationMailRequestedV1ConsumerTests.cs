@@ -384,7 +384,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
     [InlineData(ErasureConfirmation.Mailed)]
     [InlineData(ErasureConfirmation.NoAddress)]
     [InlineData(ErasureConfirmation.Refused)]
-    public async Task Handling_the_confirmation_forgets_the_pending_person(ErasureConfirmation outcome)
+    public async Task Handling_the_confirmation_records_it_and_keeps_the_person(ErasureConfirmation outcome)
     {
         Erasure erasure;
         if (outcome == ErasureConfirmation.NoAddress)
@@ -406,7 +406,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
 
         erasure.Confirmation.ShouldBe(outcome);
-        erasure.Person.ShouldBeNull();
+        erasure.Person.ShouldBe(person, "the erasure holds its person until the account's step completes (#539)");
         store.Commits.ShouldBe(1);
     }
 

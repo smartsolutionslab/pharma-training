@@ -8,15 +8,16 @@ using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflo
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// Publishing a course version through the edge announces it on the broker (story E6): once as the course with its
-/// chapters and without its questions, for every module, and once as its test with the solutions, for Assessment. A
+/// Publishing a course version through the edge announces it on the broker (story E6): once as the course, V3, whose
+/// content travels by claim check (docs/adr/0054), for every module, and once as its test, test definition V2, whose
+/// questions and solutions travel by claim check, for Assessment; since #553 never as V1, V2 or test definition V1. A
 /// refused second publish announces nothing more, and Catalog accepts the real announcement as it accepts a hand-built one.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
 public class EditorialPublishedEventsTests(AspireFixture aspire)
 {
-    private const string CourseVersionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
-    private const string TestDefinitionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV1";
+    private const string CourseVersionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV3";
+    private const string TestDefinitionPublishedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV2";
     private const string ChapterFilesReleasedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.ChapterFilesReleasedV1";
 
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
@@ -57,21 +58,16 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         course.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
         course.GetProperty("versionNumber").GetInt32().ShouldBe(1);
         course.GetProperty("validityMonths").GetInt32().ShouldBe(12);
-        var chapter = course.GetProperty("chapters").EnumerateArray().ShouldHaveSingleItem();
-        chapter.GetProperty("chapterId").GetGuid().ShouldBe(published.Chapter);
-        chapter.GetProperty("position").GetInt32().ShouldBe(1);
-        chapter.GetProperty("kind").GetString().ShouldBe("Text");
-        chapter.GetProperty("videoDurationSeconds").ValueKind.ShouldBe(JsonValueKind.Null);
+        course.TryGetProperty("chapters", out _).ShouldBeFalse(course.GetRawText());
+        course.GetProperty("content").GetProperty("sha256").GetString().ShouldNotBeNullOrWhiteSpace();
         PropertyNamesIn(course).Where(name => SolutionProperties.Contains(name, StringComparer.OrdinalIgnoreCase)).ShouldBeEmpty(course.GetRawText());
 
         var test = tests.Where(received => VersionOf(received) == published.Id).ShouldHaveSingleItem();
         test.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
         test.GetProperty("passingScorePercent").GetInt32().ShouldBe(80);
         test.GetProperty("maxAttempts").GetInt32().ShouldBe(3);
-        var question = test.GetProperty("questions").EnumerateArray().ShouldHaveSingleItem();
-        question.GetProperty("questionId").GetGuid().ShouldBe(published.Question);
-        question.GetProperty("chapterId").GetGuid().ShouldBe(published.Chapter);
-        question.GetProperty("options").EnumerateArray().Count(option => option.GetProperty("isCorrect").GetBoolean()).ShouldBe(1);
+        test.GetProperty("questions").GetProperty("sha256").GetString().ShouldNotBeNullOrWhiteSpace();
+        PropertyNamesIn(test).Where(name => name is "options" or "isCorrect").ShouldBeEmpty(test.GetRawText());
     }
 
     /// <summary>Editorial's real announcement passes Catalog's consumer, which only hand-built ones had been through.</summary>
@@ -131,7 +127,7 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
 
     /// <summary>
     /// Binds a queue to each of the two exchanges. A version of the listener's own is published first, so Editorial has
-    /// sent a test definition and Wolverine has declared its exchange, which no consumer declares yet.
+    /// sent V3 and test definition V2 and Wolverine has declared their exchanges.
     /// </summary>
     private static async Task<PublishedListener> ListenAsync(HttpClient client, HttpClient publisher, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
     {
