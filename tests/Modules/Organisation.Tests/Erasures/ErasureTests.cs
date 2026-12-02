@@ -34,32 +34,62 @@ public class ErasureTests
         erasure.Person.ShouldBe(Person);
     }
 
-    /// <summary>#514: the commit that records the confirmation forgets the person's id with their name and addresses.</summary>
+    /// <summary>
+    /// #539, owner decision (a): handling the confirmation no longer forgets the person's id. The erasure holds it until
+    /// the account's step completes, so the person cannot accept an invitation or register a pharmacy in between.
+    /// </summary>
     [Theory]
     [InlineData(ErasureConfirmation.Mailed)]
     [InlineData(ErasureConfirmation.NoAddress)]
     [InlineData(ErasureConfirmation.Refused)]
-    public void Handling_the_confirmation_forgets_the_person(ErasureConfirmation confirmation)
+    public void Handling_the_confirmation_keeps_the_person_until_the_accounts_step(ErasureConfirmation confirmation)
     {
         var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
-        erasure.Person.ShouldBe(Person, "the pending erasure holds its person before the confirmation is handled");
 
         erasure.ConfirmationHandled(confirmation, RequestedAt.PlusDays(1));
+
+        erasure.Person.ShouldBe(Person);
+    }
+
+    /// <summary>#539: the account's step, <c>keycloak</c>, is the one that forgets the person.</summary>
+    [Fact]
+    public void Completing_the_accounts_step_forgets_the_person()
+    {
+        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
+        erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
+
+        erasure.CompleteStep(ErasureModule.Keycloak, RequestedAt.PlusDays(2));
 
         erasure.Person.ShouldBeNull();
     }
 
-    [Fact]
-    public void A_confirmation_handled_again_leaves_the_person_forgotten()
+    /// <summary>#539: any other module's step leaves the person held.</summary>
+    [Theory]
+    [InlineData("organisation")]
+    [InlineData("compliance")]
+    [InlineData("editorial")]
+    [InlineData("learning")]
+    [InlineData("certification")]
+    public void Completing_another_step_keeps_the_person(string module)
     {
         var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
-        erasure.Person.ShouldBe(Person, "the pending erasure holds its person before the confirmation is handled");
+        erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
+
+        erasure.CompleteStep(ErasureModule.From(module), RequestedAt.PlusDays(2));
+
+        erasure.Person.ShouldBe(Person);
+    }
+
+    [Fact]
+    public void A_confirmation_handled_again_stays_as_it_was()
+    {
+        var erasure = Erasure.Request(ErasureId.New(), Person, Support, RequestedAt);
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, RequestedAt.PlusDays(1));
 
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, RequestedAt.PlusDays(2));
 
-        erasure.Person.ShouldBeNull();
         erasure.Confirmation.ShouldBe(ErasureConfirmation.Mailed);
+        erasure.ConfirmationHandledAt.ShouldBe(RequestedAt.PlusDays(1));
     }
 
     [Fact]

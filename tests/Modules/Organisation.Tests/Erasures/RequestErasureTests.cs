@@ -267,12 +267,31 @@ public class RequestErasureTests
         store.Commits.ShouldBe(1);
     }
 
+    /// <summary>#539: after the confirmation and before the account's step, the erasure is still the person's, so it is answered.</summary>
     [Fact]
-    public async Task A_request_after_the_confirmation_was_handled_creates_a_new_erasure()
+    public async Task A_request_after_the_confirmation_and_before_the_accounts_step_answers_that_erasure()
     {
         var person = PersonId.From(Guid.CreateVersion7());
         var handled = StoredErasure(person, Support, Start.AddMinutes(-30));
         handled.ConfirmationHandled(ErasureConfirmation.NoAddress, Timestamp.From(Start.AddMinutes(-29)));
+        handled.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start.AddMinutes(-29)));
+
+        var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
+
+        requested.IsSuccess.ShouldBeTrue();
+        requested.Value.Created.ShouldBeFalse();
+        requested.Value.Id.ShouldBe(handled.Id.Value);
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_request_after_the_accounts_step_completed_creates_a_new_erasure()
+    {
+        var person = PersonId.From(Guid.CreateVersion7());
+        var handled = StoredErasure(person, Support, Start.AddMinutes(-30));
+        handled.ConfirmationHandled(ErasureConfirmation.NoAddress, Timestamp.From(Start.AddMinutes(-29)));
+        handled.CompleteStep(ErasureModule.Keycloak, Timestamp.From(Start.AddMinutes(-28)));
 
         var requested = await Handler().HandleAsync(new RequestErasure(person, Support), TestContext.Current.CancellationToken);
 
