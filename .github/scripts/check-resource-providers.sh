@@ -7,7 +7,8 @@
 # The deploying identity holds roles on its resource group alone, and reading a provider's registration is a
 # subscription-wide read, so the check asks for the resource group's resources of one type of each provider instead:
 # Azure answers that MissingSubscriptionRegistration too while the provider is not registered. Any other failure (no
-# resource group yet, an api-version Azure no longer serves) is a warning, never a stop: the deploy then finds out itself.
+# resource group yet, a refused request, an api-version Azure no longer serves) leaves the registration unknown, so it
+# stops the deploy too, naming the answer: a check that could not look must not report that nothing is missing.
 #
 # The list is the README's one-time setup, step 1, provider for provider; the architecture rule
 # DeployChecksTheResourceProvidersFirst keeps the two the same. One <provider>/<type>@<api-version> per line.
@@ -31,6 +32,7 @@ probes=(
 )
 
 missing=0
+unknown=0
 for probe in "${probes[@]}"; do
   type="${probe%@*}"
   provider="${type%%/*}"
@@ -43,11 +45,12 @@ for probe in "${probes[@]}"; do
     echo "::error::The subscription has not registered $provider. Someone who may register providers runs: az provider register --namespace $provider --wait (README, One-time setup, step 1)."
     missing=1
   else
-    echo "::warning::Could not check $provider in $RESOURCE_GROUP: $(printf '%s' "$answer" | head -n 1)"
+    echo "::error::Could not check whether the subscription has registered $provider; asking for the resource group $RESOURCE_GROUP's ${type#*/} answered: $(printf '%s' "$answer" | head -n 1)"
+    unknown=1
   fi
 done
 
-if [ "$missing" -ne 0 ]; then
+if [ "$missing" -ne 0 ] || [ "$unknown" -ne 0 ]; then
   exit 1
 fi
 
