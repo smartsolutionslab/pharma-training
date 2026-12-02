@@ -516,7 +516,8 @@ public class BlobStorageTests(AspireFixture aspire)
         written.ShouldBe(BlobWriteOutcome.Created);
         first.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
         copied.HasValue.ShouldBeTrue("the copy lies in Learning's own container");
-        copied.Value.IsCopy.ShouldBeTrue("the storage service copied it from Editorial's read URL");
+        // No IsCopy check: IBlobCopies puts the copy with Put Blob From URL, which sets no x-ms-copy-* properties, in Azure as in
+        // Azurite; the content and its hash above show it came from Editorial's read URL.
         replayed.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
     }
 
