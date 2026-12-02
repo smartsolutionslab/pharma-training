@@ -10,15 +10,15 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// gate's own rows or keys and those behind them, or, behind a gate that locks a whole table, the backends that hold one
 /// of the test's addresses. The foreign sessions here are the test's own too, placed on the lock before the count is
 /// asked, so a count that takes them in fails every time: a session queued on a table the gate or the test's request
-/// holds (<c>organisation.samples</c>, which only the samples tests write), and an invitation of another address waiting
+/// holds (<c>organisation."__EFMigrationsHistory"</c>, which only the migration runner writes, before the hosts start), and an invitation of another address waiting
 /// at the same table gate. Nothing the sessions do is committed.
 /// </summary>
 [Collection(InvitationSenders.Name)]
 public class OrganisationGateWaitersTests(AspireFixture aspire)
 {
-    private const string ShareSamples = "LOCK TABLE organisation.samples IN SHARE MODE";
+    private const string ShareMigrationHistory = "LOCK TABLE organisation.\"__EFMigrationsHistory\" IN SHARE MODE";
 
-    private const string RowExclusiveSamples = "LOCK TABLE organisation.samples IN ROW EXCLUSIVE MODE";
+    private const string RowExclusiveMigrationHistory = "LOCK TABLE organisation.\"__EFMigrationsHistory\" IN ROW EXCLUSIVE MODE";
 
     private const string HoldPharmacy = "SELECT 1 FROM organisation.pharmacies WHERE id = @pharmacy FOR NO KEY UPDATE";
 
@@ -42,9 +42,9 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         var connectionString = await ConnectionStringAsync(cancellationToken);
         var pharmacy = await RegisterAsync(cancellationToken);
 
-        await using var gate = await LockPharmacyAndSamplesAsync(connectionString, pharmacy, cancellationToken);
+        await using var gate = await LockPharmacyAndMigrationHistoryAsync(connectionString, pharmacy, cancellationToken);
         await using var own = await WaitingSession.StartAsync(connectionString, [], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareSamples, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
@@ -63,9 +63,9 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(cancellationToken);
 
         await using var gate = await database.LockPharmacyAsync(pharmacy, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [RowExclusiveSamples], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
+        await using var own = await WaitingSession.StartAsync(connectionString, [RowExclusiveMigrationHistory], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareSamples, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
         await database.WaitUntilBlockedAsync(gate, 1, cancellationToken);
@@ -82,9 +82,9 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         var connectionString = await ConnectionStringAsync(cancellationToken);
         var pharmacy = await RegisterAsync(cancellationToken);
 
-        await using var gate = await LockPharmacyAndSamplesAsync(connectionString, pharmacy, cancellationToken);
+        await using var gate = await LockPharmacyAndMigrationHistoryAsync(connectionString, pharmacy, cancellationToken);
         await using var own = await WaitingSession.StartAsync(connectionString, [ShareIncomingEnvelopes], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [ShareIncomingEnvelopes], ShareSamples, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(connectionString, [ShareIncomingEnvelopes], ShareMigrationHistory, Nothing(), cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
@@ -183,8 +183,8 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
             new Dictionary<string, object> { ["address"] = ErasureAddressKey(address), ["recipient"] = OrganisationDatabase.RecipientIdOf(address) },
             cancellationToken);
 
-    /// <summary>A gate like <see cref="OrganisationDatabase.LockPharmacyAsync"/> on the pharmacy's row that also holds <c>organisation.samples</c> in ROW EXCLUSIVE mode.</summary>
-    private static async Task<PharmacyLock> LockPharmacyAndSamplesAsync(string connectionString, Guid pharmacy, CancellationToken cancellationToken)
+    /// <summary>A gate like <see cref="OrganisationDatabase.LockPharmacyAsync"/> on the pharmacy's row that also holds <c>organisation."__EFMigrationsHistory"</c> in ROW EXCLUSIVE mode.</summary>
+    private static async Task<PharmacyLock> LockPharmacyAndMigrationHistoryAsync(string connectionString, Guid pharmacy, CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         try
@@ -197,9 +197,9 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
                 (await row.ExecuteScalarAsync(cancellationToken)).ShouldNotBeNull();
             }
 
-            await using (var samples = new NpgsqlCommand(RowExclusiveSamples, connection, transaction))
+            await using (var history = new NpgsqlCommand(RowExclusiveMigrationHistory, connection, transaction))
             {
-                await samples.ExecuteNonQueryAsync(cancellationToken);
+                await history.ExecuteNonQueryAsync(cancellationToken);
             }
 
             return new PharmacyLock(connection, transaction);

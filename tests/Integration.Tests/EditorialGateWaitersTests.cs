@@ -8,16 +8,16 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// A gate in the editorial database counts only the sessions its test started (#561): the backends that wait for the
 /// gate's own rows and those behind them, or, behind the answer options' table gate, the requests of the test's version.
 /// The foreign sessions here are the test's own too, placed on the lock before the count is asked, so a count that takes
-/// them in fails every time: a session queued on a table the gate or the test's request holds (<c>editorial.samples</c>,
-/// which only the samples tests write), and, at the options' gate, a request for another version (#492). Nothing the
+/// them in fails every time: a session queued on a table the gate or the test's request holds (<c>editorial."__EFMigrationsHistory"</c>,
+/// which only the migration runner writes, before the hosts start), and, at the options' gate, a request for another version (#492). Nothing the
 /// sessions do is committed.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
 public class EditorialGateWaitersTests(AspireFixture aspire)
 {
-    private const string ShareSamples = "LOCK TABLE editorial.samples IN SHARE MODE";
+    private const string ShareMigrationHistory = "LOCK TABLE editorial.\"__EFMigrationsHistory\" IN SHARE MODE";
 
-    private const string RowExclusiveSamples = "LOCK TABLE editorial.samples IN ROW EXCLUSIVE MODE";
+    private const string RowExclusiveMigrationHistory = "LOCK TABLE editorial.\"__EFMigrationsHistory\" IN ROW EXCLUSIVE MODE";
 
     private const string HoldVersion = "SELECT 1 FROM editorial.course_versions WHERE id = @version FOR NO KEY UPDATE";
 
@@ -34,9 +34,9 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var version = await CreateAsync(cancellationToken);
 
-        await using var gate = await LockVersionRowAndSamplesAsync(connectionString, version, cancellationToken);
+        await using var gate = await LockVersionRowAndMigrationHistoryAsync(connectionString, version, cancellationToken);
         await using var own = await WaitingSession.StartAsync(connectionString, [], HoldVersion, Version(version), cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareSamples, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
@@ -55,9 +55,9 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         var version = await CreateAsync(cancellationToken);
 
         await using var gate = await EditorialDatabase.LockVersionRowAsync(connectionString, version, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [RowExclusiveSamples], HoldVersion, Version(version), cancellationToken);
+        await using var own = await WaitingSession.StartAsync(connectionString, [RowExclusiveMigrationHistory], HoldVersion, Version(version), cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareSamples, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
         await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 1, cancellationToken);
@@ -76,10 +76,10 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         var anotherVersion = await CreateAsync(cancellationToken);
 
         await using var gate = await EditorialDatabase.LockAnswerOptionsAsync(connectionString, cancellationToken);
-        await using var addition = await WaitingSession.StartAsync(connectionString, [UpdateVersion, RowExclusiveSamples], RowExclusiveOptions, Version(version), cancellationToken);
+        await using var addition = await WaitingSession.StartAsync(connectionString, [UpdateVersion, RowExclusiveMigrationHistory], RowExclusiveOptions, Version(version), cancellationToken);
         await addition.WaitUntilWaitingAsync(cancellationToken);
         await using var removal = await WaitingSession.StartAsync(connectionString, [], UpdateVersion, Version(version), cancellationToken);
-        await using var queued = await WaitingSession.StartAsync(connectionString, [], ShareSamples, Nothing(), cancellationToken);
+        await using var queued = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
         await using var otherVersions = await WaitingSession.StartAsync(connectionString, [UpdateVersion], RowExclusiveOptions, Version(anotherVersion), cancellationToken);
         await removal.WaitUntilWaitingAsync(cancellationToken);
         await queued.WaitUntilWaitingAsync(cancellationToken);
@@ -94,8 +94,8 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         await otherVersions.FinishAsync(cancellationToken);
     }
 
-    /// <summary>A gate like <see cref="EditorialDatabase.LockVersionRowAsync"/> that also holds <c>editorial.samples</c> in ROW EXCLUSIVE mode.</summary>
-    private static async Task<VersionLock> LockVersionRowAndSamplesAsync(string connectionString, Guid version, CancellationToken cancellationToken)
+    /// <summary>A gate like <see cref="EditorialDatabase.LockVersionRowAsync"/> that also holds <c>editorial."__EFMigrationsHistory"</c> in ROW EXCLUSIVE mode.</summary>
+    private static async Task<VersionLock> LockVersionRowAndMigrationHistoryAsync(string connectionString, Guid version, CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         try
@@ -108,9 +108,9 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
                 (await row.ExecuteScalarAsync(cancellationToken)).ShouldNotBeNull();
             }
 
-            await using (var samples = new NpgsqlCommand(RowExclusiveSamples, connection, transaction))
+            await using (var history = new NpgsqlCommand(RowExclusiveMigrationHistory, connection, transaction))
             {
-                await samples.ExecuteNonQueryAsync(cancellationToken);
+                await history.ExecuteNonQueryAsync(cancellationToken);
             }
 
             return new VersionLock(connection, transaction);
