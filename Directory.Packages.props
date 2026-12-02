@@ -30,12 +30,10 @@
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.67.0" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.67.0" />
     <PackageVersion Include="WolverineFx.Postgresql" Version="6.67.0" />
-    <PackageVersion Include="WolverineFx.RabbitMQ" Version="6.67.0" />
     <PackageVersion Include="WolverineFx.AzureServiceBus" Version="6.67.0" />
 
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
-    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="17.0.0" />
     <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
     <PackageVersion Include="System.Reflection.MetadataLoadContext" Version="11.0.0" />
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.20.1" />
