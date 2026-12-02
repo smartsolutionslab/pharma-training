@@ -41,6 +41,7 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     private const string LearningChaptersOf = "select count(*) from learning.course_version_chapters where course_version_id = @id";
     private const string CertificationVersionsById = "select count(*) from certification.course_versions where id = @id";
     private const string ComplianceVersionsById = "select count(*) from compliance.course_versions where id = @id";
+    private const string AssessmentQuestionsOf = "select count(*) from assessment.test_definition_questions where course_version_id = @id";
 
     /// <summary>German text, about a third of it outside ASCII, so System.Text.Json's default escaping makes it several times longer.</summary>
     private const string GermanText = "Ärztliche Hände über Öffnungen: größte Sorgfalt, täglich während Übungen. ÄÖÜ äöü ß. ";
@@ -76,6 +77,10 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         await WaitUntilCountAsync(() => LearningDatabase.CountAsync(aspire, LearningChaptersOf, large.Id, cancellationToken), TextChapters, $"Learning's chapter structure of {large.Id}", cancellationToken);
         await WaitUntilCountAsync(() => CertificationDatabase.CountAsync(aspire, CertificationVersionsById, large.Id, cancellationToken), 1, $"Certification's copy of {large.Id}", cancellationToken);
         await WaitUntilCountAsync(() => ComplianceDatabase.CountAsync(aspire, ComplianceVersionsById, large.Id, cancellationToken), 1, $"Compliance's copy of {large.Id}", cancellationToken);
+
+        // Test definition V2 on the transport proves it was sent; Assessment storing every question proves it copied,
+        // read and kept the largest document a test definition can be.
+        await WaitUntilCountAsync(() => AssessmentDatabase.CountAsync(aspire, AssessmentQuestionsOf, large.Id, cancellationToken), Questions, $"Assessment's questions of {large.Id}", cancellationToken);
     }
 
     /// <summary>
