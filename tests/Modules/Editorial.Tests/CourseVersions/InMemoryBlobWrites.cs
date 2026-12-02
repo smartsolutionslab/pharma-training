@@ -21,7 +21,11 @@ internal sealed class InMemoryBlobWrites : IBlobWrites
     public List<(BlobName Name, byte[] Content, string ContentType, BlobWriteOutcome Outcome)> TestDefinitionWrites =>
         [.. Writes.Where(write => write.Name.Value.Contains("/published/test-definition-", StringComparison.Ordinal))];
 
-    public Task<BlobWriteOutcome> CreateAsync(BlobName name, BinaryData content, string contentType, CancellationToken cancellationToken)
+    public Task<BlobWriteOutcome> CreateAsync(
+        BlobName name,
+        BinaryData content,
+        string contentType,
+        CancellationToken cancellationToken)
     {
         var bytes = content.ToArray();
         var outcome = Blobs.ContainsKey(name) ? BlobWriteOutcome.AlreadyThere : BlobWriteOutcome.Created;

@@ -11,13 +11,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examination
 /// </summary>
 public static class AttemptShuffle
 {
-    public static IReadOnlyList<QuestionVersionId> Questions(AttemptId attempt, IEnumerable<QuestionVersionId> questions) =>
+    public static IReadOnlyList<QuestionVersionId> Questions(
+        AttemptId attempt,
+        IEnumerable<QuestionVersionId> questions) =>
         Order(attempt, questions, question => question.Value);
 
-    public static IReadOnlyList<AnswerOptionId> Options(AttemptId attempt, IEnumerable<AnswerOptionId> options) =>
+    public static IReadOnlyList<AnswerOptionId> Options(
+        AttemptId attempt,
+        IEnumerable<AnswerOptionId> options) =>
         Order(attempt, options, option => option.Value);
 
-    private static List<T> Order<T>(AttemptId attempt, IEnumerable<T> items, Func<T, Guid> valueOf)
+    private static List<T> Order<T>(
+        AttemptId attempt,
+        IEnumerable<T> items,
+        Func<T, Guid> valueOf)
         where T : notnull
     {
         Ensure.That(attempt).IsNotNull();
@@ -38,7 +45,9 @@ public static class AttemptShuffle
         ];
     }
 
-    private static byte[] KeyOf(Guid attempt, Guid item)
+    private static byte[] KeyOf(
+        Guid attempt,
+        Guid item)
     {
         Span<byte> name = stackalloc byte[32];
         attempt.TryWriteBytes(name[..16], bigEndian: true, out _);
@@ -58,6 +67,8 @@ public static class AttemptShuffle
     {
         public static readonly ByteOrder Instance = new();
 
-        public int Compare(byte[]? x, byte[]? y) => x.AsSpan().SequenceCompareTo(y);
+        public int Compare(
+            byte[]? x,
+            byte[]? y) => x.AsSpan().SequenceCompareTo(y);
     }
 }

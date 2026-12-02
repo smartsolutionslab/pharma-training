@@ -42,13 +42,12 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var target = Target(id, assignmentId, user);
-        if (target.IsFailure)
-        {
-            return Result<ComplianceAssignmentDto, ApiError>.Failure(target.Error).ToHttpResult();
-        }
+        if (target.IsFailure) return Result<ComplianceAssignmentDto, ApiError>.Failure(target.Error).ToHttpResult();
 
         var (pharmacy, assignment, caller) = target.Value;
-        return (await dispatcher.QueryAsync(new GetAssignment(pharmacy, assignment, caller), cancellationToken)).ToHttpResult();
+        return (await dispatcher.QueryAsync(
+            new GetAssignment(pharmacy, assignment, caller),
+            cancellationToken)).ToHttpResult();
     }
 
     private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ChangeAsync(
@@ -60,16 +59,10 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var target = Target(id, assignmentId, user);
-        if (target.IsFailure)
-        {
-            return Refused(target.Error);
-        }
+        if (target.IsFailure) return Refused(target.Error);
 
         // A body without a due date is not read as 0001-01-01 and then told the date is past.
-        if (request.DueDate is not { } dueDate)
-        {
-            return Refused(AssignmentFailures.DueDateMissing());
-        }
+        if (request.DueDate is not { } dueDate) return Refused(AssignmentFailures.DueDateMissing());
 
         // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
         ChangeReason? reason = null;
@@ -96,36 +89,29 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var target = Target(id, assignmentId, user);
-        if (target.IsFailure)
-        {
-            return Refused(target.Error);
-        }
+        if (target.IsFailure) return Refused(target.Error);
 
         var (pharmacy, assignment, caller) = target.Value;
-        return (await dispatcher.SendAsync(new CancelAssignment(pharmacy, assignment, caller), cancellationToken)).ToHttpResult();
+        return (await dispatcher.SendAsync(
+            new CancelAssignment(pharmacy, assignment, caller),
+            cancellationToken)).ToHttpResult();
     }
 
     /// <summary>
     /// The caller and the assignment the route names. A caller without a usable subject is refused first; the empty Guid
     /// is no pharmacy and no assignment Compliance holds, and each is not found like any other.
     /// </summary>
-    private static Result<(PharmacyId Pharmacy, AssignmentId Assignment, PersonId Caller), ApiError> Target(Guid id, Guid assignmentId, ClaimsPrincipal user)
+    private static Result<(PharmacyId Pharmacy, AssignmentId Assignment, PersonId Caller), ApiError> Target(
+        Guid id,
+        Guid assignmentId,
+        ClaimsPrincipal user)
     {
         var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue)
-        {
-            return Failure(AssignmentFailures.IdentityIncomplete());
-        }
+        if (!caller.HasValue) return Failure(AssignmentFailures.IdentityIncomplete());
 
-        if (id == Guid.Empty)
-        {
-            return Failure(AssignmentFailures.PharmacyNotFound(id));
-        }
+        if (id == Guid.Empty) return Failure(AssignmentFailures.PharmacyNotFound(id));
 
-        if (assignmentId == Guid.Empty)
-        {
-            return Failure(AssignmentFailures.AssignmentNotFound(assignmentId));
-        }
+        if (assignmentId == Guid.Empty) return Failure(AssignmentFailures.AssignmentNotFound(assignmentId));
 
         return Success((PharmacyId.From(id), AssignmentId.From(assignmentId), caller.Value));
     }

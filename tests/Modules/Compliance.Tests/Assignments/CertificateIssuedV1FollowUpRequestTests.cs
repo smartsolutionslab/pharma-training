@@ -31,7 +31,9 @@ public class CertificateIssuedV1FollowUpRequestTests
     {
         var assignment = Stored(RecurrenceInterval.Yearly);
 
-        await Consumer(store).HandleAsync(CertificateEvents.Issued(learner.Value, course.Value, IssuedAt), TestContext.Current.CancellationToken);
+        await Consumer(store).HandleAsync(
+            CertificateEvents.Issued(learner.Value, course.Value, IssuedAt),
+            TestContext.Current.CancellationToken);
 
         store.Published.OfType<AssignmentCompletedV1>().ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
         store.Published.OfType<AssignmentFollowUpRequestedV1>().ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
@@ -44,7 +46,9 @@ public class CertificateIssuedV1FollowUpRequestTests
     {
         var assignment = Stored(null);
 
-        await Consumer(store).HandleAsync(CertificateEvents.Issued(learner.Value, course.Value, IssuedAt), TestContext.Current.CancellationToken);
+        await Consumer(store).HandleAsync(
+            CertificateEvents.Issued(learner.Value, course.Value, IssuedAt),
+            TestContext.Current.CancellationToken);
 
         store.Published.ShouldHaveSingleItem().ShouldBeOfType<AssignmentCompletedV1>().AssignmentId.ShouldBe(assignment.Id.Value);
         store.Commits.ShouldBe(1);
@@ -59,12 +63,19 @@ public class CertificateIssuedV1FollowUpRequestTests
     {
         var predecessor = Stored(RecurrenceInterval.Yearly);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
-        predecessor.Complete(CertificateId.From(issued.CertificateId), Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+        predecessor.Complete(
+            CertificateId.From(issued.CertificateId),
+            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
         var followUp = predecessor.FollowUp(AssignmentId.New(), Timestamp.From(IssuedAt)).Value;
         store.Stored.Add(followUp);
 
         // The first delivery kept its copy of the certificate (docs/adr/0028), so the redelivery finds it.
-        progress.Add(IssuedCertificate.Of(CertificateId.From(issued.CertificateId), learner, course, CourseVersionId.From(issued.CourseVersionId), Timestamp.From(IssuedAt)));
+        progress.Add(IssuedCertificate.Of(
+            CertificateId.From(issued.CertificateId),
+            learner,
+            course,
+            CourseVersionId.From(issued.CourseVersionId),
+            Timestamp.From(IssuedAt)));
 
         await Consumer(store).HandleAsync(issued, TestContext.Current.CancellationToken);
 
@@ -78,7 +89,15 @@ public class CertificateIssuedV1FollowUpRequestTests
 
     private Assignment Stored(RecurrenceInterval? recurrence)
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), learner, pharmacy, course, Due, recurrence, Manager, Timestamp.From(AssignedAt)).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            learner,
+            pharmacy,
+            course,
+            Due,
+            recurrence,
+            Manager,
+            Timestamp.From(AssignedAt)).Value;
         store.Stored.Add(assignment);
         return assignment;
     }

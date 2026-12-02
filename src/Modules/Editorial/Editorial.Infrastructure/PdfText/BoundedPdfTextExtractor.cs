@@ -24,7 +24,11 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     private readonly Lock gate = new();
     private bool disposed;
 
-    public BoundedPdfTextExtractor(IPdfTextParser parser, PdfTextLimits limits, TimeProvider time, ILogger<BoundedPdfTextExtractor> logger)
+    public BoundedPdfTextExtractor(
+        IPdfTextParser parser,
+        PdfTextLimits limits,
+        TimeProvider time,
+        ILogger<BoundedPdfTextExtractor> logger)
     {
         Ensure.That(parser).IsNotNull();
         Ensure.That(limits).IsNotNull();
@@ -44,7 +48,9 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     /// <summary>When a refused request is told to try again: longer than a normal parse, much shorter than the deadline.</summary>
     public static TimeSpan RetryAfter { get; } = TimeSpan.FromSeconds(5);
 
-    public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken)
+    public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken)
     {
         // The slot wait starts now, before anything yields, so it runs from the moment the request asks.
         using (var slotWait = new CancellationTokenSource(SlotWait, time))
@@ -76,10 +82,7 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     {
         lock (gate)
         {
-            if (disposed)
-            {
-                return;
-            }
+            if (disposed) return;
 
             disposed = true;
             slots.Dispose();
@@ -99,10 +102,14 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A PDF was not read within {Timeout} and is recorded without text.")]
-    private static partial void Abandoned(ILogger logger, TimeSpan timeout);
+    private static partial void Abandoned(
+        ILogger logger,
+        TimeSpan timeout);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "An abandoned PDF read ended after {Elapsed}.")]
-    private static partial void AbandonedEnded(ILogger logger, TimeSpan elapsed);
+    private static partial void AbandonedEnded(
+        ILogger logger,
+        TimeSpan elapsed);
 
     /// <summary>
     /// Error for running out of memory, the case ADR 0008 D11 leaves unbounded; Warning for any other failure. Only the
@@ -113,7 +120,11 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     /// tell a failure apart, and the thread's name places it.
     /// </summary>
     [LoggerMessage(Message = "An abandoned PDF read failed with {ExceptionType} after {Elapsed}.")]
-    private static partial void AbandonedFailed(ILogger logger, LogLevel level, Type exceptionType, TimeSpan elapsed);
+    private static partial void AbandonedFailed(
+        ILogger logger,
+        LogLevel level,
+        Type exceptionType,
+        TimeSpan elapsed);
 
     /// <summary>
     /// One admitted parse: its deadline, its token (the request's and the deadline's), its thread, and its outcome, which
@@ -129,7 +140,10 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
         private readonly TaskCompletionSource<PdfChapterText?> outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly long started;
 
-        public Read(BoundedPdfTextExtractor owner, ReadOnlyMemory<byte> pdf, CancellationToken request)
+        public Read(
+            BoundedPdfTextExtractor owner,
+            ReadOnlyMemory<byte> pdf,
+            CancellationToken request)
         {
             this.owner = owner;
             this.pdf = pdf;

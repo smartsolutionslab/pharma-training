@@ -13,7 +13,9 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
 
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
+        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            CourseVersionEvents.Retired(courseId, courseVersionId),
+            TestContext.Current.CancellationToken);
 
         var retirement = store.Retirements.ShouldHaveSingleItem();
         retirement.Id.ShouldBe(CourseVersionId.From(courseVersionId));
@@ -29,7 +31,9 @@ public class CourseVersionRetiredV1ConsumerTests
         var retired = CourseVersionEvents.Retired(Guid.CreateVersion7(), Guid.CreateVersion7());
 
         await consumer.HandleAsync(retired, TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(CourseVersionEvents.Retired(retired.CourseId, retired.CourseVersionId), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            CourseVersionEvents.Retired(retired.CourseId, retired.CourseVersionId),
+            TestContext.Current.CancellationToken);
 
         store.Retirements.ShouldHaveSingleItem();
         store.Commits.ShouldBe(1);
@@ -41,12 +45,18 @@ public class CourseVersionRetiredV1ConsumerTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Hygiene"),
+            TestContext.Current.CancellationToken);
 
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
+        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            CourseVersionEvents.Retired(courseId, courseVersionId),
+            TestContext.Current.CancellationToken);
 
         store.Versions.ShouldHaveSingleItem();
-        var course = (await store.FindCourseAsync(CourseId.From(courseId), TestContext.Current.CancellationToken)).Value;
+        var course = (await store.FindCourseAsync(
+            CourseId.From(courseId),
+            TestContext.Current.CancellationToken)).Value;
         course.State.ShouldBe(PublishedCourseState.Retired);
         course.CurrentVersion().HasValue.ShouldBeFalse();
     }
@@ -58,12 +68,18 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
 
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
-        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            CourseVersionEvents.Retired(courseId, courseVersionId),
+            TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Hygiene"),
+            TestContext.Current.CancellationToken);
 
         store.Retirements.ShouldHaveSingleItem();
         store.Versions.ShouldHaveSingleItem();
-        var course = (await store.FindCourseAsync(CourseId.From(courseId), TestContext.Current.CancellationToken)).Value;
+        var course = (await store.FindCourseAsync(
+            CourseId.From(courseId),
+            TestContext.Current.CancellationToken)).Value;
         course.State.ShouldBe(PublishedCourseState.Retired);
         course.CurrentVersion().HasValue.ShouldBeFalse();
     }
@@ -78,7 +94,9 @@ public class CourseVersionRetiredV1ConsumerTests
             field == nameof(CourseVersionRetiredV1.CourseId) ? Guid.Empty : Guid.CreateVersion7(),
             field == nameof(CourseVersionRetiredV1.CourseVersionId) ? Guid.Empty : Guid.CreateVersion7());
 
-        var refused = await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(store, store).HandleAsync(retired, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(
+            store,
+            store).HandleAsync(retired, TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         store.Retirements.ShouldBeEmpty();
@@ -90,7 +108,9 @@ public class CourseVersionRetiredV1ConsumerTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(store, store).HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         store.Retirements.ShouldBeEmpty();
         store.Commits.ShouldBe(0);

@@ -28,7 +28,9 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
     /// <summary>The one content type a module's integration event travels in.</summary>
     private const string Json = "application/json";
 
-    public void MapEnvelopeToOutgoing(Envelope envelope, ServiceBusMessage outgoing)
+    public void MapEnvelopeToOutgoing(
+        Envelope envelope,
+        ServiceBusMessage outgoing)
     {
         Ensure.That(envelope).IsNotNull();
         Ensure.That(outgoing).IsNotNull();
@@ -36,7 +38,9 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
         inner.MapEnvelopeToOutgoing(envelope, outgoing);
     }
 
-    public void MapIncomingToEnvelope(Envelope envelope, ServiceBusReceivedMessage incoming)
+    public void MapIncomingToEnvelope(
+        Envelope envelope,
+        ServiceBusReceivedMessage incoming)
     {
         Ensure.That(envelope).IsNotNull();
         Ensure.That(incoming).IsNotNull();
@@ -79,7 +83,10 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
         }
 
         if (envelope.MessageType != RefusedMessageType
-            && (EventTopics.ModuleOf(envelope.MessageType) is null || !string.Equals(envelope.ContentType, Json, StringComparison.Ordinal)))
+            && (EventTopics.ModuleOf(envelope.MessageType) is null || !string.Equals(
+                envelope.ContentType,
+                Json,
+                StringComparison.Ordinal)))
         {
             Refuse(envelope, incoming, "no integration event of a module in " + Json);
         }
@@ -93,7 +100,10 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
     }
 
     /// <summary>Gives the envelope a type no handler has, keeping what it came with and why it was refused.</summary>
-    private static void Refuse(Envelope envelope, ServiceBusReceivedMessage incoming, string reason)
+    private static void Refuse(
+        Envelope envelope,
+        ServiceBusReceivedMessage incoming,
+        string reason)
     {
         envelope.Headers[RefusedTypeHeader] = Printable($"{incoming.Subject ?? "(none)"} in {incoming.ContentType ?? "(no content type)"}: {reason}");
         envelope.MessageType = RefusedMessageType;
@@ -102,10 +112,7 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
     /// <summary>The text with every control character written as <c>\uXXXX</c>: PostgreSQL's text columns refuse a NUL.</summary>
     private static string Printable(string text)
     {
-        if (!text.Any(char.IsControl))
-        {
-            return text;
-        }
+        if (!text.Any(char.IsControl)) return text;
 
         var printable = new StringBuilder(text.Length + 16);
         foreach (var character in text)

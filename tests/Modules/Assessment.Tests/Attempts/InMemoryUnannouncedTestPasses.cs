@@ -25,35 +25,49 @@ internal sealed class InMemoryUnannouncedTestPasses : IUnannouncedTestPasses
     /// <summary>Found, but the database is gone when it is loaded.</summary>
     public HashSet<StoredTestPass> Unreachable { get; } = [];
 
-    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(DateTimeOffset storedFrom, DateTimeOffset storedUntil, long after, int limit, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken)
     {
         Asked.Add(new Question(storedFrom, storedUntil, after, limit));
-        IReadOnlyList<UnannouncedEvent> found = [.. Stored.Select((stored, index) => Found(stored, index + 1L)).Where(@event => @event.Sequence > after).Take(limit)];
+        IReadOnlyList<UnannouncedEvent> found = [.. Stored.Select((stored, index) => Found(
+            stored,
+            index + 1L)).Where(@event => @event.Sequence > after).Take(limit)];
         return Task.FromResult(found);
     }
 
-    public Task<ExaminationPassed> LoadAsync(UnannouncedEvent found, CancellationToken cancellationToken)
+    public Task<ExaminationPassed> LoadAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken)
     {
         var stored = loaded[found.EventId];
-        if (Unreachable.Contains(stored))
-        {
-            throw new DatabaseUnavailable();
-        }
+        if (Unreachable.Contains(stored)) throw new DatabaseUnavailable();
 
-        if (Unreadable.Contains(stored))
-        {
-            throw new JsonException("The stored event does not match ExaminationPassed.");
-        }
+        if (Unreadable.Contains(stored)) throw new JsonException("The stored event does not match ExaminationPassed.");
 
         return Task.FromResult(stored.Passed);
     }
 
-    private UnannouncedEvent Found(StoredTestPass stored, long sequence)
+    private UnannouncedEvent Found(
+        StoredTestPass stored,
+        long sequence)
     {
         var id = Guid.CreateVersion7();
         loaded[id] = stored;
-        return new UnannouncedEvent(id, stored.Stream ?? stored.Passed.Examination.Value, stored.StreamVersion, stored.StoredAt, sequence);
+        return new UnannouncedEvent(
+            id,
+            stored.Stream ?? stored.Passed.Examination.Value,
+            stored.StreamVersion,
+            stored.StoredAt,
+            sequence);
     }
 
-    public sealed record Question(DateTimeOffset StoredFrom, DateTimeOffset StoredUntil, long After, int Limit);
+    public sealed record Question(
+        DateTimeOffset StoredFrom,
+        DateTimeOffset StoredUntil,
+        long After,
+        int Limit);
 }

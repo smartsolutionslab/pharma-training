@@ -16,7 +16,9 @@ public class EditQuestionTests
         var version = DraftWithApprovedQuestion(out var chapter, out var id);
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, id, MultipleChoice(chapter), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, id, MultipleChoice(chapter), Author),
+            TestContext.Current.CancellationToken);
 
         edited.IsSuccess.ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
@@ -45,7 +47,9 @@ public class EditQuestionTests
         var id = version.Questions.ShouldHaveSingleItem().Id;
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, id, MultipleChoice(chapter), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, id, MultipleChoice(chapter), Author),
+            TestContext.Current.CancellationToken);
 
         edited.IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Provenance.ShouldBe(Provenance.AiDrafted);
@@ -56,7 +60,9 @@ public class EditQuestionTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(CourseVersionId.New(), QuestionId.New(), SingleChoice(ChapterId.New()), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(CourseVersionId.New(), QuestionId.New(), SingleChoice(ChapterId.New()), Author),
+            TestContext.Current.CancellationToken);
 
         edited.Error.Code.ShouldBe("editorial.course-version-not-found");
         edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -70,7 +76,9 @@ public class EditQuestionTests
         var version = DraftWithQuestion(out var chapter, out _);
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, QuestionId.New(), MultipleChoice(chapter), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, QuestionId.New(), MultipleChoice(chapter), Author),
+            TestContext.Current.CancellationToken);
 
         edited.Error.Code.ShouldBe("editorial.question-not-found");
         edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -85,7 +93,9 @@ public class EditQuestionTests
         var question = version.Questions.ShouldHaveSingleItem();
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, question.Id, MultipleChoice(chapter), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, question.Id, MultipleChoice(chapter), Author),
+            TestContext.Current.CancellationToken);
 
         edited.Error.Code.ShouldBe("editorial.not-a-draft");
         edited.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -102,7 +112,9 @@ public class EditQuestionTests
         var question = version.Questions.ShouldHaveSingleItem();
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, question.Id, MultipleChoice(ChapterId.New()), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, question.Id, MultipleChoice(ChapterId.New()), Author),
+            TestContext.Current.CancellationToken);
 
         edited.Error.Code.ShouldBe("editorial.not-a-draft");
         edited.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -117,7 +129,9 @@ public class EditQuestionTests
         var version = DraftWithQuestion(out _, out _);
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, QuestionId.New(), MultipleChoice(ChapterId.New()), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, QuestionId.New(), MultipleChoice(ChapterId.New()), Author),
+            TestContext.Current.CancellationToken);
 
         edited.Error.Code.ShouldBe("editorial.question-not-found");
         edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -132,7 +146,9 @@ public class EditQuestionTests
         var question = version.Questions.ShouldHaveSingleItem();
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, id, MultipleChoice(ChapterId.New()), Author), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, id, MultipleChoice(ChapterId.New()), Author),
+            TestContext.Current.CancellationToken);
 
         edited.Error.Code.ShouldBe("editorial.chapter-not-found");
         edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -148,7 +164,9 @@ public class EditQuestionTests
         var version = DraftWithApprovedQuestion(out var chapter, out var id);
         store.Stored.Add(version);
 
-        var edited = await Handler(store).HandleAsync(new EditQuestion(version.Id, id, MultipleChoice(chapter), Reviewer), TestContext.Current.CancellationToken);
+        var edited = await Handler(store).HandleAsync(
+            new EditQuestion(version.Id, id, MultipleChoice(chapter), Reviewer),
+            TestContext.Current.CancellationToken);
 
         edited.IsSuccess.ShouldBeTrue();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()

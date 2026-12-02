@@ -33,7 +33,9 @@ public static class AdministratorSchema
         """;
 
     /// <summary>Creates the schema named after <paramref name="administrator"/>'s user in its database, unless it owns it already.</summary>
-    public static async Task ClaimAsync(string administrator, CancellationToken cancellationToken)
+    public static async Task ClaimAsync(
+        string administrator,
+        CancellationToken cancellationToken)
     {
         Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
 

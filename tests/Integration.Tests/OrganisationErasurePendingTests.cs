@@ -42,8 +42,12 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
         using var refused = await InviteAsync(owner, pharmacy, address, cancellationToken);
 
         await ShouldBeRefusedAsync(refused, HttpStatusCode.Conflict, ErasurePending, cancellationToken);
-        (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(["Ended"], "the refused invitation was saved");
-        (await database.RecipientLastMailedAtAsync(address, cancellationToken)).ShouldBeNull("the refused invitation counted the address");
+        (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(
+            ["Ended"],
+            "the refused invitation was saved");
+        (await database.RecipientLastMailedAtAsync(
+            address,
+            cancellationToken)).ShouldBeNull("the refused invitation counted the address");
     }
 
     /// <summary>Guard: the refusal mirrors what the erasure revokes, so a pharmacy the person never belonged to may invite the address.</summary>
@@ -113,8 +117,16 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
             using var owner = await aspire.CreateHostClientAsync("owner");
             var pharmacy = await RegisterAsync(owner, cancellationToken);
             var token = Token();
-            var invitation = await database.InsertInvitationAsync(pharmacy, name, HashOf(token), "Invited", cancellationToken);
-            await database.InsertPendingErasureAsync(account, await database.SubjectOfAsync("support"), cancellationToken);
+            var invitation = await database.InsertInvitationAsync(
+                pharmacy,
+                name,
+                HashOf(token),
+                "Invited",
+                cancellationToken);
+            await database.InsertPendingErasureAsync(
+                account,
+                await database.SubjectOfAsync("support"),
+                cancellationToken);
             using var invited = await aspire.CreateHostClientAsync(name);
 
             using var refused = await invited.PostAsJsonAsync(Accept, new { token }, cancellationToken);
@@ -151,17 +163,32 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
             using var owner = await aspire.CreateHostClientAsync("owner");
             var pharmacy = await RegisterAsync(owner, cancellationToken);
             var token = Token();
-            var invitation = await database.InsertInvitationAsync(pharmacy, name, HashOf(token), "Invited", cancellationToken);
+            var invitation = await database.InsertInvitationAsync(
+                pharmacy,
+                name,
+                HashOf(token),
+                "Invited",
+                cancellationToken);
             using var support = await aspire.CreateHostClientAsync("support");
-            using var requested = await support.PostAsJsonAsync(Erasures, new { personId = account }, cancellationToken);
-            requested.StatusCode.ShouldBe(HttpStatusCode.Created, await requested.Content.ReadAsStringAsync(cancellationToken));
+            using var requested = await support.PostAsJsonAsync(
+                Erasures,
+                new { personId = account },
+                cancellationToken);
+            requested.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                await requested.Content.ReadAsStringAsync(cancellationToken));
             var erasure = (await requested.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id;
             var read = await WaitUntilForgottenAsync(support, erasure, cancellationToken);
-            read.Steps.Select(step => step.Module).ShouldNotContain("keycloak", "a staff account's step stays open, which is the window under test");
+            read.Steps.Select(step => step.Module).ShouldNotContain(
+                "keycloak",
+                "a staff account's step stays open, which is the window under test");
             using var invited = await aspire.CreateHostClientAsync(name);
 
             using var accepted = await invited.PostAsJsonAsync(Accept, new { token }, cancellationToken);
-            using var registered = await invited.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+            using var registered = await invited.PostAsJsonAsync(
+                Pharmacies,
+                new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+                cancellationToken);
             using var again = await support.PostAsJsonAsync(Erasures, new { personId = account }, cancellationToken);
 
             await ShouldBeRefusedAsync(accepted, HttpStatusCode.Conflict, ErasurePending, cancellationToken);
@@ -170,7 +197,9 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
             stored.Status.ShouldBe("Invited", "the refused accept started no membership");
             stored.Person.ShouldBeNull();
             again.StatusCode.ShouldBe(HttpStatusCode.OK, await again.Content.ReadAsStringAsync(cancellationToken));
-            (await again.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id.ShouldBe(erasure, "the erasure is still the person's until the account's step");
+            (await again.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id.ShouldBe(
+                erasure,
+                "the erasure is still the person's until the account's step");
         }
         finally
         {
@@ -179,12 +208,17 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
     }
 
     /// <summary>Reads the erasure until its confirmation is handled and Organisation's step recorded, the commit that forgets the person in Organisation.</summary>
-    private static async Task<ErasureRead> WaitUntilForgottenAsync(HttpClient support, Guid erasure, CancellationToken cancellationToken)
+    private static async Task<ErasureRead> WaitUntilForgottenAsync(
+        HttpClient support,
+        Guid erasure,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            using var response = await support.GetAsync(new Uri($"/organisation/erasures/{erasure}", UriKind.Relative), cancellationToken);
+            using var response = await support.GetAsync(
+                new Uri($"/organisation/erasures/{erasure}", UriKind.Relative),
+                cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
             var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
@@ -208,27 +242,50 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
 
     private static string HashOf(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static Task<HttpResponseMessage> InviteAsync(HttpClient owner, Guid pharmacy, string address, CancellationToken cancellationToken) =>
-        owner.PostAsJsonAsync(new Uri($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+    private static Task<HttpResponseMessage> InviteAsync(
+        HttpClient owner,
+        Guid pharmacy,
+        string address,
+        CancellationToken cancellationToken) =>
+        owner.PostAsJsonAsync(
+            new Uri($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
-        problem.ShouldNotBeNull($"{(int)response.StatusCode} without a body").Code.ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
+        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web);
+        problem.ShouldNotBeNull($"{(int)response.StatusCode} without a body").Code.ShouldBe(
+            code,
+            $"{(int)response.StatusCode} with body: {body}");
     }
 
     private sealed record Problem(string Code);
 
-    private sealed record ErasureRead(Guid Id, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+    private sealed record ErasureRead(
+        Guid Id,
+        DateTimeOffset? ConfirmationHandledAt,
+        IReadOnlyList<ErasureStepRead> Steps);
 
     private sealed record ErasureStepRead(string Module);
 }

@@ -45,11 +45,17 @@ public class SmtpMailSenderClientFailureTests
     public async Task A_client_that_is_not_authenticated_fails_as_not_sent_without_the_servers_text()
     {
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(new ServiceNotAuthenticatedException(ServerText + " " + Recipient));
         var sender = Sender(client, new FakeTimeProvider());
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }
@@ -58,11 +64,17 @@ public class SmtpMailSenderClientFailureTests
     public async Task A_client_that_is_not_connected_fails_as_not_sent_without_the_servers_text()
     {
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(new ServiceNotConnectedException(ServerText + " " + Recipient));
         var sender = Sender(client, new FakeTimeProvider());
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }
@@ -73,7 +85,11 @@ public class SmtpMailSenderClientFailureTests
         // MailKit may answer the bound's cancellation with an IOException instead of an OperationCanceledException.
         var time = new FakeTimeProvider();
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 time.Advance(TimeSpan.FromSeconds(11));
@@ -81,7 +97,9 @@ public class SmtpMailSenderClientFailureTests
             });
         var sender = Sender(client, time);
 
-        var failed = await Should.ThrowAsync<OperationCanceledException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<OperationCanceledException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         failed.Message.ShouldNotContain(ServerText, Case.Insensitive);
         failed.Message.ShouldNotContain(Recipient, Case.Insensitive);
@@ -92,11 +110,17 @@ public class SmtpMailSenderClientFailureTests
     public async Task A_transport_failure_before_the_bound_fired_is_not_sent_and_no_cancellation()
     {
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException(ServerText + " " + Recipient));
         var sender = Sender(client, new FakeTimeProvider());
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }
@@ -111,11 +135,17 @@ public class SmtpMailSenderClientFailureTests
     public async Task Any_failure_of_the_client_before_the_bound_fired_is_not_sent_without_the_servers_address_or_text(string failure)
     {
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(UnlistedFailures[failure]($"{ServerAddress} answered {ServerText} for {Recipient}"));
         var sender = Sender(client, new FakeTimeProvider());
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         failed.Message.ShouldNotContain(ServerAddress, Case.Insensitive);
         failed.Message.ShouldNotContain("smtp.example.net", Case.Insensitive);
@@ -134,7 +164,9 @@ public class SmtpMailSenderClientFailureTests
             .ThrowsAsync(UnlistedFailures[failure]($"{ServerAddress} answered {ServerText} for {Recipient}"));
         var sender = Sender(client, new FakeTimeProvider());
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         failed.Message.ShouldNotContain(ServerAddress, Case.Insensitive);
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
@@ -180,12 +212,17 @@ public class SmtpMailSenderClientFailureTests
     private static Exception DisconnectFailure(string failure) => failure switch
     {
         "a dropped connection" => new IOException($"{ServerAddress} answered {ServerText} for {Recipient}"),
-        "a refused QUIT" => new SmtpCommandException(SmtpErrorCode.UnexpectedStatusCode, SmtpStatusCode.ServiceNotAvailable, $"{ServerText} for {Recipient}"),
+        "a refused QUIT" => new SmtpCommandException(
+            SmtpErrorCode.UnexpectedStatusCode,
+            SmtpStatusCode.ServiceNotAvailable,
+            $"{ServerText} for {Recipient}"),
         "a timeout" => new TimeoutException($"{ServerAddress} answered {ServerText} for {Recipient}"),
         _ => throw new InvalidOperationException($"No failure named '{failure}'."),
     };
 
-    private static SmtpMailSender Sender(ISmtpClient client, TimeProvider time) =>
+    private static SmtpMailSender Sender(
+        ISmtpClient client,
+        TimeProvider time) =>
         new(Settings.Of((ServerKey, "smtp://127.0.0.1:25"), (FromKey, "noreply@example.com")), time, () => client);
 
     private static void ShouldNameNeitherTheServersTextNorTheRecipient(MailNotSentException failed)

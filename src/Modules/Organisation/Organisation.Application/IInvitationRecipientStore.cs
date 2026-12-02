@@ -19,8 +19,12 @@ public interface IInvitationRecipientStore
     /// wait for the row that runs past the store's lock timeout ends as a lost race (<see cref="SaveDeadlocked"/>),
     /// having changed nothing, and the command commits nothing.
     /// </summary>
-    Task<Result<InvitationRecipient, LostRace>> LoadForMailAsync(EmailAddress address, CancellationToken cancellationToken);
+    Task<Result<InvitationRecipient, LostRace>> LoadForMailAsync(
+        EmailAddress address,
+        CancellationToken cancellationToken);
 
     /// <summary>Removes the recipient when the unit of work commits; a recipient that is not stored is no change.</summary>
-    Task RemoveAsync(InvitationRecipientId id, CancellationToken cancellationToken);
+    Task RemoveAsync(
+        InvitationRecipientId id,
+        CancellationToken cancellationToken);
 }

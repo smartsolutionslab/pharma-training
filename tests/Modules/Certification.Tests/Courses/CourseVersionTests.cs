@@ -26,10 +26,30 @@ public class CourseVersionTests
     [Fact]
     public void A_published_version_without_any_of_its_parts_is_refused()
     {
-        Should.Throw<GuardException>(() => CourseVersion.Published(null!, Course, Number, Title, RecurrenceInterval.Yearly));
-        Should.Throw<GuardException>(() => CourseVersion.Published(Id, null!, Number, Title, RecurrenceInterval.Yearly));
-        Should.Throw<GuardException>(() => CourseVersion.Published(Id, Course, null!, Title, RecurrenceInterval.Yearly));
-        Should.Throw<GuardException>(() => CourseVersion.Published(Id, Course, Number, null!, RecurrenceInterval.Yearly));
+        Should.Throw<GuardException>(() => CourseVersion.Published(
+            null!,
+            Course,
+            Number,
+            Title,
+            RecurrenceInterval.Yearly));
+        Should.Throw<GuardException>(() => CourseVersion.Published(
+            Id,
+            null!,
+            Number,
+            Title,
+            RecurrenceInterval.Yearly));
+        Should.Throw<GuardException>(() => CourseVersion.Published(
+            Id,
+            Course,
+            null!,
+            Title,
+            RecurrenceInterval.Yearly));
+        Should.Throw<GuardException>(() => CourseVersion.Published(
+            Id,
+            Course,
+            Number,
+            null!,
+            RecurrenceInterval.Yearly));
         Should.Throw<GuardException>(() => CourseVersion.Published(Id, Course, Number, Title, null!));
     }
 }

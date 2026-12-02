@@ -5,17 +5,18 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetCurrentAttempt;
 
 /// <summary>The open attempt of the learner's own examination, loaded read only; another person's examination is not found, like an unknown one.</summary>
-public sealed class GetCurrentAttemptHandler(IAssessmentAggregateStore store, ITestDefinitionCopies copies)
+public sealed class GetCurrentAttemptHandler(
+    IAssessmentAggregateStore store,
+    ITestDefinitionCopies copies)
     : IQueryHandler<GetCurrentAttempt, Result<AssessmentAttemptDto, ApiError>>
 {
-    public async Task<Result<AssessmentAttemptDto, ApiError>> HandleAsync(GetCurrentAttempt query, CancellationToken cancellationToken)
+    public async Task<Result<AssessmentAttemptDto, ApiError>> HandleAsync(
+        GetCurrentAttempt query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty)
-        {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
-        }
+        if (query.ExaminationId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)

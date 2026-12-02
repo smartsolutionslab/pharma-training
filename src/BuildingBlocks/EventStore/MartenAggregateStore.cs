@@ -8,19 +8,20 @@ using Npgsql;
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 
 /// <summary>A module's aggregate store over its Marten event store: one stream per aggregate, in the module's schema.</summary>
-public abstract partial class MartenAggregateStore(IDocumentStore store, ILogger logger) : IAggregateStore
+public abstract partial class MartenAggregateStore(
+    IDocumentStore store,
+    ILogger logger) : IAggregateStore
 {
-    public async Task<Option<TAggregate>> LoadAsync<TAggregate>(IAggregateId id, CancellationToken cancellationToken)
+    public async Task<Option<TAggregate>> LoadAsync<TAggregate>(
+        IAggregateId id,
+        CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
         Ensure.That(id).IsNotNull();
 
         await using var session = store.QuerySession();
         var events = await session.Events.FetchStreamAsync(id.Value, token: cancellationToken);
-        if (events.Count == 0)
-        {
-            return Option<TAggregate>.None;
-        }
+        if (events.Count == 0) return Option<TAggregate>.None;
 
         // Aggregates keep their parameterless constructor private: only loading may create an empty one.
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;
@@ -28,7 +29,9 @@ public abstract partial class MartenAggregateStore(IDocumentStore store, ILogger
         return Option<TAggregate>.Some(aggregate);
     }
 
-    public Task SaveAsync(IEventSourced aggregate, CancellationToken cancellationToken) => AppendAsync(aggregate, cancellationToken);
+    public Task SaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken) => AppendAsync(aggregate, cancellationToken);
 
     /// <summary>
     /// <see cref="SaveAsync"/> for a save that can lose a race, answering how it lost (<see cref="LostRace"/>):
@@ -43,7 +46,9 @@ public abstract partial class MartenAggregateStore(IDocumentStore store, ILogger
     /// opts in by declaring this method on its own aggregate store's interface; <see cref="SaveAsync"/> still lets a
     /// lost race through, as a 500 (ADR 0016).
     /// </summary>
-    public async Task<Result<Unit, LostRace>> TrySaveAsync(IEventSourced aggregate, CancellationToken cancellationToken)
+    public async Task<Result<Unit, LostRace>> TrySaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -82,15 +87,14 @@ public abstract partial class MartenAggregateStore(IDocumentStore store, ILogger
         _ => false,
     };
 
-    private async Task AppendAsync(IEventSourced aggregate, CancellationToken cancellationToken)
+    private async Task AppendAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken)
     {
         Ensure.That(aggregate).IsNotNull();
 
         object[] events = [.. aggregate.PendingEvents];
-        if (events.Length == 0)
-        {
-            return;
-        }
+        if (events.Length == 0) return;
 
         await using var session = store.LightweightSession();
         if (aggregate.Version == 0)
@@ -110,5 +114,9 @@ public abstract partial class MartenAggregateStore(IDocumentStore store, ILogger
     // As the EF modules' unit of work logs it (#162): a deadlock that keeps happening shows in the telemetry, not only as
     // 409s, with the PostgresException attached (its Detail redacted, docs/adr 0002); a stream that moved on is ordinary.
     [LoggerMessage(Level = LogLevel.Warning, Message = "PostgreSQL ended a save of {Aggregate}'s stream with SqlState {SqlState}; answered as a lost race.")]
-    private static partial void LogDeadlocked(ILogger logger, Exception exception, string sqlState, string aggregate);
+    private static partial void LogDeadlocked(
+        ILogger logger,
+        Exception exception,
+        string sqlState,
+        string aggregate);
 }

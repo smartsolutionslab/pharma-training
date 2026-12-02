@@ -15,29 +15,35 @@ public static class BlobContainerAccess
 {
     private const string AccountName = "storage_outputs_name";
 
-    public static IResourceBuilder<T> WithBlobContainer<T>(this IResourceBuilder<T> service, IResourceBuilder<AzureBlobStorageContainerResource> container, string connectionName)
+    extension<T>(IResourceBuilder<T> service)
         where T : IResourceWithEnvironment, IComputeResource
     {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(container);
-        ArgumentException.ThrowIfNullOrWhiteSpace(connectionName);
-
-        service.WithReference(container, connectionName);
-        if (!service.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        public IResourceBuilder<T> WithBlobContainer(
+            IResourceBuilder<AzureBlobStorageContainerResource> container,
+            string connectionName)
         {
+            ArgumentNullException.ThrowIfNull(service);
+            ArgumentNullException.ThrowIfNull(container);
+            ArgumentException.ThrowIfNullOrWhiteSpace(connectionName);
+
+            service.WithReference(container, connectionName);
+            if (!service.ApplicationBuilder.ExecutionContext.IsPublishMode) return service;
+
+            var identity = service.IdentityOf();
+            var account = container.Resource.Parent.Parent;
+            var containerName = container.Resource.BlobContainerName;
+            service.ApplicationBuilder.AddAzureInfrastructure(
+                $"{service.Resource.Name}-roles-storage",
+                infrastructure => Grant(infrastructure, containerName))
+                .WithParameter(RoleAssignments.PrincipalId, identity.PrincipalId)
+                .WithParameter(AccountName, account.NameOutputReference);
             return service;
         }
-
-        var identity = service.IdentityOf();
-        var account = container.Resource.Parent.Parent;
-        var containerName = container.Resource.BlobContainerName;
-        service.ApplicationBuilder.AddAzureInfrastructure($"{service.Resource.Name}-roles-storage", infrastructure => Grant(infrastructure, containerName))
-            .WithParameter(RoleAssignments.PrincipalId, identity.PrincipalId)
-            .WithParameter(AccountName, account.NameOutputReference);
-        return service;
     }
 
-    private static void Grant(AzureResourceInfrastructure infrastructure, string containerName)
+    private static void Grant(
+        AzureResourceInfrastructure infrastructure,
+        string containerName)
     {
         var principalId = new ProvisioningParameter(RoleAssignments.PrincipalId, typeof(string));
         var accountName = new ProvisioningParameter(AccountName, typeof(string));

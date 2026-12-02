@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 /// holds them, the chapters without text it left out and the PDF chapters it drafted from cut-off text, in the
 /// version's order.
 /// </summary>
-public sealed record AppliedTestDraft(IReadOnlyList<QuestionId> Questions, IReadOnlyList<ChapterId> LeftOutChapters, IReadOnlyList<ChapterId> TruncatedChapters);
+public sealed record AppliedTestDraft(
+    IReadOnlyList<QuestionId> Questions,
+    IReadOnlyList<ChapterId> LeftOutChapters,
+    IReadOnlyList<ChapterId> TruncatedChapters);

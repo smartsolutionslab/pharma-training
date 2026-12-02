@@ -58,6 +58,11 @@ public sealed record PersonMemberships(
         return open.Count > 0;
     }
 
-    private static void OfPerson(PersonId person, Guid rowPerson, string parameterName) =>
-        Ensure.That(rowPerson.ToString(), parameterName).Satisfies(_ => rowPerson == person.Value, $"is a membership of another person than {person}.");
+    private static void OfPerson(
+        PersonId person,
+        Guid rowPerson,
+        string parameterName) =>
+        Ensure.That(rowPerson.ToString(), parameterName).Satisfies(
+            _ => rowPerson == person.Value,
+            $"is a membership of another person than {person}.");
 }

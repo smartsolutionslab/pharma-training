@@ -23,9 +23,17 @@ public class EdgeTelemetryTests
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.Headers.Contains(ModuleService.MarkerHeader).ShouldBeTrue($"The edge answered {response.StatusCode} itself; the call never reached the module service.");
-        activities.Stopped.ShouldContain(activity => (string?)activity.GetTagItem("url.path") == "/api/catalog/…", "The edge's server span does not keep /api and the module.");
-        activities.Stopped.ShouldContain(activity => ((string?)activity.GetTagItem("url.full") ?? string.Empty).EndsWith("/catalog/…", StringComparison.Ordinal), "The span of the forwarded call does not keep the module.");
-        activities.Stopped.SelectMany(activity => activity.TagObjects).Where(tag => tag.Value != null && tag.Value.ToString()!.Contains(code, StringComparison.Ordinal))
+        activities.Stopped.ShouldContain(
+            activity => (string?)activity.GetTagItem("url.path") == "/api/catalog/…",
+            "The edge's server span does not keep /api and the module.");
+        activities.Stopped.ShouldContain(
+            activity => ((string?)activity.GetTagItem("url.full") ?? string.Empty).EndsWith(
+                "/catalog/…",
+                StringComparison.Ordinal),
+            "The span of the forwarded call does not keep the module.");
+        activities.Stopped.SelectMany(activity => activity.TagObjects).Where(tag => tag.Value != null && tag.Value.ToString()!.Contains(
+            code,
+            StringComparison.Ordinal))
             .ShouldBeEmpty("An edge span carries the rest of the path.");
     }
 }

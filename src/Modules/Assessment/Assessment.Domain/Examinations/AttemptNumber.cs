@@ -19,13 +19,23 @@ public sealed record AttemptNumber : IValueObject<int>, IComparable<AttemptNumbe
 
     public int CompareTo(AttemptNumber? other) => other is null ? 1 : Value.CompareTo(other.Value);
 
-    public static bool operator >=(AttemptNumber left, AttemptNumber right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        AttemptNumber left,
+        AttemptNumber right) => Compare(left, right) >= 0;
 
-    public static bool operator <=(AttemptNumber left, AttemptNumber right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        AttemptNumber left,
+        AttemptNumber right) => Compare(left, right) <= 0;
 
-    public static bool operator >(AttemptNumber left, AttemptNumber right) => Compare(left, right) > 0;
+    public static bool operator >(
+        AttemptNumber left,
+        AttemptNumber right) => Compare(left, right) > 0;
 
-    public static bool operator <(AttemptNumber left, AttemptNumber right) => Compare(left, right) < 0;
+    public static bool operator <(
+        AttemptNumber left,
+        AttemptNumber right) => Compare(left, right) < 0;
 
-    private static int Compare(AttemptNumber? left, AttemptNumber? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+    private static int Compare(
+        AttemptNumber? left,
+        AttemptNumber? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

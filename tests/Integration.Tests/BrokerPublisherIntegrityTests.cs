@@ -45,14 +45,23 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         await PublishAsync(MembershipStarted, CourseVersionPublished, courseVersion, messageId, cancellationToken);
 
         var outcome = await OutcomeAsync(messageId, cancellationToken);
-        outcome.ShouldBe(Outcome.DeadLettered(Forged), $"Compliance's inbox holds the forged course version {messageId} as {outcome}.");
-        (await CourseVersionsAsync(courseVersion.CourseVersionId, cancellationToken)).ShouldBe(0, "Compliance stored the course version sent through the membership topic.");
+        outcome.ShouldBe(
+            Outcome.DeadLettered(Forged),
+            $"Compliance's inbox holds the forged course version {messageId} as {outcome}.");
+        (await CourseVersionsAsync(courseVersion.CourseVersionId, cancellationToken)).ShouldBe(
+            0,
+            "Compliance stored the course version sent through the membership topic.");
 
         // Dead-lettered in Wolverine's table, where it is replayed from, never in the subscription's own dead-letter queue
         // (docs/adr/0053): the durable inbox completes the message on Service Bus before the check refuses it.
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        var subscription = await connection.Administration.GetSubscriptionRuntimePropertiesAsync(Broker.Topic(MembershipStarted), "compliance", cancellationToken);
-        subscription.Value.DeadLetterMessageCount.ShouldBe(0, "Compliance's subscription to the membership topic holds native dead letters.");
+        var subscription = await connection.Administration.GetSubscriptionRuntimePropertiesAsync(
+            Broker.Topic(MembershipStarted),
+            "compliance",
+            cancellationToken);
+        subscription.Value.DeadLetterMessageCount.ShouldBe(
+            0,
+            "Compliance's subscription to the membership topic holds native dead letters.");
     }
 
     [Fact]
@@ -95,9 +104,13 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         });
 
         var outcome = await OutcomeAsync(messageId, cancellationToken);
-        outcome.State.ShouldStartWith("dead-lettered", customMessage: $"Compliance's inbox holds the scheduled envelope {messageId} as {outcome}; Wolverine's own handler forwards what it carries.");
+        outcome.State.ShouldStartWith(
+            "dead-lettered",
+            customMessage: $"Compliance's inbox holds the scheduled envelope {messageId} as {outcome}; Wolverine's own handler forwards what it carries.");
         await Task.Delay(ForwardWait, cancellationToken);
-        (await CourseVersionsAsync(courseVersion.CourseVersionId, cancellationToken)).ShouldBe(0, "Compliance stored the course version forged inside a scheduled envelope.");
+        (await CourseVersionsAsync(courseVersion.CourseVersionId, cancellationToken)).ShouldBe(
+            0,
+            "Compliance stored the course version forged inside a scheduled envelope.");
     }
 
     /// <summary>
@@ -114,11 +127,21 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         var started = MembershipStartedEvent();
         var messageId = Guid.CreateVersion7();
 
-        await PublishAsync(MembershipStarted, MembershipStarted, started, messageId, cancellationToken, outgoing => outgoing.ApplicationProperties["reply-uri"] = replyUri);
+        await PublishAsync(
+            MembershipStarted,
+            MembershipStarted,
+            started,
+            messageId,
+            cancellationToken,
+            outgoing => outgoing.ApplicationProperties["reply-uri"] = replyUri);
 
         var outcome = await OutcomeAsync(messageId, cancellationToken);
-        outcome.State.ShouldStartWith("dead-lettered", customMessage: $"Compliance's inbox holds the membership {messageId} with the reply-uri {replyUri ?? "(null)"} as {outcome}.");
-        (await MembersAsync(started.MembershipId, cancellationToken)).ShouldBe(0, $"Compliance stored the membership {started.MembershipId} with the reply-uri {replyUri ?? "(null)"}.");
+        outcome.State.ShouldStartWith(
+            "dead-lettered",
+            customMessage: $"Compliance's inbox holds the membership {messageId} with the reply-uri {replyUri ?? "(null)"} as {outcome}.");
+        (await MembersAsync(started.MembershipId, cancellationToken)).ShouldBe(
+            0,
+            $"Compliance stored the membership {started.MembershipId} with the reply-uri {replyUri ?? "(null)"}.");
     }
 
     /// <summary>
@@ -142,9 +165,15 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         nextOutcome.ShouldBe(
             Outcome.Handled,
             $"Compliance's inbox holds the valid membership {nextId}, sent after one typed '{MembershipStarted}\\0' ({poisonedId}, {poisonedOutcome}), as {nextOutcome}: the listener stopped consuming.");
-        (await MembersAsync(next.MembershipId, cancellationToken)).ShouldBe(1, $"Compliance did not store the valid membership {next.MembershipId} sent after the one typed with a NUL.");
-        poisonedOutcome.State.ShouldStartWith("dead-lettered", customMessage: $"Compliance's inbox holds the membership {poisonedId} typed '{MembershipStarted}\\0' as {poisonedOutcome}, not dead-lettered.");
-        (await MembersAsync(poisoned.MembershipId, cancellationToken)).ShouldBe(0, $"Compliance stored the membership {poisoned.MembershipId} whose type has a NUL.");
+        (await MembersAsync(next.MembershipId, cancellationToken)).ShouldBe(
+            1,
+            $"Compliance did not store the valid membership {next.MembershipId} sent after the one typed with a NUL.");
+        poisonedOutcome.State.ShouldStartWith(
+            "dead-lettered",
+            customMessage: $"Compliance's inbox holds the membership {poisonedId} typed '{MembershipStarted}\\0' as {poisonedOutcome}, not dead-lettered.");
+        (await MembersAsync(poisoned.MembershipId, cancellationToken)).ShouldBe(
+            0,
+            $"Compliance stored the membership {poisoned.MembershipId} whose type has a NUL.");
     }
 
     /// <summary>
@@ -188,14 +217,24 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         var refused = MembershipStartedEvent();
         var refusedId = Guid.CreateVersion7();
 
-        await PublishAsync(MembershipStarted, Forged, refused, refusedId, cancellationToken, outgoing => outgoing.ApplicationProperties["source"] = "pharma\0source");
+        await PublishAsync(
+            MembershipStarted,
+            Forged,
+            refused,
+            refusedId,
+            cancellationToken,
+            outgoing => outgoing.ApplicationProperties["source"] = "pharma\0source");
 
         var outcome = await OutcomeAsync(refusedId, cancellationToken);
-        outcome.State.ShouldStartWith("dead-lettered", customMessage: $"The refused membership {refusedId} with a NUL in its source is not in wolverine_dead_letters, but {outcome}.");
+        outcome.State.ShouldStartWith(
+            "dead-lettered",
+            customMessage: $"The refused membership {refusedId} with a NUL in its source is not in wolverine_dead_letters, but {outcome}.");
         (await DeadLetterSourceAsync(refusedId, cancellationToken)).ShouldBe("pharma\\u0000source");
     }
 
-    private async Task NulInSenderFieldAsync(string field, string type)
+    private async Task NulInSenderFieldAsync(
+        string field,
+        string type)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var poisoned = MembershipStartedEvent();
@@ -226,12 +265,22 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         nextOutcome.ShouldBe(
             Outcome.Handled,
             $"Compliance's inbox holds the valid membership {nextId}, sent after one with a NUL in {field} ({poisonedId}, {poisonedOutcome}), as {nextOutcome}: the listener stopped consuming.");
-        poisonedOutcome.ShouldNotBe(Outcome.Pending, $"The membership {poisonedId} with a NUL in {field} was neither handled nor dead-lettered.");
+        poisonedOutcome.ShouldNotBe(
+            Outcome.Pending,
+            $"The membership {poisonedId} with a NUL in {field} was neither handled nor dead-lettered.");
     }
 
 
     private static StartedEvent MembershipStartedEvent() =>
-        new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), $"Ada Lovelace {Guid.CreateVersion7()}", "Pta", "Employee", TimeProvider.System.GetUtcNow(), NewMetadata());
+        new(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            $"Ada Lovelace {Guid.CreateVersion7()}",
+            "Pta",
+            "Employee",
+            TimeProvider.System.GetUtcNow(),
+            NewMetadata());
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
@@ -241,14 +290,37 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
     /// </summary>
     private async Task<CourseVersionClaimChecks.Announcement> CourseVersionAsync(CancellationToken cancellationToken)
     {
-        SentChapter[] chapters = [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)];
+        SentChapter[] chapters = [new SentChapter(
+            Guid.CreateVersion7(),
+            1,
+            "Grundlagen",
+            "Text",
+            null,
+            "# Grundlagen",
+            null)];
         var metadata = NewMetadata();
         return await CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, $"Gefälschte Kühlkette {Guid.CreateVersion7()}", 24, null, chapters, metadata.EventIdentifier, metadata.OccurredAt, cancellationToken);
+            aspire,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            $"Gefälschte Kühlkette {Guid.CreateVersion7()}",
+            24,
+            null,
+            chapters,
+            metadata.EventIdentifier,
+            metadata.OccurredAt,
+            cancellationToken);
     }
 
     /// <summary>Sends the message through the topic of <paramref name="topicOf"/>, typed as given, as Wolverine would.</summary>
-    private async Task PublishAsync<T>(string topicOf, string type, T message, Guid messageId, CancellationToken cancellationToken, Action<ServiceBusMessage>? configure = null)
+    private async Task PublishAsync<T>(
+        string topicOf,
+        string type,
+        T message,
+        Guid messageId,
+        CancellationToken cancellationToken,
+        Action<ServiceBusMessage>? configure = null)
     {
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, topicOf, cancellationToken);
@@ -264,13 +336,17 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
     }
 
     /// <summary>What Compliance's inbox made of the envelope: handled, or dead-lettered with the exception's type.</summary>
-    private async Task<Outcome> OutcomeAsync(Guid messageId, CancellationToken cancellationToken)
+    private async Task<Outcome> OutcomeAsync(
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenComplianceDatabaseAsync(cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using (var deadLetter = new NpgsqlCommand("select exception_type from wolverine.wolverine_dead_letters where id = @id", connection))
+            await using (var deadLetter = new NpgsqlCommand(
+                "select exception_type from wolverine.wolverine_dead_letters where id = @id",
+                connection))
             {
                 deadLetter.Parameters.AddWithValue("id", messageId);
                 if (await deadLetter.ExecuteScalarAsync(cancellationToken) is string exception)
@@ -279,40 +355,50 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
                 }
             }
 
-            await using (var incoming = new NpgsqlCommand("select status from wolverine.wolverine_incoming_envelopes where id = @id", connection))
+            await using (var incoming = new NpgsqlCommand(
+                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
+                connection))
             {
                 incoming.Parameters.AddWithValue("id", messageId);
-                if (await incoming.ExecuteScalarAsync(cancellationToken) is "Handled")
-                {
-                    return Outcome.Handled;
-                }
+                if (await incoming.ExecuteScalarAsync(cancellationToken) is "Handled") return Outcome.Handled;
             }
 
-            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
-            {
-                return Outcome.Pending;
-            }
+            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout) return Outcome.Pending;
 
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
     /// <summary>The source column of the envelope's dead letter in Compliance's database.</summary>
-    private async Task<string?> DeadLetterSourceAsync(Guid messageId, CancellationToken cancellationToken)
+    private async Task<string?> DeadLetterSourceAsync(
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenComplianceDatabaseAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("select source from wolverine.wolverine_dead_letters where id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "select source from wolverine.wolverine_dead_letters where id = @id",
+            connection);
         command.Parameters.AddWithValue("id", messageId);
         return await command.ExecuteScalarAsync(cancellationToken) as string;
     }
 
-    private async Task<long> CourseVersionsAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
-        await CountAsync("select count(*) from compliance.course_versions where id = @id", courseVersionId, cancellationToken);
+    private async Task<long> CourseVersionsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
+        await CountAsync(
+            "select count(*) from compliance.course_versions where id = @id",
+            courseVersionId,
+            cancellationToken);
 
-    private async Task<long> MembersAsync(Guid membershipId, CancellationToken cancellationToken) =>
+    private async Task<long> MembersAsync(
+        Guid membershipId,
+        CancellationToken cancellationToken) =>
         await CountAsync("select count(*) from compliance.members where id = @id", membershipId, cancellationToken);
 
-    private async Task<long> CountAsync(string query, Guid id, CancellationToken cancellationToken)
+    private async Task<long> CountAsync(
+        string query,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenComplianceDatabaseAsync(cancellationToken);
         await using var command = new NpgsqlCommand(query, connection);
@@ -339,9 +425,26 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         public static Outcome DeadLettered(string exception) => new($"dead-lettered with {exception}");
     }
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    private sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    private sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 }

@@ -31,7 +31,9 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
 
     private static readonly PdfChapterText NoText = new(PdfTextExtraction.NoText, null);
 
-    public PdfChapterText Extract(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken)
+    public PdfChapterText Extract(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -47,12 +49,18 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
         }
     }
 
-    private static PdfChapterText Read(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken)
+    private static PdfChapterText Read(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken)
     {
-        var bytes = MemoryMarshal.TryGetArray(pdf, out var segment) && segment.Offset == 0 && segment.Count == segment.Array!.Length
+        var bytes = MemoryMarshal.TryGetArray(
+            pdf,
+            out var segment) && segment.Offset == 0 && segment.Count == segment.Array!.Length
             ? segment.Array
             : pdf.ToArray();
-        using var document = PdfDocument.Open(bytes, new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
+        using var document = PdfDocument.Open(
+            bytes,
+            new ParsingOptions { UseLenientParsing = true, SkipMissingFonts = true });
 
         var text = new StringBuilder();
         var cut = document.NumberOfPages > MaxPages;
@@ -75,10 +83,7 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
         }
 
         var whole = text.ToString().Trim();
-        if (CountLetters(whole) < MinimumLetters)
-        {
-            return NoText;
-        }
+        if (CountLetters(whole) < MinimumLetters) return NoText;
 
         if (whole.Length > ExtractedText.MaxLength)
         {
@@ -88,14 +93,18 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
             cut = true;
         }
 
-        return new PdfChapterText(cut ? PdfTextExtraction.Truncated : PdfTextExtraction.Complete, ExtractedText.From(whole));
+        return new PdfChapterText(
+            cut ? PdfTextExtraction.Truncated : PdfTextExtraction.Complete,
+            ExtractedText.From(whole));
     }
 
     /// <summary>
     /// Appends the page's text with <c>\r\n</c> and <c>\r</c> as <c>\n</c>, without control characters other than
     /// <c>\n</c> and <c>\t</c> (nul included) and without unpaired surrogates.
     /// </summary>
-    private static void AppendNormalized(StringBuilder text, string page)
+    private static void AppendNormalized(
+        StringBuilder text,
+        string page)
     {
         for (var index = 0; index < page.Length; index++)
         {
@@ -153,10 +162,7 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
             if (Rune.IsLetter(rune))
             {
                 letters++;
-                if (letters >= MinimumLetters)
-                {
-                    break;
-                }
+                if (letters >= MinimumLetters) break;
             }
         }
 
@@ -164,5 +170,7 @@ public sealed partial class PdfPigTextExtractor(ILogger<PdfPigTextExtractor> log
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A PDF could not be read and is recorded without text: {ExceptionType}.")]
-    private static partial void Unreadable(ILogger logger, string exceptionType);
+    private static partial void Unreadable(
+        ILogger logger,
+        string exceptionType);
 }

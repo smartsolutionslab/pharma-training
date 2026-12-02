@@ -29,7 +29,9 @@ public class RecordErasureAccountDeletedTests
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
         time.Advance(TimeSpan.FromHours(3));
 
-        var recorded = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+        var recorded = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(erasure.Id),
+            TestContext.Current.CancellationToken);
 
         recorded.IsSuccess.ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start.AddHours(3)));
@@ -44,7 +46,9 @@ public class RecordErasureAccountDeletedTests
         var erasure = LeftOpen();
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(StaffAccount()));
 
-        var refused = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+        var refused = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(erasure.Id),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-account-exists");
@@ -61,7 +65,9 @@ public class RecordErasureAccountDeletedTests
         var erasure = LeftOpen();
         erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(Start));
 
-        var recorded = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+        var recorded = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(erasure.Id),
+            TestContext.Current.CancellationToken);
 
         recorded.IsSuccess.ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start));
@@ -74,7 +80,9 @@ public class RecordErasureAccountDeletedTests
     {
         var unknown = ErasureId.New();
 
-        var refused = await Handler().HandleAsync(new RecordErasureAccountDeleted(unknown), TestContext.Current.CancellationToken);
+        var refused = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(unknown),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.ShouldBe(ErasureFailures.NotFound(unknown.Value));
@@ -92,7 +100,9 @@ public class RecordErasureAccountDeletedTests
         // As the database holds such a row: the domain no longer forgets the person before the step, so set it by hand.
         typeof(Erasure).GetProperty(nameof(Erasure.Person))!.SetValue(erasure, null);
 
-        var refused = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+        var refused = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(erasure.Id),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-person-unknown");
@@ -114,7 +124,9 @@ public class RecordErasureAccountDeletedTests
         store.StoredErasures.Add(erasure);
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
 
-        var refused = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+        var refused = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(erasure.Id),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-confirmation-pending");
@@ -132,13 +144,18 @@ public class RecordErasureAccountDeletedTests
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
         store.LoseNextCommit();
 
-        var refused = await Handler().HandleAsync(new RecordErasureAccountDeleted(erasure.Id), TestContext.Current.CancellationToken);
+        var refused = await Handler().HandleAsync(
+            new RecordErasureAccountDeleted(erasure.Id),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.concurrent-save");
     }
 
-    private static Account StaffAccount() => new(Option<EmailAddress>.Some(EmailAddress.From("staff@example.org")), IsServiceAccount: false, HoldsStaffRole: true);
+    private static Account StaffAccount() => new(
+        Option<EmailAddress>.Some(EmailAddress.From("staff@example.org")),
+        IsServiceAccount: false,
+        HoldsStaffRole: true);
 
     private RecordErasureAccountDeletedHandler Handler() => new(store, accounts, store, time);
 

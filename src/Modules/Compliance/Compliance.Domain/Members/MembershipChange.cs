@@ -7,7 +7,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 /// </summary>
 public sealed class MembershipChange
 {
-    private MembershipChange(MembershipId membership, PersonId person, PharmacyId pharmacy, MembershipVersion version, MemberName name, JobFunction jobFunction, MembershipRole role)
+    private MembershipChange(
+        MembershipId membership,
+        PersonId person,
+        PharmacyId pharmacy,
+        MembershipVersion version,
+        MemberName name,
+        JobFunction jobFunction,
+        MembershipRole role)
     {
         Membership = membership;
         Person = person;
@@ -34,13 +41,22 @@ public sealed class MembershipChange
     public MembershipRole Role { get; }
 
     /// <summary>A change at a version after the start; the start itself is version 1 and arrives as a <see cref="Member"/>.</summary>
-    public static MembershipChange Of(MembershipId membership, PersonId person, PharmacyId pharmacy, MembershipVersion version, MemberName name, JobFunction jobFunction, MembershipRole role)
+    public static MembershipChange Of(
+        MembershipId membership,
+        PersonId person,
+        PharmacyId pharmacy,
+        MembershipVersion version,
+        MemberName name,
+        JobFunction jobFunction,
+        MembershipRole role)
     {
         Ensure.That(membership).IsNotNull();
         Ensure.That(person).IsNotNull();
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(version).IsNotNull();
-        Ensure.That(version.Value, nameof(version)).Satisfies(_ => version > MembershipVersion.First, "must come after the membership's start, which is version 1.");
+        Ensure.That(version.Value, nameof(version)).Satisfies(
+            _ => version > MembershipVersion.First,
+            "must come after the membership's start, which is version 1.");
         Ensure.That(name).IsNotNull();
         return new MembershipChange(membership, person, pharmacy, version, name, jobFunction, role);
     }

@@ -24,17 +24,17 @@ public sealed class ContinueExpectingRequestTransform(IOptions<BufferedBodyOptio
         Ensure.That(context).IsNotNull();
 
         var content = context.ProxyRequest.Content;
-        if (content is null)
-        {
-            return;
-        }
+        if (content is null) return;
 
         var http = context.HttpContext;
         if (content.Headers.ContentLength is null && http.User.Identity?.IsAuthenticated is true)
         {
             try
             {
-                var length = await HoldAsync(http.Request, options.Value.MaxBufferedRequestBodyBytes, context.CancellationToken);
+                var length = await HoldAsync(
+                    http.Request,
+                    options.Value.MaxBufferedRequestBodyBytes,
+                    context.CancellationToken);
                 if (length is null)
                 {
                     http.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
@@ -56,7 +56,10 @@ public sealed class ContinueExpectingRequestTransform(IOptions<BufferedBodyOptio
     }
 
     /// <summary>Reads the body into the request's buffer, at most one byte past the limit: its length, or null above the limit.</summary>
-    private static async Task<long?> HoldAsync(HttpRequest request, long limit, CancellationToken cancellationToken)
+    private static async Task<long?> HoldAsync(
+        HttpRequest request,
+        long limit,
+        CancellationToken cancellationToken)
     {
         request.EnableBuffering((int)Math.Min(MemoryThreshold, limit), limit + 1);
         var body = request.Body;
@@ -66,7 +69,9 @@ public sealed class ContinueExpectingRequestTransform(IOptions<BufferedBodyOptio
             var length = 0L;
             while (length <= limit)
             {
-                var read = await body.ReadAsync(buffer.AsMemory(0, (int)Math.Min(ReadSize, limit - length + 1)), cancellationToken);
+                var read = await body.ReadAsync(
+                    buffer.AsMemory(0, (int)Math.Min(ReadSize, limit - length + 1)),
+                    cancellationToken);
                 if (read == 0)
                 {
                     body.Position = 0;

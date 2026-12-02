@@ -27,7 +27,9 @@ public class CertificationExportTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(Export(Guid.CreateVersion7(), "?from=2025-01-01&to=2025-12-31"), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            Export(Guid.CreateVersion7(), "?from=2025-01-01&to=2025-12-31"),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -38,9 +40,15 @@ public class CertificationExportTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await developer.GetAsync(Export(Guid.CreateVersion7(), "?from=2025-01-01&to=2025-12-31"), cancellationToken);
+        using var response = await developer.GetAsync(
+            Export(Guid.CreateVersion7(), "?from=2025-01-01&to=2025-12-31"),
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.NotFound, "certification.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "certification.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -49,11 +57,21 @@ public class CertificationExportTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
         var pharmacy = Guid.CreateVersion7();
-        await CertificationDatabase.DeliverAsync(aspire, StartedType, StartedIn(SubjectOf(developer), pharmacy, "Employee", LongAgo), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            StartedType,
+            StartedIn(SubjectOf(developer), pharmacy, "Employee", LongAgo),
+            cancellationToken);
 
-        using var response = await developer.GetAsync(Export(pharmacy, "?from=2025-01-01&to=2025-12-31"), cancellationToken);
+        using var response = await developer.GetAsync(
+            Export(pharmacy, "?from=2025-01-01&to=2025-12-31"),
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.Forbidden, "certification.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "certification.capability-missing",
+            cancellationToken);
     }
 
     [Fact]
@@ -64,15 +82,27 @@ public class CertificationExportTests(AspireFixture aspire)
         var pharmacy = Guid.CreateVersion7();
         var started = StartedIn(SubjectOf(developer), pharmacy, "Manager", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
-        using (var before = await developer.GetAsync(Export(pharmacy, "?from=2025-01-01&to=2025-12-31"), cancellationToken))
+        using (var before = await developer.GetAsync(
+            Export(pharmacy, "?from=2025-01-01&to=2025-12-31"),
+            cancellationToken))
         {
             before.StatusCode.ShouldBe(HttpStatusCode.OK, await before.Content.ReadAsStringAsync(cancellationToken));
         }
 
-        await CertificationDatabase.DeliverAsync(aspire, ChangedType, Changed(started, "Employee", 2), cancellationToken);
-        using var response = await developer.GetAsync(Export(pharmacy, "?from=2025-01-01&to=2025-12-31"), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            ChangedType,
+            Changed(started, "Employee", 2),
+            cancellationToken);
+        using var response = await developer.GetAsync(
+            Export(pharmacy, "?from=2025-01-01&to=2025-12-31"),
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.Forbidden, "certification.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "certification.capability-missing",
+            cancellationToken);
     }
 
     [Theory]
@@ -89,7 +119,11 @@ public class CertificationExportTests(AspireFixture aspire)
 
         using var response = await developer.GetAsync(Export(pharmacy, query), cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.BadRequest, "certification.invalid-export-period", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "certification.invalid-export-period",
+            cancellationToken);
     }
 
     [Fact]
@@ -101,7 +135,9 @@ public class CertificationExportTests(AspireFixture aspire)
 
         using var response = await developer.GetAsync(Export(pharmacy, "?from=abc&to=2025-12-31"), cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]
@@ -127,14 +163,34 @@ public class CertificationExportTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
         var pharmacy = await ManagedPharmacyAsync(aspire, developer, cancellationToken);
-        var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var member = StartedIn(
+            Guid.CreateVersion7(),
+            pharmacy,
+            "Employee",
+            new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero));
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
-        await CertificationDatabase.DeliverAsync(aspire, EndedType, EndedAt(member, new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero)), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            EndedType,
+            EndedAt(member, new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero)),
+            cancellationToken);
         var published = Published();
         await DeliverPublishedAsync(aspire, published, cancellationToken);
-        var before = await PassAsync(member, published, new DateTimeOffset(2025, 2, 15, 10, 0, 0, TimeSpan.Zero), cancellationToken);
-        var during = await PassAsync(member, published, new DateTimeOffset(2025, 5, 10, 10, 0, 0, TimeSpan.Zero), cancellationToken);
-        var after = await PassAsync(member, published, new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero), cancellationToken);
+        var before = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 2, 15, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
+        var during = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 5, 10, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
+        var after = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 3, cancellationToken);
 
         var export = await ExportAsync(developer, pharmacy, "2025-01-01", "2025-12-31", cancellationToken);
@@ -160,9 +216,21 @@ public class CertificationExportTests(AspireFixture aspire)
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
         await DeliverPublishedAsync(aspire, published, cancellationToken);
-        var firstDay = await PassAsync(member, published, new DateTimeOffset(2025, 4, 30, 22, 30, 0, TimeSpan.Zero), cancellationToken);
-        var lastDay = await PassAsync(member, published, new DateTimeOffset(2025, 6, 30, 21, 30, 0, TimeSpan.Zero), cancellationToken);
-        var outside = await PassAsync(member, published, new DateTimeOffset(2025, 7, 1, 12, 0, 0, TimeSpan.Zero), cancellationToken);
+        var firstDay = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 4, 30, 22, 30, 0, TimeSpan.Zero),
+            cancellationToken);
+        var lastDay = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 6, 30, 21, 30, 0, TimeSpan.Zero),
+            cancellationToken);
+        var outside = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 7, 1, 12, 0, 0, TimeSpan.Zero),
+            cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 3, cancellationToken);
 
         var export = await ExportAsync(developer, pharmacy, "2025-05-01", "2025-06-30", cancellationToken);
@@ -190,13 +258,22 @@ public class CertificationExportTests(AspireFixture aspire)
         var firstStart = new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero);
         var firstEnd = new DateTimeOffset(2025, 5, 1, 8, 0, 0, TimeSpan.Zero);
         var first = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", firstStart);
-        var second = StartedIn(first.PersonId, pharmacy, "Employee", new DateTimeOffset(2025, 8, 1, 8, 0, 0, TimeSpan.Zero));
+        var second = StartedIn(
+            first.PersonId,
+            pharmacy,
+            "Employee",
+            new DateTimeOffset(2025, 8, 1, 8, 0, 0, TimeSpan.Zero));
         await CertificationDatabase.DeliverAsync(aspire, StartedType, first, cancellationToken);
         await CertificationDatabase.DeliverAsync(aspire, EndedType, EndedAt(first, firstEnd), cancellationToken);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, second, cancellationToken);
         var elsewhere = StartedIn(Guid.CreateVersion7(), Guid.CreateVersion7(), "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, elsewhere, cancellationToken);
-        var endedOnly = new EndedEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), pharmacy, new DateTimeOffset(2025, 12, 1, 8, 0, 0, TimeSpan.Zero), NewMetadata());
+        var endedOnly = new EndedEvent(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            pharmacy,
+            new DateTimeOffset(2025, 12, 1, 8, 0, 0, TimeSpan.Zero),
+            NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, EndedType, endedOnly, cancellationToken);
 
         // Certification names a certificate's holder after one of their memberships, so this person has one elsewhere.
@@ -206,10 +283,26 @@ public class CertificationExportTests(AspireFixture aspire)
         await DeliverPublishedAsync(aspire, published, cancellationToken);
         var atStart = await PassAsync(first, published, firstStart, cancellationToken);
         var atEnd = await PassAsync(first, published, firstEnd, cancellationToken);
-        var between = await PassAsync(first, published, new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero), cancellationToken);
-        var during = await PassAsync(first, published, new DateTimeOffset(2025, 9, 1, 10, 0, 0, TimeSpan.Zero), cancellationToken);
-        var ofElsewhere = await PassAsync(elsewhere, published, new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero), cancellationToken);
-        var ofEndedOnly = await PassAsync(namedElsewhere, published, new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero), cancellationToken);
+        var between = await PassAsync(
+            first,
+            published,
+            new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
+        var during = await PassAsync(
+            first,
+            published,
+            new DateTimeOffset(2025, 9, 1, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
+        var ofElsewhere = await PassAsync(
+            elsewhere,
+            published,
+            new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
+        var ofEndedOnly = await PassAsync(
+            namedElsewhere,
+            published,
+            new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, first.PersonId, 4, cancellationToken);
 
         var export = await ExportAsync(developer, pharmacy, "2025-01-01", "2025-12-31", cancellationToken);
@@ -237,11 +330,17 @@ public class CertificationExportTests(AspireFixture aspire)
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
         await DeliverPublishedAsync(aspire, published, cancellationToken);
-        var certificate = await PassAsync(member, published, new DateTimeOffset(2025, 5, 10, 10, 0, 0, TimeSpan.Zero), cancellationToken);
+        var certificate = await PassAsync(
+            member,
+            published,
+            new DateTimeOffset(2025, 5, 10, 10, 0, 0, TimeSpan.Zero),
+            cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 1, cancellationToken);
         await using (var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken))
         {
-            await using var command = new NpgsqlCommand("update certification.certificates set document_location = null where id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "update certification.certificates set document_location = null where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", certificate);
             (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
         }
@@ -273,7 +372,12 @@ public class CertificationExportTests(AspireFixture aspire)
         var kept = await PassAsync(member, published, fiveYearsAgo.AddDays(1), cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 2, cancellationToken);
 
-        var export = await ExportAsync(developer, pharmacy, DayOf(fiveYearsAgo.AddDays(-3)), DayOf(fiveYearsAgo.AddDays(3)), cancellationToken);
+        var export = await ExportAsync(
+            developer,
+            pharmacy,
+            DayOf(fiveYearsAgo.AddDays(-3)),
+            DayOf(fiveYearsAgo.AddDays(3)),
+            cancellationToken);
 
         export.ExportedIds().ShouldBe([kept]);
         export.Entries.Select(entry => entry.Name).ShouldBe(["index.csv", $"pdf/{kept:D}.pdf"]);
@@ -304,7 +408,12 @@ public class CertificationExportTests(AspireFixture aspire)
         await CopyAsync(template, 5, fiveYearsAgo.AddDays(-1), cancellationToken);
         var expired = await IssuedBeforeAsync(member.PersonId, fiveYearsAgo, cancellationToken);
 
-        var export = await ExportAsync(developer, pharmacy, DayOf(fiveYearsAgo.AddDays(-3)), DayOf(fiveYearsAgo.AddDays(3)), cancellationToken);
+        var export = await ExportAsync(
+            developer,
+            pharmacy,
+            DayOf(fiveYearsAgo.AddDays(-3)),
+            DayOf(fiveYearsAgo.AddDays(3)),
+            cancellationToken);
 
         expired.Count.ShouldBe(5);
         var exported = export.ExportedIds();
@@ -375,18 +484,31 @@ public class CertificationExportTests(AspireFixture aspire)
     }
 
     /// <summary>The manager sets the pharmacy's retention period through the edge (#391); answers once it answered 204.</summary>
-    private static async Task KeepAsync(HttpClient manager, Guid pharmacy, int years, CancellationToken cancellationToken)
+    private static async Task KeepAsync(
+        HttpClient manager,
+        Guid pharmacy,
+        int years,
+        CancellationToken cancellationToken)
     {
         using var body = new StringContent($"{{\"years\":{years}}}", Encoding.UTF8, "application/json");
-        using var response = await manager.PutAsync(new Uri($"/certification/pharmacies/{pharmacy:D}/retention-period", UriKind.Relative), body, cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(cancellationToken));
+        using var response = await manager.PutAsync(
+            new Uri($"/certification/pharmacies/{pharmacy:D}/retention-period", UriKind.Relative),
+            body,
+            cancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     /// <summary>
     /// Stores <paramref name="count"/> copies of the certificate, one second apart from <paramref name="firstIssuedAt"/> on,
     /// each with its own id, attempt and verification code, and its PDF pending.
     /// </summary>
-    private async Task CopyAsync(Guid template, int count, DateTimeOffset firstIssuedAt, CancellationToken cancellationToken)
+    private async Task CopyAsync(
+        Guid template,
+        int count,
+        DateTimeOffset firstIssuedAt,
+        CancellationToken cancellationToken)
     {
         await using var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -407,10 +529,15 @@ public class CertificationExportTests(AspireFixture aspire)
     }
 
     /// <summary>The ids of the holder's certificates issued before the instant.</summary>
-    private async Task<List<Guid>> IssuedBeforeAsync(Guid holder, DateTimeOffset instant, CancellationToken cancellationToken)
+    private async Task<List<Guid>> IssuedBeforeAsync(
+        Guid holder,
+        DateTimeOffset instant,
+        CancellationToken cancellationToken)
     {
         await using var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select id from certification.certificates where holder_id = @holder and issued_at < @instant", connection);
+        await using var command = new NpgsqlCommand(
+            "select id from certification.certificates where holder_id = @holder and issued_at < @instant",
+            connection);
         command.Parameters.AddWithValue("holder", holder);
         command.Parameters.AddWithValue("instant", instant);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -423,11 +550,19 @@ public class CertificationExportTests(AspireFixture aspire)
         return ids;
     }
 
-    private static string DayOf(DateTimeOffset instant) => instant.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    private static string DayOf(DateTimeOffset instant) => instant.ToString(
+        "yyyy-MM-dd",
+        System.Globalization.CultureInfo.InvariantCulture);
 
-    private static Uri Export(Guid pharmacy, string query) => new($"/certification/pharmacies/{pharmacy:D}/certificates/export{query}", UriKind.Relative);
+    private static Uri Export(
+        Guid pharmacy,
+        string query) => new($"/certification/pharmacies/{pharmacy:D}/certificates/export{query}", UriKind.Relative);
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
@@ -437,7 +572,12 @@ public class CertificationExportTests(AspireFixture aspire)
     }
 
     /// <summary>Answers the export of the period as a 200 ZIP, checking its headers, read entry by entry.</summary>
-    private static async Task<ExportedZip> ExportAsync(HttpClient client, Guid pharmacy, string from, string to, CancellationToken cancellationToken)
+    private static async Task<ExportedZip> ExportAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string from,
+        string to,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(Export(pharmacy, $"?from={from}&to={to}"), cancellationToken);
         var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
@@ -467,14 +607,20 @@ public class CertificationExportTests(AspireFixture aspire)
     }
 
     /// <summary>The member passes the published version's test at the instant; answers the id of the certificate Certification issued.</summary>
-    private async Task<Guid> PassAsync(StartedEvent member, PublishedEvent published, DateTimeOffset passedAt, CancellationToken cancellationToken)
+    private async Task<Guid> PassAsync(
+        StartedEvent member,
+        PublishedEvent published,
+        DateTimeOffset passedAt,
+        CancellationToken cancellationToken)
     {
         var passed = Passed(member, published, passedAt);
         await CertificationDatabase.DeliverAsync(aspire, PassedType, passed, cancellationToken);
         return (await CertificatesAsync(aspire, passed.AttemptId, cancellationToken)).ShouldHaveSingleItem().Id;
     }
 
-    private sealed record ExportedZip(List<(string Name, byte[] Content)> Entries, string[] IndexRows)
+    private sealed record ExportedZip(
+        List<(string Name, byte[] Content)> Entries,
+        string[] IndexRows)
     {
         /// <summary>The certificate ids of the index's rows, in order, after its header.</summary>
         public List<Guid> ExportedIds() => IndexRows.Skip(1).Select(row => Guid.Parse(row.Split(';')[0])).ToList();

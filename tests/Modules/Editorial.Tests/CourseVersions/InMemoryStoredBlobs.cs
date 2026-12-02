@@ -40,11 +40,27 @@ internal sealed class InMemoryStoredBlobs : IStoredBlobs
     /// <c>application/pdf</c>, an MP4's <c>ftyp</c> box for <c>video/mp4</c>, an HTML page for any other. A blob is
     /// <paramref name="length"/> bytes long however short its content: the bytes after the content read as zeros.
     /// </summary>
-    public void Upload(string name, string contentType, long length, bool isBlockBlob = true, bool isCopy = false, byte[]? content = null, string? contentDisposition = null, string? contentEncoding = null)
+    public void Upload(
+        string name,
+        string contentType,
+        long length,
+        bool isBlockBlob = true,
+        bool isCopy = false,
+        byte[]? content = null,
+        string? contentDisposition = null,
+        string? contentEncoding = null)
     {
         var blobName = BlobName.From(name);
         // Every upload is a new version of the blob, with an ETag of its own, as the storage service gives it.
-        blobs[blobName] = new StoredBlob(blobName, contentType, length, IsBlockBlob: isBlockBlob, IsCopy: isCopy, ETag: $"\"0x{++versions:X16}\"", ContentDisposition: contentDisposition, ContentEncoding: contentEncoding);
+        blobs[blobName] = new StoredBlob(
+            blobName,
+            contentType,
+            length,
+            IsBlockBlob: isBlockBlob,
+            IsCopy: isCopy,
+            ETag: $"\"0x{++versions:X16}\"",
+            ContentDisposition: contentDisposition,
+            ContentEncoding: contentEncoding);
         contents[blobName] = content ?? StartOf(contentType);
     }
 
@@ -63,7 +79,9 @@ internal sealed class InMemoryStoredBlobs : IStoredBlobs
     /// <summary>The blob under the name as a lookup would answer it now, without counting a lookup.</summary>
     public StoredBlob Current(string name) => blobs[BlobName.From(name)];
 
-    public Task<Option<StoredBlob>> FindAsync(BlobName name, CancellationToken cancellationToken)
+    public Task<Option<StoredBlob>> FindAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
         Lookups++;
         var found = blobs.TryGetValue(name, out var blob) ? Option<StoredBlob>.Some(blob) : Option<StoredBlob>.None;
@@ -78,7 +96,10 @@ internal sealed class InMemoryStoredBlobs : IStoredBlobs
     /// asks for to check what was uploaded rather than what the uploader declared. Like the storage service asked with
     /// <c>If-Match</c>, it answers no bytes when the blob under the name is no longer the version that was found.
     /// </summary>
-    public Task<ReadOnlyMemory<byte>> ReadStartAsync(StoredBlob blob, int count, CancellationToken cancellationToken)
+    public Task<ReadOnlyMemory<byte>> ReadStartAsync(
+        StoredBlob blob,
+        int count,
+        CancellationToken cancellationToken)
     {
         StartReads++;
         ReadCounts.Add(count);
@@ -94,7 +115,10 @@ internal sealed class InMemoryStoredBlobs : IStoredBlobs
     }
 
     /// <summary>The first <paramref name="count"/> of the blob's <paramref name="length"/> bytes: its content, then zeros.</summary>
-    private static byte[] Read(byte[] content, long length, int count)
+    private static byte[] Read(
+        byte[] content,
+        long length,
+        int count)
     {
         var read = new byte[(int)Math.Min(count, length)];
         content.AsSpan(0, Math.Min(content.Length, read.Length)).CopyTo(read);
@@ -104,15 +128,9 @@ internal sealed class InMemoryStoredBlobs : IStoredBlobs
     private static byte[] StartOf(string contentType)
     {
         var mediaType = contentType.Split(';', 2)[0].Trim();
-        if (string.Equals(mediaType, "application/pdf", StringComparison.OrdinalIgnoreCase))
-        {
-            return PdfStart;
-        }
+        if (string.Equals(mediaType, "application/pdf", StringComparison.OrdinalIgnoreCase)) return PdfStart;
 
-        if (string.Equals(mediaType, "video/mp4", StringComparison.OrdinalIgnoreCase))
-        {
-            return Mp4Start;
-        }
+        if (string.Equals(mediaType, "video/mp4", StringComparison.OrdinalIgnoreCase)) return Mp4Start;
 
         return HtmlStart;
     }

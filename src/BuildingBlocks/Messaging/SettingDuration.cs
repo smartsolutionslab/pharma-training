@@ -13,6 +13,8 @@ public static class SettingDuration
     private static readonly string[] Formats = [@"hh\:mm\:ss", @"d\.hh\:mm\:ss"];
 
     /// <summary>Whether <paramref name="value"/> is a duration in one of the two formats; it is then in <paramref name="duration"/>.</summary>
-    public static bool TryParse(string value, out TimeSpan duration) =>
+    public static bool TryParse(
+        string value,
+        out TimeSpan duration) =>
         TimeSpan.TryParseExact(value, Formats, CultureInfo.InvariantCulture, TimeSpanStyles.None, out duration);
 }

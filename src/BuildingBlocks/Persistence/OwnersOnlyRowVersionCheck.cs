@@ -13,7 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// </summary>
 public sealed class OwnersOnlyRowVersionCheck : IModelFinalizingConvention
 {
-    public void ProcessModelFinalizing(IConventionModelBuilder modelBuilder, IConventionContext<IConventionModelBuilder> context)
+    public void ProcessModelFinalizing(
+        IConventionModelBuilder modelBuilder,
+        IConventionContext<IConventionModelBuilder> context)
     {
         Ensure.That(modelBuilder).IsNotNull();
 

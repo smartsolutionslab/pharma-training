@@ -32,7 +32,9 @@ public sealed class CourseEndpoints : IEndpoint
                 return Result<Guid, ApiError>.Failure(CourseVersionFailures.InvalidCourseTitle()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }
 
-            return (await dispatcher.SendAsync(new CreateCourse(title, editor.Value), cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+            return (await dispatcher.SendAsync(
+                new CreateCourse(title, editor.Value),
+                cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
         }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPost("/course-versions/{id:guid}/next", async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
@@ -48,7 +50,9 @@ public sealed class CourseEndpoints : IEndpoint
                 return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }
 
-            return (await dispatcher.SendAsync(new DraftNextVersion(CourseVersionId.From(id), editor.Value), cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+            return (await dispatcher.SendAsync(
+                new DraftNextVersion(CourseVersionId.From(id), editor.Value),
+                cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
         }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

@@ -16,14 +16,20 @@ public sealed record PdfText : IValueObject<string>
 
     public static PdfText From(string value)
     {
-        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(text => !text.Contains('\0', StringComparison.Ordinal), "A nul character cannot be stored.");
+        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(
+            text => !text.Contains('\0', StringComparison.Ordinal),
+            "A nul character cannot be stored.");
         return new PdfText(value);
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would.</summary>
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out PdfText? text)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out PdfText? text)
     {
-        text = string.IsNullOrWhiteSpace(value) || value.Length > MaxLength || value.Contains('\0', StringComparison.Ordinal) ? null : new PdfText(value);
+        text = string.IsNullOrWhiteSpace(value) || value.Length > MaxLength || value.Contains(
+            '\0',
+            StringComparison.Ordinal) ? null : new PdfText(value);
         return text is not null;
     }
 

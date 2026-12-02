@@ -7,4 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 /// local queue and never to the broker). It carries the erasure's and the support account's ids, the count and the
 /// window, never an erased person's id, name or address.
 /// </summary>
-public sealed record ErasureAlertMailRequestedV1(Guid ErasureId, Guid RequestedBy, DateTimeOffset RequestedAt, int Count, TimeSpan Window) : IntegrationEvent;
+public sealed record ErasureAlertMailRequestedV1(
+    Guid ErasureId,
+    Guid RequestedBy,
+    DateTimeOffset RequestedAt,
+    int Count,
+    TimeSpan Window) : IntegrationEvent;

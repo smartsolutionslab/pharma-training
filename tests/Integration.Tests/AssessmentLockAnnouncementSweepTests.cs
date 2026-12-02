@@ -51,21 +51,46 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
         await using (await KilledAnnouncementsAsync(opened.ExaminationId, cancellationToken))
         {
             using var submitted = await SubmitAsync(client, opened.ExaminationId, cancellationToken);
-            submitted.StatusCode.ShouldBe(HttpStatusCode.InternalServerError, await submitted.Content.ReadAsStringAsync(cancellationToken));
+            submitted.StatusCode.ShouldBe(
+                HttpStatusCode.InternalServerError,
+                await submitted.Content.ReadAsStringAsync(cancellationToken));
         }
 
-        (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken))[^2..].ShouldBe(["attempt_submitted", "examination_exhausted"]);
-        var exhaustedVersion = await StoredVersionAsync(aspire, opened.ExaminationId, "examination_exhausted", cancellationToken);
+        (await EventTypesAsync(
+            aspire,
+            opened.ExaminationId,
+            cancellationToken))[^2..].ShouldBe(["attempt_submitted", "examination_exhausted"]);
+        var exhaustedVersion = await StoredVersionAsync(
+            aspire,
+            opened.ExaminationId,
+            "examination_exhausted",
+            cancellationToken);
         var failedVersion = exhaustedVersion - 1;
-        (await CountAnnouncedAsync(aspire, opened.ExaminationId, failedVersion, cancellationToken)).ShouldBe(0, "the killed commit stored the failure's marker");
-        (await CountAnnouncedAsync(aspire, opened.ExaminationId, exhaustedVersion, cancellationToken)).ShouldBe(0, "the killed commit stored the lock's marker");
+        (await CountAnnouncedAsync(
+            aspire,
+            opened.ExaminationId,
+            failedVersion,
+            cancellationToken)).ShouldBe(0, "the killed commit stored the failure's marker");
+        (await CountAnnouncedAsync(
+            aspire,
+            opened.ExaminationId,
+            exhaustedVersion,
+            cancellationToken)).ShouldBe(0, "the killed commit stored the lock's marker");
 
-        var failures = (await Broker.ReceiveUntilAsync<JsonElement>(channel, failedQueue, received => AttemptOf(received) == third, cancellationToken))
+        var failures = (await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            failedQueue,
+            received => AttemptOf(received) == third,
+            cancellationToken))
             .Where(received => SessionOf(received) == session)
             .ToList();
         failures.Select(AttemptOf).ShouldBe([first.AttemptId, second.AttemptId, third]);
         failures[^1].GetProperty("attemptNumber").GetInt32().ShouldBe(3);
-        var exhausted = await Broker.ReceiveAsync<JsonElement>(channel, exhaustedQueue, received => SessionOf(received) == session, cancellationToken);
+        var exhausted = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            exhaustedQueue,
+            received => SessionOf(received) == session,
+            cancellationToken);
         exhausted.GetProperty("personId").GetGuid().ShouldBe(LearningSessions.SubjectOf(client));
         exhausted.GetProperty("courseId").GetGuid().ShouldBe(opened.Completed.CourseId);
         exhausted.GetProperty("courseVersionId").GetGuid().ShouldBe(opened.Definition.CourseVersionId);
@@ -75,8 +100,14 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
         // Each announcement left with its marker, so no later pass of any replica's sweep announces it again.
         (await CountAnnouncedAsync(aspire, opened.ExaminationId, failedVersion, cancellationToken)).ShouldBe(1);
         (await CountAnnouncedAsync(aspire, opened.ExaminationId, exhaustedVersion, cancellationToken)).ShouldBe(1);
-        (await ReceivedWhileWatchingAsync(channel, failedQueue, cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
-        (await ReceivedWhileWatchingAsync(channel, exhaustedQueue, cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
+        (await ReceivedWhileWatchingAsync(
+            channel,
+            failedQueue,
+            cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
+        (await ReceivedWhileWatchingAsync(
+            channel,
+            exhaustedQueue,
+            cancellationToken)).Where(received => SessionOf(received) == session).ShouldBeEmpty();
         using var locked = await StartAsync(client, opened.ExaminationId, cancellationToken);
         locked.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -93,13 +124,19 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
             (await AttemptAsync(client, opened, Wrong, cancellationToken)).Outcome.ShouldBe("Failed");
         }
 
-        var exhaustedVersion = await StoredVersionAsync(aspire, opened.ExaminationId, "examination_exhausted", cancellationToken);
+        var exhaustedVersion = await StoredVersionAsync(
+            aspire,
+            opened.ExaminationId,
+            "examination_exhausted",
+            cancellationToken);
         var types = await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken);
         var submittedVersions = types.Select((type, index) => (Type: type, Version: index + 1L)).Where(stored => stored.Type == "attempt_submitted").Select(stored => stored.Version).ToList();
         submittedVersions.Count.ShouldBe(3);
         foreach (var version in submittedVersions.Append(exhaustedVersion))
         {
-            (await CountAnnouncedAsync(aspire, opened.ExaminationId, version, cancellationToken)).ShouldBe(1, $"the submit's commit did not record the announcement of version {version}");
+            (await CountAnnouncedAsync(aspire, opened.ExaminationId, version, cancellationToken)).ShouldBe(
+                1,
+                $"the submit's commit did not record the announcement of version {version}");
         }
     }
 
@@ -108,17 +145,30 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     private static Guid AttemptOf(JsonElement received) => received.GetProperty("attemptId").GetGuid();
 
     /// <summary>Starts an attempt and answers each question as <paramref name="choose"/> picks, without submitting it; the attempt's id.</summary>
-    private static async Task<Guid> StartAndAnswerAsync(HttpClient client, Opened opened, Func<SentQuestion, IReadOnlyList<Guid>> choose, CancellationToken cancellationToken)
+    private static async Task<Guid> StartAndAnswerAsync(
+        HttpClient client,
+        Opened opened,
+        Func<SentQuestion, IReadOnlyList<Guid>> choose,
+        CancellationToken cancellationToken)
     {
         using (var started = await StartAsync(client, opened.ExaminationId, cancellationToken))
         {
-            started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
+            started.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                await started.Content.ReadAsStringAsync(cancellationToken));
         }
 
         foreach (var question in opened.Definition.Questions)
         {
-            using var answered = await AnswerAsync(client, opened.ExaminationId, question.QuestionId, choose(question), cancellationToken);
-            answered.StatusCode.ShouldBe(HttpStatusCode.NoContent, await answered.Content.ReadAsStringAsync(cancellationToken));
+            using var answered = await AnswerAsync(
+                client,
+                opened.ExaminationId,
+                question.QuestionId,
+                choose(question),
+                cancellationToken);
+            answered.StatusCode.ShouldBe(
+                HttpStatusCode.NoContent,
+                await answered.Content.ReadAsStringAsync(cancellationToken));
         }
 
         var examination = await ReadExaminationAsync(client, opened.Completed.SessionId, cancellationToken);
@@ -126,7 +176,10 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     }
 
     /// <summary>Every message the queue receives while the test watches it, for several passes of every sweep.</summary>
-    private static async Task<List<JsonElement>> ReceivedWhileWatchingAsync(BrokerChannel channel, string queue, CancellationToken cancellationToken)
+    private static async Task<List<JsonElement>> ReceivedWhileWatchingAsync(
+        BrokerChannel channel,
+        string queue,
+        CancellationToken cancellationToken)
     {
         List<JsonElement> received = [];
         var started = TimeProvider.System.GetTimestamp();
@@ -146,7 +199,9 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
     /// carries them, with the announcements' envelopes, rolls back, as a crash between the append and the outbox commit
     /// leaves it. Only that stream is refused, so the other tests of the run go on as before.
     /// </summary>
-    private async Task<IAsyncDisposable> KilledAnnouncementsAsync(Guid examination, CancellationToken cancellationToken)
+    private async Task<IAsyncDisposable> KilledAnnouncementsAsync(
+        Guid examination,
+        CancellationToken cancellationToken)
     {
         var name = $"kill_announcements_{examination:N}";
         await ExecuteAsync(
@@ -161,10 +216,14 @@ public class AssessmentLockAnnouncementSweepTests(AspireFixture aspire)
             create trigger {name} before insert on assessment.announced_events for each row execute function assessment.{name}();
             """,
             cancellationToken);
-        return new Revived(() => ExecuteAsync($"drop trigger {name} on assessment.announced_events; drop function assessment.{name}();", CancellationToken.None));
+        return new Revived(() => ExecuteAsync(
+            $"drop trigger {name} on assessment.announced_events; drop function assessment.{name}();",
+            CancellationToken.None));
     }
 
-    private async Task ExecuteAsync(string statement, CancellationToken cancellationToken)
+    private async Task ExecuteAsync(
+        string statement,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(statement, connection);

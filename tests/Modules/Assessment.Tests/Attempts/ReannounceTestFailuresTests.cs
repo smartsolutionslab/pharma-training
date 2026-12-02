@@ -73,7 +73,11 @@ public class ReannounceTestFailuresTests
         var index = stream.ToList().FindIndex(stored => stored is AttemptSubmitted);
         var submitted = (AttemptSubmitted)stream[index];
         submitted.Outcome.ShouldBe(AttemptOutcome.Passed);
-        unannounced.Stored.Add(new PlantedExaminationEvent<AttemptSubmitted>(submitted, await LoadedAsync(), index + 1L, Now.AddMinutes(-10)));
+        unannounced.Stored.Add(new PlantedExaminationEvent<AttemptSubmitted>(
+            submitted,
+            await LoadedAsync(),
+            index + 1L,
+            Now.AddMinutes(-10)));
 
         var passed = await PassAsync();
 
@@ -168,7 +172,10 @@ public class ReannounceTestFailuresTests
         unitOfWork.Commits.ShouldBe(1);
     }
 
-    private static AnnouncementSweepSettings Settings(string? gracePeriod = null, string? lookback = null, string? batchSize = null) =>
+    private static AnnouncementSweepSettings Settings(
+        string? gracePeriod = null,
+        string? lookback = null,
+        string? batchSize = null) =>
         AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
                 .AddInMemoryCollection(
@@ -181,7 +188,9 @@ public class ReannounceTestFailuresTests
             "Assessment");
 
     /// <summary>The examination as its stream holds it now.</summary>
-    private async Task<Examination> LoadedAsync() => (await examination.Store.LoadAsync<Examination>(examination.Examination, Token)).Value;
+    private async Task<Examination> LoadedAsync() => (await examination.Store.LoadAsync<Examination>(
+        examination.Examination,
+        Token)).Value;
 
     /// <summary>Every failed AttemptSubmitted of the examination's stream, at its version, stored a while ago, with the examination.</summary>
     private async Task<List<PlantedExaminationEvent<AttemptSubmitted>>> FailuresAsync()
@@ -190,7 +199,11 @@ public class ReannounceTestFailuresTests
         return [.. examination.Stream()
             .Select((stored, index) => (Stored: stored, StreamVersion: index + 1L))
             .Where(stored => stored.Stored is AttemptSubmitted { Outcome: AttemptOutcome.Failed })
-            .Select(stored => new PlantedExaminationEvent<AttemptSubmitted>((AttemptSubmitted)stored.Stored, loaded, stored.StreamVersion, Now.AddMinutes(-10)))];
+            .Select(stored => new PlantedExaminationEvent<AttemptSubmitted>(
+                (AttemptSubmitted)stored.Stored,
+                loaded,
+                stored.StreamVersion,
+                Now.AddMinutes(-10)))];
     }
 
     private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings? settings = null) =>

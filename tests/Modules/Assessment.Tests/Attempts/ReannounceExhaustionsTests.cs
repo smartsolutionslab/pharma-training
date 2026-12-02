@@ -99,7 +99,10 @@ public class ReannounceExhaustionsTests
         (asked.StoredFrom, asked.StoredUntil, asked.Limit).ShouldBe((now - TimeSpan.FromDays(2), now - TimeSpan.FromSeconds(30), 7));
     }
 
-    private static AnnouncementSweepSettings Settings(string? gracePeriod = null, string? lookback = null, string? batchSize = null) =>
+    private static AnnouncementSweepSettings Settings(
+        string? gracePeriod = null,
+        string? lookback = null,
+        string? batchSize = null) =>
         AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
                 .AddInMemoryCollection(

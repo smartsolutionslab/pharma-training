@@ -32,7 +32,9 @@ public class AppHostMigrationsTests
         var services = PublishedAppHost.Services(builder);
 
         services.ShouldNotBeEmpty();
-        builder.Resources.Select(resource => resource.Name).ShouldNotContain(Migrations, "Run mode has no migrations job.");
+        builder.Resources.Select(resource => resource.Name).ShouldNotContain(
+            Migrations,
+            "Run mode has no migrations job.");
         foreach (var service in services)
         {
             var module = service.Name;
@@ -43,7 +45,9 @@ public class AppHostMigrationsTests
             service.Annotations.OfType<WaitAnnotation>()
                 .Where(wait => wait.Resource == runner)
                 .Select(wait => wait.WaitType)
-                .ShouldBe([WaitType.WaitForCompletion], $"{module} should start only once {module}-migrations has completed.");
+                .ShouldBe(
+                    [WaitType.WaitForCompletion],
+                    $"{module} should start only once {module}-migrations has completed.");
 
             var environment = await EnvironmentAsync(builder, runner);
             environment.ShouldContainKey("Migrations__Module");
@@ -56,16 +60,22 @@ public class AppHostMigrationsTests
     [Fact]
     public async Task No_migrations_run_as_a_container_app_of_their_own()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var modules = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
 
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         modules.ShouldNotBeEmpty();
         var perModule = modules.Select(module => $"{module}-migrations").ToList();
         builder.Resources.Select(resource => resource.Name).Intersect(perModule)
             .ShouldBeEmpty("Published, a module's migrations run in its service's init container, not as a resource of their own.");
-        bicep.ContainerApps.Keys.Where(app => app == Migrations || app.EndsWith("-migrations", StringComparison.Ordinal))
+        bicep.ContainerApps.Keys.Where(app => app == Migrations || app.EndsWith(
+            "-migrations",
+            StringComparison.Ordinal))
             .ShouldBeEmpty("These migrations are published as Container Apps of their own.");
         bicep.Files.Keys.Where(path => perModule.Any(name => path == $"{name}/{name}.bicep"))
             .ShouldBeEmpty("Publishing wrote a module for a migrations app of a module's own.");
@@ -74,38 +84,56 @@ public class AppHostMigrationsTests
     [Fact]
     public async Task The_migrations_image_is_published_once_as_a_job_nobody_starts()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var runners = builder.Resources.OfType<DotnetProjectResource>()
             .Where(project => Path.GetFileName(project.GetProjectMetadata().ProjectPath) == "MigrationRunner.csproj")
             .Select(project => project.Name)
             .ToList();
 
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         runners.ShouldBe([Migrations], "Published, the MigrationRunner should be one resource, migrations.");
-        bicep.Files.Where(file => file.Value.Contains("'Microsoft.App/jobs@", StringComparison.Ordinal)).Select(file => file.Key)
-            .ShouldBe([$"{Migrations}/{Migrations}.bicep"], "Exactly one Container Apps job should be published, migrations.");
+        bicep.Files.Where(file => file.Value.Contains(
+            "'Microsoft.App/jobs@",
+            StringComparison.Ordinal)).Select(file => file.Key)
+            .ShouldBe(
+                [$"{Migrations}/{Migrations}.bicep"],
+                "Exactly one Container Apps job should be published, migrations.");
         var job = bicep.Module(Migrations);
         var configuration = PublishedBicep.Block(job, "configuration");
-        configuration.ShouldMatch(@"\btriggerType:\s*'Manual'", "The migrations job should start only when someone starts it, and nobody does.");
+        configuration.ShouldMatch(
+            @"\btriggerType:\s*'Manual'",
+            "The migrations job should start only when someone starts it, and nobody does.");
         PublishedBicep.Block(configuration, "manualTriggerConfig").ShouldMatch(@"\bparallelism:\s*1\b");
         PublishedBicep.Block(configuration, "manualTriggerConfig").ShouldMatch(@"\breplicaCompletionCount:\s*1\b");
         configuration.ShouldMatch(@"\breplicaRetryLimit:\s*0\b");
         PublishedBicep.SecureParameters(job).ShouldBeEmpty("The migrations job receives a secret as a value.");
         PublishedBicep.Array(configuration, "secrets").ShouldBeEmpty("The migrations job has secrets of its own.");
         job.ShouldNotContain("keyVaultUrl", Case.Sensitive, "The migrations job reads a Key Vault secret.");
-        UserAssignedIdentities(job).ShouldAllBe(identity => identity == RegistryIdentity, "The migrations job runs under an identity besides the registry's.");
+        UserAssignedIdentities(job).ShouldAllBe(
+            identity => identity == RegistryIdentity,
+            "The migrations job runs under an identity besides the registry's.");
         bicep.Identities().ShouldNotContain($"{Migrations}-identity", "The migrations job has an identity of its own.");
-        bicep.Files["main.bicep"].ShouldNotMatch(@"(?m)^module\s+migrations_roles_\w+\s", "The migrations job is granted roles of its own.");
+        bicep.Files["main.bicep"].ShouldNotMatch(
+            @"(?m)^module\s+migrations_roles_\w+\s",
+            "The migrations job is granted roles of its own.");
     }
 
     [Fact]
     public async Task Every_service_runs_its_migrations_first_as_an_init_container()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var modules = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
 
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         modules.ShouldNotBeEmpty();
         List<string> problems = [];
@@ -168,10 +196,14 @@ public class AppHostMigrationsTests
     [Fact]
     public async Task Only_the_init_stage_sees_the_administrator()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var modules = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
 
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         modules.ShouldNotBeEmpty();
         List<string> problems = [];
@@ -179,8 +211,13 @@ public class AppHostMigrationsTests
         {
             bicep.ContainerApps.ShouldContainKey(module);
             var app = bicep.ContainerApps[module];
-            var settings = PublishedBicep.Objects(PublishedBicep.Array(PublishedBicep.Block(app, "configuration"), "identitySettings"))
-                .ToDictionary(setting => PublishedBicep.Property(setting, "identity"), setting => PublishedBicep.Property(setting, "lifecycle"), StringComparer.Ordinal);
+            var settings = PublishedBicep.Objects(PublishedBicep.Array(
+                PublishedBicep.Block(app, "configuration"),
+                "identitySettings"))
+                .ToDictionary(
+                    setting => PublishedBicep.Property(setting, "identity"),
+                    setting => PublishedBicep.Property(setting, "lifecycle"),
+                    StringComparer.Ordinal);
             var migrationsIdentity = $"{module}_migrations_identity_outputs_id";
             var ownIdentity = $"{module}_identity_outputs_id";
             if (settings.GetValueOrDefault(migrationsIdentity) != "None")
@@ -194,7 +231,9 @@ public class AppHostMigrationsTests
             }
 
             var secrets = PublishedBicep.SecretEntries(app);
-            var main = PublishedBicep.Objects(PublishedBicep.Array(app, "containers")).SingleOrDefault(container => PublishedBicep.Property(container, "name") == module);
+            var main = PublishedBicep.Objects(PublishedBicep.Array(
+                app,
+                "containers")).SingleOrDefault(container => PublishedBicep.Property(container, "name") == module);
             if (main is null)
             {
                 problems.Add($"{module} has no main container named '{module}'.");
@@ -226,10 +265,14 @@ public class AppHostMigrationsTests
     [Fact]
     public async Task Every_service_logs_in_with_its_own_role()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var modules = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
 
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         modules.ShouldNotBeEmpty();
         var server = bicep.Module("postgres");
@@ -242,7 +285,9 @@ public class AppHostMigrationsTests
             bicep.ContainerApps.ShouldContainKey(module);
             var app = bicep.ContainerApps[module];
             var secrets = PublishedBicep.SecretEntries(app);
-            var main = PublishedBicep.Objects(PublishedBicep.Array(app, "containers")).SingleOrDefault(container => PublishedBicep.Property(container, "name") == module);
+            var main = PublishedBicep.Objects(PublishedBicep.Array(
+                app,
+                "containers")).SingleOrDefault(container => PublishedBicep.Property(container, "name") == module);
             var login = main is null ? null : PublishedBicep.EnvironmentOf(main).SingleOrDefault(entry => entry.Name == "ConnectionStrings__database");
             var secret = secrets.SingleOrDefault(entry => entry.Name == login?.SecretRef);
             if (login is null || login.SecretRef.Length == 0 || secret is null)
@@ -277,7 +322,11 @@ public class AppHostMigrationsTests
                 problems.Add($"'{secretName}' does not name Database={module}: {value}");
             }
 
-            if (!Regex.IsMatch(value, $@"(^|;)Password=\$\{{guid\(database_roles_key,\s*'{Regex.Escape(module)}'\)\}}(;|$)", RegexOptions.None, TimeSpan.FromSeconds(1)))
+            if (!Regex.IsMatch(
+                value,
+                $@"(^|;)Password=\$\{{guid\(database_roles_key,\s*'{Regex.Escape(module)}'\)\}}(;|$)",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1)))
             {
                 problems.Add($"'{secretName}''s password is not ${{guid(database_roles_key, '{module}')}}: {value}");
             }
@@ -288,13 +337,19 @@ public class AppHostMigrationsTests
             }
         }
 
-        if (!Regex.IsMatch(server, @"(?m)^@secure\(\)\s*\r?\n\s*param\s+database_roles_key\s+string\s*$", RegexOptions.None, TimeSpan.FromSeconds(1)))
+        if (!Regex.IsMatch(
+            server,
+            @"(?m)^@secure\(\)\s*\r?\n\s*param\s+database_roles_key\s+string\s*$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)))
         {
             problems.Add("postgres/postgres.bicep declares no @secure() parameter database_roles_key for the roles' passwords.");
         }
 
         var expected = modules.Append("keycloak").Select(RoleSecret).Order(StringComparer.Ordinal).ToList();
-        var written = PublishedBicep.VaultSecretsWritten(server).Where(name => name.EndsWith("-database-app", StringComparison.Ordinal)).ToList();
+        var written = PublishedBicep.VaultSecretsWritten(server).Where(name => name.EndsWith(
+            "-database-app",
+            StringComparison.Ordinal)).ToList();
         if (!written.SequenceEqual(expected, StringComparer.Ordinal))
         {
             problems.Add($"postgres/postgres.bicep should write a role's connection string for each service's module and for Keycloak, and no other database: {string.Join(", ", expected)}. It writes: {string.Join(", ", written)}");
@@ -306,23 +361,35 @@ public class AppHostMigrationsTests
     [Fact]
     public async Task Every_service_deploys_after_the_migrations_image()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var services = PublishedAppHost.Services(builder);
 
         services.ShouldNotBeEmpty();
         foreach (var service in services)
         {
-            var dependencies = await service.GetResourceDependenciesAsync(builder.ExecutionContext, ResourceDependencyDiscoveryMode.DirectOnly, TestContext.Current.CancellationToken);
+            var dependencies = await service.GetResourceDependenciesAsync(
+                builder.ExecutionContext,
+                ResourceDependencyDiscoveryMode.DirectOnly,
+                TestContext.Current.CancellationToken);
 
             dependencies.Select(dependency => dependency.Name)
-                .ShouldContain(Migrations, $"{service.Name} may deploy before the image of its init container is pushed.");
+                .ShouldContain(
+                    Migrations,
+                    $"{service.Name} may deploy before the image of its init container is pushed.");
         }
     }
 
     /// <summary>A resource's environment as its model sets it, values unresolved.</summary>
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(IDistributedApplicationTestingBuilder builder, DotnetProjectResource resource)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        IDistributedApplicationTestingBuilder builder,
+        DotnetProjectResource resource)
     {
-        var context = new EnvironmentCallbackContext(builder.ExecutionContext, resource, cancellationToken: TestContext.Current.CancellationToken);
+        var context = new EnvironmentCallbackContext(
+            builder.ExecutionContext,
+            resource,
+            cancellationToken: TestContext.Current.CancellationToken);
         foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await callback.Callback(context);
@@ -344,6 +411,10 @@ public class AppHostMigrationsTests
 
     /// <summary>The user-assigned identities a module's resource runs under, as the parameters naming their ids.</summary>
     private static List<string> UserAssignedIdentities(string bicep) =>
-        [.. Regex.Matches(PublishedBicep.Block(bicep, "userAssignedIdentities"), @"'\$\{(?<identity>\w+)\}'", RegexOptions.None, TimeSpan.FromSeconds(1))
+        [.. Regex.Matches(
+            PublishedBicep.Block(bicep, "userAssignedIdentities"),
+            @"'\$\{(?<identity>\w+)\}'",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .Select(match => match.Groups["identity"].Value)];
 }

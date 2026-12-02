@@ -25,14 +25,13 @@ public sealed partial class WorkflowsRunTheAspireCliNatively : IArchitectureRule
         }
 
         var workflows = directory is null ? string.Empty : Path.Combine(directory.FullName, ".github", "workflows");
-        if (!Directory.Exists(workflows))
-        {
-            return [];
-        }
+        if (!Directory.Exists(workflows)) return [];
 
         List<string> violations = [];
         foreach (var name in Directory.EnumerateFiles(workflows)
-            .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".yaml", StringComparison.Ordinal))
+            .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
+                ".yaml",
+                StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .Order(StringComparer.Ordinal))
         {

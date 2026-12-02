@@ -5,7 +5,10 @@ public sealed class TestAttempt
 {
     private readonly Dictionary<QuestionVersionId, IReadOnlyList<AnswerOptionId>> answers = [];
 
-    internal TestAttempt(AttemptId id, AttemptNumber number, IReadOnlyList<QuestionVersionId> questions)
+    internal TestAttempt(
+        AttemptId id,
+        AttemptNumber number,
+        IReadOnlyList<QuestionVersionId> questions)
     {
         Id = id;
         Number = number;
@@ -28,9 +31,14 @@ public sealed class TestAttempt
     /// <summary>The chapters of the questions this attempt got wrong, once submitted; none before.</summary>
     public IReadOnlyList<ChapterId> FailedChapters { get; private set; } = [];
 
-    internal void Answer(QuestionVersionId question, IReadOnlyList<AnswerOptionId> chosen) => answers[question] = chosen;
+    internal void Answer(
+        QuestionVersionId question,
+        IReadOnlyList<AnswerOptionId> chosen) => answers[question] = chosen;
 
-    internal void Close(ScorePercent score, AttemptOutcome outcome, IReadOnlyList<ChapterId> failedChapters)
+    internal void Close(
+        ScorePercent score,
+        AttemptOutcome outcome,
+        IReadOnlyList<ChapterId> failedChapters)
     {
         Score = score;
         Outcome = outcome;

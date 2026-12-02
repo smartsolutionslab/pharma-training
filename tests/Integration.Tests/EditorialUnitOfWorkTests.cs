@@ -37,7 +37,9 @@ public class EditorialUnitOfWorkTests(AspireFixture aspire)
         await new ErasedPersonStore(context).HoldAsync(PersonId.From(Guid.CreateVersion7()), cancellationToken);
         await context.Database.ExecuteSqlRawAsync(DuplicatesCheckedAtCommit, cancellationToken);
         var failed = await Should.ThrowAsync<PostgresException>(() => context.Database.CommitTransactionAsync(cancellationToken));
-        failed.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation, "the commit must fail at the deferred check, or the test does not exercise the path it guards");
+        failed.SqlState.ShouldBe(
+            PostgresErrorCodes.UniqueViolation,
+            "the commit must fail at the deferred check, or the test does not exercise the path it guards");
 
         await Should.NotThrowAsync(() => unitOfWork.RollbackAsync(cancellationToken));
 

@@ -86,20 +86,36 @@ public class CourseStartTests
             first,
             Timestamp.From(Monday));
 
-        Should.Throw<GuardException>(() => CourseStart.For(Option<LearningSessionStart>.Some(elsewhere), Published([first])));
+        Should.Throw<GuardException>(() => CourseStart.For(
+            Option<LearningSessionStart>.Some(elsewhere),
+            Published([first])));
     }
 
     private Option<LearningSessionStart> Running(CourseVersionId version) =>
-        Option<LearningSessionStart>.Some(LearningSessionStart.Of(LearningSessionId.From(Guid.CreateVersion7()), Learner, course, version, Timestamp.From(Monday)));
+        Option<LearningSessionStart>.Some(LearningSessionStart.Of(
+            LearningSessionId.From(Guid.CreateVersion7()),
+            Learner,
+            course,
+            version,
+            Timestamp.From(Monday)));
 
     /// <summary>The course with the versions numbered in the order given, the retired ones among them retired.</summary>
-    private PublishedCourse Published(IReadOnlyList<CourseVersionId> versions, IReadOnlyList<CourseVersionId>? retired = null)
+    private PublishedCourse Published(
+        IReadOnlyList<CourseVersionId> versions,
+        IReadOnlyList<CourseVersionId>? retired = null)
     {
         List<CourseVersion> published =
         [
-            .. versions.Select((version, index) => CourseVersion.Published(version, course, VersionNumber.From(index + 1), CourseTitle.From($"Hygiene {index + 1}"), ValidityMonths.From(24))),
+            .. versions.Select((version, index) => CourseVersion.Published(
+                version,
+                course,
+                VersionNumber.From(index + 1),
+                CourseTitle.From($"Hygiene {index + 1}"),
+                ValidityMonths.From(24))),
         ];
-        List<CourseVersionRetirement> retirements = [.. (retired ?? []).Select(version => CourseVersionRetirement.Of(version, course))];
+        List<CourseVersionRetirement> retirements = [.. (retired ?? []).Select(version => CourseVersionRetirement.Of(
+            version,
+            course))];
         return PublishedCourse.Of(course, published, retirements).Value;
     }
 }

@@ -9,7 +9,9 @@ public class SolutionsGoOnlyToAssessmentTests
     [Fact]
     public void A_consumer_of_the_test_definition_outside_assessment_fails_the_rule()
     {
-        var violations = SolutionsGoOnlyToAssessment.Violations([typeof(ProbeTestDefinitionConsumer)], "Assessment.").ToList();
+        var violations = SolutionsGoOnlyToAssessment.Violations(
+            [typeof(ProbeTestDefinitionConsumer)],
+            "Assessment.").ToList();
 
         violations.ShouldHaveSingleItem().ShouldContain(nameof(ProbeTestDefinitionConsumer));
     }
@@ -27,7 +29,9 @@ public class SolutionsGoOnlyToAssessmentTests
     {
         var probeAssembly = typeof(ProbeTestDefinitionConsumer).Assembly.GetName().Name ?? string.Empty;
 
-        var violations = SolutionsGoOnlyToAssessment.Violations([typeof(ProbeTestDefinitionConsumer)], probeAssembly[..^1]).ToList();
+        var violations = SolutionsGoOnlyToAssessment.Violations(
+            [typeof(ProbeTestDefinitionConsumer)],
+            probeAssembly[..^1]).ToList();
 
         violations.ShouldHaveSingleItem().ShouldContain(nameof(ProbeTestDefinitionConsumer));
     }
@@ -35,7 +39,9 @@ public class SolutionsGoOnlyToAssessmentTests
     [Fact]
     public void A_consumer_that_inherits_its_handler_fails_the_rule()
     {
-        var violations = SolutionsGoOnlyToAssessment.Violations([typeof(ProbeInheritedTestDefinitionConsumer)], "Assessment.").ToList();
+        var violations = SolutionsGoOnlyToAssessment.Violations(
+            [typeof(ProbeInheritedTestDefinitionConsumer)],
+            "Assessment.").ToList();
 
         violations.ShouldHaveSingleItem().ShouldContain(nameof(ProbeInheritedTestDefinitionConsumer));
     }
@@ -55,7 +61,9 @@ public class SolutionsGoOnlyToAssessmentTests
     [Fact]
     public void A_consumer_of_test_definition_v2_outside_assessment_fails_the_rule()
     {
-        var violations = SolutionsGoOnlyToAssessment.Violations([typeof(ProbeTestDefinitionV2Consumer)], "Assessment.").ToList();
+        var violations = SolutionsGoOnlyToAssessment.Violations(
+            [typeof(ProbeTestDefinitionV2Consumer)],
+            "Assessment.").ToList();
 
         violations.ShouldHaveSingleItem().ShouldContain(nameof(ProbeTestDefinitionV2Consumer));
         violations.ShouldHaveSingleItem().ShouldContain(nameof(TestDefinitionPublishedV2));
@@ -65,7 +73,9 @@ public class SolutionsGoOnlyToAssessmentTests
     [Fact]
     public void A_consumer_that_takes_the_test_definition_document_outside_assessment_fails_the_rule()
     {
-        var violations = SolutionsGoOnlyToAssessment.Violations([typeof(ProbeTestDefinitionContentConsumer)], "Assessment.").ToList();
+        var violations = SolutionsGoOnlyToAssessment.Violations(
+            [typeof(ProbeTestDefinitionContentConsumer)],
+            "Assessment.").ToList();
 
         violations.ShouldHaveSingleItem().ShouldContain(nameof(ProbeTestDefinitionContentConsumer));
         violations.ShouldHaveSingleItem().ShouldContain(nameof(TestDefinitionContentV1));
@@ -76,7 +86,9 @@ public class SolutionsGoOnlyToAssessmentTests
     {
         var probeAssembly = typeof(ProbeTestDefinitionV2Consumer).Assembly.GetName().Name ?? string.Empty;
 
-        SolutionsGoOnlyToAssessment.Violations([typeof(ProbeTestDefinitionV2Consumer), typeof(ProbeTestDefinitionContentConsumer)], probeAssembly).ShouldBeEmpty();
+        SolutionsGoOnlyToAssessment.Violations(
+            [typeof(ProbeTestDefinitionV2Consumer), typeof(ProbeTestDefinitionContentConsumer)],
+            probeAssembly).ShouldBeEmpty();
     }
 
     [Fact]

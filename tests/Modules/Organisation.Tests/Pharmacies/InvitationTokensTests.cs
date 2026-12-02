@@ -11,5 +11,7 @@ public class InvitationTokensTests
 
     [Fact]
     public void A_thousand_tokens_are_a_thousand_different_ones() =>
-        Enumerable.Range(0, 1000).Select(_ => InvitationTokens.Next().Value).Distinct(StringComparer.Ordinal).Count().ShouldBe(1000);
+        Enumerable.Range(
+            0,
+            1000).Select(_ => InvitationTokens.Next().Value).Distinct(StringComparer.Ordinal).Count().ShouldBe(1000);
 }

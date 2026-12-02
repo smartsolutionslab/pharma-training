@@ -26,10 +26,18 @@ internal sealed class SeederHarness
     public StringWriter Output { get; } = new();
 
     /// <summary>One run to its end; answers the exit code.</summary>
-    public async Task<int> RunAsync(SeedPlan plan, IConfiguration? configuration = null)
+    public async Task<int> RunAsync(
+        SeedPlan plan,
+        IConfiguration? configuration = null)
     {
         var started = TimeProvider.System.GetTimestamp();
-        var run = SeederRun.RunAsync(configuration ?? LocalSettings.Build(), plan, App, Time, Output, TestContext.Current.CancellationToken);
+        var run = SeederRun.RunAsync(
+            configuration ?? LocalSettings.Build(),
+            plan,
+            App,
+            Time,
+            Output,
+            TestContext.Current.CancellationToken);
         while (!run.IsCompleted)
         {
             if (TimeProvider.System.GetElapsedTime(started) > WallClockLimit)

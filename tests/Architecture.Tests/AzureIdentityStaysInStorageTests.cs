@@ -18,7 +18,9 @@ public class AzureIdentityStaysInStorageTests
             }
             """;
 
-        var violation = AzureIdentityStaysInStorage.Violations("src/BuildingBlocks/Llm/ModelCredential.cs", source).ShouldHaveSingleItem();
+        var violation = AzureIdentityStaysInStorage.Violations(
+            "src/BuildingBlocks/Llm/ModelCredential.cs",
+            source).ShouldHaveSingleItem();
 
         violation.ShouldContain("src/BuildingBlocks/Llm/ModelCredential.cs:1");
         violation.ShouldContain("SmartSolutionsLab.PharmaTraining.BuildingBlocks.Llm");

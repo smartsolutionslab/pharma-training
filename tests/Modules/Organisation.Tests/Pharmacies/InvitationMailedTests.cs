@@ -32,8 +32,14 @@ public class InvitationMailedTests
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
 
         pharmacy.Membership(membership).InvitationVersion.ShouldBe(InvitationVersion.First);
-        pharmacy.RenewInvitation(membership, Timestamp.From(time.GetUtcNow().AddMinutes(10)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.RenewInvitation(membership, Timestamp.From(time.GetUtcNow().AddMinutes(20)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.RenewInvitation(
+            membership,
+            Timestamp.From(time.GetUtcNow().AddMinutes(10)),
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.RenewInvitation(
+            membership,
+            Timestamp.From(time.GetUtcNow().AddMinutes(20)),
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationVersion.ShouldBe(InvitationVersion.From(3));
         pharmacy.Membership(membership).InvitationVersion.Value.ShouldBe(3);
@@ -73,7 +79,10 @@ public class InvitationMailedTests
         switch (which)
         {
             case "renewed":
-                pharmacy.RenewInvitation(membership, Timestamp.From(time.GetUtcNow().AddMinutes(10)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+                pharmacy.RenewInvitation(
+                    membership,
+                    Timestamp.From(time.GetUtcNow().AddMinutes(10)),
+                    InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
                 break;
             case "revoked":
                 pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
@@ -100,7 +109,9 @@ public class InvitationMailedTests
         store.LoseNextCommit();
 
         // Awaited directly: a throw here would make Wolverine mail the version a second time.
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         await mails.Received(1).SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
@@ -125,7 +136,9 @@ public class InvitationMailedTests
         });
 
         // Awaited directly: a throw here would make Wolverine mail the version a second time.
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         await mails.Received(1).SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
@@ -141,11 +154,16 @@ public class InvitationMailedTests
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             // The renewal lands on the consumer's own copy between the send and the mark, so the mark is refused.
-            pharmacy.RenewInvitation(membership, Timestamp.From(time.GetUtcNow().AddMinutes(10)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            pharmacy.RenewInvitation(
+                membership,
+                Timestamp.From(time.GetUtcNow().AddMinutes(10)),
+                InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
             return Task.CompletedTask;
         });
 
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         pharmacy.Membership(membership).InvitationMailedFor.ShouldBeNull();
         store.Commits.ShouldBe(1, "the refused mark was committed");
@@ -161,7 +179,9 @@ public class InvitationMailedTests
         pharmacy.IssueInvitationLink(membership, token, Now()).IsSuccess.ShouldBeTrue();
         pharmacy.Stored(store);
 
-        var found = await store.LoadByInvitationAsync(InvitationTokenHash.Of(token), TestContext.Current.CancellationToken);
+        var found = await store.LoadByInvitationAsync(
+            InvitationTokenHash.Of(token),
+            TestContext.Current.CancellationToken);
 
         found.HasValue.ShouldBeTrue();
         found.Value.Membership(membership).InvitationLinks.ShouldHaveSingleItem().Hash.ShouldBe(InvitationTokenHash.Of(token));

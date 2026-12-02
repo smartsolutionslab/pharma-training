@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence;
 
-public sealed class OrganisationDbContext(DbContextOptions<OrganisationDbContext> options, IServiceProvider services)
+public sealed class OrganisationDbContext(
+    DbContextOptions<OrganisationDbContext> options,
+    IServiceProvider services)
     : ModuleDbContext(options, services, Schema)
 {
     /// <summary>The module's tables and its migrations history live in this schema.</summary>

@@ -52,7 +52,15 @@ public class AssignmentMappingsTests
     {
         var course = CourseId.From(Guid.CreateVersion7());
         var pharmacy = PharmacyId.From(Guid.CreateVersion7());
-        var assignment = Assignment.Assign(AssignmentId.New(), Anna, pharmacy, course, EndOfMarch, null, Manager, Timestamp.From(Monday)).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            pharmacy,
+            course,
+            EndOfMarch,
+            null,
+            Manager,
+            Timestamp.From(Monday)).Value;
 
         var dto = assignment.ToDto();
 
@@ -73,11 +81,21 @@ public class AssignmentMappingsTests
     [Fact]
     public void A_completed_yearly_assignment_maps_its_recurrence_and_its_instants()
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), Anna, PharmacyId.From(Guid.CreateVersion7()), CourseId.From(Guid.CreateVersion7()), EndOfMarch, RecurrenceInterval.Yearly, Manager, Timestamp.From(Monday)).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            PharmacyId.From(Guid.CreateVersion7()),
+            CourseId.From(Guid.CreateVersion7()),
+            EndOfMarch,
+            RecurrenceInterval.Yearly,
+            Manager,
+            Timestamp.From(Monday)).Value;
         var started = Monday.AddHours(1);
         var completed = Monday.AddHours(2);
         assignment.MarkStarted(Timestamp.From(started));
-        assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(completed)).IsSuccess.ShouldBeTrue();
+        assignment.Complete(
+            CertificateId.From(Guid.CreateVersion7()),
+            Timestamp.From(completed)).IsSuccess.ShouldBeTrue();
 
         var dto = assignment.ToDto();
 
@@ -91,11 +109,24 @@ public class AssignmentMappingsTests
     public void A_due_date_change_maps_field_by_field()
     {
         var at = Timestamp.From(Monday.AddDays(1));
-        var change = new AssignmentChange(AssignmentChangeKind.DueDateChanged, Manager, at, EndOfMarch, EndOfApril, ChangeReason.From("Urlaub"));
+        var change = new AssignmentChange(
+            AssignmentChangeKind.DueDateChanged,
+            Manager,
+            at,
+            EndOfMarch,
+            EndOfApril,
+            ChangeReason.From("Urlaub"));
 
         var dto = change.ToDto(learner: Anna);
 
-        dto.ShouldBe(new ComplianceAssignmentChangeDto(ComplianceAssignmentChangeKind.DueDateChanged, Manager.Value, at.Value, EndOfMarch.Value, EndOfApril.Value, "Urlaub", BySelf: false));
+        dto.ShouldBe(new ComplianceAssignmentChangeDto(
+            ComplianceAssignmentChangeKind.DueDateChanged,
+            Manager.Value,
+            at.Value,
+            EndOfMarch.Value,
+            EndOfApril.Value,
+            "Urlaub",
+            BySelf: false));
     }
 
     [Fact]
@@ -106,15 +137,33 @@ public class AssignmentMappingsTests
 
         var dto = change.ToDto(learner: Anna);
 
-        dto.ShouldBe(new ComplianceAssignmentChangeDto(ComplianceAssignmentChangeKind.Cancelled, Anna.Value, at.Value, null, null, null, BySelf: true));
+        dto.ShouldBe(new ComplianceAssignmentChangeDto(
+            ComplianceAssignmentChangeKind.Cancelled,
+            Anna.Value,
+            at.Value,
+            null,
+            null,
+            null,
+            BySelf: true));
     }
 
     [Fact]
     public void An_assignments_history_maps_entry_by_entry_in_the_order_it_was_kept()
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), Anna, PharmacyId.From(Guid.CreateVersion7()), CourseId.From(Guid.CreateVersion7()), EndOfMarch, null, Manager, Timestamp.From(Monday)).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            PharmacyId.From(Guid.CreateVersion7()),
+            CourseId.From(Guid.CreateVersion7()),
+            EndOfMarch,
+            null,
+            Manager,
+            Timestamp.From(Monday)).Value;
         assignment.ChangeDueDate(EndOfApril, Manager, null, Timestamp.From(Monday.AddDays(1))).IsSuccess.ShouldBeTrue();
-        assignment.Cancel(Anna, ChangeReason.MembershipEnded, Timestamp.From(Monday.AddDays(2))).IsSuccess.ShouldBeTrue();
+        assignment.Cancel(
+            Anna,
+            ChangeReason.MembershipEnded,
+            Timestamp.From(Monday.AddDays(2))).IsSuccess.ShouldBeTrue();
 
         var dto = assignment.ToDto();
 

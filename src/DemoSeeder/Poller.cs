@@ -4,13 +4,18 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// Waits for what the services learn of each other through events: looks again after 1, 2, 4, then every 5 seconds of
 /// the <see cref="TimeProvider"/>, and gives up after the limit, naming what it waited for and the last answer.
 /// </summary>
-internal sealed class Poller(TimeProvider time, TimeSpan timeout)
+internal sealed class Poller(
+    TimeProvider time,
+    TimeSpan timeout)
 {
     private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(1);
 
     private static readonly TimeSpan LongestDelay = TimeSpan.FromSeconds(5);
 
-    public async Task<T> UntilAsync<T>(string what, Func<CancellationToken, Task<Polled<T>>> look, CancellationToken cancellationToken)
+    public async Task<T> UntilAsync<T>(
+        string what,
+        Func<CancellationToken, Task<Polled<T>>> look,
+        CancellationToken cancellationToken)
         where T : class
     {
         var deadline = time.GetUtcNow() + timeout;
@@ -18,10 +23,7 @@ internal sealed class Poller(TimeProvider time, TimeSpan timeout)
         while (true)
         {
             var polled = await look(cancellationToken);
-            if (polled.Value is not null)
-            {
-                return polled.Value;
-            }
+            if (polled.Value is not null) return polled.Value;
 
             if (time.GetUtcNow() >= deadline)
             {

@@ -28,7 +28,11 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("developer");
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
 
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
 
         var version = await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
         version.CourseId.ShouldBe(published.CourseId);
@@ -42,8 +46,15 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         version.Chapters[0].Text.ShouldBe("# Grundlagen\n\nKühlkette **immer** einhalten.");
         version.Chapters[1].VideoDurationSeconds.ShouldBe(420);
         var listed = await ListedAsync(client, published.CourseId, cancellationToken);
-        listed.ShouldHaveSingleItem().ShouldBe(new ListedCourse(published.CourseId, published.CourseVersionId, 1, published.Title, 24));
-        HiddenPropertiesIn(await client.GetStringAsync(VersionUri(published.CourseVersionId), cancellationToken)).ShouldBeEmpty();
+        listed.ShouldHaveSingleItem().ShouldBe(new ListedCourse(
+            published.CourseId,
+            published.CourseVersionId,
+            1,
+            published.Title,
+            24));
+        HiddenPropertiesIn(await client.GetStringAsync(
+            VersionUri(published.CourseVersionId),
+            cancellationToken)).ShouldBeEmpty();
         HiddenPropertiesIn(await client.GetStringAsync(CoursesUri(1), cancellationToken)).ShouldBeEmpty();
     }
 
@@ -53,12 +64,22 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("developer");
-        var published = PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
+        var published = PublishedV2(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            "Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
 
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
 
         await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
-        var read = await client.GetFromJsonAsync<DescribedVersion>(VersionUri(published.CourseVersionId), cancellationToken);
+        var read = await client.GetFromJsonAsync<DescribedVersion>(
+            VersionUri(published.CourseVersionId),
+            cancellationToken);
         read.ShouldNotBeNull();
         read.Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
         read.ThumbnailUrl.ShouldBeNull();
@@ -75,15 +96,28 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("developer");
         var published = PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, null);
 
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
 
         await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
-        using var read = JsonDocument.Parse(await client.GetStringAsync(VersionUri(published.CourseVersionId), cancellationToken));
-        read.RootElement.TryGetProperty("description", out var description).ShouldBeTrue("Catalog answers no description property.");
+        using var read = JsonDocument.Parse(await client.GetStringAsync(
+            VersionUri(published.CourseVersionId),
+            cancellationToken));
+        read.RootElement.TryGetProperty(
+            "description",
+            out var description).ShouldBeTrue("Catalog answers no description property.");
         description.ValueKind.ShouldBe(JsonValueKind.Null);
-        read.RootElement.TryGetProperty("thumbnailUrl", out var thumbnailUrl).ShouldBeTrue("Catalog answers no thumbnailUrl property.");
+        read.RootElement.TryGetProperty(
+            "thumbnailUrl",
+            out var thumbnailUrl).ShouldBeTrue("Catalog answers no thumbnailUrl property.");
         thumbnailUrl.ValueKind.ShouldBe(JsonValueKind.Null);
-        (await DescribedListedAsync(client, published.CourseId, cancellationToken)).ShouldHaveSingleItem().Description.ShouldBeNull();
+        (await DescribedListedAsync(
+            client,
+            published.CourseId,
+            cancellationToken)).ShouldHaveSingleItem().Description.ShouldBeNull();
     }
 
     [Fact]
@@ -92,17 +126,30 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("developer");
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
 
         // The same event again, under another envelope id, so the inbox lets it through to the consumer.
         var again = Guid.CreateVersion7();
-        await SendAsync(PublishedType, await AnnouncedAsync(published with { Title = $"Changed {published.Title}" }, cancellationToken), again, cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published with { Title = $"Changed {published.Title}" }, cancellationToken),
+            again,
+            cancellationToken);
         await WaitUntilHandledAsync(again, cancellationToken);
 
-        var version = await client.GetFromJsonAsync<ReadVersion>(VersionUri(published.CourseVersionId), cancellationToken);
+        var version = await client.GetFromJsonAsync<ReadVersion>(
+            VersionUri(published.CourseVersionId),
+            cancellationToken);
         version!.Title.ShouldBe(published.Title);
-        (await ListedAsync(client, published.CourseId, cancellationToken)).ShouldHaveSingleItem().Title.ShouldBe(published.Title);
+        (await ListedAsync(
+            client,
+            published.CourseId,
+            cancellationToken)).ShouldHaveSingleItem().Title.ShouldBe(published.Title);
     }
 
     [Fact]
@@ -111,15 +158,25 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("developer");
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
 
         var retirement = Guid.CreateVersion7();
-        await SendAsync(RetiredType, Retired(published.CourseId, published.CourseVersionId), retirement, cancellationToken);
+        await SendAsync(
+            RetiredType,
+            Retired(published.CourseId, published.CourseVersionId),
+            retirement,
+            cancellationToken);
         await WaitUntilHandledAsync(retirement, cancellationToken);
 
         (await ListedAsync(client, published.CourseId, cancellationToken)).ShouldBeEmpty();
-        var version = await client.GetFromJsonAsync<ReadVersion>(VersionUri(published.CourseVersionId), cancellationToken);
+        var version = await client.GetFromJsonAsync<ReadVersion>(
+            VersionUri(published.CourseVersionId),
+            cancellationToken);
         version!.IsRetired.ShouldBeTrue();
     }
 
@@ -130,10 +187,18 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("developer");
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
         var retirement = Guid.CreateVersion7();
-        await SendAsync(RetiredType, Retired(published.CourseId, published.CourseVersionId), retirement, cancellationToken);
+        await SendAsync(
+            RetiredType,
+            Retired(published.CourseId, published.CourseVersionId),
+            retirement,
+            cancellationToken);
         await WaitUntilHandledAsync(retirement, cancellationToken);
 
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
 
         var version = await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
         version.IsRetired.ShouldBeTrue();
@@ -155,7 +220,11 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
 
         foreach (var published in arrival)
         {
-            await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+            await SendAsync(
+                PublishedType,
+                await AnnouncedAsync(published, cancellationToken),
+                Guid.CreateVersion7(),
+                cancellationToken);
             await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
         }
 
@@ -175,9 +244,17 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken);
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
         var retirement = Guid.CreateVersion7();
@@ -199,17 +276,28 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         (await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
 
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
         var olderRead = await ReadAsync(client, older.CourseVersionId, cancellationToken);
         olderRead.Status.ShouldBe("Superseded");
         olderRead.IsRetired.ShouldBeFalse();
         (await ReadAsync(client, newer.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
-        (await ListedAsync(client, courseId, cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
+        (await ListedAsync(
+            client,
+            courseId,
+            cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
     }
 
     [Fact]
@@ -220,14 +308,25 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
 
         (await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken)).Status.ShouldBe("Superseded");
         (await ReadAsync(client, newer.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
-        (await ListedAsync(client, courseId, cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
+        (await ListedAsync(
+            client,
+            courseId,
+            cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
     }
 
     [Theory]
@@ -244,7 +343,11 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         PublishedEvent[] redelivery = newerFirst ? [older, newer] : [newer, older];
         foreach (var published in arrival)
         {
-            await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+            await SendAsync(
+                PublishedType,
+                await AnnouncedAsync(published, cancellationToken),
+                Guid.CreateVersion7(),
+                cancellationToken);
             await WaitUntilReadableAsync(client, published.CourseVersionId, cancellationToken);
         }
 
@@ -252,13 +355,20 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         foreach (var published in redelivery)
         {
             var again = Guid.CreateVersion7();
-            await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), again, cancellationToken);
+            await SendAsync(
+                PublishedType,
+                await AnnouncedAsync(published, cancellationToken),
+                again,
+                cancellationToken);
             await WaitUntilHandledAsync(again, cancellationToken);
         }
 
         (await ReadAsync(client, older.CourseVersionId, cancellationToken)).Status.ShouldBe("Superseded");
         (await ReadAsync(client, newer.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
-        (await ListedAsync(client, courseId, cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
+        (await ListedAsync(
+            client,
+            courseId,
+            cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
     }
 
     [Fact]
@@ -271,14 +381,25 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
 
         // No barrier between the two: the listener may handle them in parallel.
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
         (await ReadAsync(client, older.CourseVersionId, cancellationToken)).Status.ShouldBe("Superseded");
         (await ReadAsync(client, newer.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
-        (await ListedAsync(client, courseId, cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
+        (await ListedAsync(
+            client,
+            courseId,
+            cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
     }
 
     [Fact]
@@ -289,9 +410,17 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken);
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
         var retirement = Guid.CreateVersion7();
@@ -318,16 +447,27 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken);
         var retirement = Guid.CreateVersion7();
         await SendAsync(RetiredType, Retired(courseId, newer.CourseVersionId), retirement, cancellationToken);
         await WaitUntilHandledAsync(retirement, cancellationToken);
 
         (await ReadAsync(client, older.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
-        (await ListedAsync(client, courseId, cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(older.CourseVersionId);
+        (await ListedAsync(
+            client,
+            courseId,
+            cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(older.CourseVersionId);
 
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
         (await ReadAsync(client, older.CourseVersionId, cancellationToken)).Status.ShouldBe("Superseded");
@@ -345,9 +485,17 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
-        await SendAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(older, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, older.CourseVersionId, cancellationToken);
-        await SendAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(newer, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(client, newer.CourseVersionId, cancellationToken);
 
         var retirement = Guid.CreateVersion7();
@@ -358,7 +506,10 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         olderRead.Status.ShouldBe("Retired");
         olderRead.IsRetired.ShouldBeTrue();
         (await ReadAsync(client, newer.CourseVersionId, cancellationToken)).Status.ShouldBe("Current");
-        (await ListedAsync(client, courseId, cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
+        (await ListedAsync(
+            client,
+            courseId,
+            cancellationToken)).ShouldHaveSingleItem().CourseVersionId.ShouldBe(newer.CourseVersionId);
     }
 
     [Fact]
@@ -372,7 +523,9 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         body.ShouldNotBeNullOrWhiteSpace();
-        JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web)!.Code.ShouldBe("catalog.course-version-not-found");
+        JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web)!.Code.ShouldBe("catalog.course-version-not-found");
     }
 
     [Fact]
@@ -395,7 +548,11 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         using var developer = await aspire.CreateHostClientAsync("developer");
         using var visitor = await aspire.CreateHostClientAsync("visitor");
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
-        await SendAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), Guid.CreateVersion7(), cancellationToken);
+        await SendAsync(
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            Guid.CreateVersion7(),
+            cancellationToken);
         await WaitUntilReadableAsync(developer, published.CourseVersionId, cancellationToken);
 
         using var listed = await visitor.GetAsync(CoursesUri(1), cancellationToken);
@@ -410,7 +567,10 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     private static Uri CoursesUri(int page) => new($"/catalog/courses?page={page}&pageSize=100", UriKind.Relative);
 
     /// <summary>A version with a text, a video and a PDF chapter, sent out of their reading order, under a title no other test uses.</summary>
-    private static PublishedEvent Published(Guid courseId, Guid courseVersionId, int versionNumber) =>
+    private static PublishedEvent Published(
+        Guid courseId,
+        Guid courseVersionId,
+        int versionNumber) =>
         new(
             courseId,
             courseVersionId,
@@ -419,26 +579,54 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
             24,
             [
                 new SentChapter(Guid.CreateVersion7(), 3, "Checkliste", "Pdf", null, null, "blobs/checkliste.pdf"),
-                new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen\n\nKühlkette **immer** einhalten.", null),
+                new SentChapter(
+                    Guid.CreateVersion7(),
+                    1,
+                    "Grundlagen",
+                    "Text",
+                    null,
+                    "# Grundlagen\n\nKühlkette **immer** einhalten.",
+                    null),
                 new SentChapter(Guid.CreateVersion7(), 2, "Lagerung", "Video", 420, null, "blobs/lagerung.mp4"),
             ],
             NewMetadata());
 
     /// <summary>V2 of <see cref="Published"/>: the same version, with the course's description after its chapters.</summary>
-    private static PublishedV2Event PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string? description)
+    private static PublishedV2Event PublishedV2(
+        Guid courseId,
+        Guid courseVersionId,
+        int versionNumber,
+        string? description)
     {
         var published = Published(courseId, courseVersionId, versionNumber);
-        return new(published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, published.Chapters, description, published.Metadata);
+        return new(
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            published.Chapters,
+            description,
+            published.Metadata);
     }
 
-    private static RetiredEvent Retired(Guid courseId, Guid courseVersionId) => new(courseId, courseVersionId, NewMetadata());
+    private static RetiredEvent Retired(
+        Guid courseId,
+        Guid courseVersionId) => new(courseId, courseVersionId, NewMetadata());
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
-    private Task SendAsync<T>(string type, T message, Guid messageId, CancellationToken cancellationToken) =>
+    private Task SendAsync<T>(
+        string type,
+        T message,
+        Guid messageId,
+        CancellationToken cancellationToken) =>
         Broker.SendAsync(aspire, type, message, messageId, cancellationToken);
 
-    private static async Task<ReadVersion> ReadAsync(HttpClient client, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<ReadVersion> ReadAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var version = await client.GetFromJsonAsync<ReadVersion>(VersionUri(courseVersionId), cancellationToken);
         version.ShouldNotBeNull();
@@ -446,7 +634,10 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     }
 
     /// <summary>Barrier (a): the version is stored once Catalog answers it.</summary>
-    private static async Task<ReadVersion> WaitUntilReadableAsync(HttpClient client, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<ReadVersion> WaitUntilReadableAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -470,7 +661,9 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     /// Barrier (b): Catalog's durable inbox marks the envelope handled once its consumer is done with it. A later message
     /// is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    private async Task WaitUntilHandledAsync(Guid messageId, CancellationToken cancellationToken)
+    private async Task WaitUntilHandledAsync(
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("catalog-database", cancellationToken)
             ?? throw new InvalidOperationException("Catalog's database has no connection string.");
@@ -479,13 +672,12 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new NpgsqlCommand("select status from wolverine.wolverine_incoming_envelopes where id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", messageId);
             var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled")
-            {
-                return;
-            }
+            if (status == "Handled") return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
@@ -497,7 +689,10 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     }
 
     /// <summary>Barrier (c): every entry of the course in the list, read a page at a time until the pages run out.</summary>
-    private static async Task<List<ListedCourse>> ListedAsync(HttpClient client, Guid courseId, CancellationToken cancellationToken)
+    private static async Task<List<ListedCourse>> ListedAsync(
+        HttpClient client,
+        Guid courseId,
+        CancellationToken cancellationToken)
     {
         List<ListedCourse> found = [];
         for (var page = 1; ; page++)
@@ -505,15 +700,15 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
             var courses = await client.GetFromJsonAsync<CoursePage>(CoursesUri(page), cancellationToken);
             courses.ShouldNotBeNull();
             found.AddRange(courses.Items.Where(course => course.CourseId == courseId));
-            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount)
-            {
-                return found;
-            }
+            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount) return found;
         }
     }
 
     /// <summary>Every entry of the course in the list with its description and thumbnail URL (#509), a page at a time.</summary>
-    private static async Task<List<DescribedCourse>> DescribedListedAsync(HttpClient client, Guid courseId, CancellationToken cancellationToken)
+    private static async Task<List<DescribedCourse>> DescribedListedAsync(
+        HttpClient client,
+        Guid courseId,
+        CancellationToken cancellationToken)
     {
         List<DescribedCourse> found = [];
         for (var page = 1; ; page++)
@@ -521,10 +716,7 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
             var courses = await client.GetFromJsonAsync<DescribedCoursePage>(CoursesUri(page), cancellationToken);
             courses.ShouldNotBeNull();
             found.AddRange(courses.Items.Where(course => course.CourseId == courseId));
-            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount)
-            {
-                return found;
-            }
+            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount) return found;
         }
     }
 
@@ -537,7 +729,9 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         return [.. names.Where(name => HiddenProperties.Contains(name, StringComparer.OrdinalIgnoreCase))];
     }
 
-    private static void Collect(JsonElement element, List<string> names)
+    private static void Collect(
+        JsonElement element,
+        List<string> names)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
@@ -557,38 +751,123 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     }
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        PublishedEvent published,
+        CancellationToken cancellationToken) =>
         CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedV2Event published, CancellationToken cancellationToken) =>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        PublishedV2Event published,
+        CancellationToken cancellationToken) =>
         CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, published.Description, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            published.Description,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    private sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    private sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 
-    private sealed record PublishedV2Event(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, string? Description, EventMetadata Metadata);
+    private sealed record PublishedV2Event(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        string? Description,
+        EventMetadata Metadata);
 
-    private sealed record DescribedVersion(Guid CourseVersionId, string? Description, Uri? ThumbnailUrl);
+    private sealed record DescribedVersion(
+        Guid CourseVersionId,
+        string? Description,
+        Uri? ThumbnailUrl);
 
-    private sealed record DescribedCourse(Guid CourseId, Guid CourseVersionId, string? Description, Uri? ThumbnailUrl);
+    private sealed record DescribedCourse(
+        Guid CourseId,
+        Guid CourseVersionId,
+        string? Description,
+        Uri? ThumbnailUrl);
 
-    private sealed record DescribedCoursePage(IReadOnlyList<DescribedCourse> Items, int TotalCount, int Page, int PageSize);
+    private sealed record DescribedCoursePage(
+        IReadOnlyList<DescribedCourse> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
-    private sealed record RetiredEvent(Guid CourseId, Guid CourseVersionId, EventMetadata Metadata);
+    private sealed record RetiredEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        EventMetadata Metadata);
 
-    private sealed record ReadChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text);
+    private sealed record ReadChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text);
 
-    private sealed record ReadVersion(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, bool IsRetired, string Status, IReadOnlyList<ReadChapter> Chapters);
+    private sealed record ReadVersion(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        bool IsRetired,
+        string Status,
+        IReadOnlyList<ReadChapter> Chapters);
 
-    private sealed record ListedCourse(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths);
+    private sealed record ListedCourse(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths);
 
-    private sealed record CoursePage(IReadOnlyList<ListedCourse> Items, int TotalCount, int Page, int PageSize);
+    private sealed record CoursePage(
+        IReadOnlyList<ListedCourse> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
     private sealed record Problem(string Code);
 }

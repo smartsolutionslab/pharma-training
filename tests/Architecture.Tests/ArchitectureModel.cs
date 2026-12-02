@@ -8,7 +8,9 @@ public sealed class ArchitectureModel
     /// <summary>The assemblies of the project's own code that are not a module's, which the architecture tests load.</summary>
     private static readonly string[] UnprefixedProjectAssemblies = ["BuildingBlocks", "Contracts", "ServiceDefaults"];
 
-    private ArchitectureModel(IReadOnlyList<Assembly> moduleAssemblies, IReadOnlyList<Assembly> projectAssemblies)
+    private ArchitectureModel(
+        IReadOnlyList<Assembly> moduleAssemblies,
+        IReadOnlyList<Assembly> projectAssemblies)
     {
         ModuleAssemblies = moduleAssemblies;
         ProjectAssemblies = projectAssemblies;
@@ -40,6 +42,8 @@ public sealed class ArchitectureModel
                 .Concat(UnprefixedProjectAssemblies.Select(Assembly.Load))]);
 
     /// <summary>A model of the given assemblies, for a rule's test to run it over its probes.</summary>
-    public static ArchitectureModel Of(IReadOnlyList<Assembly> moduleAssemblies, IReadOnlyList<Assembly> projectAssemblies) =>
+    public static ArchitectureModel Of(
+        IReadOnlyList<Assembly> moduleAssemblies,
+        IReadOnlyList<Assembly> projectAssemblies) =>
         new(moduleAssemblies, projectAssemblies);
 }

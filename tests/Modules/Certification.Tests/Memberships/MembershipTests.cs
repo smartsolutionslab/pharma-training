@@ -88,17 +88,32 @@ public class MembershipTests
     {
         var membership = Membership.Started(Id, Person, Pharmacy, Name, MembershipRole.Employee, At);
 
-        Should.Throw<GuardException>(() => membership.CurrentRole([ChangeOf(MembershipId.From(Guid.CreateVersion7()), 2, MembershipRole.Manager)]));
+        Should.Throw<GuardException>(() => membership.CurrentRole([ChangeOf(
+            MembershipId.From(Guid.CreateVersion7()),
+            2,
+            MembershipRole.Manager)]));
     }
 
     [Fact]
     public void A_started_membership_without_any_of_its_parts_is_refused()
     {
-        Should.Throw<GuardException>(() => Membership.Started(null!, Person, Pharmacy, Name, MembershipRole.Manager, At));
+        Should.Throw<GuardException>(() => Membership.Started(
+            null!,
+            Person,
+            Pharmacy,
+            Name,
+            MembershipRole.Manager,
+            At));
         Should.Throw<GuardException>(() => Membership.Started(Id, null!, Pharmacy, Name, MembershipRole.Manager, At));
         Should.Throw<GuardException>(() => Membership.Started(Id, Person, null!, Name, MembershipRole.Manager, At));
         Should.Throw<GuardException>(() => Membership.Started(Id, Person, Pharmacy, null!, MembershipRole.Manager, At));
-        Should.Throw<GuardException>(() => Membership.Started(Id, Person, Pharmacy, Name, MembershipRole.Manager, null!));
+        Should.Throw<GuardException>(() => Membership.Started(
+            Id,
+            Person,
+            Pharmacy,
+            Name,
+            MembershipRole.Manager,
+            null!));
     }
 
     [Fact]
@@ -121,6 +136,9 @@ public class MembershipTests
         Should.Throw<GuardException>(() => MembershipEnding.Of(Id, Person, Pharmacy, null!));
     }
 
-    private static MembershipChange ChangeOf(MembershipId membership, int version, MembershipRole role) =>
+    private static MembershipChange ChangeOf(
+        MembershipId membership,
+        int version,
+        MembershipRole role) =>
         MembershipChange.Of(membership, Person, Pharmacy, MembershipVersion.From(version), role);
 }

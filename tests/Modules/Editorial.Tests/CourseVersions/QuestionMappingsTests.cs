@@ -82,7 +82,10 @@ public class QuestionMappingsTests
     public void An_ai_drafted_question_says_so()
     {
         var version = DraftWithChapter(out var chapter);
-        version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.ApplyAiTestDraft(
+            [MultipleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
 
         var dto = version.Questions.ShouldHaveSingleItem().ToDto(1);
 
@@ -96,7 +99,10 @@ public class QuestionMappingsTests
     public void A_question_carries_how_it_came_into_its_version()
     {
         var version = DraftWithQuestion(out var chapter, out _);
-        version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.ApplyAiTestDraft(
+            [MultipleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
 
         var dto = version.ToDto();
 
@@ -106,7 +112,12 @@ public class QuestionMappingsTests
     [Fact]
     public void A_copied_question_says_so()
     {
-        var next = Published().DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = Published().DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         next.Questions.ShouldHaveSingleItem().ToDto(1).Origin.ShouldBe(EditorialQuestionOrigin.Copied);
     }

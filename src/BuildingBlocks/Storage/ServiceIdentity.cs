@@ -20,16 +20,15 @@ public static class ServiceIdentity
             $"ConnectionStrings:{ModuleBlobContainer.ConnectionStringName} has no {ModuleBlobContainer.AccountKeyKey}, and {ClientIdKey} names no managed identity to sign and read keyless with. Published, the AppHost gives every service the client id of its own identity; in run mode the connection string has Azurite's account key (docs/adr/0002).");
 
     /// <summary>The identity, or a failure that says, in <paramref name="withoutIdentity"/>, why the service needs it.</summary>
-    public static TokenCredential Credential(IConfiguration configuration, string withoutIdentity)
+    public static TokenCredential Credential(
+        IConfiguration configuration,
+        string withoutIdentity)
     {
         Ensure.That(configuration).IsNotNull();
         Ensure.That(withoutIdentity).IsNotNullOrWhiteSpace();
 
         var clientId = configuration[ClientIdKey];
-        if (string.IsNullOrWhiteSpace(clientId))
-        {
-            throw new InvalidOperationException(withoutIdentity);
-        }
+        if (string.IsNullOrWhiteSpace(clientId)) throw new InvalidOperationException(withoutIdentity);
 
         return new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(clientId));
     }

@@ -37,22 +37,13 @@ public sealed class MemberEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue)
-        {
-            return Refused(AssignmentFailures.IdentityIncomplete());
-        }
+        if (!caller.HasValue) return Refused(AssignmentFailures.IdentityIncomplete());
 
         // The empty Guid is no pharmacy Compliance holds; it is not found like any other.
-        if (id == Guid.Empty)
-        {
-            return Refused(AssignmentFailures.PharmacyNotFound(id));
-        }
+        if (id == Guid.Empty) return Refused(AssignmentFailures.PharmacyNotFound(id));
 
         // A number binds to the enum whether or not it names one; an undefined one is the caller's mistake, not a bug.
-        if (jobFunction is { } asked && !Enum.IsDefined(asked))
-        {
-            return Refused(AssignmentFailures.InvalidJobFunction());
-        }
+        if (jobFunction is { } asked && !Enum.IsDefined(asked)) return Refused(AssignmentFailures.InvalidJobFunction());
 
         var query = new ListPharmacyMembers(
             PharmacyId.From(id),

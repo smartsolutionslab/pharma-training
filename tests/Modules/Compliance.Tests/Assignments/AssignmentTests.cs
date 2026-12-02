@@ -13,7 +13,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 
 public class AssignmentTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
+        2027,
+        3,
+        1,
+        9,
+        0,
+        0,
+        TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
@@ -57,7 +64,9 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.Complete(Certificate(), Later(1)).IsSuccess.ShouldBeTrue(); // CertificateIssued overtook LearningSessionStarted
+        assignment.Complete(
+            Certificate(),
+            Later(1)).IsSuccess.ShouldBeTrue(); // CertificateIssued overtook LearningSessionStarted
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
     }
@@ -89,7 +98,10 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30)).Value;
         assignment.Complete(Certificate(), Later(1));
 
-        assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+        assignment.Cancel(
+            Manager,
+            ChangeReason.From("Versehen"),
+            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
     }
 
     [Fact]
@@ -106,7 +118,11 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.ChangeDueDate(DueInDays(60), Manager, ChangeReason.From("Urlaub"), Later(1)).IsSuccess.ShouldBeTrue();
+        assignment.ChangeDueDate(
+            DueInDays(60),
+            Manager,
+            ChangeReason.From("Urlaub"),
+            Later(1)).IsSuccess.ShouldBeTrue();
 
         var change = assignment.History.ShouldHaveSingleItem();
         change.Kind.ShouldBe(AssignmentChangeKind.DueDateChanged);
@@ -119,7 +135,9 @@ public class AssignmentTests
     [InlineData(29, AssignmentState.Open)]
     [InlineData(30, AssignmentState.Open)]
     [InlineData(31, AssignmentState.Overdue)]
-    public void Overdue_starts_the_day_after_the_due_date(int daysFromMonday, AssignmentState expected)
+    public void Overdue_starts_the_day_after_the_due_date(
+        int daysFromMonday,
+        AssignmentState expected)
     {
         var assignment = Assign(DueInDays(30)).Value;
 
@@ -232,7 +250,10 @@ public class AssignmentTests
     [Theory]
     [InlineData("2027-03-31T10:00:00+02:00", 1, "2027-04-30")]
     [InlineData("2027-05-30T22:30:00Z", 2, "2027-07-31")]
-    public void A_monthly_follow_up_from_the_31st_is_due_on_the_last_day_of_the_shorter_month(string completedAt, int months, string due)
+    public void A_monthly_follow_up_from_the_31st_is_due_on_the_last_day_of_the_shorter_month(
+        string completedAt,
+        int months,
+        string due)
     {
         var assignment = Assign(DueInDays(30), RecurrenceInterval.From(months)).Value;
         var at = Timestamp.From(DateTimeOffset.Parse(completedAt, CultureInfo.InvariantCulture));
@@ -243,12 +264,17 @@ public class AssignmentTests
         next.DueDate.ShouldBe(DueDate.From(DateOnly.Parse(due, CultureInfo.InvariantCulture)));
     }
 
-    private static Result<Assignment, AssignmentError> Assign(DueDate dueDate, RecurrenceInterval? recurrence = null) =>
+    private static Result<Assignment, AssignmentError> Assign(
+        DueDate dueDate,
+        RecurrenceInterval? recurrence = null) =>
         Assignment.Assign(AssignmentId.New(), Anna, Pharmacy, Hygiene, dueDate, recurrence, Manager, Monday);
 
     private static DueDate DueInDays(int days) => DueDate.On(Day(days));
 
-    private static CalendarDate Day(int daysFromMonday) => CalendarDate.From(new DateOnly(2027, 3, 1).AddDays(daysFromMonday));
+    private static CalendarDate Day(int daysFromMonday) => CalendarDate.From(new DateOnly(
+        2027,
+        3,
+        1).AddDays(daysFromMonday));
 
     private static Timestamp Later(int days) => Timestamp.From(Monday.Value.AddDays(days));
 

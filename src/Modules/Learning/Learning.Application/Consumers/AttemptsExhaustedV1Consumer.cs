@@ -15,9 +15,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// append that lost its race, whose retry reloads the stream. Nothing is published: Assessment unlocks on the next
 /// <c>ContentCompletedV1</c>.
 /// </summary>
-public sealed class AttemptsExhaustedV1Consumer(ILearningAggregateStore sessions, TimeProvider time)
+public sealed class AttemptsExhaustedV1Consumer(
+    ILearningAggregateStore sessions,
+    TimeProvider time)
 {
-    public async Task HandleAsync(AttemptsExhaustedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        AttemptsExhaustedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -35,10 +39,19 @@ public sealed class AttemptsExhaustedV1Consumer(ILearningAggregateStore sessions
         }
 
         var session = await TestOutcomeSessions.LoadAsync(
-            sessions, "AttemptsExhausted", message.SessionId, message.PersonId, message.CourseId, message.CourseVersionId, cancellationToken);
+            sessions,
+            "AttemptsExhausted",
+            message.SessionId,
+            message.PersonId,
+            message.CourseId,
+            message.CourseVersionId,
+            cancellationToken);
 
         var notice = ExhaustionNotice.From(message.Metadata.EventIdentifier);
-        var reopened = session.ReopenChapters(notice, [.. message.FailedChapterIds.Select(ChapterId.From)], Timestamp.From(time.GetUtcNow()));
+        var reopened = session.ReopenChapters(
+            notice,
+            [.. message.FailedChapterIds.Select(ChapterId.From)],
+            Timestamp.From(time.GetUtcNow()));
         if (reopened.IsFailure)
         {
             var detail = reopened.Error is ChapterNotInCourse notInCourse ? $" Chapter {notInCourse.Chapter} is not in it." : string.Empty;

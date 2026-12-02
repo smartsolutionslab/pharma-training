@@ -67,8 +67,15 @@ public class OpenApiSolutionNamesTests
         };
         List<string> found = [];
 
-        OpenApiDocumentTests.CollectSolutionNames(document, document["paths"]!["/assessment/papers"], "paths/assessment/papers", found, []);
+        OpenApiDocumentTests.CollectSolutionNames(
+            document,
+            document["paths"]!["/assessment/papers"],
+            "paths/assessment/papers",
+            found,
+            []);
 
-        found.Select(entry => entry[(entry.LastIndexOf('/') + 1)..]).ShouldBe(["solution", "answerKey", "isCorrect"], ignoreOrder: true);
+        found.Select(entry => entry[(entry.LastIndexOf('/') + 1)..]).ShouldBe(
+            ["solution", "answerKey", "isCorrect"],
+            ignoreOrder: true);
     }
 }

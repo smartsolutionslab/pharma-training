@@ -43,9 +43,14 @@ public class EditorialQuestionOriginTests(AspireFixture aspire)
         var chapter = copied.Questions[0].ChapterId;
 
         Guid handWritten;
-        using (var added = await client.PostAsJsonAsync(Path(id, "questions"), HandWrittenQuestion(chapter), cancellationToken))
+        using (var added = await client.PostAsJsonAsync(
+            Path(id, "questions"),
+            HandWrittenQuestion(chapter),
+            cancellationToken))
         {
-            added.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Path(id, "questions")} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
+            added.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                $"POST {Path(id, "questions")} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
             handWritten = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         }
 
@@ -57,7 +62,9 @@ public class EditorialQuestionOriginTests(AspireFixture aspire)
 
         using (var drafted = await client.PostAsync(Path(id, "test-draft"), null, cancellationToken))
         {
-            drafted.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable, "this run has no model, so the draft is reached and changes nothing");
+            drafted.StatusCode.ShouldBe(
+                HttpStatusCode.ServiceUnavailable,
+                "this run has no model, so the draft is reached and changes nothing");
         }
 
         var changed = await ReadQuestionsAsync(client, id, cancellationToken);
@@ -69,7 +76,9 @@ public class EditorialQuestionOriginTests(AspireFixture aspire)
         published.Questions.ShouldAllBe(question => question.Origin == "HandWritten");
     }
 
-    private static Uri Path(Guid id, string path) => new($"/editorial/course-versions/{id}/{path}", UriKind.Relative);
+    private static Uri Path(
+        Guid id,
+        string path) => new($"/editorial/course-versions/{id}/{path}", UriKind.Relative);
 
     private static object HandWrittenQuestion(Guid chapter) =>
         new
@@ -80,16 +89,30 @@ public class EditorialQuestionOriginTests(AspireFixture aspire)
             options = new object[] { new { text = "30 Sekunden", correct = true }, new { text = "5 Sekunden", correct = false } },
         };
 
-    private static async Task<OriginVersion> ReadQuestionsAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<OriginVersion> ReadQuestionsAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET /editorial/course-versions/{id} answered {(int)response.StatusCode}.");
+        using var response = await client.GetAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"GET /editorial/course-versions/{id} answered {(int)response.StatusCode}.");
         var version = await response.Content.ReadFromJsonAsync<OriginVersion>(cancellationToken);
         version.ShouldNotBeNull();
         return version;
     }
 
-    private sealed record OriginVersion(Guid Id, IReadOnlyList<OriginQuestion> Questions);
+    private sealed record OriginVersion(
+        Guid Id,
+        IReadOnlyList<OriginQuestion> Questions);
 
-    private sealed record OriginQuestion(Guid Id, Guid ChapterId, string Provenance, string? Origin, string Review);
+    private sealed record OriginQuestion(
+        Guid Id,
+        Guid ChapterId,
+        string Provenance,
+        string? Origin,
+        string Review);
 }

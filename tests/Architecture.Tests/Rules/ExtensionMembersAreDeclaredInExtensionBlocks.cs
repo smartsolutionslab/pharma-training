@@ -23,7 +23,9 @@ public sealed class ExtensionMembersAreDeclaredInExtensionBlocks : IArchitecture
         Ensure.That(model).IsNotNull();
 
         var root = RepositoryRoot();
-        return SourceFiles(root).SelectMany(path => Violations(path, File.ReadAllText(Path.Combine(root, path)))).ToList();
+        return SourceFiles(root).SelectMany(path => Violations(
+            path,
+            File.ReadAllText(Path.Combine(root, path)))).ToList();
     }
 
     /// <summary>The violations in one source file; <paramref name="path"/> is relative to the repository root.</summary>
@@ -45,7 +47,10 @@ public sealed class ExtensionMembersAreDeclaredInExtensionBlocks : IArchitecture
 
     private static IEnumerable<string> SourceFiles(string root) =>
         SourceFolders
-            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(folder => Directory.EnumerateFiles(
+                Path.Combine(root, folder),
+                "*.cs",
+                SearchOption.AllDirectories))
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Where(path => !path.Contains("/bin/", StringComparison.Ordinal)
                 && !path.Contains("/obj/", StringComparison.Ordinal)

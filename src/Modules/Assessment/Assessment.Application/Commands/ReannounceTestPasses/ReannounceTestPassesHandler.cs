@@ -42,7 +42,9 @@ public sealed class ReannounceTestPassesHandler(
     }
 
     /// <summary>The announcement of a stored test pass: TestPassedV1, the submit's mapping, so PassedAt is the stored one.</summary>
-    private async Task<SweptEvent> AnnouncementOfAsync(UnannouncedEvent stored, CancellationToken cancellationToken)
+    private async Task<SweptEvent> AnnouncementOfAsync(
+        UnannouncedEvent stored,
+        CancellationToken cancellationToken)
     {
         var passed = await unannounced.LoadAsync(stored, cancellationToken);
         return SweptEvents.Announce(passed.ToIntegrationEvent());

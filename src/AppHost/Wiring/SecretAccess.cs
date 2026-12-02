@@ -30,27 +30,32 @@ public static class SecretAccess
     // The tag the app carries it under: how many secrets its identity was granted.
     private const string GrantsTag = "key-vault-secrets-granted";
 
-    /// <summary>
-    /// Grants each app the secrets it references, computed when publishing starts from the final model; call it once,
-    /// anywhere after <see cref="DeploymentSecrets.For"/>. A second call adds nothing.
-    /// </summary>
-    public static Task GrantEachAppTheSecretsItReadsAsync(this DeploymentSecrets secrets, IDistributedApplicationBuilder builder, CancellationToken cancellationToken = default)
+    extension(DeploymentSecrets secrets)
     {
-        ArgumentNullException.ThrowIfNull(secrets);
-        ArgumentNullException.ThrowIfNull(builder);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (!secrets.IsPublishing || !secrets.RegisterGrants())
+        /// <summary>
+        /// Grants each app the secrets it references, computed when publishing starts from the final model; call it once,
+        /// anywhere after <see cref="DeploymentSecrets.For"/>. A second call adds nothing.
+        /// </summary>
+        public Task GrantEachAppTheSecretsItReadsAsync(
+            IDistributedApplicationBuilder builder,
+            CancellationToken cancellationToken = default)
         {
+            ArgumentNullException.ThrowIfNull(secrets);
+            ArgumentNullException.ThrowIfNull(builder);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!secrets.IsPublishing || !secrets.RegisterGrants()) return Task.CompletedTask;
+
+            // Subscribed on the builder, so it runs before the Container Apps environment turns each app into its Bicep.
+            builder.Eventing.Subscribe<BeforeStartEvent>((@event, token) => GrantAsync(secrets, builder, token));
             return Task.CompletedTask;
         }
-
-        // Subscribed on the builder, so it runs before the Container Apps environment turns each app into its Bicep.
-        builder.Eventing.Subscribe<BeforeStartEvent>((@event, token) => GrantAsync(secrets, builder, token));
-        return Task.CompletedTask;
     }
 
-    private static async Task GrantAsync(DeploymentSecrets secrets, IDistributedApplicationBuilder builder, CancellationToken cancellationToken)
+    private static async Task GrantAsync(
+        DeploymentSecrets secrets,
+        IDistributedApplicationBuilder builder,
+        CancellationToken cancellationToken)
     {
         var vault = secrets.Vault.Resource;
         foreach (var app in builder.Resources.OfType<IComputeResource>().ToList())
@@ -75,7 +80,15 @@ public static class SecretAccess
 
                 if (read.Count > 0)
                 {
-                    AddGrants(builder, app, $"{app.Name}-{init.Name}", $"{app.Name}'s init container {init.Name}", init.Identity, read, vault, $"{GrantsTag}-{init.Name}");
+                    AddGrants(
+                        builder,
+                        app,
+                        $"{app.Name}-{init.Name}",
+                        $"{app.Name}'s init container {init.Name}",
+                        init.Identity,
+                        read,
+                        vault,
+                        $"{GrantsTag}-{init.Name}");
                 }
             }
         }
@@ -97,7 +110,9 @@ public static class SecretAccess
     {
         // Added as a resource alone: AddAzureInfrastructure would register Azure provisioning again, which the Key Vault
         // has done, and the services cannot change once the model is built.
-        var grants = builder.AddResource(new AzureProvisioningResource($"{name}-roles-secrets", infrastructure => Grant(infrastructure, reader, names)))
+        var grants = builder.AddResource(new AzureProvisioningResource(
+            $"{name}-roles-secrets",
+            infrastructure => Grant(infrastructure, reader, names)))
             .WithParameter(RoleAssignments.PrincipalId, identity.PrincipalId)
             .WithParameter(VaultName, vault.NameOutputReference);
         foreach (var writer in names.Values.OfType<AzureBicepResource>().Distinct())
@@ -115,14 +130,22 @@ public static class SecretAccess
     /// The vault's secrets an app's environment or arguments refer to, directly or inside a connection string, by name, each
     /// with the resource that writes it into the vault where that is not the vault itself.
     /// </summary>
-    private static async Task<IReadOnlyDictionary<string, IResource?>> SecretsReadByAsync(IComputeResource app, AzureKeyVaultResource vault, DistributedApplicationExecutionContext executionContext, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyDictionary<string, IResource?>> SecretsReadByAsync(
+        IComputeResource app,
+        AzureKeyVaultResource vault,
+        DistributedApplicationExecutionContext executionContext,
+        CancellationToken cancellationToken)
     {
         SortedDictionary<string, IResource?> names = [with(StringComparer.Ordinal)];
         List<object> values = [];
         if (app is IResourceWithEnvironment withEnvironment && withEnvironment.TryGetEnvironmentVariables(out var environmentCallbacks))
         {
             Dictionary<string, object> environment = [];
-            var context = new EnvironmentCallbackContext(executionContext, withEnvironment, environment, cancellationToken);
+            var context = new EnvironmentCallbackContext(
+                executionContext,
+                withEnvironment,
+                environment,
+                cancellationToken);
             foreach (var callback in environmentCallbacks)
             {
                 await callback.Callback(context);
@@ -134,7 +157,11 @@ public static class SecretAccess
         if (app.TryGetAnnotationsOfType<CommandLineArgsCallbackAnnotation>(out var argumentCallbacks))
         {
             List<object> arguments = [];
-            var context = new CommandLineArgsCallbackContext(arguments, app, cancellationToken) { ExecutionContext = executionContext };
+            var context = new CommandLineArgsCallbackContext(
+                arguments,
+                app,
+                cancellationToken)
+            { ExecutionContext = executionContext };
             foreach (var callback in argumentCallbacks)
             {
                 await callback.Callback(context);
@@ -152,12 +179,13 @@ public static class SecretAccess
         return names;
     }
 
-    private static void Collect(object? value, AzureKeyVaultResource vault, SortedDictionary<string, IResource?> names, HashSet<object> seen)
+    private static void Collect(
+        object? value,
+        AzureKeyVaultResource vault,
+        SortedDictionary<string, IResource?> names,
+        HashSet<object> seen)
     {
-        if (value is null || !seen.Add(value))
-        {
-            return;
-        }
+        if (value is null || !seen.Add(value)) return;
 
         switch (value)
         {
@@ -184,7 +212,10 @@ public static class SecretAccess
         }
     }
 
-    private static void Grant(AzureResourceInfrastructure infrastructure, string reader, IReadOnlyDictionary<string, IResource?> names)
+    private static void Grant(
+        AzureResourceInfrastructure infrastructure,
+        string reader,
+        IReadOnlyDictionary<string, IResource?> names)
     {
         var principalId = new ProvisioningParameter(RoleAssignments.PrincipalId, typeof(string));
         var vaultName = new ProvisioningParameter(VaultName, typeof(string));
@@ -226,7 +257,10 @@ public static class SecretAccess
         }
 
         // Read by the app's own deployment, which therefore waits for this module.
-        infrastructure.Add(new ProvisioningOutput(GrantsOutput, typeof(string)) { Value = names.Count.ToString(CultureInfo.InvariantCulture) });
+        infrastructure.Add(new ProvisioningOutput(
+            GrantsOutput,
+            typeof(string))
+        { Value = names.Count.ToString(CultureInfo.InvariantCulture) });
     }
 
     private static string WriterName(IResource writer) => Infrastructure.NormalizeBicepIdentifier($"{writer.Name}_outputs_name");

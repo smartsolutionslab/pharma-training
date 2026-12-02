@@ -23,7 +23,9 @@ public class InvitationRecipientTests
         var recipient = InvitationRecipient.NotYetMailed(Anna);
 
         recipient.Id.ShouldBe(InvitationRecipientId.For(Anna));
-        recipient.MailedBeyond(At(Start), TenMinutes).HasValue.ShouldBeFalse("an address not yet mailed was taken for one mailed ahead");
+        recipient.MailedBeyond(
+            At(Start),
+            TenMinutes).HasValue.ShouldBeFalse("an address not yet mailed was taken for one mailed ahead");
         recipient.RequestMail(At(Start), TenMinutes).IsSuccess.ShouldBeTrue("the first mail to an address was refused");
         recipient.LastMailedAt.ShouldBe(At(Start));
         recipient.DomainEvents.ShouldBeEmpty();
@@ -105,7 +107,9 @@ public class InvitationRecipientTests
     public void A_stored_instant_within_a_cooldown_of_the_end_of_the_calendar_is_not_trusted_and_is_replaced_by_now(int minutesBeforeTheEnd)
     {
         // A tick before, since no mail can be counted at the calendar's very last instant: a cooldown added to either overflows.
-        var recipient = StoredRecipients.MailedAt(Anna, At(DateTimeOffset.MaxValue.AddMinutes(-minutesBeforeTheEnd).AddTicks(-1)));
+        var recipient = StoredRecipients.MailedAt(
+            Anna,
+            At(DateTimeOffset.MaxValue.AddMinutes(-minutesBeforeTheEnd).AddTicks(-1)));
 
         var mailed = Should.NotThrow(() => recipient.RequestMail(At(Start), TenMinutes));
 

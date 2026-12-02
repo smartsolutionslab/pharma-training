@@ -43,11 +43,21 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         upload.ExpiresAt.ShouldBeInRange(now.AddMinutes(14), now.AddMinutes(16));
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
         await ShouldAnswerAsync(added, HttpStatusCode.Created, cancellationToken);
         var chapter = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(chapter, 1, "Hygieneplan", "Pdf", null, upload.BlobName, null)]);
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(
+            chapter,
+            1,
+            "Hygieneplan",
+            "Pdf",
+            null,
+            upload.BlobName,
+            null)]);
     }
 
     [Fact]
@@ -64,11 +74,21 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         upload.MaxBytes.ShouldBe(2_147_483_648L);
         await PutBlobAsync(upload, SmallVideo, cancellationToken);
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Vorführung", kind = "Video", file = upload.BlobName, durationSeconds = 90 }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Vorführung", kind = "Video", file = upload.BlobName, durationSeconds = 90 },
+            cancellationToken);
 
         await ShouldAnswerAsync(added, HttpStatusCode.Created, cancellationToken);
         var chapter = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(chapter, 1, "Vorführung", "Video", null, upload.BlobName, 90)]);
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(
+            chapter,
+            1,
+            "Vorführung",
+            "Video",
+            null,
+            upload.BlobName,
+            90)]);
     }
 
     [Theory]
@@ -86,7 +106,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
 
         using var added = await client.PostAsJsonAsync(Chapters(id), body, cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.invalid-video-duration", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-video-duration",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -98,9 +122,16 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var id = await CreateAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.UploadUrl.AbsoluteUri }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.UploadUrl.AbsoluteUri },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.invalid-chapter-file", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-chapter-file",
+            cancellationToken);
     }
 
     [Fact]
@@ -113,9 +144,16 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var upload = await RequestUploadAsync(client, other, "Pdf", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.invalid-chapter-file", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-chapter-file",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -127,7 +165,10 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var id = await CreateAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
         await ShouldBeRefusedAsync(added, HttpStatusCode.Conflict, "editorial.upload-not-found", cancellationToken);
     }
@@ -139,11 +180,22 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
-        await PutBlobAsync(upload, Encoding.UTF8.GetBytes("<html><body>Kein PDF</body></html>"), cancellationToken, contentType: "text/html");
+        await PutBlobAsync(
+            upload,
+            Encoding.UTF8.GetBytes("<html><body>Kein PDF</body></html>"),
+            cancellationToken,
+            contentType: "text/html");
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.upload-not-accepted", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.upload-not-accepted",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -154,11 +206,22 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
-        await PutBlobAsync(upload, Encoding.UTF8.GetBytes("<html><body>Kein PDF</body></html>"), cancellationToken, contentType: "application/pdf");
+        await PutBlobAsync(
+            upload,
+            Encoding.UTF8.GetBytes("<html><body>Kein PDF</body></html>"),
+            cancellationToken,
+            contentType: "application/pdf");
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.upload-not-accepted", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.upload-not-accepted",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -171,9 +234,16 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var upload = await RequestUploadAsync(client, id, "Video", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken, contentType: "video/mp4");
 
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Vorführung", kind = "Video", file = upload.BlobName, durationSeconds = 90 }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Vorführung", kind = "Video", file = upload.BlobName, durationSeconds = 90 },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.upload-not-accepted", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.upload-not-accepted",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -185,14 +255,27 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var id = await CreateAsync(client, cancellationToken);
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
-        using var first = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var first = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
         await ShouldAnswerAsync(first, HttpStatusCode.Created, cancellationToken);
         var chapter = await first.Content.ReadFromJsonAsync<Guid>(cancellationToken);
 
-        using var second = await client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan, noch einmal", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var second = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Hygieneplan, noch einmal", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
         await ShouldBeRefusedAsync(second, HttpStatusCode.Conflict, "editorial.file-in-use", cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(chapter, 1, "Hygieneplan", "Pdf", null, upload.BlobName, null)]);
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe([new ChapterView(
+            chapter,
+            1,
+            "Hygieneplan",
+            "Pdf",
+            null,
+            upload.BlobName,
+            null)]);
     }
 
     [Theory]
@@ -207,7 +290,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
 
         using var requested = await client.PostAsync(Uploads(id), Json(body), cancellationToken);
 
-        await ShouldBeRefusedAsync(requested, HttpStatusCode.BadRequest, "editorial.invalid-upload-kind", cancellationToken);
+        await ShouldBeRefusedAsync(
+            requested,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-upload-kind",
+            cancellationToken);
     }
 
     /// <summary>
@@ -229,7 +316,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
 
         using var requested = await client.PostAsync(Uploads(id), body, cancellationToken);
 
-        await ShouldBeRefusedAsync(requested, HttpStatusCode.BadRequest, "editorial.invalid-upload-kind", cancellationToken);
+        await ShouldBeRefusedAsync(
+            requested,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-upload-kind",
+            cancellationToken);
     }
 
     /// <summary>A UTF-8 body named as UTF-8, with the charset quoted or not (RFC 9110 allows both), is a valid request.</summary>
@@ -326,9 +417,16 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
 
-        using var added = await client.PostAsync(Chapters(id), Json("""{"title":"Händehygiene","kind":7,"text":"Vor und nach …"}"""), cancellationToken);
+        using var added = await client.PostAsync(
+            Chapters(id),
+            Json("""{"title":"Händehygiene","kind":7,"text":"Vor und nach …"}"""),
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.invalid-chapter-kind", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-chapter-kind",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -344,7 +442,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
             new { title = "Hygieneplan", kind = "Pdf", text = "Vor und nach …", file = $"course-versions/{id:D}/{Guid.CreateVersion7():D}.pdf" },
             cancellationToken);
 
-        await ShouldBeRefusedAsync(added, HttpStatusCode.BadRequest, "editorial.chapter-content-does-not-match-kind", cancellationToken);
+        await ShouldBeRefusedAsync(
+            added,
+            HttpStatusCode.BadRequest,
+            "editorial.chapter-content-does-not-match-kind",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBeEmpty();
     }
 
@@ -354,7 +456,10 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
-        await EditorialDatabase.SeedPublishedAsync(await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken), id, cancellationToken);
+        await EditorialDatabase.SeedPublishedAsync(
+            await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken),
+            id,
+            cancellationToken);
 
         using var requested = await client.PostAsJsonAsync(Uploads(id), new { kind = "Pdf" }, cancellationToken);
 
@@ -371,7 +476,11 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         {
             using var requested = await client.PostAsJsonAsync(Uploads(id), new { kind = "Pdf" }, cancellationToken);
 
-            await ShouldBeRefusedAsync(requested, HttpStatusCode.NotFound, "editorial.course-version-not-found", cancellationToken);
+            await ShouldBeRefusedAsync(
+                requested,
+                HttpStatusCode.NotFound,
+                "editorial.course-version-not-found",
+                cancellationToken);
         }
     }
 
@@ -386,7 +495,10 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         var upload = await RequestUploadAsync(client, id, "Pdf", cancellationToken);
         await PutBlobAsync(upload, SmallPdf, cancellationToken);
 
-        using var replaced = await client.PutAsJsonAsync(Chapter(id, chapter), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+        using var replaced = await client.PutAsJsonAsync(
+            Chapter(id, chapter),
+            new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
 
         await ShouldAnswerAsync(replaced, HttpStatusCode.OK, cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(
@@ -400,27 +512,45 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
 
     private static Uri Chapters(Guid id) => new($"/editorial/course-versions/{id}/chapters", UriKind.Relative);
 
-    private static Uri Chapter(Guid id, Guid chapter) => new($"/editorial/course-versions/{id}/chapters/{chapter}", UriKind.Relative);
+    private static Uri Chapter(
+        Guid id,
+        Guid chapter) => new($"/editorial/course-versions/{id}/chapters/{chapter}", UriKind.Relative);
 
     private static Uri Uploads(Guid id) => new($"/editorial/course-versions/{id}/uploads", UriKind.Relative);
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddTextChapterAsync(HttpClient client, Guid id, string title, CancellationToken cancellationToken)
+    private static async Task<Guid> AddTextChapterAsync(
+        HttpClient client,
+        Guid id,
+        string title,
+        CancellationToken cancellationToken)
     {
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title, text = "Vor und nach …" }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title, text = "Vor und nach …" },
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Upload> RequestUploadAsync(HttpClient client, Guid id, string kind, CancellationToken cancellationToken)
+    private static async Task<Upload> RequestUploadAsync(
+        HttpClient client,
+        Guid id,
+        string kind,
+        CancellationToken cancellationToken)
     {
         using var requested = await client.PostAsJsonAsync(Uploads(id), new { kind }, cancellationToken);
         await ShouldAnswerAsync(requested, HttpStatusCode.OK, cancellationToken);
@@ -430,16 +560,26 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
     }
 
     /// <summary>Uploads as the browser does: a PUT of a block blob with the content type the upload names, straight to the storage emulator.</summary>
-    private static async Task PutBlobAsync(Upload upload, byte[] content, CancellationToken cancellationToken, string? contentType = null)
+    private static async Task PutBlobAsync(
+        Upload upload,
+        byte[] content,
+        CancellationToken cancellationToken,
+        string? contentType = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Put, upload.UploadUrl) { Content = new ByteArrayContent(content) };
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put,
+            upload.UploadUrl)
+        { Content = new ByteArrayContent(content) };
         request.Headers.Add("x-ms-blob-type", "BlockBlob");
         request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType ?? upload.ContentType);
         using var put = await Storage.SendAsync(request, cancellationToken);
         put.StatusCode.ShouldBe(HttpStatusCode.Created, await put.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private static async Task ShouldGetAnUploadUrlAsync(HttpResponseMessage requested, Guid id, CancellationToken cancellationToken)
+    private static async Task ShouldGetAnUploadUrlAsync(
+        HttpResponseMessage requested,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await ShouldAnswerAsync(requested, HttpStatusCode.OK, cancellationToken);
         var upload = await requested.Content.ReadFromJsonAsync<Upload>(cancellationToken);
@@ -447,7 +587,10 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         upload.ContentType.ShouldBe("application/pdf");
     }
 
-    private static async Task<CourseVersion> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<CourseVersion> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(Version(id), cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -456,10 +599,19 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         return version;
     }
 
-    private static async Task ShouldAnswerAsync(HttpResponseMessage response, HttpStatusCode status, CancellationToken cancellationToken) =>
-        response.StatusCode.ShouldBe(status, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(cancellationToken)}");
+    private static async Task ShouldAnswerAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        CancellationToken cancellationToken) =>
+        response.StatusCode.ShouldBe(
+            status,
+            $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(cancellationToken)}");
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         await ShouldAnswerAsync(response, status, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -468,11 +620,26 @@ public class EditorialChapterUploadsTests(AspireFixture aspire)
         problem.ShouldNotBeNull().Code.ShouldBe(code);
     }
 
-    private sealed record Upload(string BlobName, Uri UploadUrl, DateTimeOffset ExpiresAt, string ContentType, long MaxBytes);
+    private sealed record Upload(
+        string BlobName,
+        Uri UploadUrl,
+        DateTimeOffset ExpiresAt,
+        string ContentType,
+        long MaxBytes);
 
-    private sealed record CourseVersion(Guid Id, string Status, IReadOnlyList<ChapterView> Chapters);
+    private sealed record CourseVersion(
+        Guid Id,
+        string Status,
+        IReadOnlyList<ChapterView> Chapters);
 
-    private sealed record ChapterView(Guid Id, int Position, string Title, string Kind, string? Text, string? File, int? DurationSeconds);
+    private sealed record ChapterView(
+        Guid Id,
+        int Position,
+        string Title,
+        string Kind,
+        string? Text,
+        string? File,
+        int? DurationSeconds);
 
     private sealed record Problem(string Code);
 }

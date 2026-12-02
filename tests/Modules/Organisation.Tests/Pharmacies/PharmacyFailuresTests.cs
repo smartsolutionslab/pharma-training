@@ -33,7 +33,9 @@ public class PharmacyFailuresTests
     [Fact]
     public void Inviting_an_address_that_is_invited_or_active_is_a_conflict_with_the_domains_code()
     {
-        var mapped = PharmacyFailures.From(PharmacyErrors.AlreadyMemberOrInvited(Pharmacy, EmailAddress.From("anna@example.org")));
+        var mapped = PharmacyFailures.From(PharmacyErrors.AlreadyMemberOrInvited(
+            Pharmacy,
+            EmailAddress.From("anna@example.org")));
 
         mapped.Code.ShouldBe("organisation.already-member-or-invited");
         mapped.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -104,7 +106,9 @@ public class PharmacyFailuresTests
     [Fact]
     public void Accepting_as_a_person_already_active_in_the_pharmacy_is_a_conflict_with_the_domains_code()
     {
-        var mapped = PharmacyFailures.From(PharmacyErrors.PersonAlreadyMember(Pharmacy, PersonId.From(Guid.CreateVersion7())));
+        var mapped = PharmacyFailures.From(PharmacyErrors.PersonAlreadyMember(
+            Pharmacy,
+            PersonId.From(Guid.CreateVersion7())));
 
         mapped.Code.ShouldBe("organisation.person-already-member");
         mapped.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -164,7 +168,11 @@ public class PharmacyFailuresTests
         var refusedAt = Timestamp.From(new DateTimeOffset(2027, 4, 1, 8, 4, 0, TimeSpan.Zero));
         var membership = MembershipId.New();
 
-        var tooSoon = PharmacyFailures.From(PharmacyErrors.InvitationRenewedTooSoon(Pharmacy, membership, renewAt, refusedAt));
+        var tooSoon = PharmacyFailures.From(PharmacyErrors.InvitationRenewedTooSoon(
+            Pharmacy,
+            membership,
+            renewAt,
+            refusedAt));
         var tooMany = PharmacyFailures.From(PharmacyErrors.TooManyInvitationsToday(Pharmacy, tomorrow, refusedAt));
 
         tooSoon.Code.ShouldBe("organisation.invitation-renewed-too-soon");
@@ -188,7 +196,10 @@ public class PharmacyFailuresTests
         var refusedAt = Timestamp.From(new DateTimeOffset(2027, 4, 1, 8, 4, 0, TimeSpan.Zero));
         var sender = PersonId.From(Guid.CreateVersion7());
 
-        var recently = PharmacyFailures.From(InvitationRecipientErrors.MailedRecently(InvitationRecipientId.For(address), mailAgainAt, refusedAt));
+        var recently = PharmacyFailures.From(InvitationRecipientErrors.MailedRecently(
+            InvitationRecipientId.For(address),
+            mailAgainAt,
+            refusedAt));
         var tooMany = PharmacyFailures.From(InvitationSenderErrors.TooManyToday(sender, tomorrow, refusedAt));
 
         recently.Code.ShouldBe("organisation.recipient-mailed-recently");

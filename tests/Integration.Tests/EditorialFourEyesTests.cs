@@ -26,7 +26,9 @@ public class EditorialFourEyesTests(AspireFixture aspire)
 
         using var refused = await StepAsync(changer, id, "publish", cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.Forbidden,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(cancellationToken));
         problem.RootElement.GetProperty("code").GetString().ShouldBe(FourEyes);
         problem.RootElement.GetProperty("title").GetString().ShouldBe(ErrorCodeCatalog.MessageOf(FourEyes));
@@ -52,18 +54,29 @@ public class EditorialFourEyesTests(AspireFixture aspire)
     /// A version the editor drafted and approved, whose passing score <paramref name="changer"/> then changed (the same
     /// number of questions), and which the editor approved again and submitted: its id.
     /// </summary>
-    private static async Task<Guid> SubmittedAfterABlueprintChangeAsync(HttpClient editor, HttpClient changer, CancellationToken cancellationToken)
+    private static async Task<Guid> SubmittedAfterABlueprintChangeAsync(
+        HttpClient editor,
+        HttpClient changer,
+        CancellationToken cancellationToken)
     {
         var draft = await ReadyToSubmitAsync(editor, cancellationToken);
         await ApproveAllAsync(editor, draft.Id, cancellationToken);
 
         var blueprint = new Uri($"/editorial/course-versions/{draft.Id}/blueprint", UriKind.Relative);
-        using (var changed = await changer.PutAsJsonAsync(blueprint, new { questions = 1, passingScorePercent = 90, validityMonths = 12 }, cancellationToken))
+        using (var changed = await changer.PutAsJsonAsync(
+            blueprint,
+            new { questions = 1, passingScorePercent = 90, validityMonths = 12 },
+            cancellationToken))
         {
-            changed.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {blueprint} answered {(int)changed.StatusCode} {await changed.Content.ReadAsStringAsync(cancellationToken)}");
+            changed.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                $"PUT {blueprint} answered {(int)changed.StatusCode} {await changed.Content.ReadAsStringAsync(cancellationToken)}");
         }
 
-        (await ReadAsync(editor, draft.Id, cancellationToken)).Questions.ShouldAllBe(question => question.Review == "Unreviewed");
+        (await ReadAsync(
+            editor,
+            draft.Id,
+            cancellationToken)).Questions.ShouldAllBe(question => question.Review == "Unreviewed");
         await ApproveAllAsync(editor, draft.Id, cancellationToken);
         await SubmitAsync(editor, draft.Id, cancellationToken);
         return draft.Id;

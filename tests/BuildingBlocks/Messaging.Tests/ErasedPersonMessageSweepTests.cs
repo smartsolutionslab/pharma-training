@@ -35,11 +35,23 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
     public ErasedPersonMessageSweepTests()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection([new KeyValuePair<string, string?>("Learning:ErasedPersonMessageSweep:Interval", "00:00:10")])
+            .AddInMemoryCollection([new KeyValuePair<string, string?>(
+                "Learning:ErasedPersonMessageSweep:Interval",
+                "00:00:10")])
             .Build();
         purge.PurgeErasedAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Type>>(), Arg.Any<CancellationToken>())
-            .Returns(call => Run(call.ArgAt<string>(0), call.ArgAt<IReadOnlyCollection<Type>>(1), call.ArgAt<CancellationToken>(2)));
-        service = new ErasedPersonMessageSweep(Module, Schema, Types, ErasedPersonMessageSweepSettings.From(configuration, Module), purge, time, logger);
+            .Returns(call => Run(
+                call.ArgAt<string>(0),
+                call.ArgAt<IReadOnlyCollection<Type>>(1),
+                call.ArgAt<CancellationToken>(2)));
+        service = new ErasedPersonMessageSweep(
+            Module,
+            Schema,
+            Types,
+            ErasedPersonMessageSweepSettings.From(configuration, Module),
+            purge,
+            time,
+            logger);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -145,7 +157,9 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
         var loop = service.ExecuteTask.ShouldNotBeNull();
         loop.IsCompleted.ShouldBeTrue("the loop went on after the host stopped");
         loop.IsFaulted.ShouldBeFalse(loop.Exception?.ToString());
-        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Level >= LogLevel.Warning, "stopping the host was logged as a failure");
+        logger.Collector.GetSnapshot().ShouldNotContain(
+            record => record.Level >= LogLevel.Warning,
+            "stopping the host was logged as a failure");
     }
 
     public async ValueTask DisposeAsync()
@@ -177,7 +191,10 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
         return pass.Task.WaitAsync(PassTimeout, Token);
     }
 
-    private async Task<Option<int>> Run(string schema, IReadOnlyCollection<Type> types, CancellationToken cancellationToken)
+    private async Task<Option<int>> Run(
+        string schema,
+        IReadOnlyCollection<Type> types,
+        CancellationToken cancellationToken)
     {
         TaskCompletionSource<Pass> pass;
         Func<CancellationToken, Task<int>> behaviour;
@@ -198,5 +215,8 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
     }
 
     /// <summary>A pass as the purge saw it: when, over which schema and which message types.</summary>
-    private sealed record Pass(DateTimeOffset At, string Schema, IReadOnlyCollection<Type> Types);
+    private sealed record Pass(
+        DateTimeOffset At,
+        string Schema,
+        IReadOnlyCollection<Type> Types);
 }

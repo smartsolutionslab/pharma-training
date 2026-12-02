@@ -10,7 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api;
 
 public sealed class EditorialModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddModuleInfrastructure<EditorialModule>(configuration);
 

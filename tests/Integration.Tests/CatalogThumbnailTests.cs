@@ -27,9 +27,18 @@ public class CatalogThumbnailTests(AspireFixture aspire)
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
         using var reader = await aspire.CreateHostClientAsync("developer");
 
-        var published = await PublishedWithDetailsAsync(editor, publisher, "Hygiene in der Apotheke:\nHände, Flächen, Geräte.", cancellationToken);
+        var published = await PublishedWithDetailsAsync(
+            editor,
+            publisher,
+            "Hygiene in der Apotheke:\nHände, Flächen, Geräte.",
+            cancellationToken);
 
-        var version = await WaitUntilAsync(reader, published.Id, read => read.Description is not null, "a description", cancellationToken);
+        var version = await WaitUntilAsync(
+            reader,
+            published.Id,
+            read => read.Description is not null,
+            "a description",
+            cancellationToken);
         version.Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
     }
 
@@ -40,9 +49,18 @@ public class CatalogThumbnailTests(AspireFixture aspire)
         using var editor = await aspire.CreateHostClientAsync("editor");
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
         using var reader = await aspire.CreateHostClientAsync("developer");
-        var published = await PublishedWithDetailsAsync(editor, publisher, "Kühlkette vom Wareneingang bis zur Abgabe.", cancellationToken);
+        var published = await PublishedWithDetailsAsync(
+            editor,
+            publisher,
+            "Kühlkette vom Wareneingang bis zur Abgabe.",
+            cancellationToken);
 
-        var version = await WaitUntilAsync(reader, published.Id, read => read.ThumbnailUrl is not null, "a thumbnail URL", cancellationToken);
+        var version = await WaitUntilAsync(
+            reader,
+            published.Id,
+            read => read.ThumbnailUrl is not null,
+            "a thumbnail URL",
+            cancellationToken);
         var signedBefore = TimeProvider.System.GetUtcNow();
 
         version.Description.ShouldBe("Kühlkette vom Wareneingang bis zur Abgabe.");
@@ -50,7 +68,11 @@ public class CatalogThumbnailTests(AspireFixture aspire)
         listed.CourseVersionId.ShouldBe(published.Id);
         listed.Description.ShouldBe("Kühlkette vom Wareneingang bis zur Abgabe.");
         listed.ThumbnailUrl.ShouldNotBeNull();
-        await ShouldServeCatalogsCopyAsync(version.ThumbnailUrl.ShouldNotBeNull(), published.Id, signedBefore, cancellationToken);
+        await ShouldServeCatalogsCopyAsync(
+            version.ThumbnailUrl.ShouldNotBeNull(),
+            published.Id,
+            signedBefore,
+            cancellationToken);
         await ShouldServeCatalogsCopyAsync(listed.ThumbnailUrl, published.Id, signedBefore, cancellationToken);
     }
 
@@ -64,7 +86,12 @@ public class CatalogThumbnailTests(AspireFixture aspire)
 
         var published = await PublishedAsync(editor, publisher, cancellationToken);
 
-        var version = await WaitUntilAsync(reader, published.Id, read => read.Description is not null, "a description", cancellationToken);
+        var version = await WaitUntilAsync(
+            reader,
+            published.Id,
+            read => read.Description is not null,
+            "a description",
+            cancellationToken);
         version.Description.ShouldBe("Was die Apotheke täglich für saubere Hände tut.");
         version.ThumbnailUrl.ShouldBeNull();
         var listed = (await ListedAsync(reader, published.CourseId, cancellationToken)).ShouldHaveSingleItem();
@@ -79,7 +106,11 @@ public class CatalogThumbnailTests(AspireFixture aspire)
     /// The URL reads Catalog's copy straight from the storage emulator, as the learner's browser does: the PNG Editorial
     /// was given, as an image attachment, from Catalog's container, with read permission only, for at most 15 minutes.
     /// </summary>
-    private static async Task ShouldServeCatalogsCopyAsync(Uri url, Guid version, DateTimeOffset signedBefore, CancellationToken cancellationToken)
+    private static async Task ShouldServeCatalogsCopyAsync(
+        Uri url,
+        Guid version,
+        DateTimeOffset signedBefore,
+        CancellationToken cancellationToken)
     {
         url.AbsolutePath.ShouldEndWith($"/catalog/course-versions/{version:D}/thumbnail.png");
         url.AbsolutePath.ShouldNotContain("/editorial/");
@@ -98,7 +129,12 @@ public class CatalogThumbnailTests(AspireFixture aspire)
     }
 
     /// <summary>Reads the version from Catalog until it answers what the test waits for: Catalog stores what arrives in its own time.</summary>
-    private static async Task<ReadVersion> WaitUntilAsync(HttpClient client, Guid courseVersionId, Func<ReadVersion, bool> arrived, string what, CancellationToken cancellationToken)
+    private static async Task<ReadVersion> WaitUntilAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        Func<ReadVersion, bool> arrived,
+        string what,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         var last = "nothing";
@@ -109,10 +145,7 @@ public class CatalogThumbnailTests(AspireFixture aspire)
             if (response.StatusCode == HttpStatusCode.OK)
             {
                 var read = (await response.Content.ReadFromJsonAsync<ReadVersion>(cancellationToken)).ShouldNotBeNull();
-                if (arrived(read))
-                {
-                    return read;
-                }
+                if (arrived(read)) return read;
             }
 
             if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
@@ -125,7 +158,10 @@ public class CatalogThumbnailTests(AspireFixture aspire)
     }
 
     /// <summary>Every entry of the course in the list, read a page at a time until the pages run out.</summary>
-    private static async Task<List<ListedCourse>> ListedAsync(HttpClient client, Guid courseId, CancellationToken cancellationToken)
+    private static async Task<List<ListedCourse>> ListedAsync(
+        HttpClient client,
+        Guid courseId,
+        CancellationToken cancellationToken)
     {
         List<ListedCourse> found = [];
         for (var page = 1; ; page++)
@@ -133,16 +169,26 @@ public class CatalogThumbnailTests(AspireFixture aspire)
             var courses = await client.GetFromJsonAsync<CoursePage>(CoursesUri(page), cancellationToken);
             courses.ShouldNotBeNull();
             found.AddRange(courses.Items.Where(course => course.CourseId == courseId));
-            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount)
-            {
-                return found;
-            }
+            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount) return found;
         }
     }
 
-    private sealed record ReadVersion(Guid CourseId, Guid CourseVersionId, string Status, string? Description, Uri? ThumbnailUrl);
+    private sealed record ReadVersion(
+        Guid CourseId,
+        Guid CourseVersionId,
+        string Status,
+        string? Description,
+        Uri? ThumbnailUrl);
 
-    private sealed record ListedCourse(Guid CourseId, Guid CourseVersionId, string? Description, Uri? ThumbnailUrl);
+    private sealed record ListedCourse(
+        Guid CourseId,
+        Guid CourseVersionId,
+        string? Description,
+        Uri? ThumbnailUrl);
 
-    private sealed record CoursePage(IReadOnlyList<ListedCourse> Items, int TotalCount, int Page, int PageSize);
+    private sealed record CoursePage(
+        IReadOnlyList<ListedCourse> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 }

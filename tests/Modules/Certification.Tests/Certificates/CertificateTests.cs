@@ -8,7 +8,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Certifica
 
 public class CertificateTests
 {
-    private static readonly Timestamp PassedAt = Timestamp.From(new DateTimeOffset(2027, 3, 1, 23, 30, 0, TimeSpan.Zero));
+    private static readonly Timestamp PassedAt = Timestamp.From(new DateTimeOffset(
+        2027,
+        3,
+        1,
+        23,
+        30,
+        0,
+        TimeSpan.Zero));
 
     [Fact]
     public void Issuing_announces_the_certificate_with_its_validity()
@@ -37,9 +44,16 @@ public class CertificateTests
     [Theory]
     [InlineData(2028, 3, 2, Validity.Valid)]
     [InlineData(2028, 3, 3, Validity.Expired)]
-    public void A_certificate_is_valid_through_its_last_day(int year, int month, int day, Validity expected)
+    public void A_certificate_is_valid_through_its_last_day(
+        int year,
+        int month,
+        int day,
+        Validity expected)
     {
-        Issue(RecurrenceInterval.Yearly).ValidityOn(CalendarDate.From(new DateOnly(year, month, day))).ShouldBe(expected);
+        Issue(RecurrenceInterval.Yearly).ValidityOn(CalendarDate.From(new DateOnly(
+            year,
+            month,
+            day))).ShouldBe(expected);
     }
 
     [Fact]
@@ -74,7 +88,9 @@ public class CertificateTests
     [InlineData("2032-03-01T23:29:59.9999999Z", true)]
     [InlineData("2032-03-01T23:30:00Z", false)] // exactly 5 years
     [InlineData("2040-01-01T00:00:00Z", false)]
-    public void A_pharmacy_keeps_a_certificate_until_five_years_after_its_issue(string now, bool kept)
+    public void A_pharmacy_keeps_a_certificate_until_five_years_after_its_issue(
+        string now,
+        bool kept)
     {
         var at = Timestamp.From(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture));
 
@@ -96,11 +112,18 @@ public class CertificateTests
     [InlineData("2028-02-29T23:30:00Z", "2033-02-28T23:30:00Z", false)]
     [InlineData("2027-02-28T23:30:00Z", "2032-02-29T00:00:00Z", false)] // on 29 February, 28 February is past
     [InlineData("2027-03-01T00:30:00Z", "2032-02-29T23:59:59Z", true)]
-    public void Five_years_around_29_February_are_counted_on_the_UTC_calendar(string issuedAt, string now, bool kept)
+    public void Five_years_around_29_February_are_counted_on_the_UTC_calendar(
+        string issuedAt,
+        string now,
+        bool kept)
     {
-        var certificate = Issue(RecurrenceInterval.Yearly, Timestamp.From(DateTimeOffset.Parse(issuedAt, System.Globalization.CultureInfo.InvariantCulture)));
+        var certificate = Issue(
+            RecurrenceInterval.Yearly,
+            Timestamp.From(DateTimeOffset.Parse(issuedAt, System.Globalization.CultureInfo.InvariantCulture)));
 
-        certificate.IsKeptByPharmaciesAt(Timestamp.From(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture)), RetentionPeriod.Default).ShouldBe(kept);
+        certificate.IsKeptByPharmaciesAt(
+            Timestamp.From(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture)),
+            RetentionPeriod.Default).ShouldBe(kept);
     }
 
     /// <summary>
@@ -114,7 +137,10 @@ public class CertificateTests
     [InlineData(2, "2029-03-01T23:30:00Z", false)]
     [InlineData(30, "2057-03-01T23:29:59.9999999Z", true)]
     [InlineData(30, "2057-03-01T23:30:00Z", false)]
-    public void A_pharmacy_keeps_a_certificate_for_its_own_period_to_the_instant(int years, string now, bool kept)
+    public void A_pharmacy_keeps_a_certificate_for_its_own_period_to_the_instant(
+        int years,
+        string now,
+        bool kept)
     {
         Issue(RecurrenceInterval.Yearly).IsKeptByPharmaciesAt(At(now), RetentionPeriod.From(years)).ShouldBe(kept);
     }
@@ -139,7 +165,10 @@ public class CertificateTests
     [InlineData(4, "2032-02-29T01:00:00Z", false)]
     [InlineData(7, "2035-02-28T00:59:59.9999999Z", true)]
     [InlineData(7, "2035-02-28T01:00:00Z", false)]
-    public void A_period_counts_29_February_as_AddYears_does(int years, string now, bool kept)
+    public void A_period_counts_29_February_as_AddYears_does(
+        int years,
+        string now,
+        bool kept)
     {
         var certificate = Issue(RecurrenceInterval.Yearly, At("2028-02-29T01:00:00Z"));
 
@@ -157,7 +186,9 @@ public class CertificateTests
 
     private static Certificate Issue(RecurrenceInterval validity) => Issue(validity, PassedAt);
 
-    private static Certificate Issue(RecurrenceInterval validity, Timestamp passedAt) =>
+    private static Certificate Issue(
+        RecurrenceInterval validity,
+        Timestamp passedAt) =>
         Certificate.Issue(
             CertificateId.From(Guid.CreateVersion7()),
             AttemptId.From(Guid.CreateVersion7()),

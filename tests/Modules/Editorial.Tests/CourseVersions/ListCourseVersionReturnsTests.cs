@@ -106,7 +106,9 @@ public class ListCourseVersionReturnsTests
         Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"{value} is not a page.");
 
     private static PageSize PageSizeOf(int value) =>
-        PageSize.TryFrom(value, out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
+        PageSize.TryFrom(
+            value,
+            out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
 
     private CourseVersion StoredInReview()
     {
@@ -116,7 +118,11 @@ public class ListCourseVersionReturnsTests
     }
 
     /// <summary>Returns the version as the use case does, record added and committed, then submits it again for the next return.</summary>
-    private async Task<CourseVersionReturn> ReturnAsync(CourseVersion version, PersonId editor, ReturnReason reason, Timestamp at)
+    private async Task<CourseVersionReturn> ReturnAsync(
+        CourseVersion version,
+        PersonId editor,
+        ReturnReason reason,
+        Timestamp at)
     {
         var record = version.ReturnToDraft(editor, NameOf(editor), reason, at).Value;
         store.AddReturn(record);
@@ -129,6 +135,11 @@ public class ListCourseVersionReturnsTests
     private static ReviewerName NameOf(PersonId person) =>
         person == Approver ? ApproversName : person == Author ? AuthorsName : ReviewersName;
 
-    private Task<Result<PagedResult<EditorialCourseVersionReturnDto>, ApiError>> ListAsync(Guid version, Page page, PageSize pageSize) =>
-        new ListCourseVersionReturnsHandler(store).HandleAsync(new ListCourseVersionReturns(version, page, pageSize), TestContext.Current.CancellationToken);
+    private Task<Result<PagedResult<EditorialCourseVersionReturnDto>, ApiError>> ListAsync(
+        Guid version,
+        Page page,
+        PageSize pageSize) =>
+        new ListCourseVersionReturnsHandler(store).HandleAsync(
+            new ListCourseVersionReturns(version, page, pageSize),
+            TestContext.Current.CancellationToken);
 }

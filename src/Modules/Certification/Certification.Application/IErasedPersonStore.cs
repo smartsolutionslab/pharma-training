@@ -13,9 +13,13 @@ public interface IErasedPersonStore
     /// Holds the person until the unit of work commits or is discarded, so that an erasure of the person and a membership
     /// or passed-test event of theirs run one after the other. Call it before reading anything of the person.
     /// </summary>
-    Task HoldAsync(PersonId person, CancellationToken cancellationToken);
+    Task HoldAsync(
+        PersonId person,
+        CancellationToken cancellationToken);
 
-    Task<bool> IsErasedAsync(PersonId person, CancellationToken cancellationToken);
+    Task<bool> IsErasedAsync(
+        PersonId person,
+        CancellationToken cancellationToken);
 
     void Add(ErasedPerson erased);
 

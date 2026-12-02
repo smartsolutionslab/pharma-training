@@ -35,7 +35,10 @@ public class BlueprintApprovalResetTests
     public void Changing_a_setting_resets_unreviewed_and_ai_drafted_questions_alike_and_keeps_every_question()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out var human);
-        var drafted = version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [MultipleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         Approve(version, drafted, Approver, ApproversName);
         var unreviewed = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         var before = Contents(version);
@@ -67,13 +70,21 @@ public class BlueprintApprovalResetTests
             version.DomainEvents[index].ShouldBeSameAs(eventsBefore[index]);
         }
 
-        version.DomainEvents[^1].ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.TestSettingsChanged));
+        version.DomainEvents[^1].ShouldBe(new QuestionApprovalsReset(
+            version.Id,
+            Reviewer,
+            ApprovalResetReason.TestSettingsChanged));
     }
 
     [Fact]
     public void Changing_a_setting_of_the_next_version_takes_the_copied_questions_approval_away()
     {
-        var next = Published().DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = Published().DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
         next.Questions.ShouldNotBeEmpty();
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
 
@@ -181,7 +192,11 @@ public class BlueprintApprovalResetTests
     }
 
     /// <summary>The one place this class approves directly, where no builder gives the approver it needs.</summary>
-    private static void Approve(CourseVersion version, QuestionId question, PersonId editor, ReviewerName name) =>
+    private static void Approve(
+        CourseVersion version,
+        QuestionId question,
+        PersonId editor,
+        ReviewerName name) =>
         version.ApproveQuestion(question, editor, name, Now).IsSuccess.ShouldBeTrue();
 
     private static IReadOnlyList<string> Contents(CourseVersion version) =>
@@ -189,6 +204,9 @@ public class BlueprintApprovalResetTests
             $"{question.Id}|{question.Text}|{question.Type}|{question.Chapter}|{question.Provenance}|"
             + string.Join(";", question.Options.Select(option => $"{option.Id}:{option.Text}:{option.Correctness}")))];
 
-    private static TestBlueprint Blueprint(int questions, int passingScore, int validityMonths) =>
+    private static TestBlueprint Blueprint(
+        int questions,
+        int passingScore,
+        int validityMonths) =>
         new(QuestionCount.From(questions), ScorePercent.From(passingScore), RecurrenceInterval.From(validityMonths));
 }

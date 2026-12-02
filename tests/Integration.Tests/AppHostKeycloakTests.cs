@@ -65,10 +65,14 @@ public partial class AppHostKeycloakTests
         var data = mounts.Where(mount => mount.Type == ContainerMountType.Volume).ShouldHaveSingleItem("Run mode should keep Keycloak's data on one volume.");
         data.Target.ShouldBe("/opt/keycloak/data");
 
-        builder.Resources.Select(resource => resource.Name).ShouldNotContain(Auth, "Run mode has an auth proxy; the browser reaches Keycloak's own endpoint.");
+        builder.Resources.Select(resource => resource.Name).ShouldNotContain(
+            Auth,
+            "Run mode has an auth proxy; the browser reaches Keycloak's own endpoint.");
 
         var host = builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "host");
-        var authority = (await EnvironmentAsync(builder.ExecutionContext, host))["Authentication__Authority"].ShouldBeOfType<ReferenceExpression>();
+        var authority = (await EnvironmentAsync(
+            builder.ExecutionContext,
+            host))["Authentication__Authority"].ShouldBeOfType<ReferenceExpression>();
         authority.Format.ShouldBe("{0}/realms/pharma-training");
         var endpoint = authority.ValueProviders.ShouldHaveSingleItem().ShouldBeOfType<EndpointReference>();
         endpoint.Resource.Name.ShouldBe(Keycloak);
@@ -84,7 +88,9 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task The_server_writes_keycloaks_role_password_and_connection_string_into_the_vault()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var server = bicep.Module("postgres");
         const string password = "keycloak-database-password";
         const string connectionString = "connectionstrings--keycloak-database-app";
@@ -137,15 +143,23 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task The_published_image_is_built_with_the_published_realm()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == Keycloak);
 
         var build = keycloak.Annotations.OfType<DockerfileBuildAnnotation>().SingleOrDefault();
         build.ShouldNotBeNull("Published, Keycloak runs Keycloak's own image; it should be built with WithDockerfileBuilder from ./keycloak.");
         var context = Path.TrimEndingDirectorySeparator(build.ContextPath);
-        Path.GetFileName(context).ShouldBe(Keycloak, $"Keycloak's image is built from {context}, not from src/AppHost/keycloak.");
-        Path.GetFileName(Path.GetDirectoryName(context)).ShouldBe("AppHost", $"Keycloak's image is built from {context}, not from src/AppHost/keycloak.");
-        File.Exists(Path.Combine(context, "realm.json")).ShouldBeTrue($"The build context {context} holds no realm.json.");
+        Path.GetFileName(context).ShouldBe(
+            Keycloak,
+            $"Keycloak's image is built from {context}, not from src/AppHost/keycloak.");
+        Path.GetFileName(Path.GetDirectoryName(context)).ShouldBe(
+            "AppHost",
+            $"Keycloak's image is built from {context}, not from src/AppHost/keycloak.");
+        File.Exists(Path.Combine(
+            context,
+            "realm.json")).ShouldBeTrue($"The build context {context} holds no realm.json.");
         build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost (WithDockerfileBuilder), not kept as a file.");
 
         await using var app = await builder.BuildAsync(TestContext.Current.CancellationToken);
@@ -157,13 +171,29 @@ public partial class AppHostKeycloakTests
         });
 
         var stages = FromLine().Matches(dockerfile).Select(match => match.Groups["image"].Value).ToList();
-        stages.Count.ShouldBeGreaterThanOrEqualTo(2, $"Keycloak's Dockerfile should build in one stage and run in another:\n{dockerfile}");
-        stages.ShouldAllBe(stage => stage == $"{Image}:{Version}" || stage.StartsWith($"{Image}:{Version}@sha256:", StringComparison.Ordinal), $"Every stage of Keycloak's Dockerfile should start from {Image}:{Version}:\n{dockerfile}");
-        dockerfile.ShouldMatch(@"(?m)^RUN\s+/opt/keycloak/bin/kc\.sh\s+build\b.*--db=postgres\b", $"Keycloak's Dockerfile does not run kc.sh build --db=postgres:\n{dockerfile}");
-        dockerfile.ShouldMatch(@"(?m)^RUN\s+/opt/keycloak/bin/kc\.sh\s+build\b.*--health-enabled=true\b", $"Keycloak's Dockerfile does not build with --health-enabled=true:\n{dockerfile}");
-        dockerfile.ShouldMatch(@"(?m)^COPY\s+--from=\S+\s+/opt/keycloak/?\s+/opt/keycloak/?\s*$", $"Keycloak's Dockerfile does not copy the built /opt/keycloak into the stage it runs:\n{dockerfile}");
-        dockerfile.ShouldMatch(@"(?m)^COPY\s+realm\.json\s+/opt/keycloak/data/import/realm\.json\s*$", $"Keycloak's Dockerfile does not copy the published realm to /opt/keycloak/data/import/realm.json:\n{dockerfile}");
-        dockerfile.ShouldMatch(@"(?m)^COPY\s+--chmod=0?755\s+kcadm-otp\.sh\s+/opt/keycloak/bin/", $"Keycloak's Dockerfile should make kcadm-otp.sh executable itself (#331), not rely on the mode the checkout gave it:\n{dockerfile}");
+        stages.Count.ShouldBeGreaterThanOrEqualTo(
+            2,
+            $"Keycloak's Dockerfile should build in one stage and run in another:\n{dockerfile}");
+        stages.ShouldAllBe(
+            stage => stage == $"{Image}:{Version}" || stage.StartsWith(
+                $"{Image}:{Version}@sha256:",
+                StringComparison.Ordinal),
+            $"Every stage of Keycloak's Dockerfile should start from {Image}:{Version}:\n{dockerfile}");
+        dockerfile.ShouldMatch(
+            @"(?m)^RUN\s+/opt/keycloak/bin/kc\.sh\s+build\b.*--db=postgres\b",
+            $"Keycloak's Dockerfile does not run kc.sh build --db=postgres:\n{dockerfile}");
+        dockerfile.ShouldMatch(
+            @"(?m)^RUN\s+/opt/keycloak/bin/kc\.sh\s+build\b.*--health-enabled=true\b",
+            $"Keycloak's Dockerfile does not build with --health-enabled=true:\n{dockerfile}");
+        dockerfile.ShouldMatch(
+            @"(?m)^COPY\s+--from=\S+\s+/opt/keycloak/?\s+/opt/keycloak/?\s*$",
+            $"Keycloak's Dockerfile does not copy the built /opt/keycloak into the stage it runs:\n{dockerfile}");
+        dockerfile.ShouldMatch(
+            @"(?m)^COPY\s+realm\.json\s+/opt/keycloak/data/import/realm\.json\s*$",
+            $"Keycloak's Dockerfile does not copy the published realm to /opt/keycloak/data/import/realm.json:\n{dockerfile}");
+        dockerfile.ShouldMatch(
+            @"(?m)^COPY\s+--chmod=0?755\s+kcadm-otp\.sh\s+/opt/keycloak/bin/",
+            $"Keycloak's Dockerfile should make kcadm-otp.sh executable itself (#331), not rely on the mode the checkout gave it:\n{dockerfile}");
     }
 
     /// <summary>
@@ -193,7 +223,9 @@ public partial class AppHostKeycloakTests
         copiedKeycloak.Success.ShouldBeTrue($"The last stage of Keycloak's Dockerfile does not copy the built /opt/keycloak:\n{dockerfile}");
         var copiedTheme = CopyTheme().Match(lastStage);
         copiedTheme.Success.ShouldBeTrue($"The last stage of Keycloak's Dockerfile does not COPY themes/{LoginTheme} {ThemeTarget}:\n{dockerfile}");
-        copiedTheme.Index.ShouldBeGreaterThan(copiedKeycloak.Index, $"Keycloak's Dockerfile copies the login theme before the built /opt/keycloak, which replaces it:\n{dockerfile}");
+        copiedTheme.Index.ShouldBeGreaterThan(
+            copiedKeycloak.Index,
+            $"Keycloak's Dockerfile copies the login theme before the built /opt/keycloak, which replaces it:\n{dockerfile}");
 
         var properties = Path.Combine(build.ContextPath, "themes", LoginTheme, "login", "theme.properties");
         File.Exists(properties).ShouldBeTrue($"The build context {build.ContextPath} holds no themes/{LoginTheme}/login/theme.properties.");
@@ -220,8 +252,12 @@ public partial class AppHostKeycloakTests
         var variables = (await EnvironmentAsync(builder.ExecutionContext, keycloak)).Keys;
         var arguments = (await ArgumentsAsync(keycloak)).Select(argument => $"{argument}");
 
-        variables.Where(name => name.StartsWith("KC_SPI_THEME", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"In {environment}, Keycloak's environment makes a theme the server's default.");
-        arguments.Where(argument => argument.StartsWith("--spi-theme", StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"In {environment}, Keycloak's arguments make a theme the server's default.");
+        variables.Where(name => name.StartsWith(
+            "KC_SPI_THEME",
+            StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"In {environment}, Keycloak's environment makes a theme the server's default.");
+        arguments.Where(argument => argument.StartsWith(
+            "--spi-theme",
+            StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"In {environment}, Keycloak's arguments make a theme the server's default.");
     }
 
     /// <summary>
@@ -232,7 +268,9 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task Keycloaks_published_image_starts_from_a_digest()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == Keycloak);
         var build = keycloak.Annotations.OfType<DockerfileBuildAnnotation>().Single();
         build.DockerfileFactory.ShouldNotBeNull("Keycloak's Dockerfile should be written by the AppHost.");
@@ -248,7 +286,9 @@ public partial class AppHostKeycloakTests
         var stages = FromLine().Matches(dockerfile).Select(match => match.Groups["image"].Value).ToList();
         stages.ShouldNotBeEmpty($"Keycloak's Dockerfile has no FROM:\n{dockerfile}");
         stages.Where(stage => !PinnedImage().IsMatch(stage)).ShouldBeEmpty($"Every FROM of Keycloak's Dockerfile should name {Image}:{Version}@sha256:<64 hex characters>, not a tag alone, which can be moved:\n{dockerfile}");
-        stages.ShouldAllBe(stage => stage.StartsWith($"{Image}:{Version}@", StringComparison.Ordinal), $"Every FROM of Keycloak's Dockerfile should keep the tag {Version} beside the digest:\n{dockerfile}");
+        stages.ShouldAllBe(
+            stage => stage.StartsWith($"{Image}:{Version}@", StringComparison.Ordinal),
+            $"Every FROM of Keycloak's Dockerfile should keep the tag {Version} beside the digest:\n{dockerfile}");
     }
 
     /// <summary>
@@ -258,7 +298,9 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task The_auth_proxy_runs_its_image_by_digest()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         bicep.ContainerApps.ShouldContainKey(Auth);
 
         var images = PublishedBicep.Objects(PublishedBicep.Array(bicep.ContainerApps[Auth], "containers"))
@@ -276,7 +318,9 @@ public partial class AppHostKeycloakTests
     {
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
 
-        Arguments(MainContainer(bicep)).ShouldBe(["start", "--optimized", "--import-realm"], "Published, Keycloak should run its built image with start --optimized --import-realm, never start-dev.");
+        Arguments(MainContainer(bicep)).ShouldBe(
+            ["start", "--optimized", "--import-realm"],
+            "Published, Keycloak should run its built image with start --optimized --import-realm, never start-dev.");
     }
 
     /// <summary>
@@ -286,7 +330,9 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task Published_keycloak_logs_in_to_its_own_database_as_its_role()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var app = bicep.ContainerApps[Keycloak];
         var environment = PublishedBicep.EnvironmentOf(MainContainer(bicep));
         var secrets = PublishedBicep.SecretEntries(app);
@@ -326,7 +372,11 @@ public partial class AppHostKeycloakTests
             problems.Add("Keycloak is given KC_DB_URL; it should be built from KC_DB_URL_HOST, KC_DB_URL_DATABASE and KC_DB_URL_PROPERTIES, which hold no password.");
         }
 
-        if (environment.Any(entry => entry.Value.Contains("Password=", StringComparison.OrdinalIgnoreCase) || entry.Value.Contains("administratorLogin", StringComparison.Ordinal)))
+        if (environment.Any(entry => entry.Value.Contains(
+            "Password=",
+            StringComparison.OrdinalIgnoreCase) || entry.Value.Contains(
+                "administratorLogin",
+                StringComparison.Ordinal)))
         {
             problems.Add("A variable of Keycloak's holds a password or the server's administrator login as a plain value.");
         }
@@ -347,7 +397,9 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task Keycloak_ensures_its_role_first_in_an_init_container()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         bicep.ContainerApps.ShouldContainKey(Keycloak);
         var app = bicep.ContainerApps[Keycloak];
 
@@ -407,8 +459,13 @@ public partial class AppHostKeycloakTests
             }
         }
 
-        var settings = PublishedBicep.Objects(PublishedBicep.Array(PublishedBicep.Block(app, "configuration"), "identitySettings"))
-            .ToDictionary(setting => PublishedBicep.Property(setting, "identity"), setting => PublishedBicep.Property(setting, "lifecycle"), StringComparer.Ordinal);
+        var settings = PublishedBicep.Objects(PublishedBicep.Array(
+            PublishedBicep.Block(app, "configuration"),
+            "identitySettings"))
+            .ToDictionary(
+                setting => PublishedBicep.Property(setting, "identity"),
+                setting => PublishedBicep.Property(setting, "lifecycle"),
+                StringComparer.Ordinal);
         if (settings.GetValueOrDefault("keycloak_migrations_identity_outputs_id") != "None")
         {
             problems.Add($"keycloak-migrations-identity has lifecycle '{settings.GetValueOrDefault("keycloak_migrations_identity_outputs_id")}', not 'None': a container could get a token for it.");
@@ -425,12 +482,19 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task Keycloak_deploys_after_the_migrations_image()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == Keycloak);
 
-        var dependencies = await keycloak.GetResourceDependenciesAsync(builder.ExecutionContext, ResourceDependencyDiscoveryMode.DirectOnly, TestContext.Current.CancellationToken);
+        var dependencies = await keycloak.GetResourceDependenciesAsync(
+            builder.ExecutionContext,
+            ResourceDependencyDiscoveryMode.DirectOnly,
+            TestContext.Current.CancellationToken);
 
-        dependencies.Select(dependency => dependency.Name).ShouldContain(Migrations, "Keycloak may deploy before the image of its init container is pushed.");
+        dependencies.Select(dependency => dependency.Name).ShouldContain(
+            Migrations,
+            "Keycloak may deploy before the image of its init container is pushed.");
     }
 
     /// <summary>
@@ -454,7 +518,9 @@ public partial class AppHostKeycloakTests
         "/resources/{**catch-all}",
     })]
     [InlineData(PublishedAppHost.Production, new[] { "/realms/pharma-training/{**catch-all}", "/resources/{**catch-all}" })]
-    public async Task Only_the_pharma_training_realm_and_resources_reach_keycloak(string deployment, string[] expected)
+    public async Task Only_the_pharma_training_realm_and_resources_reach_keycloak(
+        string deployment,
+        string[] expected)
     {
         await using var builder = await PublishedAppHost.ModelAsync(deployment, TestContext.Current.CancellationToken);
 
@@ -465,7 +531,10 @@ public partial class AppHostKeycloakTests
         var routes = environment
             .Select(variable => (Variable: variable, Match: RoutePath().Match(variable.Key)))
             .Where(route => route.Match.Success)
-            .ToDictionary(route => route.Match.Groups["route"].Value, route => $"{route.Variable.Value}", StringComparer.Ordinal);
+            .ToDictionary(
+                route => route.Match.Groups["route"].Value,
+                route => $"{route.Variable.Value}",
+                StringComparer.Ordinal);
         routes.Values.Order(StringComparer.Ordinal).ShouldBe(
             expected,
             ignoreOrder: false,
@@ -475,7 +544,9 @@ public partial class AppHostKeycloakTests
         {
             var cluster = $"{environment.GetValueOrDefault($"REVERSEPROXY__ROUTES__{route}__CLUSTERID")}";
             var destinations = environment
-                .Where(variable => variable.Key.StartsWith($"REVERSEPROXY__CLUSTERS__{cluster}__DESTINATIONS__", StringComparison.Ordinal) && variable.Key.EndsWith("__ADDRESS", StringComparison.Ordinal))
+                .Where(variable => variable.Key.StartsWith(
+                    $"REVERSEPROXY__CLUSTERS__{cluster}__DESTINATIONS__",
+                    StringComparison.Ordinal) && variable.Key.EndsWith("__ADDRESS", StringComparison.Ordinal))
                 .Select(variable => variable.Value)
                 .ToList();
             destinations.ShouldNotBeEmpty($"The auth proxy's route {route} ({routes[route]}) leads to the cluster '{cluster}', which has no destination.");
@@ -488,13 +559,17 @@ public partial class AppHostKeycloakTests
     [Fact]
     public async Task The_auth_proxy_trusts_the_forwarded_headers_of_the_ingress()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var auth = builder.Resources.SingleOrDefault(resource => resource.Name == Auth);
         auth.ShouldNotBeNull("Published, there is no auth proxy; the browser cannot reach Keycloak.");
 
         var environment = await EnvironmentAsync(builder.ExecutionContext, auth);
 
-        $"{environment.GetValueOrDefault("ASPNETCORE_FORWARDEDHEADERS_ENABLED")}".ShouldBe("true", "The auth proxy should read the scheme and host the Container Apps ingress forwards (ASPNETCORE_FORWARDEDHEADERS_ENABLED=true).");
+        $"{environment.GetValueOrDefault("ASPNETCORE_FORWARDEDHEADERS_ENABLED")}".ShouldBe(
+            "true",
+            "The auth proxy should read the scheme and host the Container Apps ingress forwards (ASPNETCORE_FORWARDEDHEADERS_ENABLED=true).");
     }
 
     /// <summary>
@@ -575,13 +650,20 @@ public partial class AppHostKeycloakTests
 
     /// <summary>A container's <c>args</c>, each quoted literal unquoted.</summary>
     private static List<string> Arguments(string container) =>
-        [.. Regex.Matches(PublishedBicep.Array(container, "args"), @"'(?<argument>[^']*)'", RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Groups["argument"].Value)];
+        [.. Regex.Matches(
+            PublishedBicep.Array(container, "args"),
+            @"'(?<argument>[^']*)'",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).Select(match => match.Groups["argument"].Value)];
 
     /// <summary>
     /// A Bicep string value with its nested interpolations flattened: <c>${'https://a.${x}'}/b</c> is <c>https://a.${x}/b</c>,
     /// so an address reads the same however the expressions that make it nest.
     /// </summary>
-    private static string Flatten(string value) => value.Replace("${'", string.Empty, StringComparison.Ordinal).Replace("'}", string.Empty, StringComparison.Ordinal);
+    private static string Flatten(string value) => value.Replace(
+        "${'",
+        string.Empty,
+        StringComparison.Ordinal).Replace("'}", string.Empty, StringComparison.Ordinal);
 
     /// <summary>Whether an environment value is Keycloak's <c>http</c> endpoint, as a reference or an expression of it alone.</summary>
     private static bool IsKeycloaksHttpEndpoint(object value) => value switch
@@ -606,9 +688,14 @@ public partial class AppHostKeycloakTests
     }
 
     /// <summary>A resource's environment as its model sets it, values unresolved.</summary>
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(DistributedApplicationExecutionContext executionContext, IResource resource)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        DistributedApplicationExecutionContext executionContext,
+        IResource resource)
     {
-        var context = new EnvironmentCallbackContext(executionContext, resource, cancellationToken: TestContext.Current.CancellationToken);
+        var context = new EnvironmentCallbackContext(
+            executionContext,
+            resource,
+            cancellationToken: TestContext.Current.CancellationToken);
         foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await callback.Callback(context);

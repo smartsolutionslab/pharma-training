@@ -8,20 +8,25 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class DuplicateStreamResponses
 {
-    /// <summary>
-    /// A save that starts a stream another save has already started answers <c>409</c> problem details with the code
-    /// of <see cref="AlreadyExists"/>; every other event store failure stays a <c>500</c>.
-    /// </summary>
-    public static IServiceCollection AddDuplicateStreamResponses(this IServiceCollection services) =>
-        services.AddProblemDetails()
-            .AddExceptionHandler<DuplicateStreamExceptionHandler>();
+    extension(IServiceCollection services)
+    {
+        /// <summary>
+        /// A save that starts a stream another save has already started answers <c>409</c> problem details with the code
+        /// of <see cref="AlreadyExists"/>; every other event store failure stays a <c>500</c>.
+        /// </summary>
+        public IServiceCollection AddDuplicateStreamResponses() =>
+            services.AddProblemDetails()
+                .AddExceptionHandler<DuplicateStreamExceptionHandler>();
+    }
 
     /// <summary>
     /// The backstop for two creates of one aggregate id, the event store's counterpart of a unique index. Both can find
     /// no aggregate before either saves; Marten then refuses the second stream (<see cref="ExistingStreamIdCollisionException"/>,
     /// Marten's own, not JasperFx's of the same name), and this answers <c>409</c> instead of <c>500</c>.
     /// </summary>
-    private sealed partial class DuplicateStreamExceptionHandler(IProblemDetailsService problemDetails, ILogger<DuplicateStreamExceptionHandler> logger) : IExceptionHandler
+    private sealed partial class DuplicateStreamExceptionHandler(
+        IProblemDetailsService problemDetails,
+        ILogger<DuplicateStreamExceptionHandler> logger) : IExceptionHandler
     {
         /// <summary>The code, title and status of every problem a duplicate stream answers, the one a unique index's refusal answers too.</summary>
         private static readonly AlreadyExists Refusal = new();
@@ -30,14 +35,14 @@ public static partial class DuplicateStreamResponses
         /// Only a stream that had to be new: an append that loses to another on a stream that exists
         /// (<see cref="JasperFx.Events.EventStreamUnexpectedMaxEventIdException"/>) is a lost update, not a duplicate, and stays a <c>500</c>.
         /// </summary>
-        public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+        public async ValueTask<bool> TryHandleAsync(
+            HttpContext httpContext,
+            Exception exception,
+            CancellationToken cancellationToken)
         {
             Ensure.That(httpContext).IsNotNull();
 
-            if (exception is not ExistingStreamIdCollisionException)
-            {
-                return false;
-            }
+            if (exception is not ExistingStreamIdCollisionException) return false;
 
             LogRefused(logger);
 

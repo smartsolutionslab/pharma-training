@@ -8,5 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// The learner's own open and in-progress assignments in the pharmacy, a page at a time, overdue first, each with the
 /// course version to open; asked by the learner, who must be a member there, whatever their role.
 /// </summary>
-public sealed record ListMyAssignments(PersonId Learner, PharmacyId Pharmacy, Page Page, PageSize PageSize)
+public sealed record ListMyAssignments(
+    PersonId Learner,
+    PharmacyId Pharmacy,
+    Page Page,
+    PageSize PageSize)
     : IQuery<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>>;

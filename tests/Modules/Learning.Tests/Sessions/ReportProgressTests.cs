@@ -280,7 +280,9 @@ public class ReportProgressTests
     public async Task After_chapters_reopen_completing_them_publishes_ContentCompletedV1_again()
     {
         var session = await CompletedAsync();
-        await ChangeAsync(session, completed => completed.ReopenChapters(ExhaustionNotice.From(Guid.CreateVersion7()), [Intro], Now()));
+        await ChangeAsync(
+            session,
+            completed => completed.ReopenChapters(ExhaustionNotice.From(Guid.CreateVersion7()), [Intro], Now()));
 
         await ReportAsync(session, Intro, 99);
         sessions.Published.Count.ShouldBe(1);
@@ -568,8 +570,15 @@ public class ReportProgressTests
         return person;
     }
 
-    private static CourseVersionCopy CopyOf(CourseVersionId courseVersion, int? videoSeconds) =>
-        CourseVersionCopies.Of(courseVersion.Value, videoSeconds, (Intro.Value, 1, ChapterKind.Text), (Handbook.Value, 2, ChapterKind.Pdf), (Film.Value, 3, ChapterKind.Video));
+    private static CourseVersionCopy CopyOf(
+        CourseVersionId courseVersion,
+        int? videoSeconds) =>
+        CourseVersionCopies.Of(
+            courseVersion.Value,
+            videoSeconds,
+            (Intro.Value, 1, ChapterKind.Text),
+            (Handbook.Value, 2, ChapterKind.Pdf),
+            (Film.Value, 3, ChapterKind.Video));
 
     private ReportProgressHandler Handler() => new(memberships, sessions, sessions, announced, copies, time);
 
@@ -585,11 +594,20 @@ public class ReportProgressTests
         return session;
     }
 
-    private Task<Result<Unit, ApiError>> ReportAsync(LearningSessionId session, ChapterId chapter, int percent) =>
+    private Task<Result<Unit, ApiError>> ReportAsync(
+        LearningSessionId session,
+        ChapterId chapter,
+        int percent) =>
         ReportAsync(session, learner, chapter, percent);
 
-    private Task<Result<Unit, ApiError>> ReportAsync(LearningSessionId session, PersonId by, ChapterId chapter, int percent) =>
-        Handler().HandleAsync(new ReportProgress(session, by, chapter, ProgressPercent.From(percent)), TestContext.Current.CancellationToken);
+    private Task<Result<Unit, ApiError>> ReportAsync(
+        LearningSessionId session,
+        PersonId by,
+        ChapterId chapter,
+        int percent) =>
+        Handler().HandleAsync(
+            new ReportProgress(session, by, chapter, ProgressPercent.From(percent)),
+            TestContext.Current.CancellationToken);
 
     /// <summary>The learner's first run of the version, with one chapter of each kind, stored as starting it stores it; the steps start counting after it.</summary>
     private Task<LearningSessionId> StartedAsync() => StartedAsync(version);
@@ -604,7 +622,9 @@ public class ReportProgressTests
     }
 
     /// <summary>Stores what another use case would have done to the session (finishing it, reopening chapters), without announcing anything.</summary>
-    private async Task ChangeAsync(LearningSessionId id, Action<LearningSession> change)
+    private async Task ChangeAsync(
+        LearningSessionId id,
+        Action<LearningSession> change)
     {
         var session = (await sessions.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).Value;
         change(session);

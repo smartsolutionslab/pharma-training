@@ -24,11 +24,13 @@ public static class LearningSessionFailures
     public static ApiError ConcurrentSave() => new LearningConcurrentSave();
 
     /// <summary>How a save of the stream lost a race: a stream that moved on is the changed code, a deadlock a concurrent save.</summary>
-    public static ApiError LostRace(LostRace race, Guid id) => race switch
-    {
-        VersionMovedOn => Changed(id),
-        SaveDeadlocked => ConcurrentSave(),
-    };
+    public static ApiError LostRace(
+        LostRace race,
+        Guid id) => race switch
+        {
+            VersionMovedOn => Changed(id),
+            SaveDeadlocked => ConcurrentSave(),
+        };
 
     /// <summary>
     /// A refused progress report: a finished session conflicts with it; a chapter it does not hold, or video progress

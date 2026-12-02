@@ -44,7 +44,9 @@ public class HostTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri("/health", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -54,7 +56,9 @@ public class HostTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -64,7 +68,9 @@ public class HostTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(new Uri("/me", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri("/me", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -74,7 +80,9 @@ public class HostTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync("developer");
 
-        var me = await client.GetFromJsonAsync<Me>(new Uri("/me", UriKind.Relative), TestContext.Current.CancellationToken);
+        var me = await client.GetFromJsonAsync<Me>(
+            new Uri("/me", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         me?.Name.ShouldBe("developer");
     }
@@ -84,9 +92,14 @@ public class HostTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var identity = await new KeycloakAdmin(aspire).AdministratorAsync(cancellationToken);
-        var users = await identity.GetFromJsonAsync<RealmUser[]>(new Uri("/admin/realms/pharma-training/users?username=developer&exact=true", UriKind.Relative), cancellationToken) ?? [];
+        var users = await identity.GetFromJsonAsync<RealmUser[]>(
+            new Uri("/admin/realms/pharma-training/users?username=developer&exact=true", UriKind.Relative),
+            cancellationToken) ?? [];
 
-        using var sent = await identity.PutAsJsonAsync(new Uri($"/admin/realms/pharma-training/users/{users.Single().Id}/execute-actions-email", UriKind.Relative), UpdatePassword, cancellationToken);
+        using var sent = await identity.PutAsJsonAsync(
+            new Uri($"/admin/realms/pharma-training/users/{users.Single().Id}/execute-actions-email", UriKind.Relative),
+            UpdatePassword,
+            cancellationToken);
 
         sent.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var recipient = await RecipientAsync("developer@example.com", cancellationToken);
@@ -94,17 +107,18 @@ public class HostTests(AspireFixture aspire)
     }
 
     /// <summary>The recipient of the first email Mailpit caught for the address, or an empty string when none arrives.</summary>
-    private async Task<string> RecipientAsync(string address, CancellationToken cancellationToken)
+    private async Task<string> RecipientAsync(
+        string address,
+        CancellationToken cancellationToken)
     {
         using var mailpit = new HttpClient { BaseAddress = aspire.App.GetEndpoint("mailpit", "http") };
         for (var attempt = 0; attempt < 30; attempt++)
         {
-            var inbox = await mailpit.GetFromJsonAsync<Inbox>(new Uri($"/api/v1/search?query=to:{address}", UriKind.Relative), cancellationToken);
+            var inbox = await mailpit.GetFromJsonAsync<Inbox>(
+                new Uri($"/api/v1/search?query=to:{address}", UriKind.Relative),
+                cancellationToken);
             var recipient = inbox?.Messages.SelectMany(message => message.To).FirstOrDefault(to => to.Address == address);
-            if (recipient is not null)
-            {
-                return recipient.Address;
-            }
+            if (recipient is not null) return recipient.Address;
 
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
         }

@@ -26,13 +26,21 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("PUT", "course-versions/{id}/blueprint")]
     [InlineData("PUT", "course-versions/{id}/description")]
     [InlineData("GET", "course-versions/{id}/returns")]
-    public async Task An_editor_reaches_the_route(string method, string route)
+    public async Task An_editor_reaches_the_route(
+        string method,
+        string route)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, cancellationToken);
-        var question = route.Contains("{questionId}", StringComparison.Ordinal) ? await AddQuestionAsync(client, id, chapter, cancellationToken) : Guid.CreateVersion7();
+        var question = route.Contains(
+            "{questionId}",
+            StringComparison.Ordinal) ? await AddQuestionAsync(
+                client,
+                id,
+                chapter,
+                cancellationToken) : Guid.CreateVersion7();
         using var request = Request(method, route, id, chapter, question);
 
         using var response = await client.SendAsync(request, cancellationToken);
@@ -50,7 +58,9 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("publish", "editorial.not-in-review")]
     [InlineData("retire", "editorial.not-published")]
     [InlineData("next", "editorial.not-published")]
-    public async Task An_editor_reaches_the_workflow_route(string step, string code)
+    public async Task An_editor_reaches_the_workflow_route(
+        string step,
+        string code)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -58,7 +68,9 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
 
         using var response = await EditorialWorkflow.StepAsync(client, id, step, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"POST /editorial/course-versions/{id}/{step} answered {(int)response.StatusCode}.");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            $"POST /editorial/course-versions/{id}/{step} answered {(int)response.StatusCode}.");
         (await EditorialWorkflow.CodeOfAsync(response, cancellationToken)).ShouldBe(code);
     }
 
@@ -84,7 +96,9 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("GET", "course-versions/{id}/returns")]
     [InlineData("POST", "course-versions/{id}/next")]
     [InlineData("POST", "course-versions/republish")]
-    public async Task A_pharmacy_owner_is_forbidden(string method, string route)
+    public async Task A_pharmacy_owner_is_forbidden(
+        string method,
+        string route)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("owner");
@@ -117,7 +131,9 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     [InlineData("GET", "course-versions/{id}/returns")]
     [InlineData("POST", "course-versions/{id}/next")]
     [InlineData("POST", "course-versions/republish")]
-    public async Task An_anonymous_caller_is_unauthorized(string method, string route)
+    public async Task An_anonymous_caller_is_unauthorized(
+        string method,
+        string route)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = aspire.CreateHostClient();
@@ -134,14 +150,24 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("visitor");
-        using var request = Request("PUT", "course-versions/{id}/description", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        using var request = Request(
+            "PUT",
+            "course-versions/{id}/description",
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
 
         using var response = await client.SendAsync(request, cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    private static HttpRequestMessage Request(string method, string route, Guid id, Guid chapter, Guid question)
+    private static HttpRequestMessage Request(
+        string method,
+        string route,
+        Guid id,
+        Guid chapter,
+        Guid question)
     {
         var path = route
             .Replace("{id}", id.ToString(), StringComparison.Ordinal)
@@ -173,21 +199,38 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
             options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
         };
 
-    private static async Task<Guid> AddQuestionAsync(HttpClient client, Guid id, Guid chapter, CancellationToken cancellationToken)
+    private static async Task<Guid> AddQuestionAsync(
+        HttpClient client,
+        Guid id,
+        Guid chapter,
+        CancellationToken cancellationToken)
     {
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/questions", UriKind.Relative), QuestionBody(chapter), cancellationToken);
-        added.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST /editorial/course-versions/{id}/questions answered {(int)added.StatusCode}.");
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/questions", UriKind.Relative),
+            QuestionBody(chapter),
+            cancellationToken);
+        added.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            $"POST /editorial/course-versions/{id}/questions answered {(int)added.StatusCode}.");
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/editorial/courses", UriKind.Relative),
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddChapterAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<Guid> AddChapterAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         using var added = await client.PostAsJsonAsync(
             new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),

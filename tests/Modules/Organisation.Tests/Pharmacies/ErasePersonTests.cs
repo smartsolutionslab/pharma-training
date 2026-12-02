@@ -24,7 +24,10 @@ public class ErasePersonTests
         var invitation = TestPharmacies.Invite(pharmacy, "second-address@example.org");
         pharmacy.ClearDomainEvents();
 
-        var refused = pharmacy.ReleaseForErasure(Owner, [ownerAddress, EmailAddress.From("second-address@example.org")], Now);
+        var refused = pharmacy.ReleaseForErasure(
+            Owner,
+            [ownerAddress, EmailAddress.From("second-address@example.org")],
+            Now);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.ShouldBeOfType<LastManagerCannotLeave>();
@@ -87,7 +90,9 @@ public class ErasePersonTests
         revoked.Status.ShouldBe(MembershipStatus.Revoked);
         revoked.InvitationLinks.ShouldBeEmpty();
         pharmacy.Membership(toSomeoneElse).Status.ShouldBe(MembershipStatus.Invited);
-        pharmacy.DomainEvents.OfType<InvitationRevoked>().ShouldHaveSingleItem().ShouldBe(new InvitationRevoked(pharmacy.Id, toPerson));
+        pharmacy.DomainEvents.OfType<InvitationRevoked>().ShouldHaveSingleItem().ShouldBe(new InvitationRevoked(
+            pharmacy.Id,
+            toPerson));
         pharmacy.DomainEvents.OfType<MembershipEnded>().ShouldBeEmpty();
     }
 
@@ -106,7 +111,9 @@ public class ErasePersonTests
         released.IsSuccess.ShouldBeTrue();
         pharmacy.Membership(member).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
-        pharmacy.Membership(toStranger).Status.ShouldBe(MembershipStatus.Invited, "the person never belonged here, so the invitation to their address is not theirs to revoke (#513)");
+        pharmacy.Membership(toStranger).Status.ShouldBe(
+            MembershipStatus.Invited,
+            "the person never belonged here, so the invitation to their address is not theirs to revoke (#513)");
         pharmacy.DomainEvents.ShouldBeEmpty();
     }
 
@@ -125,7 +132,9 @@ public class ErasePersonTests
 
         released.IsSuccess.ShouldBeTrue();
         var open = pharmacy.Membership(invitation);
-        open.Status.ShouldBe(MembershipStatus.Invited, "a shared mailbox's invitation in a pharmacy the person never belonged to stays open");
+        open.Status.ShouldBe(
+            MembershipStatus.Invited,
+            "a shared mailbox's invitation in a pharmacy the person never belonged to stays open");
         open.Email.ShouldBe(shared);
         open.InvitationLinks.ShouldHaveSingleItem().Hash.ShouldBe(InvitationTokenHash.Of(token));
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -138,9 +147,16 @@ public class ErasePersonTests
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee, name: "Erika Erased");
         var address = pharmacy.Membership(membership).Email!;
-        var other = TestPharmacies.AddMember(pharmacy, PersonId.From(Guid.CreateVersion7()), MembershipRole.Employee, name: "Karl Kept");
+        var other = TestPharmacies.AddMember(
+            pharmacy,
+            PersonId.From(Guid.CreateVersion7()),
+            MembershipRole.Employee,
+            name: "Karl Kept");
         var invitation = TestPharmacies.Invite(pharmacy, "erika.second@example.org");
-        pharmacy.ReleaseForErasure(person, [address, EmailAddress.From("erika.second@example.org")], Now).IsSuccess.ShouldBeTrue();
+        pharmacy.ReleaseForErasure(
+            person,
+            [address, EmailAddress.From("erika.second@example.org")],
+            Now).IsSuccess.ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var skipped = pharmacy.ForgetPerson(person, [address, EmailAddress.From("erika.second@example.org")]);
@@ -211,9 +227,13 @@ public class ErasePersonTests
 
         skipped.ShouldBeEmpty();
         var others = pharmacy.Membership(othersMembership);
-        others.Name.ShouldBe(DisplayName.From("Quentin Other"), "another person's name is not the erased person's data");
+        others.Name.ShouldBe(
+            DisplayName.From("Quentin Other"),
+            "another person's name is not the erased person's data");
         others.Person.ShouldBe(other);
-        others.Email.ShouldBe(address, "another person's membership is never touched, even one holding the same address (#513)");
+        others.Email.ShouldBe(
+            address,
+            "another person's membership is never touched, even one holding the same address (#513)");
         pharmacy.Membership(personsMembership).Name.ShouldBeNull();
         pharmacy.Membership(personsMembership).Email.ShouldBeNull();
     }
@@ -232,17 +252,34 @@ public class ErasePersonTests
 
         skipped.ShouldBeEmpty();
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Revoked);
-        pharmacy.Membership(invitation).Email.ShouldBe(address, "the person never belonged here, so the revoked invitation is not theirs to forget (#513)");
+        pharmacy.Membership(invitation).Email.ShouldBe(
+            address,
+            "the person never belonged here, so the revoked invitation is not theirs to forget (#513)");
     }
 
     /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
-    private static MembershipId AcceptAs(Pharmacy pharmacy, PersonId person, EmailAddress address, string name)
+    private static MembershipId AcceptAs(
+        Pharmacy pharmacy,
+        PersonId person,
+        EmailAddress address,
+        string name)
     {
         var token = Token();
         var membership = MembershipId.New();
-        pharmacy.Invite(membership, address, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.Invite(
+            membership,
+            address,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            TestPharmacies.RegisteredAt,
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
         pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(token, person, DisplayName.From(name), address, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        pharmacy.AcceptInvitation(
+            token,
+            person,
+            DisplayName.From(name),
+            address,
+            TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
         return membership;
     }
 

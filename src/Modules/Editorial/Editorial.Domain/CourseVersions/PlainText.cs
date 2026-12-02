@@ -61,25 +61,26 @@ internal static class PlainText
     /// </summary>
     public static bool IsPlainName(string text)
     {
-        if (!IsPlain(text, allowLineBreaksAndTabs: false, allowJoiners: true))
-        {
-            return false;
-        }
+        if (!IsPlain(text, allowLineBreaksAndTabs: false, allowJoiners: true)) return false;
 
         var characters = text.EnumerateRunes().ToList();
         return characters.Any(Rune.IsLetter)
             && Enumerable.Range(0, characters.Count).All(index =>
-                IsJoiner(characters[index]) || !IsDefaultIgnorable(characters[index]) || SelectsALetter(characters, index));
+                IsJoiner(characters[index]) || !IsDefaultIgnorable(characters[index]) || SelectsALetter(
+                    characters,
+                    index));
     }
 
-    public static bool IsPlain(string text, bool allowLineBreaksAndTabs) => IsPlain(text, allowLineBreaksAndTabs, allowJoiners: false);
+    public static bool IsPlain(
+        string text,
+        bool allowLineBreaksAndTabs) => IsPlain(text, allowLineBreaksAndTabs, allowJoiners: false);
 
-    private static bool IsPlain(string text, bool allowLineBreaksAndTabs, bool allowJoiners)
+    private static bool IsPlain(
+        string text,
+        bool allowLineBreaksAndTabs,
+        bool allowJoiners)
     {
-        if (HasUnpairedSurrogate(text))
-        {
-            return false;
-        }
+        if (HasUnpairedSurrogate(text)) return false;
 
         var characters = text.EnumerateRunes().ToList();
         for (var index = 0; index < characters.Count; index++)
@@ -87,18 +88,12 @@ internal static class PlainText
             var character = characters[index];
             if (allowJoiners && IsJoiner(character))
             {
-                if (!JoinsTwoLetters(characters, index))
-                {
-                    return false;
-                }
+                if (!JoinsTwoLetters(characters, index)) return false;
 
                 continue;
             }
 
-            if (!IsShowable(character, allowLineBreaksAndTabs))
-            {
-                return false;
-            }
+            if (!IsShowable(character, allowLineBreaksAndTabs)) return false;
         }
 
         return true;
@@ -111,12 +106,11 @@ internal static class PlainText
     /// where it would show nothing. It may end a word only after a virama (<see cref="Viramas"/>), not after any other
     /// mark, which may itself show nothing.
     /// </summary>
-    private static bool JoinsTwoLetters(List<Rune> characters, int index)
+    private static bool JoinsTwoLetters(
+        List<Rune> characters,
+        int index)
     {
-        if (index == 0 || !IsLetterOrMark(characters[index - 1]))
-        {
-            return false;
-        }
+        if (index == 0 || !IsLetterOrMark(characters[index - 1])) return false;
 
         var endsWord = index == characters.Count - 1 || !IsLetterOrMark(characters[index + 1]);
         return !endsWord || Viramas.Contains(characters[index - 1].Value);
@@ -126,12 +120,11 @@ internal static class PlainText
     /// A variation selector right after a letter, or after a letter and the marks on it, so it never stands alone, starts a
     /// name or a word, or follows a space, a digit, a joiner or another selector, where it would select nothing.
     /// </summary>
-    private static bool SelectsALetter(List<Rune> characters, int index)
+    private static bool SelectsALetter(
+        List<Rune> characters,
+        int index)
     {
-        if (!IsIn(VariationSelectors, characters[index]))
-        {
-            return false;
-        }
+        if (!IsIn(VariationSelectors, characters[index])) return false;
 
         var before = index - 1;
         while (before >= 0 && IsMark(characters[before]) && !IsDefaultIgnorable(characters[before]))
@@ -150,7 +143,9 @@ internal static class PlainText
 
     private static bool IsDefaultIgnorable(Rune character) => IsIn(DefaultIgnorable, character);
 
-    private static bool IsIn((int First, int Last)[] ranges, Rune character) =>
+    private static bool IsIn(
+        (int First, int Last)[] ranges,
+        Rune character) =>
         ranges.Any(range => character.Value >= range.First && character.Value <= range.Last);
 
     /// <summary>A lone high or low surrogate, which <see cref="string.EnumerateRunes"/> would read as U+FFFD and let through.</summary>
@@ -171,7 +166,9 @@ internal static class PlainText
         return false;
     }
 
-    private static bool IsShowable(Rune character, bool allowLineBreaksAndTabs) =>
+    private static bool IsShowable(
+        Rune character,
+        bool allowLineBreaksAndTabs) =>
         (allowLineBreaksAndTabs && character.Value is '\n' or '\r' or '\t')
         || (!Rune.IsControl(character) && Rune.GetUnicodeCategory(character) is not (UnicodeCategory.Format
             or UnicodeCategory.LineSeparator

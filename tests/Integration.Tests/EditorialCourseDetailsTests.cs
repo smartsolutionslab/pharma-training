@@ -60,7 +60,11 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
         using var first = await PutDescriptionAsync(client, id, new { description = Teaser }, cancellationToken);
         first.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        using var second = await PutDescriptionAsync(client, id, new { description = "Händehygiene, kurz erklärt." }, cancellationToken);
+        using var second = await PutDescriptionAsync(
+            client,
+            id,
+            new { description = "Händehygiene, kurz erklärt." },
+            cancellationToken);
 
         second.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await DescriptionOfAsync(client, id, cancellationToken)).ShouldBe("Händehygiene, kurz erklärt.");
@@ -76,7 +80,9 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
 
         using var refused = await PutRawDescriptionAsync(client, id, body, cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.invalid-description");
         (await DescriptionOfAsync(client, id, cancellationToken)).ShouldBeNull();
     }
@@ -101,16 +107,28 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var draft = await ReadyToSubmitAsync(client, cancellationToken);
-        using (var described = await PutDescriptionAsync(client, draft.Id, new { description = Teaser }, cancellationToken))
+        using (var described = await PutDescriptionAsync(
+            client,
+            draft.Id,
+            new { description = Teaser },
+            cancellationToken))
         {
-            described.StatusCode.ShouldBe(HttpStatusCode.NoContent, await described.Content.ReadAsStringAsync(cancellationToken));
+            described.StatusCode.ShouldBe(
+                HttpStatusCode.NoContent,
+                await described.Content.ReadAsStringAsync(cancellationToken));
         }
 
         await SubmitAsync(client, draft.Id, cancellationToken);
 
-        using var refused = await PutDescriptionAsync(client, draft.Id, new { description = "Etwas anderes." }, cancellationToken);
+        using var refused = await PutDescriptionAsync(
+            client,
+            draft.Id,
+            new { description = "Etwas anderes." },
+            cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.not-a-draft");
         (await DescriptionOfAsync(client, draft.Id, cancellationToken)).ShouldBe(Teaser);
     }
@@ -121,36 +139,71 @@ public class EditorialCourseDetailsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
 
-        using var unknown = await PutDescriptionAsync(client, Guid.CreateVersion7(), new { description = Teaser }, cancellationToken);
-        using var empty = await PutDescriptionAsync(client, Guid.Empty, new { description = Teaser }, cancellationToken);
+        using var unknown = await PutDescriptionAsync(
+            client,
+            Guid.CreateVersion7(),
+            new { description = Teaser },
+            cancellationToken);
+        using var empty = await PutDescriptionAsync(
+            client,
+            Guid.Empty,
+            new { description = Teaser },
+            cancellationToken);
 
-        unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound, await unknown.Content.ReadAsStringAsync(cancellationToken));
+        unknown.StatusCode.ShouldBe(
+            HttpStatusCode.NotFound,
+            await unknown.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(unknown, cancellationToken)).ShouldBe("editorial.course-version-not-found");
         empty.StatusCode.ShouldBe(HttpStatusCode.NotFound, await empty.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(empty, cancellationToken)).ShouldBe("editorial.course-version-not-found");
     }
 
-    private static Uri DescriptionPath(Guid id) => new($"/editorial/course-versions/{id}/description", UriKind.Relative);
+    private static Uri DescriptionPath(Guid id) => new(
+        $"/editorial/course-versions/{id}/description",
+        UriKind.Relative);
 
-    private static Task<HttpResponseMessage> PutDescriptionAsync(HttpClient client, Guid id, object body, CancellationToken cancellationToken) =>
+    private static Task<HttpResponseMessage> PutDescriptionAsync(
+        HttpClient client,
+        Guid id,
+        object body,
+        CancellationToken cancellationToken) =>
         client.PutAsJsonAsync(DescriptionPath(id), body, cancellationToken);
 
-    private static Task<HttpResponseMessage> PutRawDescriptionAsync(HttpClient client, Guid id, string body, CancellationToken cancellationToken) =>
-        client.PutAsync(DescriptionPath(id), new StringContent(body, Encoding.UTF8, "application/json"), cancellationToken);
+    private static Task<HttpResponseMessage> PutRawDescriptionAsync(
+        HttpClient client,
+        Guid id,
+        string body,
+        CancellationToken cancellationToken) =>
+        client.PutAsync(
+            DescriptionPath(id),
+            new StringContent(body, Encoding.UTF8, "application/json"),
+            cancellationToken);
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/editorial/courses", UriKind.Relative),
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     /// <summary>The version's <c>description</c> as the edge answers it, null when the property is null; a missing property fails.</summary>
-    private static async Task<string?> DescriptionOfAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<string?> DescriptionOfAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var json = await client.GetStringAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        var json = await client.GetStringAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         using var document = JsonDocument.Parse(json);
-        document.RootElement.TryGetProperty("description", out var description).ShouldBeTrue($"GET /editorial/course-versions/{id} answered no description: {json}");
+        document.RootElement.TryGetProperty(
+            "description",
+            out var description).ShouldBeTrue($"GET /editorial/course-versions/{id} answered no description: {json}");
         return description.ValueKind == JsonValueKind.Null ? null : description.GetString();
     }
 }

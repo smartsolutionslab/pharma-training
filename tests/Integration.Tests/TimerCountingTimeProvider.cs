@@ -13,7 +13,11 @@ internal sealed class TimerCountingTimeProvider : FakeTimeProvider
     /// <summary>How many timers have been made on it.</summary>
     public int Timers => Volatile.Read(ref timers);
 
-    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    public override ITimer CreateTimer(
+        TimerCallback callback,
+        object? state,
+        TimeSpan dueTime,
+        TimeSpan period)
     {
         var timer = base.CreateTimer(callback, state, dueTime, period);
         Interlocked.Increment(ref timers);

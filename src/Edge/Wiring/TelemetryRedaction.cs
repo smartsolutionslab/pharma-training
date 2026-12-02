@@ -15,21 +15,28 @@ public static class TelemetryRedaction
 {
     private const string ApiSegment = "api";
 
-    public static IServiceCollection AddPathRedactedTelemetry(this IServiceCollection services)
+    extension(IServiceCollection services)
     {
-        Ensure.That(services).IsNotNull();
+        public IServiceCollection AddPathRedactedTelemetry()
+        {
+            Ensure.That(services).IsNotNull();
 
-        services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
-            options.EnrichWithHttpRequest = (activity, request) => activity.SetTag("url.path", ModuleOf(request.Path.Value)));
-        services.Configure<HttpClientTraceInstrumentationOptions>(options =>
-            options.EnrichWithHttpRequestMessage = (activity, message) =>
-            {
-                if (message.RequestUri is { IsAbsoluteUri: true } uri)
+            services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
+                options.EnrichWithHttpRequest = (activity, request) => activity.SetTag(
+                    "url.path",
+                    ModuleOf(request.Path.Value)));
+            services.Configure<HttpClientTraceInstrumentationOptions>(options =>
+                options.EnrichWithHttpRequestMessage = (activity, message) =>
                 {
-                    activity.SetTag("url.full", uri.GetLeftPart(UriPartial.Authority) + RequestPaths.FirstSegment(uri.AbsolutePath));
-                }
-            });
-        return services;
+                    if (message.RequestUri is { IsAbsoluteUri: true } uri)
+                    {
+                        activity.SetTag(
+                            "url.full",
+                            uri.GetLeftPart(UriPartial.Authority) + RequestPaths.FirstSegment(uri.AbsolutePath));
+                    }
+                });
+            return services;
+        }
     }
 
     /// <summary>The path up to the module: <c>/api/certification/…</c> under the web app's prefix, else <c>/certification/…</c>.</summary>

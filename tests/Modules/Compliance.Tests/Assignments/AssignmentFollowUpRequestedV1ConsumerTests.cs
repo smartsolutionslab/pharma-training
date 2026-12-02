@@ -73,7 +73,9 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
         var requested = Requested(completed.Id.Value);
 
         await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(requested with { Metadata = new EventMetadata(Guid.CreateVersion7(), IssuedAt) }, TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            requested with { Metadata = new EventMetadata(Guid.CreateVersion7(), IssuedAt) },
+            TestContext.Current.CancellationToken);
 
         FollowUps(completed).ShouldHaveSingleItem();
         store.Stored.Count.ShouldBe(2);
@@ -102,7 +104,15 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
         var completed = CompletedYearly();
 
         // A manager assigned the course again after the completion, before the request was handled.
-        var assignedAgain = Assignment.Assign(AssignmentId.New(), learner, pharmacy, course, DueAYearAfterTheCompletion, null, manager, Timestamp.From(IssuedAt.AddMinutes(30))).Value;
+        var assignedAgain = Assignment.Assign(
+            AssignmentId.New(),
+            learner,
+            pharmacy,
+            course,
+            DueAYearAfterTheCompletion,
+            null,
+            manager,
+            Timestamp.From(IssuedAt.AddMinutes(30))).Value;
         store.Stored.Add(assignedAgain);
 
         await Consumer().HandleAsync(Requested(completed.Id.Value), TestContext.Current.CancellationToken);
@@ -134,7 +144,9 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
     {
         await MemberAsync();
 
-        await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(Requested(Guid.CreateVersion7()), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(
+            Requested(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken));
 
         store.Stored.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
@@ -157,7 +169,9 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
             _ => Cancelled(),
         };
 
-        await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(Requested(assignment.Id.Value), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(
+            Requested(assignment.Id.Value),
+            TestContext.Current.CancellationToken));
 
         store.Stored.ShouldHaveSingleItem().ShouldBeSameAs(assignment);
         store.Published.ShouldBeEmpty();
@@ -170,7 +184,9 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
         await MemberAsync();
         CompletedYearly();
 
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(Requested(Guid.Empty), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            Requested(Guid.Empty),
+            TestContext.Current.CancellationToken));
 
         store.Stored.Count.ShouldBe(1);
         store.Published.ShouldBeEmpty();
@@ -183,21 +199,43 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
     private AssignmentFollowUpRequestedV1Consumer Consumer() =>
         new(store, members, store, time, NullLogger<AssignmentFollowUpRequestedV1Consumer>.Instance);
 
-    private Task<MembershipId> MemberAsync() => ComplianceMembers.StartAsync(members, learner, pharmacy, MembershipRole.Employee);
+    private Task<MembershipId> MemberAsync() => ComplianceMembers.StartAsync(
+        members,
+        learner,
+        pharmacy,
+        MembershipRole.Employee);
 
     private Assignment CompletedYearly() => Completed(RecurrenceInterval.Yearly);
 
     private Assignment Completed(RecurrenceInterval? recurrence)
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), learner, pharmacy, course, Due, recurrence, manager, Timestamp.From(AssignedAt)).Value;
-        assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            learner,
+            pharmacy,
+            course,
+            Due,
+            recurrence,
+            manager,
+            Timestamp.From(AssignedAt)).Value;
+        assignment.Complete(
+            CertificateId.From(Guid.CreateVersion7()),
+            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;
     }
 
     private Assignment Cancelled()
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), learner, pharmacy, course, Due, RecurrenceInterval.Yearly, manager, Timestamp.From(AssignedAt)).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            learner,
+            pharmacy,
+            course,
+            Due,
+            RecurrenceInterval.Yearly,
+            manager,
+            Timestamp.From(AssignedAt)).Value;
         assignment.Cancel(manager, ChangeReason.From("Versehen"), Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;

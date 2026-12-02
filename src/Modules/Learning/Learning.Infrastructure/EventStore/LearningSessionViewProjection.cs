@@ -32,7 +32,9 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         };
     }
 
-    public void Apply(ChapterProgressRecorded recorded, LearningSessionView view)
+    public void Apply(
+        ChapterProgressRecorded recorded,
+        LearningSessionView view)
     {
         Ensure.That(recorded).IsNotNull();
         Ensure.That(view).IsNotNull();
@@ -40,7 +42,9 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         ChapterOf(view, recorded.Chapter).ProgressPercent = recorded.Progress.Value;
     }
 
-    public void Apply(ChapterCompleted completed, LearningSessionView view)
+    public void Apply(
+        ChapterCompleted completed,
+        LearningSessionView view)
     {
         Ensure.That(completed).IsNotNull();
         Ensure.That(view).IsNotNull();
@@ -48,7 +52,9 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         ChapterOf(view, completed.Chapter).Completed = true;
     }
 
-    public void Apply(ContentCompleted completed, LearningSessionView view)
+    public void Apply(
+        ContentCompleted completed,
+        LearningSessionView view)
     {
         Ensure.That(completed).IsNotNull();
         Ensure.That(view).IsNotNull();
@@ -56,7 +62,9 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         view.Status = SessionStatus.ContentCompleted;
     }
 
-    public void Apply(ChaptersReopened reopened, LearningSessionView view)
+    public void Apply(
+        ChaptersReopened reopened,
+        LearningSessionView view)
     {
         Ensure.That(reopened).IsNotNull();
         Ensure.That(view).IsNotNull();
@@ -71,7 +79,9 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         view.Status = SessionStatus.InProgress;
     }
 
-    public void Apply(SessionFinished finished, LearningSessionView view)
+    public void Apply(
+        SessionFinished finished,
+        LearningSessionView view)
     {
         Ensure.That(finished).IsNotNull();
         Ensure.That(view).IsNotNull();
@@ -79,7 +89,9 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         view.Status = SessionStatus.Finished;
     }
 
-    public void Apply(ExhaustionNoted noted, LearningSessionView view)
+    public void Apply(
+        ExhaustionNoted noted,
+        LearningSessionView view)
     {
         Ensure.That(noted).IsNotNull();
         Ensure.That(view).IsNotNull();
@@ -87,9 +99,13 @@ public sealed class LearningSessionViewProjection : SingleStreamProjection<Learn
         // The view shows no notices: the note only keeps the same lock from acting twice (ADR 0025).
     }
 
-    private static IEnumerable<LearningSessionChapterView> Chapters(IEnumerable<ChapterId> chapters, ChapterKind kind) =>
+    private static IEnumerable<LearningSessionChapterView> Chapters(
+        IEnumerable<ChapterId> chapters,
+        ChapterKind kind) =>
         chapters.Select(chapter => new LearningSessionChapterView { ChapterId = chapter.Value, Kind = kind, ProgressPercent = ProgressPercent.None.Value });
 
-    private static LearningSessionChapterView ChapterOf(LearningSessionView view, ChapterId chapter) =>
+    private static LearningSessionChapterView ChapterOf(
+        LearningSessionView view,
+        ChapterId chapter) =>
         view.Chapters.Single(candidate => candidate.ChapterId == chapter.Value);
 }

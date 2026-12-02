@@ -12,7 +12,9 @@ public sealed class SolutionsGoOnlyToAssessment : IArchitectureRule
 
     public string Description => $"Only Assessment's Application ({AllowedAssembly}, matched by its exact name) may have a *Consumer with a method that takes {nameof(TestDefinitionPublishedV1)}, which carries every question's solution (docs/domain/README.md), {nameof(TestDefinitionPublishedV2)}, which carries a URL to them, or {nameof(TestDefinitionContentV1)}, the document that URL points at (#547, docs/adr/0054). It checks Wolverine consumers only: what an endpoint answers is not checked here.";
 
-    public static IEnumerable<string> Violations(IEnumerable<Type> types, string allowedAssembly)
+    public static IEnumerable<string> Violations(
+        IEnumerable<Type> types,
+        string allowedAssembly)
     {
         Ensure.That(types).IsNotNull();
         Ensure.That(allowedAssembly).IsNotNullOrWhiteSpace();

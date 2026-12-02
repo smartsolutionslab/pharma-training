@@ -26,7 +26,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 /// is rare. The loads and the outbox go through the same context, so they stay on the lock's session as before.
 /// </para>
 /// </summary>
-public sealed partial class EditorialRepublishLock(EditorialDbContext context, ILogger<EditorialRepublishLock> logger) : IRepublishLock
+public sealed partial class EditorialRepublishLock(
+    EditorialDbContext context,
+    ILogger<EditorialRepublishLock> logger) : IRepublishLock
 {
     /// <summary>
     /// The advisory lock's key, the ASCII of "Republis" as one bigint, far from the small keys Wolverine takes in the
@@ -79,7 +81,9 @@ public sealed partial class EditorialRepublishLock(EditorialDbContext context, I
     /// the connection once more and left it open keeps it open after this close, and a connection string cannot change
     /// while it is: the context then stays on its own session, which disposing the scope, and with it the context, ends.
     /// </summary>
-    private static async Task CloseAsync(EditorialDbContext context, string pooled)
+    private static async Task CloseAsync(
+        EditorialDbContext context,
+        string pooled)
     {
         await context.Database.CloseConnectionAsync();
         if (context.Database.GetDbConnection().State == ConnectionState.Closed)
@@ -89,10 +93,14 @@ public sealed partial class EditorialRepublishLock(EditorialDbContext context, I
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The republish's lock could not be released on its session; closing the session releases it.")]
-    private static partial void ReleaseFailed(ILogger logger, Exception exception);
+    private static partial void ReleaseFailed(
+        ILogger logger,
+        Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The republish's lock's release broke on its session; closing the session releases it.")]
-    private static partial void ReleaseBroke(ILogger logger, Exception exception);
+    private static partial void ReleaseBroke(
+        ILogger logger,
+        Exception exception);
 
     /// <summary>
     /// The lock while the run holds it; disposing it unlocks and closes the run's session. A commit that failed can
@@ -102,7 +110,10 @@ public sealed partial class EditorialRepublishLock(EditorialDbContext context, I
     /// does). A database error or a timeout is logged as a warning; anything else but running out of memory is a bug and
     /// is logged as an error, so a broken release stands apart from a slow one.
     /// </summary>
-    private sealed class Held(EditorialDbContext context, string pooled, ILogger logger) : IAsyncDisposable
+    private sealed class Held(
+        EditorialDbContext context,
+        string pooled,
+        ILogger logger) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {

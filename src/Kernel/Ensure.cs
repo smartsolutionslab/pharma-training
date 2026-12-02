@@ -8,7 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Kernel;
 /// </summary>
 public static class Ensure
 {
-    public static EnsuredString That(string value, string parameterName = "value") =>
+    public static EnsuredString That(
+        string value,
+        string parameterName = "value") =>
         new(value, parameterName);
 
     /// <summary>

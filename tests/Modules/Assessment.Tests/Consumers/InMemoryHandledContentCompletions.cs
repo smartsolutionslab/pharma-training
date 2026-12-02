@@ -20,7 +20,9 @@ internal sealed class InMemoryHandledContentCompletions : IHandledContentComplet
     /// <summary>Removes the identifier's marker, as a marker whose commit failed on every retry.</summary>
     public void Forget(Guid eventIdentifier) => Handled.RemoveAll(row => row.EventIdentifier == eventIdentifier);
 
-    public Task<bool> ContainsAsync(Guid eventIdentifier, CancellationToken cancellationToken) =>
+    public Task<bool> ContainsAsync(
+        Guid eventIdentifier,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Handled.Any(handled => handled.EventIdentifier == eventIdentifier));
 
     public void Add(HandledContentCompletion completion) => added.Add(completion);

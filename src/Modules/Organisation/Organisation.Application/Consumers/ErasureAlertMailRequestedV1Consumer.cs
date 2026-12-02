@@ -12,13 +12,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Cons
 /// holds ids and a count only. It changes no state: a redelivery after a send that returned mails the owner again, the
 /// gap ADR 0004 accepts, and a duplicate alert is harmless.
 /// </summary>
-public sealed partial class ErasureAlertMailRequestedV1Consumer(ErasureAlertSettings settings, IMailSender mails, ILogger<ErasureAlertMailRequestedV1Consumer> logger)
+public sealed partial class ErasureAlertMailRequestedV1Consumer(
+    ErasureAlertSettings settings,
+    IMailSender mails,
+    ILogger<ErasureAlertMailRequestedV1Consumer> logger)
 {
     private readonly ErasureAlertSettings settings = settings;
     private readonly IMailSender mails = mails;
     private readonly ILogger<ErasureAlertMailRequestedV1Consumer> logger = logger;
 
-    public async Task HandleAsync(ErasureAlertMailRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        ErasureAlertMailRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -44,11 +49,20 @@ public sealed partial class ErasureAlertMailRequestedV1Consumer(ErasureAlertSett
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Support account {Actor} requested {Count} erasures within {Window}; the latest is erasure {Erasure}.")]
-    private static partial void BurstOfErasures(ILogger logger, Guid actor, int count, TimeSpan window, Guid erasure);
+    private static partial void BurstOfErasures(
+        ILogger logger,
+        Guid actor,
+        int count,
+        TimeSpan window,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No owner address is set (Mail:OwnerAddress); the erasure alert for {Actor} is logged only.")]
-    private static partial void NoOwnerAddress(ILogger logger, Guid actor);
+    private static partial void NoOwnerAddress(
+        ILogger logger,
+        Guid actor);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The mail server refused the owner's address for good; the alert about erasure {Erasure} is not mailed.")]
-    private static partial void OwnerAddressRefused(ILogger logger, Guid erasure);
+    private static partial void OwnerAddressRefused(
+        ILogger logger,
+        Guid erasure);
 }

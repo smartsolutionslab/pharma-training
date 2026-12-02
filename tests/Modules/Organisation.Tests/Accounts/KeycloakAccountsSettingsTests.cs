@@ -39,7 +39,9 @@ public class KeycloakAccountsSettingsTests
     [InlineData("ClientId", " ")]
     [InlineData("ClientSecret", null)]
     [InlineData("ClientSecret", "  ")]
-    public void A_missing_or_unusable_setting_fails_naming_its_key_and_no_value(string key, string? value)
+    public void A_missing_or_unusable_setting_fails_naming_its_key_and_no_value(
+        string key,
+        string? value)
     {
         var configuration = Complete();
         configuration[$"Keycloak:Accounts:{key}"] = value;

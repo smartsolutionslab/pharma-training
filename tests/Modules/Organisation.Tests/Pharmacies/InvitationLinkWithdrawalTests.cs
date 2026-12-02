@@ -36,10 +36,14 @@ public class InvitationLinkWithdrawalTests
         var refused = new MailNotSentException("The mail was not sent: IOException.", mayHaveBeenDelivered: false);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(refused));
 
-        var thrown = await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(
+            Request(pharmacy, membership),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(refused);
-        Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty("a link whose mail never reached the server was left behind");
+        Stored(
+            pharmacy,
+            membership).InvitationLinks.ShouldBeEmpty("a link whose mail never reached the server was left behind");
     }
 
     [Fact]
@@ -47,9 +51,13 @@ public class InvitationLinkWithdrawalTests
     {
         var (pharmacy, membership) = Invited();
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new MailSendTimedOutException(mayHaveBeenDelivered: false, new CancellationToken(canceled: true))));
+            .Returns(Task.FromException(new MailSendTimedOutException(
+                mayHaveBeenDelivered: false,
+                new CancellationToken(canceled: true))));
 
-        await Should.ThrowAsync<OperationCanceledException>(() => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<OperationCanceledException>(() => Consumer().HandleAsync(
+            Request(pharmacy, membership),
+            TestContext.Current.CancellationToken));
 
         Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty();
     }
@@ -59,7 +67,9 @@ public class InvitationLinkWithdrawalTests
     {
         var (pharmacy, membership) = Invited();
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException(new MailNotSentException("The mail was not sent: SocketException.", mayHaveBeenDelivered: false)));
+            .Returns(_ => Task.FromException(new MailNotSentException(
+                "The mail was not sent: SocketException.",
+                mayHaveBeenDelivered: false)));
 
         for (var attempt = 1; attempt <= AttemptsBeforeDeadLetter + Pharmacy.MaxInvitationLinksPerVersion; attempt++)
         {
@@ -68,9 +78,13 @@ public class InvitationLinkWithdrawalTests
                 $"attempt {attempt} did not fail, so the message would not be dead-lettered");
         }
 
-        await mails.Received(AttemptsBeforeDeadLetter + Pharmacy.MaxInvitationLinksPerVersion).SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
+        await mails.Received(AttemptsBeforeDeadLetter + Pharmacy.MaxInvitationLinksPerVersion).SendAsync(
+            Arg.Any<OutgoingMail>(),
+            Arg.Any<CancellationToken>());
         Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty();
-        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains("invitation-link-limit-reached", StringComparison.Ordinal));
+        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains(
+            "invitation-link-limit-reached",
+            StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -104,8 +118,12 @@ public class InvitationLinkWithdrawalTests
         }
 
         server.Taken.ShouldBe(0);
-        Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty($"a link whose mail the server refused at {refused} was left behind");
-        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains("invitation-link-limit-reached", StringComparison.Ordinal));
+        Stored(
+            pharmacy,
+            membership).InvitationLinks.ShouldBeEmpty($"a link whose mail the server refused at {refused} was left behind");
+        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains(
+            "invitation-link-limit-reached",
+            StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -119,10 +137,14 @@ public class InvitationLinkWithdrawalTests
         var failure = new InvalidOperationException("The sender address is missing or unusable: set Mail:From to an e-mail address.");
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(failure));
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(
+            Request(pharmacy, membership),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(failure);
-        Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty("a link whose mail failed with a plain exception was left behind");
+        Stored(
+            pharmacy,
+            membership).InvitationLinks.ShouldBeEmpty("a link whose mail failed with a plain exception was left behind");
     }
 
     [Fact]
@@ -130,9 +152,13 @@ public class InvitationLinkWithdrawalTests
     {
         var (pharmacy, membership) = Invited();
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new MailNotSentException("The mail was not sent: IOException.", mayHaveBeenDelivered: true)));
+            .Returns(Task.FromException(new MailNotSentException(
+                "The mail was not sent: IOException.",
+                mayHaveBeenDelivered: true)));
 
-        await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(
+            Request(pharmacy, membership),
+            TestContext.Current.CancellationToken));
 
         Stored(pharmacy, membership).InvitationLinks.ShouldHaveSingleItem();
     }
@@ -145,7 +171,9 @@ public class InvitationLinkWithdrawalTests
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).Returns(Task.FromException(refused));
         store.LoseNextCommit();
 
-        var thrown = await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(
+            Request(pharmacy, membership),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(refused);
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
@@ -208,7 +236,9 @@ public class InvitationLinkWithdrawalTests
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
 
-    private static InvitationMailRequestedV1 Request(Pharmacy pharmacy, MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
+    private static InvitationMailRequestedV1 Request(
+        Pharmacy pharmacy,
+        MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
 
     private static FrontendLinks Links() => new(new ConfigurationBuilder()
         .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
@@ -224,7 +254,9 @@ public class InvitationLinkWithdrawalTests
         return (pharmacy, membership);
     }
 
-    private Membership Stored(Pharmacy pharmacy, MembershipId membership) =>
+    private Membership Stored(
+        Pharmacy pharmacy,
+        MembershipId membership) =>
         store.Stored.Single(stored => stored.Id == pharmacy.Id).Membership(membership);
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);

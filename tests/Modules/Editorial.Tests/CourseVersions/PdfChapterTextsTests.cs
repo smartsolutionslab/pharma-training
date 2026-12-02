@@ -24,7 +24,11 @@ public class PdfChapterTextsTests
         var outcome = FakePdfTextExtractor.Complete("Zytostatika werden getrennt von anderen Arzneimitteln gelagert.");
         var reads = new FakePdfTextExtractor(outcome);
 
-        var extracted = await PdfChapterTexts.ExtractAsync(blobs, reads, blobs.Current(file), TestContext.Current.CancellationToken);
+        var extracted = await PdfChapterTexts.ExtractAsync(
+            blobs,
+            reads,
+            blobs.Current(file),
+            TestContext.Current.CancellationToken);
 
         extracted.IsSuccess.ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
         extracted.Value.ShouldBe(outcome);
@@ -55,7 +59,11 @@ public class PdfChapterTextsTests
         var file = AddFileChapterTests.IssuedName(Version, ".pdf");
         blobs.Upload(file, "application/pdf", 512);
 
-        var extracted = await PdfChapterTexts.ExtractAsync(blobs, new FakePdfTextExtractor(FakePdfTextExtractor.NoText), blobs.Current(file), TestContext.Current.CancellationToken);
+        var extracted = await PdfChapterTexts.ExtractAsync(
+            blobs,
+            new FakePdfTextExtractor(FakePdfTextExtractor.NoText),
+            blobs.Current(file),
+            TestContext.Current.CancellationToken);
 
         extracted.IsSuccess.ShouldBeTrue(extracted.IsFailure ? extracted.Error.Code : string.Empty);
         extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
@@ -70,7 +78,11 @@ public class PdfChapterTextsTests
         var retryAt = new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero);
         var busy = FakePdfTextExtractor.Busy(retryAt);
 
-        var extracted = await PdfChapterTexts.ExtractAsync(blobs, busy, blobs.Current(file), TestContext.Current.CancellationToken);
+        var extracted = await PdfChapterTexts.ExtractAsync(
+            blobs,
+            busy,
+            blobs.Current(file),
+            TestContext.Current.CancellationToken);
 
         extracted.IsFailure.ShouldBeTrue("busy readers refuse the PDF for now");
         extracted.Error.Code.ShouldBe("editorial.pdf-readers-busy");

@@ -34,7 +34,9 @@ public sealed class UserRateLimiter
     /// <summary>Admits and counts the caller's request under <paramref name="limit"/>, or refuses it uncounted.</summary>
     /// <param name="limit">The limit the endpoint names.</param>
     /// <param name="subject">The caller (<see cref="UserRateSubject"/>); empty for a principal without one.</param>
-    public UserRateDecision TryAcquire(UserRateLimit limit, string subject)
+    public UserRateDecision TryAcquire(
+        UserRateLimit limit,
+        string subject)
     {
         Ensure.That(limit).IsNotNull();
         Ensure.That(subject).IsNotNull();
@@ -48,10 +50,7 @@ public sealed class UserRateLimiter
             var counter = counters.GetOrAdd((limit.Name, subject), _ => new Counter(limit.Windows));
             lock (counter)
             {
-                if (!counter.IsRetired)
-                {
-                    return counter.TryAcquire(limit.Windows, now);
-                }
+                if (!counter.IsRetired) return counter.TryAcquire(limit.Windows, now);
             }
         }
     }
@@ -62,17 +61,11 @@ public sealed class UserRateLimiter
     /// </summary>
     private void SweepIfDue(DateTimeOffset now)
     {
-        if (now.UtcTicks < Volatile.Read(ref nextSweepTicks) || !sweeping.TryEnter())
-        {
-            return;
-        }
+        if (now.UtcTicks < Volatile.Read(ref nextSweepTicks) || !sweeping.TryEnter()) return;
 
         try
         {
-            if (now.UtcTicks < nextSweepTicks)
-            {
-                return;
-            }
+            if (now.UtcTicks < nextSweepTicks) return;
 
             Volatile.Write(ref nextSweepTicks, (now + SweepInterval).UtcTicks);
             foreach (var entry in counters)
@@ -119,16 +112,15 @@ public sealed class UserRateLimiter
         {
             for (var index = 0; index < starts.Length; index++)
             {
-                if (starts[index] + lengths[index] > now)
-                {
-                    return false;
-                }
+                if (starts[index] + lengths[index] > now) return false;
             }
 
             return true;
         }
 
-        public UserRateDecision TryAcquire(IReadOnlyList<UserRateWindow> windows, DateTimeOffset now)
+        public UserRateDecision TryAcquire(
+            IReadOnlyList<UserRateWindow> windows,
+            DateTimeOffset now)
         {
             var wait = TimeSpan.Zero;
             for (var index = 0; index < windows.Count; index++)
@@ -140,10 +132,7 @@ public sealed class UserRateLimiter
                 }
             }
 
-            if (wait > TimeSpan.Zero)
-            {
-                return UserRateDecision.Refused(wait);
-            }
+            if (wait > TimeSpan.Zero) return UserRateDecision.Refused(wait);
 
             for (var index = 0; index < windows.Count; index++)
             {

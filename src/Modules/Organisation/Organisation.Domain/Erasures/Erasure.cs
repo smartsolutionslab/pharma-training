@@ -14,7 +14,11 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 {
     private readonly List<ErasureStep> steps = [];
 
-    private Erasure(ErasureId id, PersonId person, PersonId requestedBy, Timestamp requestedAt)
+    private Erasure(
+        ErasureId id,
+        PersonId person,
+        PersonId requestedBy,
+        Timestamp requestedAt)
         : base(id)
     {
         Person = person;
@@ -36,7 +40,11 @@ public sealed class Erasure : AggregateRoot<ErasureId>
     public IReadOnlyList<ErasureStep> Steps => steps;
 
     /// <summary>Logs the person's erasure, pending until the step <c>keycloak</c> completes; it holds the person until then.</summary>
-    public static Erasure Request(ErasureId id, PersonId person, PersonId requestedBy, Timestamp now)
+    public static Erasure Request(
+        ErasureId id,
+        PersonId person,
+        PersonId requestedBy,
+        Timestamp now)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(person).IsNotNull();
@@ -49,15 +57,16 @@ public sealed class Erasure : AggregateRoot<ErasureId>
     /// Records what became of the confirmation mail; one that is handled already stays as it was. The person stays held
     /// until the step <c>keycloak</c> (#539).
     /// </summary>
-    public void ConfirmationHandled(ErasureConfirmation confirmation, Timestamp now)
+    public void ConfirmationHandled(
+        ErasureConfirmation confirmation,
+        Timestamp now)
     {
-        Ensure.That((int)confirmation, nameof(confirmation)).Satisfies(value => value != (int)ErasureConfirmation.Pending, "A handled confirmation is mailed, refused or had no address.");
+        Ensure.That((int)confirmation, nameof(confirmation)).Satisfies(
+            value => value != (int)ErasureConfirmation.Pending,
+            "A handled confirmation is mailed, refused or had no address.");
         Ensure.That(now).IsNotNull();
 
-        if (Confirmation != ErasureConfirmation.Pending)
-        {
-            return;
-        }
+        if (Confirmation != ErasureConfirmation.Pending) return;
 
         Confirmation = confirmation;
         ConfirmationHandledAt = now;
@@ -74,15 +83,14 @@ public sealed class Erasure : AggregateRoot<ErasureId>
     /// Records the module's part as done; a step that is recorded already stays as it was. The step <c>keycloak</c>, the
     /// account's deletion and the erasure's last hold on the person, forgets the person (#539).
     /// </summary>
-    public void CompleteStep(ErasureModule module, Timestamp now)
+    public void CompleteStep(
+        ErasureModule module,
+        Timestamp now)
     {
         Ensure.That(module).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (HasCompleted(module))
-        {
-            return;
-        }
+        if (HasCompleted(module)) return;
 
         steps.Add(ErasureStep.Completed(module, now));
         if (module == ErasureModule.Keycloak)

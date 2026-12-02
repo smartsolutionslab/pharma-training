@@ -17,7 +17,11 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
 
     public void AddReturn(CourseVersionReturn record) => context.Add(record);
 
-    public async Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(CourseVersionId version, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+        CourseVersionId version,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
@@ -35,13 +39,19 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
             .ToListAsync(cancellationToken);
-        return Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(items, total, page.Value, pageSize.Value));
+        return Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(
+            items,
+            total,
+            page.Value,
+            pageSize.Value));
     }
 
     /// <summary>
     /// The version as it is read back, untracked, loaded in one snapshot by <see cref="FindInOneSnapshotAsync"/>.
     /// </summary>
-    public Task<Option<CourseVersion>> FindAsync(CourseVersionId id, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersion>> FindAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent().AsNoTracking(), id, cancellationToken);
 
     /// <summary>
@@ -50,10 +60,15 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// the save, which the unit of work runs in a transaction of its own; the row version read in the snapshot still
     /// guards that save, so the loser of a race is told the version changed.
     /// </summary>
-    public Task<Option<CourseVersion>> FindForUpdateAsync(CourseVersionId id, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersion>> FindForUpdateAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent(), id, cancellationToken);
 
-    public async Task<Option<CourseVersionId>> FindByNumberAsync(CourseId course, VersionNumber number, CancellationToken cancellationToken) =>
+    public async Task<Option<CourseVersionId>> FindByNumberAsync(
+        CourseId course,
+        VersionNumber number,
+        CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()
             .Where(version => version.Course == course && version.Number == number)
@@ -62,7 +77,11 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             ? Option<CourseVersionId>.Some(stored)
             : Option<CourseVersionId>.None;
 
-    public async Task<PagedResult<CourseVersion>> ListAsync(CourseVersionStatus? status, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<CourseVersion>> ListAsync(
+        CourseVersionStatus? status,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
@@ -88,7 +107,9 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// Tracked and without their content: superseding changes only the version itself, and the row version loaded
     /// with it makes a save that lost a race to another change of it fail.
     /// </summary>
-    public async Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(CourseId course, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(
+        CourseId course,
+        CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
             .ToListAsync(cancellationToken);
@@ -107,12 +128,19 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// one snapshot: a change committed between them (a chapter added or removed, a question's options replaced) shows
     /// in none of them or in all, never in some, which EF Core would refuse with a concurrency exception.
     /// </summary>
-    private Task<Option<CourseVersion>> FindInOneSnapshotAsync(IQueryable<CourseVersion> versions, CourseVersionId id, CancellationToken cancellationToken) =>
+    private Task<Option<CourseVersion>> FindInOneSnapshotAsync(
+        IQueryable<CourseVersion> versions,
+        CourseVersionId id,
+        CancellationToken cancellationToken) =>
         context.Database.CreateExecutionStrategy().ExecuteAsync(
             async cancellation =>
             {
-                await using var snapshot = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellation);
-                var found = await versions.SingleOrDefaultAsync(version => version.Id == id, cancellation) is { } version
+                await using var snapshot = await context.Database.BeginTransactionAsync(
+                    IsolationLevel.RepeatableRead,
+                    cancellation);
+                var found = await versions.SingleOrDefaultAsync(
+                    version => version.Id == id,
+                    cancellation) is { } version
                     ? Option<CourseVersion>.Some(version)
                     : Option<CourseVersion>.None;
                 await snapshot.CommitAsync(cancellation);
@@ -126,8 +154,14 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// </summary>
     private IQueryable<CourseVersion> WithContent() =>
         context.Set<CourseVersion>()
-            .Include(version => version.Chapters.OrderBy(chapter => EF.Property<int>(chapter, ChapterConfiguration.Position)))
-            .Include(version => version.Questions.OrderBy(question => EF.Property<int>(question, QuestionConfiguration.Position)))
-            .ThenInclude(question => question.Options.OrderBy(option => EF.Property<int>(option, AnswerOptionConfiguration.Position)))
+            .Include(version => version.Chapters.OrderBy(chapter => EF.Property<int>(
+                chapter,
+                ChapterConfiguration.Position)))
+            .Include(version => version.Questions.OrderBy(question => EF.Property<int>(
+                question,
+                QuestionConfiguration.Position)))
+            .ThenInclude(question => question.Options.OrderBy(option => EF.Property<int>(
+                option,
+                AnswerOptionConfiguration.Position)))
             .AsSplitQuery();
 }

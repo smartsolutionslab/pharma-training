@@ -25,7 +25,10 @@ public sealed class RepublishEndpoint : IEndpoint
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
     /// <summary>The calling editor's run: a caller without a person is refused before anything is dispatched.</summary>
-    private static async Task<Results<Ok<EditorialRepublishedEventsDto>, ProblemHttpResult>> RepublishAsync(ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<EditorialRepublishedEventsDto>, ProblemHttpResult>> RepublishAsync(
+        ClaimsPrincipal user,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
     {
         var editor = EditorialCaller.PersonOf(user);
         if (!editor.HasValue)
@@ -33,6 +36,8 @@ public sealed class RepublishEndpoint : IEndpoint
             return Result<EditorialRepublishedEventsDto, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
         }
 
-        return (await dispatcher.SendAsync(new RepublishCourseVersions(editor.Value), cancellationToken)).ToHttpResult();
+        return (await dispatcher.SendAsync(
+            new RepublishCourseVersions(editor.Value),
+            cancellationToken)).ToHttpResult();
     }
 }

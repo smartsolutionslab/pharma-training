@@ -62,8 +62,12 @@ public class OrganisationModuleTests
         var services = new ServiceCollection().AddLogging();
         new OrganisationModule().AddServices(services, Configuration());
 
-        services.ShouldContain(service => service.ServiceType == typeof(IMailSender), "Organisation registers no IMailSender");
-        services.ShouldContain(service => service.ServiceType == typeof(IFrontendLinks), "Organisation registers no IFrontendLinks");
+        services.ShouldContain(
+            service => service.ServiceType == typeof(IMailSender),
+            "Organisation registers no IMailSender");
+        services.ShouldContain(
+            service => service.ServiceType == typeof(IFrontendLinks),
+            "Organisation registers no IFrontendLinks");
     }
 
     /// <summary>#115 slice 6: Organisation deletes an erased person's Keycloak account through the admin API, with the settings the AppHost passes.</summary>
@@ -106,7 +110,9 @@ public class OrganisationModuleTests
         var accounts = scope.ServiceProvider.GetService<IAccounts>();
 
         accounts.ShouldNotBeNull("the erasure consumers take IAccounts, so a host without the settings could not build them");
-        var refused = await Should.ThrowAsync<OptionsValidationException>(() => accounts.FindAsync(PersonId.From(Guid.CreateVersion7()), TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<OptionsValidationException>(() => accounts.FindAsync(
+            PersonId.From(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken));
         refused.Message.ShouldContain("Keycloak:Accounts:");
     }
 

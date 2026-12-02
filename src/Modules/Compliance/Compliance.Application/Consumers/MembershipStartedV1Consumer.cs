@@ -10,9 +10,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// was handled, whatever the event's identifier or payload: a second delivery changes nothing, and the first one wins.
 /// It deduplicates on the membership id, not on <c>Metadata.EventIdentifier</c>: for a fact only ever inserted that is stronger, since it also absorbs a re-publish under a new identifier.
 /// </summary>
-public sealed partial class MembershipStartedV1Consumer(IMemberStore members, IErasedPersonStore erased, IPersonalMessagePurge purge, IComplianceUnitOfWork unitOfWork, ILogger<MembershipStartedV1Consumer> logger)
+public sealed partial class MembershipStartedV1Consumer(
+    IMemberStore members,
+    IErasedPersonStore erased,
+    IPersonalMessagePurge purge,
+    IComplianceUnitOfWork unitOfWork,
+    ILogger<MembershipStartedV1Consumer> logger)
 {
-    public async Task HandleAsync(MembershipStartedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipStartedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -20,8 +27,12 @@ public sealed partial class MembershipStartedV1Consumer(IMemberStore members, IE
         Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
         Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
         ConsumerGuards.IsText(message.DisplayName, nameof(message.DisplayName), MemberName.MaxLength);
-        Ensure.That((int)message.JobFunction, nameof(message.JobFunction)).Satisfies(value => Enum.IsDefined((JobFunctionV1)value), "is no job function Compliance knows.");
-        Ensure.That((int)message.Role, nameof(message.Role)).Satisfies(value => Enum.IsDefined((MembershipRoleV1)value), "is no role Compliance knows.");
+        Ensure.That((int)message.JobFunction, nameof(message.JobFunction)).Satisfies(
+            value => Enum.IsDefined((JobFunctionV1)value),
+            "is no job function Compliance knows.");
+        Ensure.That((int)message.Role, nameof(message.Role)).Satisfies(
+            value => Enum.IsDefined((MembershipRoleV1)value),
+            "is no role Compliance knows.");
 
         // A person erased (#115) stays erased: a redelivery or a replayed dead letter must not write the name back. The
         // person is held first, so an erasure running at the same time cannot commit its tombstone between this check
@@ -37,10 +48,7 @@ public sealed partial class MembershipStartedV1Consumer(IMemberStore members, IE
         }
 
         var membership = MembershipId.From(message.MembershipId);
-        if (await members.ExistsAsync(membership, cancellationToken))
-        {
-            return;
-        }
+        if (await members.ExistsAsync(membership, cancellationToken)) return;
 
         members.Add(Member.Started(
             membership,
@@ -53,5 +61,7 @@ public sealed partial class MembershipStartedV1Consumer(IMemberStore members, IE
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Membership {Membership} belongs to an erased person; its event is dropped.")]
-    private static partial void ErasedPersonDropped(ILogger logger, Guid membership);
+    private static partial void ErasedPersonDropped(
+        ILogger logger,
+        Guid membership);
 }

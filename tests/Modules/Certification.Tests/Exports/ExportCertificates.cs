@@ -9,7 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Exports;
 /// </summary>
 internal static class ExportCertificates
 {
-    public static Certificate Pending(PersonId holder, DateTimeOffset issuedAt, string holderName = "Anna Berger", string courseTitle = "Hygiene 2027")
+    public static Certificate Pending(
+        PersonId holder,
+        DateTimeOffset issuedAt,
+        string holderName = "Anna Berger",
+        string courseTitle = "Hygiene 2027")
     {
         var certificate = Certificate.Issue(
             CertificateId.New(),
@@ -28,7 +32,11 @@ internal static class ExportCertificates
         return certificate;
     }
 
-    public static Certificate Stored(PersonId holder, DateTimeOffset issuedAt, string holderName = "Anna Berger", string courseTitle = "Hygiene 2027")
+    public static Certificate Stored(
+        PersonId holder,
+        DateTimeOffset issuedAt,
+        string holderName = "Anna Berger",
+        string courseTitle = "Hygiene 2027")
     {
         var certificate = Pending(holder, issuedAt, holderName, courseTitle);
         certificate.AttachDocument(DocumentReference.From(LocationOf(certificate)));
@@ -39,10 +47,14 @@ internal static class ExportCertificates
     /// A certificate marked stored without a location: a row as a database could hold it (no constraint refuses it); the
     /// domain never writes it, since attaching a document sets both.
     /// </summary>
-    public static Certificate StoredWithoutLocation(PersonId holder, DateTimeOffset issuedAt)
+    public static Certificate StoredWithoutLocation(
+        PersonId holder,
+        DateTimeOffset issuedAt)
     {
         var certificate = Pending(holder, issuedAt);
-        typeof(Certificate).GetProperty(nameof(Certificate.Document)).ShouldNotBeNull().SetValue(certificate, DocumentState.Stored);
+        typeof(Certificate).GetProperty(nameof(Certificate.Document)).ShouldNotBeNull().SetValue(
+            certificate,
+            DocumentState.Stored);
         return certificate;
     }
 

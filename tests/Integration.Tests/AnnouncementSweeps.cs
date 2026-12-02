@@ -13,14 +13,19 @@ internal static class AnnouncementSweeps
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Polls the condition until it holds, and fails naming <paramref name="what"/> once <see cref="WaitTimeout"/> has passed.</summary>
-    public static async Task WaitUntilAsync(Func<Task<bool>> condition, string what, CancellationToken cancellationToken)
+    public static async Task WaitUntilAsync(
+        Func<Task<bool>> condition,
+        string what,
+        CancellationToken cancellationToken)
     {
         Ensure.That(condition).IsNotNull();
 
         var started = TimeProvider.System.GetTimestamp();
         while (!await condition())
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"{what} within {WaitTimeout.TotalSeconds} s.");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                WaitTimeout,
+                $"{what} within {WaitTimeout.TotalSeconds} s.");
             await Task.Delay(PollInterval, cancellationToken);
         }
     }

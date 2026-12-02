@@ -23,9 +23,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// session of the course is finished (docs/adr/0028); that copy is deduplicated on the certificate id and saved in the
 /// same commit, and two deliveries at once race only on its primary key: the loser throws and its retry finds the copy.
 /// </summary>
-public sealed class CertificateIssuedV1Consumer(IAssignmentStore assignments, ILearnerProgressStore progress, IComplianceUnitOfWork unitOfWork)
+public sealed class CertificateIssuedV1Consumer(
+    IAssignmentStore assignments,
+    ILearnerProgressStore progress,
+    IComplianceUnitOfWork unitOfWork)
 {
-    public async Task HandleAsync(CertificateIssuedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CertificateIssuedV1 message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CertificateId, nameof(message.CertificateId)).IsNotEmpty();
@@ -41,7 +46,12 @@ public sealed class CertificateIssuedV1Consumer(IAssignmentStore assignments, IL
         var kept = false;
         if (!await progress.HasCertificateAsync(certificate, cancellationToken))
         {
-            progress.Add(IssuedCertificate.Of(certificate, person, course, CourseVersionId.From(message.CourseVersionId), issuedAt));
+            progress.Add(IssuedCertificate.Of(
+                certificate,
+                person,
+                course,
+                CourseVersionId.From(message.CourseVersionId),
+                issuedAt));
             kept = true;
         }
 
@@ -74,10 +84,7 @@ public sealed class CertificateIssuedV1Consumer(IAssignmentStore assignments, IL
             }
         }
 
-        if (!kept && announced == 0)
-        {
-            return;
-        }
+        if (!kept && announced == 0) return;
 
         await unitOfWork.CommitAsync(cancellationToken);
     }

@@ -18,7 +18,9 @@ public class ExaminationTests
 
         var chosen = Answers(harness, learner);
         chosen.Count.ShouldBe(2, "One answer per question of the blueprint.");
-        chosen.ShouldAllBe(option => harness.App.Api.IsCorrect(option), "Every answer is the option the plan marks correct, wherever the attempt shows it.");
+        chosen.ShouldAllBe(
+            option => harness.App.Api.IsCorrect(option),
+            "Every answer is the option the plan marks correct, wherever the attempt shows it.");
         harness.App.Api.Examinations.ShouldBe([(learner, Plans.Course, 1, "Passed", 1)]);
         harness.App.Api.Certificates.ShouldBe([(learner, Plans.Course)]);
     }
@@ -34,7 +36,9 @@ public class ExaminationTests
         var chosen = Answers(harness, learner);
         chosen.Count.ShouldBe(2);
         chosen.ShouldAllBe(option => !harness.App.Api.IsCorrect(option), "A failed attempt answers wrong options.");
-        harness.App.Api.Examinations.ShouldBe([(learner, Plans.Course, 1, "Unlocked", 1)], "One failed attempt, two left.");
+        harness.App.Api.Examinations.ShouldBe(
+            [(learner, Plans.Course, 1, "Unlocked", 1)],
+            "One failed attempt, two left.");
         harness.App.Api.Certificates.ShouldBeEmpty();
     }
 
@@ -61,7 +65,9 @@ public class ExaminationTests
         await harness.SeedAsync(Plans.OnePharmacyOneCourse(Plans.Scenario(learner, DemoOutcome.Started)));
 
         harness.App.Api.CompletedChapters(learner, Plans.Course).ShouldBe(["Kapitel 1"]);
-        harness.App.EdgeRequests.ShouldNotContain(request => request.User == learner && request.Route.StartsWith("/assessment/", StringComparison.Ordinal) && request.IsWrite);
+        harness.App.EdgeRequests.ShouldNotContain(request => request.User == learner && request.Route.StartsWith(
+            "/assessment/",
+            StringComparison.Ordinal) && request.IsWrite);
     }
 
     [Fact]
@@ -73,11 +79,15 @@ public class ExaminationTests
         await harness.SeedAsync(Plans.OnePharmacyOneCourse(Plans.Scenario(learner, DemoOutcome.Open)));
 
         harness.App.Api.Assignments.ShouldHaveSingleItem().User.ShouldBe(learner);
-        harness.App.EdgeRequests.ShouldNotContain(request => request.User == learner && request.Route.StartsWith("/learning/", StringComparison.Ordinal), "Open scenarios never call POST /learning/sessions.");
+        harness.App.EdgeRequests.ShouldNotContain(
+            request => request.User == learner && request.Route.StartsWith("/learning/", StringComparison.Ordinal),
+            "Open scenarios never call POST /learning/sessions.");
     }
 
     /// <summary>The option ids the learner answered, in order.</summary>
-    private static List<string> Answers(SeederHarness harness, string learner) =>
+    private static List<string> Answers(
+        SeederHarness harness,
+        string learner) =>
         [.. harness.App.EdgeRequests
             .Where(request => request.Method == "PUT" && request.Route == "/assessment/examinations/{id}/attempts/current/answers/{questionId}" && request.User == learner)
             .SelectMany(request => JsonNode.Parse(request.Body)?["optionIds"]?.AsArray() ?? [])

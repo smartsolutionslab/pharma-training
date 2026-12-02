@@ -8,7 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Api;
 
 public sealed class CatalogModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration) =>
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration) =>
         services.AddModuleInfrastructure<CatalogModule>(configuration);
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) =>

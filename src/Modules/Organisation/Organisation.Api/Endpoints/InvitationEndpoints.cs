@@ -45,7 +45,11 @@ public sealed class InvitationEndpoints : IEndpoint
                 return Result<PagedResult<PharmacyInvitationDto>, ApiError>.Failure(unknown).ToHttpResult();
             }
 
-            var query = new ListPharmacyInvitations(PharmacyId.From(id), person.Value, page ?? Page.First, pageSize ?? PageSize.Default);
+            var query = new ListPharmacyInvitations(
+                PharmacyId.From(id),
+                person.Value,
+                page ?? Page.First,
+                pageSize ?? PageSize.Default);
             return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
         }).RequireAuthorization();
 
@@ -83,7 +87,12 @@ public sealed class InvitationEndpoints : IEndpoint
                 return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidMembershipRole()).ToCreatedHttpResult(Location);
             }
 
-            var command = new InviteMember(PharmacyId.From(id), person.Value, email, request.JobFunction.ToDomain(), request.Role.ToDomain());
+            var command = new InviteMember(
+                PharmacyId.From(id),
+                person.Value,
+                email,
+                request.JobFunction.ToDomain(),
+                request.Role.ToDomain());
             return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
         }).RequireAuthorization()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -96,10 +105,7 @@ public sealed class InvitationEndpoints : IEndpoint
                 return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
             }
 
-            if (Unknown(id, membershipId) is { } unknown)
-            {
-                return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-            }
+            if (Unknown(id, membershipId) is { } unknown) return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
 
             var command = new RenewInvitation(PharmacyId.From(id), MembershipId.From(membershipId), person.Value);
             return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
@@ -114,10 +120,7 @@ public sealed class InvitationEndpoints : IEndpoint
                 return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
             }
 
-            if (Unknown(id, membershipId) is { } unknown)
-            {
-                return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-            }
+            if (Unknown(id, membershipId) is { } unknown) return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
 
             var command = new RevokeInvitation(PharmacyId.From(id), MembershipId.From(membershipId), person.Value);
             return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
@@ -148,26 +151,19 @@ public sealed class InvitationEndpoints : IEndpoint
     /// <summary>An empty id names nothing: answered as not found before its factory would refuse it.</summary>
     private static ApiError? Unknown(Guid pharmacy)
     {
-        if (pharmacy == Guid.Empty)
-        {
-            return PharmacyFailures.NotFound(pharmacy);
-        }
+        if (pharmacy == Guid.Empty) return PharmacyFailures.NotFound(pharmacy);
 
         return null;
     }
 
     /// <summary>An empty id names nothing: answered as not found before its factory would refuse it.</summary>
-    private static ApiError? Unknown(Guid pharmacy, Guid membership)
+    private static ApiError? Unknown(
+        Guid pharmacy,
+        Guid membership)
     {
-        if (Unknown(pharmacy) is { } unknown)
-        {
-            return unknown;
-        }
+        if (Unknown(pharmacy) is { } unknown) return unknown;
 
-        if (membership == Guid.Empty)
-        {
-            return PharmacyFailures.OpenInvitationNotFound(membership);
-        }
+        if (membership == Guid.Empty) return PharmacyFailures.OpenInvitationNotFound(membership);
 
         return null;
     }

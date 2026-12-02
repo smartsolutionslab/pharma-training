@@ -207,7 +207,9 @@ public class CourseVersionFailuresTests
     [InlineData(nameof(TooFewOptions), "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), "editorial.multiple-choice-a-correct")]
-    public void A_question_whose_content_breaks_a_rule_of_its_shape_cannot_be_processed(string rule, string code)
+    public void A_question_whose_content_breaks_a_rule_of_its_shape_cannot_be_processed(
+        string rule,
+        string code)
     {
         var error = Rule(rule);
 
@@ -226,7 +228,9 @@ public class CourseVersionFailuresTests
     [InlineData(nameof(NoChapters), "editorial.no-chapters")]
     [InlineData(nameof(TestIncomplete), "editorial.test-incomplete")]
     [InlineData(nameof(QuestionNotApproved), "editorial.question-not-approved")]
-    public void The_versions_state_rules_stay_a_conflict(string rule, string code)
+    public void The_versions_state_rules_stay_a_conflict(
+        string rule,
+        string code)
     {
         var failure = CourseVersionFailures.From(Rule(rule));
 
@@ -254,7 +258,10 @@ public class CourseVersionFailuresTests
         nameof(NotPublished) => CourseVersionErrors.NotPublished(Version, CourseVersionStatus.Draft),
         nameof(OrderDoesNotMatchChapters) => CourseVersionErrors.OrderDoesNotMatchChapters(Version),
         nameof(NoChapters) => CourseVersionErrors.NoChapters(Version),
-        nameof(TestIncomplete) => CourseVersionErrors.TestIncomplete(Version, QuestionCount.From(10), QuestionCount.From(3)),
+        nameof(TestIncomplete) => CourseVersionErrors.TestIncomplete(
+            Version,
+            QuestionCount.From(10),
+            QuestionCount.From(3)),
         nameof(QuestionNotApproved) => CourseVersionErrors.QuestionNotApproved(Version, QuestionId.New()),
         nameof(FourEyesRequired) => CourseVersionErrors.FourEyesRequired(Version),
         nameof(TooFewOptions) => CourseVersionErrors.TooFewOptions(QuestionId.New()),

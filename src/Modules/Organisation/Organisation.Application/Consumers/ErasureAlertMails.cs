@@ -14,7 +14,9 @@ public static class ErasureAlertMails
 {
     public const string Subject = "PharmaTraining: ungewöhnlich viele Löschungen durch ein Support-Konto";
 
-    public static OutgoingMail Compose(EmailAddress owner, ErasureAlertMailRequestedV1 alert)
+    public static OutgoingMail Compose(
+        EmailAddress owner,
+        ErasureAlertMailRequestedV1 alert)
     {
         Ensure.That(owner).IsNotNull();
         Ensure.That(alert).IsNotNull();

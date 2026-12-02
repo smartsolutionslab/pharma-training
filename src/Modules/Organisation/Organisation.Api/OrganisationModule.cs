@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
 
 public sealed class OrganisationModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddModuleInfrastructure<OrganisationModule>(configuration);
 

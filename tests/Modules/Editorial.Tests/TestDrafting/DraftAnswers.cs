@@ -8,7 +8,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.TestDrafting;
 /// </summary>
 internal static class DraftAnswers
 {
-    public static JsonObject Question(int chapter, string type, string text, params (string Text, bool Correct)[] options) =>
+    public static JsonObject Question(
+        int chapter,
+        string type,
+        string text,
+        params (string Text, bool Correct)[] options) =>
         new()
         {
             ["chapter"] = chapter,
@@ -19,7 +23,14 @@ internal static class DraftAnswers
 
     /// <summary>A sound single-choice question about the chapter numbered <paramref name="chapter"/>: four options, one correct.</summary>
     public static JsonObject SingleChoice(int chapter) =>
-        Question(chapter, "SingleChoice", $"Was gilt laut Kapitel {chapter}?", ("Das Richtige", true), ("Das Falsche", false), ("Das Andere", false), ("Das Übrige", false));
+        Question(
+            chapter,
+            "SingleChoice",
+            $"Was gilt laut Kapitel {chapter}?",
+            ("Das Richtige", true),
+            ("Das Falsche", false),
+            ("Das Andere", false),
+            ("Das Übrige", false));
 
     public static string Answer(params JsonObject[] questions) =>
         new JsonObject { ["questions"] = new JsonArray([.. questions]) }.ToJsonString();

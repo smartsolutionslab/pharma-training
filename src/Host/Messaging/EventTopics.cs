@@ -41,10 +41,7 @@ public static partial class EventTopics
 
         // Only this host's local queues are exempt. Anything else, an envelope without a destination included, is checked,
         // so a change in where Wolverine says an envelope came from fails closed.
-        if (envelope.Destination is { Scheme: Local })
-        {
-            return null;
-        }
+        if (envelope.Destination is { Scheme: Local }) return null;
 
         var message = envelope.Message?.GetType();
         var type = message?.FullName ?? envelope.MessageType ?? "(no type)";
@@ -71,10 +68,7 @@ public static partial class EventTopics
     /// </summary>
     public static string? ModuleOf(string? typeName)
     {
-        if (typeName is null || !typeName.StartsWith(ContractsNamespace + ".", StringComparison.Ordinal))
-        {
-            return null;
-        }
+        if (typeName is null || !typeName.StartsWith(ContractsNamespace + ".", StringComparison.Ordinal)) return null;
 
         var match = ModuleAndEvent().Match(typeName, ContractsNamespace.Length + 1);
         return match.Success ? match.Groups["module"].Value : null;
@@ -83,7 +77,10 @@ public static partial class EventTopics
     /// <summary>The topic of a subscription listener's address, <c>asb://topic/&lt;topic&gt;/&lt;subscription&gt;</c>, or nothing.</summary>
     private static string? TopicOf(Uri? destination)
     {
-        if (destination is not { Scheme: ServiceBus } || !string.Equals(destination.Host, TopicHost, StringComparison.OrdinalIgnoreCase))
+        if (destination is not { Scheme: ServiceBus } || !string.Equals(
+            destination.Host,
+            TopicHost,
+            StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

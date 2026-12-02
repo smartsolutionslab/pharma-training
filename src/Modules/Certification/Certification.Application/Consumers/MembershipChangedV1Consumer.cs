@@ -17,9 +17,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Con
 /// The handler takes the message and a cancellation token only; everything else comes by constructor, since the
 /// AppHost's messaging topology reads every parameter type of a consumer's handler (docs/adr/0011).
 /// </remarks>
-public sealed partial class MembershipChangedV1Consumer(IMembershipStore memberships, IErasedPersonStore erased, ICertificationUnitOfWork unitOfWork, ILogger<MembershipChangedV1Consumer> logger)
+public sealed partial class MembershipChangedV1Consumer(
+    IMembershipStore memberships,
+    IErasedPersonStore erased,
+    ICertificationUnitOfWork unitOfWork,
+    ILogger<MembershipChangedV1Consumer> logger)
 {
-    public async Task HandleAsync(MembershipChangedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipChangedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -41,10 +47,7 @@ public sealed partial class MembershipChangedV1Consumer(IMembershipStore members
 
         var membership = MembershipId.From(message.MembershipId);
         var version = MembershipVersion.From(message.Version);
-        if (await memberships.HasChangeAsync(membership, version, cancellationToken))
-        {
-            return;
-        }
+        if (await memberships.HasChangeAsync(membership, version, cancellationToken)) return;
 
         memberships.Add(MembershipChange.Of(
             membership,
@@ -56,5 +59,7 @@ public sealed partial class MembershipChangedV1Consumer(IMembershipStore members
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A change of membership {Membership} belongs to an erased person; its event is dropped.")]
-    private static partial void ErasedPersonDropped(ILogger logger, Guid membership);
+    private static partial void ErasedPersonDropped(
+        ILogger logger,
+        Guid membership);
 }

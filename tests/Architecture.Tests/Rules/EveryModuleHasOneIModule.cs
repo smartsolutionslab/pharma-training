@@ -10,7 +10,9 @@ public sealed class EveryModuleHasOneIModule : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        foreach (var assembly in model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.EndsWith(".Api", StringComparison.Ordinal)))
+        foreach (var assembly in model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.EndsWith(
+            ".Api",
+            StringComparison.Ordinal)))
         {
             var count = assembly.GetTypes().Count(type => type is { IsClass: true, IsAbstract: false } && typeof(IModule).IsAssignableFrom(type));
             if (count != 1)

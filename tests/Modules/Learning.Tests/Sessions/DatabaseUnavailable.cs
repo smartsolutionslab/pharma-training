@@ -15,7 +15,9 @@ public sealed class DatabaseUnavailable : DbException
     {
     }
 
-    public DatabaseUnavailable(string message, Exception innerException)
+    public DatabaseUnavailable(
+        string message,
+        Exception innerException)
         : base(message, innerException)
     {
     }

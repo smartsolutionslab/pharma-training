@@ -10,7 +10,10 @@ namespace Aspire.Hosting;
 /// fails the deploy (RegionalAllocationFailed, the first staging deploys in Sweden Central, ADR 0043 and 0044), while a server
 /// without a zone is placed by Azure in one that has it.
 /// </summary>
-public sealed record DatabaseServerSize(string Sku, PostgreSqlFlexibleServerSkuTier Tier, int BackupRetentionDays)
+public sealed record DatabaseServerSize(
+    string Sku,
+    PostgreSqlFlexibleServerSkuTier Tier,
+    int BackupRetentionDays)
 {
     public const string Staging = "staging";
 

@@ -26,12 +26,17 @@ public class RequestChapterUploadTests
     [InlineData(EditorialChapterKind.Pdf, ".pdf", "application/pdf", 52_428_800L)]
     [InlineData(EditorialChapterKind.Video, ".mp4", "video/mp4", 2_147_483_648L)]
     public async Task A_draft_answers_an_upload_url_for_a_name_of_its_own_with_the_content_type_and_size_of_the_kind(
-        EditorialChapterKind kind, string extension, string contentType, long maxBytes)
+        EditorialChapterKind kind,
+        string extension,
+        string contentType,
+        long maxBytes)
     {
         var version = Draft();
         store.Stored.Add(version);
 
-        var answered = await Handler().HandleAsync(new RequestChapterUpload(version.Id.Value, kind), TestContext.Current.CancellationToken);
+        var answered = await Handler().HandleAsync(
+            new RequestChapterUpload(version.Id.Value, kind),
+            TestContext.Current.CancellationToken);
 
         answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
         var upload = answered.Value;
@@ -55,7 +60,9 @@ public class RequestChapterUploadTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var answered = await Handler().HandleAsync(new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf), TestContext.Current.CancellationToken);
+        var answered = await Handler().HandleAsync(
+            new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
+            TestContext.Current.CancellationToken);
 
         answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
         urls.Uploads.ShouldHaveSingleItem().Lifetime.ShouldBe(BlobUrlLifetime.From(BlobUrlLifetime.Maximum));
@@ -68,8 +75,12 @@ public class RequestChapterUploadTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var first = await Handler().HandleAsync(new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf), TestContext.Current.CancellationToken);
-        var second = await Handler().HandleAsync(new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf), TestContext.Current.CancellationToken);
+        var first = await Handler().HandleAsync(
+            new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
+            TestContext.Current.CancellationToken);
+        var second = await Handler().HandleAsync(
+            new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Pdf),
+            TestContext.Current.CancellationToken);
 
         first.IsSuccess.ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
         second.IsSuccess.ShouldBeTrue(second.IsFailure ? second.Error.Code : string.Empty);
@@ -79,7 +90,9 @@ public class RequestChapterUploadTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found_and_nothing_is_signed()
     {
-        var answered = await Handler().HandleAsync(new RequestChapterUpload(Guid.CreateVersion7(), EditorialChapterKind.Pdf), TestContext.Current.CancellationToken);
+        var answered = await Handler().HandleAsync(
+            new RequestChapterUpload(Guid.CreateVersion7(), EditorialChapterKind.Pdf),
+            TestContext.Current.CancellationToken);
 
         answered.IsFailure.ShouldBeTrue();
         answered.Error.Code.ShouldBe("editorial.course-version-not-found");
@@ -90,7 +103,9 @@ public class RequestChapterUploadTests
     [Fact]
     public async Task The_empty_guid_is_no_version()
     {
-        var answered = await Handler().HandleAsync(new RequestChapterUpload(Guid.Empty, EditorialChapterKind.Pdf), TestContext.Current.CancellationToken);
+        var answered = await Handler().HandleAsync(
+            new RequestChapterUpload(Guid.Empty, EditorialChapterKind.Pdf),
+            TestContext.Current.CancellationToken);
 
         answered.IsFailure.ShouldBeTrue();
         answered.Error.Code.ShouldBe("editorial.course-version-not-found");
@@ -107,7 +122,9 @@ public class RequestChapterUploadTests
 
         foreach (var version in new[] { inReview, published })
         {
-            var answered = await Handler().HandleAsync(new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Video), TestContext.Current.CancellationToken);
+            var answered = await Handler().HandleAsync(
+                new RequestChapterUpload(version.Id.Value, EditorialChapterKind.Video),
+                TestContext.Current.CancellationToken);
 
             answered.IsFailure.ShouldBeTrue($"a version {version.Status} gets no upload url");
             answered.Error.Code.ShouldBe("editorial.not-a-draft");

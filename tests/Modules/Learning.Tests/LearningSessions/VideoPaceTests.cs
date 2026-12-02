@@ -41,7 +41,10 @@ public class VideoPaceTests
     [InlineData(1, 3_360, true)]
     [InlineData(1, 3_359, false)]
     [InlineData(100, 336_000, true)]
-    public void A_video_gain_is_accepted_exactly_when_watching_it_at_1_25_times_speed_fits_the_elapsed_time(int gain, long elapsedMs, bool accepted)
+    public void A_video_gain_is_accepted_exactly_when_watching_it_at_1_25_times_speed_fits_the_elapsed_time(
+        int gain,
+        long elapsedMs,
+        bool accepted)
     {
         var session = Started();
 
@@ -152,7 +155,10 @@ public class VideoPaceTests
         var session = Started();
         Report(session, Film, 95, At(320)).IsSuccess.ShouldBeTrue();
         var reopenedAt = Timestamp.From(Start.Value.AddHours(1));
-        session.ReopenChapters(ExhaustionNotice.From(Guid.CreateVersion7()), [Film], reopenedAt).IsSuccess.ShouldBeTrue();
+        session.ReopenChapters(
+            ExhaustionNotice.From(Guid.CreateVersion7()),
+            [Film],
+            reopenedAt).IsSuccess.ShouldBeTrue();
 
         ShouldBeTooFast(Report(session, Film, 95, Timestamp.From(reopenedAt.Value.AddSeconds(10))));
         Report(session, Film, 95, Timestamp.From(reopenedAt.Value.AddSeconds(320))).IsSuccess.ShouldBeTrue();
@@ -198,7 +204,11 @@ public class VideoPaceTests
         var open = Started();
 
         Report(finished, Film, 95, At(1)).Error.Value.ShouldBeOfType<SessionFinishedAlready>();
-        open.RecordProgress(ChapterId.From(Guid.CreateVersion7()), ProgressPercent.From(95), Option<VideoDuration>.Some(FilmDuration), At(1))
+        open.RecordProgress(
+            ChapterId.From(Guid.CreateVersion7()),
+            ProgressPercent.From(95),
+            Option<VideoDuration>.Some(FilmDuration),
+            At(1))
             .Error.Value.ShouldBeOfType<ChapterNotInCourse>();
     }
 
@@ -217,8 +227,16 @@ public class VideoPaceTests
     {
         var session = Started();
 
-        Should.Throw<InvalidOperationException>(() => session.RecordProgress(Film, ProgressPercent.From(10), Option<VideoDuration>.None, At(420)));
-        session.RecordProgress(Intro, ProgressPercent.From(10), Option<VideoDuration>.None, Start).IsSuccess.ShouldBeTrue();
+        Should.Throw<InvalidOperationException>(() => session.RecordProgress(
+            Film,
+            ProgressPercent.From(10),
+            Option<VideoDuration>.None,
+            At(420)));
+        session.RecordProgress(
+            Intro,
+            ProgressPercent.From(10),
+            Option<VideoDuration>.None,
+            Start).IsSuccess.ShouldBeTrue();
     }
 
     private static void ShouldBeTooFast(Result<Unit, RecordProgressError> reported)
@@ -228,7 +246,11 @@ public class VideoPaceTests
     }
 
     /// <summary>Reports as the handler does: with the video's duration from Learning's copy, none for text and PDF.</summary>
-    private static Result<Unit, RecordProgressError> Report(LearningSession session, ChapterId chapter, int percent, Timestamp now) =>
+    private static Result<Unit, RecordProgressError> Report(
+        LearningSession session,
+        ChapterId chapter,
+        int percent,
+        Timestamp now) =>
         session.RecordProgress(
             chapter,
             ProgressPercent.From(percent),

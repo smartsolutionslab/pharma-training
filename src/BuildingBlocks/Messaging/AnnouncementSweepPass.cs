@@ -101,10 +101,7 @@ public sealed partial class AnnouncementSweepPass
 
                 await unitOfWork.CommitAsync(cancellationToken);
                 settled++;
-                if (settled == settings.BatchSize)
-                {
-                    break;
-                }
+                if (settled == settings.BatchSize) break;
             }
         }
         finally
@@ -135,5 +132,10 @@ public sealed partial class AnnouncementSweepPass
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Re-announced {EventType} of stream {StreamId} at version {StreamVersion}, stored at {StoredAt} without its announcement.")]
-    private static partial void LogReannounced(ILogger logger, string eventType, Guid streamId, long streamVersion, DateTimeOffset storedAt);
+    private static partial void LogReannounced(
+        ILogger logger,
+        string eventType,
+        Guid streamId,
+        long streamVersion,
+        DateTimeOffset storedAt);
 }

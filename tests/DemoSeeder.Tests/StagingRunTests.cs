@@ -18,9 +18,15 @@ public class StagingRunTests
         var grants = harness.App.Identity.TokenRequests.Where(form => form.GetValueOrDefault("grant_type") != "authorization_code").ToList();
         grants.ShouldNotBeEmpty("The run asked for no token of its own to administer users with.");
         grants.ShouldAllBe(form => form.GetValueOrDefault("grant_type") == "client_credentials" && form.GetValueOrDefault("client_id") == FakeKeycloak.SeederClientId);
-        harness.App.Requests.ShouldNotContain(request => request.Path.StartsWith("/realms/master", StringComparison.Ordinal), "Staging never signs in to the master realm.");
-        harness.App.Requests.ShouldNotContain(request => request.Body.Contains("grant_type=password", StringComparison.Ordinal), "Staging sends no password grant.");
-        harness.App.Identity.Users.Select(user => user.Username).ShouldContain(Plans.Manager, "The admin API took the client's token and created the demo users.");
+        harness.App.Requests.ShouldNotContain(
+            request => request.Path.StartsWith("/realms/master", StringComparison.Ordinal),
+            "Staging never signs in to the master realm.");
+        harness.App.Requests.ShouldNotContain(
+            request => request.Body.Contains("grant_type=password", StringComparison.Ordinal),
+            "Staging sends no password grant.");
+        harness.App.Identity.Users.Select(user => user.Username).ShouldContain(
+            Plans.Manager,
+            "The admin API took the client's token and created the demo users.");
     }
 
     [Fact]
@@ -32,7 +38,9 @@ public class StagingRunTests
 
         var mail = harness.App.Requests.Where(request => request.Origin == "mailpit").ToList();
         mail.ShouldNotBeEmpty("The run read no invitation from Mailpit.");
-        mail.ShouldAllBe(request => request.Status == 200, $"Every request to staging's Mailpit should carry its basic auth:\n{string.Join('\n', mail)}");
+        mail.ShouldAllBe(
+            request => request.Status == 200,
+            $"Every request to staging's Mailpit should carry its basic auth:\n{string.Join('\n', mail)}");
         harness.Output.ToString().ShouldNotContain(StagingSettings.MailpitAuth, Case.Sensitive);
     }
 
@@ -64,12 +72,16 @@ public class StagingRunTests
     private static async Task SeedAsync(SeederHarness harness)
     {
         var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), StagingSettings.Build());
-        exitCode.ShouldBe(0, $"The staging run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            0,
+            $"The staging run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
     }
 
     private static void UsersHoldThePassword(SeederHarness harness)
     {
-        var users = harness.App.Identity.Users.Where(user => user.Username.StartsWith("demo-", StringComparison.Ordinal)).ToList();
+        var users = harness.App.Identity.Users.Where(user => user.Username.StartsWith(
+            "demo-",
+            StringComparison.Ordinal)).ToList();
         users.ShouldNotBeEmpty();
         users.Where(user => user.Password != StagingSettings.UserPassword).Select(user => user.Username)
             .ShouldBeEmpty("Every demo user's password is DemoSeeder:UserPassword after a staging run.");

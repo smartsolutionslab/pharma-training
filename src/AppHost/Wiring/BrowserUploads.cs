@@ -32,77 +32,76 @@ public static class BrowserUploads
     // The storage module's parameter main.bicep sets to frontend-url.
     private const string FrontendUrl = "frontend_url";
 
-    public static IResourceBuilder<AzureStorageResource> AllowBrowserAccessFrom<TWeb>(this IResourceBuilder<AzureStorageResource> storage, IResourceBuilder<TWeb> web)
-        where TWeb : IResourceWithEndpoints, IResourceWithWaitSupport
+    extension(IResourceBuilder<AzureStorageResource> storage)
     {
-        ArgumentNullException.ThrowIfNull(storage);
-        ArgumentNullException.ThrowIfNull(web);
-
-        if (!storage.ApplicationBuilder.ExecutionContext.IsRunMode)
+        public IResourceBuilder<AzureStorageResource> AllowBrowserAccessFrom<TWeb>(IResourceBuilder<TWeb> web)
+            where TWeb : IResourceWithEndpoints, IResourceWithWaitSupport
         {
+            ArgumentNullException.ThrowIfNull(storage);
+            ArgumentNullException.ThrowIfNull(web);
+
+            if (!storage.ApplicationBuilder.ExecutionContext.IsRunMode) return storage;
+
+            var endpoint = web.GetEndpoint("http");
+            // Anything waiting for storage (the web app, a test waiting for it to be healthy) goes on only once the ready
+            // event's subscribers, this one among them, have finished.
+            storage.ApplicationBuilder.Eventing.Subscribe<ResourceReadyEvent>(storage.Resource, async (_, cancellationToken) =>
+                await AllowAsync(
+                    await BlobService(storage).ConnectionStringExpression.GetValueAsync(cancellationToken)
+                        ?? throw new InvalidOperationException($"{storage.Resource.Name} has no blob connection string."),
+                    await OriginsAsync(endpoint, cancellationToken),
+                    cancellationToken));
+            web.WaitFor(storage);
             return storage;
         }
 
-        var endpoint = web.GetEndpoint("http");
-        // Anything waiting for storage (the web app, a test waiting for it to be healthy) goes on only once the ready
-        // event's subscribers, this one among them, have finished.
-        storage.ApplicationBuilder.Eventing.Subscribe<ResourceReadyEvent>(storage.Resource, async (_, cancellationToken) =>
-            await AllowAsync(
-                await BlobService(storage).ConnectionStringExpression.GetValueAsync(cancellationToken)
-                    ?? throw new InvalidOperationException($"{storage.Resource.Name} has no blob connection string."),
-                await OriginsAsync(endpoint, cancellationToken),
-                cancellationToken));
-        web.WaitFor(storage);
-        return storage;
-    }
-
-    /// <summary>
-    /// Published, the edge's origin, <c>https://&lt;edge&gt;.&lt;the environment's default domain&gt;</c>, where a
-    /// Container App with external ingress is served, and the web app's public address, <paramref name="frontendUrl"/>,
-    /// which the deployment sets as an origin (scheme and host, no path or trailing slash), those two alone; in run mode
-    /// nothing (<see cref="AllowBrowserAccessFrom"/> does it).
-    /// </summary>
-    public static IResourceBuilder<AzureStorageResource> AllowBrowserAccessFromEdge(this IResourceBuilder<AzureStorageResource> storage, IResourceBuilder<DotnetProjectResource> edge, IResourceBuilder<ParameterResource> frontendUrl)
-    {
-        ArgumentNullException.ThrowIfNull(storage);
-        ArgumentNullException.ThrowIfNull(edge);
-        ArgumentNullException.ThrowIfNull(frontendUrl);
-
-        if (!storage.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        /// <summary>
+        /// Published, the edge's origin, <c>https://&lt;edge&gt;.&lt;the environment's default domain&gt;</c>, where a
+        /// Container App with external ingress is served, and the web app's public address, <paramref name="frontendUrl"/>,
+        /// which the deployment sets as an origin (scheme and host, no path or trailing slash), those two alone; in run mode
+        /// nothing (<see cref="AllowBrowserAccessFrom"/> does it).
+        /// </summary>
+        public IResourceBuilder<AzureStorageResource> AllowBrowserAccessFromEdge(
+            IResourceBuilder<DotnetProjectResource> edge,
+            IResourceBuilder<ParameterResource> frontendUrl)
         {
-            return storage;
+            ArgumentNullException.ThrowIfNull(storage);
+            ArgumentNullException.ThrowIfNull(edge);
+            ArgumentNullException.ThrowIfNull(frontendUrl);
+
+            if (!storage.ApplicationBuilder.ExecutionContext.IsPublishMode) return storage;
+
+            var edgeName = edge.Resource.Name;
+            return storage
+                .WithParameter(DefaultDomain, PublicAddresses.DefaultDomain(storage.ApplicationBuilder))
+                .WithParameter(FrontendUrl, frontendUrl)
+                .ConfigureInfrastructure(infrastructure =>
+                {
+                    var domain = new ProvisioningParameter(DefaultDomain, typeof(string));
+                    infrastructure.Add(domain);
+                    var frontend = new ProvisioningParameter(FrontendUrl, typeof(string));
+                    infrastructure.Add(frontend);
+                    var rule = new StorageCorsRule { MaxAgeInSeconds = MaxAgeInSeconds };
+                    rule.AllowedOrigins.Add(new InterpolatedStringExpression([new StringLiteralExpression($"https://{edgeName}."), new IdentifierExpression(domain.BicepIdentifier)]));
+                    rule.AllowedOrigins.Add(frontend);
+                    foreach (var method in Methods.Split(','))
+                    {
+                        rule.AllowedMethods.Add(Enum.Parse<CorsRuleAllowedMethod>(method, ignoreCase: true));
+                    }
+
+                    foreach (var header in AllowedHeaders.Split(','))
+                    {
+                        rule.AllowedHeaders.Add(header);
+                    }
+
+                    foreach (var header in ExposedHeaders.Split(','))
+                    {
+                        rule.ExposedHeaders.Add(header);
+                    }
+
+                    infrastructure.GetProvisionableResources().OfType<BlobService>().Single().CorsRules.Add(rule);
+                });
         }
-
-        var edgeName = edge.Resource.Name;
-        return storage
-            .WithParameter(DefaultDomain, PublicAddresses.DefaultDomain(storage.ApplicationBuilder))
-            .WithParameter(FrontendUrl, frontendUrl)
-            .ConfigureInfrastructure(infrastructure =>
-            {
-                var domain = new ProvisioningParameter(DefaultDomain, typeof(string));
-                infrastructure.Add(domain);
-                var frontend = new ProvisioningParameter(FrontendUrl, typeof(string));
-                infrastructure.Add(frontend);
-                var rule = new StorageCorsRule { MaxAgeInSeconds = MaxAgeInSeconds };
-                rule.AllowedOrigins.Add(new InterpolatedStringExpression([new StringLiteralExpression($"https://{edgeName}."), new IdentifierExpression(domain.BicepIdentifier)]));
-                rule.AllowedOrigins.Add(frontend);
-                foreach (var method in Methods.Split(','))
-                {
-                    rule.AllowedMethods.Add(Enum.Parse<CorsRuleAllowedMethod>(method, ignoreCase: true));
-                }
-
-                foreach (var header in AllowedHeaders.Split(','))
-                {
-                    rule.AllowedHeaders.Add(header);
-                }
-
-                foreach (var header in ExposedHeaders.Split(','))
-                {
-                    rule.ExposedHeaders.Add(header);
-                }
-
-                infrastructure.GetProvisionableResources().OfType<BlobService>().Single().CorsRules.Add(rule);
-            });
     }
 
     /// <summary>The account's blob service, which the module's containers (AddBlobContainer) are children of.</summary>
@@ -114,7 +113,9 @@ public static class BrowserUploads
     /// The web app's origin as the AppHost declares it (http://localhost:5173, which the realm's redirect URIs name too)
     /// and, where it differs, as it was allocated: a test run that randomizes ports serves the app on another.
     /// </summary>
-    private static async Task<IReadOnlyCollection<string>> OriginsAsync(EndpointReference endpoint, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyCollection<string>> OriginsAsync(
+        EndpointReference endpoint,
+        CancellationToken cancellationToken)
     {
         HashSet<string> origins = [with(StringComparer.OrdinalIgnoreCase)];
         if (endpoint.EndpointAnnotation.Port is { } declared)
@@ -132,12 +133,17 @@ public static class BrowserUploads
             : throw new InvalidOperationException($"{endpoint.Resource.Name} has no http endpoint to allow.");
     }
 
-    private static async Task AllowAsync(string connectionString, IReadOnlyCollection<string> origins, CancellationToken cancellationToken)
+    private static async Task AllowAsync(
+        string connectionString,
+        IReadOnlyCollection<string> origins,
+        CancellationToken cancellationToken)
     {
         var service = new BlobServiceClient(connectionString);
         var properties = (await service.GetPropertiesAsync(cancellationToken)).Value;
         // One rule per origin, whatever an earlier run (on a kept data volume) left for it; other rules stay as they are.
-        List<BlobCorsRule> rules = [.. properties.Cors.Where(rule => !origins.Contains(rule.AllowedOrigins, StringComparer.OrdinalIgnoreCase))];
+        List<BlobCorsRule> rules = [.. properties.Cors.Where(rule => !origins.Contains(
+            rule.AllowedOrigins,
+            StringComparer.OrdinalIgnoreCase))];
         rules.AddRange(origins.Select(origin => new BlobCorsRule
         {
             AllowedOrigins = origin,

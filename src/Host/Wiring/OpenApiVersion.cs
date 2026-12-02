@@ -5,15 +5,18 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static class OpenApiVersion
 {
-    /// <summary>
-    /// Serves the document as OpenAPI 3.1 (Microsoft.OpenApi writes 3.1.2), not ASP.NET Core 11's default 3.2, which
-    /// the frontend's client generators do not all read yet.
-    /// </summary>
-    public static OpenApiOptions DescribeAsOpenApi31(this OpenApiOptions options)
+    extension(OpenApiOptions options)
     {
-        Ensure.That(options).IsNotNull();
+        /// <summary>
+        /// Serves the document as OpenAPI 3.1 (Microsoft.OpenApi writes 3.1.2), not ASP.NET Core 11's default 3.2, which
+        /// the frontend's client generators do not all read yet.
+        /// </summary>
+        public OpenApiOptions DescribeAsOpenApi31()
+        {
+            Ensure.That(options).IsNotNull();
 
-        options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-        return options;
+            options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+            return options;
+        }
     }
 }

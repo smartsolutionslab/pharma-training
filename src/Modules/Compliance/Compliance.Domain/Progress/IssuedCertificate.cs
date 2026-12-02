@@ -11,7 +11,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 /// </summary>
 public sealed class IssuedCertificate : Entity<CertificateId>
 {
-    private IssuedCertificate(CertificateId id, PersonId learner, CourseId course, CourseVersionId version, Timestamp issuedAt)
+    private IssuedCertificate(
+        CertificateId id,
+        PersonId learner,
+        CourseId course,
+        CourseVersionId version,
+        Timestamp issuedAt)
         : base(id)
     {
         Learner = learner;
@@ -28,7 +33,12 @@ public sealed class IssuedCertificate : Entity<CertificateId>
 
     public Timestamp IssuedAt { get; }
 
-    public static IssuedCertificate Of(CertificateId id, PersonId learner, CourseId course, CourseVersionId version, Timestamp issuedAt)
+    public static IssuedCertificate Of(
+        CertificateId id,
+        PersonId learner,
+        CourseId course,
+        CourseVersionId version,
+        Timestamp issuedAt)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(learner).IsNotNull();

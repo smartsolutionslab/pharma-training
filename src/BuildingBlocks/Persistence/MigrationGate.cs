@@ -33,25 +33,36 @@ public sealed partial class MigrationGate : IAsyncDisposable
 
     private readonly ILogger logger;
 
-    private MigrationGate(NpgsqlConnection connection, ILogger logger)
+    private MigrationGate(
+        NpgsqlConnection connection,
+        ILogger logger)
     {
         this.connection = connection;
         this.logger = logger;
     }
 
     /// <summary>Waits until no other run holds the database named by <paramref name="administrator"/>, then holds it.</summary>
-    public static Task<MigrationGate> EnterAsync(string administrator, CancellationToken cancellationToken) =>
+    public static Task<MigrationGate> EnterAsync(
+        string administrator,
+        CancellationToken cancellationToken) =>
         EnterAsync(administrator, NullLogger.Instance, cancellationToken);
 
     /// <summary>
     /// As <see cref="EnterAsync(string, CancellationToken)"/>, logging to <paramref name="logger"/> once that it waits for
     /// another run, and an unlock that failed.
     /// </summary>
-    public static Task<MigrationGate> EnterAsync(string administrator, ILogger logger, CancellationToken cancellationToken) =>
+    public static Task<MigrationGate> EnterAsync(
+        string administrator,
+        ILogger logger,
+        CancellationToken cancellationToken) =>
         EnterAsync(administrator, logger, TimeProvider.System, cancellationToken);
 
     /// <summary>As <see cref="EnterAsync(string, ILogger, CancellationToken)"/>, waiting between tries on <paramref name="time"/>.</summary>
-    public static async Task<MigrationGate> EnterAsync(string administrator, ILogger logger, TimeProvider time, CancellationToken cancellationToken)
+    public static async Task<MigrationGate> EnterAsync(
+        string administrator,
+        ILogger logger,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
         Ensure.That(logger, nameof(logger)).IsNotNull();
@@ -108,8 +119,12 @@ public sealed partial class MigrationGate : IAsyncDisposable
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Waiting for another run at the migration gate: another replica's MigrationRunner is changing this database; trying again every {RetryDelay} until it is done.")]
-    private static partial void Waiting(ILogger logger, TimeSpan retryDelay);
+    private static partial void Waiting(
+        ILogger logger,
+        TimeSpan retryDelay);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Leaving the migration gate could not unlock it; closing the session releases the lock.")]
-    private static partial void UnlockFailed(ILogger logger, Exception failure);
+    private static partial void UnlockFailed(
+        ILogger logger,
+        Exception failure);
 }

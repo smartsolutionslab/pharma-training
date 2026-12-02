@@ -28,7 +28,9 @@ public sealed record UtcDay : IValueObject<DateOnly>
     /// back, by a failover or a restore, stores one), counts for nothing, and today's tally starts afresh; it never
     /// locks invitation mail (docs/adr/0004).
     /// </summary>
-    public static Option<UtcDay> CountingDay(Timestamp now, UtcDay? stored)
+    public static Option<UtcDay> CountingDay(
+        Timestamp now,
+        UtcDay? stored)
     {
         Ensure.That(now).IsNotNull();
 
@@ -45,7 +47,9 @@ public sealed record UtcDay : IValueObject<DateOnly>
     /// The stored day of a tally when it lies beyond tomorrow, which only a hand-edited row, or a database clock that
     /// moved back (a failover or a restore), stores; none otherwise.
     /// </summary>
-    public static Option<UtcDay> BeyondTomorrow(Timestamp now, UtcDay? stored)
+    public static Option<UtcDay> BeyondTomorrow(
+        Timestamp now,
+        UtcDay? stored)
     {
         Ensure.That(now).IsNotNull();
 

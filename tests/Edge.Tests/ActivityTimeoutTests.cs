@@ -45,10 +45,14 @@ public class ActivityTimeoutTests
 
         (error, context.Response.StatusCode).ShouldBe((ForwarderError.RequestTimedOut, StatusCodes.Status504GatewayTimeout));
         service.Received.ShouldContain("Expect: 100-continue", Case.Insensitive);
-        service.Received.ShouldEndWith("\r\n\r\n", customMessage: "The edge sent body bytes; it was not waiting for 100 Continue.");
+        service.Received.ShouldEndWith(
+            "\r\n\r\n",
+            customMessage: "The edge sent body bytes; it was not waiting for 100 Continue.");
     }
 
-    private static DefaultHttpContext Caller(Stream body, bool signedIn)
+    private static DefaultHttpContext Caller(
+        Stream body,
+        bool signedIn)
     {
         var context = new DefaultHttpContext();
         context.Features.Set<IHttpRequestBodyDetectionFeature>(new RequestWithBody());
@@ -61,7 +65,9 @@ public class ActivityTimeoutTests
         context.Response.Body = new MemoryStream();
         if (signedIn)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("preferred_username", "developer")], "Bearer"));
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("preferred_username", "developer")],
+                "Bearer"));
         }
 
         return context;
@@ -85,12 +91,21 @@ public class ActivityTimeoutTests
                 .CreateClient(new ForwarderHttpClientContext { ClusterId = "compliance", NewConfig = HttpClientConfig.Empty });
         }
 
-        public async Task<ForwarderError> ForwardAsync(HttpContext context, string destination)
+        public async Task<ForwarderError> ForwardAsync(
+            HttpContext context,
+            string destination)
         {
             var transformer = services.GetRequiredService<ITransformBuilder>()
-                .Build(new RouteConfig { RouteId = "compliance", ClusterId = "compliance" }, new ClusterConfig { ClusterId = "compliance" });
+                .Build(
+                    new RouteConfig { RouteId = "compliance", ClusterId = "compliance" },
+                    new ClusterConfig { ClusterId = "compliance" });
             var forwarding = services.GetRequiredService<IHttpForwarder>()
-                .SendAsync(context, destination, client, new ForwarderRequestConfig { ActivityTimeout = ActivityTimeout }, transformer)
+                .SendAsync(
+                    context,
+                    destination,
+                    client,
+                    new ForwarderRequestConfig { ActivityTimeout = ActivityTimeout },
+                    transformer)
                 .AsTask();
 
             // A forwarder that ignored its activity timeout would hang here; the test's own token ends it instead.

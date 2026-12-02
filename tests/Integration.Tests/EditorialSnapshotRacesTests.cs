@@ -38,7 +38,10 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
         var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (var gate = new VersionLock(connection, transaction))
         {
-            await using (var locked = new NpgsqlCommand("LOCK TABLE editorial.course_version_answer_options IN ACCESS EXCLUSIVE MODE", connection, transaction))
+            await using (var locked = new NpgsqlCommand(
+                "LOCK TABLE editorial.course_version_answer_options IN ACCESS EXCLUSIVE MODE",
+                connection,
+                transaction))
             {
                 await locked.ExecuteNonQueryAsync(cancellationToken);
             }
@@ -65,7 +68,9 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
         var version = await response.Content.ReadFromJsonAsync<VersionView>(cancellationToken);
         var readBack = (version?.Questions ?? []).ShouldHaveSingleItem();
         readBack.Text.ShouldBe("Wann desinfizieren Sie die Hände?");
-        readBack.Options.Select(option => option.Text).ShouldBe(["Vor der Rezeptur", "Einmal am Tag"], "the options were read in another snapshot than their question");
+        readBack.Options.Select(option => option.Text).ShouldBe(
+            ["Vor der Rezeptur", "Einmal am Tag"],
+            "the options were read in another snapshot than their question");
     }
 
     [Theory]
@@ -93,13 +98,19 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
         var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (var gate = new VersionLock(connection, transaction))
         {
-            await using (var locked = new NpgsqlCommand("LOCK TABLE editorial.course_version_answer_options IN ACCESS EXCLUSIVE MODE", connection, transaction))
+            await using (var locked = new NpgsqlCommand(
+                "LOCK TABLE editorial.course_version_answer_options IN ACCESS EXCLUSIVE MODE",
+                connection,
+                transaction))
             {
                 await locked.ExecuteNonQueryAsync(cancellationToken);
             }
 
             change = added == "chapters"
-                ? client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative), new { title = "Flächendesinfektion", text = "Täglich …" }, cancellationToken)
+                ? client.PostAsJsonAsync(
+                    new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
+                    new { title = "Flächendesinfektion", text = "Täglich …" },
+                    cancellationToken)
                 : client.PostAsJsonAsync(Questions(id), SingleChoice(chapter), cancellationToken);
             await EditorialDatabase.WaitUntilBlockedOnTableAsync(connectionString, gate, 1, cancellationToken);
             await using (var landing = new NpgsqlCommand(
@@ -126,17 +137,23 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
 
         using var response = await change;
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        response.StatusCode.ShouldNotBe(HttpStatusCode.InternalServerError, $"POST {added} answered a server error: {body}");
+        response.StatusCode.ShouldNotBe(
+            HttpStatusCode.InternalServerError,
+            $"POST {added} answered a server error: {body}");
 
         // It loaded the version before the other question landed, so its row version is the one before: under one
         // snapshot (REPEATABLE READ) it saw none of the other question, and saving against the old row version loses.
         // The snapshot is taken at the version's own statement, before the gate commits, so it always loses (#170).
-        response.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"POST {added} saved over a version it read before the other question landed: {body}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            $"POST {added} saved over a version it read before the other question landed: {body}");
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-changed", body);
         var version = await ReadAsync(client, id, cancellationToken);
         var questions = version.Questions ?? [];
         version.Chapters.Count.ShouldBe(1, "the refused addition left a chapter behind");
-        questions.Select(read => read.Id).ShouldBe([question, landed], "the refused addition changed the version's questions");
+        questions.Select(read => read.Id).ShouldBe(
+            [question, landed],
+            "the refused addition changed the version's questions");
 
         questions.ShouldAllBe(read => read.Options.Count == 2, "a question lost or gained options in the race");
     }
@@ -144,52 +161,91 @@ public class EditorialSnapshotRacesTests(AspireFixture aspire)
     private static Uri Questions(Guid id) => new($"/editorial/course-versions/{id}/questions", UriKind.Relative);
 
     private static object SingleChoice(Guid chapter) =>
-        Body(chapter, "Wann desinfizieren Sie die Hände?", "SingleChoice", ("Vor der Rezeptur", true), ("Einmal am Tag", false));
+        Body(
+            chapter,
+            "Wann desinfizieren Sie die Hände?",
+            "SingleChoice",
+            ("Vor der Rezeptur", true),
+            ("Einmal am Tag", false));
 
-    private static object Body(Guid chapter, string text, string type, params (string Text, bool Correct)[] options) =>
+    private static object Body(
+        Guid chapter,
+        string text,
+        string type,
+        params (string Text, bool Correct)[] options) =>
         new { chapterId = chapter, text, type, options = options.Select(option => new { text = option.Text, correct = option.Correct }).ToList() };
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddChapterAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<Guid> AddChapterAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative), new { title = "Händehygiene", text = "Vor und nach …" }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
+            new { title = "Händehygiene", text = "Vor und nach …" },
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddQuestionAsync(HttpClient client, Guid id, object question, CancellationToken cancellationToken)
+    private static async Task<Guid> AddQuestionAsync(
+        HttpClient client,
+        Guid id,
+        object question,
+        CancellationToken cancellationToken)
     {
         using var added = await client.PostAsJsonAsync(Questions(id), question, cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<VersionView> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<VersionView> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var version = await response.Content.ReadFromJsonAsync<VersionView>(cancellationToken);
         version.ShouldNotBeNull();
         return version;
     }
 
-    private static async Task<string> CodeOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> CodeOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var problem = await response.Content.ReadFromJsonAsync<Problem>(cancellationToken);
         return problem?.Code ?? string.Empty;
     }
 
-    private sealed record VersionView(Guid Id, IReadOnlyList<ChapterView> Chapters, IReadOnlyList<QuestionView>? Questions);
+    private sealed record VersionView(
+        Guid Id,
+        IReadOnlyList<ChapterView> Chapters,
+        IReadOnlyList<QuestionView>? Questions);
 
     private sealed record ChapterView(Guid Id);
 
-    private sealed record QuestionView(Guid Id, Guid ChapterId, string Type, string Text, IReadOnlyList<OptionView> Options);
+    private sealed record QuestionView(
+        Guid Id,
+        Guid ChapterId,
+        string Type,
+        string Text,
+        IReadOnlyList<OptionView> Options);
 
     private sealed record OptionView(string Text);
 

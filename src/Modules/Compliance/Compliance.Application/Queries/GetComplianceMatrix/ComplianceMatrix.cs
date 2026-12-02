@@ -13,7 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// </summary>
 public sealed class ComplianceMatrix
 {
-    private ComplianceMatrix(IReadOnlyList<ComplianceMatrixCourse> courses, IReadOnlyList<ComplianceMatrixRow> rows, AssignmentTally tally)
+    private ComplianceMatrix(
+        IReadOnlyList<ComplianceMatrixCourse> courses,
+        IReadOnlyList<ComplianceMatrixRow> rows,
+        AssignmentTally tally)
     {
         Courses = courses;
         Rows = rows;
@@ -46,7 +49,9 @@ public sealed class ComplianceMatrix
         Ensure.That(certificates).IsNotNull();
         Ensure.That(today).IsNotNull();
 
-        var certifiedVersions = certificates.DistinctBy(certificate => certificate.Id).ToDictionary(certificate => certificate.Id, certificate => certificate.Version);
+        var certifiedVersions = certificates.DistinctBy(certificate => certificate.Id).ToDictionary(
+            certificate => certificate.Id,
+            certificate => certificate.Version);
 
         var assigned = assignments
             .Where(assignment => assignment.Status != AssignmentStatus.Cancelled)
@@ -67,7 +72,9 @@ public sealed class ComplianceMatrix
             .. members
                 .OrderBy(member => member.Name?.Value ?? string.Empty, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(member => member.Person.Value)
-                .Select(member => new ComplianceMatrixRow(member, CellsOf(member.Person, columns, byLearnerAndCourse, certifiedVersions, today))),
+                .Select(member => new ComplianceMatrixRow(
+                    member,
+                    CellsOf(member.Person, columns, byLearnerAndCourse, certifiedVersions, today))),
         ];
 
         var cells = rows.SelectMany(row => row.Cells).ToList();
@@ -93,10 +100,7 @@ public sealed class ComplianceMatrix
         foreach (var column in columns)
         {
             var held = byLearnerAndCourse[(person, column.Course)].Where(assignment => assignment.Status != AssignmentStatus.Cancelled).ToList();
-            if (held.Count == 0)
-            {
-                continue;
-            }
+            if (held.Count == 0) continue;
 
             var shown = held.OrderByDescending(assignment => assignment.AssignedAt).ThenByDescending(assignment => assignment.Id.Value).First();
             var lastCompleted = held
@@ -107,9 +111,18 @@ public sealed class ComplianceMatrix
                 .LastOrDefault();
             var state = shown.StateOn(today);
             var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.CompletedAt is { } completedAt
-                ? CalendarDate.From(completedAt.DayInGermany().Value.AddMonths(ValidityOf(shown, column, certifiedVersions).Value))
+                ? CalendarDate.From(completedAt.DayInGermany().Value.AddMonths(ValidityOf(
+                    shown,
+                    column,
+                    certifiedVersions).Value))
                 : null;
-            cells.Add(new ComplianceMatrixCell(column.Course, shown.Id, state, shown.DueDate, lastCompleted?.DayInGermany(), validUntil));
+            cells.Add(new ComplianceMatrixCell(
+                column.Course,
+                shown.Id,
+                state,
+                shown.DueDate,
+                lastCompleted?.DayInGermany(),
+                validUntil));
         }
 
         return cells;
@@ -120,7 +133,10 @@ public sealed class ComplianceMatrix
     /// issued for, from Compliance's copy of CertificateIssued; without a copy, or for a version Compliance has not
     /// received, the latest version's.
     /// </summary>
-    private static ValidityMonths ValidityOf(Assignment shown, PublishedCourse course, IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions)
+    private static ValidityMonths ValidityOf(
+        Assignment shown,
+        PublishedCourse course,
+        IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions)
     {
         if (shown.Certificate is not { } certificate || !certifiedVersions.TryGetValue(certificate, out var version))
         {

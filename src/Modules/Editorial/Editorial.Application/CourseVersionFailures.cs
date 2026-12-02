@@ -70,18 +70,24 @@ public static class CourseVersionFailures
     public static ApiError ConcurrentSave() => new EditorialConcurrentSave();
 
     /// <summary>How a save of the course version lost a race.</summary>
-    public static ApiError LostRace(LostRace race, Guid id) => race switch
-    {
-        VersionMovedOn => Changed(id),
-        SaveDeadlocked => ConcurrentSave(),
-    };
+    public static ApiError LostRace(
+        LostRace race,
+        Guid id) => race switch
+        {
+            VersionMovedOn => Changed(id),
+            SaveDeadlocked => ConcurrentSave(),
+        };
 
     /// <summary>The version's successor already exists.</summary>
     public static ApiError NextVersionExists() => new NextVersionExists();
 
-    public static ApiError UnknownChapter(Guid version, Guid chapter) => new UnknownChapter(version, chapter);
+    public static ApiError UnknownChapter(
+        Guid version,
+        Guid chapter) => new UnknownChapter(version, chapter);
 
-    public static ApiError UnknownQuestion(Guid version, Guid question) => new UnknownQuestion(version, question);
+    public static ApiError UnknownQuestion(
+        Guid version,
+        Guid question) => new UnknownQuestion(version, question);
 
     public static ApiError InvalidQuestionCount() => new InvalidQuestionCount();
 
@@ -139,7 +145,9 @@ public static class CourseVersionFailures
     public static ApiError From(DomainError error) => error switch
     {
         ChapterNotFound or QuestionNotFound => ApiError.From(error, HttpStatusCode.NotFound),
-        TooFewOptions or SingleChoiceNeedsOneCorrect or MultipleChoiceNeedsACorrect => ApiError.From(error, HttpStatusCode.UnprocessableEntity),
+        TooFewOptions or SingleChoiceNeedsOneCorrect or MultipleChoiceNeedsACorrect => ApiError.From(
+            error,
+            HttpStatusCode.UnprocessableEntity),
         TooFewQuestions => ApiError.From(error, HttpStatusCode.BadRequest),
         FourEyesRequired or PublisherApprovedQuestions => ApiError.From(error, HttpStatusCode.Forbidden),
         // Busy PDF readers are the host's capacity, not a rule of the version: a refusal for now wherever they surface (#316).

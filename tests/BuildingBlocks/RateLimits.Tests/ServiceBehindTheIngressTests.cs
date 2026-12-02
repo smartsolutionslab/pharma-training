@@ -44,7 +44,9 @@ public class ServiceBehindTheIngressTests
     }
 
     /// <summary>The subject a service counts for a request with this <c>X-Forwarded-For</c>, from a loopback connection.</summary>
-    private static async Task<string> SubjectAsync(bool published, string forwardedFor)
+    private static async Task<string> SubjectAsync(
+        bool published,
+        string forwardedFor)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");

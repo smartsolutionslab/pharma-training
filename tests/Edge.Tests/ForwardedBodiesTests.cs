@@ -72,7 +72,9 @@ public class ForwardedBodiesTests
     [Theory]
     [InlineData(Mebibyte, StatusCodes.Status200OK)]
     [InlineData(Mebibyte + 1, StatusCodes.Status413PayloadTooLarge)]
-    public async Task The_edge_holds_a_body_of_unknown_length_of_up_to_one_mebibyte_by_default(int length, int status)
+    public async Task The_edge_holds_a_body_of_unknown_length_of_up_to_one_mebibyte_by_default(
+        int length,
+        int status)
     {
         using var proxy = new Proxy();
         var context = Caller(new ReadCountingStream(length), signedIn: true);
@@ -165,7 +167,11 @@ public class ForwardedBodiesTests
         using var webRoot = WebRoot.WithTheApp();
 
         // The edge stops before it forwards anything, so no module service answers at this address.
-        using var edge = new EdgeWithWebRoot(Environments.Production, webRoot.Path, new Uri("http://127.0.0.1:9"), settings);
+        using var edge = new EdgeWithWebRoot(
+            Environments.Production,
+            webRoot.Path,
+            new Uri("http://127.0.0.1:9"),
+            settings);
 
         var refusal = Should.Throw<OptionsValidationException>(() => edge.Services);
 
@@ -180,7 +186,9 @@ public class ForwardedBodiesTests
         await Should.NotThrowAsync(proxy.ValidateOnStartAsync);
     }
 
-    private static DefaultHttpContext Caller(Stream body, bool signedIn)
+    private static DefaultHttpContext Caller(
+        Stream body,
+        bool signedIn)
     {
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Post;
@@ -189,7 +197,9 @@ public class ForwardedBodiesTests
         context.Request.Body = body;
         if (signedIn)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("preferred_username", "developer")], "Bearer"));
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("preferred_username", "developer")],
+                "Bearer"));
         }
 
         return context;
@@ -197,7 +207,10 @@ public class ForwardedBodiesTests
 
     // What YARP hands the transforms: the forwarded request, whose content streams the caller's body when it is sent.
     private static HttpRequestMessage Forwarded() =>
-        new(HttpMethod.Post, new Uri("http://compliance/compliance/pharmacies/1/assignments")) { Content = new StreamContent(new ReadCountingStream(0)) };
+        new(
+            HttpMethod.Post,
+            new Uri("http://compliance/compliance/pharmacies/1/assignments"))
+        { Content = new StreamContent(new ReadCountingStream(0)) };
 
     /// <summary>The edge's proxy services, as <c>AddModuleRoutes</c> configures them, with the transforms of one route.</summary>
     private sealed class Proxy : IDisposable
@@ -210,12 +223,18 @@ public class ForwardedBodiesTests
         }
 
         /// <summary>The proxy services under a Kestrel whose <c>MaxRequestBodySize</c> is <paramref name="kestrelLimit"/> (null: none).</summary>
-        public Proxy(long limit, long? kestrelLimit)
-            : this(limit.ToString(System.Globalization.CultureInfo.InvariantCulture), kestrel => kestrel.Limits.MaxRequestBodySize = kestrelLimit)
+        public Proxy(
+            long limit,
+            long? kestrelLimit)
+            : this(
+                limit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                kestrel => kestrel.Limits.MaxRequestBodySize = kestrelLimit)
         {
         }
 
-        public Proxy(string? limit = null, Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>? kestrel = null)
+        public Proxy(
+            string? limit = null,
+            Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>? kestrel = null)
         {
             Dictionary<string, string?> settings = [];
             if (limit is not null)
@@ -235,12 +254,20 @@ public class ForwardedBodiesTests
             services = collection.BuildServiceProvider();
         }
 
-        public async Task TransformAsync(HttpContext context, HttpRequestMessage forwarded)
+        public async Task TransformAsync(
+            HttpContext context,
+            HttpRequestMessage forwarded)
         {
             var transformer = services.GetRequiredService<ITransformBuilder>()
-                .Build(new RouteConfig { RouteId = "compliance", ClusterId = "compliance" }, new ClusterConfig { ClusterId = "compliance" });
+                .Build(
+                    new RouteConfig { RouteId = "compliance", ClusterId = "compliance" },
+                    new ClusterConfig { ClusterId = "compliance" });
 
-            await transformer.TransformRequestAsync(context, forwarded, "http://compliance", TestContext.Current.CancellationToken);
+            await transformer.TransformRequestAsync(
+                context,
+                forwarded,
+                "http://compliance",
+                TestContext.Current.CancellationToken);
         }
 
         public async Task ValidateOnStartAsync() =>

@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 /// </summary>
 public sealed class CourseStart
 {
-    private CourseStart(CourseVersionId version, CourseStartKind kind)
+    private CourseStart(
+        CourseVersionId version,
+        CourseStartKind kind)
     {
         Version = version;
         Kind = kind;
@@ -19,22 +21,23 @@ public sealed class CourseStart
 
     public CourseStartKind Kind { get; }
 
-    public static Option<CourseStart> For(Option<LearningSessionStart> running, PublishedCourse course)
+    public static Option<CourseStart> For(
+        Option<LearningSessionStart> running,
+        PublishedCourse course)
     {
         Ensure.That(course).IsNotNull();
 
         if (running.HasValue)
         {
             var session = running.Value;
-            Ensure.That(session.Course.ToString(), nameof(running)).Satisfies(_ => session.Course == course.Course, $"session {session.Id} belongs to another course than {course.Course}.");
+            Ensure.That(session.Course.ToString(), nameof(running)).Satisfies(
+                _ => session.Course == course.Course,
+                $"session {session.Id} belongs to another course than {course.Course}.");
             return Option<CourseStart>.Some(new CourseStart(session.Version, CourseStartKind.Resume));
         }
 
         var current = course.CurrentVersion();
-        if (!current.HasValue)
-        {
-            return Option<CourseStart>.None;
-        }
+        if (!current.HasValue) return Option<CourseStart>.None;
 
         return Option<CourseStart>.Some(new CourseStart(current.Value.Id, CourseStartKind.Begin));
     }

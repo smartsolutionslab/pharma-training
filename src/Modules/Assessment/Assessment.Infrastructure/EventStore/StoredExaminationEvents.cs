@@ -16,7 +16,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure.Eve
 /// </summary>
 internal static class StoredExaminationEvents
 {
-    public static Task<StoredExaminationEvent<TEvent>> LoadAsync<TEvent>(IDocumentStore store, UnannouncedEvent found, CancellationToken cancellationToken)
+    public static Task<StoredExaminationEvent<TEvent>> LoadAsync<TEvent>(
+        IDocumentStore store,
+        UnannouncedEvent found,
+        CancellationToken cancellationToken)
         where TEvent : class, IDomainEvent
     {
         Ensure.That(store).IsNotNull();
@@ -25,7 +28,10 @@ internal static class StoredExaminationEvents
         return MartenDatabaseFailures.ReadAsync(async () =>
         {
             await using var session = store.QuerySession();
-            var events = await session.Events.FetchStreamAsync(found.StreamId, version: found.StreamVersion, token: cancellationToken);
+            var events = await session.Events.FetchStreamAsync(
+                found.StreamId,
+                version: found.StreamVersion,
+                token: cancellationToken);
             var stored = events.Count > 0 && events[^1].Id == found.EventId
                 ? events[^1]
                 : throw new InvalidOperationException($"Assessment's event store holds no event {found.EventId} at version {found.StreamVersion} of stream {found.StreamId}.");

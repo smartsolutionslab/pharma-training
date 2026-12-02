@@ -30,7 +30,9 @@ public class DeclaredParametersAreOnePerLineTests
                 string Number);
             """;
 
-        var violation = DeclaredParametersAreOnePerLine.Violations("src/Probe/InvoiceDto.cs", source).ShouldHaveSingleItem();
+        var violation = DeclaredParametersAreOnePerLine.Violations(
+            "src/Probe/InvoiceDto.cs",
+            source).ShouldHaveSingleItem();
 
         violation.ShouldContain("src/Probe/InvoiceDto.cs:3");
         violation.ShouldContain("InvoiceDto");

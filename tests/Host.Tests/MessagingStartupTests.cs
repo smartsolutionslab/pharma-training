@@ -34,7 +34,9 @@ public class MessagingStartupTests
     [Fact]
     public void A_service_given_a_key_for_a_namespace_other_than_the_emulator_stops_the_host_at_start()
     {
-        var configuration = Configuration("Endpoint=sb://pharma.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=placeholder", subscription: "compliance");
+        var configuration = Configuration(
+            "Endpoint=sb://pharma.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=placeholder",
+            subscription: "compliance");
 
         Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
             .Message.ShouldContain("only the emulator's");
@@ -43,7 +45,9 @@ public class MessagingStartupTests
     [Fact]
     public void A_key_for_a_real_namespace_marked_as_the_emulator_stops_the_host_at_start()
     {
-        var configuration = Configuration(ServiceBusEmulator.ConnectionString("sb://pharma.servicebus.windows.net"), subscription: "compliance");
+        var configuration = Configuration(
+            ServiceBusEmulator.ConnectionString("sb://pharma.servicebus.windows.net"),
+            subscription: "compliance");
 
         Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
             .Message.ShouldContain("only the emulator's");
@@ -68,7 +72,9 @@ public class MessagingStartupTests
         Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
     }
 
-    private static IConfiguration Configuration(string messaging, string? subscription)
+    private static IConfiguration Configuration(
+        string messaging,
+        string? subscription)
     {
         var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
         {

@@ -164,9 +164,14 @@ public class CertificateExportArchiveTests
     {
         var pending = ExportCertificates.Pending(Holder, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
         var stored = Stored(new DateTimeOffset(2025, 5, 20, 9, 0, 0, TimeSpan.Zero));
-        var withoutLocation = ExportCertificates.StoredWithoutLocation(Holder, new DateTimeOffset(2025, 6, 1, 9, 0, 0, TimeSpan.Zero));
+        var withoutLocation = ExportCertificates.StoredWithoutLocation(
+            Holder,
+            new DateTimeOffset(2025, 6, 1, 9, 0, 0, TimeSpan.Zero));
 
-        var entries = await EntriesOfAsync(new CertificateExportArchive(Period(), [pending, stored, withoutLocation], blobs));
+        var entries = await EntriesOfAsync(new CertificateExportArchive(
+            Period(),
+            [pending, stored, withoutLocation],
+            blobs));
 
         var index = Encoding.UTF8.GetString(entries[0].Content, 3, entries[0].Content.Length - 3);
         var named = index[..^2].Split("\r\n").Skip(1)

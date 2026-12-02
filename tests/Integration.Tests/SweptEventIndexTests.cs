@@ -31,7 +31,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     [InlineData("assessment", "examination_passed")]
     [InlineData("assessment", "attempt_submitted")]
     [InlineData("assessment", "examination_exhausted")]
-    public async Task Running_the_migration_runner_twice_keeps_the_swept_event_index_valid(string module, string storedType)
+    public async Task Running_the_migration_runner_twice_keeps_the_swept_event_index_valid(
+        string module,
+        string storedType)
     {
         var administrator = await DatabaseAsync();
 
@@ -39,7 +41,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         await RunTheMigrationRunnerAsync(module, administrator);
 
         (await IndexesAsync(administrator, module)).ShouldContain(SweptEventIndex.NameOf(storedType));
-        (await IsValidAsync(administrator, module, storedType)).ShouldBe(true, $"{module}.{SweptEventIndex.NameOf(storedType)} is invalid after a second run.");
+        (await IsValidAsync(administrator, module, storedType)).ShouldBe(
+            true,
+            $"{module}.{SweptEventIndex.NameOf(storedType)} is invalid after a second run.");
     }
 
     /// <summary>
@@ -56,7 +60,10 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         var valid = await RunTheMigrationRunnerAsync("learning", administrator);
 
         building.ShouldContain(line, Case.Sensitive, $"The first run built the index without logging it:\n{building}");
-        valid.ShouldNotContain(line, Case.Sensitive, $"The second run found the index valid and still logged a build:\n{valid}");
+        valid.ShouldNotContain(
+            line,
+            Case.Sensitive,
+            $"The second run found the index valid and still logged a build:\n{valid}");
     }
 
     [Fact]
@@ -65,12 +72,19 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         var administrator = await DatabaseAsync();
         await RunTheMigrationRunnerAsync("learning", administrator);
         // What a concurrent build that failed leaves behind: the index in the catalog, marked invalid, never used.
-        await ExecuteAsync(administrator, $"update pg_catalog.pg_index set indisvalid = false where indexrelid = 'learning.{SweptEventIndex.NameOf("content_completed")}'::regclass");
-        (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(false, "The index is still valid; the test proves nothing.");
+        await ExecuteAsync(
+            administrator,
+            $"update pg_catalog.pg_index set indisvalid = false where indexrelid = 'learning.{SweptEventIndex.NameOf("content_completed")}'::regclass");
+        (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(
+            false,
+            "The index is still valid; the test proves nothing.");
 
         var rebuilt = await RunTheMigrationRunnerAsync("learning", administrator);
 
-        rebuilt.ShouldContain($"Building the index {SweptEventIndex.NameOf("content_completed")}", Case.Sensitive, $"The run rebuilt the index without logging it:\n{rebuilt}");
+        rebuilt.ShouldContain(
+            $"Building the index {SweptEventIndex.NameOf("content_completed")}",
+            Case.Sensitive,
+            $"The run rebuilt the index without logging it:\n{rebuilt}");
         (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(
             true,
             "The second run kept the invalid index a failed concurrent build left behind; it must drop it and build it again.");
@@ -99,7 +113,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
 
             var impatient = new NpgsqlConnectionStringBuilder(administrator) { CommandTimeout = 15 }.ConnectionString;
             await Should.NotThrowAsync(
-                () => ExecuteAsync(impatient, "create index concurrently ix_probe_events_stored_at on probe_events (stored_at)"),
+                () => ExecuteAsync(
+                    impatient,
+                    "create index concurrently ix_probe_events_stored_at on probe_events (stored_at)"),
                 "A concurrent index build did not finish within 15 s while a second run waited at the migration gate.");
         }
         finally
@@ -125,11 +141,24 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         await ExecuteAsync(administrator, $"drop index learning.{index}");
         await using var idle = await IdleInATransactionAsync(administrator, OlderSnapshot);
 
-        var (exitCode, output) = await MigrationRunnerProcess.RunAsync("learning", administrator, string.Empty, ShortLockTimeout, TestContext.Current.CancellationToken);
+        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
+            "learning",
+            administrator,
+            string.Empty,
+            ShortLockTimeout,
+            TestContext.Current.CancellationToken);
 
-        exitCode.ShouldNotBe(0, $"The MigrationRunner built {index} although a session held an older snapshot:\n{output}");
-        output.ShouldContain($"Building the index {index}", Case.Sensitive, $"The run did not log the build before it waited:\n{output}");
-        output.ShouldContain("at most 00:00:01 each", Case.Sensitive, $"The run did not wait for the lock timeout it was given:\n{output}");
+        exitCode.ShouldNotBe(
+            0,
+            $"The MigrationRunner built {index} although a session held an older snapshot:\n{output}");
+        output.ShouldContain(
+            $"Building the index {index}",
+            Case.Sensitive,
+            $"The run did not log the build before it waited:\n{output}");
+        output.ShouldContain(
+            "at most 00:00:01 each",
+            Case.Sensitive,
+            $"The run did not wait for the lock timeout it was given:\n{output}");
         output.ShouldContain("lock timeout", Case.Insensitive, $"The run did not fail on the lock timeout:\n{output}");
     }
 
@@ -141,7 +170,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     [Theory]
     [InlineData(OpenWriter, false)]
     [InlineData(OlderSnapshot, true)]
-    public async Task A_run_after_a_lock_timeout_builds_the_index_again_once_the_idle_session_ends(string idleTransaction, bool readyAfterTheTimeout)
+    public async Task A_run_after_a_lock_timeout_builds_the_index_again_once_the_idle_session_ends(
+        string idleTransaction,
+        bool readyAfterTheTimeout)
     {
         var administrator = await DatabaseAsync();
         var index = SweptEventIndex.NameOf("content_completed");
@@ -149,8 +180,15 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         await ExecuteAsync(administrator, $"drop index learning.{index}");
         await using (var idle = await IdleInATransactionAsync(administrator, idleTransaction))
         {
-            var (exitCode, output) = await MigrationRunnerProcess.RunAsync("learning", administrator, string.Empty, ShortLockTimeout, TestContext.Current.CancellationToken);
-            exitCode.ShouldNotBe(0, $"The MigrationRunner built {index} although a session stood in its way; the test proves nothing:\n{output}");
+            var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
+                "learning",
+                administrator,
+                string.Empty,
+                ShortLockTimeout,
+                TestContext.Current.CancellationToken);
+            exitCode.ShouldNotBe(
+                0,
+                $"The MigrationRunner built {index} although a session stood in its way; the test proves nothing:\n{output}");
         }
 
         (await StateAsync(administrator, "learning", "content_completed")).ShouldBe(
@@ -159,7 +197,10 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
 
         var rebuilt = await RunTheMigrationRunnerAsync("learning", administrator);
 
-        rebuilt.ShouldContain($"Building the index {index}", Case.Sensitive, $"The run rebuilt the index without logging it:\n{rebuilt}");
+        rebuilt.ShouldContain(
+            $"Building the index {index}",
+            Case.Sensitive,
+            $"The run rebuilt the index without logging it:\n{rebuilt}");
         (await IsValidAsync(administrator, "learning", "content_completed")).ShouldBe(
             true,
             "The run after the lock timeout kept the invalid index the failed build left behind; it must drop it and build it again.");
@@ -206,8 +247,12 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
             "The second run did not enter the gate once the first had left",
             TestContext.Current.CancellationToken);
         await using var entered = await second;
-        logger.Collector.GetSnapshot().Count(record => record.Message.Contains("Waiting for another run at the migration gate", StringComparison.Ordinal))
-            .ShouldBe(1, $"The second run must log once that it waits; it logged:\n{string.Join('\n', logger.Collector.GetSnapshot().Select(record => record.Message))}");
+        logger.Collector.GetSnapshot().Count(record => record.Message.Contains(
+            "Waiting for another run at the migration gate",
+            StringComparison.Ordinal))
+            .ShouldBe(
+                1,
+                $"The second run must log once that it waits; it logged:\n{string.Join('\n', logger.Collector.GetSnapshot().Select(record => record.Message))}");
     }
 
     public async ValueTask DisposeAsync()
@@ -220,19 +265,29 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>Runs the MigrationRunner to a successful end and answers everything it printed.</summary>
-    private static async Task<string> RunTheMigrationRunnerAsync(string module, string administrator)
+    private static async Task<string> RunTheMigrationRunnerAsync(
+        string module,
+        string administrator)
     {
         // No module role: the runner ensures one only when given its connection string.
-        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(module, administrator, string.Empty, TestContext.Current.CancellationToken);
+        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
+            module,
+            administrator,
+            string.Empty,
+            TestContext.Current.CancellationToken);
         exitCode.ShouldBe(0, $"The MigrationRunner failed for {module}:\n{output}");
         return output;
     }
 
-    private static async Task<List<string>> IndexesAsync(string connectionString, string schema)
+    private static async Task<List<string>> IndexesAsync(
+        string connectionString,
+        string schema)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand("select indexname from pg_catalog.pg_indexes where schemaname = @schema and tablename = 'mt_events'", connection);
+        await using var command = new NpgsqlCommand(
+            "select indexname from pg_catalog.pg_indexes where schemaname = @schema and tablename = 'mt_events'",
+            connection);
         command.Parameters.AddWithValue("schema", schema);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
         List<string> indexes = [];
@@ -244,7 +299,10 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         return indexes;
     }
 
-    private static async Task<bool> IsValidAsync(string connectionString, string schema, string storedType)
+    private static async Task<bool> IsValidAsync(
+        string connectionString,
+        string schema,
+        string storedType)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -263,7 +321,10 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>Whether the index is valid and whether it is ready for writes, as the catalog has it.</summary>
-    private static async Task<(bool Valid, bool Ready)> StateAsync(string connectionString, string schema, string storedType)
+    private static async Task<(bool Valid, bool Ready)> StateAsync(
+        string connectionString,
+        string schema,
+        string storedType)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -284,7 +345,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>A session that ran <paramref name="transaction"/> and stays idle in it until it is disposed.</summary>
-    private static async Task<NpgsqlConnection> IdleInATransactionAsync(string connectionString, string transaction)
+    private static async Task<NpgsqlConnection> IdleInATransactionAsync(
+        string connectionString,
+        string transaction)
     {
         var idle = new NpgsqlConnection(connectionString);
         await idle.OpenAsync(TestContext.Current.CancellationToken);
@@ -304,7 +367,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
         return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
-    private static async Task ExecuteAsync(string connectionString, string sql)
+    private static async Task ExecuteAsync(
+        string connectionString,
+        string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -315,7 +380,9 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     /// <summary>The server's administrator connection string, Aspire's, without pooling.</summary>
     private async Task<string> ServerAsync()
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("postgres", TestContext.Current.CancellationToken)
+        var connectionString = await aspire.App.GetConnectionStringAsync(
+            "postgres",
+            TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The PostgreSQL server has no connection string.");
         return new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
     }

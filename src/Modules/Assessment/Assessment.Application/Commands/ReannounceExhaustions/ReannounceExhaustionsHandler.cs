@@ -29,7 +29,9 @@ public sealed class ReannounceExhaustionsHandler(
 {
     private const string EventType = nameof(ExaminationExhausted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(ReannounceExhaustions command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ReannounceExhaustions command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -38,7 +40,9 @@ public sealed class ReannounceExhaustionsHandler(
         return Success(Unit.Value);
     }
 
-    private async Task<SweptEvent> AnnouncementOfAsync(UnannouncedEvent found, CancellationToken cancellationToken)
+    private async Task<SweptEvent> AnnouncementOfAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken)
     {
         var stored = await unannounced.LoadAsync(found, cancellationToken);
         return SweptEvents.Announce(stored.Event.ToIntegrationEvent(stored.Examination));

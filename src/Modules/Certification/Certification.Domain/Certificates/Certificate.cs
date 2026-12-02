@@ -81,7 +81,19 @@ public sealed class Certificate : AggregateRoot<CertificateId>
         Timestamp passedAt)
     {
         var validUntil = passedAt.DayInGermany().Plus(validity);
-        var certificate = new Certificate(id, attempt, holder, holderName, course, courseVersion, courseTitle, courseVersionNumber, score, passedAt, validUntil, verificationCode);
+        var certificate = new Certificate(
+            id,
+            attempt,
+            holder,
+            holderName,
+            course,
+            courseVersion,
+            courseTitle,
+            courseVersionNumber,
+            score,
+            passedAt,
+            validUntil,
+            verificationCode);
         certificate.Raise(new CertificateIssued(id, holder, course, courseVersion, passedAt, validUntil));
         return certificate;
     }
@@ -103,7 +115,9 @@ public sealed class Certificate : AggregateRoot<CertificateId>
     /// <paramref name="now"/> (#53, docs/adr/0034, amended by docs/adr/0039): until the instant its issue is so many years
     /// past on the UTC calendar. The export's query in Infrastructure counts the same years.
     /// </summary>
-    public bool IsKeptByPharmaciesAt(Timestamp now, RetentionPeriod period)
+    public bool IsKeptByPharmaciesAt(
+        Timestamp now,
+        RetentionPeriod period)
     {
         Ensure.That(now).IsNotNull();
         Ensure.That(period).IsNotNull();

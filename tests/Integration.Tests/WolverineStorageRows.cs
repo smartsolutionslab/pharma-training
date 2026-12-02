@@ -16,7 +16,10 @@ internal static class WolverineStorageRows
     private static readonly TimeSpan DeadLetterTimeout = TimeSpan.FromSeconds(30);
 
     /// <summary>A connection to the service's database, <c>&lt;service&gt;-database</c>.</summary>
-    public static async Task<NpgsqlConnection> OpenAsync(AspireFixture aspire, string service, CancellationToken cancellationToken)
+    public static async Task<NpgsqlConnection> OpenAsync(
+        AspireFixture aspire,
+        string service,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync($"{service}-database", cancellationToken)
             ?? throw new InvalidOperationException($"{service}'s database has no connection string.");
@@ -26,14 +29,25 @@ internal static class WolverineStorageRows
     }
 
     /// <summary>Records the person as erased in the module's schema, as its erasure consumer does.</summary>
-    public static async Task TombstoneAsync(NpgsqlConnection connection, string schema, Guid person, CancellationToken cancellationToken)
+    public static async Task TombstoneAsync(
+        NpgsqlConnection connection,
+        string schema,
+        Guid person,
+        CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand($"INSERT INTO {schema}.erased_persons (person_id, erased_at) VALUES (@id, now())", connection);
+        await using var command = new NpgsqlCommand(
+            $"INSERT INTO {schema}.erased_persons (person_id, erased_at) VALUES (@id, now())",
+            connection);
         command.Parameters.AddWithValue("id", person);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public static async Task<Guid> DeadLetterAsync(NpgsqlConnection connection, string service, string type, Guid person, CancellationToken cancellationToken)
+    public static async Task<Guid> DeadLetterAsync(
+        NpgsqlConnection connection,
+        string service,
+        string type,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var id = Guid.CreateVersion7();
         await using var command = new NpgsqlCommand(
@@ -51,7 +65,13 @@ internal static class WolverineStorageRows
     }
 
     /// <summary>An envelope of the durable inbox in <paramref name="status"/>, kept and due a day from now, so neither Wolverine's retention nor its scheduler touches it.</summary>
-    public static async Task<Guid> IncomingAsync(NpgsqlConnection connection, string service, string type, Guid person, string status, CancellationToken cancellationToken)
+    public static async Task<Guid> IncomingAsync(
+        NpgsqlConnection connection,
+        string service,
+        string type,
+        Guid person,
+        string status,
+        CancellationToken cancellationToken)
     {
         var id = Guid.CreateVersion7();
         await using var command = new NpgsqlCommand(
@@ -69,7 +89,11 @@ internal static class WolverineStorageRows
         return id;
     }
 
-    public static async Task<Guid> OutgoingAsync(NpgsqlConnection connection, string type, Guid person, CancellationToken cancellationToken)
+    public static async Task<Guid> OutgoingAsync(
+        NpgsqlConnection connection,
+        string type,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var id = Guid.CreateVersion7();
         await using var command = new NpgsqlCommand(
@@ -85,14 +109,24 @@ internal static class WolverineStorageRows
         return id;
     }
 
-    public static async Task<long> CountAsync(NpgsqlConnection connection, string table, Guid[] ids, CancellationToken cancellationToken)
+    public static async Task<long> CountAsync(
+        NpgsqlConnection connection,
+        string table,
+        Guid[] ids,
+        CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand($"SELECT count(*) FROM wolverine.{table} WHERE id = ANY(@ids)", connection);
+        await using var command = new NpgsqlCommand(
+            $"SELECT count(*) FROM wolverine.{table} WHERE id = ANY(@ids)",
+            connection);
         command.Parameters.AddWithValue("ids", ids);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
-    public static async Task DeleteAsync(NpgsqlConnection connection, string table, Guid id, CancellationToken cancellationToken)
+    public static async Task DeleteAsync(
+        NpgsqlConnection connection,
+        string table,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand($"DELETE FROM wolverine.{table} WHERE id = @id", connection);
         command.Parameters.AddWithValue("id", id);
@@ -100,16 +134,18 @@ internal static class WolverineStorageRows
     }
 
     /// <summary>Waits until none of the rows is left in the table; fails naming the table and how many are left.</summary>
-    public static async Task WaitUntilGoneAsync(NpgsqlConnection connection, string table, Guid[] ids, TimeSpan timeout, CancellationToken cancellationToken)
+    public static async Task WaitUntilGoneAsync(
+        NpgsqlConnection connection,
+        string table,
+        Guid[] ids,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var left = await CountAsync(connection, table, ids, cancellationToken);
-            if (left == 0)
-            {
-                return;
-            }
+            if (left == 0) return;
 
             var waited = TimeProvider.System.GetElapsedTime(started);
             if (waited >= timeout)
@@ -122,18 +158,21 @@ internal static class WolverineStorageRows
     }
 
     /// <summary>Waits until the service's Wolverine has dead-lettered the message and answers the exception it was dead-lettered with.</summary>
-    public static async Task<string> WaitForDeadLetterAsync(AspireFixture aspire, string service, Guid messageId, CancellationToken cancellationToken)
+    public static async Task<string> WaitForDeadLetterAsync(
+        AspireFixture aspire,
+        string service,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, service, cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new NpgsqlCommand("SELECT exception_type FROM wolverine.wolverine_dead_letters WHERE id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "SELECT exception_type FROM wolverine.wolverine_dead_letters WHERE id = @id",
+                connection);
             command.Parameters.AddWithValue("id", messageId);
-            if (await command.ExecuteScalarAsync(cancellationToken) is string exception)
-            {
-                return exception;
-            }
+            if (await command.ExecuteScalarAsync(cancellationToken) is string exception) return exception;
 
             if (TimeProvider.System.GetElapsedTime(started) >= DeadLetterTimeout)
             {
@@ -147,6 +186,8 @@ internal static class WolverineStorageRows
     /// <summary>A membership message's body as camelCase JSON, holding the person's id in its D form.</summary>
     public static byte[] Body(Guid person) => Body(person, $"Purge Probe {person:N}");
 
-    public static byte[] Body(Guid person, string name) =>
+    public static byte[] Body(
+        Guid person,
+        string name) =>
         Encoding.UTF8.GetBytes($$"""{"membershipId":"{{Guid.CreateVersion7()}}","personId":"{{person}}","pharmacyId":"{{Guid.CreateVersion7()}}","displayName":"{{name}}"}""");
 }

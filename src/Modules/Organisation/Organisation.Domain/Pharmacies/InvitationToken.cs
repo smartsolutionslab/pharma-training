@@ -23,7 +23,9 @@ public sealed record InvitationToken : IValueObject<string>
     }
 
     /// <summary>A caller's token, never trimmed: a token is exact, and one with other characters is another token.</summary>
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out InvitationToken? token)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out InvitationToken? token)
     {
         token = string.IsNullOrWhiteSpace(value) || value.Length < MinLength || value.Length > MaxLength
             ? null

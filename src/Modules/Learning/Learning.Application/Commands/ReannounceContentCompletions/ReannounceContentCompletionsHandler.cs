@@ -32,7 +32,9 @@ public sealed partial class ReannounceContentCompletionsHandler(
 {
     private const string EventType = nameof(Domain.LearningSessions.Events.ContentCompleted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(ReannounceContentCompletions command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ReannounceContentCompletions command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -50,20 +52,14 @@ public sealed partial class ReannounceContentCompletionsHandler(
             await foreach (var stored in pages)
             {
                 var announcement = await AnnouncementOfAsync(stored, unreadable, cancellationToken);
-                if (!announcement.HasValue)
-                {
-                    continue;
-                }
+                if (!announcement.HasValue) continue;
 
                 await unitOfWork.PublishAsync(announcement.Value);
                 announced.Add(new AnnouncedEvent { StreamId = stored.StreamId, StreamVersion = stored.StreamVersion, AnnouncedAt = now });
                 LogReannounced(logger, EventType, stored.StreamId, stored.StreamVersion, stored.StoredAt);
                 await unitOfWork.CommitAsync(cancellationToken);
                 reannounced++;
-                if (reannounced == settings.BatchSize)
-                {
-                    break;
-                }
+                if (reannounced == settings.BatchSize) break;
             }
         }
         finally
@@ -80,7 +76,10 @@ public sealed partial class ReannounceContentCompletionsHandler(
     /// Warning and skipped, and the pass reads on past it. It keeps no marker, so every pass tries it again until the
     /// lookback. A database failure is no unreadable data: it ends the pass.
     /// </summary>
-    private async Task<Option<ContentCompletedV1>> AnnouncementOfAsync(UnannouncedEvent stored, UnreadableEvents unreadable, CancellationToken cancellationToken)
+    private async Task<Option<ContentCompletedV1>> AnnouncementOfAsync(
+        UnannouncedEvent stored,
+        UnreadableEvents unreadable,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -96,5 +95,10 @@ public sealed partial class ReannounceContentCompletionsHandler(
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Re-announced {EventType} of stream {StreamId} at version {StreamVersion}, stored at {StoredAt} without its announcement.")]
-    private static partial void LogReannounced(ILogger logger, string eventType, Guid streamId, long streamVersion, DateTimeOffset storedAt);
+    private static partial void LogReannounced(
+        ILogger logger,
+        string eventType,
+        Guid streamId,
+        long streamVersion,
+        DateTimeOffset storedAt);
 }

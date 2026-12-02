@@ -6,4 +6,6 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts;
 /// </summary>
 /// <param name="EventIdentifier">Guid v7, one per published event; the same on every delivery of it.</param>
 /// <param name="OccurredAt">When the event was published.</param>
-public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+public sealed record EventMetadata(
+    Guid EventIdentifier,
+    DateTimeOffset OccurredAt);

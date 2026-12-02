@@ -12,7 +12,13 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     private readonly List<Chapter> chapters = [];
     private readonly List<Question> questions = [];
 
-    private CourseVersion(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, TestBlueprint blueprint, PersonId createdBy)
+    private CourseVersion(
+        CourseVersionId id,
+        CourseId course,
+        VersionNumber number,
+        CourseTitle title,
+        TestBlueprint blueprint,
+        PersonId createdBy)
         : this(id)
     {
         Course = course;
@@ -85,7 +91,11 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     private bool IsDraft => Status == CourseVersionStatus.Draft;
 
-    public static CourseVersion DraftFirst(CourseVersionId id, CourseId course, CourseTitle title, PersonId editor) =>
+    public static CourseVersion DraftFirst(
+        CourseVersionId id,
+        CourseId course,
+        CourseTitle title,
+        PersonId editor) =>
         new(id, course, VersionNumber.First, title, TestBlueprint.Default, editor);
 
     /// <summary>
@@ -118,12 +128,16 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         Ensure.That(newQuestionId).IsNotNull();
         Ensure.That(erasedReviewers).IsNotNull();
 
-        if (Status != CourseVersionStatus.Published)
-        {
-            return Failure(CourseVersionErrors.NotPublished(Id, Status));
-        }
+        if (Status != CourseVersionStatus.Published) return Failure(CourseVersionErrors.NotPublished(Id, Status));
 
-        var next = new CourseVersion(id, Course, Number.Next(), Title, Blueprint, editor) { Description = Description, Thumbnail = Thumbnail };
+        var next = new CourseVersion(
+            id,
+            Course,
+            Number.Next(),
+            Title,
+            Blueprint,
+            editor)
+        { Description = Description, Thumbnail = Thumbnail };
         var chapterIds = new Dictionary<ChapterId, ChapterId>();
         foreach (var chapter in chapters)
         {
@@ -132,7 +146,11 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             next.chapters.Add(copy);
         }
 
-        next.questions.AddRange(questions.Select(question => question.CopyFor(newQuestionId(), chapterIds[question.Chapter], newOptionId, erasedReviewers)));
+        next.questions.AddRange(questions.Select(question => question.CopyFor(
+            newQuestionId(),
+            chapterIds[question.Chapter],
+            newOptionId,
+            erasedReviewers)));
         next.FirstApprovedAt = next.questions
             .Select(question => question.ReviewedAt)
             .OfType<Timestamp>()
@@ -146,10 +164,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// <summary>Whether a chapter's file may be uploaded for the version: only while it is a draft, which alone takes chapters.</summary>
     public Result<Unit, DomainError> AcceptsUploads()
     {
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         return Success(Unit.Value);
     }
@@ -158,20 +173,16 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// Whether the file may become the chapter's, before the storage is asked about it: the version is a draft and no
     /// other chapter of it holds the file, whether an earlier add recorded it or a copy brought it from the version before.
     /// </summary>
-    public Result<Unit, DomainError> AcceptsFile(ChapterId chapter, BlobReference file)
+    public Result<Unit, DomainError> AcceptsFile(
+        ChapterId chapter,
+        BlobReference file)
     {
         Ensure.That(file).IsNotNull();
 
         var accepts = AcceptsUploads();
-        if (accepts.IsFailure)
-        {
-            return accepts;
-        }
+        if (accepts.IsFailure) return accepts;
 
-        if (IsHeldByAnotherChapter(file, chapter))
-        {
-            return Failure(CourseVersionErrors.FileInUse(Id, file));
-        }
+        if (IsHeldByAnotherChapter(file, chapter)) return Failure(CourseVersionErrors.FileInUse(Id, file));
 
         return Success(Unit.Value);
     }
@@ -180,10 +191,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
         Ensure.That(chapter).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (chapter.File is { } file && IsHeldByAnotherChapter(file, chapter.Id))
         {
@@ -198,15 +206,14 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// Replaces a chapter's content. Its questions need a fresh review, since what they ask about changed; when one of
     /// them was approved, the reset is raised naming the editor.
     /// </summary>
-    public Result<Unit, DomainError> ReplaceChapter(Chapter replacement, PersonId editor)
+    public Result<Unit, DomainError> ReplaceChapter(
+        Chapter replacement,
+        PersonId editor)
     {
         Ensure.That(replacement).IsNotNull();
         Ensure.That(editor).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (chapters.SingleOrDefault(chapter => chapter.Id == replacement.Id) is not { } stored)
         {
@@ -220,17 +227,17 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         }
 
         stored.Take(replacement);
-        ResetApprovals(questions.Where(question => question.Chapter == replacement.Id), editor, ApprovalResetReason.ChapterReplaced);
+        ResetApprovals(
+            questions.Where(question => question.Chapter == replacement.Id),
+            editor,
+            ApprovalResetReason.ChapterReplaced);
         return Success(Unit.Value);
     }
 
     /// <summary>Removes a chapter and the questions that ask about it.</summary>
     public Result<Unit, DomainError> RemoveChapter(ChapterId chapter)
     {
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (chapters.RemoveAll(existing => existing.Id == chapter) == 0)
         {
@@ -245,10 +252,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
         Ensure.That(order).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (order.Count != chapters.Count || !order.ToHashSet().SetEquals(chapters.Select(chapter => chapter.Id)))
         {
@@ -265,10 +269,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
         Ensure.That(title).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         Title = title;
         return Success(Unit.Value);
@@ -282,10 +283,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
         Ensure.That(description).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         Description = description;
         return Success(Unit.Value);
@@ -296,10 +294,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
         Ensure.That(thumbnail).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         Thumbnail = thumbnail;
         return Success(Unit.Value);
@@ -308,10 +303,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// <summary>Takes a draft's thumbnail away (#503); a draft without one stays as it is.</summary>
     public Result<Unit, DomainError> RemoveThumbnail()
     {
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         Thumbnail = null;
         return Success(Unit.Value);
@@ -325,20 +317,16 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// records the editor as the one who last changed them, whom four eyes keeps from publishing; a change before any
     /// approval records no one. The same settings again change nothing.
     /// </summary>
-    public Result<Unit, DomainError> SetBlueprint(TestBlueprint blueprint, PersonId editor)
+    public Result<Unit, DomainError> SetBlueprint(
+        TestBlueprint blueprint,
+        PersonId editor)
     {
         Ensure.That(blueprint).IsNotNull();
         Ensure.That(editor).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
-        if (blueprint == Blueprint)
-        {
-            return Success(Unit.Value);
-        }
+        if (blueprint == Blueprint) return Success(Unit.Value);
 
         Blueprint = blueprint;
         var approvalReset = ResetApprovals(questions, editor, ApprovalResetReason.TestSettingsChanged);
@@ -358,15 +346,15 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// throws away work an editor signed off, changed or wrote. Answers the drafted questions' new ids, in the draft's
     /// order, after the questions it keeps.
     /// </summary>
-    public Result<IReadOnlyList<QuestionId>, DomainError> ApplyAiTestDraft(IReadOnlyList<DraftedQuestion> drafted, Func<QuestionId> newQuestionId, Func<AnswerOptionId> newOptionId)
+    public Result<IReadOnlyList<QuestionId>, DomainError> ApplyAiTestDraft(
+        IReadOnlyList<DraftedQuestion> drafted,
+        Func<QuestionId> newQuestionId,
+        Func<AnswerOptionId> newOptionId)
     {
         Ensure.That(drafted).IsNotNull();
         Ensure.That(newQuestionId).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (drafted.FirstOrDefault(draft => chapters.All(chapter => chapter.Id != draft.Chapter)) is { } stray)
         {
@@ -386,40 +374,38 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         return Success(ids);
     }
 
-    public Result<QuestionId, DomainError> AddQuestion(QuestionId id, DraftedQuestion draft, Func<AnswerOptionId> newOptionId)
+    public Result<QuestionId, DomainError> AddQuestion(
+        QuestionId id,
+        DraftedQuestion draft,
+        Func<AnswerOptionId> newOptionId)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(draft).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (chapters.All(chapter => chapter.Id != draft.Chapter))
         {
             return Failure(CourseVersionErrors.ChapterNotFound(Id, draft.Chapter));
         }
 
-        if (questions.Count >= QuestionCount.Maximum)
-        {
-            return Failure(CourseVersionErrors.TooManyQuestions(Id));
-        }
+        if (questions.Count >= QuestionCount.Maximum) return Failure(CourseVersionErrors.TooManyQuestions(Id));
 
         questions.Add(Question.WrittenByHand(id, draft, newOptionId));
         return Success(id);
     }
 
     /// <summary>Gives a question new content; an approved one goes back to review, and the reset is raised naming the editor.</summary>
-    public Result<Unit, DomainError> EditQuestion(QuestionId id, DraftedQuestion draft, PersonId editor, Func<AnswerOptionId> newOptionId)
+    public Result<Unit, DomainError> EditQuestion(
+        QuestionId id,
+        DraftedQuestion draft,
+        PersonId editor,
+        Func<AnswerOptionId> newOptionId)
     {
         Ensure.That(draft).IsNotNull();
         Ensure.That(editor).IsNotNull();
 
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (questions.SingleOrDefault(question => question.Id == id) is not { } question)
         {
@@ -444,10 +430,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     public Result<Unit, DomainError> RemoveQuestion(QuestionId id)
     {
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
 
         if (questions.RemoveAll(question => question.Id == id) == 0)
         {
@@ -461,7 +444,11 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// An editor signs off a question: recorded with who, under which display name, and when, shown to auditors (story E7,
     /// #205). The name is null for an editor who is erased (#115): the approval stands under their id alone.
     /// </summary>
-    public Result<Unit, DomainError> ApproveQuestion(QuestionId id, PersonId editor, ReviewerName? name, Timestamp now)
+    public Result<Unit, DomainError> ApproveQuestion(
+        QuestionId id,
+        PersonId editor,
+        ReviewerName? name,
+        Timestamp now)
     {
         if (Status is not (CourseVersionStatus.Draft or CourseVersionStatus.InReview))
         {
@@ -493,31 +480,22 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     public Result<Unit, CourseVersionWorkflowError> SubmitForReview(PersonId editor)
     {
-        if (!IsDraft)
-        {
-            return Failure(CourseVersionErrors.Workflow.NotADraft(Id, Status));
-        }
+        if (!IsDraft) return Failure(CourseVersionErrors.Workflow.NotADraft(Id, Status));
 
-        if (chapters.Count == 0)
-        {
-            return Failure(CourseVersionErrors.Workflow.NoChapters(Id));
-        }
+        if (chapters.Count == 0) return Failure(CourseVersionErrors.Workflow.NoChapters(Id));
 
-        if (questions.Count > QuestionCount.Maximum)
-        {
-            return Failure(CourseVersionErrors.Workflow.TooManyQuestions(Id));
-        }
+        if (questions.Count > QuestionCount.Maximum) return Failure(CourseVersionErrors.Workflow.TooManyQuestions(Id));
 
         if (questions.Count != Blueprint.Questions.Value)
         {
-            return Failure(CourseVersionErrors.Workflow.TestIncomplete(Id, Blueprint.Questions, QuestionCount.From(questions.Count)));
+            return Failure(CourseVersionErrors.Workflow.TestIncomplete(
+                Id,
+                Blueprint.Questions,
+                QuestionCount.From(questions.Count)));
         }
 
         // #503: checked after the content, so a draft is first told what it lacks to be complete.
-        if (Description is null)
-        {
-            return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
-        }
+        if (Description is null) return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
 
         SubmittedBy = editor;
         Status = CourseVersionStatus.InReview;
@@ -530,7 +508,11 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// the caller stores in the same save; the version keeps the latest editor and time. Returning is not bound by four
     /// eyes. The name is null for an editor who is erased (#115): the return stands under their id alone, with its reason.
     /// </summary>
-    public Result<CourseVersionReturn, CourseVersionWorkflowError> ReturnToDraft(PersonId editor, ReviewerName? name, ReturnReason reason, Timestamp now)
+    public Result<CourseVersionReturn, CourseVersionWorkflowError> ReturnToDraft(
+        PersonId editor,
+        ReviewerName? name,
+        ReturnReason reason,
+        Timestamp now)
     {
         Ensure.That(reason).IsNotNull();
 
@@ -552,7 +534,10 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// approved any of its questions, a question copied from the previous version included. The Application supersedes
     /// the course's previous version.
     /// </summary>
-    public Result<Unit, CourseVersionWorkflowError> Publish(PersonId editor, ReviewPolicy policy, Timestamp now)
+    public Result<Unit, CourseVersionWorkflowError> Publish(
+        PersonId editor,
+        ReviewPolicy policy,
+        Timestamp now)
     {
         if (Status != CourseVersionStatus.InReview)
         {
@@ -560,14 +545,14 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         }
 
         // Checked here too, not left to SubmitForReview: a version loaded in review may hold rows its rules never took.
-        if (questions.Count > QuestionCount.Maximum)
-        {
-            return Failure(CourseVersionErrors.Workflow.TooManyQuestions(Id));
-        }
+        if (questions.Count > QuestionCount.Maximum) return Failure(CourseVersionErrors.Workflow.TooManyQuestions(Id));
 
         if (questions.Count != Blueprint.Questions.Value)
         {
-            return Failure(CourseVersionErrors.Workflow.TestIncomplete(Id, Blueprint.Questions, QuestionCount.From(questions.Count)));
+            return Failure(CourseVersionErrors.Workflow.TestIncomplete(
+                Id,
+                Blueprint.Questions,
+                QuestionCount.From(questions.Count)));
         }
 
         if (policy == ReviewPolicy.FourEyes && (editor == SubmittedBy || editor == BlueprintChangedBy))
@@ -587,18 +572,12 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
         foreach (var question in questions)
         {
-            if (question.Defect(question.Id) is { HasValue: true } defect)
-            {
-                return Failure(defect.Value);
-            }
+            if (question.Defect(question.Id) is { HasValue: true } defect) return Failure(defect.Value);
         }
 
         // #503: checked after the content, as SubmitForReview checks it. Checked here too: a version submitted before
         // descriptions were required has none.
-        if (Description is null)
-        {
-            return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
-        }
+        if (Description is null) return Failure(CourseVersionErrors.Workflow.DescriptionMissing(Id));
 
         Status = CourseVersionStatus.Published;
         PublishedBy = editor;
@@ -617,7 +596,9 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     }
 
     /// <summary>Retires a published or superseded version, alone under any review policy, and records who did and when.</summary>
-    public Result<Unit, CourseVersionWorkflowError> Retire(PersonId editor, Timestamp now)
+    public Result<Unit, CourseVersionWorkflowError> Retire(
+        PersonId editor,
+        Timestamp now)
     {
         if (Status is not (CourseVersionStatus.Published or CourseVersionStatus.Superseded))
         {
@@ -644,7 +625,10 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     /// <summary>Sends the given questions back to review; when one of them was approved, raises one reset naming the editor and why.</summary>
     /// <summary>Marks the questions unreviewed; answers whether an approval was among them, which raises the reset.</summary>
-    private bool ResetApprovals(IEnumerable<Question> reviewed, PersonId editor, ApprovalResetReason reason)
+    private bool ResetApprovals(
+        IEnumerable<Question> reviewed,
+        PersonId editor,
+        ApprovalResetReason reason)
     {
         var approvalReset = false;
         foreach (var question in reviewed)
@@ -662,6 +646,8 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     }
 
     /// <summary>Whether a chapter of the version other than <paramref name="chapter"/> holds the file: one file, one chapter.</summary>
-    private bool IsHeldByAnotherChapter(BlobReference file, ChapterId chapter) =>
+    private bool IsHeldByAnotherChapter(
+        BlobReference file,
+        ChapterId chapter) =>
         chapters.Any(other => other.Id != chapter && other.File == file);
 }

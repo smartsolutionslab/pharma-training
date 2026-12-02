@@ -89,10 +89,7 @@ public sealed class SilentService : IDisposable
             while (true)
             {
                 var read = await connection.ReceiveAsync(buffer);
-                if (read == 0)
-                {
-                    return;
-                }
+                if (read == 0) return;
 
                 lock (received)
                 {

@@ -68,7 +68,9 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
         return violations;
     }
 
-    private static async Task<(bool Handled, int Status, string? Code)> Answer(IServiceProvider services, Exception exception)
+    private static async Task<(bool Handled, int Status, string? Code)> Answer(
+        IServiceProvider services,
+        Exception exception)
     {
         using var body = new MemoryStream();
         var context = new DefaultHttpContext { RequestServices = services };
@@ -88,10 +90,7 @@ public sealed class AnUnconfiguredModelAnswersServiceUnavailable : IArchitecture
 
     private static string? ProblemCode(MemoryStream body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;

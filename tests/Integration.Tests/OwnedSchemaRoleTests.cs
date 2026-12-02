@@ -39,9 +39,18 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
 
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)}.");
-        role.ShouldBe(new DatabaseRoleAttributes(CanLogin: true, Superuser: false, CreateDatabase: false, CreateRole: false, Replication: false, BypassRowLevelSecurity: false, Inherit: true));
+        role.ShouldBe(new DatabaseRoleAttributes(
+            CanLogin: true,
+            Superuser: false,
+            CreateDatabase: false,
+            CreateRole: false,
+            Replication: false,
+            BypassRowLevelSecurity: false,
+            Inherit: true));
         (await LoginAsync(application)).ShouldBe(Username(application));
-        (await SchemaOwnerAsync(administrator, Schema)).ShouldBe(Username(application), $"The schema {Schema} should exist and belong to {Username(application)}.");
+        (await SchemaOwnerAsync(administrator, Schema)).ShouldBe(
+            Username(application),
+            $"The schema {Schema} should exist and belong to {Username(application)}.");
     }
 
     [Fact]
@@ -105,7 +114,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var application = Application(administrator);
         await OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken);
         // What Keycloak made on its first start; the next revision's init container ensures the role again.
-        await ExecuteAsync(application, $"CREATE TABLE {Schema}.realm (id varchar(36) PRIMARY KEY); INSERT INTO {Schema}.realm VALUES ('1')");
+        await ExecuteAsync(
+            application,
+            $"CREATE TABLE {Schema}.realm (id varchar(36) PRIMARY KEY); INSERT INTO {Schema}.realm VALUES ('1')");
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)} after the first run.");
         var before = await PrivilegesAsync(administrator, Username(application));
@@ -115,7 +126,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         (await RoleAsync(administrator, Username(application))).ShouldBe(role);
         (await PrivilegesAsync(administrator, Username(application))).ShouldBe(before);
         (await SchemaOwnerAsync(administrator, Schema)).ShouldBe(Username(application));
-        (await ScalarAsync<long>(application, $"SELECT count(*) FROM {Schema}.realm")).ShouldBe(1, "Ensuring the role again lost what Keycloak had stored.");
+        (await ScalarAsync<long>(application, $"SELECT count(*) FROM {Schema}.realm")).ShouldBe(
+            1,
+            "Ensuring the role again lost what Keycloak had stored.");
         (await LoginAsync(application)).ShouldBe(Username(application));
     }
 
@@ -148,13 +161,20 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var administrator = await ManagedAdministratorAsync();
         var application = Application(administrator);
         await OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken);
-        var alteration = lockOut.Replace("{database}", new NpgsqlConnectionStringBuilder(administrator).Database!, StringComparison.Ordinal);
+        var alteration = lockOut.Replace(
+            "{database}",
+            new NpgsqlConnectionStringBuilder(administrator).Database!,
+            StringComparison.Ordinal);
         await ExecuteAsync(administrator, $"ALTER ROLE {Username(application)} {alteration}");
-        (await WorkAsync(application)).ShouldNotBe(Username(application), $"ALTER ROLE ... {alteration} did not lock {Username(application)} out; the test proves nothing.");
+        (await WorkAsync(application)).ShouldNotBe(
+            Username(application),
+            $"ALTER ROLE ... {alteration} did not lock {Username(application)} out; the test proves nothing.");
 
         await OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken);
 
-        (await WorkAsync(application)).ShouldBe(Username(application), $"{Username(application)} is still locked out by {alteration} after the run.");
+        (await WorkAsync(application)).ShouldBe(
+            Username(application),
+            $"{Username(application)} is still locked out by {alteration} after the run.");
     }
 
     /// <summary>
@@ -182,11 +202,21 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         await ExecuteAsync(administrator, $"REVOKE CREATE ON DATABASE {database} FROM {Username(application)}");
 
         var refused = await Should.ThrowAsync<Exception>(
-            () => OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken),
+            () => OwnedSchemaRole.EnsureAsync(
+                administrator,
+                application,
+                Schema,
+                TestContext.Current.CancellationToken),
             $"The run succeeded although {Username(application)} owns the schema {Rogue}, outside its own schema {Schema}, and what is in it.");
 
-        refused.Message.ShouldContain(Rogue, Case.Sensitive, $"The failure does not name the object {Username(application)} owns: {refused.Message}");
-        refused.Message.ShouldContain(Username(application), Case.Sensitive, $"The failure does not name the owner {Username(application)}: {refused.Message}");
+        refused.Message.ShouldContain(
+            Rogue,
+            Case.Sensitive,
+            $"The failure does not name the object {Username(application)} owns: {refused.Message}");
+        refused.Message.ShouldContain(
+            Username(application),
+            Case.Sensitive,
+            $"The failure does not name the owner {Username(application)}: {refused.Message}");
     }
 
     /// <summary>
@@ -200,7 +230,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var application = Application(administrator);
         await OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken);
         await ExecuteAsync(administrator, $"GRANT CREATE ON SCHEMA public TO {Username(application)}");
-        (await SchemasTheRoleMayCreateInAsync(administrator, Username(application))).ShouldContain("public", "GRANT CREATE ON SCHEMA public granted nothing; the test proves nothing.");
+        (await SchemasTheRoleMayCreateInAsync(administrator, Username(application))).ShouldContain(
+            "public",
+            "GRANT CREATE ON SCHEMA public granted nothing; the test proves nothing.");
 
         await OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken);
 
@@ -227,7 +259,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
 
         var intruder = new NpgsqlConnectionStringBuilder(moduleRole) { Database = new NpgsqlConnectionStringBuilder(administrator).Database }.ConnectionString;
         (await LoginAsync(application)).ShouldBe(Username(application));
-        (await LoginAsync(intruder)).ShouldBe(Refused(InsufficientPrivilege), $"The module role {Username(moduleRole)} connects to the database whose schema {Username(application)} owns: CONNECT is still granted to PUBLIC there.");
+        (await LoginAsync(intruder)).ShouldBe(
+            Refused(InsufficientPrivilege),
+            $"The module role {Username(moduleRole)} connects to the database whose schema {Username(application)} owns: CONNECT is still granted to PUBLIC there.");
     }
 
     [Fact]
@@ -236,9 +270,17 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var administrator = await ManagedAdministratorAsync();
         var application = Application(administrator);
 
-        var runs = Enumerable.Range(0, 2).Select(_ => Task.Run(() => OwnedSchemaRole.EnsureAsync(administrator, application, Schema, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken)).ToList();
+        var runs = Enumerable.Range(0, 2).Select(_ => Task.Run(
+            () => OwnedSchemaRole.EnsureAsync(
+                administrator,
+                application,
+                Schema,
+                TestContext.Current.CancellationToken),
+            TestContext.Current.CancellationToken)).ToList();
 
-        await Should.NotThrowAsync(() => Task.WhenAll(runs), "Two init containers starting together should both succeed.");
+        await Should.NotThrowAsync(
+            () => Task.WhenAll(runs),
+            "Two init containers starting together should both succeed.");
         (await LoginAsync(application)).ShouldBe(Username(application));
         (await SchemaOwnerAsync(administrator, Schema)).ShouldBe(Username(application));
     }
@@ -286,7 +328,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var ran = await MigrationRun.RunOwnedSchemaModeAsync(configuration, TestContext.Current.CancellationToken);
 
         ran.ShouldBeFalse("A run naming Migrations:Module migrates the module as it always did; the role-only mode should not run.");
-        (await RoleAsync(administrator, Username(application))).ShouldBeNull($"The role-only mode created {Username(application)} for a module's run.");
+        (await RoleAsync(
+            administrator,
+            Username(application))).ShouldBeNull($"The role-only mode created {Username(application)} for a module's run.");
     }
 
     [Fact]
@@ -295,10 +339,18 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var administrator = await ManagedAdministratorAsync();
         var configuration = Configuration(administrator, Application(administrator), module: null, ownedSchema: null);
 
-        var failure = await Should.ThrowAsync<InvalidOperationException>(() => MigrationRun.RunOwnedSchemaModeAsync(configuration, TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<InvalidOperationException>(() => MigrationRun.RunOwnedSchemaModeAsync(
+            configuration,
+            TestContext.Current.CancellationToken));
 
-        failure.Message.ShouldContain("Migrations:Module", Case.Sensitive, $"The failure does not name Migrations:Module: {failure.Message}");
-        failure.Message.ShouldContain("Migrations:OwnedSchema", Case.Sensitive, $"The failure does not name Migrations:OwnedSchema: {failure.Message}");
+        failure.Message.ShouldContain(
+            "Migrations:Module",
+            Case.Sensitive,
+            $"The failure does not name Migrations:Module: {failure.Message}");
+        failure.Message.ShouldContain(
+            "Migrations:OwnedSchema",
+            Case.Sensitive,
+            $"The failure does not name Migrations:OwnedSchema: {failure.Message}");
     }
 
     public async ValueTask DisposeAsync()
@@ -316,7 +368,11 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         }
     }
 
-    private static IConfiguration Configuration(string administrator, string application, string? module, string? ownedSchema)
+    private static IConfiguration Configuration(
+        string administrator,
+        string application,
+        string? module,
+        string? ownedSchema)
     {
         Dictionary<string, string?> settings = new(StringComparer.Ordinal)
         {
@@ -368,7 +424,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         }
     }
 
-    private static async Task ExecuteAsync(string connectionString, string sql)
+    private static async Task ExecuteAsync(
+        string connectionString,
+        string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -376,7 +434,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
+    private static async Task<T> ScalarAsync<T>(
+        string connectionString,
+        string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -385,21 +445,29 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>The owner of a schema in the administrator's database; null where there is no such schema.</summary>
-    private static async Task<string?> SchemaOwnerAsync(string administrator, string schema)
+    private static async Task<string?> SchemaOwnerAsync(
+        string administrator,
+        string schema)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand("SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = @schema", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = @schema",
+            connection);
         command.Parameters.AddWithValue("schema", schema);
         return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken) as string;
     }
 
     /// <summary>Every schema of the database the role may create objects in, by name.</summary>
-    private static async Task<List<string>> SchemasTheRoleMayCreateInAsync(string administrator, string role)
+    private static async Task<List<string>> SchemasTheRoleMayCreateInAsync(
+        string administrator,
+        string role)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand("SELECT nspname::text FROM pg_namespace WHERE has_schema_privilege(@role, oid, 'CREATE') ORDER BY 1", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT nspname::text FROM pg_namespace WHERE has_schema_privilege(@role, oid, 'CREATE') ORDER BY 1",
+            connection);
         command.Parameters.AddWithValue("role", role);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
         List<string> schemas = [];
@@ -411,7 +479,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         return schemas;
     }
 
-    private static async Task<DatabaseRoleAttributes?> RoleAsync(string administrator, string role)
+    private static async Task<DatabaseRoleAttributes?> RoleAsync(
+        string administrator,
+        string role)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -420,16 +490,22 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
             connection);
         command.Parameters.AddWithValue("role", role);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-        if (!await reader.ReadAsync(TestContext.Current.CancellationToken))
-        {
-            return null;
-        }
+        if (!await reader.ReadAsync(TestContext.Current.CancellationToken)) return null;
 
-        return new DatabaseRoleAttributes(reader.GetBoolean(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetBoolean(3), reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6));
+        return new DatabaseRoleAttributes(
+            reader.GetBoolean(0),
+            reader.GetBoolean(1),
+            reader.GetBoolean(2),
+            reader.GetBoolean(3),
+            reader.GetBoolean(4),
+            reader.GetBoolean(5),
+            reader.GetBoolean(6));
     }
 
     /// <summary>Every privilege on the database, the schemas the role owns or is granted, and the role's memberships.</summary>
-    private static async Task<List<string>> PrivilegesAsync(string administrator, string role)
+    private static async Task<List<string>> PrivilegesAsync(
+        string administrator,
+        string role)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -508,7 +584,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>How often the planted functions ran as the administrator, read by the server's superuser.</summary>
-    private async Task<long> TrapCallsAsync(string administrator, string trap)
+    private async Task<long> TrapCallsAsync(
+        string administrator,
+        string trap)
     {
         var superuser = new NpgsqlConnectionStringBuilder(await ServerAsync()) { Database = new NpgsqlConnectionStringBuilder(administrator).Database }.ConnectionString;
         return await ScalarAsync<long>(superuser, $"SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM {trap}");
@@ -517,7 +595,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
     /// <summary>The server's administrator connection string, Aspire's, without pooling.</summary>
     private async Task<string> ServerAsync()
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("postgres", TestContext.Current.CancellationToken)
+        var connectionString = await aspire.App.GetConnectionStringAsync(
+            "postgres",
+            TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The PostgreSQL server has no connection string.");
         return new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
     }
@@ -531,7 +611,9 @@ public sealed class OwnedSchemaRoleTests(AspireFixture aspire) : IAsyncDisposabl
         var server = await ServerAsync();
         var name = $"probe_{Guid.CreateVersion7():N}_admin";
         var password = Guid.CreateVersion7().ToString();
-        await ExecuteAsync(server, $"CREATE ROLE {name} WITH LOGIN NOSUPERUSER CREATEROLE CREATEDB PASSWORD '{password}'");
+        await ExecuteAsync(
+            server,
+            $"CREATE ROLE {name} WITH LOGIN NOSUPERUSER CREATEROLE CREATEDB PASSWORD '{password}'");
         roles.Add(name);
         var database = $"probe_{Guid.CreateVersion7():N}";
         await ExecuteAsync(server, $"CREATE DATABASE {database} OWNER {name}");

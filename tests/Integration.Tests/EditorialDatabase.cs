@@ -22,7 +22,9 @@ internal static class EditorialDatabase
         SELECT count(*) FROM behind
         """;
 
-    public static async Task<string> ConnectionStringAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    public static async Task<string> ConnectionStringAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         return await aspire.App.GetConnectionStringAsync("editorial-database", cancellationToken)
             ?? throw new InvalidOperationException("The editorial database has no connection string.");
@@ -33,7 +35,10 @@ internal static class EditorialDatabase
     /// request that writes the version or anything beneath it waits after it has loaded the version until the
     /// transaction ends. Disposing the gate closes its connection.
     /// </summary>
-    public static Task<VersionLock> LockVersionAsync(string connectionString, Guid id, CancellationToken cancellationToken) =>
+    public static Task<VersionLock> LockVersionAsync(
+        string connectionString,
+        Guid id,
+        CancellationToken cancellationToken) =>
         LockAsync(
             connectionString,
             id,
@@ -51,21 +56,30 @@ internal static class EditorialDatabase
     /// the requests that wait updates the version first once the gate ends is not promised: PostgreSQL does not serve
     /// its lock queue strictly in order, so a test that takes this gate accepts either order.
     /// </summary>
-    public static Task<VersionLock> LockVersionRowAsync(string connectionString, Guid id, CancellationToken cancellationToken) =>
+    public static Task<VersionLock> LockVersionRowAsync(
+        string connectionString,
+        Guid id,
+        CancellationToken cancellationToken) =>
         LockAsync(connectionString, id, "FOR NO KEY UPDATE", [], cancellationToken);
 
     /// <summary>
     /// Opens a transaction that holds the given chapters' rows alone, so a request that writes one of them waits on it
     /// until the transaction ends, after it has written what it writes before. Disposing the gate closes its connection.
     /// </summary>
-    public static async Task<VersionLock> LockChaptersAsync(string connectionString, Guid[] chapters, CancellationToken cancellationToken)
+    public static async Task<VersionLock> LockChaptersAsync(
+        string connectionString,
+        Guid[] chapters,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(connectionString);
         try
         {
             await connection.OpenAsync(cancellationToken);
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var rows = new NpgsqlCommand("SELECT count(*) FROM (SELECT 1 FROM editorial.course_version_chapters WHERE id = ANY(@ids) FOR UPDATE) AS locked", connection, transaction))
+            await using (var rows = new NpgsqlCommand(
+                "SELECT count(*) FROM (SELECT 1 FROM editorial.course_version_chapters WHERE id = ANY(@ids) FOR UPDATE) AS locked",
+                connection,
+                transaction))
             {
                 rows.Parameters.AddWithValue("ids", chapters);
                 (await rows.ExecuteScalarAsync(cancellationToken)).ShouldBe((long)chapters.Length);
@@ -87,7 +101,9 @@ internal static class EditorialDatabase
     /// session and the lock: a pooled one would go back to the pool with its session, and the lock, still held. Every
     /// request that republishes is refused while it is held, so only a test in <see cref="EditorialDrafts"/> may take it.
     /// </summary>
-    public static async Task<NpgsqlConnection> HoldRepublishLockAsync(string connectionString, CancellationToken cancellationToken)
+    public static async Task<NpgsqlConnection> HoldRepublishLockAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         try
@@ -95,7 +111,9 @@ internal static class EditorialDatabase
             await connection.OpenAsync(cancellationToken);
             await using var locked = new NpgsqlCommand("SELECT pg_try_advisory_lock(@key)", connection);
             locked.Parameters.AddWithValue("key", 0x5265_7075_626C_6973L);
-            (await locked.ExecuteScalarAsync(cancellationToken)).ShouldBe(true, "no republish may run while the test takes its lock");
+            (await locked.ExecuteScalarAsync(cancellationToken)).ShouldBe(
+                true,
+                "no republish may run while the test takes its lock");
             return connection;
         }
         catch
@@ -110,7 +128,9 @@ internal static class EditorialDatabase
     /// the test when one still does after ten seconds. It only looks, so it takes nothing a run could be refused for. A
     /// session that ends releases the lock once PostgreSQL has ended its backend, a moment after the client closed it.
     /// </summary>
-    public static async Task WaitUntilRepublishLockIsFreeAsync(string connectionString, CancellationToken cancellationToken)
+    public static async Task WaitUntilRepublishLockIsFreeAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         // Not pooled: a pooled connection could be the very one that holds the lock, idle in the test's pool, and
         // Npgsql's reset as it is reused (which unlocks everything) would release the lock this is to look for.
@@ -143,14 +163,19 @@ internal static class EditorialDatabase
     /// every version's options, so only a test in <see cref="EditorialDrafts"/> may take it. Disposing the gate closes
     /// its connection.
     /// </summary>
-    public static async Task<VersionLock> LockAnswerOptionsAsync(string connectionString, CancellationToken cancellationToken)
+    public static async Task<VersionLock> LockAnswerOptionsAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(connectionString);
         try
         {
             await connection.OpenAsync(cancellationToken);
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var locked = new NpgsqlCommand("LOCK TABLE editorial.course_version_answer_options IN SHARE MODE", connection, transaction))
+            await using (var locked = new NpgsqlCommand(
+                "LOCK TABLE editorial.course_version_answer_options IN SHARE MODE",
+                connection,
+                transaction))
             {
                 await locked.ExecuteNonQueryAsync(cancellationToken);
             }
@@ -172,7 +197,11 @@ internal static class EditorialDatabase
     /// queued on a table, the gate's or a counted request's, is never counted, whoever sent it. For a gate that locks a
     /// whole table, count one version's requests with the overload below.
     /// </summary>
-    public static Task WaitUntilBlockedAsync(string connectionString, VersionLock gate, int expected, CancellationToken cancellationToken)
+    public static Task WaitUntilBlockedAsync(
+        string connectionString,
+        VersionLock gate,
+        int expected,
+        CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
         return WaitUntilAsync(connectionString, GateWaiters.BehindRowsAndKeys, gate, null, expected, cancellationToken);
@@ -185,7 +214,12 @@ internal static class EditorialDatabase
     /// a test class that runs alongside, waits at the same gate but is not counted, nor is a session queued on a table
     /// behind a counted request.
     /// </summary>
-    public static Task WaitUntilBlockedAsync(string connectionString, VersionLock gate, Guid version, int expected, CancellationToken cancellationToken)
+    public static Task WaitUntilBlockedAsync(
+        string connectionString,
+        VersionLock gate,
+        Guid version,
+        int expected,
+        CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
         Ensure.That(version).IsNotEmpty();
@@ -201,7 +235,11 @@ internal static class EditorialDatabase
     /// Catalog, Learning or Assessment asked for) can still be counted there. Counting every backend, rather than naming
     /// the version's load in production, was the developer's decision on #561 Q1 (B).
     /// </summary>
-    public static Task WaitUntilBlockedOnTableAsync(string connectionString, VersionLock gate, int expected, CancellationToken cancellationToken)
+    public static Task WaitUntilBlockedOnTableAsync(
+        string connectionString,
+        VersionLock gate,
+        int expected,
+        CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
         return WaitUntilAsync(connectionString, BlockedOnTable, gate, null, expected, cancellationToken);
@@ -211,7 +249,9 @@ internal static class EditorialDatabase
     /// The editorial database's <c>deadlock_timeout</c> (<c>SHOW deadlock_timeout</c>, read as an interval): how long a
     /// backend waits for a lock before PostgreSQL checks it, once, for a deadlock.
     /// </summary>
-    public static async Task<TimeSpan> DeadlockTimeoutAsync(string connectionString, CancellationToken cancellationToken)
+    public static async Task<TimeSpan> DeadlockTimeoutAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -220,11 +260,15 @@ internal static class EditorialDatabase
     }
 
     /// <summary>The deadlocks PostgreSQL has detected in the editorial database since its statistics were reset.</summary>
-    public static async Task<long> DeadlocksAsync(string connectionString, CancellationToken cancellationToken)
+    public static async Task<long> DeadlocksAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()",
+            connection);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
@@ -233,14 +277,18 @@ internal static class EditorialDatabase
     /// deadlock when it next goes idle, so a count read straight after another round or test may still rise for a
     /// deadlock that happened before this round; read it settled before a round whose deadlock is to be counted.
     /// </summary>
-    public static async Task<long> SettledDeadlocksAsync(string connectionString, CancellationToken cancellationToken)
+    public static async Task<long> SettledDeadlocksAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         var deadlocks = await DeadlocksAsync(connectionString, cancellationToken);
         var stableSince = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(stableSince) < TimeSpan.FromSeconds(2))
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromSeconds(30), "the editorial database's deadlock count never settled");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                TimeSpan.FromSeconds(30),
+                "the editorial database's deadlock count never settled");
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
             var now = await DeadlocksAsync(connectionString, cancellationToken);
             if (now != deadlocks)
@@ -257,7 +305,10 @@ internal static class EditorialDatabase
     /// Polls the editorial database's deadlock count until it rose above the given one, and fails the test when it does
     /// not within 30 seconds. A backend reports its statistics when it goes idle, up to about ten seconds late.
     /// </summary>
-    public static async Task ShouldHaveDeadlockedSinceAsync(string connectionString, long before, CancellationToken cancellationToken)
+    public static async Task ShouldHaveDeadlockedSinceAsync(
+        string connectionString,
+        long before,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         var deadlocks = await DeadlocksAsync(connectionString, cancellationToken);
@@ -267,7 +318,9 @@ internal static class EditorialDatabase
             deadlocks = await DeadlocksAsync(connectionString, cancellationToken);
         }
 
-        deadlocks.ShouldBeGreaterThan(before, "no round ended in a deadlock, so the test never exercised the path it guards");
+        deadlocks.ShouldBeGreaterThan(
+            before,
+            "no round ended in a deadlock, so the test never exercised the path it guards");
     }
 
     /// <summary>
@@ -275,11 +328,16 @@ internal static class EditorialDatabase
     /// blueprint (#17). Until then a test publishes the version in its own database; #18 replaces this seed with the
     /// real submit and publish calls.
     /// </summary>
-    public static async Task SeedPublishedAsync(string connectionString, Guid id, CancellationToken cancellationToken)
+    public static async Task SeedPublishedAsync(
+        string connectionString,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("UPDATE editorial.course_versions SET status = 'Published' WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "UPDATE editorial.course_versions SET status = 'Published' WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", id);
 
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
@@ -289,11 +347,16 @@ internal static class EditorialDatabase
     /// Clears the reviewer's name of an approved question, as an approval recorded before #205 kept none: the question
     /// stays approved, by its person and at its time.
     /// </summary>
-    public static async Task ForgetReviewerNameAsync(string connectionString, Guid question, CancellationToken cancellationToken)
+    public static async Task ForgetReviewerNameAsync(
+        string connectionString,
+        Guid question,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("UPDATE editorial.course_version_questions SET reviewed_by_name = NULL WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "UPDATE editorial.course_version_questions SET reviewed_by_name = NULL WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", question);
 
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
@@ -303,11 +366,16 @@ internal static class EditorialDatabase
     /// Clears the returner's name of a return, as a return recorded before #220 kept none: the record keeps its version,
     /// person, time and reason.
     /// </summary>
-    public static async Task ForgetReturnerNameAsync(string connectionString, Guid returnId, CancellationToken cancellationToken)
+    public static async Task ForgetReturnerNameAsync(
+        string connectionString,
+        Guid returnId,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("UPDATE editorial.course_version_returns SET returned_by_name = NULL WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "UPDATE editorial.course_version_returns SET returned_by_name = NULL WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", returnId);
 
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
@@ -318,7 +386,11 @@ internal static class EditorialDatabase
     /// same number waits on it. It inserts a bare draft of the course with that number in a transaction it leaves
     /// open; committing the gate keeps the row, disposing it uncommitted drops it.
     /// </summary>
-    public static async Task<VersionLock> HoldVersionNumberAsync(string connectionString, Guid courseId, int number, CancellationToken cancellationToken)
+    public static async Task<VersionLock> HoldVersionNumberAsync(
+        string connectionString,
+        Guid courseId,
+        int number,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(connectionString);
         try
@@ -350,24 +422,38 @@ internal static class EditorialDatabase
     }
 
     /// <summary>How many of the course's versions carry the number, committed.</summary>
-    public static async Task<long> CountVersionsNumberedAsync(string connectionString, Guid courseId, int number, CancellationToken cancellationToken)
+    public static async Task<long> CountVersionsNumberedAsync(
+        string connectionString,
+        Guid courseId,
+        int number,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM editorial.course_versions WHERE course_id = @course AND number = @number", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM editorial.course_versions WHERE course_id = @course AND number = @number",
+            connection);
         command.Parameters.AddWithValue("course", courseId);
         command.Parameters.AddWithValue("number", number);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
-    private static async Task<VersionLock> LockAsync(string connectionString, Guid id, string versionLock, string[] beneath, CancellationToken cancellationToken)
+    private static async Task<VersionLock> LockAsync(
+        string connectionString,
+        Guid id,
+        string versionLock,
+        string[] beneath,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(connectionString);
         try
         {
             await connection.OpenAsync(cancellationToken);
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var version = new NpgsqlCommand($"SELECT 1 FROM editorial.course_versions WHERE id = @id {versionLock}", connection, transaction))
+            await using (var version = new NpgsqlCommand(
+                $"SELECT 1 FROM editorial.course_versions WHERE id = @id {versionLock}",
+                connection,
+                transaction))
             {
                 version.Parameters.AddWithValue("id", id);
                 (await version.ExecuteScalarAsync(cancellationToken)).ShouldNotBeNull();
@@ -389,7 +475,13 @@ internal static class EditorialDatabase
         }
     }
 
-    private static async Task WaitUntilAsync(string connectionString, string blockedBehindGate, VersionLock gate, Guid? version, int expected, CancellationToken cancellationToken)
+    private static async Task WaitUntilAsync(
+        string connectionString,
+        string blockedBehindGate,
+        VersionLock gate,
+        Guid? version,
+        int expected,
+        CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));

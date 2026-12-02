@@ -19,8 +19,13 @@ public interface IInvitationSenderStore
     /// store's lock timeout ends as a lost race (<see cref="SaveDeadlocked"/>), having changed nothing, and the command
     /// commits nothing (#375).
     /// </summary>
-    Task<Result<InvitationSender, LostRace>> LoadForMailAsync(PersonId id, Timestamp now, CancellationToken cancellationToken);
+    Task<Result<InvitationSender, LostRace>> LoadForMailAsync(
+        PersonId id,
+        Timestamp now,
+        CancellationToken cancellationToken);
 
     /// <summary>Removes the sender's tally when the unit of work commits; a sender who has none is no change.</summary>
-    Task RemoveAsync(PersonId id, CancellationToken cancellationToken);
+    Task RemoveAsync(
+        PersonId id,
+        CancellationToken cancellationToken);
 }

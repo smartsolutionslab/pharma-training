@@ -16,9 +16,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// dashboard tells the running session's version (docs/adr/0028); that copy is deduplicated on the session id, and two
 /// deliveries at once race only on its primary key: the loser throws and its retry finds the copy.
 /// </summary>
-public sealed class LearningSessionStartedV1Consumer(IAssignmentStore assignments, ILearnerProgressStore progress, IComplianceUnitOfWork unitOfWork, TimeProvider time)
+public sealed class LearningSessionStartedV1Consumer(
+    IAssignmentStore assignments,
+    ILearnerProgressStore progress,
+    IComplianceUnitOfWork unitOfWork,
+    TimeProvider time)
 {
-    public async Task HandleAsync(LearningSessionStartedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        LearningSessionStartedV1 message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.SessionId, nameof(message.SessionId)).IsNotEmpty();
@@ -36,15 +42,17 @@ public sealed class LearningSessionStartedV1Consumer(IAssignmentStore assignment
         var kept = false;
         if (!await progress.HasSessionStartAsync(session, cancellationToken))
         {
-            progress.Add(LearningSessionStart.Of(session, person, course, CourseVersionId.From(message.CourseVersionId), at));
+            progress.Add(LearningSessionStart.Of(
+                session,
+                person,
+                course,
+                CourseVersionId.From(message.CourseVersionId),
+                at));
             kept = true;
         }
 
         var active = await assignments.ActiveOfLearnerAsync(person, course, cancellationToken);
-        if (!kept && active.Count == 0)
-        {
-            return;
-        }
+        if (!kept && active.Count == 0) return;
 
         foreach (var assignment in active)
         {

@@ -94,15 +94,25 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
         await MemberAsync(aspire, SubjectOf(learner), cancellationToken);
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
         var (versionId, chapterId) = await PublishedWithPdfChapterAsync(editor, publisher, bytes, cancellationToken);
-        (await WaitUntilAsync(() => StartAsync(learner, versionId, cancellationToken), HttpStatusCode.Created, $"POST {Sessions} for version {versionId}", cancellationToken)).Dispose();
-        (await WaitUntilAsync(() => learner.GetAsync(Media(chapterId), cancellationToken), HttpStatusCode.OK, $"GET {Media(chapterId)}", cancellationToken)).Dispose();
+        (await WaitUntilAsync(
+            () => StartAsync(learner, versionId, cancellationToken),
+            HttpStatusCode.Created,
+            $"POST {Sessions} for version {versionId}",
+            cancellationToken)).Dispose();
+        (await WaitUntilAsync(
+            () => learner.GetAsync(Media(chapterId), cancellationToken),
+            HttpStatusCode.OK,
+            $"GET {Media(chapterId)}",
+            cancellationToken)).Dispose();
 
         var learning = await LearningContainerAsync(cancellationToken);
         var copy = $"course-versions/{versionId:D}/chapters/{chapterId:D}.pdf";
         (await learning.GetBlobClient(copy).DeleteAsync(cancellationToken: cancellationToken)).IsError.ShouldBeFalse();
         using (var lacking = await learner.GetAsync(Media(chapterId), cancellationToken))
         {
-            lacking.StatusCode.ShouldBe(HttpStatusCode.Conflict, await lacking.Content.ReadAsStringAsync(cancellationToken));
+            lacking.StatusCode.ShouldBe(
+                HttpStatusCode.Conflict,
+                await lacking.Content.ReadAsStringAsync(cancellationToken));
             (await CodeOfAsync(lacking, cancellationToken)).ShouldBe("learning.media-not-ready");
         }
 
@@ -112,11 +122,19 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
         var queue = await Broker.BindQueueAsync(channel, ChapterFilesReleasedExchange, cancellationToken);
 
         await RepublishAsync(editor, cancellationToken);
-        var (first, _) = await Broker.ReceiveWithMessageIdAsync(channel, queue, received => VersionOf(received) == versionId, cancellationToken);
+        var (first, _) = await Broker.ReceiveWithMessageIdAsync(
+            channel,
+            queue,
+            received => VersionOf(received) == versionId,
+            cancellationToken);
         await WaitUntilHandledAsync(aspire, first, cancellationToken);
 
         MediaBody answer;
-        using (var media = await WaitUntilAsync(() => learner.GetAsync(Media(chapterId), cancellationToken), HttpStatusCode.OK, $"GET {Media(chapterId)} after the republish", cancellationToken))
+        using (var media = await WaitUntilAsync(
+            () => learner.GetAsync(Media(chapterId), cancellationToken),
+            HttpStatusCode.OK,
+            $"GET {Media(chapterId)} after the republish",
+            cancellationToken))
         {
             answer = (await media.Content.ReadFromJsonAsync<MediaBody>(cancellationToken)).ShouldNotBeNull();
         }
@@ -129,13 +147,21 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
         }
 
         await RepublishAsync(editor, cancellationToken);
-        var (second, _) = await Broker.ReceiveWithMessageIdAsync(channel, queue, received => VersionOf(received) == versionId, cancellationToken);
+        var (second, _) = await Broker.ReceiveWithMessageIdAsync(
+            channel,
+            queue,
+            received => VersionOf(received) == versionId,
+            cancellationToken);
         second.ShouldNotBe(first);
         await WaitUntilHandledAsync(aspire, second, cancellationToken);
 
         List<string> copies = [];
         // #547: Learning also keeps its copy of the version's content document beside it, which is no chapter file.
-        await foreach (var blob in learning.GetBlobsAsync(BlobTraits.None, BlobStates.None, $"course-versions/{versionId:D}/chapters/", cancellationToken))
+        await foreach (var blob in learning.GetBlobsAsync(
+            BlobTraits.None,
+            BlobStates.None,
+            $"course-versions/{versionId:D}/chapters/",
+            cancellationToken))
         {
             copies.Add(blob.Name);
         }
@@ -152,10 +178,14 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
 
     private static Guid VersionOf(JsonElement received) => received.GetProperty("courseVersionId").GetGuid();
 
-    private static async Task<RepublishedCounts> RepublishAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<RepublishedCounts> RepublishAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         using var response = await client.PostAsync(Republish, null, cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         return (await response.Content.ReadFromJsonAsync<RepublishedCounts>(cancellationToken)).ShouldNotBeNull();
     }
 
@@ -171,21 +201,24 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
         var connectionString = await aspire.App.GetConnectionStringAsync("learning-blobs", cancellationToken)
             ?? throw new InvalidOperationException("learning-blobs has no connection string.");
         var parts = connectionString.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var account = string.Join(';', parts.Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)));
+        var account = string.Join(
+            ';',
+            parts.Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)));
         return new BlobServiceClient(account).GetBlobContainerClient("learning");
     }
 
     /// <summary>Sends the request until it answers the wanted status, for at most a minute; the response is the caller's to dispose.</summary>
-    private static async Task<HttpResponseMessage> WaitUntilAsync(Func<Task<HttpResponseMessage>> send, HttpStatusCode wanted, string request, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> WaitUntilAsync(
+        Func<Task<HttpResponseMessage>> send,
+        HttpStatusCode wanted,
+        string request,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var response = await send();
-            if (response.StatusCode == wanted)
-            {
-                return response;
-            }
+            if (response.StatusCode == wanted) return response;
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             var status = response.StatusCode;
@@ -200,7 +233,15 @@ public class EditorialRepublishFilesTests(AspireFixture aspire)
     }
 
     /// <summary>The answer as the test reads it; the module's DTO is not referenced.</summary>
-    private sealed record RepublishedCounts(int CourseVersions, int TestDefinitions, int FileReleases, int Retirements);
+    private sealed record RepublishedCounts(
+        int CourseVersions,
+        int TestDefinitions,
+        int FileReleases,
+        int Retirements);
 
-    private sealed record MediaBody(Uri Url, DateTimeOffset ExpiresAt, string ContentType, string Kind);
+    private sealed record MediaBody(
+        Uri Url,
+        DateTimeOffset ExpiresAt,
+        string ContentType,
+        string Kind);
 }

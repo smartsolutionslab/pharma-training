@@ -21,7 +21,9 @@ public class GetMyPharmacyTests
         var pharmacy = Register();
         store.Stored.Add(pharmacy);
 
-        var mine = await new GetMyPharmacyHandler(store).HandleAsync(new GetMyPharmacy(pharmacy.Id.Value, Owner), TestContext.Current.CancellationToken);
+        var mine = await new GetMyPharmacyHandler(store).HandleAsync(
+            new GetMyPharmacy(pharmacy.Id.Value, Owner),
+            TestContext.Current.CancellationToken);
 
         mine.Value.ShouldBe(new MyPharmacyDto(
             pharmacy.Id.Value,
@@ -38,13 +40,23 @@ public class GetMyPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
         var pharmacy = Register();
-        pharmacy.Invite(MembershipId.New(), AnnaMail, JobFunction.Pta, MembershipRole.Employee, Now, InvitationMailLimits.Default)
+        pharmacy.Invite(
+            MembershipId.New(),
+            AnnaMail,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            Now,
+            InvitationMailLimits.Default)
             .IsSuccess.ShouldBeTrue();
         store.Stored.Add(pharmacy);
         var handler = new GetMyPharmacyHandler(store);
 
-        var invited = await handler.HandleAsync(new GetMyPharmacy(pharmacy.Id.Value, Anna), TestContext.Current.CancellationToken);
-        var stranger = await handler.HandleAsync(new GetMyPharmacy(pharmacy.Id.Value, PersonId.From(Guid.CreateVersion7())), TestContext.Current.CancellationToken);
+        var invited = await handler.HandleAsync(
+            new GetMyPharmacy(pharmacy.Id.Value, Anna),
+            TestContext.Current.CancellationToken);
+        var stranger = await handler.HandleAsync(
+            new GetMyPharmacy(pharmacy.Id.Value, PersonId.From(Guid.CreateVersion7())),
+            TestContext.Current.CancellationToken);
 
         invited.Error.Code.ShouldBe("organisation.pharmacy-not-found");
         invited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -57,8 +69,12 @@ public class GetMyPharmacyTests
     {
         var handler = new GetMyPharmacyHandler(new InMemoryPharmacyStore());
 
-        var unknown = await handler.HandleAsync(new GetMyPharmacy(Guid.CreateVersion7(), Owner), TestContext.Current.CancellationToken);
-        var empty = await handler.HandleAsync(new GetMyPharmacy(Guid.Empty, Owner), TestContext.Current.CancellationToken);
+        var unknown = await handler.HandleAsync(
+            new GetMyPharmacy(Guid.CreateVersion7(), Owner),
+            TestContext.Current.CancellationToken);
+        var empty = await handler.HandleAsync(
+            new GetMyPharmacy(Guid.Empty, Owner),
+            TestContext.Current.CancellationToken);
 
         unknown.Error.Code.ShouldBe("organisation.pharmacy-not-found");
         unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);

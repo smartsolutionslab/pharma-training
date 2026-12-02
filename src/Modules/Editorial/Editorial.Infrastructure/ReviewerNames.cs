@@ -19,16 +19,22 @@ public sealed class ReviewerNames(EditorialDbContext context) : IReviewerNames
 {
     private readonly EditorialDbContext context = context;
 
-    public async Task ForgetAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task ForgetAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
         await context.Set<Question>()
             .Where(question => question.ReviewedBy == person && question.ReviewedByName != null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(question => question.ReviewedByName, (ReviewerName?)null), cancellationToken);
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(question => question.ReviewedByName, (ReviewerName?)null),
+                cancellationToken);
 
         await context.Set<CourseVersionReturn>()
             .Where(record => record.ReturnedBy == person && record.ReturnedByName != null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(record => record.ReturnedByName, (ReviewerName?)null), cancellationToken);
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(record => record.ReturnedByName, (ReviewerName?)null),
+                cancellationToken);
     }
 }

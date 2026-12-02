@@ -28,7 +28,9 @@ public static class MigrationRun
     /// Runs the role-only mode where <paramref name="configuration"/> names no module but an owned schema, and answers
     /// whether it ran; a run naming a module is left to the module's migrations.
     /// </summary>
-    public static Task<bool> RunOwnedSchemaModeAsync(IConfiguration configuration, CancellationToken cancellationToken) =>
+    public static Task<bool> RunOwnedSchemaModeAsync(
+        IConfiguration configuration,
+        CancellationToken cancellationToken) =>
         RunOwnedSchemaModeAsync(configuration, NullLogger.Instance, cancellationToken);
 
     /// <summary>
@@ -36,15 +38,15 @@ public static class MigrationRun
     /// whether it ran, logging what it could not close to <paramref name="logger"/>; a run naming a module is left to the
     /// module's migrations.
     /// </summary>
-    public static async Task<bool> RunOwnedSchemaModeAsync(IConfiguration configuration, ILogger logger, CancellationToken cancellationToken)
+    public static async Task<bool> RunOwnedSchemaModeAsync(
+        IConfiguration configuration,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         Ensure.That(configuration, nameof(configuration)).IsNotNull();
         Ensure.That(logger, nameof(logger)).IsNotNull();
 
-        if (!string.IsNullOrWhiteSpace(configuration[ModuleSetting]))
-        {
-            return false;
-        }
+        if (!string.IsNullOrWhiteSpace(configuration[ModuleSetting])) return false;
 
         var schema = configuration[OwnedSchemaSetting];
         if (string.IsNullOrWhiteSpace(schema))

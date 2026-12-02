@@ -20,7 +20,9 @@ public sealed class CourseEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGet("/courses", async (Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new ListCourses(page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult());
+            (await dispatcher.QueryAsync(
+                new ListCourses(page ?? Page.First, pageSize ?? PageSize.Default),
+                cancellationToken)).ToHttpResult());
         endpoints.MapGet("/course-versions/{id:guid}", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.QueryAsync(new GetCourseVersion(id), cancellationToken)).ToHttpResult());
     }

@@ -28,7 +28,10 @@ public sealed class FrontendLinks : IFrontendLinks
     internal static Uri BaseUrl(IConfiguration configuration)
     {
         var value = configuration[BaseUrlKey];
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttps && !(url.Scheme == Uri.UriSchemeHttp && SmtpSettings.IsLoopback(url))))
+        if (!Uri.TryCreate(
+            value,
+            UriKind.Absolute,
+            out var url) || (url.Scheme != Uri.UriSchemeHttps && !(url.Scheme == Uri.UriSchemeHttp && SmtpSettings.IsLoopback(url))))
         {
             throw new InvalidOperationException($"The web app's address is missing: set {BaseUrlKey} to its absolute https URL (http only for a loopback host).");
         }

@@ -14,7 +14,9 @@ public static class Totp
     private const int Period = 30;
 
     /// <summary>The code for the period <paramref name="offset"/> periods from now.</summary>
-    public static string Code(string base32Key, int offset = 0)
+    public static string Code(
+        string base32Key,
+        int offset = 0)
     {
         var counter = (TimeProvider.System.GetUtcNow().ToUnixTimeSeconds() / Period) + offset;
         Span<byte> message = stackalloc byte[8];

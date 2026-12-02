@@ -10,29 +10,39 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail;
 /// so the check and the send cannot disagree, and names each bad one with its AppHost parameter, never its value. In
 /// Development it reads nothing: <c>aspire run</c> and the tests supply the settings, or a developer mails nothing.
 /// </summary>
-internal sealed class MailSettingsValidation(IHostEnvironment environment, IConfiguration configuration) : IValidateOptions<MailStartup>
+internal sealed class MailSettingsValidation(
+    IHostEnvironment environment,
+    IConfiguration configuration) : IValidateOptions<MailStartup>
 {
-    public ValidateOptionsResult Validate(string? name, MailStartup options)
+    public ValidateOptionsResult Validate(
+        string? name,
+        MailStartup options)
     {
-        if (environment.IsDevelopment())
-        {
-            return ValidateOptionsResult.Success;
-        }
+        if (environment.IsDevelopment()) return ValidateOptionsResult.Success;
 
         List<string> failures = [];
-        Check(() => SmtpSettings.From(configuration), "ConnectionStrings:mail (the AppHost's connection string mail) is missing or unusable.", failures);
-        Check(() => SmtpMailSender.From(configuration), "Mail:From (mail-from) is missing or no e-mail address.", failures);
-        Check(() => FrontendLinks.BaseUrl(configuration), "Frontend:BaseUrl (frontend-url) is missing, not absolute, or http to a host that is not loopback.", failures);
+        Check(
+            () => SmtpSettings.From(configuration),
+            "ConnectionStrings:mail (the AppHost's connection string mail) is missing or unusable.",
+            failures);
+        Check(
+            () => SmtpMailSender.From(configuration),
+            "Mail:From (mail-from) is missing or no e-mail address.",
+            failures);
+        Check(
+            () => FrontendLinks.BaseUrl(configuration),
+            "Frontend:BaseUrl (frontend-url) is missing, not absolute, or http to a host that is not loopback.",
+            failures);
 
-        if (failures.Count == 0)
-        {
-            return ValidateOptionsResult.Success;
-        }
+        if (failures.Count == 0) return ValidateOptionsResult.Success;
 
         return ValidateOptionsResult.Fail(failures);
     }
 
-    private static void Check(Func<object> read, string failure, List<string> failures)
+    private static void Check(
+        Func<object> read,
+        string failure,
+        List<string> failures)
     {
         try
         {

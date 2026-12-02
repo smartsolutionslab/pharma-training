@@ -53,7 +53,9 @@ public class CertificationVerificationLimitsTests
     [InlineData("   ")]
     public void A_blank_value_takes_the_default(string value)
     {
-        var limit = CertificationVerificationLimits.From(Configured(CertificationVerificationLimits.PerMinuteKey, value));
+        var limit = CertificationVerificationLimits.From(Configured(
+            CertificationVerificationLimits.PerMinuteKey,
+            value));
 
         Windows(limit).ShouldBe([(30, TimeSpan.FromMinutes(1)), (500, TimeSpan.FromDays(1))]);
     }
@@ -100,7 +102,9 @@ public class CertificationVerificationLimitsTests
     private static List<(int Permits, TimeSpan Length)> Windows(UserRateLimit limit) =>
         [.. limit.Windows.Select(window => (window.Permits, window.Length))];
 
-    private static IConfiguration Configured(string key, string value) =>
+    private static IConfiguration Configured(
+        string key,
+        string value) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
             .Build();

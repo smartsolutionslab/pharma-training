@@ -7,7 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// A question id no question can have, such as the empty Guid: not found, with the code and message of the domain's
 /// <see cref="QuestionNotFound"/>, taken from it so the two cannot differ.
 /// </summary>
-public sealed record UnknownQuestion(Guid Version, Guid Question)
+public sealed record UnknownQuestion(
+    Guid Version,
+    Guid Question)
     : ApiError(Refusal.Code, Refusal.Message, HttpStatusCode.NotFound)
 {
     /// <summary>The domain's refusal, read for its code and message only.</summary>

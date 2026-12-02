@@ -14,25 +14,28 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
 /// </summary>
 public sealed class LearnerProgressStore(ComplianceDbContext context) : ILearnerProgressStore
 {
-    public Task<bool> HasSessionStartAsync(LearningSessionId session, CancellationToken cancellationToken) =>
+    public Task<bool> HasSessionStartAsync(
+        LearningSessionId session,
+        CancellationToken cancellationToken) =>
         context.Set<LearningSessionStart>().AnyAsync(start => start.Id == session, cancellationToken);
 
     public void Add(LearningSessionStart start) => context.Add(start);
 
-    public Task<bool> HasCertificateAsync(CertificateId certificate, CancellationToken cancellationToken) =>
+    public Task<bool> HasCertificateAsync(
+        CertificateId certificate,
+        CancellationToken cancellationToken) =>
         context.Set<IssuedCertificate>().AnyAsync(issued => issued.Id == certificate, cancellationToken);
 
     public void Add(IssuedCertificate certificate) => context.Add(certificate);
 
-    public async Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(IReadOnlyCollection<CertificateId> certificates, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(
+        IReadOnlyCollection<CertificateId> certificates,
+        CancellationToken cancellationToken)
     {
         Ensure.That(certificates).IsNotNull();
 
         List<CertificateId> asked = [.. certificates.Distinct()];
-        if (asked.Count == 0)
-        {
-            return [];
-        }
+        if (asked.Count == 0) return [];
 
         return await context.Set<IssuedCertificate>()
             .AsNoTracking()
@@ -40,7 +43,10 @@ public sealed class LearnerProgressStore(ComplianceDbContext context) : ILearner
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(PersonId learner, IReadOnlyCollection<CourseId> courses, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(
+        PersonId learner,
+        IReadOnlyCollection<CourseId> courses,
+        CancellationToken cancellationToken)
     {
         Ensure.That(learner).IsNotNull();
         Ensure.That(courses).IsNotNull();
@@ -57,6 +63,10 @@ public sealed class LearnerProgressStore(ComplianceDbContext context) : ILearner
         var startsOf = starts.ToLookup(start => start.Course);
         var certificatesOf = certificates.ToLookup(certificate => certificate.Course);
 
-        return [.. asked.Select(course => LearnerProgress.Of(learner, course, [.. startsOf[course]], [.. certificatesOf[course]]))];
+        return [.. asked.Select(course => LearnerProgress.Of(
+            learner,
+            course,
+            [.. startsOf[course]],
+            [.. certificatesOf[course]]))];
     }
 }

@@ -10,7 +10,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Cons
 /// </summary>
 public static class InvitationMails
 {
-    public static OutgoingMail Compose(PharmacyName name, EmailAddress email, Timestamp expiresAt, Uri link)
+    public static OutgoingMail Compose(
+        PharmacyName name,
+        EmailAddress email,
+        Timestamp expiresAt,
+        Uri link)
     {
         Ensure.That(name).IsNotNull();
         Ensure.That(email).IsNotNull();

@@ -20,7 +20,11 @@ public class SignInTests
         var harness = new SeederHarness();
         harness.App.Identity.AddUser(User, Password);
         using var http = new HttpClient(harness.App, disposeHandler: false);
-        var signIn = new KeycloakSignIn(http, new Uri(FakeKeycloak.RealmUrl), FakeKeycloak.ClientId, FakeApplication.WebOrigin);
+        var signIn = new KeycloakSignIn(
+            http,
+            new Uri(FakeKeycloak.RealmUrl),
+            FakeKeycloak.ClientId,
+            FakeApplication.WebOrigin);
 
         var token = await signIn.SignInAsync(User, Password, TestContext.Current.CancellationToken);
 
@@ -38,8 +42,14 @@ public class SignInTests
         var login = FakeRoute.Pairs(requests[1].Body);
         login["username"].ShouldBe(User);
         login["password"].ShouldBe(Password);
-        requests[1].Cookie.ShouldContain("AUTH_SESSION_ID=", Case.Sensitive, "The login form is posted with the cookie the login page set.");
-        requests[1].Query.ShouldContain("session_code=", Case.Sensitive, "The form is posted to its action, &amp; decoded.");
+        requests[1].Cookie.ShouldContain(
+            "AUTH_SESSION_ID=",
+            Case.Sensitive,
+            "The login form is posted with the cookie the login page set.");
+        requests[1].Query.ShouldContain(
+            "session_code=",
+            Case.Sensitive,
+            "The form is posted to its action, &amp; decoded.");
         requests[1].Query.ShouldNotContain("&amp;", Case.Sensitive);
 
         var exchange = FakeRoute.Pairs(requests[2].Body);
@@ -55,7 +65,11 @@ public class SignInTests
         var harness = new SeederHarness();
         harness.App.Identity.AddUser(User, Password);
         using var http = new HttpClient(harness.App, disposeHandler: false);
-        var signIn = new KeycloakSignIn(http, new Uri(FakeKeycloak.RealmUrl), FakeKeycloak.ClientId, FakeApplication.WebOrigin);
+        var signIn = new KeycloakSignIn(
+            http,
+            new Uri(FakeKeycloak.RealmUrl),
+            FakeKeycloak.ClientId,
+            FakeApplication.WebOrigin);
 
         await signIn.SignInAsync(User, Password, TestContext.Current.CancellationToken);
         await signIn.SignInAsync(User, Password, TestContext.Current.CancellationToken);
@@ -72,17 +86,29 @@ public class SignInTests
         var harness = new SeederHarness();
         harness.App.Identity.AddUser(User, "another-password");
         using var http = new HttpClient(harness.App, disposeHandler: false);
-        var signIn = new KeycloakSignIn(http, new Uri(FakeKeycloak.RealmUrl), FakeKeycloak.ClientId, FakeApplication.WebOrigin);
+        var signIn = new KeycloakSignIn(
+            http,
+            new Uri(FakeKeycloak.RealmUrl),
+            FakeKeycloak.ClientId,
+            FakeApplication.WebOrigin);
 
-        var failure = await Should.ThrowAsync<SeedingException>(() => signIn.SignInAsync(User, Password, TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<SeedingException>(() => signIn.SignInAsync(
+            User,
+            Password,
+            TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain(User);
-        failure.Message.ShouldContain(FakeKeycloak.LoginTitle, Case.Sensitive, "The failure names the page by its title.");
+        failure.Message.ShouldContain(
+            FakeKeycloak.LoginTitle,
+            Case.Sensitive,
+            "The failure names the page by its title.");
         failure.Message.ShouldNotContain(FakeKeycloak.InvalidCredentials, Case.Sensitive, "Never the page's content.");
         failure.Message.ShouldNotContain(Password, Case.Sensitive, "Never a password.");
         harness.App.Requests.ShouldNotContain(request => request.Route == "token", "No code, no exchange.");
     }
 
     private static string Challenge(string verifier) =>
-        Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace(
+            '+',
+            '-').Replace('/', '_');
 }

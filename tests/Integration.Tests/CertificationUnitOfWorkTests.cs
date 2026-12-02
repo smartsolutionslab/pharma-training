@@ -36,7 +36,9 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
         context.Add(Started(person));
         await context.Database.ExecuteSqlRawAsync(DuplicatesCheckedAtCommit, cancellationToken);
         var failed = await Should.ThrowAsync<PostgresException>(() => context.Database.CommitTransactionAsync(cancellationToken));
-        failed.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation, "the commit must fail at the deferred check, or the test does not exercise the path it guards");
+        failed.SqlState.ShouldBe(
+            PostgresErrorCodes.UniqueViolation,
+            "the commit must fail at the deferred check, or the test does not exercise the path it guards");
 
         await Should.NotThrowAsync(() => unitOfWork.AbandonAsync(cancellationToken));
 

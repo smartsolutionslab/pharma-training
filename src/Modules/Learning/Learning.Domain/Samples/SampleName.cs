@@ -22,7 +22,9 @@ public sealed record SampleName : IValueObject<string>
         return new SampleName(value);
     }
 
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out SampleName? name)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out SampleName? name)
     {
         name = string.IsNullOrWhiteSpace(value) || value.Length > MaxLength ? null : new SampleName(value);
         return name is not null;

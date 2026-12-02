@@ -37,17 +37,23 @@ public class AnnouncementSweepQueryPlanTests(AspireFixture aspire)
             node => Text(node, "Node Type") == "Seq Scan" && Text(node, "Relation Name") == "mt_events",
             $"The plan reads all of {schema}.mt_events: {string.Join(" > ", nodes.Select(Describe))}");
         nodes.ShouldContain(
-            node => IndexScans.Contains(Text(node, "Node Type")) && Text(node, "Index Cond").Contains("timestamp", StringComparison.Ordinal),
+            node => IndexScans.Contains(Text(node, "Node Type")) && Text(node, "Index Cond").Contains(
+                "timestamp",
+                StringComparison.Ordinal),
             $"No index scan on the stored time of {storedType}: {string.Join(" > ", nodes.Select(Describe))}");
     }
 
-    private static string Text(JsonElement node, string property) =>
+    private static string Text(
+        JsonElement node,
+        string property) =>
         node.TryGetProperty(property, out var value) ? value.GetString() ?? string.Empty : string.Empty;
 
     private static string Describe(JsonElement node) =>
         $"{Text(node, "Node Type")} {Text(node, "Relation Name")}{Text(node, "Index Name")} [{Text(node, "Index Cond")}]";
 
-    private static void Collect(JsonElement node, List<JsonElement> nodes)
+    private static void Collect(
+        JsonElement node,
+        List<JsonElement> nodes)
     {
         nodes.Add(node);
         if (node.TryGetProperty("Plans", out var children))
@@ -59,7 +65,10 @@ public class AnnouncementSweepQueryPlanTests(AspireFixture aspire)
         }
     }
 
-    private async Task<List<JsonElement>> PlanAsync(string database, string query, CancellationToken cancellationToken)
+    private async Task<List<JsonElement>> PlanAsync(
+        string database,
+        string query,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync(database, cancellationToken)
             ?? throw new InvalidOperationException($"{database} has no connection string.");

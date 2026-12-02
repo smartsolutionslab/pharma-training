@@ -44,7 +44,9 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
 
         using var response = await client.GetAsync(Pdf(Guid.CreateVersion7()), cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NotFound,
+            await response.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("certification.certificate-not-found");
     }
 
@@ -61,7 +63,11 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
 
         // The PDF is rendered by a message of its own after issuing; until it is stored the endpoint answers 409.
         DocumentBody answer;
-        using (var document = await WaitUntilAsync(() => holder.GetAsync(Pdf(certificateId), cancellationToken), HttpStatusCode.OK, $"GET {Pdf(certificateId)}", cancellationToken))
+        using (var document = await WaitUntilAsync(
+            () => holder.GetAsync(Pdf(certificateId), cancellationToken),
+            HttpStatusCode.OK,
+            $"GET {Pdf(certificateId)}",
+            cancellationToken))
         {
             answer = (await document.Content.ReadFromJsonAsync<DocumentBody>(cancellationToken)).ShouldNotBeNull();
         }
@@ -85,26 +91,44 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
         using var holder = await aspire.CreateHostClientAsync("developer");
         using var visitor = await aspire.CreateHostClientAsync("visitor");
         var certificateId = await IssueAsync(SubjectOf(holder), cancellationToken);
-        using (var stored = await WaitUntilAsync(() => holder.GetAsync(Pdf(certificateId), cancellationToken), HttpStatusCode.OK, $"GET {Pdf(certificateId)}", cancellationToken))
+        using (var stored = await WaitUntilAsync(
+            () => holder.GetAsync(Pdf(certificateId), cancellationToken),
+            HttpStatusCode.OK,
+            $"GET {Pdf(certificateId)}",
+            cancellationToken))
         {
             stored.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
         using var response = await visitor.GetAsync(Pdf(certificateId), cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NotFound,
+            await response.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("certification.certificate-not-found");
     }
 
-    private static Uri Pdf(Guid certificateId) => new($"/certification/certificates/{certificateId:D}/pdf", UriKind.Relative);
+    private static Uri Pdf(Guid certificateId) => new(
+        $"/certification/certificates/{certificateId:D}/pdf",
+        UriKind.Relative);
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     /// <summary>The person starts a membership, passes a published version's test, and Certification issues the certificate; answers its id.</summary>
-    private async Task<Guid> IssueAsync(Guid personId, CancellationToken cancellationToken)
+    private async Task<Guid> IssueAsync(
+        Guid personId,
+        CancellationToken cancellationToken)
     {
         var now = TimeProvider.System.GetUtcNow();
-        var started = new StartedEvent(Guid.CreateVersion7(), personId, Guid.CreateVersion7(), "Dana Developer", "Pta", "Employee", now, NewMetadata());
+        var started = new StartedEvent(
+            Guid.CreateVersion7(),
+            personId,
+            Guid.CreateVersion7(),
+            "Dana Developer",
+            "Pta",
+            "Employee",
+            now,
+            NewMetadata());
         var published = new PublishedEvent(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
@@ -113,9 +137,21 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
             12,
             [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
             NewMetadata());
-        var passed = new PassedEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), personId, published.CourseId, published.CourseVersionId, 90, now, NewMetadata());
+        var passed = new PassedEvent(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            personId,
+            published.CourseId,
+            published.CourseVersionId,
+            90,
+            now,
+            NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            PublishedType,
+            await AnnouncedAsync(published, cancellationToken),
+            cancellationToken);
         await CertificationDatabase.DeliverAsync(aspire, PassedType, passed, cancellationToken);
 
         await using var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken);
@@ -125,16 +161,17 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
     }
 
     /// <summary>Sends the request until it answers the wanted status, for at most a minute; the response is the caller's to dispose.</summary>
-    private static async Task<HttpResponseMessage> WaitUntilAsync(Func<Task<HttpResponseMessage>> send, HttpStatusCode wanted, string request, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> WaitUntilAsync(
+        Func<Task<HttpResponseMessage>> send,
+        HttpStatusCode wanted,
+        string request,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var response = await send();
-            if (response.StatusCode == wanted)
-            {
-                return response;
-            }
+            if (response.StatusCode == wanted) return response;
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             var status = response.StatusCode;
@@ -149,19 +186,65 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
     }
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        PublishedEvent published,
+        CancellationToken cancellationToken) =>
         CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
 
-    private sealed record DocumentBody(Uri Url, DateTimeOffset ExpiresAt);
+    private sealed record DocumentBody(
+        Uri Url,
+        DateTimeOffset ExpiresAt);
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    private sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    private sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    private sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 
-    private sealed record PassedEvent(Guid AttemptId, Guid SessionId, Guid PersonId, Guid CourseId, Guid CourseVersionId, int ScorePercent, DateTimeOffset PassedAt, EventMetadata Metadata);
+    private sealed record PassedEvent(
+        Guid AttemptId,
+        Guid SessionId,
+        Guid PersonId,
+        Guid CourseId,
+        Guid CourseVersionId,
+        int ScorePercent,
+        DateTimeOffset PassedAt,
+        EventMetadata Metadata);
 }

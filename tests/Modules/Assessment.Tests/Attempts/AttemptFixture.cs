@@ -135,7 +135,9 @@ internal sealed class AttemptFixture
             Copies.Definitions.Add(Copy());
         }
 
-        await Store.SaveAsync(Domain.Examinations.Examination.Open(Examination, Session, Learner, Course, Version, Timestamp.From(Now)), Token);
+        await Store.SaveAsync(
+            Domain.Examinations.Examination.Open(Examination, Session, Learner, Course, Version, Timestamp.From(Now)),
+            Token);
         Steps.Clear();
     }
 
@@ -149,7 +151,9 @@ internal sealed class AttemptFixture
     }
 
     /// <summary>A whole attempt through the domain: started in the copy's order, each question answered as given, submitted.</summary>
-    public Task AttemptThroughTheDomainAsync(IReadOnlyList<AnswerOptionId> q1, IReadOnlyList<AnswerOptionId> q2) =>
+    public Task AttemptThroughTheDomainAsync(
+        IReadOnlyList<AnswerOptionId> q1,
+        IReadOnlyList<AnswerOptionId> q2) =>
         ChangeAsync(examination =>
         {
             examination.StartAttempt(AttemptId.New(), [Q1, Q2], Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
@@ -160,29 +164,54 @@ internal sealed class AttemptFixture
 
     public IReadOnlyList<IDomainEvent> Stream() => Store.Streams[Examination.Value];
 
-    public Task<Result<AttemptId, ApiError>> StartAsync(PersonId? by = null, ExaminationId? examination = null) =>
-        new StartAttemptHandler(Store, Copies, Time).HandleAsync(new StartAttempt(examination ?? Examination, by ?? Learner), Token);
+    public Task<Result<AttemptId, ApiError>> StartAsync(
+        PersonId? by = null,
+        ExaminationId? examination = null) =>
+        new StartAttemptHandler(Store, Copies, Time).HandleAsync(
+            new StartAttempt(examination ?? Examination, by ?? Learner),
+            Token);
 
-    public Task<Result<Unit, ApiError>> AnswerAsync(QuestionVersionId question, params AnswerOptionId[] chosen) =>
+    public Task<Result<Unit, ApiError>> AnswerAsync(
+        QuestionVersionId question,
+        params AnswerOptionId[] chosen) =>
         AnswerAsync(Learner, question, chosen);
 
-    public Task<Result<Unit, ApiError>> AnswerAsync(PersonId by, QuestionVersionId question, params AnswerOptionId[] chosen) =>
-        new AnswerQuestionHandler(Store, Copies, Time).HandleAsync(new AnswerQuestion(Examination, by, question, chosen), Token);
+    public Task<Result<Unit, ApiError>> AnswerAsync(
+        PersonId by,
+        QuestionVersionId question,
+        params AnswerOptionId[] chosen) =>
+        new AnswerQuestionHandler(Store, Copies, Time).HandleAsync(
+            new AnswerQuestion(Examination, by, question, chosen),
+            Token);
 
     public Task<Result<AttemptId, ApiError>> SubmitAsync(PersonId? by = null) =>
-        new SubmitAttemptHandler(Store, Copies, UnitOfWork, Announced, Time).HandleAsync(new SubmitAttempt(Examination, by ?? Learner), Token);
+        new SubmitAttemptHandler(Store, Copies, UnitOfWork, Announced, Time).HandleAsync(
+            new SubmitAttempt(Examination, by ?? Learner),
+            Token);
 
-    public Task<Result<AssessmentExaminationDto, ApiError>> BySessionAsync(Guid? session = null, Guid? by = null) =>
-        new GetExaminationBySessionHandler(Store, Copies).HandleAsync(new GetExaminationBySession(session ?? Session.Value, by ?? Learner.Value), Token);
+    public Task<Result<AssessmentExaminationDto, ApiError>> BySessionAsync(
+        Guid? session = null,
+        Guid? by = null) =>
+        new GetExaminationBySessionHandler(Store, Copies).HandleAsync(
+            new GetExaminationBySession(session ?? Session.Value, by ?? Learner.Value),
+            Token);
 
     public Task<Result<AssessmentAttemptDto, ApiError>> CurrentAttemptAsync(Guid? by = null) =>
-        new GetCurrentAttemptHandler(Store, Copies).HandleAsync(new GetCurrentAttempt(Examination.Value, by ?? Learner.Value), Token);
+        new GetCurrentAttemptHandler(Store, Copies).HandleAsync(
+            new GetCurrentAttempt(Examination.Value, by ?? Learner.Value),
+            Token);
 
-    public Task<Result<AssessmentAttemptResultDto, ApiError>> ResultAsync(AttemptId attempt, Guid? by = null) =>
-        new GetAttemptResultHandler(Store, Copies).HandleAsync(new GetAttemptResult(Examination.Value, attempt.Value, by ?? Learner.Value), Token);
+    public Task<Result<AssessmentAttemptResultDto, ApiError>> ResultAsync(
+        AttemptId attempt,
+        Guid? by = null) =>
+        new GetAttemptResultHandler(Store, Copies).HandleAsync(
+            new GetAttemptResult(Examination.Value, attempt.Value, by ?? Learner.Value),
+            Token);
 
     /// <summary>Starts an attempt, answers Q1 and Q2 as given and submits it, all through the use cases; the submit's result.</summary>
-    public async Task<Result<AttemptId, ApiError>> AttemptAsync(AnswerOptionId[] q1, AnswerOptionId[] q2)
+    public async Task<Result<AttemptId, ApiError>> AttemptAsync(
+        AnswerOptionId[] q1,
+        AnswerOptionId[] q2)
     {
         (await StartAsync()).IsSuccess.ShouldBeTrue();
         (await AnswerAsync(Q1, q1)).IsSuccess.ShouldBeTrue();
@@ -192,7 +221,12 @@ internal sealed class AttemptFixture
 
     private static AnswerOptionId NewOption() => AnswerOptionId.From(Guid.CreateVersion7());
 
-    private TestOptionCopy OptionCopy(QuestionVersionId question, AnswerOptionId option, int position, string text, bool isCorrect) =>
+    private TestOptionCopy OptionCopy(
+        QuestionVersionId question,
+        AnswerOptionId option,
+        int position,
+        string text,
+        bool isCorrect) =>
         new()
         {
             CourseVersionId = Version.Value,

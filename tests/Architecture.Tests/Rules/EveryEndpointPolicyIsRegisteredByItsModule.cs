@@ -41,12 +41,19 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
             .Order(StringComparer.Ordinal)];
     }
 
-    private static List<string> Unregistered(string environment, Dictionary<string, AuthorizationOptions> policies) =>
+    private static List<string> Unregistered(
+        string environment,
+        Dictionary<string, AuthorizationOptions> policies) =>
         [.. ServiceHostEntryPoints.All.SelectMany(entryPoint => Unregistered(entryPoint, environment, policies))];
 
-    private static List<string> Unregistered(Type entryPoint, string environment, Dictionary<string, AuthorizationOptions> policies)
+    private static List<string> Unregistered(
+        Type entryPoint,
+        string environment,
+        Dictionary<string, AuthorizationOptions> policies)
     {
-        using var host = (IMappedHost)Activator.CreateInstance(typeof(MappedHost<>).MakeGenericType(entryPoint), environment)!;
+        using var host = (IMappedHost)Activator.CreateInstance(
+            typeof(MappedHost<>).MakeGenericType(entryPoint),
+            environment)!;
         List<string> violations = [];
         foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
         {
@@ -75,7 +82,9 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
     private static string? Module(Assembly assembly)
     {
         var name = assembly.GetName().Name!;
-        return name.StartsWith(ModulePrefix, StringComparison.Ordinal) && name.EndsWith(ApiSuffix, StringComparison.Ordinal)
+        return name.StartsWith(
+            ModulePrefix,
+            StringComparison.Ordinal) && name.EndsWith(ApiSuffix, StringComparison.Ordinal)
             ? name[ModulePrefix.Length..^ApiSuffix.Length]
             : null;
     }

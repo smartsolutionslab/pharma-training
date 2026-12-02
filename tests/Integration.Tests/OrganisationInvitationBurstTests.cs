@@ -36,11 +36,19 @@ public class OrganisationInvitationBurstTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
-        List<string> addresses = [.. Enumerable.Range(0, Invitations).Select(_ => $"invitee-{Guid.CreateVersion7()}@example.com")];
+        List<string> addresses = [.. Enumerable.Range(
+            0,
+            Invitations).Select(_ => $"invitee-{Guid.CreateVersion7()}@example.com")];
 
-        var memberships = await Task.WhenAll(addresses.Select(address => InviteAsync(owner, pharmacy, address, cancellationToken)));
+        var memberships = await Task.WhenAll(addresses.Select(address => InviteAsync(
+            owner,
+            pharmacy,
+            address,
+            cancellationToken)));
 
-        var invited = addresses.Zip(memberships, (address, membership) => (Address: address, Membership: membership)).ToList();
+        var invited = addresses.Zip(
+            memberships,
+            (address, membership) => (Address: address, Membership: membership)).ToList();
         var settled = await WaitUntilEveryRequestIsMailedOrDeadLetteredAsync(invited, cancellationToken);
         var deadLettered = settled.Where(outcome => outcome.DeadLetter is not null).ToList();
         TestContext.Current.TestOutputHelper?.WriteLine(
@@ -63,7 +71,9 @@ public class OrganisationInvitationBurstTests(AspireFixture aspire)
     /// Polls Mailpit and the dead letters until every invitation's request is either mailed or dead-lettered, or the
     /// wait is over, and answers what each came to.
     /// </summary>
-    private async Task<List<Outcome>> WaitUntilEveryRequestIsMailedOrDeadLetteredAsync(List<(string Address, Guid Membership)> invited, CancellationToken cancellationToken)
+    private async Task<List<Outcome>> WaitUntilEveryRequestIsMailedOrDeadLetteredAsync(
+        List<(string Address, Guid Membership)> invited,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -93,7 +103,11 @@ public class OrganisationInvitationBurstTests(AspireFixture aspire)
     /// An invite that loses a race on the pharmacy is told 409 organisation.pharmacy-changed and is asked again, as a
     /// manager would.
     /// </summary>
-    private static async Task<Guid> InviteAsync(HttpClient client, Guid pharmacy, string address, CancellationToken cancellationToken)
+    private static async Task<Guid> InviteAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string address,
+        CancellationToken cancellationToken)
     {
         List<string> refusals = [];
         for (var attempt = 0; attempt < InviteAttempts; attempt++)
@@ -108,7 +122,9 @@ public class OrganisationInvitationBurstTests(AspireFixture aspire)
                 return JsonSerializer.Deserialize<Guid>(body, JsonSerializerOptions.Web);
             }
 
-            var code = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web)?.Code;
+            var code = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+                body,
+                JsonSerializerOptions.Web)?.Code;
             invited.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"{(int)invited.StatusCode} with body: {body}");
             code.ShouldBe("organisation.pharmacy-changed", $"{(int)invited.StatusCode} with body: {body}");
             refusals.Add(code ?? string.Empty);
@@ -117,14 +133,23 @@ public class OrganisationInvitationBurstTests(AspireFixture aspire)
         throw new InvalidOperationException($"The invitation of {address} lost {refusals.Count} races in a row.");
     }
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private sealed record Outcome(string Address, Guid Membership, int Mails, string? DeadLetter);
+    private sealed record Outcome(
+        string Address,
+        Guid Membership,
+        int Mails,
+        string? DeadLetter);
 
     private sealed record Problem(string? Code);
 }

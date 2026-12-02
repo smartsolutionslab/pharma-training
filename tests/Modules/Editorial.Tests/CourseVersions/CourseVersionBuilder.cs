@@ -18,7 +18,9 @@ internal static class CourseVersionBuilder
     public static CourseVersion Draft(string title = "Hygiene 2027") =>
         CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
 
-    public static CourseVersion DraftWithChapter(out ChapterId chapter, string title = "Hygiene 2027")
+    public static CourseVersion DraftWithChapter(
+        out ChapterId chapter,
+        string title = "Hygiene 2027")
     {
         var version = Draft(title);
         chapter = ChapterId.New();
@@ -33,10 +35,14 @@ internal static class CourseVersionBuilder
     /// A draft with one chapter and one approved question, as many as its blueprint asks: ready to be submitted once it is
     /// given a description (#503), which <see cref="InReview(out ChapterId, string)"/> gives it.
     /// </summary>
-    public static CourseVersion ReadyToSubmit(out ChapterId chapter, string title = "Hygiene 2027")
+    public static CourseVersion ReadyToSubmit(
+        out ChapterId chapter,
+        string title = "Hygiene 2027")
     {
         var version = DraftWithChapter(out chapter, title);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         return version;
@@ -45,7 +51,9 @@ internal static class CourseVersionBuilder
     public static CourseVersion ReadyToSubmit(string title = "Hygiene 2027") => ReadyToSubmit(out _, title);
 
     /// <summary>A draft with a description, one chapter and one approved question, as many as its blueprint asks, submitted by the author.</summary>
-    public static CourseVersion InReview(out ChapterId chapter, string title = "Hygiene 2027")
+    public static CourseVersion InReview(
+        out ChapterId chapter,
+        string title = "Hygiene 2027")
     {
         var version = ReadyToSubmit(out chapter, title);
         version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
@@ -59,11 +67,15 @@ internal static class CourseVersionBuilder
     /// A version of two questions, submitted by the author: the author approved the first before submitting, the
     /// given editor the second, under <see cref="ApproversName"/>, before the submission or while the version is in review.
     /// </summary>
-    public static CourseVersion InReviewWithASecondApprover(PersonId approver, bool approvedWhileInReview = true)
+    public static CourseVersion InReviewWithASecondApprover(
+        PersonId approver,
+        bool approvedWhileInReview = true)
     {
         var version = DraftWithChapter(out var chapter);
         version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(first, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
@@ -81,7 +93,9 @@ internal static class CourseVersionBuilder
         return version;
     }
 
-    public static CourseVersion Published(out ChapterId chapter, string title = "Hygiene 2027")
+    public static CourseVersion Published(
+        out ChapterId chapter,
+        string title = "Hygiene 2027")
     {
         var version = InReview(out chapter, title);
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
@@ -93,12 +107,20 @@ internal static class CourseVersionBuilder
     /// <summary>The next version of a published one, its copied question still approved, submitted by the author.</summary>
     public static CourseVersion NextInReview(CourseVersion published)
     {
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         return next;
     }
 
-    public static Chapter TextChapter(ChapterId id, string title = "Händehygiene", string text = "Hände vor und nach …") =>
+    public static Chapter TextChapter(
+        ChapterId id,
+        string title = "Händehygiene",
+        string text = "Hände vor und nach …") =>
         Chapter.OfText(id, ChapterTitle.From(title), MarkdownText.From(text));
 
     public static DraftedQuestion SingleChoice(ChapterId chapter) =>

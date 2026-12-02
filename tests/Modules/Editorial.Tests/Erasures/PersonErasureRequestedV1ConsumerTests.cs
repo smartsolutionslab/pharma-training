@@ -63,7 +63,9 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         await Consumer().HandleAsync(Requested(), TestContext.Current.CancellationToken);
 
-        store.PersonCalls.ShouldBe(["hold", "is-erased", "forget"], "an approval, a return or a copy running at the same time must not write the name between the forgetting and the tombstone");
+        store.PersonCalls.ShouldBe(
+            ["hold", "is-erased", "forget"],
+            "an approval, a return or a copy running at the same time must not write the name between the forgetting and the tombstone");
         store.Held.ShouldBe([person]);
     }
 
@@ -76,7 +78,9 @@ public class PersonErasureRequestedV1ConsumerTests
         await Consumer().HandleAsync(requested, TestContext.Current.CancellationToken);
 
         names.Forgotten.Select(forgotten => forgotten.Person).ShouldBe([person, person]);
-        store.ErasedPersons.ShouldHaveSingleItem().ErasedAt.ShouldBe(Timestamp.From(Monday), "the first tombstone stays as it was");
+        store.ErasedPersons.ShouldHaveSingleItem().ErasedAt.ShouldBe(
+            Timestamp.From(Monday),
+            "the first tombstone stays as it was");
         store.Commits.ShouldBe(2);
         store.Published.Count.ShouldBe(2);
         store.Published.ShouldAllBe(published => published.Equals(new EditorialErasureCompletedV1(erasure)));
@@ -91,7 +95,9 @@ public class PersonErasureRequestedV1ConsumerTests
             field == nameof(PersonErasureRequestedV1.ErasureId) ? Guid.Empty : erasure,
             field == nameof(PersonErasureRequestedV1.PersonId) ? Guid.Empty : person.Value);
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(requested, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            requested,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         names.Forgotten.ShouldBeEmpty();
@@ -103,7 +109,9 @@ public class PersonErasureRequestedV1ConsumerTests
     [Fact]
     public async Task No_message_is_refused_and_nothing_forgotten_or_committed()
     {
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         names.Forgotten.ShouldBeEmpty();
         store.Commits.ShouldBe(0);

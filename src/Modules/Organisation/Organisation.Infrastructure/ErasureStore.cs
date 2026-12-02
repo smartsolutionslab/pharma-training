@@ -16,19 +16,29 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
 
     public void Add(Erasure erasure) => context.Add(erasure);
 
-    public async Task<Option<Erasure>> LoadAsync(ErasureId id, CancellationToken cancellationToken) =>
+    public async Task<Option<Erasure>> LoadAsync(
+        ErasureId id,
+        CancellationToken cancellationToken) =>
         await context.Set<Erasure>().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken) is { } erasure
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
 
-    public async Task<Option<Erasure>> FindAsync(ErasureId id, CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken) is { } erasure
+    public async Task<Option<Erasure>> FindAsync(
+        ErasureId id,
+        CancellationToken cancellationToken) =>
+        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
+            erasure => erasure.Id == id,
+            cancellationToken) is { } erasure
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
 
     /// <summary>Only a pending erasure holds its person, and the unique index keeps it to one per person.</summary>
-    public async Task<Option<Erasure>> FindPendingForAsync(PersonId person, CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(erasure => erasure.Person == person, cancellationToken) is { } erasure
+    public async Task<Option<Erasure>> FindPendingForAsync(
+        PersonId person,
+        CancellationToken cancellationToken) =>
+        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
+            erasure => erasure.Person == person,
+            cancellationToken) is { } erasure
             ? Option<Erasure>.Some(erasure)
             : Option<Erasure>.None;
 
@@ -37,25 +47,28 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// back. A second request by the same actor waits here, and its count, read after the first commit, includes the
     /// first's erasure (#514's review).
     /// </summary>
-    public Task<Result<Unit, LostRace>> HoldRequesterAsync(PersonId requestedBy, CancellationToken cancellationToken) =>
+    public Task<Result<Unit, LostRace>> HoldRequesterAsync(
+        PersonId requestedBy,
+        CancellationToken cancellationToken) =>
         HoldAsync(ErasureLocks.RequesterKey(requestedBy), cancellationToken);
 
     /// <summary>Takes the person's transaction-scoped advisory lock (#513).</summary>
-    public Task<Result<Unit, LostRace>> HoldPersonAsync(PersonId person, CancellationToken cancellationToken) =>
+    public Task<Result<Unit, LostRace>> HoldPersonAsync(
+        PersonId person,
+        CancellationToken cancellationToken) =>
         HoldAsync(ErasureLocks.PersonKey(person), cancellationToken);
 
     /// <summary>Takes each address's transaction-scoped advisory lock once, in ascending order of its recipient id (#513).</summary>
-    public async Task<Result<Unit, LostRace>> HoldAddressesAsync(IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken)
+    public async Task<Result<Unit, LostRace>> HoldAddressesAsync(
+        IReadOnlyCollection<EmailAddress> addresses,
+        CancellationToken cancellationToken)
     {
         Ensure.That(addresses).IsNotNull();
 
         foreach (var address in addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value))
         {
             var held = await HoldAsync(ErasureLocks.AddressKey(address), cancellationToken);
-            if (held.IsFailure)
-            {
-                return held;
-            }
+            if (held.IsFailure) return held;
         }
 
         return Success(Unit.Value);
@@ -65,7 +78,10 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// Driven from the pending erasures, a handful, through their filtered unique index on the person, then the
     /// memberships by their person (#513).
     /// </summary>
-    public Task<bool> IsPendingForAddressAsync(PharmacyId pharmacy, EmailAddress address, CancellationToken cancellationToken)
+    public Task<bool> IsPendingForAddressAsync(
+        PharmacyId pharmacy,
+        EmailAddress address,
+        CancellationToken cancellationToken)
     {
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(address).IsNotNull();
@@ -78,8 +94,13 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
             cancellationToken);
     }
 
-    public Task<int> CountRequestedByAsync(PersonId requestedBy, Timestamp since, CancellationToken cancellationToken) =>
-        context.Set<Erasure>().AsNoTracking().CountAsync(erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since, cancellationToken);
+    public Task<int> CountRequestedByAsync(
+        PersonId requestedBy,
+        Timestamp since,
+        CancellationToken cancellationToken) =>
+        context.Set<Erasure>().AsNoTracking().CountAsync(
+            erasure => erasure.RequestedBy == requestedBy && erasure.RequestedAt > since,
+            cancellationToken);
 
     /// <summary>
     /// Begins the unit of work's transaction if none is open and takes the key's transaction-scoped advisory lock, which
@@ -88,7 +109,9 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
     /// the lock is held, so the command's later statements wait as they did before. A wait past it fails with 55P03,
     /// answered as a lost race (<see cref="SaveDeadlocked"/>); the transaction is broken then, and the caller rolls it back.
     /// </summary>
-    private async Task<Result<Unit, LostRace>> HoldAsync(string key, CancellationToken cancellationToken)
+    private async Task<Result<Unit, LostRace>> HoldAsync(
+        string key,
+        CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is null)
         {
@@ -98,9 +121,15 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         try
         {
             var previous = await context.Database.SqlQueryRaw<string>("SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(cancellationToken);
-            await context.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '" + InvitationMailRows.LockTimeout + "'", cancellationToken);
-            await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
-            await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(
+                "SET LOCAL lock_timeout = '" + InvitationMailRows.LockTimeout + "'",
+                cancellationToken);
+            await context.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+                cancellationToken);
+            await context.Database.ExecuteSqlAsync(
+                $"SELECT set_config('lock_timeout', {previous}, true)",
+                cancellationToken);
         }
         catch (Exception exception) when (InvitationMailRows.TimedOut(exception) is { } timedOut)
         {

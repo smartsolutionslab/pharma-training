@@ -11,17 +11,25 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Infrastructure;
 /// </summary>
 public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersionStore
 {
-    public Task<bool> ExistsAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         context.Set<CourseVersion>().AnyAsync(version => version.Id == courseVersionId, cancellationToken);
 
     public void Add(CourseVersion version) => context.Add(version);
 
-    public Task<bool> IsRetiredAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
-        context.Set<CourseVersionRetirement>().AnyAsync(retirement => retirement.CourseVersionId == courseVersionId, cancellationToken);
+    public Task<bool> IsRetiredAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
+        context.Set<CourseVersionRetirement>().AnyAsync(
+            retirement => retirement.CourseVersionId == courseVersionId,
+            cancellationToken);
 
     public void Add(CourseVersionRetirement retirement) => context.Add(retirement);
 
-    public async Task<Option<CourseVersion>> FindAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public async Task<Option<CourseVersion>> FindAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()
             .Include(version => version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId))
@@ -29,10 +37,18 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
             ? Option<CourseVersion>.Some(version)
             : Option<CourseVersion>.None;
 
-    public Task<bool> HasNewerVersionAsync(Guid courseId, int versionNumber, CancellationToken cancellationToken) =>
-        context.Set<CourseVersion>().AnyAsync(version => version.CourseId == courseId && version.VersionNumber > versionNumber, cancellationToken);
+    public Task<bool> HasNewerVersionAsync(
+        Guid courseId,
+        int versionNumber,
+        CancellationToken cancellationToken) =>
+        context.Set<CourseVersion>().AnyAsync(
+            version => version.CourseId == courseId && version.VersionNumber > versionNumber,
+            cancellationToken);
 
-    public async Task<PagedResult<CourseVersion>> ListCurrentAsync(Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<CourseVersion>> ListCurrentAsync(
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
@@ -53,19 +69,29 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
         return new PagedResult<CourseVersion>(items, total, page.Value, pageSize.Value);
     }
 
-    public Task<bool> HasThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
-        context.Set<CourseVersionThumbnail>().AnyAsync(thumbnail => thumbnail.CourseVersionId == courseVersionId, cancellationToken);
+    public Task<bool> HasThumbnailAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
+        context.Set<CourseVersionThumbnail>().AnyAsync(
+            thumbnail => thumbnail.CourseVersionId == courseVersionId,
+            cancellationToken);
 
     public void Add(CourseVersionThumbnail thumbnail) => context.Add(thumbnail);
 
-    public async Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public async Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         await context.Set<CourseVersionThumbnail>()
             .AsNoTracking()
-            .SingleOrDefaultAsync(thumbnail => thumbnail.CourseVersionId == courseVersionId, cancellationToken) is { } thumbnail
+            .SingleOrDefaultAsync(
+                thumbnail => thumbnail.CourseVersionId == courseVersionId,
+                cancellationToken) is { } thumbnail
             ? Option<CourseVersionThumbnail>.Some(thumbnail)
             : Option<CourseVersionThumbnail>.None;
 
-    public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<Guid> courseVersionIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
+        IReadOnlyCollection<Guid> courseVersionIds,
+        CancellationToken cancellationToken)
     {
         Ensure.That(courseVersionIds).IsNotNull();
 

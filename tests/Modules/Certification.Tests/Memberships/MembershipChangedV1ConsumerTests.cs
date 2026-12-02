@@ -22,7 +22,13 @@ public class MembershipChangedV1ConsumerTests
         var personId = Guid.CreateVersion7();
         var pharmacyId = Guid.CreateVersion7();
 
-        await new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Manager, 2), TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(
+                MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Manager, 2),
+                TestContext.Current.CancellationToken);
 
         var change = store.Changes.ShouldHaveSingleItem();
         change.Membership.ShouldBe(MembershipId.From(membershipId));
@@ -39,12 +45,26 @@ public class MembershipChangedV1ConsumerTests
     public async Task A_change_delivered_twice_is_stored_once_as_it_first_arrived_and_nothing_more_is_committed()
     {
         var store = new InMemoryMembershipStore();
-        var consumer = new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance);
-        var first = MembershipEvents.Changed(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), MembershipRoleV1.Manager, 2);
+        var consumer = new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance);
+        var first = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            MembershipRoleV1.Manager,
+            2);
 
         await consumer.HandleAsync(first, TestContext.Current.CancellationToken);
         await consumer.HandleAsync(
-            MembershipEvents.Changed(first.MembershipId, first.PersonId, first.PharmacyId, MembershipRoleV1.Employee, 2),
+            MembershipEvents.Changed(
+                first.MembershipId,
+                first.PersonId,
+                first.PharmacyId,
+                MembershipRoleV1.Employee,
+                2),
             TestContext.Current.CancellationToken);
 
         store.Changes.ShouldHaveSingleItem().Role.ShouldBe(MembershipRole.Manager);
@@ -55,16 +75,26 @@ public class MembershipChangedV1ConsumerTests
     public async Task Two_changes_of_one_membership_are_stored_as_two_rows()
     {
         var store = new InMemoryMembershipStore();
-        var consumer = new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance);
+        var consumer = new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance);
         var membershipId = Guid.CreateVersion7();
         var personId = Guid.CreateVersion7();
         var pharmacyId = Guid.CreateVersion7();
 
-        await consumer.HandleAsync(MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Manager, 2), TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Employee, 3), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Manager, 2),
+            TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Employee, 3),
+            TestContext.Current.CancellationToken);
 
         store.Changes.Count.ShouldBe(2);
-        store.Changes.Select(change => change.Version).ShouldBe([MembershipVersion.From(2), MembershipVersion.From(3)], ignoreOrder: true);
+        store.Changes.Select(change => change.Version).ShouldBe(
+            [MembershipVersion.From(2), MembershipVersion.From(3)],
+            ignoreOrder: true);
         store.Commits.ShouldBe(2);
     }
 
@@ -76,8 +106,20 @@ public class MembershipChangedV1ConsumerTests
         var personId = Guid.CreateVersion7();
         var pharmacyId = Guid.CreateVersion7();
 
-        await new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Manager, 2), TestContext.Current.CancellationToken);
-        await new MembershipStartedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipStartedV1Consumer>.Instance).HandleAsync(MembershipEvents.Started(membershipId, personId, pharmacyId, "Ada"), TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(
+                MembershipEvents.Changed(membershipId, personId, pharmacyId, MembershipRoleV1.Manager, 2),
+                TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipStartedV1Consumer>.Instance).HandleAsync(
+                MembershipEvents.Started(membershipId, personId, pharmacyId, "Ada"),
+                TestContext.Current.CancellationToken);
 
         store.Changes.ShouldHaveSingleItem().Membership.ShouldBe(MembershipId.From(membershipId));
         var membership = store.Memberships.ShouldHaveSingleItem();
@@ -89,13 +131,24 @@ public class MembershipChangedV1ConsumerTests
     public async Task A_name_or_job_function_certification_does_not_keep_is_not_checked()
     {
         var store = new InMemoryMembershipStore();
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), MembershipRoleV1.Manager, 2) with
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            MembershipRoleV1.Manager,
+            2) with
         {
             DisplayName = " ",
             JobFunction = (JobFunctionV1)99,
         };
 
-        await new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(
+                changed,
+                TestContext.Current.CancellationToken);
 
         store.Changes.ShouldHaveSingleItem();
     }
@@ -122,7 +175,12 @@ public class MembershipChangedV1ConsumerTests
     [InlineData(-1)]
     public async Task A_version_below_two_is_refused_by_its_name_and_nothing_stored(int version)
     {
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), MembershipRoleV1.Manager, version);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            MembershipRoleV1.Manager,
+            version);
 
         await RefusedAsync(changed, nameof(MembershipChangedV1.Version));
     }
@@ -130,7 +188,12 @@ public class MembershipChangedV1ConsumerTests
     [Fact]
     public async Task An_undefined_role_is_refused_by_its_name_and_nothing_stored()
     {
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), (MembershipRoleV1)99, 2);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            (MembershipRoleV1)99,
+            2);
 
         await RefusedAsync(changed, nameof(MembershipChangedV1.Role));
     }
@@ -140,17 +203,31 @@ public class MembershipChangedV1ConsumerTests
     {
         var store = new InMemoryMembershipStore();
 
-        await Should.ThrowAsync<GuardException>(() => new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(
+                null!,
+                TestContext.Current.CancellationToken));
 
         store.Changes.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
 
-    private static async Task RefusedAsync(MembershipChangedV1 changed, string field)
+    private static async Task RefusedAsync(
+        MembershipChangedV1 changed,
+        string field)
     {
         var store = new InMemoryMembershipStore();
 
-        var refused = await Should.ThrowAsync<GuardException>(() => new MembershipChangedV1Consumer(store, new InMemoryErasedPersonStore(), store, NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(changed, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new MembershipChangedV1Consumer(
+            store,
+            new InMemoryErasedPersonStore(),
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(
+                changed,
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         store.Changes.ShouldBeEmpty();
@@ -164,10 +241,17 @@ public class MembershipChangedV1ConsumerTests
         var store = new InMemoryMembershipStore();
         var erased = new InMemoryErasedPersonStore();
         var logger = new FakeLogger<MembershipChangedV1Consumer>();
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), MembershipRoleV1.Manager, 2);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            MembershipRoleV1.Manager,
+            2);
         erased.Tombstone(PersonId.From(changed.PersonId), MembershipEvents.StartedAt);
 
-        await new MembershipChangedV1Consumer(store, erased, store, logger).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(store, erased, store, logger).HandleAsync(
+            changed,
+            TestContext.Current.CancellationToken);
 
         store.Changes.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -181,9 +265,20 @@ public class MembershipChangedV1ConsumerTests
     {
         var store = new InMemoryMembershipStore();
         var erased = new InMemoryErasedPersonStore();
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), MembershipRoleV1.Manager, 2);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            MembershipRoleV1.Manager,
+            2);
 
-        await new MembershipChangedV1Consumer(store, erased, store, NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            erased,
+            store,
+            NullLogger<MembershipChangedV1Consumer>.Instance).HandleAsync(
+                changed,
+                TestContext.Current.CancellationToken);
 
         erased.Journal.ShouldBe(["hold", "is-erased"]);
         store.Changes.ShouldHaveSingleItem();

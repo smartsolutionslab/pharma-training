@@ -4,4 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 
 /// <summary>An address was invited, or its invitation renewed, valid until <see cref="ExpiresAt"/>. Carries no token, address or name.</summary>
 [DeliberatelyUnhandled("The command that invites or renews publishes InvitationMailRequestedV1; its consumer issues the link and mails it.")]
-public sealed record MemberInvited(PharmacyId Pharmacy, MembershipId Membership, Timestamp ExpiresAt) : IDomainEvent;
+public sealed record MemberInvited(
+    PharmacyId Pharmacy,
+    MembershipId Membership,
+    Timestamp ExpiresAt) : IDomainEvent;

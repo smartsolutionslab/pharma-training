@@ -7,6 +7,8 @@ internal static class Settings
 {
     public static IConfiguration Of(params (string Key, string? Value)[] settings) =>
         new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value)))
+            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(
+                setting.Key,
+                setting.Value)))
             .Build();
 }

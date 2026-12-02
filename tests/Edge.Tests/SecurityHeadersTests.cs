@@ -49,9 +49,13 @@ public class SecurityHeadersTests
         await using var edge = await EdgeHost.ServingTheAppAsync(Environments.Production);
         using var client = edge.CreateClient();
 
-        using var response = await client.SendAsync(Requests.File(WebRoot.AssetPath), TestContext.Current.CancellationToken);
+        using var response = await client.SendAsync(
+            Requests.File(WebRoot.AssetPath),
+            TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, $"GET {WebRoot.AssetPath} answered {(int)response.StatusCode}.");
+        response.StatusCode.ShouldBe(
+            System.Net.HttpStatusCode.OK,
+            $"GET {WebRoot.AssetPath} answered {(int)response.StatusCode}.");
         ShouldBeNosniffWithAStrictReferrerPolicy(response, $"GET {WebRoot.AssetPath}");
     }
 
@@ -106,7 +110,9 @@ public class SecurityHeadersTests
             problems.Add($"script-src should allow index.html's inline script by its hash, {hash} (the hash of every inline <script> of the index.html it serves), or the theme and language are never set before the first paint; it is [{string.Join(" ", scripts)}].");
         }
 
-        foreach (var source in scripts.Where(source => UnsafeScriptSources.Contains(source, StringComparer.OrdinalIgnoreCase)))
+        foreach (var source in scripts.Where(source => UnsafeScriptSources.Contains(
+            source,
+            StringComparer.OrdinalIgnoreCase)))
         {
             problems.Add($"script-src allows {source}: a script injected into the page, or fetched from anywhere, would run.");
         }
@@ -244,8 +250,12 @@ public class SecurityHeadersTests
         await response.ShouldBeTheAppAsync("A page load of /");
         var policy = string.Join(", ", Values(response, "Content-Security-Policy"));
         var scripts = Directives(policy).GetValueOrDefault("script-src") ?? [];
-        scripts.ShouldContain("'wasm-unsafe-eval'", $"script-src should allow 'wasm-unsafe-eval', or pdf.js cannot compile its WebAssembly and the chapter player shows no PDF; Content-Security-Policy: {policy}");
-        scripts.ShouldNotContain("'unsafe-eval'", $"script-src must never allow 'unsafe-eval'; Content-Security-Policy: {policy}");
+        scripts.ShouldContain(
+            "'wasm-unsafe-eval'",
+            $"script-src should allow 'wasm-unsafe-eval', or pdf.js cannot compile its WebAssembly and the chapter player shows no PDF; Content-Security-Policy: {policy}");
+        scripts.ShouldNotContain(
+            "'unsafe-eval'",
+            $"script-src must never allow 'unsafe-eval'; Content-Security-Policy: {policy}");
     }
 
     /// <summary>pdf.js in the chapter player (#262) runs its parser in a module worker from the edge's own assets.</summary>
@@ -288,9 +298,13 @@ public class SecurityHeadersTests
         await using var edge = await EdgeHost.ServingTheAppAsync(Environments.Production);
         using var client = edge.CreateClient();
 
-        using var response = await client.SendAsync(AsTheIngressForwardsIt(path), TestContext.Current.CancellationToken);
+        using var response = await client.SendAsync(
+            AsTheIngressForwardsIt(path),
+            TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, $"GET {path}, forwarded from HTTPS, answered {(int)response.StatusCode}.");
+        response.StatusCode.ShouldBe(
+            System.Net.HttpStatusCode.OK,
+            $"GET {path}, forwarded from HTTPS, answered {(int)response.StatusCode}.");
         var transport = string.Join(", ", Values(response, "Strict-Transport-Security"));
         transport.ShouldNotBeNullOrWhiteSpace($"In Production, GET {path} as the Container Apps ingress forwards it (plain HTTP to the edge, X-Forwarded-Proto: https) answered no Strict-Transport-Security. Headers: {AllHeaders(response)}");
         var maxAge = transport.Split(';', StringSplitOptions.TrimEntries)
@@ -298,7 +312,9 @@ public class SecurityHeadersTests
             .Where(part => part.Length == 2 && part[0].Equals("max-age", StringComparison.OrdinalIgnoreCase))
             .Select(part => long.TryParse(part[1], out var seconds) ? seconds : -1)
             .FirstOrDefault(-1);
-        maxAge.ShouldBeGreaterThanOrEqualTo((long)TimeSpan.FromDays(365).TotalSeconds, $"Strict-Transport-Security should keep HTTPS for at least a year; it is '{transport}'.");
+        maxAge.ShouldBeGreaterThanOrEqualTo(
+            (long)TimeSpan.FromDays(365).TotalSeconds,
+            $"Strict-Transport-Security should keep HTTPS for at least a year; it is '{transport}'.");
     }
 
     [Fact]
@@ -314,29 +330,44 @@ public class SecurityHeadersTests
             $"In Development the edge answered Strict-Transport-Security '{string.Join(", ", Values(response, "Strict-Transport-Security"))}'; a browser would refuse plain HTTP to that host from then on.");
     }
 
-    private static void ShouldBeNosniffWithAStrictReferrerPolicy(HttpResponseMessage response, string request)
+    private static void ShouldBeNosniffWithAStrictReferrerPolicy(
+        HttpResponseMessage response,
+        string request)
     {
         Values(response, "X-Content-Type-Options").ShouldContain(
             "nosniff",
             $"{request} answered without X-Content-Type-Options: nosniff. Headers: {AllHeaders(response)}");
-        var referrer = Values(response, "Referrer-Policy").SelectMany(value => value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).LastOrDefault();
+        var referrer = Values(response, "Referrer-Policy").SelectMany(value => value.Split(
+            ',',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).LastOrDefault();
         referrer.ShouldNotBeNull($"{request} answered no Referrer-Policy. Headers: {AllHeaders(response)}");
-        StrictReferrerPolicies.ShouldContain(referrer, $"{request} answered Referrer-Policy '{referrer}'; it should be strict-origin-when-cross-origin or stricter ({string.Join(", ", StrictReferrerPolicies)}).");
+        StrictReferrerPolicies.ShouldContain(
+            referrer,
+            $"{request} answered Referrer-Policy '{referrer}'; it should be strict-origin-when-cross-origin or stricter ({string.Join(", ", StrictReferrerPolicies)}).");
     }
 
     /// <summary>What the Container Apps ingress sends the edge for a browser's HTTPS request: plain HTTP, with X-Forwarded-Proto.</summary>
     private static HttpRequestMessage AsTheIngressForwardsIt(string path)
     {
-        var request = path.StartsWith("/assets/", StringComparison.Ordinal) ? Requests.File(path) : Requests.Navigation(path);
+        var request = path.StartsWith(
+            "/assets/",
+            StringComparison.Ordinal) ? Requests.File(path) : Requests.Navigation(path);
         request.RequestUri = new Uri(new Uri("http://host.edge-tests.example"), path);
         request.Headers.Add("X-Forwarded-Proto", "https");
         request.Headers.Add("X-Forwarded-For", "203.0.113.7");
         return request;
     }
 
-    private static void Expect(Dictionary<string, string[]> directives, string name, string[] expected, string policy, List<string> problems)
+    private static void Expect(
+        Dictionary<string, string[]> directives,
+        string name,
+        string[] expected,
+        string policy,
+        List<string> problems)
     {
-        if (!directives.TryGetValue(name, out var sources) || !sources.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+        if (!directives.TryGetValue(name, out var sources) || !sources.SequenceEqual(
+            expected,
+            StringComparer.OrdinalIgnoreCase))
         {
             problems.Add($"{name} should be {string.Join(" ", expected)}; it is {(sources is null ? "missing" : $"[{string.Join(" ", sources)}]")}.");
         }
@@ -346,7 +377,9 @@ public class SecurityHeadersTests
     private static Dictionary<string, string[]> Directives(string policy)
     {
         var directives = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var directive in policy.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (var directive in policy.Split(
+            ';',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = directive.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             directives.TryAdd(parts[0], parts[1..]);
@@ -355,10 +388,14 @@ public class SecurityHeadersTests
         return directives;
     }
 
-    private static List<string> Values(HttpResponseMessage response, string header) =>
+    private static List<string> Values(
+        HttpResponseMessage response,
+        string header) =>
         [.. response.Headers.TryGetValues(header, out var values) ? values : [],
             .. response.Content.Headers.TryGetValues(header, out var contentValues) ? contentValues : []];
 
     private static string AllHeaders(HttpResponseMessage response) =>
-        string.Join("; ", response.Headers.Concat(response.Content.Headers).Select(header => $"{header.Key}: {string.Join(", ", header.Value)}"));
+        string.Join(
+            "; ",
+            response.Headers.Concat(response.Content.Headers).Select(header => $"{header.Key}: {string.Join(", ", header.Value)}"));
 }

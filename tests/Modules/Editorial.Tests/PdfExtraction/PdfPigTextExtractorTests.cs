@@ -28,7 +28,9 @@ public sealed class PdfPigTextExtractorTests
     [Fact]
     public void A_pdf_with_text_on_two_pages_is_complete_with_the_pages_text_in_order_joined_by_a_blank_line()
     {
-        var pdf = TestPdfs.Pages("Seite eins: Zytostatika werden getrennt gelagert.\nZweite Zeile ueber Kuehlung.", "Seite zwei: Handschuhe tragen.");
+        var pdf = TestPdfs.Pages(
+            "Seite eins: Zytostatika werden getrennt gelagert.\nZweite Zeile ueber Kuehlung.",
+            "Seite zwei: Handschuhe tragen.");
 
         var extracted = Extract(pdf);
 
@@ -58,7 +60,9 @@ public sealed class PdfPigTextExtractorTests
     [Theory]
     [InlineData(49, PdfTextExtraction.NoText)]
     [InlineData(50, PdfTextExtraction.Complete)]
-    public void Text_with_fewer_than_50_letters_is_no_text(int letters, PdfTextExtraction expected)
+    public void Text_with_fewer_than_50_letters_is_no_text(
+        int letters,
+        PdfTextExtraction expected)
     {
         // Digits, spaces and punctuation are no letters: a page number or a stamp is not a chapter's text.
         var pdf = TestPdfs.Pages($"{new string('A', letters)} 12345 - 67 / 89.", "- 2 -");
@@ -118,7 +122,10 @@ public sealed class PdfPigTextExtractorTests
     [Fact]
     public void The_documents_metadata_and_annotations_are_never_read()
     {
-        var pdf = TestPdfs.WithMetadata(Sentence + " Sie werden gekennzeichnet.", "Dr. Erika Mustermann", "https://example.org/intern/geheim");
+        var pdf = TestPdfs.WithMetadata(
+            Sentence + " Sie werden gekennzeichnet.",
+            "Dr. Erika Mustermann",
+            "https://example.org/intern/geheim");
 
         var extracted = Extract(pdf);
 
@@ -132,7 +139,9 @@ public sealed class PdfPigTextExtractorTests
     [Fact]
     public void Text_above_the_limit_is_cut_to_exactly_the_limit_and_truncated()
     {
-        var pdf = TestPdfs.Long(40, "Zytostatika werden getrennt von anderen Arzneimitteln gelagert und gekennzeichnet.");
+        var pdf = TestPdfs.Long(
+            40,
+            "Zytostatika werden getrennt von anderen Arzneimitteln gelagert und gekennzeichnet.");
 
         var extracted = Extract(pdf);
 
@@ -177,7 +186,9 @@ public sealed class PdfPigTextExtractorTests
         var extracted = Extract(TestPdfs.LettersThenEmoji(60, 3));
 
         extracted.Extraction.ShouldBe(PdfTextExtraction.Complete);
-        extracted.Text.ShouldNotBeNull().Value.ShouldBe(new string('A', 60) + string.Concat(Enumerable.Repeat("\U0001F600", 3)));
+        extracted.Text.ShouldNotBeNull().Value.ShouldBe(new string('A', 60) + string.Concat(Enumerable.Repeat(
+            "\U0001F600",
+            3)));
     }
 
     [Fact]
@@ -224,7 +235,9 @@ public sealed class PdfPigTextExtractorTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        Should.Throw<OperationCanceledException>(() => new PdfPigTextExtractor(logger).Extract(pdf, cancellation.Token));
+        Should.Throw<OperationCanceledException>(() => new PdfPigTextExtractor(logger).Extract(
+            pdf,
+            cancellation.Token));
         logger.Collector.Count.ShouldBe(0, "a cancellation is no unreadable file");
     }
 
@@ -233,7 +246,9 @@ public sealed class PdfPigTextExtractorTests
     {
         using var pdf = new OutOfMemoryPdf();
 
-        Should.Throw<OutOfMemoryException>(() => new PdfPigTextExtractor(logger).Extract(pdf.Memory, TestContext.Current.CancellationToken));
+        Should.Throw<OutOfMemoryException>(() => new PdfPigTextExtractor(logger).Extract(
+            pdf.Memory,
+            TestContext.Current.CancellationToken));
         logger.Collector.Count.ShouldBe(0, "running out of memory is no unreadable file");
     }
 
@@ -241,7 +256,10 @@ public sealed class PdfPigTextExtractorTests
     {
         for (var index = 0; index < text.Length; index++)
         {
-            if (Rune.DecodeFromUtf16(text.AsSpan(index), out _, out var consumed) != System.Buffers.OperationStatus.Done)
+            if (Rune.DecodeFromUtf16(
+                text.AsSpan(index),
+                out _,
+                out var consumed) != System.Buffers.OperationStatus.Done)
             {
                 return false;
             }
@@ -252,5 +270,7 @@ public sealed class PdfPigTextExtractorTests
         return true;
     }
 
-    private PdfChapterText Extract(byte[] pdf) => new PdfPigTextExtractor(logger).Extract(pdf, TestContext.Current.CancellationToken);
+    private PdfChapterText Extract(byte[] pdf) => new PdfPigTextExtractor(logger).Extract(
+        pdf,
+        TestContext.Current.CancellationToken);
 }

@@ -6,4 +6,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText
 /// What was extracted from a PDF chapter's pages: the outcome, and the text exactly when the outcome is
 /// <see cref="PdfTextExtraction.Complete"/> or <see cref="PdfTextExtraction.Truncated"/>.
 /// </summary>
-public sealed record PdfChapterText(PdfTextExtraction Extraction, Domain.CourseVersions.PdfText? Text);
+public sealed record PdfChapterText(
+    PdfTextExtraction Extraction,
+    Domain.CourseVersions.PdfText? Text);

@@ -33,6 +33,9 @@ public static class ProjectModel
     }
 
     /// <summary>The AppHost's parameter, or its default: empty for one without a default, which the client then reports.</summary>
-    private static string Parameter(IConfiguration configuration, string parameter, string fallback) =>
+    private static string Parameter(
+        IConfiguration configuration,
+        string parameter,
+        string fallback) =>
         configuration[$"Parameters:{parameter}"] is { Length: > 0 } value ? value : fallback;
 }

@@ -39,20 +39,40 @@ public class InvitationLinkWithdrawalRaceTests
         });
 
         var thrown = await Should.ThrowAsync<MailNotSentException>(
-            () => Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken));
+            () => Consumer().HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(refused);
         var records = logger.Collector.GetSnapshot();
         records.ShouldNotContain(record => record.Level >= LogLevel.Warning);
-        records.Where(record => record.Level == LogLevel.Information).ShouldHaveSingleItem().Message.ShouldContain(membership.Value.ToString(), Case.Sensitive);
+        records.Where(record => record.Level == LogLevel.Information).ShouldHaveSingleItem().Message.ShouldContain(
+            membership.Value.ToString(),
+            Case.Sensitive);
     }
 
     /// <summary>The pharmacy as a manager's revoke left it in the store: a separate instance, so the consumer's copy stays stale.</summary>
-    private void RevokedByAnotherWriter(Pharmacy pharmacy, MembershipId membership)
+    private void RevokedByAnotherWriter(
+        Pharmacy pharmacy,
+        MembershipId membership)
     {
         var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy));
-        var revoked = Pharmacy.Register(pharmacy.Id, pharmacy.Name, founder.Id, Owner, DisplayName.From("Olaf Owner"), founder.Email!, JobFunction.Pharmacist, TestPharmacies.RegisteredAt);
-        revoked.Invite(membership, Anna, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        var revoked = Pharmacy.Register(
+            pharmacy.Id,
+            pharmacy.Name,
+            founder.Id,
+            Owner,
+            DisplayName.From("Olaf Owner"),
+            founder.Email!,
+            JobFunction.Pharmacist,
+            TestPharmacies.RegisteredAt);
+        revoked.Invite(
+            membership,
+            Anna,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            TestPharmacies.RegisteredAt,
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
         revoked.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;

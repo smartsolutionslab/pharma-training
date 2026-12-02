@@ -42,14 +42,18 @@ public class IngressClientAddressTests
     [Fact]
     public async Task In_run_mode_the_edge_trusts_no_forwarded_hop()
     {
-        var forwarded = await ForwardedAsync(new Dictionary<string, string>(StringComparer.Ordinal), $"203.0.113.9, {Client}");
+        var forwarded = await ForwardedAsync(
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            $"203.0.113.9, {Client}");
 
         forwarded.ShouldNotContain("203.0.113.9");
         forwarded.ShouldNotContain(Client);
     }
 
     /// <summary>What the module service received as <c>X-Forwarded-For</c> for a call through the edge with this header.</summary>
-    private static async Task<string> ForwardedAsync(IReadOnlyDictionary<string, string> settings, string forwardedFor)
+    private static async Task<string> ForwardedAsync(
+        IReadOnlyDictionary<string, string> settings,
+        string forwardedFor)
     {
         await using var edge = await EdgeHost.ServingTheAppAsync("Production", settings);
         using var client = edge.CreateClient();

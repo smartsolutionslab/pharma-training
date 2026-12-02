@@ -34,9 +34,22 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var version = await CreateAsync(cancellationToken);
 
-        await using var gate = await LockVersionRowAndMigrationHistoryAsync(connectionString, version, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [], HoldVersion, Version(version), cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
+        await using var gate = await LockVersionRowAndMigrationHistoryAsync(
+            connectionString,
+            version,
+            cancellationToken);
+        await using var own = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            HoldVersion,
+            Version(version),
+            cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            ShareMigrationHistory,
+            Nothing(),
+            cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
@@ -54,10 +67,23 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var version = await CreateAsync(cancellationToken);
 
-        await using var gate = await EditorialDatabase.LockVersionRowAsync(connectionString, version, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [RowExclusiveMigrationHistory], HoldVersion, Version(version), cancellationToken);
+        await using var gate = await EditorialDatabase.LockVersionRowAsync(
+            connectionString,
+            version,
+            cancellationToken);
+        await using var own = await WaitingSession.StartAsync(
+            connectionString,
+            [RowExclusiveMigrationHistory],
+            HoldVersion,
+            Version(version),
+            cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            ShareMigrationHistory,
+            Nothing(),
+            cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
         await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 1, cancellationToken);
@@ -76,11 +102,31 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
         var anotherVersion = await CreateAsync(cancellationToken);
 
         await using var gate = await EditorialDatabase.LockAnswerOptionsAsync(connectionString, cancellationToken);
-        await using var addition = await WaitingSession.StartAsync(connectionString, [UpdateVersion, RowExclusiveMigrationHistory], RowExclusiveOptions, Version(version), cancellationToken);
+        await using var addition = await WaitingSession.StartAsync(
+            connectionString,
+            [UpdateVersion, RowExclusiveMigrationHistory],
+            RowExclusiveOptions,
+            Version(version),
+            cancellationToken);
         await addition.WaitUntilWaitingAsync(cancellationToken);
-        await using var removal = await WaitingSession.StartAsync(connectionString, [], UpdateVersion, Version(version), cancellationToken);
-        await using var queued = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
-        await using var otherVersions = await WaitingSession.StartAsync(connectionString, [UpdateVersion], RowExclusiveOptions, Version(anotherVersion), cancellationToken);
+        await using var removal = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            UpdateVersion,
+            Version(version),
+            cancellationToken);
+        await using var queued = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            ShareMigrationHistory,
+            Nothing(),
+            cancellationToken);
+        await using var otherVersions = await WaitingSession.StartAsync(
+            connectionString,
+            [UpdateVersion],
+            RowExclusiveOptions,
+            Version(anotherVersion),
+            cancellationToken);
         await removal.WaitUntilWaitingAsync(cancellationToken);
         await queued.WaitUntilWaitingAsync(cancellationToken);
         await otherVersions.WaitUntilWaitingAsync(cancellationToken);
@@ -95,7 +141,10 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
     }
 
     /// <summary>A gate like <see cref="EditorialDatabase.LockVersionRowAsync"/> that also holds <c>editorial."__EFMigrationsHistory"</c> in ROW EXCLUSIVE mode.</summary>
-    private static async Task<VersionLock> LockVersionRowAndMigrationHistoryAsync(string connectionString, Guid version, CancellationToken cancellationToken)
+    private static async Task<VersionLock> LockVersionRowAndMigrationHistoryAsync(
+        string connectionString,
+        Guid version,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         try
@@ -129,7 +178,10 @@ public class EditorialGateWaitersTests(AspireFixture aspire)
     private async Task<Guid> CreateAsync(CancellationToken cancellationToken)
     {
         using var client = await aspire.CreateHostClientAsync("editor");
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }

@@ -21,10 +21,7 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
         Ensure.That(model).IsNotNull();
 
         var (deploy, problem) = Workflows.Load("deploy.yml");
-        if (deploy is null)
-        {
-            return [problem!];
-        }
+        if (deploy is null) return [problem!];
 
         List<string> violations = [];
         violations.AddRange(Triggers(deploy)
@@ -64,7 +61,10 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
         return violations;
     }
 
-    private static IEnumerable<string> JobChecks(YamlNode workflow, string id, YamlNode job)
+    private static IEnumerable<string> JobChecks(
+        YamlNode workflow,
+        string id,
+        YamlNode job)
     {
         var env = Workflows.Env(workflow).Concat(Workflows.Env(job)).Concat(Workflows.Steps(job).SelectMany(Workflows.Env)).ToList();
         if (!env.Any(entry => entry.Name == "Azure__Location" && entry.Value == Location))
@@ -78,12 +78,16 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
         }
 
         var steps = Workflows.Steps(job).ToList();
-        if (!steps.Any(step => Workflows.Scalar(step, "uses")?.StartsWith("azure/login@", StringComparison.Ordinal) == true))
+        if (!steps.Any(step => Workflows.Scalar(step, "uses")?.StartsWith(
+            "azure/login@",
+            StringComparison.Ordinal) == true))
         {
             yield return $"deploy.yml job '{id}' does not sign in with azure/login.";
         }
 
-        foreach (var step in steps.Where(step => Workflows.Scalar(step, "run") is { } script && Tracing().IsMatch(script)))
+        foreach (var step in steps.Where(step => Workflows.Scalar(
+            step,
+            "run") is { } script && Tracing().IsMatch(script)))
         {
             yield return $"deploy.yml:{step.Start.Line}: a script in job '{id}' traces its commands (set -x), which prints the values it expands.";
         }
@@ -93,15 +97,25 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
     /// A run deploys staging alone unless whoever starts it asks for production: the boolean input <c>production</c>,
     /// <c>false</c> by default, and the production job runs only <c>if: inputs.production</c>.
     /// </summary>
-    private static IEnumerable<string> ProductionOnlyWhenAsked(YamlNode workflow, string id, YamlNode job)
+    private static IEnumerable<string> ProductionOnlyWhenAsked(
+        YamlNode workflow,
+        string id,
+        YamlNode job)
     {
-        var input = Workflows.Value(Workflows.Value(Workflows.Value(Workflows.Value(workflow, "on"), "workflow_dispatch"), "inputs"), "production");
-        if (input is null || Workflows.Scalar(input, "type") != "boolean" || Workflows.Scalar(input, "default") != "false")
+        var input = Workflows.Value(
+            Workflows.Value(Workflows.Value(Workflows.Value(workflow, "on"), "workflow_dispatch"), "inputs"),
+            "production");
+        if (input is null || Workflows.Scalar(input, "type") != "boolean" || Workflows.Scalar(
+            input,
+            "default") != "false")
         {
             yield return "deploy.yml's workflow_dispatch has no boolean input 'production' with default false; a run deploys staging alone unless whoever starts it asks for production.";
         }
 
-        var condition = Workflows.Scalar(job, "if")?.Replace("${{", string.Empty, StringComparison.Ordinal).Replace("}}", string.Empty, StringComparison.Ordinal).Trim();
+        var condition = Workflows.Scalar(job, "if")?.Replace(
+            "${{",
+            string.Empty,
+            StringComparison.Ordinal).Replace("}}", string.Empty, StringComparison.Ordinal).Trim();
         if (condition != "inputs.production")
         {
             yield return $"deploy.yml's production job '{id}' runs without being asked for (if: inputs.production); a run deploys staging alone by default.";
@@ -124,14 +138,16 @@ public sealed partial class DeployWorkflowDeploysStagingThenApprovedProduction :
     };
 
     /// <summary>The line of every scalar that reads the <c>secrets</c> context and is not an <c>env</c> entry's value.</summary>
-    private static IEnumerable<long> SecretsOutsideEnv(YamlNode node, bool inEnv) => node switch
-    {
-        YamlScalarNode { Value: { } value } when !inEnv && SecretsContext().IsMatch(value) => [node.Start.Line],
-        YamlMappingNode mapping => mapping.Children.SelectMany(entry =>
-            SecretsOutsideEnv(entry.Value, inEnv || entry.Key is YamlScalarNode { Value: "env" })),
-        YamlSequenceNode sequence => sequence.Children.SelectMany(child => SecretsOutsideEnv(child, inEnv)),
-        _ => [],
-    };
+    private static IEnumerable<long> SecretsOutsideEnv(
+        YamlNode node,
+        bool inEnv) => node switch
+        {
+            YamlScalarNode { Value: { } value } when !inEnv && SecretsContext().IsMatch(value) => [node.Start.Line],
+            YamlMappingNode mapping => mapping.Children.SelectMany(entry =>
+                SecretsOutsideEnv(entry.Value, inEnv || entry.Key is YamlScalarNode { Value: "env" })),
+            YamlSequenceNode sequence => sequence.Children.SelectMany(child => SecretsOutsideEnv(child, inEnv)),
+            _ => [],
+        };
 
     [GeneratedRegex(@"\$\{\{[^}]*\bsecrets\b")]
     private static partial Regex SecretsContext();

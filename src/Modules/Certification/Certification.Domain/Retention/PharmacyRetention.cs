@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Retentio
 /// </summary>
 public sealed class PharmacyRetention : Entity<PharmacyId>
 {
-    private PharmacyRetention(PharmacyId id, RetentionPeriod period)
+    private PharmacyRetention(
+        PharmacyId id,
+        RetentionPeriod period)
         : base(id)
     {
         Period = period;
@@ -17,7 +19,9 @@ public sealed class PharmacyRetention : Entity<PharmacyId>
 
     public RetentionPeriod Period { get; }
 
-    public static PharmacyRetention Chosen(PharmacyId pharmacy, RetentionPeriod period)
+    public static PharmacyRetention Chosen(
+        PharmacyId pharmacy,
+        RetentionPeriod period)
     {
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(period).IsNotNull();

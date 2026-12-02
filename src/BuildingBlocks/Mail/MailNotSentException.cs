@@ -17,20 +17,27 @@ public sealed class MailNotSentException : InvalidOperationException
     {
     }
 
-    public MailNotSentException(string message, Exception innerException)
+    public MailNotSentException(
+        string message,
+        Exception innerException)
         : base(message, innerException)
     {
     }
 
     /// <param name="message">The step and the codes, or the kind of failure, only.</param>
     /// <param name="mayHaveBeenDelivered">Whether the failure came once the mail was being handed to the server.</param>
-    public MailNotSentException(string message, bool mayHaveBeenDelivered)
+    public MailNotSentException(
+        string message,
+        bool mayHaveBeenDelivered)
         : base(message) => MayHaveBeenDelivered = mayHaveBeenDelivered;
 
     /// <param name="message">The step and the codes, or the kind of failure, only.</param>
     /// <param name="mayHaveBeenDelivered">Whether the failure came once the mail was being handed to the server.</param>
     /// <param name="recipientRefused">Whether the server refused the recipient for good (see <see cref="RecipientRefused"/>).</param>
-    public MailNotSentException(string message, bool mayHaveBeenDelivered, bool recipientRefused)
+    public MailNotSentException(
+        string message,
+        bool mayHaveBeenDelivered,
+        bool recipientRefused)
         : base(message)
     {
         MayHaveBeenDelivered = mayHaveBeenDelivered;

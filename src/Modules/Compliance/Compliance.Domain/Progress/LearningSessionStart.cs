@@ -11,7 +11,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 /// </summary>
 public sealed class LearningSessionStart : Entity<LearningSessionId>
 {
-    private LearningSessionStart(LearningSessionId id, PersonId learner, CourseId course, CourseVersionId version, Timestamp startedAt)
+    private LearningSessionStart(
+        LearningSessionId id,
+        PersonId learner,
+        CourseId course,
+        CourseVersionId version,
+        Timestamp startedAt)
         : base(id)
     {
         Learner = learner;
@@ -28,7 +33,12 @@ public sealed class LearningSessionStart : Entity<LearningSessionId>
 
     public Timestamp StartedAt { get; }
 
-    public static LearningSessionStart Of(LearningSessionId id, PersonId learner, CourseId course, CourseVersionId version, Timestamp startedAt)
+    public static LearningSessionStart Of(
+        LearningSessionId id,
+        PersonId learner,
+        CourseId course,
+        CourseVersionId version,
+        Timestamp startedAt)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(learner).IsNotNull();

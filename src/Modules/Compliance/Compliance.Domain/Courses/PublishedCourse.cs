@@ -9,7 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// </summary>
 public sealed class PublishedCourse
 {
-    private PublishedCourse(CourseId course, CourseVersion latest, PublishedCourseState state, IReadOnlyList<CourseVersion> versions)
+    private PublishedCourse(
+        CourseId course,
+        CourseVersion latest,
+        PublishedCourseState state,
+        IReadOnlyList<CourseVersion> versions)
     {
         Course = course;
         Latest = latest;
@@ -31,7 +35,10 @@ public sealed class PublishedCourse
     public IReadOnlyList<CourseVersion> Versions { get; }
 
     /// <summary>The course from its versions and retirements; none while no version of it has arrived.</summary>
-    public static Option<PublishedCourse> Of(CourseId course, IReadOnlyCollection<CourseVersion> versions, IReadOnlyCollection<CourseVersionRetirement> retirements)
+    public static Option<PublishedCourse> Of(
+        CourseId course,
+        IReadOnlyCollection<CourseVersion> versions,
+        IReadOnlyCollection<CourseVersionRetirement> retirements)
     {
         Ensure.That(course).IsNotNull();
         Ensure.That(versions).IsNotNull();
@@ -39,19 +46,20 @@ public sealed class PublishedCourse
         foreach (var version in versions)
         {
             Ensure.That(version, nameof(versions)).IsNotNull();
-            Ensure.That(version.Course.ToString(), nameof(versions)).Satisfies(_ => version.Course == course, $"version {version.Id} belongs to another course than {course}.");
+            Ensure.That(version.Course.ToString(), nameof(versions)).Satisfies(
+                _ => version.Course == course,
+                $"version {version.Id} belongs to another course than {course}.");
         }
 
         foreach (var retirement in retirements)
         {
             Ensure.That(retirement, nameof(retirements)).IsNotNull();
-            Ensure.That(retirement.Course.ToString(), nameof(retirements)).Satisfies(_ => retirement.Course == course, $"retirement of {retirement.Id} belongs to another course than {course}.");
+            Ensure.That(retirement.Course.ToString(), nameof(retirements)).Satisfies(
+                _ => retirement.Course == course,
+                $"retirement of {retirement.Id} belongs to another course than {course}.");
         }
 
-        if (versions.Count == 0)
-        {
-            return Option<PublishedCourse>.None;
-        }
+        if (versions.Count == 0) return Option<PublishedCourse>.None;
 
         var latest = versions.OrderByDescending(version => version.Number).First();
         var state = retirements.Any(retirement => retirement.Id == latest.Id) ? PublishedCourseState.Retired : PublishedCourseState.Available;
@@ -62,10 +70,7 @@ public sealed class PublishedCourse
     /// <summary>The version new sessions start on: the latest, unless it is retired.</summary>
     public Option<CourseVersion> CurrentVersion()
     {
-        if (State == PublishedCourseState.Retired)
-        {
-            return Option<CourseVersion>.None;
-        }
+        if (State == PublishedCourseState.Retired) return Option<CourseVersion>.None;
 
         return Option<CourseVersion>.Some(Latest);
     }
@@ -76,10 +81,7 @@ public sealed class PublishedCourse
         Ensure.That(version).IsNotNull();
 
         var found = Versions.FirstOrDefault(candidate => candidate.Id == version);
-        if (found is null)
-        {
-            return Option<CourseVersion>.None;
-        }
+        if (found is null) return Option<CourseVersion>.None;
 
         return Option<CourseVersion>.Some(found);
     }

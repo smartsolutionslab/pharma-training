@@ -31,7 +31,9 @@ public static class Broker
     /// the emulator holds a few connections per namespace, and the services take most of them, so a connection per test
     /// running in parallel would exceed its quota (<c>ConnectionsQuotaExceeded</c>).
     /// </summary>
-    public static async Task<BrokerConnection> ConnectAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    public static async Task<BrokerConnection> ConnectAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         Ensure.That(aspire).IsNotNull();
 
@@ -40,7 +42,10 @@ public static class Broker
         await Opening.WaitAsync(cancellationToken);
         try
         {
-            if (shared is not { } current || !string.Equals(current.ConnectionString, connectionString, StringComparison.Ordinal))
+            if (shared is not { } current || !string.Equals(
+                current.ConnectionString,
+                connectionString,
+                StringComparison.Ordinal))
             {
                 var management = aspire.App.GetEndpoint(Messaging, ManagementEndpoint);
                 var administration = new ServiceBusAdministrationClient(ServiceBusEmulator.ConnectionString($"sb://{management.Host}:{management.Port}"));
@@ -57,7 +62,10 @@ public static class Broker
     }
 
     /// <summary>Waits until the event's topic exists. The AppHost declares every topic, so it normally exists at once.</summary>
-    public static async Task WaitForExchangeAsync(BrokerConnection connection, string exchange, CancellationToken cancellationToken)
+    public static async Task WaitForExchangeAsync(
+        BrokerConnection connection,
+        string exchange,
+        CancellationToken cancellationToken)
     {
         Ensure.That(connection).IsNotNull();
 
@@ -75,26 +83,39 @@ public static class Broker
     }
 
     /// <summary>A subscription of the test's own to the event's topic, removed with the channel; answers its name.</summary>
-    public static async Task<string> BindQueueAsync(BrokerChannel channel, string exchange, CancellationToken cancellationToken)
+    public static async Task<string> BindQueueAsync(
+        BrokerChannel channel,
+        string exchange,
+        CancellationToken cancellationToken)
     {
         Ensure.That(channel).IsNotNull();
 
         var topic = Topic(exchange);
         var subscription = $"test-{Guid.CreateVersion7():N}"[..30];
-        await channel.Connection.Administration.CreateSubscriptionAsync(new CreateSubscriptionOptions(topic, subscription), cancellationToken);
+        await channel.Connection.Administration.CreateSubscriptionAsync(
+            new CreateSubscriptionOptions(topic, subscription),
+            cancellationToken);
         channel.Owns(topic, subscription);
         return $"{topic}/{subscription}";
     }
 
     /// <summary>The first message on the subscription that is the one wanted; the ones before it are taken off.</summary>
-    public static async Task<T> ReceiveAsync<T>(BrokerChannel channel, string queue, Func<T, bool> wanted, CancellationToken cancellationToken) =>
+    public static async Task<T> ReceiveAsync<T>(
+        BrokerChannel channel,
+        string queue,
+        Func<T, bool> wanted,
+        CancellationToken cancellationToken) =>
         (await ReceiveUntilAsync(channel, queue, wanted, cancellationToken))[^1];
 
     /// <summary>
     /// Every message on the subscription, in the order it delivers them, up to and including the first that is the last
     /// one wanted. A test that sends a last message after the ones it counts gets every one sent before it.
     /// </summary>
-    public static async Task<IReadOnlyList<T>> ReceiveUntilAsync<T>(BrokerChannel channel, string queue, Func<T, bool> last, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<T>> ReceiveUntilAsync<T>(
+        BrokerChannel channel,
+        string queue,
+        Func<T, bool> last,
+        CancellationToken cancellationToken)
     {
         Ensure.That(channel).IsNotNull();
         Ensure.That(last).IsNotNull();
@@ -115,27 +136,26 @@ public static class Broker
                 continue;
             }
 
-            if (!TryParse<T>(delivery, out var message))
-            {
-                continue;
-            }
+            if (!TryParse<T>(delivery, out var message)) continue;
 
             received.Add(message);
-            if (last(message))
-            {
-                return received;
-            }
+            if (last(message)) return received;
         }
     }
 
     /// <summary>The next message on the subscription, waiting a moment for one, or nothing.</summary>
-    public static async Task<T?> TryReceiveAsync<T>(BrokerChannel channel, string queue, CancellationToken cancellationToken)
+    public static async Task<T?> TryReceiveAsync<T>(
+        BrokerChannel channel,
+        string queue,
+        CancellationToken cancellationToken)
         where T : struct
     {
         Ensure.That(channel).IsNotNull();
 
         var delivery = await channel.ReceiverOf(queue).ReceiveMessageAsync(PollInterval, cancellationToken);
-        return delivery is null ? null : JsonSerializer.Deserialize<T>(delivery.Body.ToMemory().Span, JsonSerializerOptions.Web);
+        return delivery is null ? null : JsonSerializer.Deserialize<T>(
+            delivery.Body.ToMemory().Span,
+            JsonSerializerOptions.Web);
     }
 
     /// <summary>
@@ -143,7 +163,11 @@ public static class Broker
     /// before it are taken off. Wolverine puts the envelope id there, so a copy on a subscription of the test's own carries
     /// the id that a consuming service's inbox stores for its copy.
     /// </summary>
-    public static async Task<(Guid MessageId, JsonElement Body)> ReceiveWithMessageIdAsync(BrokerChannel channel, string queue, Func<JsonElement, bool> wanted, CancellationToken cancellationToken)
+    public static async Task<(Guid MessageId, JsonElement Body)> ReceiveWithMessageIdAsync(
+        BrokerChannel channel,
+        string queue,
+        Func<JsonElement, bool> wanted,
+        CancellationToken cancellationToken)
     {
         Ensure.That(channel).IsNotNull();
         Ensure.That(wanted).IsNotNull();
@@ -165,10 +189,7 @@ public static class Broker
             }
 
             received++;
-            if (!TryParse(delivery, out var body))
-            {
-                continue;
-            }
+            if (!TryParse(delivery, out var body)) continue;
 
             if (wanted(body))
             {
@@ -183,10 +204,14 @@ public static class Broker
     /// The body as JSON, or nothing for one that is not: other tests send malformed bodies through the same topics on
     /// purpose (<see cref="BrokerPublisherIntegrityTests"/>), and a subscription of the test's own receives them too.
     /// </summary>
-    private static bool TryParse(ServiceBusReceivedMessage delivery, out JsonElement body) => TryParse<JsonElement>(delivery, out body);
+    private static bool TryParse(
+        ServiceBusReceivedMessage delivery,
+        out JsonElement body) => TryParse<JsonElement>(delivery, out body);
 
     /// <summary>The body as a <typeparamref name="T"/>, or nothing for one that is not JSON of that shape.</summary>
-    private static bool TryParse<T>(ServiceBusReceivedMessage delivery, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? body)
+    private static bool TryParse<T>(
+        ServiceBusReceivedMessage delivery,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? body)
     {
         try
         {
@@ -205,7 +230,12 @@ public static class Broker
     /// <c>Subject</c>, the envelope id as its <c>MessageId</c> and the event as camelCase JSON. The emulator checks no role,
     /// so the test sends for any module.
     /// </summary>
-    public static Task SendAsync<T>(AspireFixture aspire, string type, T message, Guid messageId, CancellationToken cancellationToken) =>
+    public static Task SendAsync<T>(
+        AspireFixture aspire,
+        string type,
+        T message,
+        Guid messageId,
+        CancellationToken cancellationToken) =>
         SendThroughAsync(aspire, type, type, message, messageId, cancellationToken);
 
     /// <summary>
@@ -213,7 +243,13 @@ public static class Broker
     /// every consumer's check refuses and Wolverine dead-letters at once in every service subscribed to that topic
     /// (docs/adr/0053).
     /// </summary>
-    public static async Task SendThroughAsync<T>(AspireFixture aspire, string topicOf, string type, T message, Guid messageId, CancellationToken cancellationToken)
+    public static async Task SendThroughAsync<T>(
+        AspireFixture aspire,
+        string topicOf,
+        string type,
+        T message,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await ConnectAsync(aspire, cancellationToken);
         await WaitForExchangeAsync(connection, topicOf, cancellationToken);

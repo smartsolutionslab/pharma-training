@@ -7,4 +7,10 @@ var configuration = new ConfigurationBuilder()
     .AddCommandLine(args)
     .Build();
 using var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false };
-return await SeederRun.RunAsync(configuration, SeedPlan.Demo, handler, TimeProvider.System, Console.Out, CancellationToken.None);
+return await SeederRun.RunAsync(
+    configuration,
+    SeedPlan.Demo,
+    handler,
+    TimeProvider.System,
+    Console.Out,
+    CancellationToken.None);

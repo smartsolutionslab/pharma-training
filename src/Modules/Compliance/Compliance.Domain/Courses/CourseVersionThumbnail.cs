@@ -9,12 +9,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// </summary>
 public sealed class CourseVersionThumbnail : Entity<CourseVersionId>
 {
-    private CourseVersionThumbnail(CourseVersionId id, ThumbnailType type)
+    private CourseVersionThumbnail(
+        CourseVersionId id,
+        ThumbnailType type)
         : base(id) => Type = type;
 
     public ThumbnailType Type { get; }
 
-    public static CourseVersionThumbnail Of(CourseVersionId id, ThumbnailType type)
+    public static CourseVersionThumbnail Of(
+        CourseVersionId id,
+        ThumbnailType type)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That((int)type, nameof(type)).Satisfies(_ => Enum.IsDefined(type), "must be Png, Jpeg or Webp.");

@@ -40,7 +40,10 @@ internal sealed class SmtpTestServer : IAsyncDisposable
     {
     }
 
-    private SmtpTestServer((string Verb, string Answer)? refuse, string? reset, string[] held)
+    private SmtpTestServer(
+        (string Verb, string Answer)? refuse,
+        string? reset,
+        string[] held)
     {
         refusal = refuse;
         resetAt = reset;
@@ -86,7 +89,9 @@ internal sealed class SmtpTestServer : IAsyncDisposable
         }
     }
 
-    private async Task AnswerAsync(TcpClient client, CancellationToken cancellationToken)
+    private async Task AnswerAsync(
+        TcpClient client,
+        CancellationToken cancellationToken)
     {
         await using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.ASCII);
@@ -113,7 +118,10 @@ internal sealed class SmtpTestServer : IAsyncDisposable
                 var start = line.IndexOf('<', StringComparison.Ordinal);
                 var end = line.LastIndexOf('>');
                 var address = start >= 0 && end > start ? line[(start + 1)..end] : string.Empty;
-                await writer.WriteLineAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, refused.Answer, address));
+                await writer.WriteLineAsync(string.Format(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    refused.Answer,
+                    address));
                 continue;
             }
 
@@ -144,7 +152,9 @@ internal sealed class SmtpTestServer : IAsyncDisposable
         }
     }
 
-    private static async Task<string> ReadDataAsync(StreamReader reader, CancellationToken cancellationToken)
+    private static async Task<string> ReadDataAsync(
+        StreamReader reader,
+        CancellationToken cancellationToken)
     {
         var data = new StringBuilder();
         while (await reader.ReadLineAsync(cancellationToken) is { } line && line != ".")

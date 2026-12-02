@@ -45,7 +45,10 @@ public class CatalogSupersededVersionsTests(AspireFixture aspire)
     private static Uri CoursesUri(int page) => new($"/catalog/courses?page={page}&pageSize=100", UriKind.Relative);
 
     /// <summary>The version is stored once Catalog answers it.</summary>
-    private static async Task<ReadVersion> WaitUntilReadableAsync(HttpClient client, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<ReadVersion> WaitUntilReadableAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -66,7 +69,10 @@ public class CatalogSupersededVersionsTests(AspireFixture aspire)
     }
 
     /// <summary>Every entry of the course in the list, read a page at a time until the pages run out.</summary>
-    private static async Task<List<ListedCourse>> ListedAsync(HttpClient client, Guid courseId, CancellationToken cancellationToken)
+    private static async Task<List<ListedCourse>> ListedAsync(
+        HttpClient client,
+        Guid courseId,
+        CancellationToken cancellationToken)
     {
         List<ListedCourse> found = [];
         for (var page = 1; ; page++)
@@ -74,16 +80,29 @@ public class CatalogSupersededVersionsTests(AspireFixture aspire)
             var courses = await client.GetFromJsonAsync<CoursePage>(CoursesUri(page), cancellationToken);
             courses.ShouldNotBeNull();
             found.AddRange(courses.Items.Where(course => course.CourseId == courseId));
-            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount)
-            {
-                return found;
-            }
+            if (courses.Items.Count == 0 || page * courses.PageSize >= courses.TotalCount) return found;
         }
     }
 
-    private sealed record ReadVersion(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, bool IsRetired, string Status);
+    private sealed record ReadVersion(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        bool IsRetired,
+        string Status);
 
-    private sealed record ListedCourse(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths);
+    private sealed record ListedCourse(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths);
 
-    private sealed record CoursePage(IReadOnlyList<ListedCourse> Items, int TotalCount, int Page, int PageSize);
+    private sealed record CoursePage(
+        IReadOnlyList<ListedCourse> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 }

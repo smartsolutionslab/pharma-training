@@ -10,24 +10,33 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// </summary>
 public static class QuestionTypeMappings
 {
-    public static EditorialQuestionType ToDto(this QuestionType type) => type switch
+    extension(QuestionType type)
     {
-        QuestionType.SingleChoice => EditorialQuestionType.SingleChoice,
-        QuestionType.MultipleChoice => EditorialQuestionType.MultipleChoice,
-        _ => throw new UnreachableException($"Undefined question type {type}."),
-    };
+        public EditorialQuestionType ToDto() => type switch
+        {
+            QuestionType.SingleChoice => EditorialQuestionType.SingleChoice,
+            QuestionType.MultipleChoice => EditorialQuestionType.MultipleChoice,
+            _ => throw new UnreachableException($"Undefined question type {type}."),
+        };
+    }
 
-    public static QuestionType ToDomain(this EditorialQuestionType type) => type switch
+    extension(EditorialQuestionType type)
     {
-        EditorialQuestionType.SingleChoice => QuestionType.SingleChoice,
-        EditorialQuestionType.MultipleChoice => QuestionType.MultipleChoice,
-        _ => throw new UnreachableException($"Undefined question type {type}."),
-    };
+        public QuestionType ToDomain() => type switch
+        {
+            EditorialQuestionType.SingleChoice => QuestionType.SingleChoice,
+            EditorialQuestionType.MultipleChoice => QuestionType.MultipleChoice,
+            _ => throw new UnreachableException($"Undefined question type {type}."),
+        };
+    }
 
-    public static QuestionTypeV1 ToV1(this QuestionType type) => type switch
+    extension(QuestionType type)
     {
-        QuestionType.SingleChoice => QuestionTypeV1.SingleChoice,
-        QuestionType.MultipleChoice => QuestionTypeV1.MultipleChoice,
-        _ => throw new UnreachableException($"Undefined question type {type}."),
-    };
+        public QuestionTypeV1 ToV1() => type switch
+        {
+            QuestionType.SingleChoice => QuestionTypeV1.SingleChoice,
+            QuestionType.MultipleChoice => QuestionTypeV1.MultipleChoice,
+            _ => throw new UnreachableException($"Undefined question type {type}."),
+        };
+    }
 }

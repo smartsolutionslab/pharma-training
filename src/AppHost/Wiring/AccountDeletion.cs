@@ -19,36 +19,47 @@ public static class AccountDeletion
 
     private const string SecretName = "keycloak-erasure-client-secret";
 
-    /// <summary>Gives Keycloak's realm import the client's secret, and returns its parameter for the services that manage accounts.</summary>
-    public static IResourceBuilder<ParameterResource> WithErasureClient(this IResourceBuilder<ContainerResource> keycloak, DeploymentSecrets secrets)
+    extension(IResourceBuilder<ContainerResource> keycloak)
     {
-        ArgumentNullException.ThrowIfNull(keycloak);
-        ArgumentNullException.ThrowIfNull(secrets);
+        /// <summary>Gives Keycloak's realm import the client's secret, and returns its parameter for the services that manage accounts.</summary>
+        public IResourceBuilder<ParameterResource> WithErasureClient(DeploymentSecrets secrets)
+        {
+            ArgumentNullException.ThrowIfNull(keycloak);
+            ArgumentNullException.ThrowIfNull(secrets);
 
-        var secret = secrets.IsPublishing
-            ? secrets.Secret(SecretName)
-            : keycloak.ApplicationBuilder.AddParameter(SecretName, new GenerateParameterDefault { MinLength = 32, Special = false }, secret: true, persist: true);
-        keycloak.WithSecret("KEYCLOAK_ERASURE_CLIENT_SECRET", secret, secrets);
-        return secret;
+            var secret = secrets.IsPublishing
+                ? secrets.Secret(SecretName)
+                : keycloak.ApplicationBuilder.AddParameter(
+                    SecretName,
+                    new GenerateParameterDefault { MinLength = 32, Special = false },
+                    secret: true,
+                    persist: true);
+            keycloak.WithSecret("KEYCLOAK_ERASURE_CLIENT_SECRET", secret, secrets);
+            return secret;
+        }
     }
 
-    /// <summary>
-    /// Gives a service that deletes accounts Keycloak's internal address (published, Keycloak's internal URL: the auth
-    /// proxy forwards no <c>/admin</c>), the realm, the client's id and its secret, under <c>Keycloak__Accounts__*</c>.
-    /// </summary>
-    public static IResourceBuilder<DotnetProjectResource> ManagesAccounts(
-        this IResourceBuilder<DotnetProjectResource> service,
-        IResourceBuilder<ContainerResource> keycloak,
-        IResourceBuilder<ParameterResource> secret,
-        DeploymentSecrets secrets)
+    extension(IResourceBuilder<DotnetProjectResource> service)
     {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(keycloak);
+        /// <summary>
+        /// Gives a service that deletes accounts Keycloak's internal address (published, Keycloak's internal URL: the auth
+        /// proxy forwards no <c>/admin</c>), the realm, the client's id and its secret, under <c>Keycloak__Accounts__*</c>.
+        /// </summary>
+        public IResourceBuilder<DotnetProjectResource> ManagesAccounts(
+            IResourceBuilder<ContainerResource> keycloak,
+            IResourceBuilder<ParameterResource> secret,
+            DeploymentSecrets secrets)
+        {
+            ArgumentNullException.ThrowIfNull(service);
+            ArgumentNullException.ThrowIfNull(keycloak);
 
-        return service
-            .WithEnvironment("Keycloak__Accounts__Address", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}"))
-            .WithEnvironment("Keycloak__Accounts__Realm", AuthProxy.Realm)
-            .WithEnvironment("Keycloak__Accounts__ClientId", ClientId)
-            .WithSecret("Keycloak__Accounts__ClientSecret", secret, secrets);
+            return service
+                .WithEnvironment(
+                    "Keycloak__Accounts__Address",
+                    ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}"))
+                .WithEnvironment("Keycloak__Accounts__Realm", AuthProxy.Realm)
+                .WithEnvironment("Keycloak__Accounts__ClientId", ClientId)
+                .WithSecret("Keycloak__Accounts__ClientSecret", secret, secrets);
+        }
     }
 }

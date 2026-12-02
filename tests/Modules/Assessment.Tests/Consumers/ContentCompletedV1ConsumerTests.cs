@@ -115,7 +115,10 @@ public class ContentCompletedV1ConsumerTests
         await HandleAsync(completed);
         time.Advance(TimeSpan.FromHours(1));
         await ExhaustAsync(completed);
-        var next = completed with { Metadata = new EventMetadata(Guid.CreateVersion7(), Start.AddHours(1).AddSeconds(1)) };
+        var next = completed with
+        {
+            Metadata = new EventMetadata(Guid.CreateVersion7(), Start.AddHours(1).AddSeconds(1))
+        };
         time.Advance(TimeSpan.FromDays(30));
 
         await HandleAsync(next);
@@ -137,7 +140,10 @@ public class ContentCompletedV1ConsumerTests
         Stream(completed)[^1].ShouldBeOfType<ExaminationUnlocked>().UnlockedAt.ShouldBe(Timestamp.From(Start.AddDays(2)));
         var examination = await LoadAsync(completed);
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
-        examination.StartAttempt(AttemptId.New(), [Question], Timestamp.From(time.GetUtcNow())).IsSuccess.ShouldBeTrue();
+        examination.StartAttempt(
+            AttemptId.New(),
+            [Question],
+            Timestamp.From(time.GetUtcNow())).IsSuccess.ShouldBeTrue();
         examination.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
         handled.Handled.Count.ShouldBe(2);
     }
@@ -172,7 +178,10 @@ public class ContentCompletedV1ConsumerTests
         await HandleAsync(completed);
         time.Advance(TimeSpan.FromHours(1));
         await ExhaustAsync(completed);
-        var stale = completed with { Metadata = new EventMetadata(Guid.CreateVersion7(), Start.AddHours(1).AddMinutes(minutesFromExhaustion)) };
+        var stale = completed with
+        {
+            Metadata = new EventMetadata(Guid.CreateVersion7(), Start.AddHours(1).AddMinutes(minutesFromExhaustion))
+        };
 
         await HandleAsync(stale);
 
@@ -270,7 +279,10 @@ public class ContentCompletedV1ConsumerTests
             nameof(ContentCompletedV1.CourseId) => completed with { CourseId = Guid.Empty },
             nameof(ContentCompletedV1.CourseVersionId) => completed with { CourseVersionId = Guid.Empty },
             nameof(EventMetadata.EventIdentifier) => completed with { Metadata = new EventMetadata(Guid.Empty, Start) },
-            nameof(EventMetadata.OccurredAt) => completed with { Metadata = new EventMetadata(Guid.CreateVersion7(), default) },
+            nameof(EventMetadata.OccurredAt) => completed with
+            {
+                Metadata = new EventMetadata(Guid.CreateVersion7(), default)
+            },
             _ => throw new InvalidOperationException($"{field} is no id of the event."),
         };
 
@@ -337,7 +349,9 @@ public class ContentCompletedV1ConsumerTests
             AttemptNumber.From(3));
 
     private Task HandleAsync(ContentCompletedV1 completed) =>
-        new ContentCompletedV1Consumer(examinations, handled, handled, time, logger).HandleAsync(completed, TestContext.Current.CancellationToken);
+        new ContentCompletedV1Consumer(examinations, handled, handled, time, logger).HandleAsync(
+            completed,
+            TestContext.Current.CancellationToken);
 
     private async Task DeliverIgnoringRefusalAsync(ContentCompletedV1 completed)
     {
@@ -356,7 +370,9 @@ public class ContentCompletedV1ConsumerTests
 
     private async Task<Examination> LoadAsync(ContentCompletedV1 completed)
     {
-        var loaded = await examinations.LoadAsync<Examination>(ExaminationId.For(LearningSessionId.From(completed.SessionId)), TestContext.Current.CancellationToken);
+        var loaded = await examinations.LoadAsync<Examination>(
+            ExaminationId.For(LearningSessionId.From(completed.SessionId)),
+            TestContext.Current.CancellationToken);
         loaded.HasValue.ShouldBeTrue("the session's examination is stored");
         return loaded.Value;
     }
@@ -381,7 +397,10 @@ public class ContentCompletedV1ConsumerTests
         await examinations.SaveAsync(examination, TestContext.Current.CancellationToken);
     }
 
-    private AttemptOutcome Submit(Examination examination, TestDefinition definition, AnswerOptionId chosen)
+    private AttemptOutcome Submit(
+        Examination examination,
+        TestDefinition definition,
+        AnswerOptionId chosen)
     {
         var now = Timestamp.From(time.GetUtcNow());
         examination.StartAttempt(AttemptId.New(), [Question], now).IsSuccess.ShouldBeTrue();

@@ -46,7 +46,9 @@ internal static class LearningDatabase
     public static readonly TimeSpan ShortVideoWatched = TimeSpan.FromSeconds(1);
 
     /// <summary>A version of a new course with one text, one PDF and one video chapter of <paramref name="videoSeconds"/>, listed out of reading order.</summary>
-    public static PublishedEvent Published(Guid courseVersionId, int videoSeconds = 420) =>
+    public static PublishedEvent Published(
+        Guid courseVersionId,
+        int videoSeconds = 420) =>
         new(
             Guid.CreateVersion7(),
             courseVersionId,
@@ -61,20 +63,44 @@ internal static class LearningDatabase
             new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
     /// <summary>Sends the version as V3, with its chapters released by claim check, under a new envelope id and waits until Learning's inbox has handled it.</summary>
-    public static async Task DeliverAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken) =>
-        await DeliverAsync(aspire, PublishedType, await AnnouncedAsync(aspire, published, cancellationToken), cancellationToken);
+    public static async Task DeliverAsync(
+        AspireFixture aspire,
+        PublishedEvent published,
+        CancellationToken cancellationToken) =>
+        await DeliverAsync(
+            aspire,
+            PublishedType,
+            await AnnouncedAsync(aspire, published, cancellationToken),
+            cancellationToken);
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    public static Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken)
+    public static Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        AspireFixture aspire,
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         Ensure.That(published).IsNotNull();
 
         return CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
     }
 
     /// <summary>Sends any event under a new envelope id and waits until Learning's inbox has handled it.</summary>
-    public static async Task DeliverAsync<T>(AspireFixture aspire, string type, T message, CancellationToken cancellationToken)
+    public static async Task DeliverAsync<T>(
+        AspireFixture aspire,
+        string type,
+        T message,
+        CancellationToken cancellationToken)
     {
         // A tombstoned person's membership message is dropped and its handled envelope swept (#439), maybe before a
         // poll sees it Handled, so the sweep waits until this barrier is past.
@@ -85,11 +111,18 @@ internal static class LearningDatabase
     }
 
     /// <summary>Makes the person a member of a fresh pharmacy in Learning's copy, and answers the membership's id.</summary>
-    public static Task<Guid> MemberAsync(AspireFixture aspire, Guid person, CancellationToken cancellationToken) =>
+    public static Task<Guid> MemberAsync(
+        AspireFixture aspire,
+        Guid person,
+        CancellationToken cancellationToken) =>
         MemberAsync(aspire, person, Guid.CreateVersion7(), cancellationToken);
 
     /// <summary>Makes the person a member of the pharmacy in Learning's copy, and answers the membership's id.</summary>
-    public static async Task<Guid> MemberAsync(AspireFixture aspire, Guid person, Guid pharmacy, CancellationToken cancellationToken)
+    public static async Task<Guid> MemberAsync(
+        AspireFixture aspire,
+        Guid person,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         var started = Started(Guid.CreateVersion7(), person, pharmacy);
         await DeliverAsync(aspire, StartedType, started, cancellationToken);
@@ -97,31 +130,73 @@ internal static class LearningDatabase
     }
 
     /// <summary>Ends the membership in Learning's copy.</summary>
-    public static Task EndAsync(AspireFixture aspire, Guid membership, Guid person, Guid pharmacy, CancellationToken cancellationToken) =>
+    public static Task EndAsync(
+        AspireFixture aspire,
+        Guid membership,
+        Guid person,
+        Guid pharmacy,
+        CancellationToken cancellationToken) =>
         DeliverAsync(aspire, EndedType, Ended(membership, person, pharmacy), cancellationToken);
 
     /// <summary>A membership's start as Organisation publishes it.</summary>
-    public static StartedEvent Started(Guid membership, Guid person, Guid pharmacy) =>
-        new(membership, person, pharmacy, $"Learner {person}", "Pta", "Employee", TimeProvider.System.GetUtcNow(), new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+    public static StartedEvent Started(
+        Guid membership,
+        Guid person,
+        Guid pharmacy) =>
+        new(
+            membership,
+            person,
+            pharmacy,
+            $"Learner {person}",
+            "Pta",
+            "Employee",
+            TimeProvider.System.GetUtcNow(),
+            new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
     /// <summary>A change of a membership's job function or role as Organisation publishes it; version 2 is the first change.</summary>
-    public static ChangedEvent Changed(Guid membership, Guid person, Guid pharmacy, int version) =>
-        new(membership, person, pharmacy, $"Learner {person}", "Pta", "Manager", version, new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+    public static ChangedEvent Changed(
+        Guid membership,
+        Guid person,
+        Guid pharmacy,
+        int version) =>
+        new(
+            membership,
+            person,
+            pharmacy,
+            $"Learner {person}",
+            "Pta",
+            "Manager",
+            version,
+            new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
     /// <summary>A membership's ending as Organisation publishes it.</summary>
-    public static EndedEvent Ended(Guid membership, Guid person, Guid pharmacy) =>
-        new(membership, person, pharmacy, TimeProvider.System.GetUtcNow(), new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+    public static EndedEvent Ended(
+        Guid membership,
+        Guid person,
+        Guid pharmacy) =>
+        new(
+            membership,
+            person,
+            pharmacy,
+            TimeProvider.System.GetUtcNow(),
+            new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
     /// <summary>The retirement of the published version, under metadata of its own each time it is built.</summary>
     public static RetiredEvent Retired(PublishedEvent published)
     {
         Ensure.That(published).IsNotNull();
 
-        return new(published.CourseId, published.CourseVersionId, new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+        return new(
+            published.CourseId,
+            published.CourseVersionId,
+            new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
     }
 
     /// <summary>Sends the retirement under a new envelope id and waits until Learning's inbox has handled it.</summary>
-    public static async Task DeliverAsync(AspireFixture aspire, RetiredEvent retired, CancellationToken cancellationToken)
+    public static async Task DeliverAsync(
+        AspireFixture aspire,
+        RetiredEvent retired,
+        CancellationToken cancellationToken)
     {
         var messageId = Guid.CreateVersion7();
         await Broker.SendAsync(aspire, RetiredType, retired, messageId, cancellationToken);
@@ -132,19 +207,21 @@ internal static class LearningDatabase
     /// The barrier: Learning's durable inbox marks the envelope handled once its consumer is done with it. A later
     /// message is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    public static async Task WaitUntilHandledAsync(AspireFixture aspire, Guid messageId, CancellationToken cancellationToken)
+    public static async Task WaitUntilHandledAsync(
+        AspireFixture aspire,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new NpgsqlCommand("select status from wolverine.wolverine_incoming_envelopes where id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", messageId);
             var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled")
-            {
-                return;
-            }
+            if (status == "Handled") return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
@@ -156,23 +233,41 @@ internal static class LearningDatabase
     }
 
     /// <summary>Polls Learning's copy of the published versions until it holds the version, which only its consumer of Editorial's announcement writes.</summary>
-    public static async Task WaitUntilHeldAsync(AspireFixture aspire, Guid courseVersionId, CancellationToken cancellationToken)
+    public static async Task WaitUntilHeldAsync(
+        AspireFixture aspire,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
-        while (await CountAsync(aspire, "select count(*) from learning.course_versions where id = @id", courseVersionId, cancellationToken) == 0)
+        while (await CountAsync(
+            aspire,
+            "select count(*) from learning.course_versions where id = @id",
+            courseVersionId,
+            cancellationToken) == 0)
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"Learning never received course version {courseVersionId}.");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                WaitTimeout,
+                $"Learning never received course version {courseVersionId}.");
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
     /// <summary>Polls Learning's retirements until it holds the version's, which only its consumer of Editorial's retirement writes.</summary>
-    public static async Task WaitUntilRetiredAsync(AspireFixture aspire, Guid courseVersionId, CancellationToken cancellationToken)
+    public static async Task WaitUntilRetiredAsync(
+        AspireFixture aspire,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
-        while (await CountAsync(aspire, "select count(*) from learning.course_version_retirements where course_version_id = @id", courseVersionId, cancellationToken) == 0)
+        while (await CountAsync(
+            aspire,
+            "select count(*) from learning.course_version_retirements where course_version_id = @id",
+            courseVersionId,
+            cancellationToken) == 0)
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"Learning never heard that course version {courseVersionId} was retired.");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                WaitTimeout,
+                $"Learning never heard that course version {courseVersionId} was retired.");
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
@@ -182,7 +277,10 @@ internal static class LearningDatabase
     /// announcement, as a crash between the report's append and its outbox commit leaves it (#277); answers the stream
     /// version Marten stored it at. The session's view is not projected, as the report's own append would project it.
     /// </summary>
-    public static async Task<long> PlantCompletionAsync(AspireFixture aspire, PlantedContentCompleted completed, CancellationToken cancellationToken)
+    public static async Task<long> PlantCompletionAsync(
+        AspireFixture aspire,
+        PlantedContentCompleted completed,
+        CancellationToken cancellationToken)
     {
         Ensure.That(completed).IsNotNull();
 
@@ -202,16 +300,24 @@ internal static class LearningDatabase
         await session.SaveChangesAsync(cancellationToken);
 
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select version from learning.mt_events where id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "select version from learning.mt_events where id = @id",
+            connection);
         command.Parameters.AddWithValue("id", planted.Id);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Learning's event store holds no event {planted.Id}."));
     }
 
     /// <summary>The stream version of the stream's only event of the stored type (<c>content_completed</c>).</summary>
-    public static async Task<long> StoredVersionAsync(AspireFixture aspire, Guid stream, string type, CancellationToken cancellationToken)
+    public static async Task<long> StoredVersionAsync(
+        AspireFixture aspire,
+        Guid stream,
+        string type,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select version from learning.mt_events where stream_id = @stream and type = @type", connection);
+        await using var command = new NpgsqlCommand(
+            "select version from learning.mt_events where stream_id = @stream and type = @type",
+            connection);
         command.Parameters.AddWithValue("stream", stream);
         command.Parameters.AddWithValue("type", type);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -225,17 +331,27 @@ internal static class LearningDatabase
     }
 
     /// <summary>How many markers Learning holds for the stored event at the stream's version (#277): one once it was announced.</summary>
-    public static async Task<long> CountAnnouncedAsync(AspireFixture aspire, Guid stream, long version, CancellationToken cancellationToken)
+    public static async Task<long> CountAnnouncedAsync(
+        AspireFixture aspire,
+        Guid stream,
+        long version,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select count(*) from learning.announced_events where stream_id = @stream and stream_version = @version", connection);
+        await using var command = new NpgsqlCommand(
+            "select count(*) from learning.announced_events where stream_id = @stream and stream_version = @version",
+            connection);
         command.Parameters.AddWithValue("stream", stream);
         command.Parameters.AddWithValue("version", version);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
     /// <summary>How many sessions the learner has on the version, as Learning's session view holds them.</summary>
-    public static async Task<long> CountSessionsAsync(AspireFixture aspire, Guid learner, Guid courseVersionId, CancellationToken cancellationToken)
+    public static async Task<long> CountSessionsAsync(
+        AspireFixture aspire,
+        Guid learner,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -246,7 +362,11 @@ internal static class LearningDatabase
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
-    public static async Task<long> CountAsync(AspireFixture aspire, string query, Guid id, CancellationToken cancellationToken)
+    public static async Task<long> CountAsync(
+        AspireFixture aspire,
+        string query,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(query, connection);
@@ -254,7 +374,9 @@ internal static class LearningDatabase
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
-    public static async Task<NpgsqlConnection> OpenAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    public static async Task<NpgsqlConnection> OpenAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("learning-database", cancellationToken)
             ?? throw new InvalidOperationException("Learning's database has no connection string.");
@@ -263,17 +385,57 @@ internal static class LearningDatabase
         return connection;
     }
 
-    public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    public sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    public sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    public sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    public sealed record RetiredEvent(Guid CourseId, Guid CourseVersionId, EventMetadata Metadata);
+    public sealed record RetiredEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        EventMetadata Metadata);
 
-    public sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    public sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 
-    public sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    public sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    public sealed record ChangedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, int Version, EventMetadata Metadata);
+    public sealed record ChangedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        int Version,
+        EventMetadata Metadata);
 
-    public sealed record EndedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, DateTimeOffset EndedAt, EventMetadata Metadata);
+    public sealed record EndedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        DateTimeOffset EndedAt,
+        EventMetadata Metadata);
 }

@@ -12,7 +12,9 @@ public sealed record TestDefinition(
     AttemptNumber MaxAttempts)
 {
     /// <summary>A question counts as right only if exactly the correct options were chosen (single and multiple choice).</summary>
-    public AnswerVerdict Judge(QuestionVersionId question, IReadOnlyCollection<AnswerOptionId> chosen)
+    public AnswerVerdict Judge(
+        QuestionVersionId question,
+        IReadOnlyCollection<AnswerOptionId> chosen)
     {
         Ensure.That(question).IsNotNull();
         Ensure.That(chosen).IsNotNull();

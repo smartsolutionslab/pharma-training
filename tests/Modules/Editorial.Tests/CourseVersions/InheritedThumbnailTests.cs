@@ -36,7 +36,13 @@ public class InheritedThumbnailTests
         var next = NextInReview(first);
         store.Stored.AddRange([first, next]);
 
-        var published = await new PublishCourseVersionHandler(store, store, urls, new InMemoryBlobWrites(), ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(
+            store,
+            store,
+            urls,
+            new InMemoryBlobWrites(),
+            ReviewSettings.Default,
+            time)
             .HandleAsync(new PublishCourseVersion(next.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
@@ -57,7 +63,13 @@ public class InheritedThumbnailTests
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var published = await new PublishCourseVersionHandler(store, store, urls, new InMemoryBlobWrites(), ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(
+            store,
+            store,
+            urls,
+            new InMemoryBlobWrites(),
+            ReviewSettings.Default,
+            time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
@@ -72,7 +84,9 @@ public class InheritedThumbnailTests
         version.SetThumbnail(BlobReference.From($"course-versions/{version.Id.Value:D}/thumbnails/{Guid.CreateVersion7():D}.svg")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+            new GetCourseVersion(version.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
         read.Value.ThumbnailUrl.ShouldBeNull();
@@ -83,11 +97,15 @@ public class InheritedThumbnailTests
     [InlineData(".png", ThumbnailType.Png)]
     [InlineData(".jpg", ThumbnailType.Jpeg)]
     [InlineData(".webp", ThumbnailType.Webp)]
-    public void A_thumbnails_type_is_read_from_its_extension_whichever_version_issued_it(string extension, ThumbnailType type)
+    public void A_thumbnails_type_is_read_from_its_extension_whichever_version_issued_it(
+        string extension,
+        ThumbnailType type)
     {
         var earlier = Draft();
 
-        ThumbnailUploads.TypeOf(CourseVersionThumbnailTests.ThumbnailOf(earlier, extension)).ShouldBe(Option<ThumbnailType>.Some(type));
+        ThumbnailUploads.TypeOf(CourseVersionThumbnailTests.ThumbnailOf(
+            earlier,
+            extension)).ShouldBe(Option<ThumbnailType>.Some(type));
     }
 
     [Theory]

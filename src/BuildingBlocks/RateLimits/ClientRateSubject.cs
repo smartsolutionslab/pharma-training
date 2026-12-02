@@ -22,42 +22,27 @@ public static class ClientRateSubject
         Ensure.That(context).IsNotNull();
 
         var address = Forwarded(context.Request.Headers[ForwardedFor]) ?? context.Connection.RemoteIpAddress;
-        if (address is null)
-        {
-            return Prefix + "unknown";
-        }
+        if (address is null) return Prefix + "unknown";
 
         return Prefix + Normalised(address);
     }
 
     private static IPAddress? Forwarded(StringValues headers)
     {
-        if (headers.Count == 0)
-        {
-            return null;
-        }
+        if (headers.Count == 0) return null;
 
         var last = headers[headers.Count - 1] ?? string.Empty;
         var rightmost = last[(last.LastIndexOf(',') + 1)..].Trim();
-        if (IPAddress.TryParse(rightmost, out var address))
-        {
-            return address;
-        }
+        if (IPAddress.TryParse(rightmost, out var address)) return address;
 
         return null;
     }
 
     private static string Normalised(IPAddress address)
     {
-        if (address.IsIPv4MappedToIPv6)
-        {
-            return address.MapToIPv4().ToString();
-        }
+        if (address.IsIPv4MappedToIPv6) return address.MapToIPv4().ToString();
 
-        if (address.AddressFamily != AddressFamily.InterNetworkV6)
-        {
-            return address.ToString();
-        }
+        if (address.AddressFamily != AddressFamily.InterNetworkV6) return address.ToString();
 
         var bytes = address.GetAddressBytes();
         Array.Clear(bytes, Ipv6PrefixBytes, bytes.Length - Ipv6PrefixBytes);

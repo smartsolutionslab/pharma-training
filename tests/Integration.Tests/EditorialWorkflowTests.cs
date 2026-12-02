@@ -35,7 +35,10 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/editorial/courses", UriKind.Relative),
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
 
@@ -60,35 +63,50 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
-        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/editorial/courses", UriKind.Relative),
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        using (var blueprint = await client.PutAsJsonAsync(new Uri($"/editorial/course-versions/{id}/blueprint", UriKind.Relative), new { questions = 1, passingScorePercent = 80, validityMonths = 12 }, cancellationToken))
+        using (var blueprint = await client.PutAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/blueprint", UriKind.Relative),
+            new { questions = 1, passingScorePercent = 80, validityMonths = 12 },
+            cancellationToken))
         {
             blueprint.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
         var chapter = await AddChapterAsync(client, id, cancellationToken);
-        using (var question = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/questions", UriKind.Relative), new
-        {
-            chapterId = chapter,
-            text = "Wann desinfizieren Sie die Hände?",
-            type = "SingleChoice",
-            options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
-        }, cancellationToken))
+        using (var question = await client.PostAsJsonAsync(new Uri(
+            $"/editorial/course-versions/{id}/questions",
+            UriKind.Relative), new
+            {
+                chapterId = chapter,
+                text = "Wann desinfizieren Sie die Hände?",
+                type = "SingleChoice",
+                options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
+            }, cancellationToken))
         {
             question.StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         using var undescribed = await StepAsync(client, id, "submit", cancellationToken);
 
-        undescribed.StatusCode.ShouldBe(HttpStatusCode.Conflict, await undescribed.Content.ReadAsStringAsync(cancellationToken));
+        undescribed.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            await undescribed.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(undescribed, cancellationToken)).ShouldBe("editorial.description-missing");
         (await ReadAsync(client, id, cancellationToken)).Status.ShouldBe("Draft");
 
-        using (var described = await client.PutAsJsonAsync(new Uri($"/editorial/course-versions/{id}/description", UriKind.Relative), new { description = "Was die Apotheke täglich für saubere Hände tut." }, cancellationToken))
+        using (var described = await client.PutAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/description", UriKind.Relative),
+            new { description = "Was die Apotheke täglich für saubere Hände tut." },
+            cancellationToken))
         {
-            described.StatusCode.ShouldBe(HttpStatusCode.NoContent, await described.Content.ReadAsStringAsync(cancellationToken));
+            described.StatusCode.ShouldBe(
+                HttpStatusCode.NoContent,
+                await described.Content.ReadAsStringAsync(cancellationToken));
         }
 
         using var submitted = await StepAsync(client, id, "submit", cancellationToken);
@@ -106,7 +124,10 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         await SubmitAsync(client, draft.Id, cancellationToken);
         var chapters = new Uri($"/editorial/course-versions/{draft.Id}/chapters", UriKind.Relative);
 
-        using var refused = await client.PostAsJsonAsync(chapters, new { title = "Flächendesinfektion", text = "Wischen." }, cancellationToken);
+        using var refused = await client.PostAsJsonAsync(
+            chapters,
+            new { title = "Flächendesinfektion", text = "Wischen." },
+            cancellationToken);
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.not-a-draft");
 
@@ -114,7 +135,10 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         returned.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await ReadAsync(client, draft.Id, cancellationToken)).Status.ShouldBe("Draft");
 
-        using var added = await client.PostAsJsonAsync(chapters, new { title = "Flächendesinfektion", text = "Wischen." }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            chapters,
+            new { title = "Flächendesinfektion", text = "Wischen." },
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
@@ -127,9 +151,13 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         await SubmitAsync(client, draft.Id, cancellationToken);
 
         using var refused = await client.PostAsJsonAsync(
-            new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative), new { reason = "   " }, cancellationToken);
+            new Uri(
+                $"/editorial/course-versions/{draft.Id}/return",
+                UriKind.Relative), new { reason = "   " }, cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.invalid-return-reason");
         (await ReadAsync(client, draft.Id, cancellationToken)).Status.ShouldBe("InReview");
     }
@@ -147,9 +175,14 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         await SubmitAsync(client, draft.Id, cancellationToken);
         using var body = new StringContent("""{"reason":"x"}""", Encoding.UTF8, "text/plain");
 
-        using var refused = await client.PostAsync(new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative), body, cancellationToken);
+        using var refused = await client.PostAsync(
+            new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative),
+            body,
+            cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.invalid-return-reason");
         (await ReadAsync(client, draft.Id, cancellationToken)).Status.ShouldBe("InReview");
     }
@@ -165,9 +198,14 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         using var body = new ByteArrayContent(Encoding.UTF8.GetBytes("""{"reason":"Kapitel 2 braucht eine Quelle."}"""));
         body.Headers.ContentType.ShouldBeNull();
 
-        using var refused = await client.PostAsync(new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative), body, cancellationToken);
+        using var refused = await client.PostAsync(
+            new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative),
+            body,
+            cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.invalid-return-reason");
         (await ReadAsync(client, draft.Id, cancellationToken)).Status.ShouldBe("InReview");
     }
@@ -180,9 +218,14 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         using var client = aspire.CreateHostClient();
         using var body = new StringContent("""{"reason":"x"}""", Encoding.UTF8, "text/plain");
 
-        using var response = await client.PostAsync(new Uri($"/editorial/course-versions/{Guid.CreateVersion7()}/return", UriKind.Relative), body, cancellationToken);
+        using var response = await client.PostAsync(
+            new Uri($"/editorial/course-versions/{Guid.CreateVersion7()}/return", UriKind.Relative),
+            body,
+            cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     /// <summary>Authorization comes before the body: a pharmacy owner, no editor, sending text/plain is forbidden.</summary>
@@ -193,9 +236,14 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("owner");
         using var body = new StringContent("""{"reason":"x"}""", Encoding.UTF8, "text/plain");
 
-        using var response = await client.PostAsync(new Uri($"/editorial/course-versions/{Guid.CreateVersion7()}/return", UriKind.Relative), body, cancellationToken);
+        using var response = await client.PostAsync(
+            new Uri($"/editorial/course-versions/{Guid.CreateVersion7()}/return", UriKind.Relative),
+            body,
+            cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Forbidden,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     /// <summary>The return's body is capped at 16 384 bytes, well above any valid reason: one byte more is refused as too large.</summary>
@@ -212,7 +260,10 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         Encoding.UTF8.GetByteCount(json).ShouldBe(16_385);
         using var body = new StringContent(json, Encoding.UTF8, "application/json");
 
-        using var refused = await client.PostAsync(new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative), body, cancellationToken);
+        using var refused = await client.PostAsync(
+            new Uri($"/editorial/course-versions/{draft.Id}/return", UriKind.Relative),
+            body,
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
         (await ReadAsync(client, draft.Id, cancellationToken)).Status.ShouldBe("InReview");
@@ -274,7 +325,10 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         var draft = await ReadyToSubmitAsync(client, cancellationToken);
         await ApproveAllAsync(client, draft.Id, cancellationToken);
         var path = new Uri($"/editorial/course-versions/{draft.Id}/blueprint", UriKind.Relative);
-        using (var set = await client.PutAsJsonAsync(path, new { questions = 1, passingScorePercent = 90, validityMonths = 12 }, cancellationToken))
+        using (var set = await client.PutAsJsonAsync(
+            path,
+            new { questions = 1, passingScorePercent = 90, validityMonths = 12 },
+            cancellationToken))
         {
             set.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {path} answered {(int)set.StatusCode}.");
         }
@@ -283,7 +337,9 @@ public class EditorialWorkflowTests(AspireFixture aspire)
 
         using (var refused = await StepAsync(publisher, draft.Id, "publish", cancellationToken))
         {
-            refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, "a version whose settings changed after its questions were approved was published unreviewed");
+            refused.StatusCode.ShouldBe(
+                HttpStatusCode.Conflict,
+                "a version whose settings changed after its questions were approved was published unreviewed");
             (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.question-not-approved");
         }
 
@@ -345,7 +401,9 @@ public class EditorialWorkflowTests(AspireFixture aspire)
 
         using var refused = await StepAsync(submitter, draft.Id, "publish", cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.Forbidden,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.four-eyes");
         (await ReadAsync(submitter, draft.Id, cancellationToken)).Status.ShouldBe("InReview");
     }
@@ -414,13 +472,21 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     /// its question needs approval again, and publishes it. Answers the first version with its content as read before,
     /// and the second.
     /// </summary>
-    private static async Task<(Published First, Published Next)> SupersededAsync(HttpClient client, HttpClient publisher, CancellationToken cancellationToken)
+    private static async Task<(Published First, Published Next)> SupersededAsync(
+        HttpClient client,
+        HttpClient publisher,
+        CancellationToken cancellationToken)
     {
         var first = await PublishedAsync(client, publisher, cancellationToken);
         var firstContent = await ContentOfAsync(client, first.Id, cancellationToken);
         var nextId = await DraftNextAsync(client, first.Id, cancellationToken);
-        var chapter = new Uri($"/editorial/course-versions/{nextId}/chapters/{(await ReadChaptersAsync(client, nextId, cancellationToken)).Single()}", UriKind.Relative);
-        using (var replaced = await client.PutAsJsonAsync(chapter, new { title = "Händehygiene", text = "Neu: vor und nach …" }, cancellationToken))
+        var chapter = new Uri(
+            $"/editorial/course-versions/{nextId}/chapters/{(await ReadChaptersAsync(client, nextId, cancellationToken)).Single()}",
+            UriKind.Relative);
+        using (var replaced = await client.PutAsJsonAsync(
+            chapter,
+            new { title = "Händehygiene", text = "Neu: vor und nach …" },
+            cancellationToken))
         {
             replaced.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {chapter} answered {(int)replaced.StatusCode}.");
         }
@@ -428,18 +494,27 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         await SubmitAsync(client, nextId, cancellationToken);
         await ApproveAllAsync(client, nextId, cancellationToken);
         await PublishAsync(publisher, nextId, cancellationToken);
-        return (new Published(first.Id, firstContent), new Published(nextId, await ContentOfAsync(client, nextId, cancellationToken)));
+        return (new Published(first.Id, firstContent), new Published(
+            nextId,
+            await ContentOfAsync(client, nextId, cancellationToken)));
     }
 
     /// <summary>The ids of the version's chapters, in order.</summary>
-    private static async Task<IReadOnlyList<Guid>> ReadChaptersAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<Guid>> ReadChaptersAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var version = await client.GetFromJsonAsync<VersionChapters>(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        var version = await client.GetFromJsonAsync<VersionChapters>(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         version.ShouldNotBeNull();
         return [.. version.Chapters.Select(chapter => chapter.Id)];
     }
 
-    private sealed record Published(Guid Id, string Content);
+    private sealed record Published(
+        Guid Id,
+        string Content);
 
     private sealed record VersionChapters(IReadOnlyList<VersionChapter> Chapters);
 
@@ -449,7 +524,10 @@ public class EditorialWorkflowTests(AspireFixture aspire)
     /// Polls Catalog's database until it holds the version's retirement, which only <c>CourseVersionRetiredV1</c> from
     /// Editorial puts there, and fails the test when it does not within 30 seconds.
     /// </summary>
-    private async Task WaitUntilCatalogHoldsRetirementAsync(Guid versionId, Guid courseId, CancellationToken cancellationToken)
+    private async Task WaitUntilCatalogHoldsRetirementAsync(
+        Guid versionId,
+        Guid courseId,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("catalog-database", cancellationToken)
             ?? throw new InvalidOperationException("Catalog's database has no connection string.");
@@ -458,7 +536,9 @@ public class EditorialWorkflowTests(AspireFixture aspire)
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new NpgsqlCommand("select course_id from catalog.course_version_retirements where course_version_id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "select course_id from catalog.course_version_retirements where course_version_id = @id",
+                connection);
             command.Parameters.AddWithValue("id", versionId);
             if (await command.ExecuteScalarAsync(cancellationToken) is Guid retiredCourse)
             {
@@ -466,7 +546,9 @@ public class EditorialWorkflowTests(AspireFixture aspire)
                 return;
             }
 
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromSeconds(30), $"Catalog never heard that version {versionId} was retired.");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                TimeSpan.FromSeconds(30),
+                $"Catalog never heard that version {versionId} was retired.");
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
         }
     }

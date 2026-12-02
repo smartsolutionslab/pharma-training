@@ -39,7 +39,9 @@ public sealed class AssignmentConfiguration : IEntityTypeConfiguration<Assignmen
         // EF Core refuses a complex collection typed IReadOnlyList, so the history is mapped through its backing field,
         // as one JSON column: a new assignment's is [].
         builder.Ignore(assignment => assignment.History);
-        builder.ComplexCollection<List<AssignmentChange>, AssignmentChange>(HistoryField, history => history.ToJson(HistoryField));
+        builder.ComplexCollection<List<AssignmentChange>, AssignmentChange>(
+            HistoryField,
+            history => history.ToJson(HistoryField));
 
         // "At most one active assignment per learner, pharmacy and course", backed twice: the handler refuses the learner
         // it finds active, and this index refuses another writer's row. A save that assigns only inserts rows of distinct

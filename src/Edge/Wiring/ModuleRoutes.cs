@@ -12,23 +12,26 @@ public static class ModuleRoutes
 {
     private const string Section = "Edge:Modules";
 
-    public static IServiceCollection AddModuleRoutes(this IServiceCollection services, IConfiguration configuration)
+    extension(IServiceCollection services)
     {
-        Ensure.That(configuration).IsNotNull();
+        public IServiceCollection AddModuleRoutes(IConfiguration configuration)
+        {
+            Ensure.That(configuration).IsNotNull();
 
-        var modules = Modules(configuration);
-        services.AddReverseProxy()
-            .LoadFromMemory(
-                [.. modules.Select(module => new RouteConfig { RouteId = module, ClusterId = module, Match = new RouteMatch { Path = "/" + module + "/{**path}" } })],
-                [.. modules.Select(module => new ClusterConfig
-                {
-                    ClusterId = module,
-                    Destinations = new Dictionary<string, DestinationConfig>(StringComparer.Ordinal) { [module] = new DestinationConfig { Address = "http://" + module } },
-                })])
-            .ForwardBodiesBehindContinue()
-            .AddServiceDiscoveryDestinationResolver();
+            var modules = Modules(configuration);
+            services.AddReverseProxy()
+                .LoadFromMemory(
+                    [.. modules.Select(module => new RouteConfig { RouteId = module, ClusterId = module, Match = new RouteMatch { Path = "/" + module + "/{**path}" } })],
+                    [.. modules.Select(module => new ClusterConfig
+                    {
+                        ClusterId = module,
+                        Destinations = new Dictionary<string, DestinationConfig>(StringComparer.Ordinal) { [module] = new DestinationConfig { Address = "http://" + module } },
+                    })])
+                .ForwardBodiesBehindContinue()
+                .AddServiceDiscoveryDestinationResolver();
 
-        return services;
+            return services;
+        }
     }
 
     /// <summary>The modules the AppHost started a service for, in the order the services map them in one document.</summary>

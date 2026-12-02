@@ -15,7 +15,10 @@ internal sealed class InterFontResolver : IFontResolver
 
     private const string Bold = "Inter-Bold";
 
-    public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic) =>
+    public FontResolverInfo? ResolveTypeface(
+        string familyName,
+        bool bold,
+        bool italic) =>
         new(bold ? Bold : Regular);
 
     public byte[]? GetFont(string faceName)

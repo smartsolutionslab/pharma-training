@@ -19,22 +19,18 @@ public sealed class RenewInvitationHandler(
     ILogger<RenewInvitationHandler> logger)
     : ICommandHandler<RenewInvitation, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(RenewInvitation command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        RenewInvitation command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
-        }
+        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
 
         var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        if (access.IsFailure) return Failure(access.Error);
 
         // A renewal mails the address again, as an invite does, so it is refused alike while its erasure is pending (#513).
         // A membership that is no open invitation is left to the pharmacy, which refuses it as before.
@@ -73,7 +69,16 @@ public sealed class RenewInvitationHandler(
         // (docs/adr/0004).
         var renewed = pharmacy.Memberships.Single(membership => membership.Id == command.Membership);
         // An open invitation always holds its address; only an erasure forgets one, and only of a closed membership.
-        var counted = await InvitationMailCounting.CountAsync(recipients, senders, recipientAndSenderLimits, logger, command.Pharmacy, renewed.Email!, command.By, now, cancellationToken);
+        var counted = await InvitationMailCounting.CountAsync(
+            recipients,
+            senders,
+            recipientAndSenderLimits,
+            logger,
+            command.Pharmacy,
+            renewed.Email!,
+            command.By,
+            now,
+            cancellationToken);
         if (counted.IsFailure)
         {
             // Ends the transaction the count opened now, so a request waiting for a row it held goes on at once rather

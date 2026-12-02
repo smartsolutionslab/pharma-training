@@ -39,7 +39,9 @@ public class TestDefinitionPublishedV2ConsumerTests
         var single = TestDefinitionEvents.SingleChoice("Ist Händewaschen Pflicht?");
         var multiple = TestDefinitionEvents.MultipleChoice("Was gehört zur Schutzkleidung?");
 
-        await Consumer().HandleAsync(Publish(courseId, courseVersionId, 80, 3, [single, multiple]), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            Publish(courseId, courseVersionId, 80, 3, [single, multiple]),
+            TestContext.Current.CancellationToken);
 
         var copy = copies.Definitions.ShouldHaveSingleItem();
         copy.CourseVersionId.ShouldBe(courseVersionId);
@@ -74,7 +76,12 @@ public class TestDefinitionPublishedV2ConsumerTests
     public async Task The_document_is_read_from_the_released_url_into_a_copy_named_after_the_version_and_its_hash()
     {
         var courseVersionId = Guid.CreateVersion7();
-        var published = Publish(Guid.CreateVersion7(), courseVersionId, 80, 3, [TestDefinitionEvents.SingleChoice("Erste Frage")]);
+        var published = Publish(
+            Guid.CreateVersion7(),
+            courseVersionId,
+            80,
+            3,
+            [TestDefinitionEvents.SingleChoice("Erste Frage")]);
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
@@ -93,7 +100,9 @@ public class TestDefinitionPublishedV2ConsumerTests
         var questions = TestDefinitionEvents.Release(document, Expired);
         claimChecks.Copies[BlobName.From($"course-versions/{courseVersionId:D}/test-definition-{questions.Sha256}.json")] = document;
 
-        await Consumer().HandleAsync(TestDefinitionEvents.PublishedV2(Guid.CreateVersion7(), courseVersionId, 80, 3, questions), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            TestDefinitionEvents.PublishedV2(Guid.CreateVersion7(), courseVersionId, 80, 3, questions),
+            TestContext.Current.CancellationToken);
 
         copies.Definitions.ShouldHaveSingleItem().Questions.ShouldHaveSingleItem().QuestionId.ShouldBe(question.QuestionId);
         copies.Published.ShouldBeEmpty();
@@ -109,7 +118,10 @@ public class TestDefinitionPublishedV2ConsumerTests
         var again = Publish(first.CourseId, courseVersionId, 80, 3, questions);
 
         // The first attempt copies the document, then fails to commit; the redelivery is a release with a fresh URL.
-        await new TestDefinitionPublishedV2Consumer(new InMemoryTestDefinitionCopies(), new FailingAssessmentUnitOfWork(), claimChecks).HandleAsync(first, TestContext.Current.CancellationToken)
+        await new TestDefinitionPublishedV2Consumer(
+            new InMemoryTestDefinitionCopies(),
+            new FailingAssessmentUnitOfWork(),
+            claimChecks).HandleAsync(first, TestContext.Current.CancellationToken)
             .ShouldThrowAsync<InvalidOperationException>();
         await Consumer().HandleAsync(again, TestContext.Current.CancellationToken);
 
@@ -123,8 +135,15 @@ public class TestDefinitionPublishedV2ConsumerTests
     public async Task A_definition_whose_url_expired_before_assessment_copied_it_is_requested_again_and_nothing_stored()
     {
         var courseVersionId = Guid.CreateVersion7();
-        var document = ContentDocuments.Serialize(new TestDefinitionContentV1(courseVersionId, [TestDefinitionEvents.SingleChoice("Erste Frage")]));
-        var published = TestDefinitionEvents.PublishedV2(Guid.CreateVersion7(), courseVersionId, 80, 3, TestDefinitionEvents.Release(document, Expired));
+        var document = ContentDocuments.Serialize(new TestDefinitionContentV1(
+            courseVersionId,
+            [TestDefinitionEvents.SingleChoice("Erste Frage")]));
+        var published = TestDefinitionEvents.PublishedV2(
+            Guid.CreateVersion7(),
+            courseVersionId,
+            80,
+            3,
+            TestDefinitionEvents.Release(document, Expired));
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
@@ -145,10 +164,20 @@ public class TestDefinitionPublishedV2ConsumerTests
         // The same version again, republished under a new event identifier and with other content, then released with an
         // expired URL: the first copy wins, and neither is read nor asked for again.
         await consumer.HandleAsync(
-            Publish(first.CourseId, first.CourseVersionId, 50, 5, [TestDefinitionEvents.MultipleChoice("Andere Frage"), TestDefinitionEvents.SingleChoice("Noch eine")]),
+            Publish(
+                first.CourseId,
+                first.CourseVersionId,
+                50,
+                5,
+                [TestDefinitionEvents.MultipleChoice("Andere Frage"), TestDefinitionEvents.SingleChoice("Noch eine")]),
             TestContext.Current.CancellationToken);
         await consumer.HandleAsync(
-            TestDefinitionEvents.PublishedV2(first.CourseId, first.CourseVersionId, 80, 3, TestDefinitionEvents.Release([], Expired)),
+            TestDefinitionEvents.PublishedV2(
+                first.CourseId,
+                first.CourseVersionId,
+                80,
+                3,
+                TestDefinitionEvents.Release([], Expired)),
             TestContext.Current.CancellationToken);
 
         var copy = copies.Definitions.ShouldHaveSingleItem();
@@ -163,12 +192,16 @@ public class TestDefinitionPublishedV2ConsumerTests
     [Fact]
     public async Task A_document_of_another_version_is_refused_and_nothing_stored()
     {
-        var document = ContentDocuments.Serialize(new TestDefinitionContentV1(Guid.CreateVersion7(), [TestDefinitionEvents.SingleChoice("Erste Frage")]));
+        var document = ContentDocuments.Serialize(new TestDefinitionContentV1(
+            Guid.CreateVersion7(),
+            [TestDefinitionEvents.SingleChoice("Erste Frage")]));
         var questions = TestDefinitionEvents.Release(document, Valid);
         claimChecks.Serve(questions.ReadUrl, document);
 
         var refused = await Should.ThrowAsync<GuardException>(() =>
-            Consumer().HandleAsync(TestDefinitionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 80, 3, questions), TestContext.Current.CancellationToken));
+            Consumer().HandleAsync(
+                TestDefinitionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 80, 3, questions),
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(TestDefinitionContentV1.CourseVersionId));
         copies.Definitions.ShouldBeEmpty();
@@ -178,9 +211,17 @@ public class TestDefinitionPublishedV2ConsumerTests
     [Fact]
     public async Task A_definition_without_a_claim_check_is_refused_by_its_name_and_nothing_read()
     {
-        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 80, 3, [TestDefinitionEvents.SingleChoice("Erste Frage")]) with { Questions = null! };
+        var published = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            80,
+            3,
+            [TestDefinitionEvents.SingleChoice("Erste Frage")]) with
+        { Questions = null! };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(TestDefinitionPublishedV2.Questions));
         claimChecks.Reads.ShouldBeEmpty();
@@ -192,9 +233,16 @@ public class TestDefinitionPublishedV2ConsumerTests
     [InlineData("empty course version id", nameof(TestDefinitionPublishedV2.CourseVersionId))]
     [InlineData("passing score 101", nameof(TestDefinitionPublishedV2.PassingScorePercent))]
     [InlineData("max attempts 0", nameof(TestDefinitionPublishedV2.MaxAttempts))]
-    public async Task A_definition_whose_event_breaks_a_rule_is_refused_by_the_field_it_breaks_before_anything_is_read(string malformation, string field)
+    public async Task A_definition_whose_event_breaks_a_rule_is_refused_by_the_field_it_breaks_before_anything_is_read(
+        string malformation,
+        string field)
     {
-        var wellFormed = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 80, 3, [TestDefinitionEvents.SingleChoice("Erste Frage")]);
+        var wellFormed = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            80,
+            3,
+            [TestDefinitionEvents.SingleChoice("Erste Frage")]);
         var malformed = malformation switch
         {
             "empty course id" => wellFormed with { CourseId = Guid.Empty },
@@ -204,7 +252,9 @@ public class TestDefinitionPublishedV2ConsumerTests
             _ => throw new InvalidOperationException($"{malformation} is no malformation this test knows."),
         };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(malformed, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            malformed,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         claimChecks.Reads.ShouldBeEmpty();
@@ -224,12 +274,16 @@ public class TestDefinitionPublishedV2ConsumerTests
     [InlineData("an option with blank text", nameof(AnswerOptionV1.Text))]
     [InlineData("single choice with two correct options", nameof(AnswerOptionV1.IsCorrect))]
     [InlineData("multiple choice with no correct option", nameof(AnswerOptionV1.IsCorrect))]
-    public async Task A_definition_whose_questions_break_a_rule_is_refused_by_the_field_it_breaks(string malformation, string field)
+    public async Task A_definition_whose_questions_break_a_rule_is_refused_by_the_field_it_breaks(
+        string malformation,
+        string field)
     {
         var courseVersionId = Guid.CreateVersion7();
 
         var refused = await Should.ThrowAsync<GuardException>(() =>
-            Consumer().HandleAsync(Publish(Guid.CreateVersion7(), courseVersionId, 80, 3, Malformed(malformation)), TestContext.Current.CancellationToken));
+            Consumer().HandleAsync(
+                Publish(Guid.CreateVersion7(), courseVersionId, 80, 3, Malformed(malformation)),
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         copies.Definitions.ShouldBeEmpty();
@@ -260,7 +314,12 @@ public class TestDefinitionPublishedV2ConsumerTests
     private TestDefinitionPublishedV2Consumer Consumer() => new(copies, copies, claimChecks);
 
     /// <summary>Editorial's release of the test: its document served behind a URL valid for 15 minutes, and V2 naming it.</summary>
-    private TestDefinitionPublishedV2 Publish(Guid courseId, Guid courseVersionId, int passingScorePercent, int maxAttempts, IReadOnlyList<TestQuestionV1> questions)
+    private TestDefinitionPublishedV2 Publish(
+        Guid courseId,
+        Guid courseVersionId,
+        int passingScorePercent,
+        int maxAttempts,
+        IReadOnlyList<TestQuestionV1> questions)
     {
         var document = ContentDocuments.Serialize(new TestDefinitionContentV1(courseVersionId, questions));
         var release = TestDefinitionEvents.Release(document, Valid);

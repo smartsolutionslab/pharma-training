@@ -18,8 +18,22 @@ public class EditorialEventsTests
             "Hygiene in der Apotheke",
             24,
             [
-                new CourseChapterV1(Guid.CreateVersion7(), 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen\n\nHände waschen.", null),
-                new CourseChapterV1(Guid.CreateVersion7(), 2, "Praxis", ChapterKindV1.Video, 754, null, "courses/hygiene/v3/praxis.mp4"),
+                new CourseChapterV1(
+                    Guid.CreateVersion7(),
+                    1,
+                    "Grundlagen",
+                    ChapterKindV1.Text,
+                    null,
+                    "# Grundlagen\n\nHände waschen.",
+                    null),
+                new CourseChapterV1(
+                    Guid.CreateVersion7(),
+                    2,
+                    "Praxis",
+                    ChapterKindV1.Video,
+                    754,
+                    null,
+                    "courses/hygiene/v3/praxis.mp4"),
             ]);
 
         var json = Wire.ShouldSurviveTheWire(published);
@@ -144,7 +158,9 @@ public class EditorialEventsTests
     [Fact]
     public void CourseVersionPublishedV2_is_V1_with_the_description_after_it()
     {
-        Parameters(typeof(CourseVersionPublishedV2)).ShouldBe([.. Parameters(typeof(CourseVersionPublishedV1)), "Description:String"], ignoreOrder: false);
+        Parameters(typeof(CourseVersionPublishedV2)).ShouldBe(
+            [.. Parameters(typeof(CourseVersionPublishedV1)), "Description:String"],
+            ignoreOrder: false);
         typeof(CourseVersionPublishedV2).IsSubclassOf(typeof(IntegrationEvent)).ShouldBeTrue();
         typeof(CourseVersionPublishedV2).IsSealed.ShouldBeTrue();
     }
@@ -159,7 +175,14 @@ public class EditorialEventsTests
             "Hygiene in der Apotheke",
             24,
             [
-                new CourseChapterV1(Guid.CreateVersion7(), 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen\n\nHände waschen.", null),
+                new CourseChapterV1(
+                    Guid.CreateVersion7(),
+                    1,
+                    "Grundlagen",
+                    ChapterKindV1.Text,
+                    null,
+                    "# Grundlagen\n\nHände waschen.",
+                    null),
             ],
             "Was die Apotheke täglich für saubere Hände tut.\nZwei Absätze sind erlaubt.");
 
@@ -172,12 +195,21 @@ public class EditorialEventsTests
     [Fact]
     public void CourseVersionPublishedV2_carries_a_missing_description_as_null()
     {
-        var published = new CourseVersionPublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", 24, [], null);
+        var published = new CourseVersionPublishedV2(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            "Hygiene",
+            24,
+            [],
+            null);
 
         var json = Wire.ShouldSurviveTheWire(published);
 
         json.ShouldContain("\"description\":null", Case.Sensitive);
-        JsonSerializer.Deserialize<CourseVersionPublishedV2>(json, Wire.Options).ShouldNotBeNull().Description.ShouldBeNull();
+        JsonSerializer.Deserialize<CourseVersionPublishedV2>(
+            json,
+            Wire.Options).ShouldNotBeNull().Description.ShouldBeNull();
     }
 
     /// <summary>V2 is an announcement like V1: questions and their solutions go to Assessment only, at any depth.</summary>
@@ -275,7 +307,9 @@ public class EditorialEventsTests
         Parameters(typeof(CourseVersionPublishedV3)).ShouldBe(
             ["CourseId:Guid", "CourseVersionId:Guid", "VersionNumber:Int32", "Title:String", "ValidityMonths:Int32", "Description:String", "Content:ContentReleaseV1"],
             ignoreOrder: false);
-        Parameters(typeof(ContentReleaseV1)).ShouldBe(["Sha256:String", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"], ignoreOrder: false);
+        Parameters(typeof(ContentReleaseV1)).ShouldBe(
+            ["Sha256:String", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"],
+            ignoreOrder: false);
         typeof(CourseVersionPublishedV3).IsSubclassOf(typeof(IntegrationEvent)).ShouldBeTrue();
         typeof(CourseVersionPublishedV3).IsSealed.ShouldBeTrue();
     }
@@ -334,7 +368,11 @@ public class EditorialEventsTests
     [Fact]
     public void ContentDocuments_round_trips_a_course_version_content()
     {
-        var document = Content(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var document = Content(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
 
         var back = ContentDocuments.Deserialize<CourseVersionContentV1>(ContentDocuments.Serialize(document));
 
@@ -368,7 +406,11 @@ public class EditorialEventsTests
     [Fact]
     public void ContentDocuments_writes_camel_case_the_kind_by_name_and_no_indentation()
     {
-        var json = Encoding.UTF8.GetString(ContentDocuments.Serialize(Content(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7())));
+        var json = Encoding.UTF8.GetString(ContentDocuments.Serialize(Content(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7())));
 
         json.ShouldStartWith("{\"courseVersionId\":", Case.Sensitive);
         json.ShouldContain("\"chapters\":[{\"chapterId\":", Case.Sensitive);
@@ -424,14 +466,18 @@ public class EditorialEventsTests
         parameters.ShouldNotContain("Text");
         parameters.ShouldNotContain("Options");
         parameters.ShouldNotContain("IsCorrect");
-        Parameters(typeof(ContentReleaseV1)).ShouldBe(["Sha256:String", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"], ignoreOrder: false);
+        Parameters(typeof(ContentReleaseV1)).ShouldBe(
+            ["Sha256:String", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"],
+            ignoreOrder: false);
     }
 
     /// <summary>#547: the document holds the version and its questions with their solutions, in test definition V1's shape.</summary>
     [Fact]
     public void TestDefinitionContentV1_holds_the_version_and_its_questions_in_v1s_shape()
     {
-        Parameters(typeof(TestDefinitionContentV1)).ShouldBe(["CourseVersionId:Guid", "Questions:IReadOnlyList`1"], ignoreOrder: false);
+        Parameters(typeof(TestDefinitionContentV1)).ShouldBe(
+            ["CourseVersionId:Guid", "Questions:IReadOnlyList`1"],
+            ignoreOrder: false);
         typeof(TestDefinitionContentV1).GetConstructors().OrderByDescending(candidate => candidate.GetParameters().Length).First()
             .GetParameters()[1].ParameterType.ShouldBe(typeof(IReadOnlyList<TestQuestionV1>));
         typeof(TestDefinitionContentV1).IsSubclassOf(typeof(IntegrationEvent)).ShouldBeFalse("a document, not an integration event");
@@ -465,7 +511,12 @@ public class EditorialEventsTests
     [Fact]
     public void ContentDocuments_round_trips_a_test_definition_content()
     {
-        var document = TestDefinition(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var document = TestDefinition(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7());
 
         var back = ContentDocuments.Deserialize<TestDefinitionContentV1>(ContentDocuments.Serialize(document));
 
@@ -503,7 +554,12 @@ public class EditorialEventsTests
     }
 
     /// <summary>A test definition with one single choice question in German, one option right and one wrong.</summary>
-    private static TestDefinitionContentV1 TestDefinition(Guid version, Guid question, Guid chapter, Guid right, Guid wrong) =>
+    private static TestDefinitionContentV1 TestDefinition(
+        Guid version,
+        Guid question,
+        Guid chapter,
+        Guid right,
+        Guid wrong) =>
         new(
             version,
             [
@@ -519,13 +575,38 @@ public class EditorialEventsTests
             ]);
 
     /// <summary>A version's content with a text, a PDF and a video chapter, the text in German.</summary>
-    private static CourseVersionContentV1 Content(Guid version, Guid text, Guid pdf, Guid video) =>
+    private static CourseVersionContentV1 Content(
+        Guid version,
+        Guid text,
+        Guid pdf,
+        Guid video) =>
         new(
             version,
             [
-                new CourseChapterV1(text, 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen\n\nHände waschen, „gründlich“.", null),
-                new CourseChapterV1(pdf, 2, "Handout", ChapterKindV1.Pdf, null, null, "course-versions/hygiene/v3/handout.pdf"),
-                new CourseChapterV1(video, 3, "Praxis", ChapterKindV1.Video, 754, null, "course-versions/hygiene/v3/praxis.mp4"),
+                new CourseChapterV1(
+                    text,
+                    1,
+                    "Grundlagen",
+                    ChapterKindV1.Text,
+                    null,
+                    "# Grundlagen\n\nHände waschen, „gründlich“.",
+                    null),
+                new CourseChapterV1(
+                    pdf,
+                    2,
+                    "Handout",
+                    ChapterKindV1.Pdf,
+                    null,
+                    null,
+                    "course-versions/hygiene/v3/handout.pdf"),
+                new CourseChapterV1(
+                    video,
+                    3,
+                    "Praxis",
+                    ChapterKindV1.Video,
+                    754,
+                    null,
+                    "course-versions/hygiene/v3/praxis.mp4"),
             ]);
 
     /// <summary>The primary constructor's parameters as "Name:Type", in order, nullability aside.</summary>
@@ -536,7 +617,10 @@ public class EditorialEventsTests
     }
 
     /// <summary>Every constructor parameter's type and name, through the element types of lists, at every depth.</summary>
-    private static void Walk(Type type, List<Type> types, List<string> parameters)
+    private static void Walk(
+        Type type,
+        List<Type> types,
+        List<string> parameters)
     {
         var constructor = type.GetConstructors().OrderByDescending(candidate => candidate.GetParameters().Length).First();
         foreach (var parameter in constructor.GetParameters())

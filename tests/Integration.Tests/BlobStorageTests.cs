@@ -54,7 +54,11 @@ public class BlobStorageTests(AspireFixture aspire)
 
             var upload = await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken);
             using var put = await PutAsync(upload.Url, content);
-            var read = await urls.CreateReadUrlAsync(name, FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
+            var read = await urls.CreateReadUrlAsync(
+                name,
+                FiveMinutes,
+                InlinePdf,
+                TestContext.Current.CancellationToken);
             using var get = await Http.GetAsync(read.Url, TestContext.Current.CancellationToken);
 
             put.StatusCode.ShouldBe(HttpStatusCode.Created, module);
@@ -157,8 +161,12 @@ public class BlobStorageTests(AspireFixture aspire)
         var name = NewName();
         var other = NewName();
 
-        using var putName = await PutAsync((await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(16));
-        using var putOther = await PutAsync((await urls.CreateUploadUrlAsync(other, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(16));
+        using var putName = await PutAsync(
+            (await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(16));
+        using var putOther = await PutAsync(
+            (await urls.CreateUploadUrlAsync(other, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(16));
         var read = await urls.CreateReadUrlAsync(name, FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
         using var get = await Http.GetAsync(Elsewhere(read.Url, name, other), TestContext.Current.CancellationToken);
 
@@ -172,7 +180,11 @@ public class BlobStorageTests(AspireFixture aspire)
     {
         var urls = await UrlsAsync("editorial", TimeProvider.System.GetUtcNow());
 
-        var read = await urls.CreateReadUrlAsync(NewName(), FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        var read = await urls.CreateReadUrlAsync(
+            NewName(),
+            FiveMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
         using var put = await PutAsync(read.Url, RandomNumberGenerator.GetBytes(16));
 
         put.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -186,8 +198,14 @@ public class BlobStorageTests(AspireFixture aspire)
         var expired = await UrlsAsync("editorial", now.AddMinutes(-16));
         var name = NewName();
 
-        using var put = await PutAsync((await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(16));
-        var read = await expired.CreateReadUrlAsync(name, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(16));
+        var read = await expired.CreateReadUrlAsync(
+            name,
+            FifteenMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
         using var get = await Http.GetAsync(read.Url, TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -239,7 +257,9 @@ public class BlobStorageTests(AspireFixture aspire)
         var uploaded = NewName();
         var never = NewName();
 
-        using var put = await PutAsync((await urls.CreateUploadUrlAsync(uploaded, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(16));
+        using var put = await PutAsync(
+            (await urls.CreateUploadUrlAsync(uploaded, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(16));
         var found = await blobs.FindAsync(uploaded, TestContext.Current.CancellationToken);
         var missing = await blobs.FindAsync(never, TestContext.Current.CancellationToken);
 
@@ -253,16 +273,26 @@ public class BlobStorageTests(AspireFixture aspire)
     public async Task Stored_blobs_throw_for_a_container_that_does_not_exist_rather_than_find_nothing()
     {
         // The editorial container's own connection string, naming a container the AppHost never created.
-        var parts = (await ConnectionStringAsync("editorial")).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var elsewhere = string.Join(';', [.. parts.Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)), $"ContainerName=missing-{Guid.CreateVersion7():N}"]);
+        var parts = (await ConnectionStringAsync("editorial")).Split(
+            ';',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var elsewhere = string.Join(
+            ';',
+            [.. parts.Where(part => !part.StartsWith(
+                "ContainerName=",
+                StringComparison.OrdinalIgnoreCase)), $"ContainerName=missing-{Guid.CreateVersion7():N}"]);
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = elsewhere })
             .Build();
         var blobs = new AzureStoredBlobs(configuration);
 
-        var thrown = await Should.ThrowAsync<Azure.RequestFailedException>(() => blobs.FindAsync(NewName(), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<Azure.RequestFailedException>(() => blobs.FindAsync(
+            NewName(),
+            TestContext.Current.CancellationToken));
 
-        thrown.ErrorCode.ShouldBe("ContainerNotFound", "a module whose container is missing is misconfigured; no upload is merely late");
+        thrown.ErrorCode.ShouldBe(
+            "ContainerNotFound",
+            "a module whose container is missing is misconfigured; no upload is merely late");
     }
 
     [Fact]
@@ -275,8 +305,12 @@ public class BlobStorageTests(AspireFixture aspire)
         var longerContent = RandomNumberGenerator.GetBytes(300);
         var shorterContent = RandomNumberGenerator.GetBytes(5);
 
-        using var putLonger = await PutAsync((await urls.CreateUploadUrlAsync(longer, FiveMinutes, TestContext.Current.CancellationToken)).Url, longerContent);
-        using var putShorter = await PutAsync((await urls.CreateUploadUrlAsync(shorter, FiveMinutes, TestContext.Current.CancellationToken)).Url, shorterContent);
+        using var putLonger = await PutAsync(
+            (await urls.CreateUploadUrlAsync(longer, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            longerContent);
+        using var putShorter = await PutAsync(
+            (await urls.CreateUploadUrlAsync(shorter, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            shorterContent);
         var foundLonger = await blobs.FindAsync(longer, TestContext.Current.CancellationToken);
         var foundShorter = await blobs.FindAsync(shorter, TestContext.Current.CancellationToken);
         foundLonger.HasValue.ShouldBeTrue("the longer blob was uploaded");
@@ -286,7 +320,9 @@ public class BlobStorageTests(AspireFixture aspire)
 
         putLonger.StatusCode.ShouldBe(HttpStatusCode.Created);
         putShorter.StatusCode.ShouldBe(HttpStatusCode.Created);
-        startOfLonger.ToArray().ShouldBe(longerContent[..8], "a ranged read answers the first bytes asked for, and no more");
+        startOfLonger.ToArray().ShouldBe(
+            longerContent[..8],
+            "a ranged read answers the first bytes asked for, and no more");
         startOfShorter.ToArray().ShouldBe(shorterContent, "a blob shorter than the range answers what it has");
     }
 
@@ -299,9 +335,14 @@ public class BlobStorageTests(AspireFixture aspire)
         var source = NewName();
         var copy = NewName();
 
-        using var put = await PutAsync((await urls.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(300), "application/pdf");
+        using var put = await PutAsync(
+            (await urls.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(300),
+            "application/pdf");
         // Within one account the emulator copies from the source's own URL; a signed one it would fetch from inside its container.
-        var copying = await container.GetBlobClient(copy.Value).StartCopyFromUriAsync(container.GetBlobClient(source.Value).Uri, cancellationToken: TestContext.Current.CancellationToken);
+        var copying = await container.GetBlobClient(copy.Value).StartCopyFromUriAsync(
+            container.GetBlobClient(source.Value).Uri,
+            cancellationToken: TestContext.Current.CancellationToken);
         await copying.WaitForCompletionAsync(TestContext.Current.CancellationToken);
         var properties = (await container.GetBlobClient(copy.Value).GetPropertiesAsync(cancellationToken: TestContext.Current.CancellationToken)).Value;
         var uploaded = await blobs.FindAsync(source, TestContext.Current.CancellationToken);
@@ -312,7 +353,13 @@ public class BlobStorageTests(AspireFixture aspire)
         uploaded.HasValue.ShouldBeTrue("the uploaded blob is found");
         uploaded.Value.IsCopy.ShouldBeFalse("a blob put directly is no copy");
         copied.HasValue.ShouldBeTrue("the copied blob is found");
-        copied.Value.ShouldBe(new StoredBlob(copy, "application/pdf", 300, IsBlockBlob: true, IsCopy: true, ETag: copied.Value.ETag));
+        copied.Value.ShouldBe(new StoredBlob(
+            copy,
+            "application/pdf",
+            300,
+            IsBlockBlob: true,
+            IsCopy: true,
+            ETag: copied.Value.ETag));
     }
 
     [Fact]
@@ -322,13 +369,22 @@ public class BlobStorageTests(AspireFixture aspire)
         var name = NewName();
         var content = RandomNumberGenerator.GetBytes(256);
 
-        using var put = await PutAsync((await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url, content, "application/octet-stream");
-        var read = await urls.CreateReadUrlAsync(name, FiveMinutes, BlobReadHeaders.Inline("application/pdf"), TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            content,
+            "application/octet-stream");
+        var read = await urls.CreateReadUrlAsync(
+            name,
+            FiveMinutes,
+            BlobReadHeaders.Inline("application/pdf"),
+            TestContext.Current.CancellationToken);
         using var get = await Http.GetAsync(read.Url, TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
         get.StatusCode.ShouldBe(HttpStatusCode.OK);
-        get.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/pdf", "the signed rsct, not the type the blob was stored with");
+        get.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(
+            "application/pdf",
+            "the signed rsct, not the type the blob was stored with");
         get.Content.Headers.ContentDisposition.ShouldNotBeNull().DispositionType.ShouldBe("inline");
         (await get.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(content);
     }
@@ -339,8 +395,14 @@ public class BlobStorageTests(AspireFixture aspire)
         var urls = await UrlsAsync("editorial", TimeProvider.System.GetUtcNow());
         var name = NewName();
 
-        using var put = await PutAsync((await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(16));
-        var read = await urls.CreateReadUrlAsync(name, FiveMinutes, BlobReadHeaders.Inline("application/pdf"), TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(16));
+        var read = await urls.CreateReadUrlAsync(
+            name,
+            FiveMinutes,
+            BlobReadHeaders.Inline("application/pdf"),
+            TestContext.Current.CancellationToken);
         var query = HttpUtility.ParseQueryString(read.Url.Query);
         query["rsct"] = "text/html";
         var changed = new UriBuilder(read.Url) { Query = query.ToString() }.Uri;
@@ -348,7 +410,9 @@ public class BlobStorageTests(AspireFixture aspire)
         using var tampered = await Http.GetAsync(changed, TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
-        original.StatusCode.ShouldBe(HttpStatusCode.OK, "the URL as signed reads the blob, so the refusal is the change's");
+        original.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            "the URL as signed reads the blob, so the refusal is the change's");
         tampered.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
@@ -362,8 +426,14 @@ public class BlobStorageTests(AspireFixture aspire)
         var urls = await UrlsAsync("editorial", TimeProvider.System.GetUtcNow());
         var name = NewName();
 
-        using var put = await PutAsync((await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(16));
-        var read = await urls.CreateReadUrlAsync(name, FiveMinutes, BlobReadHeaders.Inline("application/pdf"), TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await urls.CreateUploadUrlAsync(name, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(16));
+        var read = await urls.CreateReadUrlAsync(
+            name,
+            FiveMinutes,
+            BlobReadHeaders.Inline("application/pdf"),
+            TestContext.Current.CancellationToken);
         using var get = await Http.GetAsync(read.Url, TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -382,8 +452,15 @@ public class BlobStorageTests(AspireFixture aspire)
         var target = NewName();
         var content = RandomNumberGenerator.GetBytes(300);
 
-        using var put = await PutAsync((await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url, content, "application/pdf");
-        var read = await editorial.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            content,
+            "application/pdf");
+        var read = await editorial.CreateReadUrlAsync(
+            source,
+            FifteenMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
         var outcome = await copies.CopyFromAsync(read, target, TestContext.Current.CancellationToken);
         var copied = await learning.FindAsync(target, TestContext.Current.CancellationToken);
 
@@ -391,7 +468,10 @@ public class BlobStorageTests(AspireFixture aspire)
         outcome.ShouldBe(BlobCopyOutcome.Copied);
         copied.HasValue.ShouldBeTrue("the copy lies in Learning's own container");
         copied.Value.Length.ShouldBe(content.Length);
-        (await learning.ReadStartAsync(copied.Value, content.Length, TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
+        (await learning.ReadStartAsync(
+            copied.Value,
+            content.Length,
+            TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
 
     [Fact]
@@ -403,8 +483,15 @@ public class BlobStorageTests(AspireFixture aspire)
         var source = NewName();
         var target = NewName();
 
-        using var put = await PutAsync((await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(64), "application/pdf");
-        var read = await editorial.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(64),
+            "application/pdf");
+        var read = await editorial.CreateReadUrlAsync(
+            source,
+            FifteenMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
         var first = await copies.CopyFromAsync(read, target, TestContext.Current.CancellationToken);
         var afterFirst = await learning.FindAsync(target, TestContext.Current.CancellationToken);
         var second = await copies.CopyFromAsync(read, target, TestContext.Current.CancellationToken);
@@ -427,11 +514,21 @@ public class BlobStorageTests(AspireFixture aspire)
         var copies = await CopiesAsync("learning");
         var source = NewName();
 
-        using var put = await PutAsync((await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(64), "application/pdf");
-        var read = await expired.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(64),
+            "application/pdf");
+        var read = await expired.CreateReadUrlAsync(
+            source,
+            FifteenMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
-        await Should.ThrowAsync<Azure.RequestFailedException>(() => copies.CopyFromAsync(read, NewName(), TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<Azure.RequestFailedException>(() => copies.CopyFromAsync(
+            read,
+            NewName(),
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -444,9 +541,22 @@ public class BlobStorageTests(AspireFixture aspire)
         var source = NewName();
         var target = NewName();
 
-        using var put = await PutAsync((await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url, RandomNumberGenerator.GetBytes(64), "application/pdf");
-        var first = await copies.CopyFromAsync(await editorial.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken), target, TestContext.Current.CancellationToken);
-        var again = await copies.CopyFromAsync(await expired.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken), target, TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            RandomNumberGenerator.GetBytes(64),
+            "application/pdf");
+        var first = await copies.CopyFromAsync(
+            await editorial.CreateReadUrlAsync(
+                source,
+                FifteenMinutes,
+                InlinePdf,
+                TestContext.Current.CancellationToken),
+            target,
+            TestContext.Current.CancellationToken);
+        var again = await copies.CopyFromAsync(
+            await expired.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken),
+            target,
+            TestContext.Current.CancellationToken);
 
         put.StatusCode.ShouldBe(HttpStatusCode.Created);
         first.ShouldBe(BlobCopyOutcome.Copied);
@@ -471,8 +581,15 @@ public class BlobStorageTests(AspireFixture aspire)
         var target = NewName();
         var content = RandomNumberGenerator.GetBytes(64);
 
-        using var put = await PutAsync((await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url, content, "application/pdf");
-        var read = await editorial.CreateReadUrlAsync(source, FifteenMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        using var put = await PutAsync(
+            (await editorial.CreateUploadUrlAsync(source, FiveMinutes, TestContext.Current.CancellationToken)).Url,
+            content,
+            "application/pdf");
+        var read = await editorial.CreateReadUrlAsync(
+            source,
+            FifteenMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
         var first = await copies.CopyFromAsync(read, target, TestContext.Current.CancellationToken);
         var before = await learning.FindAsync(target, TestContext.Current.CancellationToken);
         var unusableSource = unusable == "expired"
@@ -487,7 +604,10 @@ public class BlobStorageTests(AspireFixture aspire)
         before.HasValue.ShouldBeTrue("the first copy lies in Learning's container");
         after.HasValue.ShouldBeTrue("the copy is still there");
         after.Value.ETag.ShouldBe(before.Value.ETag, "a blob already there is not written again");
-        (await learning.ReadStartAsync(after.Value, content.Length, TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
+        (await learning.ReadStartAsync(
+            after.Value,
+            content.Length,
+            TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
 
     /// <summary>
@@ -507,11 +627,27 @@ public class BlobStorageTests(AspireFixture aspire)
         var source = BlobName.From($"course-versions/{Guid.CreateVersion7()}/published/content-{sha256}.json");
         var copy = BlobName.From($"course-versions/{Guid.CreateVersion7()}/content-{sha256}.json");
 
-        var written = await editorialWrites.CreateAsync(source, BinaryData.FromBytes(content), "application/json", TestContext.Current.CancellationToken);
-        var readUrl = await editorial.CreateReadUrlAsync(source, FifteenMinutes, BlobReadHeaders.Attachment("application/json"), TestContext.Current.CancellationToken);
-        var first = await (await ClaimCheckReadsAsync("learning", now)).ReadAsync(readUrl, sha256, copy, TestContext.Current.CancellationToken);
+        var written = await editorialWrites.CreateAsync(
+            source,
+            BinaryData.FromBytes(content),
+            "application/json",
+            TestContext.Current.CancellationToken);
+        var readUrl = await editorial.CreateReadUrlAsync(
+            source,
+            FifteenMinutes,
+            BlobReadHeaders.Attachment("application/json"),
+            TestContext.Current.CancellationToken);
+        var first = await (await ClaimCheckReadsAsync("learning", now)).ReadAsync(
+            readUrl,
+            sha256,
+            copy,
+            TestContext.Current.CancellationToken);
         var copied = await learning.FindAsync(copy, TestContext.Current.CancellationToken);
-        var replayed = await (await ClaimCheckReadsAsync("learning", now.AddDays(3))).ReadAsync(readUrl, sha256, copy, TestContext.Current.CancellationToken);
+        var replayed = await (await ClaimCheckReadsAsync("learning", now.AddDays(3))).ReadAsync(
+            readUrl,
+            sha256,
+            copy,
+            TestContext.Current.CancellationToken);
 
         written.ShouldBe(BlobWriteOutcome.Created);
         first.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
@@ -529,13 +665,25 @@ public class BlobStorageTests(AspireFixture aspire)
         var name = NewName();
         var content = RandomNumberGenerator.GetBytes(300);
 
-        var outcome = await writes.CreateAsync(name, BinaryData.FromBytes(content), "application/pdf", TestContext.Current.CancellationToken);
+        var outcome = await writes.CreateAsync(
+            name,
+            BinaryData.FromBytes(content),
+            "application/pdf",
+            TestContext.Current.CancellationToken);
         var written = await blobs.FindAsync(name, TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(BlobWriteOutcome.Created);
         written.HasValue.ShouldBeTrue("the blob lies in Certification's own container");
-        written.Value.ShouldBe(new StoredBlob(name, "application/pdf", 300, IsBlockBlob: true, ETag: written.Value.ETag));
-        (await blobs.ReadStartAsync(written.Value, content.Length, TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
+        written.Value.ShouldBe(new StoredBlob(
+            name,
+            "application/pdf",
+            300,
+            IsBlockBlob: true,
+            ETag: written.Value.ETag));
+        (await blobs.ReadStartAsync(
+            written.Value,
+            content.Length,
+            TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
 
     [Fact]
@@ -546,9 +694,17 @@ public class BlobStorageTests(AspireFixture aspire)
         var name = NewName();
         var first = RandomNumberGenerator.GetBytes(64);
 
-        var created = await writes.CreateAsync(name, BinaryData.FromBytes(first), "application/pdf", TestContext.Current.CancellationToken);
+        var created = await writes.CreateAsync(
+            name,
+            BinaryData.FromBytes(first),
+            "application/pdf",
+            TestContext.Current.CancellationToken);
         var afterFirst = await blobs.FindAsync(name, TestContext.Current.CancellationToken);
-        var again = await writes.CreateAsync(name, BinaryData.FromBytes(RandomNumberGenerator.GetBytes(128)), "application/octet-stream", TestContext.Current.CancellationToken);
+        var again = await writes.CreateAsync(
+            name,
+            BinaryData.FromBytes(RandomNumberGenerator.GetBytes(128)),
+            "application/octet-stream",
+            TestContext.Current.CancellationToken);
         var afterSecond = await blobs.FindAsync(name, TestContext.Current.CancellationToken);
 
         created.ShouldBe(BlobWriteOutcome.Created);
@@ -557,7 +713,10 @@ public class BlobStorageTests(AspireFixture aspire)
         afterSecond.HasValue.ShouldBeTrue("the second write removed nothing");
         afterSecond.Value.ETag.ShouldBe(afterFirst.Value.ETag, "a blob already there is not written again");
         afterSecond.Value.ContentType.ShouldBe("application/pdf");
-        (await blobs.ReadStartAsync(afterSecond.Value, 256, TestContext.Current.CancellationToken)).ToArray().ShouldBe(first, "the first bytes stored win");
+        (await blobs.ReadStartAsync(
+            afterSecond.Value,
+            256,
+            TestContext.Current.CancellationToken)).ToArray().ShouldBe(first, "the first bytes stored win");
     }
 
     [Fact]
@@ -568,7 +727,11 @@ public class BlobStorageTests(AspireFixture aspire)
         var name = NewName();
         var content = RandomNumberGenerator.GetBytes(256);
 
-        var outcome = await writes.CreateAsync(name, BinaryData.FromBytes(content), "application/pdf", TestContext.Current.CancellationToken);
+        var outcome = await writes.CreateAsync(
+            name,
+            BinaryData.FromBytes(content),
+            "application/pdf",
+            TestContext.Current.CancellationToken);
         var read = await urls.CreateReadUrlAsync(name, FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
         using var get = await Http.GetAsync(read.Url, TestContext.Current.CancellationToken);
 
@@ -591,10 +754,16 @@ public class BlobStorageTests(AspireFixture aspire)
     private static BlobName NewName() => BlobName.From($"probes/{Guid.CreateVersion7()}.bin");
 
     /// <summary>The same signature, pointed at another blob.</summary>
-    private static Uri Elsewhere(Uri url, BlobName name, BlobName other) =>
+    private static Uri Elsewhere(
+        Uri url,
+        BlobName name,
+        BlobName other) =>
         new(url.AbsoluteUri.Replace(name.Value, other.Value, StringComparison.Ordinal));
 
-    private static async Task<HttpResponseMessage> PutAsync(Uri url, byte[] content, string? contentType = null)
+    private static async Task<HttpResponseMessage> PutAsync(
+        Uri url,
+        byte[] content,
+        string? contentType = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, url) { Content = new ByteArrayContent(content) };
         request.Headers.Add("x-ms-blob-type", "BlockBlob");
@@ -607,11 +776,15 @@ public class BlobStorageTests(AspireFixture aspire)
     }
 
     /// <summary>A browser's CORS preflight for a blob upload or read, sent to the emulator's blob endpoint.</summary>
-    private async Task<HttpResponseMessage> PreflightAsync(string origin, string method)
+    private async Task<HttpResponseMessage> PreflightAsync(
+        string origin,
+        string method)
     {
         await WaitForHealthyAsync(Storage);
         var blobEndpoint = Part(await ConnectionStringAsync("editorial"), "BlobEndpoint").TrimEnd('/');
-        using var request = new HttpRequestMessage(HttpMethod.Options, new Uri($"{blobEndpoint}/editorial/{NewName().Value}"));
+        using var request = new HttpRequestMessage(
+            HttpMethod.Options,
+            new Uri($"{blobEndpoint}/editorial/{NewName().Value}"));
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", method);
         request.Headers.Add("Access-Control-Request-Headers", "x-ms-blob-type,content-type");
@@ -619,7 +792,9 @@ public class BlobStorageTests(AspireFixture aspire)
     }
 
     /// <summary>Urls for a module's container, signed at the given instant as the service would sign them.</summary>
-    private async Task<AzureBlobUrls> UrlsAsync(string module, DateTimeOffset now)
+    private async Task<AzureBlobUrls> UrlsAsync(
+        string module,
+        DateTimeOffset now)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = await ConnectionStringAsync(module) })
@@ -637,12 +812,18 @@ public class BlobStorageTests(AspireFixture aspire)
     }
 
     /// <summary>Claim-check reads into a module's container, made as the service makes them, at the given instant.</summary>
-    private async Task<ClaimCheckReads> ClaimCheckReadsAsync(string module, DateTimeOffset now)
+    private async Task<ClaimCheckReads> ClaimCheckReadsAsync(
+        string module,
+        DateTimeOffset now)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = await ConnectionStringAsync(module) })
             .Build();
-        return new ClaimCheckReads(new AzureStoredBlobs(configuration), new AzureBlobReads(configuration), new AzureBlobCopies(configuration), new FakeTimeProvider(now));
+        return new ClaimCheckReads(
+            new AzureStoredBlobs(configuration),
+            new AzureBlobReads(configuration),
+            new AzureBlobCopies(configuration),
+            new FakeTimeProvider(now));
     }
 
     /// <summary>Writes into a module's container, made as the service makes them.</summary>
@@ -666,8 +847,12 @@ public class BlobStorageTests(AspireFixture aspire)
     /// <summary>A module's container as an SDK client with the account's key, to do what no signed URL may: a server-side copy.</summary>
     private async Task<BlobContainerClient> ContainerAsync(string module)
     {
-        var parts = (await ConnectionStringAsync(module)).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var account = string.Join(';', parts.Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)));
+        var parts = (await ConnectionStringAsync(module)).Split(
+            ';',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var account = string.Join(
+            ';',
+            parts.Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)));
         return new BlobServiceClient(account).GetBlobContainerClient(module);
     }
 
@@ -686,7 +871,9 @@ public class BlobStorageTests(AspireFixture aspire)
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(resource, timeout.Token);
     }
 
-    private static string Part(string connectionString, string key) =>
+    private static string Part(
+        string connectionString,
+        string key) =>
         connectionString.Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(part => part.Split('=', 2))
             .Where(pair => pair.Length == 2 && string.Equals(pair[0].Trim(), key, StringComparison.OrdinalIgnoreCase))

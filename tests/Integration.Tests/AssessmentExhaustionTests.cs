@@ -35,13 +35,25 @@ public class AssessmentExhaustionTests(AspireFixture aspire)
         var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
         var single = opened.Definition.Questions[0];
         var multiple = opened.Definition.Questions[1];
-        var first = await AttemptAsync(client, opened, question => question.QuestionId == multiple.QuestionId ? Wrong(question) : Right(question), cancellationToken);
-        var second = await AttemptAsync(client, opened, question => question.QuestionId == single.QuestionId ? Wrong(question) : Right(question), cancellationToken);
+        var first = await AttemptAsync(
+            client,
+            opened,
+            question => question.QuestionId == multiple.QuestionId ? Wrong(question) : Right(question),
+            cancellationToken);
+        var second = await AttemptAsync(
+            client,
+            opened,
+            question => question.QuestionId == single.QuestionId ? Wrong(question) : Right(question),
+            cancellationToken);
         var third = await AttemptAsync(client, opened, Wrong, cancellationToken);
 
         third.Outcome.ShouldBe("Failed");
         var session = opened.Completed.SessionId;
-        var failures = (await Broker.ReceiveUntilAsync<JsonElement>(channel, failedQueue, received => AttemptOf(received) == third.AttemptId, cancellationToken))
+        var failures = (await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            failedQueue,
+            received => AttemptOf(received) == third.AttemptId,
+            cancellationToken))
             .Where(received => SessionOf(received) == session)
             .ToList();
         failures.Select(AttemptOf).ShouldBe([first.AttemptId, second.AttemptId, third.AttemptId]);
@@ -53,7 +65,11 @@ public class AssessmentExhaustionTests(AspireFixture aspire)
             failure.GetProperty("courseVersionId").GetGuid().ShouldBe(opened.Definition.CourseVersionId);
         }
 
-        var exhausted = await Broker.ReceiveAsync<JsonElement>(channel, exhaustedQueue, received => SessionOf(received) == session, cancellationToken);
+        var exhausted = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            exhaustedQueue,
+            received => SessionOf(received) == session,
+            cancellationToken);
         exhausted.GetProperty("personId").GetGuid().ShouldBe(LearningSessions.SubjectOf(client));
         exhausted.GetProperty("courseId").GetGuid().ShouldBe(opened.Completed.CourseId);
         exhausted.GetProperty("courseVersionId").GetGuid().ShouldBe(opened.Definition.CourseVersionId);
@@ -64,10 +80,19 @@ public class AssessmentExhaustionTests(AspireFixture aspire)
             locked.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         }
 
-        await DeliverAsync(aspire, CompletedType, opened.Completed with { Metadata = new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()) }, cancellationToken);
+        await DeliverAsync(
+            aspire,
+            CompletedType,
+            opened.Completed with
+            {
+                Metadata = new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow())
+            },
+            cancellationToken);
 
         using var restarted = await StartAsync(client, opened.ExaminationId, cancellationToken);
-        restarted.StatusCode.ShouldBe(HttpStatusCode.Created, await restarted.Content.ReadAsStringAsync(cancellationToken));
+        restarted.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await restarted.Content.ReadAsStringAsync(cancellationToken));
         var examination = await ReadExaminationAsync(client, session, cancellationToken);
         examination.Status.ShouldBe("InAttempt");
         examination.CurrentAttempt.ShouldNotBeNull().Number.ShouldBe(1);

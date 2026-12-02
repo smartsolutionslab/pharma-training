@@ -45,7 +45,10 @@ public sealed class AssignmentModelTests : IDisposable
 
         // Mapped through the property or, since EF Core refuses a complex collection typed IReadOnlyList, its backing field.
         var history = assignment.GetComplexProperties()
-            .SingleOrDefault(candidate => string.Equals(candidate.Name, nameof(Assignment.History), StringComparison.OrdinalIgnoreCase));
+            .SingleOrDefault(candidate => string.Equals(
+                candidate.Name,
+                nameof(Assignment.History),
+                StringComparison.OrdinalIgnoreCase));
 
         history.ShouldNotBeNull("the history is no complex property");
         history.IsCollection.ShouldBeTrue();
@@ -79,7 +82,10 @@ public sealed class AssignmentModelTests : IDisposable
     [InlineData("started_at", "timestamp with time zone", true)]
     [InlineData("completed_at", "timestamp with time zone", true)]
     [InlineData("certificate_id", "uuid", true)]
-    public void Each_column_has_its_type_and_nullability(string name, string storeType, bool nullable)
+    public void Each_column_has_its_type_and_nullability(
+        string name,
+        string storeType,
+        bool nullable)
     {
         var column = Table().FindColumn(name);
 
@@ -114,7 +120,9 @@ public sealed class AssignmentModelTests : IDisposable
         context.Model.GetRelationalModel().Tables.SingleOrDefault(table => table.Name == "assignments" && table.Schema == ComplianceDbContext.Schema)
             .ShouldNotBeNull("no table compliance.assignments");
 
-    private static string? IndexName(IEntityType assignment, string property) =>
+    private static string? IndexName(
+        IEntityType assignment,
+        string property) =>
         assignment.GetIndexes()
             .SingleOrDefault(candidate => candidate.Properties.Select(indexed => indexed.Name).SequenceEqual([property]))
             .ShouldNotBeNull($"no index on {property} alone")

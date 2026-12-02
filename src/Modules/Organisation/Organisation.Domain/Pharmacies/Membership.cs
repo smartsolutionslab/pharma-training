@@ -54,13 +54,28 @@ public sealed class Membership : Entity<MembershipId>
 
     internal bool IsActiveManager => Status == MembershipStatus.Active && Role == MembershipRole.Manager;
 
-    internal static Membership Invited(MembershipId id, EmailAddress email, JobFunction jobFunction, MembershipRole role, Timestamp now, Timestamp expiresAt) =>
+    internal static Membership Invited(
+        MembershipId id,
+        EmailAddress email,
+        JobFunction jobFunction,
+        MembershipRole role,
+        Timestamp now,
+        Timestamp expiresAt) =>
         new(id) { Email = email, InvitationRequestedAt = now, InvitationExpiresAt = expiresAt, JobFunction = jobFunction, Role = role, Status = MembershipStatus.Invited };
 
-    internal static Membership Founder(MembershipId id, EmailAddress email, PersonId person, DisplayName name, JobFunction jobFunction, Timestamp now) =>
+    internal static Membership Founder(
+        MembershipId id,
+        EmailAddress email,
+        PersonId person,
+        DisplayName name,
+        JobFunction jobFunction,
+        Timestamp now) =>
         new(id) { Email = email, Person = person, Name = name, JobFunction = jobFunction, Role = MembershipRole.Manager, Status = MembershipStatus.Active, StartedAt = now };
 
-    internal void Activate(PersonId person, DisplayName name, Timestamp now)
+    internal void Activate(
+        PersonId person,
+        DisplayName name,
+        Timestamp now)
     {
         Person = person;
         Name = name;
@@ -89,7 +104,9 @@ public sealed class Membership : Entity<MembershipId>
         Email = null;
     }
 
-    internal void Change(JobFunction jobFunction, MembershipRole role)
+    internal void Change(
+        JobFunction jobFunction,
+        MembershipRole role)
     {
         JobFunction = jobFunction;
         Role = role;
@@ -115,7 +132,9 @@ public sealed class Membership : Entity<MembershipId>
     /// the stored request time lies a cooldown or more beyond <paramref name="now"/>, which is not trusted (the recipient
     /// rule's predicate, docs/adr/0004), so no faulty instant blocks renewing for more than two cooldowns.
     /// </summary>
-    internal Option<Timestamp> RenewableFrom(Timestamp now, RenewCooldown cooldown)
+    internal Option<Timestamp> RenewableFrom(
+        Timestamp now,
+        RenewCooldown cooldown)
     {
         if (InvitationRequestedAt is { } requestedAt && requestedAt < now.Plus(cooldown.Value))
         {
@@ -126,7 +145,9 @@ public sealed class Membership : Entity<MembershipId>
     }
 
     /// <summary>The stored request time when it lies a cooldown or more beyond <paramref name="now"/>; none otherwise.</summary>
-    internal Option<Timestamp> RequestedBeyondCooldown(Timestamp now, RenewCooldown cooldown)
+    internal Option<Timestamp> RequestedBeyondCooldown(
+        Timestamp now,
+        RenewCooldown cooldown)
     {
         if (InvitationRequestedAt is { } requestedAt && requestedAt >= now.Plus(cooldown.Value))
         {
@@ -136,7 +157,9 @@ public sealed class Membership : Entity<MembershipId>
         return Option<Timestamp>.None;
     }
 
-    internal void RenewInvitation(Timestamp now, Timestamp expiresAt)
+    internal void RenewInvitation(
+        Timestamp now,
+        Timestamp expiresAt)
     {
         invitationLinks.Clear(); // the old links stop working at once; the renewal's mail issues the new one
         InvitationRequestedAt = now;

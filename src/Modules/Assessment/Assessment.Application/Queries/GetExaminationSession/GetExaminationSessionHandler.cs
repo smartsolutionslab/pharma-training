@@ -7,14 +7,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 public sealed class GetExaminationSessionHandler(IAssessmentAggregateStore store)
     : IQueryHandler<GetExaminationSession, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(GetExaminationSession query, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        GetExaminationSession query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty)
-        {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
-        }
+        if (query.ExaminationId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)

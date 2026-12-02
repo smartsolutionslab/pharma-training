@@ -19,7 +19,9 @@ public class SubmitForReviewTests
         version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var submitted = await Handler().HandleAsync(new SubmitForReview(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var submitted = await Handler().HandleAsync(
+            new SubmitForReview(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
 
         submitted.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.InReview);
@@ -30,7 +32,9 @@ public class SubmitForReviewTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var submitted = await Handler().HandleAsync(new SubmitForReview(CourseVersionId.New(), Author), TestContext.Current.CancellationToken);
+        var submitted = await Handler().HandleAsync(
+            new SubmitForReview(CourseVersionId.New(), Author),
+            TestContext.Current.CancellationToken);
 
         submitted.Error.Code.ShouldBe("editorial.course-version-not-found");
         submitted.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -43,7 +47,9 @@ public class SubmitForReviewTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var submitted = await Handler().HandleAsync(new SubmitForReview(version.Id, Author), TestContext.Current.CancellationToken);
+        var submitted = await Handler().HandleAsync(
+            new SubmitForReview(version.Id, Author),
+            TestContext.Current.CancellationToken);
 
         ShouldBeRefused(submitted.Error, "editorial.no-chapters", version);
     }
@@ -54,7 +60,9 @@ public class SubmitForReviewTests
         var version = DraftWithChapter(out _);
         store.Stored.Add(version);
 
-        var submitted = await Handler().HandleAsync(new SubmitForReview(version.Id, Author), TestContext.Current.CancellationToken);
+        var submitted = await Handler().HandleAsync(
+            new SubmitForReview(version.Id, Author),
+            TestContext.Current.CancellationToken);
 
         ShouldBeRefused(submitted.Error, "editorial.test-incomplete", version);
     }
@@ -65,7 +73,9 @@ public class SubmitForReviewTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var submitted = await Handler().HandleAsync(new SubmitForReview(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var submitted = await Handler().HandleAsync(
+            new SubmitForReview(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
 
         submitted.Error.Code.ShouldBe("editorial.not-a-draft");
         submitted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -82,7 +92,9 @@ public class SubmitForReviewTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var submitted = await new SubmitForReviewHandler(store, lostRace).HandleAsync(new SubmitForReview(version.Id, Author), TestContext.Current.CancellationToken);
+        var submitted = await new SubmitForReviewHandler(store, lostRace).HandleAsync(
+            new SubmitForReview(version.Id, Author),
+            TestContext.Current.CancellationToken);
 
         submitted.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
         submitted.Error.Code.ShouldBe("editorial.course-version-changed");
@@ -91,7 +103,10 @@ public class SubmitForReviewTests
 
     private SubmitForReviewHandler Handler() => new(store, store);
 
-    private void ShouldBeRefused(ApiError error, string code, CourseVersion version)
+    private void ShouldBeRefused(
+        ApiError error,
+        string code,
+        CourseVersion version)
     {
         error.Code.ShouldBe(code);
         error.Status.ShouldBe(HttpStatusCode.Conflict);

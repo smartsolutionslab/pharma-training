@@ -20,13 +20,17 @@ public class RevokeInvitationTests
         var invitation = TestPharmacies.Invite(pharmacy, "invitee@example.org");
         pharmacy.Stored(store);
 
-        var revoked = await Handler(store).HandleAsync(new RevokeInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
+        var revoked = await Handler(store).HandleAsync(
+            new RevokeInvitation(pharmacy.Id, invitation, Owner),
+            TestContext.Current.CancellationToken);
 
         revoked.IsSuccess.ShouldBeTrue();
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Revoked);
         membership.InvitationLinks.ShouldBeEmpty();
-        pharmacy.DomainEvents.OfType<InvitationRevoked>().ShouldHaveSingleItem().ShouldBe(new InvitationRevoked(pharmacy.Id, invitation));
+        pharmacy.DomainEvents.OfType<InvitationRevoked>().ShouldHaveSingleItem().ShouldBe(new InvitationRevoked(
+            pharmacy.Id,
+            invitation));
         store.Commits.ShouldBe(1);
         TestPharmacies.Invite(pharmacy, "invitee@example.org");
     }
@@ -41,13 +45,17 @@ public class RevokeInvitationTests
         var ended = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
         pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
         pharmacy.Stored(store);
-        var elsewhere = TestPharmacies.Invite(TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store), "elsewhere@example.org");
+        var elsewhere = TestPharmacies.Invite(
+            TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store),
+            "elsewhere@example.org");
         var handler = Handler(store);
         List<MembershipId> notOpenHere = [TestPharmacies.FounderOf(pharmacy), ended, revoked, MembershipId.New(), elsewhere];
 
         foreach (var membership in notOpenHere)
         {
-            var refused = await handler.HandleAsync(new RevokeInvitation(pharmacy.Id, membership, Owner), TestContext.Current.CancellationToken);
+            var refused = await handler.HandleAsync(
+                new RevokeInvitation(pharmacy.Id, membership, Owner),
+                TestContext.Current.CancellationToken);
 
             refused.IsSuccess.ShouldBeFalse($"{membership} was revoked");
             refused.Error.Code.ShouldBe("organisation.no-open-invitation");
@@ -68,8 +76,12 @@ public class RevokeInvitationTests
         pharmacy.Stored(store);
         var handler = Handler(store);
 
-        var employee = await handler.HandleAsync(new RevokeInvitation(pharmacy.Id, invitation, Anna), TestContext.Current.CancellationToken);
-        var stranger = await handler.HandleAsync(new RevokeInvitation(pharmacy.Id, invitation, Ben), TestContext.Current.CancellationToken);
+        var employee = await handler.HandleAsync(
+            new RevokeInvitation(pharmacy.Id, invitation, Anna),
+            TestContext.Current.CancellationToken);
+        var stranger = await handler.HandleAsync(
+            new RevokeInvitation(pharmacy.Id, invitation, Ben),
+            TestContext.Current.CancellationToken);
 
         employee.IsSuccess.ShouldBeFalse("an employee revoked an invitation");
         employee.Error.Code.ShouldBe("organisation.capability-missing");
@@ -90,7 +102,9 @@ public class RevokeInvitationTests
         pharmacy.Stored(store);
         store.LoseNextCommit();
 
-        var lost = await Handler(store).HandleAsync(new RevokeInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
+        var lost = await Handler(store).HandleAsync(
+            new RevokeInvitation(pharmacy.Id, invitation, Owner),
+            TestContext.Current.CancellationToken);
 
         lost.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
         lost.Error.Code.ShouldBe("organisation.pharmacy-changed");

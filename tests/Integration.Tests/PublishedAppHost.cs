@@ -35,29 +35,40 @@ public static class PublishedAppHost
     };
 
     /// <summary>The publish-mode model for an environment, built and never started. Dispose it.</summary>
-    public static async Task<IDistributedApplicationTestingBuilder> ModelAsync(string environment, CancellationToken cancellationToken)
+    public static async Task<IDistributedApplicationTestingBuilder> ModelAsync(
+        string environment,
+        CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ModelTimeout);
-        return await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(Arguments(environment, OutputDirectory()), timeout.Token);
+        return await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+            Arguments(environment, OutputDirectory()),
+            timeout.Token);
     }
 
     /// <summary>
     /// Runs the publish pipeline for an environment into a fresh directory and returns every file it wrote; the directory
     /// is removed again. A pipeline that fails throws its own exception here.
     /// </summary>
-    public static Task<PublishedBicep> PublishAsync(string environment, CancellationToken cancellationToken) =>
+    public static Task<PublishedBicep> PublishAsync(
+        string environment,
+        CancellationToken cancellationToken) =>
         PublishAsync(environment, new Dictionary<string, string>(StringComparer.Ordinal), cancellationToken);
 
     /// <summary>As <see cref="PublishAsync(string, CancellationToken)"/>, with the given values for some parameters, by name.</summary>
-    public static async Task<PublishedBicep> PublishAsync(string environment, IReadOnlyDictionary<string, string> parameters, CancellationToken cancellationToken)
+    public static async Task<PublishedBicep> PublishAsync(
+        string environment,
+        IReadOnlyDictionary<string, string> parameters,
+        CancellationToken cancellationToken)
     {
         var output = OutputDirectory();
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(PublishTimeout);
-            await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(Arguments(environment, output), timeout.Token);
+            await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+                Arguments(environment, output),
+                timeout.Token);
             foreach (var (name, value) in parameters)
             {
                 builder.Configuration[$"Parameters:{name}"] = value;
@@ -97,7 +108,9 @@ public static class PublishedAppHost
     /// The CLI's publish arguments. <c>--clear-cache</c> keeps the run out of the deployment state Aspire otherwise reads
     /// and writes under ~/.aspire/deployments (generated passwords included); an existing state there is left alone.
     /// </summary>
-    private static string[] Arguments(string environment, string output) =>
+    private static string[] Arguments(
+        string environment,
+        string output) =>
         ["--operation", "publish", "--step", "publish", "--environment", environment, "--output-path", output, "--clear-cache", "true"];
 
     private static string OutputDirectory() =>
@@ -113,7 +126,9 @@ public static class PublishedAppHost
         foreach (var parameter in builder.Resources.OfType<ParameterResource>().Where(parameter => parameter.Default is null))
         {
             var key = $"Parameters:{parameter.Name}";
-            builder.Configuration[key] ??= FormedPlaceholders.GetValueOrDefault(parameter.Name) ?? $"placeholder-{parameter.Name}".PadRight(PlaceholderLength, '-');
+            builder.Configuration[key] ??= FormedPlaceholders.GetValueOrDefault(parameter.Name) ?? $"placeholder-{parameter.Name}".PadRight(
+                PlaceholderLength,
+                '-');
         }
     }
 

@@ -30,7 +30,9 @@ public static class CallerClaims
 
         var person = PersonOf(user);
         if (person.HasValue
-            && (DisplayName.TryFrom(First(user, "name", ClaimTypes.Name), out var name) || DisplayName.TryFrom(First(user, "preferred_username"), out name))
+            && (DisplayName.TryFrom(
+                First(user, "name", ClaimTypes.Name),
+                out var name) || DisplayName.TryFrom(First(user, "preferred_username"), out name))
             && EmailAddress.TryFrom(First(user, "email", ClaimTypes.Email), out var email))
         {
             return Option<Caller>.Some(new Caller(person.Value, name, email));
@@ -50,6 +52,8 @@ public static class CallerClaims
         return bool.TryParse(user.FindFirst("email_verified")?.Value, out var verified) && verified;
     }
 
-    private static string? First(ClaimsPrincipal user, params string[] types) =>
+    private static string? First(
+        ClaimsPrincipal user,
+        params string[] types) =>
         types.Select(type => user.FindFirst(type)?.Value).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 }

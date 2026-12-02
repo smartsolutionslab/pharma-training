@@ -16,7 +16,9 @@ public class ExtensionMembersAreDeclaredInExtensionBlocksTests
             }
             """;
 
-        var violation = ExtensionMembersAreDeclaredInExtensionBlocks.Violations("src/Probe/InvoiceMappings.cs", source).ShouldHaveSingleItem();
+        var violation = ExtensionMembersAreDeclaredInExtensionBlocks.Violations(
+            "src/Probe/InvoiceMappings.cs",
+            source).ShouldHaveSingleItem();
 
         violation.ShouldContain("src/Probe/InvoiceMappings.cs:5");
         violation.ShouldContain("ToLabel");

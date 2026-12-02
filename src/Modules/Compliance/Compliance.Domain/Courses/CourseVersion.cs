@@ -9,7 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// </summary>
 public sealed class CourseVersion : Entity<CourseVersionId>
 {
-    private CourseVersion(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, ValidityMonths validity, CourseDescription? description)
+    private CourseVersion(
+        CourseVersionId id,
+        CourseId course,
+        VersionNumber number,
+        CourseTitle title,
+        ValidityMonths validity,
+        CourseDescription? description)
         : base(id)
     {
         Course = course;
@@ -30,7 +36,13 @@ public sealed class CourseVersion : Entity<CourseVersionId>
     /// <summary>The course's description as Editorial published it with this version; none when it had none or came as V1.</summary>
     public CourseDescription? Description { get; }
 
-    public static CourseVersion Published(CourseVersionId id, CourseId course, VersionNumber number, CourseTitle title, ValidityMonths validity, CourseDescription? description = null)
+    public static CourseVersion Published(
+        CourseVersionId id,
+        CourseId course,
+        VersionNumber number,
+        CourseTitle title,
+        ValidityMonths validity,
+        CourseDescription? description = null)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(course).IsNotNull();

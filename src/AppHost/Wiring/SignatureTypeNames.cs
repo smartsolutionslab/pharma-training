@@ -13,21 +13,24 @@ internal sealed class SignatureTypeNames(MetadataReader reader) : ISignatureType
 {
     public string GetPrimitiveType(PrimitiveTypeCode typeCode) => $"System.{typeCode}";
 
-    public string GetTypeFromDefinition(MetadataReader metadata, TypeDefinitionHandle handle, byte rawTypeKind)
+    public string GetTypeFromDefinition(
+        MetadataReader metadata,
+        TypeDefinitionHandle handle,
+        byte rawTypeKind)
     {
         var definition = reader.GetTypeDefinition(handle);
         var name = reader.GetString(definition.Name);
         var declaring = definition.GetDeclaringType();
-        if (!declaring.IsNil)
-        {
-            return $"{GetTypeFromDefinition(metadata, declaring, rawTypeKind)}+{name}";
-        }
+        if (!declaring.IsNil) return $"{GetTypeFromDefinition(metadata, declaring, rawTypeKind)}+{name}";
 
         var space = reader.GetString(definition.Namespace);
         return space.Length == 0 ? name : $"{space}.{name}";
     }
 
-    public string GetTypeFromReference(MetadataReader metadata, TypeReferenceHandle handle, byte rawTypeKind)
+    public string GetTypeFromReference(
+        MetadataReader metadata,
+        TypeReferenceHandle handle,
+        byte rawTypeKind)
     {
         var reference = reader.GetTypeReference(handle);
         var name = reader.GetString(reference.Name);
@@ -40,12 +43,20 @@ internal sealed class SignatureTypeNames(MetadataReader reader) : ISignatureType
         return space.Length == 0 ? name : $"{space}.{name}";
     }
 
-    public string GetTypeFromSpecification(MetadataReader metadata, object? genericContext, TypeSpecificationHandle handle, byte rawTypeKind) =>
+    public string GetTypeFromSpecification(
+        MetadataReader metadata,
+        object? genericContext,
+        TypeSpecificationHandle handle,
+        byte rawTypeKind) =>
         reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
 
-    public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments) => $"{genericType}[{string.Join(',', typeArguments)}]";
+    public string GetGenericInstantiation(
+        string genericType,
+        ImmutableArray<string> typeArguments) => $"{genericType}[{string.Join(',', typeArguments)}]";
 
-    public string GetArrayType(string elementType, ArrayShape shape) => $"{elementType}[{new string(',', shape.Rank - 1)}]";
+    public string GetArrayType(
+        string elementType,
+        ArrayShape shape) => $"{elementType}[{new string(',', shape.Rank - 1)}]";
 
     public string GetSZArrayType(string elementType) => $"{elementType}[]";
 
@@ -55,11 +66,18 @@ internal sealed class SignatureTypeNames(MetadataReader reader) : ISignatureType
 
     public string GetPinnedType(string elementType) => elementType;
 
-    public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) => unmodifiedType;
+    public string GetModifiedType(
+        string modifier,
+        string unmodifiedType,
+        bool isRequired) => unmodifiedType;
 
     public string GetFunctionPointerType(MethodSignature<string> signature) => "method*";
 
-    public string GetGenericMethodParameter(object? genericContext, int index) => $"!!{index}";
+    public string GetGenericMethodParameter(
+        object? genericContext,
+        int index) => $"!!{index}";
 
-    public string GetGenericTypeParameter(object? genericContext, int index) => $"!{index}";
+    public string GetGenericTypeParameter(
+        object? genericContext,
+        int index) => $"!{index}";
 }

@@ -10,7 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public sealed class BrokerConnection : IAsyncDisposable
 {
-    internal BrokerConnection(ServiceBusClient client, ServiceBusAdministrationClient administration)
+    internal BrokerConnection(
+        ServiceBusClient client,
+        ServiceBusAdministrationClient administration)
     {
         Client = client;
         Administration = administration;

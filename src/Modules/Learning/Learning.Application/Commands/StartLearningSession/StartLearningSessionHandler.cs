@@ -28,31 +28,24 @@ public sealed class StartLearningSessionHandler(
     TimeProvider time)
     : ICommandHandler<StartLearningSession, Result<LearningSessionStart, ApiError>>
 {
-    public async Task<Result<LearningSessionStart, ApiError>> HandleAsync(StartLearningSession command, CancellationToken cancellationToken)
+    public async Task<Result<LearningSessionStart, ApiError>> HandleAsync(
+        StartLearningSession command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var access = await LearnerAccess.RequireActiveMemberAsync(memberships, command.Learner, cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        if (access.IsFailure) return Failure(access.Error);
 
         var copy = await versions.FindAsync(command.Version, cancellationToken);
-        if (!copy.HasValue)
-        {
-            return Failure(LearningSessionFailures.CourseVersionNotFound(command.Version.Value));
-        }
+        if (!copy.HasValue) return Failure(LearningSessionFailures.CourseVersionNotFound(command.Version.Value));
 
         var runs = await sessions.ListAsync(command.Learner, command.Version, cancellationToken);
         var unfinished = runs
             .Where(run => run.Status != SessionStatus.Finished)
             .OrderByDescending(run => run.StartedAt)
             .FirstOrDefault();
-        if (unfinished is not null)
-        {
-            return Success(new LearningSessionStart(unfinished.Id, Created: false));
-        }
+        if (unfinished is not null) return Success(new LearningSessionStart(unfinished.Id, Created: false));
 
         if (await versions.IsRetiredAsync(command.Version, cancellationToken))
         {
@@ -70,7 +63,10 @@ public sealed class StartLearningSessionHandler(
         return Success(new LearningSessionStart(session.Id.Value, Created: true));
     }
 
-    private LearningSession Start(StartLearningSession command, CourseVersionCopy version, SessionRun run)
+    private LearningSession Start(
+        StartLearningSession command,
+        CourseVersionCopy version,
+        SessionRun run)
     {
         var chapters = version.Chapters.OrderBy(chapter => chapter.Position).ToList();
         return LearningSession.Start(
@@ -84,6 +80,8 @@ public sealed class StartLearningSessionHandler(
             Timestamp.From(time.GetUtcNow()));
     }
 
-    private static List<ChapterId> ChaptersOf(IEnumerable<CourseVersionChapterCopy> chapters, ChapterKind kind) =>
+    private static List<ChapterId> ChaptersOf(
+        IEnumerable<CourseVersionChapterCopy> chapters,
+        ChapterKind kind) =>
         [.. chapters.Where(chapter => chapter.Kind == kind).Select(chapter => ChapterId.From(chapter.ChapterId))];
 }

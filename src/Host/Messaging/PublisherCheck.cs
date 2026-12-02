@@ -13,9 +13,6 @@ public static class PublisherCheck
     {
         Ensure.That(envelope).IsNotNull();
 
-        if (EventTopics.RefusalOf(envelope) is { } refusal)
-        {
-            throw new ForgedPublisherException(refusal);
-        }
+        if (EventTopics.RefusalOf(envelope) is { } refusal) throw new ForgedPublisherException(refusal);
     }
 }

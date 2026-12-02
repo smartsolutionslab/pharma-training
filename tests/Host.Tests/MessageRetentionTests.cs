@@ -20,11 +20,15 @@ public class MessageRetentionTests
     public async Task A_handled_envelope_is_kept_five_minutes_as_adr_0036_relies_on()
     {
         // Resolving the options applies the host's configuration without starting Wolverine or reaching the database.
-        await using var provider = new ServiceCollection().AddLogging().AddMessaging(Configuration(), []).BuildServiceProvider();
+        await using var provider = new ServiceCollection().AddLogging().AddMessaging(
+            Configuration(),
+            []).BuildServiceProvider();
 
         var options = provider.GetRequiredService<WolverineOptions>();
 
-        options.Durability.KeepAfterMessageHandling.ShouldBe(Expected, "ADR 0036 relies on handled envelopes leaving after five minutes: reread it before moving this.");
+        options.Durability.KeepAfterMessageHandling.ShouldBe(
+            Expected,
+            "ADR 0036 relies on handled envelopes leaving after five minutes: reread it before moving this.");
     }
 
     /// <summary>A service's messaging settings, the emulator's connection string among them.</summary>

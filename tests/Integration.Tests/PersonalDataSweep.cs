@@ -8,9 +8,14 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// schemas of one service's database for a piece of personal data (#115), and answers the <c>schema.table.column</c>
 /// of each that holds it. Each erasure slice sweeps its service's database with it.
 /// </summary>
-internal sealed class PersonalDataSweep(AspireFixture aspire, string databaseResource, params string[] schemas)
+internal sealed class PersonalDataSweep(
+    AspireFixture aspire,
+    string databaseResource,
+    params string[] schemas)
 {
-    public async Task<List<string>> ColumnsHoldingAsync(string needle, CancellationToken cancellationToken)
+    public async Task<List<string>> ColumnsHoldingAsync(
+        string needle,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync(databaseResource, cancellationToken)
             ?? throw new InvalidOperationException($"The resource {databaseResource} has no connection string.");
@@ -47,7 +52,9 @@ internal sealed class PersonalDataSweep(AspireFixture aspire, string databaseRes
             var condition = type == "bytea"
                 ? $"position(convert_to(@needle, 'UTF8') in \"{column}\") > 0"
                 : $"strpos(\"{column}\"::text, @needle) > 0";
-            await using var search = new NpgsqlCommand($"SELECT EXISTS (SELECT 1 FROM {quoted} WHERE {condition})", connection);
+            await using var search = new NpgsqlCommand(
+                $"SELECT EXISTS (SELECT 1 FROM {quoted} WHERE {condition})",
+                connection);
             search.Parameters.AddWithValue("needle", needle);
             if (await search.ExecuteScalarAsync(cancellationToken) is true)
             {

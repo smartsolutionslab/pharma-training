@@ -91,7 +91,9 @@ public class UnreadableEventsTests
         var unreadable = new UnreadableEvents(EventType);
         foreach (var sequence in Enumerable.Range(1, AnnouncementSweepSettings.MostEventsPerPass))
         {
-            unreadable.Add(Found(streamVersion: sequence, sequence: sequence), new JsonException("The stored event does not match."));
+            unreadable.Add(
+                Found(streamVersion: sequence, sequence: sequence),
+                new JsonException("The stored event does not match."));
         }
 
         unreadable.LogSummary(logger);
@@ -100,6 +102,13 @@ public class UnreadableEventsTests
         warning.GetStructuredStateValue("Count").ShouldBe(AnnouncementSweepSettings.MostEventsPerPass.ToString(CultureInfo.InvariantCulture));
     }
 
-    private UnannouncedEvent Found(long streamVersion, long sequence) =>
-        new(Guid.CreateVersion7(), Guid.CreateVersion7(), streamVersion, time.GetUtcNow().AddHours(-sequence), sequence);
+    private UnannouncedEvent Found(
+        long streamVersion,
+        long sequence) =>
+        new(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            streamVersion,
+            time.GetUtcNow().AddHours(-sequence),
+            sequence);
 }

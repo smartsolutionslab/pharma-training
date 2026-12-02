@@ -5,4 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// the person's id, is authoritative; <see cref="ReturnedByName"/> is for display only, the name the editor's token
 /// asserted at return time, and null for returns stored before #220.
 /// </summary>
-public sealed record EditorialCourseVersionReturnDto(Guid Id, Guid ReturnedBy, string? ReturnedByName, DateTimeOffset ReturnedAt, string Reason);
+public sealed record EditorialCourseVersionReturnDto(
+    Guid Id,
+    Guid ReturnedBy,
+    string? ReturnedByName,
+    DateTimeOffset ReturnedAt,
+    string Reason);

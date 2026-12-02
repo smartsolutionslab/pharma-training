@@ -149,13 +149,18 @@ public static partial class ErrorCatalog
         _ => (null, null),
     };
 
-    private static bool IsCopyConstructor(ConstructorInfo constructor, Type type)
+    private static bool IsCopyConstructor(
+        ConstructorInfo constructor,
+        Type type)
     {
         var parameters = constructor.GetParameters();
         return parameters.Length == 1 && parameters[0].ParameterType == type;
     }
 
-    private static object? Create(ConstructorInfo constructor, Func<Type, object?> argument, out string? failure)
+    private static object? Create(
+        ConstructorInfo constructor,
+        Func<Type, object?> argument,
+        out string? failure)
     {
         try
         {
@@ -164,7 +169,9 @@ public static partial class ErrorCatalog
         }
         catch (TargetInvocationException exception)
         {
-            var parameters = string.Join(", ", constructor.GetParameters().Select(parameter => parameter.ParameterType.Name));
+            var parameters = string.Join(
+                ", ",
+                constructor.GetParameters().Select(parameter => parameter.ParameterType.Name));
             failure = $"its constructor ({parameters}) throws {exception.InnerException?.GetType().Name} on probe arguments, so its message reads them";
             return null;
         }
@@ -174,25 +181,18 @@ public static partial class ErrorCatalog
 
     private static object? Filled(Type type)
     {
-        if (Nullable.GetUnderlyingType(type) is { } underlying)
-        {
-            return Filled(underlying);
-        }
+        if (Nullable.GetUnderlyingType(type) is { } underlying) return Filled(underlying);
 
-        if (type == typeof(Guid))
-        {
-            return Guid.CreateVersion7();
-        }
+        if (type == typeof(Guid)) return Guid.CreateVersion7();
 
-        if (type == typeof(string))
-        {
-            return "probe";
-        }
+        if (type == typeof(string)) return "probe";
 
         if (type.IsEnum)
         {
             var values = Enum.GetValuesAsUnderlyingType(type);
-            return values.Length == 0 ? Activator.CreateInstance(type) : Enum.ToObject(type, values.GetValue(values.Length - 1)!);
+            return values.Length == 0 ? Activator.CreateInstance(type) : Enum.ToObject(
+                type,
+                values.GetValue(values.Length - 1)!);
         }
 
         if (type.IsPrimitive && type != typeof(bool) && type != typeof(char) && type != typeof(nint) && type != typeof(nuint))
@@ -200,20 +200,11 @@ public static partial class ErrorCatalog
             return Convert.ChangeType(7, type, CultureInfo.InvariantCulture);
         }
 
-        if (type == typeof(decimal))
-        {
-            return 7m;
-        }
+        if (type == typeof(decimal)) return 7m;
 
-        if (type.IsValueType)
-        {
-            return Activator.CreateInstance(type);
-        }
+        if (type.IsValueType) return Activator.CreateInstance(type);
 
-        if (type.IsAbstract || type.IsInterface || type.IsArray || type.ContainsGenericParameters)
-        {
-            return null;
-        }
+        if (type.IsAbstract || type.IsInterface || type.IsArray || type.ContainsGenericParameters) return null;
 
         return RuntimeHelpers.GetUninitializedObject(type);
     }
@@ -225,17 +216,24 @@ public static partial class ErrorCatalog
     /// them; a factory of another name taking a <see cref="DomainError"/> maps only what its callers pass it, so it counts
     /// only for an error nothing else maps. A method that throws does not map it.
     /// </summary>
-    private static List<int> Statuses(Type type, object? filled) => StatusesOf(type, filled, [.. FailuresMethods(type)]);
+    private static List<int> Statuses(
+        Type type,
+        object? filled) => StatusesOf(type, filled, [.. FailuresMethods(type)]);
 
     /// <summary>The statuses <paramref name="filled"/> is answered with through <paramref name="methods"/>, the <c>*Failures</c> methods that may map it.</summary>
-    internal static List<int> StatusesOf(Type type, object? filled, IReadOnlyList<MethodInfo> methods)
+    internal static List<int> StatusesOf(
+        Type type,
+        object? filled,
+        IReadOnlyList<MethodInfo> methods)
     {
         switch (filled)
         {
             case ApiError api:
                 return [(int)api.Status];
             case DomainError domain:
-                var exact = Invoke(methods.Where(method => method.GetParameters()[0].ParameterType == type), _ => domain);
+                var exact = Invoke(
+                    methods.Where(method => method.GetParameters()[0].ParameterType == type),
+                    _ => domain);
                 var unions = Invoke(
                     methods.Where(method => IsUnionOf(method.GetParameters()[0].ParameterType, type)),
                     method => method.GetParameters()[0].ParameterType.GetConstructor([type])!.Invoke([domain]));
@@ -243,18 +241,19 @@ public static partial class ErrorCatalog
                     methods.Where(method => method.Name == "From" && method.GetParameters()[0].ParameterType == typeof(DomainError)),
                     _ => domain);
                 List<int> mapped = [.. exact.Concat(unions).Concat(generic).Distinct()];
-                if (mapped.Count > 0)
-                {
-                    return mapped;
-                }
+                if (mapped.Count > 0) return mapped;
 
-                return Invoke(methods.Where(method => method.GetParameters()[0].ParameterType == typeof(DomainError)), _ => domain);
+                return Invoke(
+                    methods.Where(method => method.GetParameters()[0].ParameterType == typeof(DomainError)),
+                    _ => domain);
             default:
                 return [];
         }
     }
 
-    private static List<int> Invoke(IEnumerable<MethodInfo> methods, Func<MethodInfo, object> argument)
+    private static List<int> Invoke(
+        IEnumerable<MethodInfo> methods,
+        Func<MethodInfo, object> argument)
     {
         List<int> statuses = [];
         foreach (var method in methods)
@@ -275,7 +274,9 @@ public static partial class ErrorCatalog
         return statuses;
     }
 
-    private static bool IsUnionOf(Type parameter, Type error) =>
+    private static bool IsUnionOf(
+        Type parameter,
+        Type error) =>
         parameter.IsValueType
         && parameter.GetCustomAttributesData().Any(attribute => attribute.AttributeType.Name == UnionAttribute)
         && parameter.GetConstructor([error]) is not null;
@@ -284,10 +285,7 @@ public static partial class ErrorCatalog
     private static IEnumerable<MethodInfo> FailuresMethods(Type error)
     {
         var module = ModuleName().Match(error.Assembly.GetName().Name ?? string.Empty);
-        if (!module.Success)
-        {
-            return [];
-        }
+        if (!module.Success) return [];
 
         Assembly application;
         try
@@ -300,7 +298,9 @@ public static partial class ErrorCatalog
         }
 
         return application.GetTypes()
-            .Where(type => type is { IsAbstract: true, IsSealed: true } && type.Name.EndsWith(FailuresSuffix, StringComparison.Ordinal))
+            .Where(type => type is { IsAbstract: true, IsSealed: true } && type.Name.EndsWith(
+                FailuresSuffix,
+                StringComparison.Ordinal))
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(method => typeof(ApiError).IsAssignableFrom(method.ReturnType) && method.GetParameters().Length == 1);
     }

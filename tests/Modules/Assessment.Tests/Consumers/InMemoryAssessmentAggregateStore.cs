@@ -26,20 +26,21 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
 
     public int Saves { get; private set; }
 
-    public Task<Option<TAggregate>> LoadAsync<TAggregate>(IAggregateId id, CancellationToken cancellationToken)
+    public Task<Option<TAggregate>> LoadAsync<TAggregate>(
+        IAggregateId id,
+        CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
-        if (!streams.TryGetValue(id.Value, out var history))
-        {
-            return Task.FromResult(Option<TAggregate>.None);
-        }
+        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult(Option<TAggregate>.None);
 
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;
         aggregate.Replay(history);
         return Task.FromResult(Option<TAggregate>.Some(aggregate));
     }
 
-    public Task SaveAsync(IEventSourced aggregate, CancellationToken cancellationToken)
+    public Task SaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken)
     {
         if (loseNextSave)
         {
@@ -52,7 +53,9 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
     }
 
     /// <summary>What the module's store answers once it opts in to lost races (ADR 0016): how the race was lost, with nothing stored and the aggregate left unmarked.</summary>
-    public Task<Result<Unit, LostRace>> TrySaveAsync(IEventSourced aggregate, CancellationToken cancellationToken)
+    public Task<Result<Unit, LostRace>> TrySaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken)
     {
         if (loseNextSave)
         {

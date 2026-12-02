@@ -27,14 +27,20 @@ public class GermanDayTests
     [InlineData(2025, 3, 30)]
     [InlineData(2025, 7, 1)]
     [InlineData(2025, 10, 26)]
-    public void The_start_of_a_day_lies_in_that_day_and_a_tick_before_it_in_the_day_before(int year, int month, int day)
+    public void The_start_of_a_day_lies_in_that_day_and_a_tick_before_it_in_the_day_before(
+        int year,
+        int month,
+        int day)
     {
         var date = CalendarDate.From(new DateOnly(year, month, day));
 
         var start = Timestamp.StartOfDayInGermany(date);
 
         start.DayInGermany().ShouldBe(date);
-        Timestamp.From(start.Value.AddTicks(-1)).DayInGermany().ShouldBe(CalendarDate.From(new DateOnly(year, month, day).AddDays(-1)));
+        Timestamp.From(start.Value.AddTicks(-1)).DayInGermany().ShouldBe(CalendarDate.From(new DateOnly(
+            year,
+            month,
+            day).AddDays(-1)));
     }
 
     [Fact]

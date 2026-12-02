@@ -14,7 +14,9 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseVersionId = Guid.CreateVersion7();
         await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 1, "Hygiene");
 
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
+        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            CourseVersionEvents.Retired(courseId, courseVersionId),
+            TestContext.Current.CancellationToken);
 
         var retirement = store.Retirements.ShouldHaveSingleItem();
         retirement.CourseVersionId.ShouldBe(courseVersionId);
@@ -65,11 +67,15 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
 
-        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
+        await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            CourseVersionEvents.Retired(courseId, courseVersionId),
+            TestContext.Current.CancellationToken);
         store.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
         await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 1, "Hygiene");
 
-        var version = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
+        var version = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(
+            new GetCourseVersion(courseVersionId),
+            TestContext.Current.CancellationToken);
         version.Value.IsRetired.ShouldBeTrue();
         version.Value.Title.ShouldBe("Hygiene");
     }
@@ -77,12 +83,18 @@ public class CourseVersionRetiredV1ConsumerTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task An_empty_course_or_version_id_is_refused_and_nothing_stored(bool emptyCourse, bool emptyVersion)
+    public async Task An_empty_course_or_version_id_is_refused_and_nothing_stored(
+        bool emptyCourse,
+        bool emptyVersion)
     {
         var store = new InMemoryCourseVersionStore();
-        var retired = CourseVersionEvents.Retired(emptyCourse ? Guid.Empty : Guid.CreateVersion7(), emptyVersion ? Guid.Empty : Guid.CreateVersion7());
+        var retired = CourseVersionEvents.Retired(
+            emptyCourse ? Guid.Empty : Guid.CreateVersion7(),
+            emptyVersion ? Guid.Empty : Guid.CreateVersion7());
 
-        await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(store, store).HandleAsync(retired, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
+            retired,
+            TestContext.Current.CancellationToken));
 
         store.Retirements.ShouldBeEmpty();
     }

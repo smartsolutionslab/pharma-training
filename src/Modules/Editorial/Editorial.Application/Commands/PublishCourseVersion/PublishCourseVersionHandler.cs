@@ -33,24 +33,20 @@ public sealed class PublishCourseVersionHandler(
     ILogger<PublishCourseVersionHandler>? logger = null)
     : ICommandHandler<PublishCourseVersion, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(PublishCourseVersion command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        PublishCourseVersion command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-        }
+        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
 
         var version = found.Value;
         var predecessors = await versions.ListPublishedForUpdateAsync(version.Course, cancellationToken);
 
         var published = version.Publish(command.Editor, review.Policy, Timestamp.From(time.GetUtcNow()));
-        if (published.IsFailure)
-        {
-            return Failure(CourseVersionFailures.From(published.Error));
-        }
+        if (published.IsFailure) return Failure(CourseVersionFailures.From(published.Error));
 
         foreach (var predecessor in predecessors.Where(predecessor => predecessor.Id != version.Id))
         {
@@ -59,7 +55,10 @@ public sealed class PublishCourseVersionHandler(
 
         // Before the first publish, which opens the outbox's transaction: signing may ask the storage service for a key.
         var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger ?? NullLogger<PublishCourseVersionHandler>.Instance, cancellationToken);
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
+            version,
+            logger ?? NullLogger<PublishCourseVersionHandler>.Instance,
+            cancellationToken);
         var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
         await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
         await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
@@ -77,10 +76,7 @@ public sealed class PublishCourseVersionHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
-        {
-            return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-        }
+        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
         return Success(Unit.Value);
     }

@@ -20,48 +20,54 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 /// certificate past the cut-off never counts towards the limit. Nothing is
 /// read from blob storage here: the archive reads each PDF as it is written into the response.
 /// </summary>
-public sealed class ExportPharmacyCertificatesHandler(IMembershipStore memberships, ICertificateStore certificates, IPharmacyRetentionStore retention, IBlobReads blobs, TimeProvider time)
+public sealed class ExportPharmacyCertificatesHandler(
+    IMembershipStore memberships,
+    ICertificateStore certificates,
+    IPharmacyRetentionStore retention,
+    IBlobReads blobs,
+    TimeProvider time)
     : IQueryHandler<ExportPharmacyCertificates, Result<CertificateExportArchive, ApiError>>
 {
-    public async Task<Result<CertificateExportArchive, ApiError>> HandleAsync(ExportPharmacyCertificates query, CancellationToken cancellationToken)
+    public async Task<Result<CertificateExportArchive, ApiError>> HandleAsync(
+        ExportPharmacyCertificates query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty)
-        {
-            return Failure(CertificateFailures.IdentityIncomplete());
-        }
+        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty)
-        {
-            return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
-        }
+        if (query.PharmacyId == Guid.Empty) return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
 
         var pharmacy = PharmacyId.From(query.PharmacyId);
-        var access = await CertificationAccess.RequireAsync(memberships, PersonId.From(query.Caller), pharmacy, Capability.ExportCertificates, cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        var access = await CertificationAccess.RequireAsync(
+            memberships,
+            PersonId.From(query.Caller),
+            pharmacy,
+            Capability.ExportCertificates,
+            cancellationToken);
+        if (access.IsFailure) return Failure(access.Error);
 
         var period = ExportPeriod.Of(query.From, query.To);
-        if (period.IsFailure)
-        {
-            return Failure(period.Error);
-        }
+        if (period.IsFailure) return Failure(period.Error);
 
         // Retention (#53, docs/adr/0034) is applied in the query, before the limit is counted: a certificate the pharmacy
         // no longer keeps neither appears in the export nor makes it too large.
         var now = Timestamp.From(time.GetUtcNow());
 
         // The pharmacy's retention period (default five years), applied to every certificate as it stands now (#391).
-        var keptFor = (await retention.FindAsync(pharmacy, cancellationToken)).Match(stored => stored.Period, () => RetentionPeriod.Default);
-        var chosen = await certificates.IssuedInPharmacyAsync(pharmacy, period.Value.Start, period.Value.End, now, keptFor, CertificateExportArchive.MaxCertificates + 1, cancellationToken);
-        if (chosen.Count > CertificateExportArchive.MaxCertificates)
-        {
-            return Failure(ExportFailures.TooLarge());
-        }
+        var keptFor = (await retention.FindAsync(pharmacy, cancellationToken)).Match(
+            stored => stored.Period,
+            () => RetentionPeriod.Default);
+        var chosen = await certificates.IssuedInPharmacyAsync(
+            pharmacy,
+            period.Value.Start,
+            period.Value.End,
+            now,
+            keptFor,
+            CertificateExportArchive.MaxCertificates + 1,
+            cancellationToken);
+        if (chosen.Count > CertificateExportArchive.MaxCertificates) return Failure(ExportFailures.TooLarge());
 
         return Success(new CertificateExportArchive(period.Value, chosen, blobs));
     }

@@ -94,7 +94,9 @@ public class CurrentMembershipTests
     [Theory]
     [InlineData(MembershipRole.Manager, true)]
     [InlineData(MembershipRole.Employee, false)]
-    public void Only_a_manager_may_assign_courses(MembershipRole role, bool granted)
+    public void Only_a_manager_may_assign_courses(
+        MembershipRole role,
+        bool granted)
     {
         role.Grants(Capability.AssignCourses).ShouldBe(granted);
         CurrentMembership.Of(Started(role), []).Grants(Capability.AssignCourses).ShouldBe(granted);
@@ -113,6 +115,17 @@ public class CurrentMembershipTests
     private static Member Started(MembershipRole role) =>
         Member.Started(Membership, Person, Pharmacy, MemberName.From("Ada Lovelace"), JobFunction.Pta, role);
 
-    private static MembershipChange Change(int version, MembershipRole role, JobFunction jobFunction = JobFunction.Pta, string name = "Ada Lovelace") =>
-        MembershipChange.Of(Membership, Person, Pharmacy, MembershipVersion.From(version), MemberName.From(name), jobFunction, role);
+    private static MembershipChange Change(
+        int version,
+        MembershipRole role,
+        JobFunction jobFunction = JobFunction.Pta,
+        string name = "Ada Lovelace") =>
+        MembershipChange.Of(
+            Membership,
+            Person,
+            Pharmacy,
+            MembershipVersion.From(version),
+            MemberName.From(name),
+            jobFunction,
+            role);
 }

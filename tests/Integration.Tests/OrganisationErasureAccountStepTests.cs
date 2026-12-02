@@ -29,16 +29,30 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
         {
             await keycloak.GrantRealmRoleAsync(account, "editor", cancellationToken);
             using var support = await aspire.CreateHostClientAsync("support");
-            using var requested = await support.PostAsJsonAsync(Erasures, new { personId = account }, cancellationToken);
-            requested.StatusCode.ShouldBe(HttpStatusCode.Created, await requested.Content.ReadAsStringAsync(cancellationToken));
+            using var requested = await support.PostAsJsonAsync(
+                Erasures,
+                new { personId = account },
+                cancellationToken);
+            requested.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                await requested.Content.ReadAsStringAsync(cancellationToken));
             var erasure = (await requested.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id;
             var handled = await WaitUntilHandledAsync(support, erasure, cancellationToken);
-            handled.Steps.Select(step => step.Module).ShouldNotContain("keycloak", "a staff account's step stays open (ADR 0041)");
+            handled.Steps.Select(step => step.Module).ShouldNotContain(
+                "keycloak",
+                "a staff account's step stays open (ADR 0041)");
 
             using var whileItExists = await support.PostAsync(StepOf(erasure), content: null, cancellationToken);
 
-            await ShouldBeRefusedAsync(whileItExists, HttpStatusCode.Conflict, "organisation.erasure-account-exists", cancellationToken);
-            (await ReadAsync(support, erasure, cancellationToken)).Steps.Select(step => step.Module).ShouldNotContain("keycloak");
+            await ShouldBeRefusedAsync(
+                whileItExists,
+                HttpStatusCode.Conflict,
+                "organisation.erasure-account-exists",
+                cancellationToken);
+            (await ReadAsync(
+                support,
+                erasure,
+                cancellationToken)).Steps.Select(step => step.Module).ShouldNotContain("keycloak");
 
             // The administrator removes the account by hand (README runbook, item 8).
             await keycloak.DeleteUserAsync(account, cancellationToken);
@@ -47,7 +61,9 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
             using var again = await support.PostAsync(StepOf(erasure), content: null, cancellationToken);
             using var anew = await support.PostAsJsonAsync(Erasures, new { personId = account }, cancellationToken);
 
-            recorded.StatusCode.ShouldBe(HttpStatusCode.OK, await recorded.Content.ReadAsStringAsync(cancellationToken));
+            recorded.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await recorded.Content.ReadAsStringAsync(cancellationToken));
             var read = (await recorded.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull();
             read.Id.ShouldBe(erasure);
             read.Steps.Select(step => step.Module).ShouldContain("keycloak");
@@ -55,7 +71,9 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
             var stepAt = read.Steps.Single(step => step.Module == "keycloak").CompletedAt;
             (await again.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull()
                 .Steps.Single(step => step.Module == "keycloak").CompletedAt.ShouldBe(stepAt);
-            anew.StatusCode.ShouldBe(HttpStatusCode.Created, "the erasure forgot the person, so a new request logs a new erasure");
+            anew.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                "the erasure forgot the person, so a new request logs a new erasure");
         }
         finally
         {
@@ -68,9 +86,16 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
     {
         using var support = await aspire.CreateHostClientAsync("support");
 
-        using var response = await support.PostAsync(StepOf(Guid.CreateVersion7()), content: null, TestContext.Current.CancellationToken);
+        using var response = await support.PostAsync(
+            StepOf(Guid.CreateVersion7()),
+            content: null,
+            TestContext.Current.CancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.NotFound, "organisation.erasure-not-found", TestContext.Current.CancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "organisation.erasure-not-found",
+            TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -80,7 +105,10 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.PostAsync(StepOf(Guid.CreateVersion7()), content: null, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsync(
+            StepOf(Guid.CreateVersion7()),
+            content: null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -90,22 +118,35 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.PostAsync(StepOf(Guid.CreateVersion7()), content: null, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsync(
+            StepOf(Guid.CreateVersion7()),
+            content: null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private static Uri StepOf(Guid erasure) => new($"/organisation/erasures/{erasure}/steps/keycloak", UriKind.Relative);
+    private static Uri StepOf(Guid erasure) => new(
+        $"/organisation/erasures/{erasure}/steps/keycloak",
+        UriKind.Relative);
 
-    private static async Task<ErasureRead> ReadAsync(HttpClient support, Guid erasure, CancellationToken cancellationToken)
+    private static async Task<ErasureRead> ReadAsync(
+        HttpClient support,
+        Guid erasure,
+        CancellationToken cancellationToken)
     {
-        using var response = await support.GetAsync(new Uri($"/organisation/erasures/{erasure}", UriKind.Relative), cancellationToken);
+        using var response = await support.GetAsync(
+            new Uri($"/organisation/erasures/{erasure}", UriKind.Relative),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
         return (await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull();
     }
 
     /// <summary>Reads the erasure until its confirmation is handled and every step but keycloak can have been recorded.</summary>
-    private static async Task<ErasureRead> WaitUntilHandledAsync(HttpClient support, Guid erasure, CancellationToken cancellationToken)
+    private static async Task<ErasureRead> WaitUntilHandledAsync(
+        HttpClient support,
+        Guid erasure,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -125,17 +166,30 @@ public class OrganisationErasureAccountStepTests(AspireFixture aspire)
         }
     }
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
-        problem.ShouldNotBeNull($"{(int)response.StatusCode} without a body").Code.ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
+        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web);
+        problem.ShouldNotBeNull($"{(int)response.StatusCode} without a body").Code.ShouldBe(
+            code,
+            $"{(int)response.StatusCode} with body: {body}");
     }
 
     private sealed record Problem(string Code);
 
-    private sealed record ErasureRead(Guid Id, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+    private sealed record ErasureRead(
+        Guid Id,
+        DateTimeOffset? ConfirmationHandledAt,
+        IReadOnlyList<ErasureStepRead> Steps);
 
-    private sealed record ErasureStepRead(string Module, DateTimeOffset CompletedAt);
+    private sealed record ErasureStepRead(
+        string Module,
+        DateTimeOffset CompletedAt);
 }

@@ -7,4 +7,6 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 /// module can consume it. It carries ids only, never the token, the address or a name, so its envelope and its dead
 /// letter hold no personal data.
 /// </summary>
-public sealed record InvitationMailRequestedV1(Guid MembershipId, Guid PharmacyId) : IntegrationEvent;
+public sealed record InvitationMailRequestedV1(
+    Guid MembershipId,
+    Guid PharmacyId) : IntegrationEvent;

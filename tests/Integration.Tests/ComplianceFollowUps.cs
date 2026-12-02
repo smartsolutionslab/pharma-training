@@ -43,9 +43,18 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
         var manager = await organisation.SubjectOfAsync("developer");
         var employeeA = await organisation.SubjectOfAsync("employee-a");
         var employeeB = await organisation.SubjectOfAsync("employee-b");
-        await DeliverAsync(StartedType, Started(manager, pharmacy, await organisation.NameOfAsync("developer"), "Pharmacist", "Manager"), cancellationToken);
-        await DeliverAsync(StartedType, Started(employeeA, pharmacy, await organisation.NameOfAsync("employee-a"), "Pta", "Employee"), cancellationToken);
-        await DeliverAsync(StartedType, Started(employeeB, pharmacy, await organisation.NameOfAsync("employee-b"), "Pka", "Employee"), cancellationToken);
+        await DeliverAsync(
+            StartedType,
+            Started(manager, pharmacy, await organisation.NameOfAsync("developer"), "Pharmacist", "Manager"),
+            cancellationToken);
+        await DeliverAsync(
+            StartedType,
+            Started(employeeA, pharmacy, await organisation.NameOfAsync("employee-a"), "Pta", "Employee"),
+            cancellationToken);
+        await DeliverAsync(
+            StartedType,
+            Started(employeeB, pharmacy, await organisation.NameOfAsync("employee-b"), "Pka", "Employee"),
+            cancellationToken);
         var course = Published(Guid.CreateVersion7());
         await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
 
@@ -59,14 +68,23 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
         var answer = JsonSerializer.Deserialize<AssignmentAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
         var assignment = answer.Assigned.ShouldHaveSingleItem().AssignmentId;
 
-        return new Recurring(pharmacy, employeeA, manager, course.CourseId, course.CourseVersionId, assignment, await AssignedAtAsync(assignment, cancellationToken));
+        return new Recurring(
+            pharmacy,
+            employeeA,
+            manager,
+            course.CourseId,
+            course.CourseVersionId,
+            assignment,
+            await AssignedAtAsync(assignment, cancellationToken));
     }
 
     /// <summary>
     /// Certification's certificate for the learner and course, issued on the first whole second after the assignment
     /// and delivered once that second has passed; answers the event, to deliver it again.
     /// </summary>
-    public async Task<IssuedEvent> IssueAsync(Recurring recurring, CancellationToken cancellationToken)
+    public async Task<IssuedEvent> IssueAsync(
+        Recurring recurring,
+        CancellationToken cancellationToken)
     {
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(recurring.AssignedAt.ToUnixTimeSeconds() + 1);
         while (TimeProvider.System.GetUtcNow() <= issuedAt)
@@ -87,11 +105,16 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     }
 
     /// <summary>Sends the event under a new envelope id and waits until Compliance's inbox has handled it.</summary>
-    public Task DeliverAsync<T>(string type, T message, CancellationToken cancellationToken) =>
+    public Task DeliverAsync<T>(
+        string type,
+        T message,
+        CancellationToken cancellationToken) =>
         ComplianceDatabase.DeliverAsync(aspire, type, message, cancellationToken);
 
     /// <summary>Waits until Compliance stored an assignment that follows up the one given, and answers it.</summary>
-    public async Task<FollowUpRow> WaitForFollowUpAsync(Guid assignment, CancellationToken cancellationToken)
+    public async Task<FollowUpRow> WaitForFollowUpAsync(
+        Guid assignment,
+        CancellationToken cancellationToken)
     {
         await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
@@ -139,10 +162,7 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
                 connection);
             command.Parameters.AddWithValue("type", "%AssignmentFollowUpRequestedV1");
             var pending = (long)(await command.ExecuteScalarAsync(cancellationToken))!;
-            if (pending == 0)
-            {
-                return;
-            }
+            if (pending == 0) return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
@@ -154,11 +174,19 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     }
 
     /// <summary>The assignments that follow up the one given.</summary>
-    public Task<long> FollowUpCountAsync(Guid assignment, CancellationToken cancellationToken) =>
-        ComplianceDatabase.CountAsync(aspire, "select count(*) from compliance.assignments where follows_assignment_id = @id", assignment, cancellationToken);
+    public Task<long> FollowUpCountAsync(
+        Guid assignment,
+        CancellationToken cancellationToken) =>
+        ComplianceDatabase.CountAsync(
+            aspire,
+            "select count(*) from compliance.assignments where follows_assignment_id = @id",
+            assignment,
+            cancellationToken);
 
     /// <summary>The status of every assignment of the recurring one's learner, pharmacy and course, by id.</summary>
-    public async Task<Dictionary<Guid, string>> AssignmentsAsync(Recurring recurring, CancellationToken cancellationToken)
+    public async Task<Dictionary<Guid, string>> AssignmentsAsync(
+        Recurring recurring,
+        CancellationToken cancellationToken)
     {
         await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -179,8 +207,21 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
 
     private static DateOnly Today() => DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);
 
-    private static StartedEvent Started(Guid personId, Guid pharmacyId, string displayName, string jobFunction, string role) =>
-        new(Guid.CreateVersion7(), personId, pharmacyId, displayName, jobFunction, role, TimeProvider.System.GetUtcNow(), NewMetadata());
+    private static StartedEvent Started(
+        Guid personId,
+        Guid pharmacyId,
+        string displayName,
+        string jobFunction,
+        string role) =>
+        new(
+            Guid.CreateVersion7(),
+            personId,
+            pharmacyId,
+            displayName,
+            jobFunction,
+            role,
+            TimeProvider.System.GetUtcNow(),
+            NewMetadata());
 
     private static PublishedEvent Published(Guid courseId) =>
         new(
@@ -192,10 +233,14 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
             [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
             NewMetadata());
 
-    private async Task<DateTimeOffset> AssignedAtAsync(Guid assignment, CancellationToken cancellationToken)
+    private async Task<DateTimeOffset> AssignedAtAsync(
+        Guid assignment,
+        CancellationToken cancellationToken)
     {
         await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select assigned_at from compliance.assignments where id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "select assigned_at from compliance.assignments where id = @id",
+            connection);
         command.Parameters.AddWithValue("id", assignment);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         (await reader.ReadAsync(cancellationToken)).ShouldBeTrue($"Compliance stored no assignment {assignment}.");
@@ -204,25 +249,83 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
 
     /// <summary>The yearly assignment: its pharmacy, learner, assigner (the developer's subject), course and when it was made.</summary>
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        PublishedEvent published,
+        CancellationToken cancellationToken) =>
         CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
 
-    public sealed record Recurring(Guid Pharmacy, Guid Learner, Guid AssignedBy, Guid Course, Guid CourseVersion, Guid Assignment, DateTimeOffset AssignedAt);
+    public sealed record Recurring(
+        Guid Pharmacy,
+        Guid Learner,
+        Guid AssignedBy,
+        Guid Course,
+        Guid CourseVersion,
+        Guid Assignment,
+        DateTimeOffset AssignedAt);
 
-    public sealed record FollowUpRow(Guid Id, DateOnly DueDate, string Status, int? RecurrenceMonths, Guid AssignedBy, DateTimeOffset AssignedAt);
+    public sealed record FollowUpRow(
+        Guid Id,
+        DateOnly DueDate,
+        string Status,
+        int? RecurrenceMonths,
+        Guid AssignedBy,
+        DateTimeOffset AssignedAt);
 
-    public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    public sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    public sealed record IssuedEvent(Guid CertificateId, Guid PersonId, Guid CourseId, Guid CourseVersionId, DateTimeOffset IssuedAt, DateOnly ValidUntil, EventMetadata Metadata);
+    public sealed record IssuedEvent(
+        Guid CertificateId,
+        Guid PersonId,
+        Guid CourseId,
+        Guid CourseVersionId,
+        DateTimeOffset IssuedAt,
+        DateOnly ValidUntil,
+        EventMetadata Metadata);
 
     private sealed record AssignmentAnswer(IReadOnlyList<AssignedLearner> Assigned);
 
-    private sealed record AssignedLearner(Guid PersonId, Guid AssignmentId);
+    private sealed record AssignedLearner(
+        Guid PersonId,
+        Guid AssignmentId);
 
-    private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    private sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    private sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    private sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 }

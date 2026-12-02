@@ -10,35 +10,37 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// index, which the host answers with 409 <c>already-exists</c>; that violation is never caught here. A question approved
 /// by a person Editorial has erased (#115) is copied approved, under their id, without their name.
 /// </summary>
-public sealed class DraftNextVersionHandler(ICourseVersionStore versions, IErasedPersonStore erased, IEditorialUnitOfWork unitOfWork)
+public sealed class DraftNextVersionHandler(
+    ICourseVersionStore versions,
+    IErasedPersonStore erased,
+    IEditorialUnitOfWork unitOfWork)
     : ICommandHandler<DraftNextVersion, Result<Guid, ApiError>>
 {
     private readonly IErasedPersonStore erased = erased;
 
-    public async Task<Result<Guid, ApiError>> HandleAsync(DraftNextVersion command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        DraftNextVersion command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var found = await versions.FindAsync(command.Version, cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-        }
+        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
 
         var source = found.Value;
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
-        var drafted = source.DraftNext(CourseVersionId.New(), command.Editor, ChapterId.New, QuestionId.New, AnswerOptionId.New, erasedReviewers);
-        if (drafted.IsFailure)
-        {
-            return Failure(CourseVersionFailures.From(drafted.Error));
-        }
+        var drafted = source.DraftNext(
+            CourseVersionId.New(),
+            command.Editor,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New,
+            erasedReviewers);
+        if (drafted.IsFailure) return Failure(CourseVersionFailures.From(drafted.Error));
 
         var next = drafted.Value;
         var existing = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-        if (existing.HasValue)
-        {
-            return Failure(CourseVersionFailures.NextVersionExists());
-        }
+        if (existing.HasValue) return Failure(CourseVersionFailures.NextVersionExists());
 
         versions.Add(next);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
@@ -49,10 +51,7 @@ public sealed class DraftNextVersionHandler(ICourseVersionStore versions, IErase
             // transaction that holds the copied reviewers (#115), so it is rolled back before the number is read again.
             await unitOfWork.RollbackAsync(cancellationToken);
             var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-            if (concurrent.HasValue)
-            {
-                return Failure(CourseVersionFailures.NextVersionExists());
-            }
+            if (concurrent.HasValue) return Failure(CourseVersionFailures.NextVersionExists());
 
             return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
         }
@@ -66,7 +65,9 @@ public sealed class DraftNextVersionHandler(ICourseVersionStore versions, IErase
     /// copy leaves their names out, and one that comes later waits for this commit and forgets the copied names too. The
     /// reviewers are held in the order of their ids, so two drafts holding the same reviewers cannot deadlock.
     /// </summary>
-    private async Task<IReadOnlySet<PersonId>> ErasedReviewersAsync(CourseVersion source, CancellationToken cancellationToken)
+    private async Task<IReadOnlySet<PersonId>> ErasedReviewersAsync(
+        CourseVersion source,
+        CancellationToken cancellationToken)
     {
         var reviewers = source.Questions
             .Select(question => question.ReviewedBy)

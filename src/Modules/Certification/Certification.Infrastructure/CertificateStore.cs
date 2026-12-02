@@ -13,36 +13,54 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 /// </summary>
 public sealed class CertificateStore(CertificationDbContext context) : ICertificateStore
 {
-    public Task<bool> ExistsForAttemptAsync(AttemptId attempt, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsForAttemptAsync(
+        AttemptId attempt,
+        CancellationToken cancellationToken) =>
         context.Set<Certificate>().AnyAsync(certificate => certificate.Attempt == attempt, cancellationToken);
 
-    public Task<bool> ExistsAsync(CertificateId id, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        CertificateId id,
+        CancellationToken cancellationToken) =>
         context.Set<Certificate>().AnyAsync(certificate => certificate.Id == id, cancellationToken);
 
-    public async Task<Option<Certificate>> LoadAsync(CertificateId id, CancellationToken cancellationToken) =>
-        await context.Set<Certificate>().SingleOrDefaultAsync(certificate => certificate.Id == id, cancellationToken) is { } certificate
+    public async Task<Option<Certificate>> LoadAsync(
+        CertificateId id,
+        CancellationToken cancellationToken) =>
+        await context.Set<Certificate>().SingleOrDefaultAsync(
+            certificate => certificate.Id == id,
+            cancellationToken) is { } certificate
             ? Option<Certificate>.Some(certificate)
             : Option<Certificate>.None;
 
-    public async Task<Option<Certificate>> FindAsync(CertificateId id, CancellationToken cancellationToken) =>
-        await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(certificate => certificate.Id == id, cancellationToken) is { } certificate
+    public async Task<Option<Certificate>> FindAsync(
+        CertificateId id,
+        CancellationToken cancellationToken) =>
+        await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
+            certificate => certificate.Id == id,
+            cancellationToken) is { } certificate
             ? Option<Certificate>.Some(certificate)
             : Option<Certificate>.None;
 
-    public async Task<Option<Certificate>> FindByVerificationCodeAsync(VerificationCode code, CancellationToken cancellationToken)
+    public async Task<Option<Certificate>> FindByVerificationCodeAsync(
+        VerificationCode code,
+        CancellationToken cancellationToken)
     {
         var certificate = await context.Set<Certificate>()
             .AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.VerificationCode == code, cancellationToken);
-        if (certificate is null)
-        {
-            return Option<Certificate>.None;
-        }
+        if (certificate is null) return Option<Certificate>.None;
 
         return Option<Certificate>.Some(certificate);
     }
 
-    public async Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(PharmacyId pharmacy, Timestamp issuedFrom, Timestamp issuedBefore, Timestamp keptAt, RetentionPeriod keptFor, int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(
+        PharmacyId pharmacy,
+        Timestamp issuedFrom,
+        Timestamp issuedBefore,
+        Timestamp keptAt,
+        RetentionPeriod keptFor,
+        int limit,
+        CancellationToken cancellationToken)
     {
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(keptAt).IsNotNull();
@@ -75,7 +93,11 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(PersonId holder, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(
+        PersonId holder,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(holder).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -94,7 +116,9 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
 
     public void Add(Certificate certificate) => context.Add(certificate);
 
-    public async Task<IReadOnlyList<Certificate>> OfHolderAsync(PersonId holder, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Certificate>> OfHolderAsync(
+        PersonId holder,
+        CancellationToken cancellationToken)
     {
         Ensure.That(holder).IsNotNull();
 

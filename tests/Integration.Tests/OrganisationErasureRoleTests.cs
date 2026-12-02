@@ -18,7 +18,10 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync("support");
 
-        using var response = await client.PostAsJsonAsync(Erasures, new { personId = Guid.CreateVersion7() }, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsJsonAsync(
+            Erasures,
+            new { personId = Guid.CreateVersion7() },
+            TestContext.Current.CancellationToken);
 
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, body);
@@ -31,7 +34,9 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
         var erasure = json.RootElement;
         response.Headers.Location.OriginalString.ShouldBe($"/organisation/erasures/{erasure.GetProperty("id").GetGuid()}");
         erasure.GetProperty("requestedBy").GetGuid().ShouldBe(await new OrganisationDatabase(aspire).SubjectOfAsync("support"));
-        erasure.GetProperty("requestedAt").GetDateTimeOffset().ShouldBeInRange(TimeProvider.System.GetUtcNow().AddMinutes(-5), TimeProvider.System.GetUtcNow().AddMinutes(1));
+        erasure.GetProperty("requestedAt").GetDateTimeOffset().ShouldBeInRange(
+            TimeProvider.System.GetUtcNow().AddMinutes(-5),
+            TimeProvider.System.GetUtcNow().AddMinutes(1));
         erasure.GetProperty("steps").ValueKind.ShouldBe(JsonValueKind.Array);
     }
 
@@ -42,7 +47,10 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.PostAsJsonAsync(Erasures, new { personId = Guid.CreateVersion7() }, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsJsonAsync(
+            Erasures,
+            new { personId = Guid.CreateVersion7() },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -52,7 +60,10 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.PostAsJsonAsync(Erasures, new { personId = Guid.CreateVersion7() }, TestContext.Current.CancellationToken);
+        using var response = await client.PostAsJsonAsync(
+            Erasures,
+            new { personId = Guid.CreateVersion7() },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -62,7 +73,10 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("support");
-        using var created = await client.PostAsJsonAsync(Erasures, new { personId = Guid.CreateVersion7() }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Erasures,
+            new { personId = Guid.CreateVersion7() },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
 
         using var response = await client.GetAsync(created.Headers.Location, cancellationToken);
@@ -77,7 +91,9 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync(user);
 
-        using var response = await client.GetAsync(ErasureUri(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            ErasureUri(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -87,7 +103,9 @@ public class OrganisationErasureRoleTests(AspireFixture aspire)
     {
         using var client = aspire.CreateHostClient();
 
-        using var response = await client.GetAsync(ErasureUri(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            ErasureUri(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

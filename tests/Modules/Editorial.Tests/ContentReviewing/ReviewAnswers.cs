@@ -8,7 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.ContentReview
 /// </summary>
 internal static class ReviewAnswers
 {
-    public static JsonObject Hint(int chapter, string kind, string text) =>
+    public static JsonObject Hint(
+        int chapter,
+        string kind,
+        string text) =>
         new() { ["chapter"] = chapter, ["kind"] = kind, ["text"] = text };
 
     public static string Answer(params JsonObject[] hints) =>
@@ -16,5 +19,8 @@ internal static class ReviewAnswers
 
     /// <summary>A sound answer with one readability hint per chapter number given.</summary>
     public static string Sound(params int[] chapters) =>
-        Answer([.. chapters.Select(chapter => Hint(chapter, "Readability", $"Kapitel {chapter}: der erste Satz ist sehr lang."))]);
+        Answer([.. chapters.Select(chapter => Hint(
+            chapter,
+            "Readability",
+            $"Kapitel {chapter}: der erste Satz ist sehr lang."))]);
 }

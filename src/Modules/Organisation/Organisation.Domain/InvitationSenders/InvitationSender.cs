@@ -10,7 +10,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Invitatio
 /// </summary>
 public sealed class InvitationSender : AggregateRoot<PersonId>
 {
-    private InvitationSender(PersonId id, UtcDay mailDay, InvitationMailCount mailsThatDay)
+    private InvitationSender(
+        PersonId id,
+        UtcDay mailDay,
+        InvitationMailCount mailsThatDay)
         : base(id)
     {
         MailDay = mailDay;
@@ -27,7 +30,9 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
     /// A sender with no mail counted yet: a tally of zero on the UTC day of <paramref name="now"/>. It is the row the store
     /// creates when a sender has none, so a first mail is counted with <see cref="RequestMail"/> like every other (#369).
     /// </summary>
-    public static InvitationSender NotYetMailed(PersonId person, Timestamp now)
+    public static InvitationSender NotYetMailed(
+        PersonId person,
+        Timestamp now)
     {
         Ensure.That(person).IsNotNull();
         Ensure.That(now).IsNotNull();
@@ -36,7 +41,9 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
     }
 
     /// <summary>The sender's first invitation mail, counted one on the UTC day of <paramref name="now"/>.</summary>
-    public static InvitationSender FirstMailed(PersonId person, Timestamp now)
+    public static InvitationSender FirstMailed(
+        PersonId person,
+        Timestamp now)
     {
         Ensure.That(person).IsNotNull();
         Ensure.That(now).IsNotNull();
@@ -49,7 +56,9 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
     /// the cap, with the start of the day after it; a refusal changes nothing. A stored day that no longer counts
     /// restarts the tally at one on today.
     /// </summary>
-    public Result<Unit, DomainError> RequestMail(Timestamp now, DailyMailCap cap)
+    public Result<Unit, DomainError> RequestMail(
+        Timestamp now,
+        DailyMailCap cap)
     {
         Ensure.That(now).IsNotNull();
         Ensure.That(cap).IsNotNull();

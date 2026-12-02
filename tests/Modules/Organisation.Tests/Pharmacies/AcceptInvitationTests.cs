@@ -160,8 +160,14 @@ public class AcceptInvitationTests
     public async Task A_renewed_invitations_old_link_is_not_found_and_its_new_link_works()
     {
         var fresh = Token();
-        pharmacy.RenewInvitation(invitation, Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(invitation, fresh, Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10))).IsSuccess.ShouldBeTrue();
+        pharmacy.RenewInvitation(
+            invitation,
+            Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10)),
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.IssueInvitationLink(
+            invitation,
+            fresh,
+            Timestamp.From(TestPharmacies.RegisteredAt.Value.AddMinutes(10))).IsSuccess.ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var old = await AcceptAsync(token, Anna, AnnaMail);
@@ -207,12 +213,16 @@ public class AcceptInvitationTests
         var database = new FakeTimeProvider(expiresAt.AddMinutes(-1));
 
         var accepted = await BothClocks.Accept(store, host, database)
-            .HandleAsync(new AcceptInvitation(token, Anna, AnnaName, AccountEmail.From(AnnaMail, verified: true)), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new AcceptInvitation(token, Anna, AnnaName, AccountEmail.From(AnnaMail, verified: true)),
+                TestContext.Current.CancellationToken);
 
         accepted.IsSuccess.ShouldBeTrue("the invitation was checked on the host's clock, a day past its expiry, not on the database's, a minute before it");
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Active);
-        membership.StartedAt.ShouldBe(Timestamp.From(expiresAt.AddMinutes(-1)), "the membership did not start at the database's instant");
+        membership.StartedAt.ShouldBe(
+            Timestamp.From(expiresAt.AddMinutes(-1)),
+            "the membership did not start at the database's instant");
         store.Commits.ShouldBe(1);
         store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipStartedV1>().StartedAt.ShouldBe(expiresAt.AddMinutes(-1));
     }
@@ -225,7 +235,9 @@ public class AcceptInvitationTests
         var database = new FakeTimeProvider(expiresAt.AddTicks(1));
 
         var accepted = await BothClocks.Accept(store, host, database)
-            .HandleAsync(new AcceptInvitation(token, Anna, AnnaName, AccountEmail.From(AnnaMail, verified: true)), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new AcceptInvitation(token, Anna, AnnaName, AccountEmail.From(AnnaMail, verified: true)),
+                TestContext.Current.CancellationToken);
 
         accepted.IsFailure.ShouldBeTrue("the invitation was checked on the host's clock, a day before its expiry, not on the database's, a tick past it");
         accepted.Error.Code.ShouldBe("organisation.invitation-expired");
@@ -390,16 +402,31 @@ public class AcceptInvitationTests
     private void PendingErasureOf(PersonId person) =>
         store.StoredErasures.Add(Erasure.Request(ErasureId.New(), person, Owner, TestPharmacies.RegisteredAt));
 
-    private static MembershipId Invite(Pharmacy pharmacy, EmailAddress email, InvitationToken token)
+    private static MembershipId Invite(
+        Pharmacy pharmacy,
+        EmailAddress email,
+        InvitationToken token)
     {
-        var membership = pharmacy.Invite(MembershipId.New(), email, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).Value;
+        var membership = pharmacy.Invite(
+            MembershipId.New(),
+            email,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            TestPharmacies.RegisteredAt,
+            InvitationMailLimits.Default).Value;
         pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
         return membership;
     }
 
     private static InvitationToken Token() => InvitationToken.From(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
 
-    private Task<Result<Guid, ApiError>> AcceptAsync(InvitationToken presented, PersonId person, EmailAddress email, bool verified = true) =>
+    private Task<Result<Guid, ApiError>> AcceptAsync(
+        InvitationToken presented,
+        PersonId person,
+        EmailAddress email,
+        bool verified = true) =>
         BothClocks.Accept(store, time)
-            .HandleAsync(new AcceptInvitation(presented, person, AnnaName, AccountEmail.From(email, verified)), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new AcceptInvitation(presented, person, AnnaName, AccountEmail.From(email, verified)),
+                TestContext.Current.CancellationToken);
 }

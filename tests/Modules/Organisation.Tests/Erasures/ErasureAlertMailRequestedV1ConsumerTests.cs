@@ -23,7 +23,12 @@ public class ErasureAlertMailRequestedV1ConsumerTests
     private readonly IMailSender mails = Substitute.For<IMailSender>();
     private readonly FakeLogger<ErasureAlertMailRequestedV1Consumer> logger = new();
     private readonly List<OutgoingMail> sent = [];
-    private readonly ErasureAlertMailRequestedV1 alert = new(Guid.CreateVersion7(), Guid.CreateVersion7(), RequestedAt, 6, TimeSpan.FromHours(1));
+    private readonly ErasureAlertMailRequestedV1 alert = new(
+        Guid.CreateVersion7(),
+        Guid.CreateVersion7(),
+        RequestedAt,
+        6,
+        TimeSpan.FromHours(1));
 
     public ErasureAlertMailRequestedV1ConsumerTests()
     {
@@ -70,7 +75,10 @@ public class ErasureAlertMailRequestedV1ConsumerTests
     public async Task An_owner_address_the_server_refuses_for_good_is_given_up_and_logged_as_an_error()
     {
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new MailNotSentException("The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.", mayHaveBeenDelivered: false, recipientRefused: true));
+            .ThrowsAsync(new MailNotSentException(
+                "The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.",
+                mayHaveBeenDelivered: false,
+                recipientRefused: true));
 
         await Consumer(OwnerAddress).HandleAsync(alert, TestContext.Current.CancellationToken);
 
@@ -85,14 +93,19 @@ public class ErasureAlertMailRequestedV1ConsumerTests
         var gone = new IOException("The SMTP server is gone.");
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(gone);
 
-        var thrown = await Should.ThrowAsync<IOException>(() => Consumer(OwnerAddress).HandleAsync(alert, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<IOException>(() => Consumer(OwnerAddress).HandleAsync(
+            alert,
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(gone);
     }
 
     private ErasureAlertMailRequestedV1Consumer Consumer(EmailAddress? owner) =>
         new(
-            new ErasureAlertSettings(ErasureAlertSettings.DefaultThreshold, ErasureAlertSettings.DefaultWindow, owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner)),
+            new ErasureAlertSettings(
+                ErasureAlertSettings.DefaultThreshold,
+                ErasureAlertSettings.DefaultWindow,
+                owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner)),
             mails,
             logger);
 }

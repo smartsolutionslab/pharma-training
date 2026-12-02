@@ -6,4 +6,6 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// lock timeout. A module maps each to its own error with a switch without a discard arm, so a new case fails the build
 /// until it is.
 /// </summary>
-public union LostRace(VersionMovedOn, SaveDeadlocked);
+public union LostRace(
+    VersionMovedOn,
+    SaveDeadlocked);

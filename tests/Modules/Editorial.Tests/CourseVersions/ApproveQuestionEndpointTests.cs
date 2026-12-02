@@ -32,7 +32,9 @@ public class ApproveQuestionEndpointTests
 
         status.ShouldBe((int)HttpStatusCode.Forbidden);
         code.ShouldBe("editorial.identity-incomplete");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -53,7 +55,9 @@ public class ApproveQuestionEndpointTests
 
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/approve with the name claim {name ?? "missing"}");
         code.ShouldBe("editorial.reviewer-name-missing");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -65,7 +69,9 @@ public class ApproveQuestionEndpointTests
 
         status.ShouldBe((int)HttpStatusCode.Forbidden);
         code.ShouldBe("editorial.identity-incomplete");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -93,9 +99,13 @@ public class ApproveQuestionEndpointTests
     }
 
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
-        new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), authenticationType: "Bearer"));
+        new(new ClaimsIdentity(
+            claims.Select(claim => new Claim(claim.Type, claim.Value)),
+            authenticationType: "Bearer"));
 
-    private static async Task<(int Status, string? Code)> ApproveAsync(ClaimsPrincipal user, IDispatcher dispatcher)
+    private static async Task<(int Status, string? Code)> ApproveAsync(
+        ClaimsPrincipal user,
+        IDispatcher dispatcher)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton(dispatcher);
@@ -120,10 +130,7 @@ public class ApproveQuestionEndpointTests
 
     private static string? CodeOf(MemoryStream body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;

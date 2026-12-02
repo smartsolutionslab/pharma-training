@@ -39,7 +39,11 @@ public class ErasedCertificatePurgeSettingsTests
     [InlineData("00:00:01", 0, 0, 1)]
     [InlineData("06:00:00", 0, 6, 0)]
     [InlineData("7.00:00:00", 7, 0, 0)]
-    public void A_configured_interval_within_one_second_and_seven_days_is_read(string value, int days, int hours, int seconds)
+    public void A_configured_interval_within_one_second_and_seven_days_is_read(
+        string value,
+        int days,
+        int hours,
+        int seconds)
     {
         var settings = ErasedCertificatePurgeSettings.From(Configured(value));
 

@@ -9,32 +9,37 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class UniqueConstraintResponses
 {
-    /// <summary>
-    /// A write a unique index refuses answers <c>409</c> problem details with the code
-    /// of <see cref="AlreadyExists"/>; every other database failure stays a <c>500</c>.
-    /// </summary>
-    public static IServiceCollection AddUniqueConstraintResponses(this IServiceCollection services) =>
-        services.AddProblemDetails()
-            .AddExceptionHandler<UniqueConstraintExceptionHandler>();
+    extension(IServiceCollection services)
+    {
+        /// <summary>
+        /// A write a unique index refuses answers <c>409</c> problem details with the code
+        /// of <see cref="AlreadyExists"/>; every other database failure stays a <c>500</c>.
+        /// </summary>
+        public IServiceCollection AddUniqueConstraintResponses() =>
+            services.AddProblemDetails()
+                .AddExceptionHandler<UniqueConstraintExceptionHandler>();
+    }
 
     /// <summary>
     /// The backstop for a race past an application-level uniqueness check. The check stays the primary signal: it
     /// answers with an error that names the rule. Between the check and the insert another writer can take the key;
     /// the unique index then refuses the second insert, and this answers <c>409</c> instead of <c>500</c>.
     /// </summary>
-    private sealed partial class UniqueConstraintExceptionHandler(IProblemDetailsService problemDetails, ILogger<UniqueConstraintExceptionHandler> logger) : IExceptionHandler
+    private sealed partial class UniqueConstraintExceptionHandler(
+        IProblemDetailsService problemDetails,
+        ILogger<UniqueConstraintExceptionHandler> logger) : IExceptionHandler
     {
         /// <summary>The code, title and status of every problem a unique-index violation answers.</summary>
         private static readonly AlreadyExists Refusal = new();
 
-        public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+        public async ValueTask<bool> TryHandleAsync(
+            HttpContext httpContext,
+            Exception exception,
+            CancellationToken cancellationToken)
         {
             Ensure.That(httpContext).IsNotNull();
 
-            if (!IsUniqueViolation(exception))
-            {
-                return false;
-            }
+            if (!IsUniqueViolation(exception)) return false;
 
             LogRefused(logger);
 

@@ -8,5 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Com
 /// The pharmacy's manager sets how many years the pharmacy keeps a certificate in its view (#391). It carries the
 /// request as received (#422): who called, which pharmacy and the years, each of which the handler judges in turn.
 /// </summary>
-public sealed record SetRetentionPeriod(Option<PharmacyId> Pharmacy, RequestedRetentionYears Years, Option<PersonId> Caller)
+public sealed record SetRetentionPeriod(
+    Option<PharmacyId> Pharmacy,
+    RequestedRetentionYears Years,
+    Option<PersonId> Caller)
     : ICommand<Result<Unit, ApiError>>;

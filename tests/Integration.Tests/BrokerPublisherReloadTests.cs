@@ -23,17 +23,36 @@ public class BrokerPublisherReloadTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var courseId = Guid.CreateVersion7();
         var stored = Published(courseId, 1);
-        await ComplianceDatabase.DeliverAsync(aspire, CourseVersionPublished, await AnnouncedAsync(stored, cancellationToken), cancellationToken);
+        await ComplianceDatabase.DeliverAsync(
+            aspire,
+            CourseVersionPublished,
+            await AnnouncedAsync(stored, cancellationToken),
+            cancellationToken);
         var conflicting = Published(courseId, 1);
         var messageId = Guid.CreateVersion7();
 
-        await ComplianceDatabase.SendAsync(aspire, CourseVersionPublished, await AnnouncedAsync(conflicting, cancellationToken), messageId, cancellationToken);
+        await ComplianceDatabase.SendAsync(
+            aspire,
+            CourseVersionPublished,
+            await AnnouncedAsync(conflicting, cancellationToken),
+            messageId,
+            cancellationToken);
         await ComplianceDatabase.WaitUntilScheduledForRetryAsync(aspire, messageId, cancellationToken);
         await ComplianceDatabase.DeleteCourseVersionAsync(aspire, stored.CourseVersionId, cancellationToken);
 
-        await ComplianceDatabase.WaitUntilHandledUnlessForgedAsync(aspire, messageId, HandledTimeout, cancellationToken);
-        (await ComplianceDatabase.CountAsync(aspire, CourseVersionsById, conflicting.CourseVersionId, cancellationToken))
-            .ShouldBe(1, $"Compliance did not store the course version {conflicting.CourseVersionId} it handled after a retry.");
+        await ComplianceDatabase.WaitUntilHandledUnlessForgedAsync(
+            aspire,
+            messageId,
+            HandledTimeout,
+            cancellationToken);
+        (await ComplianceDatabase.CountAsync(
+            aspire,
+            CourseVersionsById,
+            conflicting.CourseVersionId,
+            cancellationToken))
+            .ShouldBe(
+                1,
+                $"Compliance did not store the course version {conflicting.CourseVersionId} it handled after a retry.");
     }
 
     [Fact]
@@ -42,23 +61,48 @@ public class BrokerPublisherReloadTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var courseId = Guid.CreateVersion7();
         var stored = Published(courseId, 1);
-        await ComplianceDatabase.DeliverAsync(aspire, CourseVersionPublished, await AnnouncedAsync(stored, cancellationToken), cancellationToken);
+        await ComplianceDatabase.DeliverAsync(
+            aspire,
+            CourseVersionPublished,
+            await AnnouncedAsync(stored, cancellationToken),
+            cancellationToken);
         var conflicting = Published(courseId, 1);
         var messageId = Guid.CreateVersion7();
 
-        await ComplianceDatabase.SendAsync(aspire, CourseVersionPublished, await AnnouncedAsync(conflicting, cancellationToken), messageId, cancellationToken);
+        await ComplianceDatabase.SendAsync(
+            aspire,
+            CourseVersionPublished,
+            await AnnouncedAsync(conflicting, cancellationToken),
+            messageId,
+            cancellationToken);
         var reason = await ComplianceDatabase.DeadLetteredAsync(aspire, messageId, cancellationToken);
-        reason.ShouldContain(conflicting.CourseVersionId.ToString(), customMessage: $"The course version {conflicting.CourseVersionId} was dead-lettered for another reason than its conflict: {reason}");
-        reason.ShouldContain(stored.CourseVersionId.ToString(), customMessage: $"The course version {conflicting.CourseVersionId} was dead-lettered for another reason than its conflict: {reason}");
+        reason.ShouldContain(
+            conflicting.CourseVersionId.ToString(),
+            customMessage: $"The course version {conflicting.CourseVersionId} was dead-lettered for another reason than its conflict: {reason}");
+        reason.ShouldContain(
+            stored.CourseVersionId.ToString(),
+            customMessage: $"The course version {conflicting.CourseVersionId} was dead-lettered for another reason than its conflict: {reason}");
         await ComplianceDatabase.DeleteCourseVersionAsync(aspire, stored.CourseVersionId, cancellationToken);
         await ComplianceDatabase.ReplayAsync(aspire, messageId, cancellationToken);
 
-        await ComplianceDatabase.WaitUntilHandledUnlessForgedAsync(aspire, messageId, HandledTimeout, cancellationToken);
-        (await ComplianceDatabase.CountAsync(aspire, CourseVersionsById, conflicting.CourseVersionId, cancellationToken))
-            .ShouldBe(1, $"Compliance did not store the course version {conflicting.CourseVersionId} it handled after its dead letter was replayed.");
+        await ComplianceDatabase.WaitUntilHandledUnlessForgedAsync(
+            aspire,
+            messageId,
+            HandledTimeout,
+            cancellationToken);
+        (await ComplianceDatabase.CountAsync(
+            aspire,
+            CourseVersionsById,
+            conflicting.CourseVersionId,
+            cancellationToken))
+            .ShouldBe(
+                1,
+                $"Compliance did not store the course version {conflicting.CourseVersionId} it handled after its dead letter was replayed.");
     }
 
-    private static PublishedEvent Published(Guid courseId, int versionNumber) =>
+    private static PublishedEvent Published(
+        Guid courseId,
+        int versionNumber) =>
         new(
             courseId,
             Guid.CreateVersion7(),
@@ -69,13 +113,41 @@ public class BrokerPublisherReloadTests(AspireFixture aspire)
             new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        PublishedEvent published,
+        CancellationToken cancellationToken) =>
         CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    private sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    private sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 }

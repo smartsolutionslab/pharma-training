@@ -146,7 +146,11 @@ public class FourEyesBlueprintTests
     public void The_blueprint_changer_is_kept_across_a_return_and_a_resubmission()
     {
         var version = InReviewWithBlueprintChangedBy(Reviewer);
-        version.ReturnToDraft(Approver, ApproversName, ReturnReason.From("Kapitel 1 braucht eine Quelle."), Now).IsSuccess.ShouldBeTrue();
+        version.ReturnToDraft(
+            Approver,
+            ApproversName,
+            ReturnReason.From("Kapitel 1 braucht eine Quelle."),
+            Now).IsSuccess.ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
@@ -166,7 +170,12 @@ public class FourEyesBlueprintTests
         published.Publish(Approver, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
         published.BlueprintChangedBy.ShouldBe(Reviewer);
 
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         next.BlueprintChangedBy.ShouldBeNull();
     }
@@ -218,7 +227,9 @@ public class FourEyesBlueprintTests
         var version = DraftWithChapter(out var chapter);
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.ReplaceChapter(TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"), Reviewer).IsSuccess.ShouldBeTrue();
+        version.ReplaceChapter(
+            TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"),
+            Reviewer).IsSuccess.ShouldBeTrue();
 
         version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
 
@@ -243,10 +254,19 @@ public class FourEyesBlueprintTests
     public void A_next_version_with_copied_approvals_has_been_approved_so_a_change_after_an_edit_records_its_editor()
     {
         var published = Published(out _);
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
         next.FirstApprovedAt.ShouldNotBeNull();
         var question = next.Questions.ShouldHaveSingleItem();
-        next.EditQuestion(question.Id, SingleChoice(question.Chapter), Reviewer, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        next.EditQuestion(
+            question.Id,
+            SingleChoice(question.Chapter),
+            Reviewer,
+            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
 
         next.SetBlueprint(OneQuestion(90), Reviewer).IsSuccess.ShouldBeTrue();
 

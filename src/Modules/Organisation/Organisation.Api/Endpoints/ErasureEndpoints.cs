@@ -34,7 +34,9 @@ public sealed class ErasureEndpoints : IEndpoint
 
         // #559: once an administrator has removed the account by hand, support records the step keycloak; 200 with the
         // erasure, 409 while the account still exists.
-        endpoints.MapPost("/erasures/{id:guid}/steps/keycloak", RecordAccountDeletedAsync).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
+        endpoints.MapPost(
+            "/erasures/{id:guid}/steps/keycloak",
+            RecordAccountDeletedAsync).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
     }
 
     private static async Task<Results<Ok<OrganisationErasureDto>, ProblemHttpResult>> RecordAccountDeletedAsync(
@@ -43,11 +45,10 @@ public sealed class ErasureEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         // The empty Guid is no erasure's: ErasureId.From refuses it, which the host answers with 400 invalid-argument.
-        var recorded = await dispatcher.SendAsync(new RecordErasureAccountDeleted(ErasureId.From(id)), cancellationToken);
-        if (recorded.IsFailure)
-        {
-            return Result<OrganisationErasureDto, ApiError>.Failure(recorded.Error).ToHttpResult();
-        }
+        var recorded = await dispatcher.SendAsync(
+            new RecordErasureAccountDeleted(ErasureId.From(id)),
+            cancellationToken);
+        if (recorded.IsFailure) return Result<OrganisationErasureDto, ApiError>.Failure(recorded.Error).ToHttpResult();
 
         return (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult();
     }
@@ -59,18 +60,12 @@ public sealed class ErasureEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var caller = CallerClaims.PersonOf(user);
-        if (!caller.HasValue)
-        {
-            return Refused(PharmacyFailures.IdentityIncomplete());
-        }
+        if (!caller.HasValue) return Refused(PharmacyFailures.IdentityIncomplete());
 
         // The empty Guid is no person's: PersonId.From refuses it, which the host answers with 400 invalid-argument.
         var command = new RequestErasure(PersonId.From(request.PersonId), caller.Value);
         var requested = await dispatcher.SendAsync(command, cancellationToken);
-        if (requested.IsFailure)
-        {
-            return Refused(requested.Error);
-        }
+        if (requested.IsFailure) return Refused(requested.Error);
 
         return (await dispatcher.QueryAsync(new GetErasure(requested.Value.Id), cancellationToken))
             .ToCreatedOrOkHttpResult(requested.Value.Created, Location);

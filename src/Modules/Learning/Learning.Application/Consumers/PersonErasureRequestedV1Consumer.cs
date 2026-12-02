@@ -19,14 +19,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// completes too.
 /// </para>
 /// </summary>
-public sealed class PersonErasureRequestedV1Consumer(IErasedPersonStore erased, IPersonalMessagePurge purge, ILearningUnitOfWork unitOfWork, TimeProvider time)
+public sealed class PersonErasureRequestedV1Consumer(
+    IErasedPersonStore erased,
+    IPersonalMessagePurge purge,
+    ILearningUnitOfWork unitOfWork,
+    TimeProvider time)
 {
     private readonly IErasedPersonStore erased = erased;
     private readonly IPersonalMessagePurge purge = purge;
     private readonly ILearningUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
 
-    public async Task HandleAsync(PersonErasureRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        PersonErasureRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();

@@ -16,10 +16,14 @@ public static class UnannouncedEvents
     /// sequence of the last event the pass has read, <see cref="UnannouncedEvent.BeforeFirst"/> for the first page) and <c>@limit</c>.
     /// The type is written into the query, not passed, so the planner can match a partial index on it.
     /// </summary>
-    public static string Query(string schema, string storedType)
+    public static string Query(
+        string schema,
+        string storedType)
     {
         Ensure.That(schema).IsNotNullOrWhiteSpace().Satisfies(IsIdentifier, "A schema is a lower-case SQL identifier.");
-        Ensure.That(storedType).IsNotNullOrWhiteSpace().Satisfies(IsIdentifier, "Marten's stored type name is a lower-case SQL identifier.");
+        Ensure.That(storedType).IsNotNullOrWhiteSpace().Satisfies(
+            IsIdentifier,
+            "Marten's stored type name is a lower-case SQL identifier.");
 
         return $"""
             select e.id, e.stream_id, e.version, e.timestamp, e.seq_id
@@ -59,7 +63,12 @@ public static class UnannouncedEvents
         List<UnannouncedEvent> found = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            found.Add(new UnannouncedEvent(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt64(2), reader.GetFieldValue<DateTimeOffset>(3), reader.GetInt64(4)));
+            found.Add(new UnannouncedEvent(
+                reader.GetGuid(0),
+                reader.GetGuid(1),
+                reader.GetInt64(2),
+                reader.GetFieldValue<DateTimeOffset>(3),
+                reader.GetInt64(4)));
         }
 
         return found;

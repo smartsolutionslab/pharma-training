@@ -8,37 +8,55 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application;
 /// </summary>
 public interface ICourseVersionStore
 {
-    Task<bool> ExistsAsync(Guid courseVersionId, CancellationToken cancellationToken);
+    Task<bool> ExistsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken);
 
     void Add(CourseVersion version);
 
-    Task<bool> IsRetiredAsync(Guid courseVersionId, CancellationToken cancellationToken);
+    Task<bool> IsRetiredAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken);
 
     void Add(CourseVersionRetirement retirement);
 
     /// <summary>The version with its chapters, retired or not, for a query: nothing that changes it is saved.</summary>
-    Task<Option<CourseVersion>> FindAsync(Guid courseVersionId, CancellationToken cancellationToken);
+    Task<Option<CourseVersion>> FindAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Whether the course has a stored version with a higher version number than the one given, retired or not: that
     /// version supersedes the one given.
     /// </summary>
-    Task<bool> HasNewerVersionAsync(Guid courseId, int versionNumber, CancellationToken cancellationToken);
+    Task<bool> HasNewerVersionAsync(
+        Guid courseId,
+        int versionNumber,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// One page of the courses as their current version, without chapters: the highest version of each course, while
     /// it is not retired, by title.
     /// </summary>
-    Task<PagedResult<CourseVersion>> ListCurrentAsync(Page page, PageSize pageSize, CancellationToken cancellationToken);
+    Task<PagedResult<CourseVersion>> ListCurrentAsync(
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken);
 
     /// <summary>Whether Catalog recorded its copy of the version's thumbnail.</summary>
-    Task<bool> HasThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken);
+    Task<bool> HasThumbnailAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken);
 
     void Add(CourseVersionThumbnail thumbnail);
 
     /// <summary>The version's recorded thumbnail, for a query: nothing that changes it is saved.</summary>
-    Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken);
+    Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken);
 
     /// <summary>The recorded thumbnails of the versions given, in one query, for a query: nothing that changes them is saved.</summary>
-    Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<Guid> courseVersionIds, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
+        IReadOnlyCollection<Guid> courseVersionIds,
+        CancellationToken cancellationToken);
 }

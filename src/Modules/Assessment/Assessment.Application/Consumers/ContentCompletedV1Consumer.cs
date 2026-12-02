@@ -23,25 +23,26 @@ public sealed partial class ContentCompletedV1Consumer(
     TimeProvider time,
     ILogger<ContentCompletedV1Consumer> logger)
 {
-    public async Task HandleAsync(ContentCompletedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        ContentCompletedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
         Ensure.That(message.Metadata, nameof(message.Metadata)).IsNotNull();
         Ensure.That(message.Metadata.EventIdentifier, nameof(message.Metadata.EventIdentifier)).IsNotEmpty();
-        Ensure.That(message.Metadata.OccurredAt.ToString("O", CultureInfo.InvariantCulture), nameof(message.Metadata.OccurredAt)).Satisfies(
-            _ => message.Metadata.OccurredAt != default,
-            "A published event carries the instant it occurred.");
+        Ensure.That(
+            message.Metadata.OccurredAt.ToString("O", CultureInfo.InvariantCulture),
+            nameof(message.Metadata.OccurredAt)).Satisfies(
+                _ => message.Metadata.OccurredAt != default,
+                "A published event carries the instant it occurred.");
         Ensure.That(message.SessionId, nameof(message.SessionId)).IsNotEmpty();
         Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
         Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
         Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
 
         var eventIdentifier = message.Metadata.EventIdentifier;
-        if (await handled.ContainsAsync(eventIdentifier, cancellationToken))
-        {
-            return;
-        }
+        if (await handled.ContainsAsync(eventIdentifier, cancellationToken)) return;
 
         var session = LearningSessionId.From(message.SessionId);
         var learner = PersonId.From(message.PersonId);
@@ -89,5 +90,9 @@ public sealed partial class ContentCompletedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Completion {EventIdentifier} of session {Session} did not unlock examination {Examination}: it did not occur after the exhaustion.")]
-    private static partial void LogCompletionPredatesExhaustion(ILogger logger, Guid examination, Guid eventIdentifier, Guid session);
+    private static partial void LogCompletionPredatesExhaustion(
+        ILogger logger,
+        Guid examination,
+        Guid eventIdentifier,
+        Guid session);
 }

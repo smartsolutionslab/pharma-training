@@ -28,13 +28,17 @@ public class NextVersionEndpointTests
     public async Task A_caller_without_a_person_is_refused_before_the_next_version_is_dispatched()
     {
         var dispatcher = Dispatching(Guid.CreateVersion7());
-        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity([new Claim("name", "Erika Editor")], authenticationType: "Bearer"));
+        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("name", "Erika Editor")],
+            authenticationType: "Bearer"));
 
         var answer = await PostAsync(Guid.CreateVersion7(), withoutPerson, dispatcher);
 
         answer.Status.ShouldBe((int)HttpStatusCode.Forbidden, "POST …/next by a caller whose token names no person");
         CodeOf(answer.Body).ShouldBe("editorial.identity-incomplete");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Guid, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -46,7 +50,9 @@ public class NextVersionEndpointTests
 
         answer.Status.ShouldBe((int)HttpStatusCode.NotFound);
         CodeOf(answer.Body).ShouldBe("editorial.course-version-not-found");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Guid, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -70,7 +76,10 @@ public class NextVersionEndpointTests
         return dispatcher;
     }
 
-    private static async Task<(int Status, string? Location, byte[] Body)> PostAsync(Guid id, ClaimsPrincipal user, IDispatcher dispatcher)
+    private static async Task<(int Status, string? Location, byte[] Body)> PostAsync(
+        Guid id,
+        ClaimsPrincipal user,
+        IDispatcher dispatcher)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton(dispatcher);
@@ -95,10 +104,7 @@ public class NextVersionEndpointTests
 
     private static string? CodeOf(byte[] body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body);
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;

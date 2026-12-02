@@ -15,24 +15,31 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers
 /// The copy may take up to its network timeout (10 minutes) and can start while the URL is valid (15 minutes), so the
 /// message has 30 minutes instead of the default 60 seconds.
 /// </summary>
-public sealed class CourseThumbnailReleasedV1Consumer(ICourseVersionStore versions, ICatalogUnitOfWork unitOfWork, IBlobCopies copies)
+public sealed class CourseThumbnailReleasedV1Consumer(
+    ICourseVersionStore versions,
+    ICatalogUnitOfWork unitOfWork,
+    IBlobCopies copies)
 {
     [ConsumerTimeout(30)]
-    public async Task HandleAsync(CourseThumbnailReleasedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CourseThumbnailReleasedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, before anything is copied; the URL is a bearer credential and never in a message.
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That((int)message.Type, nameof(message.Type)).Satisfies(_ => Enum.IsDefined(message.Type), "must be Png, Jpeg or Webp.");
+        Ensure.That((int)message.Type, nameof(message.Type)).Satisfies(
+            _ => Enum.IsDefined(message.Type),
+            "must be Png, Jpeg or Webp.");
         Ensure.That(message.ReadUrl, nameof(message.ReadUrl)).IsNotNull();
 
-        if (await versions.HasThumbnailAsync(message.CourseVersionId, cancellationToken))
-        {
-            return;
-        }
+        if (await versions.HasThumbnailAsync(message.CourseVersionId, cancellationToken)) return;
 
         var type = CourseThumbnails.From(message.Type);
-        await copies.CopyFromAsync(new BlobUrl(message.ReadUrl, message.ExpiresAt), CourseThumbnails.NameFor(message.CourseVersionId, type), cancellationToken);
+        await copies.CopyFromAsync(
+            new BlobUrl(message.ReadUrl, message.ExpiresAt),
+            CourseThumbnails.NameFor(message.CourseVersionId, type),
+            cancellationToken);
         versions.Add(new CourseVersionThumbnail { CourseVersionId = message.CourseVersionId, Type = type });
         await unitOfWork.CommitAsync(cancellationToken);
     }

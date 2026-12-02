@@ -34,7 +34,9 @@ public sealed class ExaminationEndpoints : IEndpoint
 
         // 201 with the attempt; its location is the examination read by session, which holds it as the current attempt.
         endpoints.MapPost("/examinations/{id:guid}/attempts", StartAsync).RequireAuthorization();
-        endpoints.MapPut("/examinations/{id:guid}/attempts/current/answers/{questionId:guid}", AnswerAsync).RequireAuthorization();
+        endpoints.MapPut(
+            "/examinations/{id:guid}/attempts/current/answers/{questionId:guid}",
+            AnswerAsync).RequireAuthorization();
         endpoints.MapPost("/examinations/{id:guid}/attempts/current/submit", SubmitAsync).RequireAuthorization();
     }
 
@@ -56,7 +58,9 @@ public sealed class ExaminationEndpoints : IEndpoint
             return Result<AssessmentExaminationDto, ApiError>.Failure(ExaminationFailures.NotFound(sessionId)).ToHttpResult();
         }
 
-        return (await dispatcher.QueryAsync(new GetExaminationBySession(sessionId, learner.Value.Value), cancellationToken)).ToHttpResult();
+        return (await dispatcher.QueryAsync(
+            new GetExaminationBySession(sessionId, learner.Value.Value),
+            cancellationToken)).ToHttpResult();
     }
 
     private static async Task<Results<Created<AssessmentAttemptDto>, ProblemHttpResult>> StartAsync(
@@ -66,27 +70,19 @@ public sealed class ExaminationEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var learner = AssessmentCaller.PersonOf(user);
-        if (!learner.HasValue)
-        {
-            return Refused(ExaminationFailures.IdentityIncomplete());
-        }
+        if (!learner.HasValue) return Refused(ExaminationFailures.IdentityIncomplete());
 
-        if (id == Guid.Empty)
-        {
-            return Refused(ExaminationFailures.NotFound(id));
-        }
+        if (id == Guid.Empty) return Refused(ExaminationFailures.NotFound(id));
 
-        var started = await dispatcher.SendAsync(new StartAttempt(ExaminationId.From(id), learner.Value), cancellationToken);
-        if (started.IsFailure)
-        {
-            return Refused(started.Error);
-        }
+        var started = await dispatcher.SendAsync(
+            new StartAttempt(ExaminationId.From(id), learner.Value),
+            cancellationToken);
+        if (started.IsFailure) return Refused(started.Error);
 
-        var session = await dispatcher.QueryAsync(new GetExaminationSession(id, learner.Value.Value), cancellationToken);
-        if (session.IsFailure)
-        {
-            return Refused(session.Error);
-        }
+        var session = await dispatcher.QueryAsync(
+            new GetExaminationSession(id, learner.Value.Value),
+            cancellationToken);
+        if (session.IsFailure) return Refused(session.Error);
 
         return (await dispatcher.QueryAsync(new GetCurrentAttempt(id, learner.Value.Value), cancellationToken))
             .ToCreatedHttpResult(_ => $"/assessment/examinations/by-session/{session.Value}");
@@ -115,7 +111,9 @@ public sealed class ExaminationEndpoints : IEndpoint
         Ensure.That(request).IsNotNull();
         Ensure.That(request.OptionIds, "optionIds").IsNotNull();
         Ensure.That(request.OptionIds.Count, "optionIds").AtLeast(1);
-        Ensure.That(request.OptionIds.Distinct().Count(), "optionIds").Satisfies(distinct => distinct == request.OptionIds.Count, "each option is chosen once.");
+        Ensure.That(request.OptionIds.Distinct().Count(), "optionIds").Satisfies(
+            distinct => distinct == request.OptionIds.Count,
+            "each option is chosen once.");
         var answer = new AnswerQuestion(
             ExaminationId.From(id),
             learner.Value,
@@ -141,13 +139,17 @@ public sealed class ExaminationEndpoints : IEndpoint
             return Result<AssessmentAttemptResultDto, ApiError>.Failure(ExaminationFailures.NotFound(id)).ToHttpResult();
         }
 
-        var submitted = await dispatcher.SendAsync(new SubmitAttempt(ExaminationId.From(id), learner.Value), cancellationToken);
+        var submitted = await dispatcher.SendAsync(
+            new SubmitAttempt(ExaminationId.From(id), learner.Value),
+            cancellationToken);
         if (submitted.IsFailure)
         {
             return Result<AssessmentAttemptResultDto, ApiError>.Failure(submitted.Error).ToHttpResult();
         }
 
-        return (await dispatcher.QueryAsync(new GetAttemptResult(id, submitted.Value.Value, learner.Value.Value), cancellationToken)).ToHttpResult();
+        return (await dispatcher.QueryAsync(
+            new GetAttemptResult(id, submitted.Value.Value, learner.Value.Value),
+            cancellationToken)).ToHttpResult();
     }
 
     private static Results<Created<AssessmentAttemptDto>, ProblemHttpResult> Refused(ApiError error) =>

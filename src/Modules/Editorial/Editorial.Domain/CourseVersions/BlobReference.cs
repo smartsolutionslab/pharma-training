@@ -26,7 +26,9 @@ public sealed record BlobReference : IValueObject<string>
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would, keeping the name as written.</summary>
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out BlobReference? result)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out BlobReference? result)
     {
         result = IsReference(value) ? new BlobReference(value) : null;
         return result is not null;

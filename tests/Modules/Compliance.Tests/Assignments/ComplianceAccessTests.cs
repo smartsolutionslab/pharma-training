@@ -21,7 +21,12 @@ public class ComplianceAccessTests
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
 
-        var refused = await ComplianceAccess.RequireAsync(store, PersonId.From(Guid.CreateVersion7()), Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var refused = await ComplianceAccess.RequireAsync(
+            store,
+            PersonId.From(Guid.CreateVersion7()),
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
@@ -34,7 +39,12 @@ public class ComplianceAccessTests
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Anna, PharmacyId.From(Guid.CreateVersion7()), MembershipRole.Manager);
 
-        var refused = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var refused = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -47,7 +57,12 @@ public class ComplianceAccessTests
         var membership = await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.EndAsync(store, membership, Anna, Pharmacy);
 
-        var refused = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var refused = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
@@ -60,7 +75,12 @@ public class ComplianceAccessTests
         var store = new InMemoryMemberStore();
         await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Employee);
 
-        var refused = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var refused = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("compliance.capability-missing");
@@ -73,7 +93,12 @@ public class ComplianceAccessTests
         var store = new InMemoryMemberStore();
         var membership = await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
 
-        var granted = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var granted = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         granted.IsSuccess.ShouldBeTrue();
         granted.Value.Membership.ShouldBe(membership);
@@ -88,7 +113,12 @@ public class ComplianceAccessTests
         var membership = await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.ChangeAsync(store, membership, Anna, Pharmacy, 2, MembershipRole.Employee);
 
-        var refused = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var refused = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("compliance.capability-missing");
@@ -102,7 +132,12 @@ public class ComplianceAccessTests
         var membership = await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Employee);
         await ComplianceMembers.ChangeAsync(store, membership, Anna, Pharmacy, 2, MembershipRole.Manager);
 
-        var granted = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var granted = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         granted.IsSuccess.ShouldBeTrue();
         granted.Value.Role.ShouldBe(MembershipRole.Manager);
@@ -131,7 +166,12 @@ public class ComplianceAccessTests
             await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
         }
 
-        var granted = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var granted = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         granted.IsFailure.ShouldBeTrue("a membership that lacks the capability was outvoted by another one");
         granted.Error.Code.ShouldBe("compliance.capability-missing");
@@ -145,7 +185,12 @@ public class ComplianceAccessTests
         await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Manager);
 
-        var granted = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var granted = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         granted.IsSuccess.ShouldBeTrue();
         granted.Value.Role.ShouldBe(MembershipRole.Manager);
@@ -159,7 +204,12 @@ public class ComplianceAccessTests
         await ComplianceMembers.EndAsync(store, ended, Anna, Pharmacy);
         await ComplianceMembers.StartAsync(store, Anna, Pharmacy, MembershipRole.Employee);
 
-        var refused = await ComplianceAccess.RequireAsync(store, Anna, Pharmacy, Capability.AssignCourses, TestContext.Current.CancellationToken);
+        var refused = await ComplianceAccess.RequireAsync(
+            store,
+            Anna,
+            Pharmacy,
+            Capability.AssignCourses,
+            TestContext.Current.CancellationToken);
 
         refused.Error.Code.ShouldBe("compliance.capability-missing");
     }

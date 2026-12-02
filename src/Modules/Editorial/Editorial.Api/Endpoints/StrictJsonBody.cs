@@ -23,7 +23,9 @@ internal static class StrictJsonBody
     /// The charset of a body that names none, JSON's own, refusing invalid bytes rather than replacing them. Its preamble
     /// is the UTF-8 byte-order mark, so the reader skips one that leads the body instead of handing it to the parser.
     /// </summary>
-    private static readonly Encoding StrictUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(
+        encoderShouldEmitUTF8Identifier: true,
+        throwOnInvalidBytes: true);
 
     /// <summary>
     /// The body, or null when it is no JSON, names a charset that is empty or one the host cannot decode (unknown, or
@@ -32,17 +34,21 @@ internal static class StrictJsonBody
     /// here, so the check and the read cannot disagree. An enum the body leaves out reads as 0; a converter that also
     /// reads numbers leaves an undefined one to the caller's check.
     /// </summary>
-    public static async Task<TRequest?> ReadAsync<TRequest>(HttpRequest http, JsonSerializerOptions options, CancellationToken cancellationToken)
+    public static async Task<TRequest?> ReadAsync<TRequest>(
+        HttpRequest http,
+        JsonSerializerOptions options,
+        CancellationToken cancellationToken)
         where TRequest : class
     {
-        if (!http.HasJsonContentType() || !TryGetEncoding(http, out var encoding))
-        {
-            return null;
-        }
+        if (!http.HasJsonContentType() || !TryGetEncoding(http, out var encoding)) return null;
 
         try
         {
-            using var reader = new StreamReader(http.Body, encoding, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            using var reader = new StreamReader(
+                http.Body,
+                encoding,
+                detectEncodingFromByteOrderMarks: false,
+                leaveOpen: true);
             var text = await reader.ReadToEndAsync(cancellationToken);
             return JsonSerializer.Deserialize<TRequest>(text, options);
         }
@@ -61,24 +67,23 @@ internal static class StrictJsonBody
     /// the host does not know, or one it refuses to decode (UTF-7), which reading the body with the framework would answer
     /// with a 500. The decoder throws on invalid bytes rather than replacing them.
     /// </summary>
-    private static bool TryGetEncoding(HttpRequest http, out Encoding encoding)
+    private static bool TryGetEncoding(
+        HttpRequest http,
+        out Encoding encoding)
     {
         encoding = StrictUtf8;
         var charset = MediaTypeHeaderValue.Parse(http.ContentType).Charset;
-        if (!charset.HasValue)
-        {
-            return true;
-        }
+        if (!charset.HasValue) return true;
 
         var name = HeaderUtilities.RemoveQuotes(charset).Trim();
-        if (name.Length == 0)
-        {
-            return false;
-        }
+        if (name.Length == 0) return false;
 
         try
         {
-            encoding = Encoding.GetEncoding(name.ToString(), EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+            encoding = Encoding.GetEncoding(
+                name.ToString(),
+                EncoderFallback.ExceptionFallback,
+                DecoderFallback.ExceptionFallback);
             return true;
         }
         catch (ArgumentException)

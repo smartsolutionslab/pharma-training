@@ -7,11 +7,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// locked cell is compliant, an overdue one is not, and a completed one (late or not) is compliant while today is on or
 /// before its valid-until day. The compliance rate is the share of compliant cells; without a cell there is no rate.
 /// </summary>
-public sealed record AssignmentTally(int Assignments, int Compliant, int Overdue)
+public sealed record AssignmentTally(
+    int Assignments,
+    int Compliant,
+    int Overdue)
 {
     public double? ComplianceRate => Assignments == 0 ? null : (double)Compliant / Assignments;
 
-    public static AssignmentTally Of(IEnumerable<ComplianceMatrixCell> cells, CalendarDate today)
+    public static AssignmentTally Of(
+        IEnumerable<ComplianceMatrixCell> cells,
+        CalendarDate today)
     {
         Ensure.That(cells).IsNotNull();
         Ensure.That(today).IsNotNull();
@@ -36,10 +41,12 @@ public sealed record AssignmentTally(int Assignments, int Compliant, int Overdue
         return new AssignmentTally(assignments, compliant, overdue);
     }
 
-    private static bool IsCompliant(ComplianceMatrixCell cell, CalendarDate today) => cell.State switch
-    {
-        AssignmentState.Open or AssignmentState.InProgress or AssignmentState.Locked => true,
-        AssignmentState.Completed or AssignmentState.CompletedLate => cell.ValidUntil is { } validUntil && today <= validUntil,
-        _ => false,
-    };
+    private static bool IsCompliant(
+        ComplianceMatrixCell cell,
+        CalendarDate today) => cell.State switch
+        {
+            AssignmentState.Open or AssignmentState.InProgress or AssignmentState.Locked => true,
+            AssignmentState.Completed or AssignmentState.CompletedLate => cell.ValidUntil is { } validUntil && today <= validUntil,
+            _ => false,
+        };
 }

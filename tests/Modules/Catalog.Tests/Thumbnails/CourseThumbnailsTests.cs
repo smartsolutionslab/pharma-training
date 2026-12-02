@@ -19,7 +19,9 @@ public class CourseThumbnailsTests
     [InlineData(ThumbnailType.Png, "course-versions/0193a1b2-1111-7000-8000-00000000000a/thumbnail.png")]
     [InlineData(ThumbnailType.Jpeg, "course-versions/0193a1b2-1111-7000-8000-00000000000a/thumbnail.jpg")]
     [InlineData(ThumbnailType.Webp, "course-versions/0193a1b2-1111-7000-8000-00000000000a/thumbnail.webp")]
-    public void A_thumbnail_is_named_after_its_version_with_its_types_extension(ThumbnailType type, string name)
+    public void A_thumbnail_is_named_after_its_version_with_its_types_extension(
+        ThumbnailType type,
+        string name)
     {
         CourseThumbnails.NameFor(Version, type).ShouldBe(BlobName.From(name));
     }
@@ -28,7 +30,9 @@ public class CourseThumbnailsTests
     [InlineData(ThumbnailType.Png, "image/png")]
     [InlineData(ThumbnailType.Jpeg, "image/jpeg")]
     [InlineData(ThumbnailType.Webp, "image/webp")]
-    public void A_thumbnail_is_read_as_an_attachment_with_its_types_content_type(ThumbnailType type, string contentType)
+    public void A_thumbnail_is_read_as_an_attachment_with_its_types_content_type(
+        ThumbnailType type,
+        string contentType)
     {
         CourseThumbnails.ContentTypeOf(type).ShouldBe(contentType);
         CourseThumbnails.ReadHeadersFor(type).ShouldBe(BlobReadHeaders.Attachment(contentType));
@@ -49,7 +53,9 @@ public class CourseThumbnailsTests
     [InlineData(ThumbnailTypeV1.Png, ThumbnailType.Png)]
     [InlineData(ThumbnailTypeV1.Jpeg, ThumbnailType.Jpeg)]
     [InlineData(ThumbnailTypeV1.Webp, ThumbnailType.Webp)]
-    public void Editorials_type_is_catalogs_type_of_the_same_name(ThumbnailTypeV1 sent, ThumbnailType type)
+    public void Editorials_type_is_catalogs_type_of_the_same_name(
+        ThumbnailTypeV1 sent,
+        ThumbnailType type)
     {
         CourseThumbnails.From(sent).ShouldBe(type);
     }
@@ -63,11 +69,20 @@ public class CourseThumbnailsTests
     [Theory]
     [InlineData(ThumbnailType.Png, "png", "image/png")]
     [InlineData(ThumbnailType.Webp, "webp", "image/webp")]
-    public async Task A_read_url_is_signed_for_the_derived_name_for_fifteen_minutes_as_an_attachment(ThumbnailType type, string extension, string contentType)
+    public async Task A_read_url_is_signed_for_the_derived_name_for_fifteen_minutes_as_an_attachment(
+        ThumbnailType type,
+        string extension,
+        string contentType)
     {
         var urls = Substitute.For<IBlobUrls>();
-        var signed = new BlobUrl(new Uri($"https://catalog.blob.example/catalog/course-versions/{Version:D}/thumbnail.{extension}?sp=r&sig=signed"), new DateTimeOffset(2026, 12, 1, 9, 15, 0, TimeSpan.Zero));
-        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>()).Returns(signed);
+        var signed = new BlobUrl(
+            new Uri($"https://catalog.blob.example/catalog/course-versions/{Version:D}/thumbnail.{extension}?sp=r&sig=signed"),
+            new DateTimeOffset(2026, 12, 1, 9, 15, 0, TimeSpan.Zero));
+        urls.CreateReadUrlAsync(
+            Arg.Any<BlobName>(),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>()).Returns(signed);
 
         var url = await urls.SignReadUrlAsync(Version, type, TestContext.Current.CancellationToken);
 

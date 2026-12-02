@@ -79,7 +79,9 @@ public class ExaminationExhaustionTests
             T0);
 
     /// <summary>Three failed attempts, submitted at hours <paramref name="from"/>, +1 and +2 after the start.</summary>
-    private static void Exhaust(Examination examination, int from)
+    private static void Exhaust(
+        Examination examination,
+        int from)
     {
         for (var hour = from; hour < from + 3; hour++)
         {

@@ -16,7 +16,11 @@ public sealed class ClaimCheckReads : IClaimCheckReads
 
     private readonly TimeProvider time;
 
-    public ClaimCheckReads(IStoredBlobs storedBlobs, IBlobReads reads, IBlobCopies copies, TimeProvider time)
+    public ClaimCheckReads(
+        IStoredBlobs storedBlobs,
+        IBlobReads reads,
+        IBlobCopies copies,
+        TimeProvider time)
     {
         Ensure.That(storedBlobs).IsNotNull();
         Ensure.That(reads).IsNotNull();
@@ -28,7 +32,11 @@ public sealed class ClaimCheckReads : IClaimCheckReads
         this.time = time;
     }
 
-    public async Task<ClaimCheckRead> ReadAsync(BlobUrl source, string sha256, BlobName copy, CancellationToken cancellationToken)
+    public async Task<ClaimCheckRead> ReadAsync(
+        BlobUrl source,
+        string sha256,
+        BlobName copy,
+        CancellationToken cancellationToken)
     {
         Ensure.That(source).IsNotNull();
         Ensure.That(sha256).IsNotNullOrWhiteSpace();
@@ -37,10 +45,7 @@ public sealed class ClaimCheckReads : IClaimCheckReads
         var own = await storedBlobs.FindAsync(copy, cancellationToken);
         if (!own.HasValue)
         {
-            if (source.ExpiresAt <= time.GetUtcNow() + Margin)
-            {
-                return new ClaimCheckExpired();
-            }
+            if (source.ExpiresAt <= time.GetUtcNow() + Margin) return new ClaimCheckExpired();
 
             await copies.CopyFromAsync(source, copy, cancellationToken);
         }
@@ -56,7 +61,9 @@ public sealed class ClaimCheckReads : IClaimCheckReads
         return new ClaimCheckContent(bytes);
     }
 
-    private async Task<ReadOnlyMemory<byte>> ReadAllAsync(BlobName name, CancellationToken cancellationToken)
+    private async Task<ReadOnlyMemory<byte>> ReadAllAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
         await using var stream = await reads.OpenReadAsync(name, cancellationToken);
         using var buffer = new MemoryStream();

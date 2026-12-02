@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersion
 /// whose save a test decides; a domain-event scraper is given it. Wolverine's combined save-and-flush throws: the unit
 /// of work saves, commits and flushes apart, so a test that reaches it fails.
 /// </summary>
-public sealed class WolverineContextOutbox(IWolverineRuntime runtime, EditorialDbContext dbContext)
+public sealed class WolverineContextOutbox(
+    IWolverineRuntime runtime,
+    EditorialDbContext dbContext)
     : MessageContext(runtime), IDbContextOutbox<EditorialDbContext>
 {
     public EditorialDbContext DbContext { get; } = dbContext;
@@ -17,6 +19,8 @@ public sealed class WolverineContextOutbox(IWolverineRuntime runtime, EditorialD
     public Task SaveChangesAndFlushMessagesAsync(CancellationToken token = default) =>
         throw new InvalidOperationException("TryCommitAsync saves, commits and flushes apart; it never calls Wolverine's combined method.");
 
-    public Task SaveChangesAndFlushMessagesAsync(MultiFlushMode multiFlushMode, CancellationToken token = default) =>
+    public Task SaveChangesAndFlushMessagesAsync(
+        MultiFlushMode multiFlushMode,
+        CancellationToken token = default) =>
         throw new InvalidOperationException("TryCommitAsync saves, commits and flushes apart; it never calls Wolverine's combined method.");
 }

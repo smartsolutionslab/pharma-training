@@ -28,7 +28,10 @@ public class AzureBlobUrlsTests
     {
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
 
-        var upload = await urls.CreateUploadUrlAsync(BlobName.From("courses/2026/handout.pdf"), FiveMinutes, TestContext.Current.CancellationToken);
+        var upload = await urls.CreateUploadUrlAsync(
+            BlobName.From("courses/2026/handout.pdf"),
+            FiveMinutes,
+            TestContext.Current.CancellationToken);
 
         upload.Url.AbsolutePath.ShouldBe($"/{Account}/{Container}/courses/2026/handout.pdf");
         var query = HttpUtility.ParseQueryString(upload.Url.Query);
@@ -45,7 +48,11 @@ public class AzureBlobUrlsTests
     {
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
 
-        var read = await urls.CreateReadUrlAsync(BlobName.From("courses/2026/handout.pdf"), FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        var read = await urls.CreateReadUrlAsync(
+            BlobName.From("courses/2026/handout.pdf"),
+            FiveMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
 
         read.Url.AbsolutePath.ShouldBe($"/{Account}/{Container}/courses/2026/handout.pdf");
         var query = HttpUtility.ParseQueryString(read.Url.Query);
@@ -62,7 +69,11 @@ public class AzureBlobUrlsTests
     {
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
 
-        var read = await urls.CreateReadUrlAsync(BlobName.From("courses/2026/handout.pdf"), FiveMinutes, BlobReadHeaders.Inline("application/pdf"), TestContext.Current.CancellationToken);
+        var read = await urls.CreateReadUrlAsync(
+            BlobName.From("courses/2026/handout.pdf"),
+            FiveMinutes,
+            BlobReadHeaders.Inline("application/pdf"),
+            TestContext.Current.CancellationToken);
 
         var query = HttpUtility.ParseQueryString(read.Url.Query);
         query["rsct"].ShouldBe("application/pdf");
@@ -75,7 +86,11 @@ public class AzureBlobUrlsTests
     {
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
 
-        var read = await urls.CreateReadUrlAsync(BlobName.From("exports/report.csv"), FiveMinutes, BlobReadHeaders.Attachment("text/csv"), TestContext.Current.CancellationToken);
+        var read = await urls.CreateReadUrlAsync(
+            BlobName.From("exports/report.csv"),
+            FiveMinutes,
+            BlobReadHeaders.Attachment("text/csv"),
+            TestContext.Current.CancellationToken);
 
         var query = HttpUtility.ParseQueryString(read.Url.Query);
         query["rsct"].ShouldBe("text/csv");
@@ -90,8 +105,16 @@ public class AzureBlobUrlsTests
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
         var name = BlobName.From("courses/2026/handout.pdf");
 
-        var asPdf = await urls.CreateReadUrlAsync(name, FiveMinutes, BlobReadHeaders.Inline("application/pdf"), TestContext.Current.CancellationToken);
-        var asVideo = await urls.CreateReadUrlAsync(name, FiveMinutes, BlobReadHeaders.Inline("video/mp4"), TestContext.Current.CancellationToken);
+        var asPdf = await urls.CreateReadUrlAsync(
+            name,
+            FiveMinutes,
+            BlobReadHeaders.Inline("application/pdf"),
+            TestContext.Current.CancellationToken);
+        var asVideo = await urls.CreateReadUrlAsync(
+            name,
+            FiveMinutes,
+            BlobReadHeaders.Inline("video/mp4"),
+            TestContext.Current.CancellationToken);
 
         var pdfQuery = HttpUtility.ParseQueryString(asPdf.Url.Query);
         var videoQuery = HttpUtility.ParseQueryString(asVideo.Url.Query);
@@ -106,7 +129,10 @@ public class AzureBlobUrlsTests
         time.SetUtcNow(Noon.AddMilliseconds(900));
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), time);
 
-        var upload = await urls.CreateUploadUrlAsync(BlobName.From("handout.pdf"), BlobUrlLifetime.From(TimeSpan.FromMinutes(15)), TestContext.Current.CancellationToken);
+        var upload = await urls.CreateUploadUrlAsync(
+            BlobName.From("handout.pdf"),
+            BlobUrlLifetime.From(TimeSpan.FromMinutes(15)),
+            TestContext.Current.CancellationToken);
 
         Expiry(HttpUtility.ParseQueryString(upload.Url.Query)).ShouldBe(Noon.AddMinutes(15));
         upload.ExpiresAt.ShouldBe(Noon.AddMinutes(15));
@@ -118,10 +144,15 @@ public class AzureBlobUrlsTests
         var https = $"DefaultEndpointsProtocol=https;AccountName={Account};AccountKey={Key()};EndpointSuffix=core.windows.net;ContainerName={Container}";
         var urls = new AzureBlobUrls(Configuration(https), new FakeTimeProvider(Noon));
 
-        var upload = await urls.CreateUploadUrlAsync(BlobName.From("handout.pdf"), FiveMinutes, TestContext.Current.CancellationToken);
+        var upload = await urls.CreateUploadUrlAsync(
+            BlobName.From("handout.pdf"),
+            FiveMinutes,
+            TestContext.Current.CancellationToken);
 
         upload.Url.Scheme.ShouldBe(Uri.UriSchemeHttps);
-        HttpUtility.ParseQueryString(upload.Url.Query)["spr"].ShouldBe("https", "a signature for an https endpoint must not work over plain http");
+        HttpUtility.ParseQueryString(upload.Url.Query)["spr"].ShouldBe(
+            "https",
+            "a signature for an https endpoint must not work over plain http");
     }
 
     [Fact]
@@ -130,10 +161,16 @@ public class AzureBlobUrlsTests
         var https = $"BlobEndpoint=https://{Account}.blob.core.windows.net;AccountName={Account};AccountKey={Key()};ContainerName={Container}";
         var urls = new AzureBlobUrls(Configuration(https), new FakeTimeProvider(Noon));
 
-        var read = await urls.CreateReadUrlAsync(BlobName.From("handout.pdf"), FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        var read = await urls.CreateReadUrlAsync(
+            BlobName.From("handout.pdf"),
+            FiveMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
 
         read.Url.Scheme.ShouldBe(Uri.UriSchemeHttps);
-        HttpUtility.ParseQueryString(read.Url.Query)["spr"].ShouldBe("https", "a signature for an https endpoint must not work over plain http");
+        HttpUtility.ParseQueryString(read.Url.Query)["spr"].ShouldBe(
+            "https",
+            "a signature for an https endpoint must not work over plain http");
     }
 
     [Fact]
@@ -141,7 +178,10 @@ public class AzureBlobUrlsTests
     {
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
 
-        var upload = await urls.CreateUploadUrlAsync(BlobName.From("handout.pdf"), FiveMinutes, TestContext.Current.CancellationToken);
+        var upload = await urls.CreateUploadUrlAsync(
+            BlobName.From("handout.pdf"),
+            FiveMinutes,
+            TestContext.Current.CancellationToken);
 
         upload.Url.Scheme.ShouldBe(Uri.UriSchemeHttp);
         HttpUtility.ParseQueryString(upload.Url.Query)["spr"].ShouldBeNull("Azurite serves http, which spr=https would refuse");
@@ -152,7 +192,11 @@ public class AzureBlobUrlsTests
     {
         var urls = new AzureBlobUrls(Configuration(ConnectionString()), new FakeTimeProvider(Noon));
 
-        var read = await urls.CreateReadUrlAsync(BlobName.From("courses/hand out.pdf"), FiveMinutes, InlinePdf, TestContext.Current.CancellationToken);
+        var read = await urls.CreateReadUrlAsync(
+            BlobName.From("courses/hand out.pdf"),
+            FiveMinutes,
+            InlinePdf,
+            TestContext.Current.CancellationToken);
 
         read.Url.AbsoluteUri.ShouldNotContain(" ");
         read.Url.AbsolutePath.ShouldBe($"/{Account}/{Container}/courses/hand%20out.pdf");
@@ -164,7 +208,10 @@ public class AzureBlobUrlsTests
         var urls = new AzureBlobUrls(new ConfigurationBuilder().Build(), new FakeTimeProvider(Noon));
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() =>
-            urls.CreateUploadUrlAsync(BlobName.From("handout.pdf"), FiveMinutes, TestContext.Current.CancellationToken));
+            urls.CreateUploadUrlAsync(
+                BlobName.From("handout.pdf"),
+                FiveMinutes,
+                TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("ConnectionStrings:blobs");
     }
@@ -176,7 +223,11 @@ public class AzureBlobUrlsTests
         var urls = new AzureBlobUrls(Configuration(withoutContainer), new FakeTimeProvider(Noon));
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() =>
-            urls.CreateReadUrlAsync(BlobName.From("handout.pdf"), FiveMinutes, InlinePdf, TestContext.Current.CancellationToken));
+            urls.CreateReadUrlAsync(
+                BlobName.From("handout.pdf"),
+                FiveMinutes,
+                InlinePdf,
+                TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("ContainerName");
     }
@@ -193,7 +244,10 @@ public class AzureBlobUrlsTests
         var urls = provider.GetRequiredService<IBlobUrls>();
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() =>
-            urls.CreateUploadUrlAsync(BlobName.From("handout.pdf"), FiveMinutes, TestContext.Current.CancellationToken));
+            urls.CreateUploadUrlAsync(
+                BlobName.From("handout.pdf"),
+                FiveMinutes,
+                TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("AZURE_CLIENT_ID");
         failure.Message.ShouldContain("AccountKey");
@@ -212,5 +266,8 @@ public class AzureBlobUrlsTests
             .Build();
 
     private static DateTimeOffset Expiry(System.Collections.Specialized.NameValueCollection query) =>
-        DateTimeOffset.Parse(query["se"] ?? throw new InvalidOperationException("The URL has no expiry (se)."), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+        DateTimeOffset.Parse(
+            query["se"] ?? throw new InvalidOperationException("The URL has no expiry (se)."),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal);
 }

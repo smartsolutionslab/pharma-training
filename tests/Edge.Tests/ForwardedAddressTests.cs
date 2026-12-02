@@ -55,7 +55,9 @@ public class ForwardedAddressTests
         new(HttpMethod.Get, new Uri("http://certification/certification/verify/k7Qp2xV9mL4rT8wZ1nB6cY3hAbCdEfGh"));
 
     /// <summary>The transforms of the certification route, as the edge's <c>AddModuleRoutes</c> configures them.</summary>
-    private static async Task TransformAsync(HttpContext context, HttpRequestMessage forwarded)
+    private static async Task TransformAsync(
+        HttpContext context,
+        HttpRequestMessage forwarded)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Edge:Modules:0"] = "certification" })
@@ -68,8 +70,14 @@ public class ForwardedAddressTests
         await using var services = collection.BuildServiceProvider();
 
         var transformer = services.GetRequiredService<ITransformBuilder>()
-            .Build(new RouteConfig { RouteId = "certification", ClusterId = "certification" }, new ClusterConfig { ClusterId = "certification" });
+            .Build(
+                new RouteConfig { RouteId = "certification", ClusterId = "certification" },
+                new ClusterConfig { ClusterId = "certification" });
 
-        await transformer.TransformRequestAsync(context, forwarded, "http://certification", TestContext.Current.CancellationToken);
+        await transformer.TransformRequestAsync(
+            context,
+            forwarded,
+            "http://certification",
+            TestContext.Current.CancellationToken);
     }
 }

@@ -36,7 +36,9 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     /// <summary>An extractor whose readers are all busy: every PDF is refused, to retry at <paramref name="retryAt"/>.</summary>
     public static FakePdfTextExtractor Busy(DateTimeOffset retryAt) => new(Failure(new PdfReadersBusy(retryAt)));
 
-    public Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken)
+    public Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken)
     {
         Read.Add(pdf.ToArray());
         return Task.FromResult(answer);

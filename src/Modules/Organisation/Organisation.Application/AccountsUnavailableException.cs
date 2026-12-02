@@ -16,7 +16,9 @@ public sealed class AccountsUnavailableException : InvalidOperationException
     {
     }
 
-    public AccountsUnavailableException(string message, Exception innerException)
+    public AccountsUnavailableException(
+        string message,
+        Exception innerException)
         : base(message, innerException)
     {
     }

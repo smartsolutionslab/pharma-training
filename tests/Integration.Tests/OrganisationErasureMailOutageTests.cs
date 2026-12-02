@@ -35,7 +35,13 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
-        await database.InsertMembershipOfPersonAsync(pharmacy, person, address, "Active", cancellationToken, $"Erasure Probe {person:N}");
+        await database.InsertMembershipOfPersonAsync(
+            pharmacy,
+            person,
+            address,
+            "Active",
+            cancellationToken,
+            $"Erasure Probe {person:N}");
 
         await StopMailpitAsync(cancellationToken);
         try
@@ -43,7 +49,10 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
             var erasure = await RequestAsync(support, person, cancellationToken);
             var erasureId = Guid.Parse(erasure.OriginalString.Split('/')[^1]);
 
-            var deadLetter = await database.ErasureConfirmationDeadLetterAsync(erasureId, DeadLetterTimeout, cancellationToken);
+            var deadLetter = await database.ErasureConfirmationDeadLetterAsync(
+                erasureId,
+                DeadLetterTimeout,
+                cancellationToken);
 
             await StartMailpitAsync(cancellationToken);
             await database.ReplayAsync(deadLetter, cancellationToken);
@@ -71,7 +80,13 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
-        await database.InsertMembershipOfPersonAsync(pharmacy, person, address, "Active", cancellationToken, $"Erasure Twice {person:N}");
+        await database.InsertMembershipOfPersonAsync(
+            pharmacy,
+            person,
+            address,
+            "Active",
+            cancellationToken,
+            $"Erasure Twice {person:N}");
 
         await StopMailpitAsync(cancellationToken);
         try
@@ -86,13 +101,18 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
                 (await again.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id.ShouldBe(erasureId);
             }
 
-            var deadLetter = await database.ErasureConfirmationDeadLetterAsync(erasureId, DeadLetterTimeout, cancellationToken);
+            var deadLetter = await database.ErasureConfirmationDeadLetterAsync(
+                erasureId,
+                DeadLetterTimeout,
+                cancellationToken);
 
             await StartMailpitAsync(cancellationToken);
             await database.ReplayAsync(deadLetter, cancellationToken);
             await WaitUntilMailedAsync(support, erasure, cancellationToken);
 
-            (await new Mailpit(aspire).CountToAsync(address, cancellationToken)).ShouldBe(1, "the second request mailed a second confirmation");
+            (await new Mailpit(aspire).CountToAsync(address, cancellationToken)).ShouldBe(
+                1,
+                "the second request mailed a second confirmation");
         }
         finally
         {
@@ -100,14 +120,22 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
         }
     }
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(new Uri("/organisation/pharmacies", UriKind.Relative), new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/organisation/pharmacies", UriKind.Relative),
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Uri> RequestAsync(HttpClient support, Guid person, CancellationToken cancellationToken)
+    private static async Task<Uri> RequestAsync(
+        HttpClient support,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         using var created = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
@@ -115,7 +143,10 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
     }
 
     /// <summary>Reads the erasure until its confirmation is mailed, for at most <see cref="MailedTimeout"/>; fails naming the last read.</summary>
-    private static async Task WaitUntilMailedAsync(HttpClient support, Uri erasure, CancellationToken cancellationToken)
+    private static async Task WaitUntilMailedAsync(
+        HttpClient support,
+        Uri erasure,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -124,10 +155,7 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
             var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
-            if (read is { ConfirmationMailed: true })
-            {
-                return;
-            }
+            if (read is { ConfirmationMailed: true }) return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= MailedTimeout)
             {
@@ -139,16 +167,15 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
     }
 
     /// <summary>Reads Organisation's dead letters until none holds the person's id, for at most <see cref="PurgeTimeout"/>; answers what was left at the last read.</summary>
-    private async Task<List<string>> DeadLettersHoldingAfterAsync(Guid person, CancellationToken cancellationToken)
+    private async Task<List<string>> DeadLettersHoldingAfterAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var left = await database.DeadLettersHoldingAsync(person, cancellationToken);
-            if (left.Count == 0 || TimeProvider.System.GetElapsedTime(started) >= PurgeTimeout)
-            {
-                return left;
-            }
+            if (left.Count == 0 || TimeProvider.System.GetElapsedTime(started) >= PurgeTimeout) return left;
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
@@ -156,18 +183,26 @@ public class OrganisationErasureMailOutageTests(AspireFixture aspire)
 
     private async Task StopMailpitAsync(CancellationToken cancellationToken)
     {
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(MailpitResource, KnownResourceCommands.StopCommand, cancellationToken);
+        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+            MailpitResource,
+            KnownResourceCommands.StopCommand,
+            cancellationToken);
         stopped.Success.ShouldBeTrue($"Mailpit did not stop: {stopped.Message}");
     }
 
     /// <summary>Starts Mailpit, unless it runs already, and waits until it is healthy.</summary>
     private async Task StartMailpitAsync(CancellationToken cancellationToken)
     {
-        await aspire.App.ResourceCommands.ExecuteCommandAsync(MailpitResource, KnownResourceCommands.StartCommand, cancellationToken);
+        await aspire.App.ResourceCommands.ExecuteCommandAsync(
+            MailpitResource,
+            KnownResourceCommands.StartCommand,
+            cancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(MailpitResource, timeout.Token);
     }
 
-    private sealed record ErasureRead(Guid Id, bool ConfirmationMailed);
+    private sealed record ErasureRead(
+        Guid Id,
+        bool ConfirmationMailed);
 }

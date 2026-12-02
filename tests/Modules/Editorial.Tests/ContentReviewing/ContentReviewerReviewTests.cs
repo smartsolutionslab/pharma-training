@@ -17,7 +17,9 @@ public class ContentReviewerReviewTests
     [InlineData("no chapters", "editorial.no-text-chapters-to-review")]
     [InlineData("only a pdf and a video", "editorial.no-text-chapters-to-review")]
     [InlineData("too much content", "editorial.too-much-content-to-review")]
-    public async Task Review_refuses_before_asking_the_model_when_the_version_cannot_be_reviewed(string state, string code)
+    public async Task Review_refuses_before_asking_the_model_when_the_version_cannot_be_reviewed(
+        string state,
+        string code)
     {
         var version = Unreviewable(state);
         using var model = new FakeChatClient(Sound(1));
@@ -34,7 +36,9 @@ public class ContentReviewerReviewTests
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
         var chapters = ContentReviewVersions.TextChapterIds(version);
-        using var model = new FakeChatClient(Answer(Hint(2, "Gap", "Schritt 3 fehlt."), Hint(1, "Readability", "Der Satz ist zu lang.")));
+        using var model = new FakeChatClient(Answer(
+            Hint(2, "Gap", "Schritt 3 fehlt."),
+            Hint(1, "Readability", "Der Satz ist zu lang.")));
 
         var result = await ContentReviewer.ReviewAsync(model, version, TestContext.Current.CancellationToken);
 
@@ -58,7 +62,10 @@ public class ContentReviewerReviewTests
 
         result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         result.Value.Reviewed.ShouldBe([ids[0], ids[2]]);
-        result.Value.Hints.ShouldBe([new ContentHint(ids[2], ContentHintKind.Contradiction, "„6 °C“ widerspricht „PDF-Kapitel 1“.")]);
+        result.Value.Hints.ShouldBe([new ContentHint(
+            ids[2],
+            ContentHintKind.Contradiction,
+            "„6 °C“ widerspricht „PDF-Kapitel 1“.")]);
         result.Value.LeftOutChapters.ShouldBe([ids[1]]);
         result.Value.TruncatedChapters.ShouldBeEmpty();
     }
@@ -67,7 +74,9 @@ public class ContentReviewerReviewTests
     [InlineData("Alles gut.", nameof(ContentReviewDefect.Unreadable))]
     [InlineData("""{"hints":[{"chapter":3,"kind":"Gap","text":"Schritt 3 fehlt."}]}""", nameof(ContentReviewDefect.UnknownChapter))]
     [InlineData("""{"hints":[{"chapter":1,"kind":"Gap","text":"   "}]}""", nameof(ContentReviewDefect.InvalidHintText))]
-    public async Task Review_reports_a_malformed_answer_and_returns_no_hints(string answer, string defect)
+    public async Task Review_reports_a_malformed_answer_and_returns_no_hints(
+        string answer,
+        string defect)
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
         using var model = new FakeChatClient(answer);
@@ -96,8 +105,14 @@ public class ContentReviewerReviewTests
     private static CourseVersion TooLong()
     {
         var version = Draft();
-        version.AddChapter(TextChapter(ChapterId.New(), "A", new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "A",
+            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "B",
+            new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
         return version;
     }
 }

@@ -31,7 +31,10 @@ public sealed record LearningSessionId : IValueObject<Guid>, IAggregateId
     /// The id of the learner's run of the course version: a name-based UUID version 8 (RFC 9562), the first 16 bytes
     /// of the SHA-256 of Learning's namespace, the learner, the version and the run, with the version and variant set.
     /// </summary>
-    public static LearningSessionId For(PersonId learner, CourseVersionId version, SessionRun run)
+    public static LearningSessionId For(
+        PersonId learner,
+        CourseVersionId version,
+        SessionRun run)
     {
         Ensure.That(learner).IsNotNull();
         Ensure.That(version).IsNotNull();

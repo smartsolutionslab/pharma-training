@@ -66,7 +66,9 @@ public class ApprovalReviewerNameTests
         var aboutKept = version.AddQuestion(QuestionId.New(), MultipleChoice(kept), AnswerOptionId.New).Value;
         version.ApproveQuestion(aboutKept, Reviewer, ReviewersName, Later).IsSuccess.ShouldBeTrue();
 
-        version.ReplaceChapter(TextChapter(changed, "Händehygiene, überarbeitet", "Neu."), Author).IsSuccess.ShouldBeTrue();
+        version.ReplaceChapter(
+            TextChapter(changed, "Händehygiene, überarbeitet", "Neu."),
+            Author).IsSuccess.ShouldBeTrue();
 
         var sentBack = version.Questions.Single(question => question.Id == aboutChanged);
         sentBack.Review.ShouldBe(ReviewState.Unreviewed);
@@ -84,7 +86,12 @@ public class ApprovalReviewerNameTests
         var published = InReviewWithASecondApprover(Approver);
         published.Publish(Reviewer, ReviewPolicy.FourEyes, Later).IsSuccess.ShouldBeTrue();
 
-        var next = published.DraftNext(CourseVersionId.New(), Reviewer, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Reviewer,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         published.Questions.Select(question => question.ReviewedByName).ShouldBe([AuthorsName, ApproversName]);
         next.Questions.Select(question => (question.ReviewedBy, question.ReviewedByName, question.ReviewedAt))
@@ -95,10 +102,15 @@ public class ApprovalReviewerNameTests
     public void Applying_an_ai_test_draft_keeps_the_reviewers_name_of_an_approved_question()
     {
         var version = DraftWithQuestion(out var chapter, out var approved);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(approved, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
 
-        version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.ApplyAiTestDraft(
+            [SingleChoice(chapter), SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
 
         var kept = version.Questions.Single(question => question.Id == approved);
         kept.Review.ShouldBe(ReviewState.Approved);

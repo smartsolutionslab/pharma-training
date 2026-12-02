@@ -20,7 +20,9 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         aspire.Services.ShouldContain("host");
         aspire.Services.ShouldContain("learning");
         aspire.Services.ShouldContain(ComplianceResource);
-        aspire.Services.ShouldNotContain(service => service.EndsWith("-migrations", StringComparison.Ordinal), "a migration runner finishes by design");
+        aspire.Services.ShouldNotContain(
+            service => service.EndsWith("-migrations", StringComparison.Ordinal),
+            "a migration runner finishes by design");
     }
 
     [Fact]
@@ -30,7 +32,10 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource);
         try
         {
-            var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StopCommand, cancellationToken);
+            var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+                ComplianceResource,
+                KnownResourceCommands.StopCommand,
+                cancellationToken);
             stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -41,11 +46,17 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             }
 
             var stop = aspire.ServiceStops.Last(stop => stop.Service == ComplianceResource);
-            stop.State.ShouldBeOneOf(KnownResourceStates.Exited, KnownResourceStates.Finished, KnownResourceStates.FailedToStart);
+            stop.State.ShouldBeOneOf(
+                KnownResourceStates.Exited,
+                KnownResourceStates.Finished,
+                KnownResourceStates.FailedToStart);
         }
         finally
         {
-            var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StartCommand, CancellationToken.None);
+            var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+                ComplianceResource,
+                KnownResourceCommands.StartCommand,
+                CancellationToken.None);
             started.Success.ShouldBeTrue($"Compliance did not start: {started.Message}");
             using var healthy = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(ComplianceResource, healthy.Token);

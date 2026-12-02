@@ -13,65 +13,72 @@ public static class ResultHttpExtensions
     /// </summary>
     public const string RefusedAtExtension = "refusedAt";
 
-    /// <summary>200 with the value, or problem details carrying the error's status and code.</summary>
-    /// <remarks>The typed union tells the OpenAPI document what a success returns, so clients are generated with its type.</remarks>
-    public static Results<Ok<TValue>, ProblemHttpResult> ToHttpResult<TValue, TError>(this Result<TValue, TError> result)
-        where TValue : notnull
-        where TError : ApiError =>
-        result.Match<Results<Ok<TValue>, ProblemHttpResult>>(
-            value => TypedResults.Ok(value),
-            error => ProblemOf(error));
-
-    /// <summary>204 without a body, or problem details carrying the error's status and code: for a change that answers nothing.</summary>
-    public static Results<NoContent, ProblemHttpResult> ToNoContentHttpResult<TError>(this Result<Unit, TError> result)
-        where TError : ApiError =>
-        result.Match<Results<NoContent, ProblemHttpResult>>(
-            _ => TypedResults.NoContent(),
-            error => TypedResults.Problem(
-                title: error.Message,
-                statusCode: (int)error.Status,
-                extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
-
-    /// <summary>201 with the value and its location, or problem details carrying the error's status and code: for a create.</summary>
-    public static Results<Created<TValue>, ProblemHttpResult> ToCreatedHttpResult<TValue, TError>(this Result<TValue, TError> result, Func<TValue, string> location)
+    extension<TValue, TError>(Result<TValue, TError> result)
         where TValue : notnull
         where TError : ApiError
     {
-        Ensure.That(location).IsNotNull();
-
-        return result.Match<Results<Created<TValue>, ProblemHttpResult>>(
-            value => TypedResults.Created(location(value), value),
-            error => ProblemOf(error));
+        /// <summary>200 with the value, or problem details carrying the error's status and code.</summary>
+        /// <remarks>The typed union tells the OpenAPI document what a success returns, so clients are generated with its type.</remarks>
+        public Results<Ok<TValue>, ProblemHttpResult> ToHttpResult() =>
+            result.Match<Results<Ok<TValue>, ProblemHttpResult>>(
+                value => TypedResults.Ok(value),
+                error => ProblemOf(error));
     }
 
-    /// <summary>
-    /// 201 with the value and its location when this call created it, 200 with the value when it found one already
-    /// there, or problem details carrying the error's status and code: for a create that is idempotent.
-    /// </summary>
-    public static Results<Created<TValue>, Ok<TValue>, ProblemHttpResult> ToCreatedOrOkHttpResult<TValue, TError>(this Result<TValue, TError> result, bool created, Func<TValue, string> location)
-        where TValue : notnull
+    extension<TError>(Result<Unit, TError> result)
         where TError : ApiError
     {
-        Ensure.That(location).IsNotNull();
-
-        return result.Match<Results<Created<TValue>, Ok<TValue>, ProblemHttpResult>>(
-            value => created ? TypedResults.Created(location(value), value) : TypedResults.Ok(value),
-            error => ProblemOf(error));
+        /// <summary>204 without a body, or problem details carrying the error's status and code: for a change that answers nothing.</summary>
+        public Results<NoContent, ProblemHttpResult> ToNoContentHttpResult() =>
+            result.Match<Results<NoContent, ProblemHttpResult>>(
+                _ => TypedResults.NoContent(),
+                error => TypedResults.Problem(
+                    title: error.Message,
+                    statusCode: (int)error.Status,
+                    extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
     }
 
-    /// <summary>
-    /// The value's bytes written straight into the response body by <paramref name="stream"/>, or problem details carrying
-    /// the error's status and code: for a download the service assembles as it sends it.
-    /// </summary>
-    public static Results<PushStreamHttpResult, ProblemHttpResult> ToStreamHttpResult<TValue, TError>(this Result<TValue, TError> result, Func<TValue, PushStreamHttpResult> stream)
+    extension<TValue, TError>(Result<TValue, TError> result)
         where TValue : notnull
         where TError : ApiError
     {
-        Ensure.That(stream).IsNotNull();
+        /// <summary>201 with the value and its location, or problem details carrying the error's status and code: for a create.</summary>
+        public Results<Created<TValue>, ProblemHttpResult> ToCreatedHttpResult(Func<TValue, string> location)
+        {
+            Ensure.That(location).IsNotNull();
 
-        return result.Match<Results<PushStreamHttpResult, ProblemHttpResult>>(
-            value => stream(value),
-            error => ProblemOf(error));
+            return result.Match<Results<Created<TValue>, ProblemHttpResult>>(
+                value => TypedResults.Created(location(value), value),
+                error => ProblemOf(error));
+        }
+
+        /// <summary>
+        /// 201 with the value and its location when this call created it, 200 with the value when it found one already
+        /// there, or problem details carrying the error's status and code: for a create that is idempotent.
+        /// </summary>
+        public Results<Created<TValue>, Ok<TValue>, ProblemHttpResult> ToCreatedOrOkHttpResult(
+            bool created,
+            Func<TValue, string> location)
+        {
+            Ensure.That(location).IsNotNull();
+
+            return result.Match<Results<Created<TValue>, Ok<TValue>, ProblemHttpResult>>(
+                value => created ? TypedResults.Created(location(value), value) : TypedResults.Ok(value),
+                error => ProblemOf(error));
+        }
+
+        /// <summary>
+        /// The value's bytes written straight into the response body by <paramref name="stream"/>, or problem details carrying
+        /// the error's status and code: for a download the service assembles as it sends it.
+        /// </summary>
+        public Results<PushStreamHttpResult, ProblemHttpResult> ToStreamHttpResult(Func<TValue, PushStreamHttpResult> stream)
+        {
+            Ensure.That(stream).IsNotNull();
+
+            return result.Match<Results<PushStreamHttpResult, ProblemHttpResult>>(
+                value => stream(value),
+                error => ProblemOf(error));
+        }
     }
 
     /// <summary>

@@ -16,7 +16,10 @@ public static class TestDraftUseCase
 {
     public const string Name = "ai-test-draft";
 
-    public static async Task<ChatResponse> AnswerAsync(IChatClient model, EvalExample example, CancellationToken cancellationToken)
+    public static async Task<ChatResponse> AnswerAsync(
+        IChatClient model,
+        EvalExample example,
+        CancellationToken cancellationToken)
     {
         Ensure.That(model).IsNotNull();
         Ensure.That(example).IsNotNull();
@@ -42,7 +45,11 @@ public static class TestDraftUseCase
             outcome = drafted.IsSuccess ? TestDraftTranscript.AcceptedOutcome : Outcome(drafted.Error);
         }
 
-        var transcript = new TestDraftTranscript(request.Value.Questions.Value, [.. request.Value.Chapters.Select(chapter => chapter.Quota.Value)], answer, outcome);
+        var transcript = new TestDraftTranscript(
+            request.Value.Questions.Value,
+            [.. request.Value.Chapters.Select(chapter => chapter.Quota.Value)],
+            answer,
+            outcome);
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, Render(answer, outcome)))
         {
             AdditionalProperties = new() { [TestDraftTranscript.PropertyName] = transcript.ToJson() },
@@ -53,19 +60,20 @@ public static class TestDraftUseCase
         error is AiTestDraftMalformed malformed ? malformed.Defect.ToString() : error.Code;
 
     /// <summary>"1. (Kapitel 2, Single choice) …" with "[x]" or "[ ]" before each option, or why nothing could be read.</summary>
-    private static string Render(TestDraftAnswer? answer, string outcome)
+    private static string Render(
+        TestDraftAnswer? answer,
+        string outcome)
     {
-        if (answer is null)
-        {
-            return $"No readable draft: {outcome}";
-        }
+        if (answer is null) return $"No readable draft: {outcome}";
 
         var text = new StringBuilder();
         for (var index = 0; index < answer.Questions.Count; index++)
         {
             var question = answer.Questions[index];
             var type = question.Type == TestDraftAnswerType.MultipleChoice ? "Multiple choice" : "Single choice";
-            text.Append(CultureInfo.InvariantCulture, $"{index + 1}. (Kapitel {question.Chapter}, {type}) {question.Text}\n");
+            text.Append(
+                CultureInfo.InvariantCulture,
+                $"{index + 1}. (Kapitel {question.Chapter}, {type}) {question.Text}\n");
             foreach (var option in question.Options)
             {
                 text.Append(CultureInfo.InvariantCulture, $"   [{(option.Correct ? "x" : " ")}] {option.Text}\n");

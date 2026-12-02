@@ -23,7 +23,11 @@ public class GetCertificateDocumentTests
 
     public GetCertificateDocumentTests()
     {
-        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>())
+        urls.CreateReadUrlAsync(
+            Arg.Any<BlobName>(),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>())
             .Returns(call => UrlFor(call.Arg<BlobName>()));
     }
 
@@ -107,14 +111,20 @@ public class GetCertificateDocumentTests
     [Fact]
     public async Task No_query_is_refused()
     {
-        await Should.ThrowAsync<GuardException>(() => new GetCertificateDocumentHandler(certificates, urls).HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new GetCertificateDocumentHandler(certificates, urls).HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
     }
 
     private static BlobUrl UrlFor(BlobName name) =>
         new(new Uri($"https://blobs.example/certification/{name.Value}?sp=r&sig=fake"), Now.AddMinutes(5));
 
-    private Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(Guid certificateId, Guid caller) =>
-        new GetCertificateDocumentHandler(certificates, urls).HandleAsync(new GetCertificateDocument(certificateId, caller), TestContext.Current.CancellationToken);
+    private Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(
+        Guid certificateId,
+        Guid caller) =>
+        new GetCertificateDocumentHandler(certificates, urls).HandleAsync(
+            new GetCertificateDocument(certificateId, caller),
+            TestContext.Current.CancellationToken);
 
     private Certificate StoredWithDocument(string location)
     {
@@ -124,7 +134,10 @@ public class GetCertificateDocumentTests
         return certificate;
     }
 
-    private void ShouldBeRefused(Result<CertificationDocumentUrlDto, ApiError> document, HttpStatusCode status, string code)
+    private void ShouldBeRefused(
+        Result<CertificationDocumentUrlDto, ApiError> document,
+        HttpStatusCode status,
+        string code)
     {
         document.IsFailure.ShouldBeTrue();
         document.Error.Code.ShouldBe(code);

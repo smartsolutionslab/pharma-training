@@ -30,17 +30,16 @@ public sealed record ErasedPersonMessageSweepSettings
     public TimeSpan Interval { get; }
 
     /// <summary>The module's settings, from <c>&lt;module&gt;:ErasedPersonMessageSweep</c>.</summary>
-    public static ErasedPersonMessageSweepSettings From(IConfiguration configuration, string module)
+    public static ErasedPersonMessageSweepSettings From(
+        IConfiguration configuration,
+        string module)
     {
         Ensure.That(configuration).IsNotNull();
         Ensure.That(module).IsNotNullOrWhiteSpace();
 
         var key = $"{module}:{Section}:{IntervalKey}";
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return new ErasedPersonMessageSweepSettings(DefaultInterval);
-        }
+        if (string.IsNullOrWhiteSpace(value)) return new ErasedPersonMessageSweepSettings(DefaultInterval);
 
         if (!SettingDuration.TryParse(value, out var interval) || interval < LeastInterval || interval > MostInterval)
         {

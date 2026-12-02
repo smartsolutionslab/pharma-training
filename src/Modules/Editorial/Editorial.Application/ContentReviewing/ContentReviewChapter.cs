@@ -7,4 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Content
 /// model answers with), its id to map the answer back, its title, where its text comes from and the text itself (a text
 /// chapter's Markdown, a PDF's extracted text, possibly cut at a limit).
 /// </summary>
-public sealed record ContentReviewChapter(int Number, ChapterId Id, ChapterTitle Title, ContentReviewSource Source, string Text);
+public sealed record ContentReviewChapter(
+    int Number,
+    ChapterId Id,
+    ChapterTitle Title,
+    ContentReviewSource Source,
+    string Text);

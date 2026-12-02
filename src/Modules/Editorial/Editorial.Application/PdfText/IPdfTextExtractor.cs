@@ -11,5 +11,7 @@ public interface IPdfTextExtractor
     /// The PDF's page text and whether it was whole, cut at a limit or not found; or <see cref="PdfReadersBusy"/> when
     /// no reader was free in time. Cancellation propagates.
     /// </summary>
-    Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken);
+    Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken);
 }

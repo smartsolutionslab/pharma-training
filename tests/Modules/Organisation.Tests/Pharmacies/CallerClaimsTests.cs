@@ -15,17 +15,26 @@ public class CallerClaimsTests
 
         var caller = CallerClaims.Of(user);
 
-        caller.Value.ShouldBe(new Caller(PersonId.From(Subject), DisplayName.From("Olaf Owner"), EmailAddress.From("owner@example.com")));
+        caller.Value.ShouldBe(new Caller(
+            PersonId.From(Subject),
+            DisplayName.From("Olaf Owner"),
+            EmailAddress.From("owner@example.com")));
     }
 
     [Fact]
     public void A_caller_is_read_from_the_claims_the_handler_mapped()
     {
-        var user = User((ClaimTypes.NameIdentifier, Subject.ToString()), (ClaimTypes.Name, "Olaf Owner"), (ClaimTypes.Email, "owner@example.com"));
+        var user = User(
+            (ClaimTypes.NameIdentifier, Subject.ToString()),
+            (ClaimTypes.Name, "Olaf Owner"),
+            (ClaimTypes.Email, "owner@example.com"));
 
         var caller = CallerClaims.Of(user);
 
-        caller.Value.ShouldBe(new Caller(PersonId.From(Subject), DisplayName.From("Olaf Owner"), EmailAddress.From("owner@example.com")));
+        caller.Value.ShouldBe(new Caller(
+            PersonId.From(Subject),
+            DisplayName.From("Olaf Owner"),
+            EmailAddress.From("owner@example.com")));
     }
 
     [Fact]
@@ -71,7 +80,11 @@ public class CallerClaimsTests
     [Fact]
     public void With_a_name_too_long_to_show_the_caller_goes_by_their_user_name()
     {
-        var user = User(("sub", Subject.ToString()), ("name", new string('a', 101)), ("preferred_username", "owner"), ("email", "owner@example.com"));
+        var user = User(
+            ("sub", Subject.ToString()),
+            ("name", new string('a', 101)),
+            ("preferred_username", "owner"),
+            ("email", "owner@example.com"));
 
         var caller = CallerClaims.Of(user);
 
@@ -126,5 +139,7 @@ public class CallerClaimsTests
     }
 
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
-        new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), authenticationType: "Bearer"));
+        new(new ClaimsIdentity(
+            claims.Select(claim => new Claim(claim.Type, claim.Value)),
+            authenticationType: "Bearer"));
 }

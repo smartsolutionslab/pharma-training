@@ -32,7 +32,10 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
             .Build();
 
         List<string> violations = [];
-        foreach (var project in Directory.EnumerateFiles(Path.Combine(root, "src", "Services"), "Host.csproj", SearchOption.AllDirectories)
+        foreach (var project in Directory.EnumerateFiles(
+            Path.Combine(root, "src", "Services"),
+            "Host.csproj",
+            SearchOption.AllDirectories)
             .Where(path => Path.GetFileName(Path.GetDirectoryName(path)) == "Host")
             .Order(StringComparer.Ordinal))
         {
@@ -52,7 +55,9 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
                 continue;
             }
 
-            var registers = RegistersMail(api.GetTypes().Single(type => type is { IsClass: true, IsAbstract: false } && typeof(IModule).IsAssignableFrom(type)), configuration);
+            var registers = RegistersMail(
+                api.GetTypes().Single(type => type is { IsClass: true, IsAbstract: false } && typeof(IModule).IsAssignableFrom(type)),
+                configuration);
             if (registers && !saysSo)
             {
                 violations.Add($"{relative}: the module {module} registers IMailSender, but the project does not say <SendsMail>true</SendsMail>, so the AppHost gives it no mail settings.");
@@ -66,7 +71,9 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
         return violations;
     }
 
-    private static bool RegistersMail(Type module, IConfiguration configuration)
+    private static bool RegistersMail(
+        Type module,
+        IConfiguration configuration)
     {
         var services = new ServiceCollection();
         ((IModule)Activator.CreateInstance(module)!).AddServices(services, configuration);
@@ -77,15 +84,9 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
     private static bool? SendsMail(string project)
     {
         var value = RawSendsMail(project);
-        if (value is null)
-        {
-            return false;
-        }
+        if (value is null) return false;
 
-        if (bool.TryParse(value.Trim(), out var sends))
-        {
-            return sends;
-        }
+        if (bool.TryParse(value.Trim(), out var sends)) return sends;
 
         return null;
     }

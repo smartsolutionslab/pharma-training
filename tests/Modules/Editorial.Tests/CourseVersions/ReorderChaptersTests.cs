@@ -16,7 +16,9 @@ public class ReorderChaptersTests
         version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var reordered = await Handler(store).HandleAsync(new ReorderChapters(version.Id, [second, first]), TestContext.Current.CancellationToken);
+        var reordered = await Handler(store).HandleAsync(
+            new ReorderChapters(version.Id, [second, first]),
+            TestContext.Current.CancellationToken);
 
         reordered.IsSuccess.ShouldBeTrue();
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([second, first]);
@@ -32,7 +34,9 @@ public class ReorderChaptersTests
         version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var reordered = await Handler(store).HandleAsync(new ReorderChapters(version.Id, [second]), TestContext.Current.CancellationToken);
+        var reordered = await Handler(store).HandleAsync(
+            new ReorderChapters(version.Id, [second]),
+            TestContext.Current.CancellationToken);
 
         reordered.Error.Code.ShouldBe("editorial.order-does-not-match");
         reordered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -45,7 +49,9 @@ public class ReorderChaptersTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var reordered = await Handler(store).HandleAsync(new ReorderChapters(CourseVersionId.New(), [ChapterId.New()]), TestContext.Current.CancellationToken);
+        var reordered = await Handler(store).HandleAsync(
+            new ReorderChapters(CourseVersionId.New(), [ChapterId.New()]),
+            TestContext.Current.CancellationToken);
 
         reordered.Error.Code.ShouldBe("editorial.course-version-not-found");
         reordered.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -59,7 +65,9 @@ public class ReorderChaptersTests
         var version = Published(out var chapter);
         store.Stored.Add(version);
 
-        var reordered = await Handler(store).HandleAsync(new ReorderChapters(version.Id, [chapter]), TestContext.Current.CancellationToken);
+        var reordered = await Handler(store).HandleAsync(
+            new ReorderChapters(version.Id, [chapter]),
+            TestContext.Current.CancellationToken);
 
         reordered.Error.Code.ShouldBe("editorial.not-a-draft");
         reordered.Error.Status.ShouldBe(HttpStatusCode.Conflict);

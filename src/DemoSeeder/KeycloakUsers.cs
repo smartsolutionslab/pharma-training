@@ -9,7 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// names, holding their realm role. Locally as the master realm's administrator (admin-cli), with a user's password their
 /// username; on staging as the demo-seeder client, resetting each user's password to the shared secret on every run.
 /// </summary>
-internal sealed class KeycloakUsers(HttpClient http, SeederSettings settings, Uri authority)
+internal sealed class KeycloakUsers(
+    HttpClient http,
+    SeederSettings settings,
+    Uri authority)
 {
     private string? token;
 
@@ -18,11 +21,19 @@ internal sealed class KeycloakUsers(HttpClient http, SeederSettings settings, Ur
     private string Realm => authority.AbsolutePath.TrimEnd('/').Split('/')[^1];
 
     /// <summary>Ensures one user; answers whether they were created.</summary>
-    public async Task<bool> EnsureAsync(DemoUser user, CancellationToken cancellationToken)
+    public async Task<bool> EnsureAsync(
+        DemoUser user,
+        CancellationToken cancellationToken)
     {
         var password = settings.PasswordOf(user.Username);
-        var found = await SendAsync(HttpMethod.Get, $"/users?username={Uri.EscapeDataString(user.Username)}&exact=true", null, cancellationToken);
-        var existing = (found.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(each, "username") == user.Username);
+        var found = await SendAsync(
+            HttpMethod.Get,
+            $"/users?username={Uri.EscapeDataString(user.Username)}&exact=true",
+            null,
+            cancellationToken);
+        var existing = (found.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
+            each,
+            "username") == user.Username);
         string id;
         var created = existing is null;
         if (existing is null)
@@ -45,8 +56,12 @@ internal sealed class KeycloakUsers(HttpClient http, SeederSettings settings, Ur
             }
         }
 
-        if (Json.Text(existing, "email") != user.Email || Json.Text(existing, "firstName") != user.FirstName || Json.Text(existing, "lastName") != user.LastName
-            || !Json.Bool(existing, "enabled") || !Json.Bool(existing, "emailVerified") || Json.Items(existing, "requiredActions").Count > 0)
+        if (Json.Text(existing, "email") != user.Email || Json.Text(
+            existing,
+            "firstName") != user.FirstName || Json.Text(existing, "lastName") != user.LastName
+            || !Json.Bool(existing, "enabled") || !Json.Bool(existing, "emailVerified") || Json.Items(
+                existing,
+                "requiredActions").Count > 0)
         {
             await SendAsync(HttpMethod.Put, $"/users/{id}", Representation(user), cancellationToken);
         }
@@ -58,10 +73,20 @@ internal sealed class KeycloakUsers(HttpClient http, SeederSettings settings, Ur
             {
                 // Read from the roles the user may still be given, which manage-users answers alone; reading the role by
                 // name would ask view-realm too, which staging's demo-seeder client does not hold (as X1's x1Users.ts).
-                var available = await SendAsync(HttpMethod.Get, $"/users/{id}/role-mappings/realm/available", null, cancellationToken);
-                var definition = (available.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(each, "name") == role)
+                var available = await SendAsync(
+                    HttpMethod.Get,
+                    $"/users/{id}/role-mappings/realm/available",
+                    null,
+                    cancellationToken);
+                var definition = (available.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
+                    each,
+                    "name") == role)
                     ?? throw new SeedingException($"The realm role {role} cannot be given to {user.Username}.");
-                await SendAsync(HttpMethod.Post, $"/users/{id}/role-mappings/realm", new JsonArray(definition.DeepClone()), cancellationToken);
+                await SendAsync(
+                    HttpMethod.Post,
+                    $"/users/{id}/role-mappings/realm",
+                    new JsonArray(definition.DeepClone()),
+                    cancellationToken);
             }
         }
 
@@ -80,12 +105,18 @@ internal sealed class KeycloakUsers(HttpClient http, SeederSettings settings, Ur
 
     private static JsonObject Credential(string password) => new() { ["type"] = "password", ["value"] = password, ["temporary"] = false };
 
-    private async Task<(JsonNode? Body, Uri? Location)> SendAsync(HttpMethod method, string path, JsonNode? body, CancellationToken cancellationToken)
+    private async Task<(JsonNode? Body, Uri? Location)> SendAsync(
+        HttpMethod method,
+        string path,
+        JsonNode? body,
+        CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
             token ??= await TokenAsync(cancellationToken);
-            using var request = new HttpRequestMessage(method, new Uri($"{AdminBase.ToString().TrimEnd('/')}/admin/realms/{Realm}{path}"));
+            using var request = new HttpRequestMessage(
+                method,
+                new Uri($"{AdminBase.ToString().TrimEnd('/')}/admin/realms/{Realm}{path}"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (body is not null)
             {
@@ -117,12 +148,16 @@ internal sealed class KeycloakUsers(HttpClient http, SeederSettings settings, Ur
         if (settings.Staging)
         {
             endpoint = new Uri($"{authority.ToString().TrimEnd('/')}/protocol/openid-connect/token");
-            form = [new("grant_type", "client_credentials"), new("client_id", settings.ClientId ?? string.Empty), new("client_secret", settings.ClientSecret ?? string.Empty)];
+            form = [new("grant_type", "client_credentials"), new("client_id", settings.ClientId ?? string.Empty), new(
+                "client_secret",
+                settings.ClientSecret ?? string.Empty)];
         }
         else
         {
             endpoint = new Uri($"{AdminBase.ToString().TrimEnd('/')}/realms/master/protocol/openid-connect/token");
-            form = [new("grant_type", "password"), new("client_id", "admin-cli"), new("username", settings.AdminUser ?? string.Empty), new("password", settings.AdminPassword ?? string.Empty)];
+            form = [new("grant_type", "password"), new("client_id", "admin-cli"), new(
+                "username",
+                settings.AdminUser ?? string.Empty), new("password", settings.AdminPassword ?? string.Empty)];
         }
 
         using var content = new FormUrlEncodedContent(form);

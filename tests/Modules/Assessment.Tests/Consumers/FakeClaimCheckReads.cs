@@ -23,15 +23,18 @@ internal sealed class FakeClaimCheckReads(TimeProvider time) : IClaimCheckReads
     public int CopiesMade { get; private set; }
 
     /// <summary>Makes <paramref name="bytes"/> readable at <paramref name="url"/>, as Editorial's blob behind its read URL.</summary>
-    public void Serve(Uri url, byte[] bytes) => sources[url] = bytes;
+    public void Serve(
+        Uri url,
+        byte[] bytes) => sources[url] = bytes;
 
-    public Task<ClaimCheckRead> ReadAsync(BlobUrl source, string sha256, BlobName copy, CancellationToken cancellationToken)
+    public Task<ClaimCheckRead> ReadAsync(
+        BlobUrl source,
+        string sha256,
+        BlobName copy,
+        CancellationToken cancellationToken)
     {
         Reads.Add((source, sha256, copy));
-        if (Copies.TryGetValue(copy, out var held))
-        {
-            return Task.FromResult<ClaimCheckRead>(new ClaimCheckContent(held));
-        }
+        if (Copies.TryGetValue(copy, out var held)) return Task.FromResult<ClaimCheckRead>(new ClaimCheckContent(held));
 
         if (source.ExpiresAt <= time.GetUtcNow().AddMinutes(1))
         {

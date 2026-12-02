@@ -42,7 +42,9 @@ public class LearningMediaTests(AspireFixture aspire)
 
         using var response = await visitor.GetAsync(Media(pdf.ChapterId), cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Forbidden,
+            await response.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("learning.no-session-on-version");
     }
 
@@ -75,11 +77,19 @@ public class LearningMediaTests(AspireFixture aspire)
         var (versionId, chapterId) = await PublishedWithPdfChapterAsync(editor, publisher, bytes, cancellationToken);
 
         // Learning holds the version once its consumer took Editorial's announcement; until then the start answers 404.
-        using var started = await WaitUntilAsync(() => StartAsync(learner, versionId, cancellationToken), HttpStatusCode.Created, $"POST {Sessions} for version {versionId}", cancellationToken);
+        using var started = await WaitUntilAsync(
+            () => StartAsync(learner, versionId, cancellationToken),
+            HttpStatusCode.Created,
+            $"POST {Sessions} for version {versionId}",
+            cancellationToken);
 
         // The file is Learning's once its consumer copied it; until then the media answers 409 learning.media-not-ready.
         MediaBody answer;
-        using (var media = await WaitUntilAsync(() => learner.GetAsync(Media(chapterId), cancellationToken), HttpStatusCode.OK, $"GET {Media(chapterId)}", cancellationToken))
+        using (var media = await WaitUntilAsync(
+            () => learner.GetAsync(Media(chapterId), cancellationToken),
+            HttpStatusCode.OK,
+            $"GET {Media(chapterId)}",
+            cancellationToken))
         {
             answer = (await media.Content.ReadFromJsonAsync<MediaBody>(cancellationToken)).ShouldNotBeNull();
         }
@@ -108,28 +118,33 @@ public class LearningMediaTests(AspireFixture aspire)
         await MemberAsync(aspire, SubjectOf(client), cancellationToken);
         using (var started = await StartAsync(client, published.CourseVersionId, cancellationToken))
         {
-            started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
+            started.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                await started.Content.ReadAsStringAsync(cancellationToken));
         }
 
         using var response = await client.GetAsync(Media(text.ChapterId), cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NotFound,
+            await response.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(response, cancellationToken)).ShouldBe("learning.chapter-has-no-media");
     }
 
     private static Uri Media(Guid chapterId) => new($"/learning/media/{chapterId}", UriKind.Relative);
 
     /// <summary>Sends the request until it answers the wanted status, for at most a minute; the response is the caller's to dispose.</summary>
-    private static async Task<HttpResponseMessage> WaitUntilAsync(Func<Task<HttpResponseMessage>> send, HttpStatusCode wanted, string request, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> WaitUntilAsync(
+        Func<Task<HttpResponseMessage>> send,
+        HttpStatusCode wanted,
+        string request,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var response = await send();
-            if (response.StatusCode == wanted)
-            {
-                return response;
-            }
+            if (response.StatusCode == wanted) return response;
 
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             var status = response.StatusCode;
@@ -143,5 +158,9 @@ public class LearningMediaTests(AspireFixture aspire)
         }
     }
 
-    private sealed record MediaBody(Uri Url, DateTimeOffset ExpiresAt, string ContentType, string Kind);
+    private sealed record MediaBody(
+        Uri Url,
+        DateTimeOffset ExpiresAt,
+        string ContentType,
+        string Kind);
 }

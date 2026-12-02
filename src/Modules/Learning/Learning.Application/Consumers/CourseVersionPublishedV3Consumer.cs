@@ -20,7 +20,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// progress reports are judged against (ADR 0024); a copy without one is refused, since the first delivery's copy stays
 /// for good.
 /// </summary>
-public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopies versions, ILearningUnitOfWork unitOfWork, IClaimCheckReads claimChecks)
+public sealed partial class CourseVersionPublishedV3Consumer(
+    ICourseVersionCopies versions,
+    ILearningUnitOfWork unitOfWork,
+    IClaimCheckReads claimChecks)
 {
     private readonly ICourseVersionCopies versions = versions;
     private readonly ILearningUnitOfWork unitOfWork = unitOfWork;
@@ -30,7 +33,9 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopie
     // the copy's network timeout (10 minutes), so the message gets 30 minutes instead of Wolverine's 60 seconds (#547).
     [ConsumerTimeout(30)]
 
-    public async Task HandleAsync(CourseVersionPublishedV3 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CourseVersionPublishedV3 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -38,12 +43,11 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopie
         Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
         Ensure.That(message.Content, nameof(message.Content)).IsNotNull();
         Ensure.That(message.Content.ReadUrl, nameof(message.Content.ReadUrl)).IsNotNull();
-        Ensure.That(message.Content.Sha256, nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(
+            message.Content.Sha256,
+            nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
-        if (await versions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken))
-        {
-            return;
-        }
+        if (await versions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
 
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Content.ReadUrl, message.Content.ExpiresAt),
@@ -53,7 +57,10 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopie
         switch (read)
         {
             case ClaimCheckContent content:
-                await StoreAsync(message, ContentDocuments.Deserialize<CourseVersionContentV1>(content.Bytes.Span), cancellationToken);
+                await StoreAsync(
+                    message,
+                    ContentDocuments.Deserialize<CourseVersionContentV1>(content.Bytes.Span),
+                    cancellationToken);
                 break;
             case ClaimCheckExpired:
                 await unitOfWork.PublishAsync(new LearningCourseVersionContentRequestedV1(message.CourseVersionId));
@@ -65,10 +72,14 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopie
     [GeneratedRegex("^[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256();
 
-    private static void EnsureChapters(CourseVersionPublishedV3 message, CourseVersionContentV1 document)
+    private static void EnsureChapters(
+        CourseVersionPublishedV3 message,
+        CourseVersionContentV1 document)
     {
         Ensure.That(document.CourseVersionId.ToString(), nameof(document.CourseVersionId))
-            .Satisfies(_ => document.CourseVersionId == message.CourseVersionId, $"must be the published version's, {message.CourseVersionId:D}.");
+            .Satisfies(
+                _ => document.CourseVersionId == message.CourseVersionId,
+                $"must be the published version's, {message.CourseVersionId:D}.");
         Ensure.That(document.Chapters, nameof(document.Chapters)).IsNotNull();
         Ensure.That(document.Chapters.Count, nameof(document.Chapters)).AtLeast(1);
         HashSet<Guid> chapterIds = [];
@@ -76,12 +87,16 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopie
         {
             Ensure.That(chapter, nameof(document.Chapters)).IsNotNull();
             Ensure.That(chapter.ChapterId, nameof(chapter.ChapterId)).IsNotEmpty();
-            Ensure.That(chapter.ChapterId.ToString(), nameof(chapter.ChapterId)).Satisfies(_ => chapterIds.Add(chapter.ChapterId), "A chapter id may appear once in a version.");
+            Ensure.That(chapter.ChapterId.ToString(), nameof(chapter.ChapterId)).Satisfies(
+                _ => chapterIds.Add(chapter.ChapterId),
+                "A chapter id may appear once in a version.");
             Ensure.That(chapter.Position, nameof(chapter.Position)).AtLeast(1);
             if (chapter.Kind == ChapterKindV1.Video)
             {
                 Ensure.That(chapter.VideoDurationSeconds.GetValueOrDefault(), nameof(chapter.VideoDurationSeconds))
-                    .Satisfies(_ => chapter.VideoDurationSeconds is >= 1 and <= VideoDuration.MaxSeconds, "A video chapter lasts 1 to 14,400 seconds.");
+                    .Satisfies(
+                        _ => chapter.VideoDurationSeconds is >= 1 and <= VideoDuration.MaxSeconds,
+                        "A video chapter lasts 1 to 14,400 seconds.");
             }
         }
     }
@@ -94,7 +109,10 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionCopie
         _ => throw new InvalidOperationException($"Chapter kind {kind} has no counterpart in Learning."),
     };
 
-    private async Task StoreAsync(CourseVersionPublishedV3 message, CourseVersionContentV1 document, CancellationToken cancellationToken)
+    private async Task StoreAsync(
+        CourseVersionPublishedV3 message,
+        CourseVersionContentV1 document,
+        CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
         versions.Add(new CourseVersionCopy

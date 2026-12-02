@@ -8,12 +8,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 /// </summary>
 public sealed class CourseVersionRetirement : Entity<CourseVersionId>
 {
-    private CourseVersionRetirement(CourseVersionId id, CourseId course)
+    private CourseVersionRetirement(
+        CourseVersionId id,
+        CourseId course)
         : base(id) => Course = course;
 
     public CourseId Course { get; }
 
-    public static CourseVersionRetirement Of(CourseVersionId id, CourseId course)
+    public static CourseVersionRetirement Of(
+        CourseVersionId id,
+        CourseId course)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(course).IsNotNull();

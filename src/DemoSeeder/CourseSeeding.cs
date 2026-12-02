@@ -9,21 +9,36 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// its status: a draft gets only its missing chapters and questions (by title and text), a published one nothing, and one
 /// in review without a description (submitted before #503) is returned to draft first, then described and submitted again.
 /// </summary>
-internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCount count, TextWriter output)
+internal sealed class CourseSeeding(
+    DemoEditors editors,
+    EdgeClient edge,
+    SeedCount count,
+    TextWriter output)
 {
     private readonly Dictionary<(string Title, int Number), SeededVersion> versions = [];
 
-    public SeededVersion Version(string title, int number) =>
-        versions.TryGetValue((title, number), out var version) ? version : throw new SeedingException($"{title} has no version {number} in the seed.");
+    public SeededVersion Version(
+        string title,
+        int number) =>
+        versions.TryGetValue(
+            (title, number),
+            out var version) ? version : throw new SeedingException($"{title} has no version {number} in the seed.");
 
-    public async Task EnsureAsync(DemoCourse course, int number, CancellationToken cancellationToken)
+    public async Task EnsureAsync(
+        DemoCourse course,
+        int number,
+        CancellationToken cancellationToken)
     {
         var listed = await edge.AllAsync(editors.Author, "/editorial/course-versions", cancellationToken);
-        var summary = listed.FirstOrDefault(version => Json.Text(version, "title") == course.Title && Json.Int(version, "number") == number);
+        var summary = listed.FirstOrDefault(version => Json.Text(version, "title") == course.Title && Json.Int(
+            version,
+            "number") == number);
         var status = Json.Text(summary, "status");
         if (summary is not null && status is "Published" or "Superseded" or "Retired")
         {
-            versions[(course.Title, number)] = new SeededVersion(Json.Required(summary, "id", "The course versions"), Json.Required(summary, "courseId", "The course versions"));
+            versions[(course.Title, number)] = new SeededVersion(
+                Json.Required(summary, "id", "The course versions"),
+                Json.Required(summary, "courseId", "The course versions"));
             return;
         }
 
@@ -31,8 +46,16 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
         if (summary is null)
         {
             id = number == 1
-                ? await edge.CreateAsync(editors.Author, "/editorial/courses", new JsonObject { ["title"] = course.Title }, cancellationToken)
-                : await edge.CreateAsync(editors.Author, $"/editorial/course-versions/{Version(course.Title, number - 1).Id}/next", null, cancellationToken);
+                ? await edge.CreateAsync(
+                    editors.Author,
+                    "/editorial/courses",
+                    new JsonObject { ["title"] = course.Title },
+                    cancellationToken)
+                : await edge.CreateAsync(
+                    editors.Author,
+                    $"/editorial/course-versions/{Version(course.Title, number - 1).Id}/next",
+                    null,
+                    cancellationToken);
             count.Add();
             status = "Draft";
             output.WriteLine($"Demo data: drafted {course.Title}, version {number}.");
@@ -46,7 +69,12 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
         if (status == "InReview" && string.IsNullOrWhiteSpace(Json.Text(detail, "description")))
         {
             // Submitted before descriptions were required (#503): it cannot be published until it is returned and described.
-            await edge.CallAsync(editors.Author, HttpMethod.Post, $"/editorial/course-versions/{id}/return", new JsonObject { ["reason"] = "Die Schulung braucht eine Beschreibung." }, cancellationToken);
+            await edge.CallAsync(
+                editors.Author,
+                HttpMethod.Post,
+                $"/editorial/course-versions/{id}/return",
+                new JsonObject { ["reason"] = "Die Schulung braucht eine Beschreibung." },
+                cancellationToken);
             status = "Draft";
         }
 
@@ -56,20 +84,41 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
             detail = await edge.GetAsync(editors.Author, $"/editorial/course-versions/{id}", cancellationToken);
         }
 
-        var unapproved = Json.Items(detail, "questions").Where(question => Json.Text(question, "review") != "Approved").Select(question => Json.Required(question, "id", "The course version"));
+        var unapproved = Json.Items(
+            detail,
+            "questions").Where(question => Json.Text(
+                question,
+                "review") != "Approved").Select(question => Json.Required(question, "id", "The course version"));
         foreach (var question in unapproved)
         {
-            await edge.CallAsync(editors.Approver, HttpMethod.Post, $"/editorial/course-versions/{id}/questions/{question}/approve", null, cancellationToken);
+            await edge.CallAsync(
+                editors.Approver,
+                HttpMethod.Post,
+                $"/editorial/course-versions/{id}/questions/{question}/approve",
+                null,
+                cancellationToken);
         }
 
         if (status == "Draft")
         {
-            await edge.CallAsync(editors.Author, HttpMethod.Post, $"/editorial/course-versions/{id}/submit", null, cancellationToken);
+            await edge.CallAsync(
+                editors.Author,
+                HttpMethod.Post,
+                $"/editorial/course-versions/{id}/submit",
+                null,
+                cancellationToken);
         }
 
-        await edge.CallAsync(editors.Publisher, HttpMethod.Post, $"/editorial/course-versions/{id}/publish", null, cancellationToken);
+        await edge.CallAsync(
+            editors.Publisher,
+            HttpMethod.Post,
+            $"/editorial/course-versions/{id}/publish",
+            null,
+            cancellationToken);
         output.WriteLine($"Demo data: published {course.Title}, version {number}.");
-        versions[(course.Title, number)] = new SeededVersion(id, Json.Required(detail, "courseId", "The course version"));
+        versions[(course.Title, number)] = new SeededVersion(
+            id,
+            Json.Required(detail, "courseId", "The course version"));
     }
 
     /// <summary>
@@ -77,11 +126,19 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
     /// anything. The blueprint asks every question the version holds, as Editorial requires of a version it lets submit
     /// and publish; its passing score and validity are the plan's.
     /// </summary>
-    private async Task<bool> CompleteDraftAsync(DemoCourse course, int number, string id, JsonNode detail, CancellationToken cancellationToken)
+    private async Task<bool> CompleteDraftAsync(
+        DemoCourse course,
+        int number,
+        string id,
+        JsonNode detail,
+        CancellationToken cancellationToken)
     {
         var chapters = number == 1 ? course.Chapters : [.. course.Chapters, .. course.SecondVersionChapters];
         var changed = false;
-        var chapterIds = Json.Items(detail, "chapters").ToDictionary(chapter => Json.Required(chapter, "title", "The course version"), chapter => Json.Required(chapter, "id", "The course version"), StringComparer.Ordinal);
+        var chapterIds = Json.Items(detail, "chapters").ToDictionary(
+            chapter => Json.Required(chapter, "title", "The course version"),
+            chapter => Json.Required(chapter, "id", "The course version"),
+            StringComparer.Ordinal);
         foreach (var chapter in chapters.Where(chapter => !chapterIds.ContainsKey(chapter.Title)))
         {
             chapterIds[chapter.Title] = await edge.CreateAsync(
@@ -95,7 +152,12 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
 
         if (Json.Text(detail, "description") != course.Description)
         {
-            await edge.CallAsync(editors.Author, HttpMethod.Put, $"/editorial/course-versions/{id}/description", new JsonObject { ["description"] = course.Description }, cancellationToken);
+            await edge.CallAsync(
+                editors.Author,
+                HttpMethod.Put,
+                $"/editorial/course-versions/{id}/description",
+                new JsonObject { ["description"] = course.Description },
+                cancellationToken);
             changed = true;
         }
 
@@ -111,11 +173,18 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
                 ["passingScorePercent"] = course.Blueprint.PassingScorePercent,
                 ["validityMonths"] = course.Blueprint.ValidityMonths,
             };
-            await edge.CallAsync(editors.Author, HttpMethod.Put, $"/editorial/course-versions/{id}/blueprint", planned, cancellationToken);
+            await edge.CallAsync(
+                editors.Author,
+                HttpMethod.Put,
+                $"/editorial/course-versions/{id}/blueprint",
+                planned,
+                cancellationToken);
             changed = true;
         }
 
-        var asked = Json.Items(detail, "questions").Select(question => Json.Text(question, "text")).ToHashSet(StringComparer.Ordinal);
+        var asked = Json.Items(
+            detail,
+            "questions").Select(question => Json.Text(question, "text")).ToHashSet(StringComparer.Ordinal);
         foreach (var chapter in chapters)
         {
             foreach (var question in chapter.Questions.Where(question => !asked.Contains(question.Text)))
@@ -127,7 +196,11 @@ internal sealed class CourseSeeding(DemoEditors editors, EdgeClient edge, SeedCo
                     ["type"] = "SingleChoice",
                     ["options"] = new JsonArray([.. question.Options.Select(option => (JsonNode)new JsonObject { ["text"] = option.Text, ["correct"] = option.Correct })]),
                 };
-                await edge.CreateAsync(editors.Author, $"/editorial/course-versions/{id}/questions", body, cancellationToken);
+                await edge.CreateAsync(
+                    editors.Author,
+                    $"/editorial/course-versions/{id}/questions",
+                    body,
+                    cancellationToken);
                 count.Add();
                 changed = true;
             }

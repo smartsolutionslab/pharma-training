@@ -68,7 +68,12 @@ public class CourseVersionPublishedV3ConsumerTests
     public async Task The_document_is_read_from_the_released_url_into_a_copy_named_after_the_version_and_its_hash()
     {
         var courseVersionId = Guid.CreateVersion7();
-        var published = Publish(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", CourseVersionEvents.ThreeChapters());
+        var published = Publish(
+            Guid.CreateVersion7(),
+            courseVersionId,
+            1,
+            "Hygiene",
+            CourseVersionEvents.ThreeChapters());
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
@@ -87,9 +92,13 @@ public class CourseVersionPublishedV3ConsumerTests
         var content = CourseVersionEvents.Release(document, Expired);
         claimChecks.Copies[BlobName.From($"course-versions/{courseVersionId:D}/content-{content.Sha256}.json")] = document;
 
-        await Consumer().HandleAsync(CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", content), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", content),
+            TestContext.Current.CancellationToken);
 
-        store.Stored.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId).ShouldBe(chapters.Select(chapter => chapter.ChapterId), ignoreOrder: true);
+        store.Stored.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId).ShouldBe(
+            chapters.Select(chapter => chapter.ChapterId),
+            ignoreOrder: true);
         store.Published.ShouldBeEmpty();
         claimChecks.CopiesMade.ShouldBe(0);
     }
@@ -103,7 +112,10 @@ public class CourseVersionPublishedV3ConsumerTests
         var again = Publish(first.CourseId, courseVersionId, 1, "Hygiene", chapters);
 
         // The first attempt copies the document, then fails to commit; the redelivery is a release with a fresh URL.
-        await new CourseVersionPublishedV3Consumer(new InMemoryCourseVersionStore(), new FailingCatalogUnitOfWork(), claimChecks).HandleAsync(first, TestContext.Current.CancellationToken)
+        await new CourseVersionPublishedV3Consumer(
+            new InMemoryCourseVersionStore(),
+            new FailingCatalogUnitOfWork(),
+            claimChecks).HandleAsync(first, TestContext.Current.CancellationToken)
             .ShouldThrowAsync<InvalidOperationException>();
         await Consumer().HandleAsync(again, TestContext.Current.CancellationToken);
 
@@ -117,8 +129,15 @@ public class CourseVersionPublishedV3ConsumerTests
     public async Task A_version_whose_url_expired_before_catalog_copied_it_is_requested_again_and_nothing_stored()
     {
         var courseVersionId = Guid.CreateVersion7();
-        var document = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, CourseVersionEvents.ThreeChapters()));
-        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", CourseVersionEvents.Release(document, Expired));
+        var document = ContentDocuments.Serialize(new CourseVersionContentV1(
+            courseVersionId,
+            CourseVersionEvents.ThreeChapters()));
+        var published = CourseVersionEvents.PublishedV3(
+            Guid.CreateVersion7(),
+            courseVersionId,
+            1,
+            "Hygiene",
+            CourseVersionEvents.Release(document, Expired));
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
@@ -133,12 +152,21 @@ public class CourseVersionPublishedV3ConsumerTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
         var consumer = Consumer();
-        await consumer.HandleAsync(Publish(courseId, courseVersionId, 1, "Erste Fassung", CourseVersionEvents.ThreeChapters()), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            Publish(courseId, courseVersionId, 1, "Erste Fassung", CourseVersionEvents.ThreeChapters()),
+            TestContext.Current.CancellationToken);
         claimChecks.Reads.Clear();
 
-        await consumer.HandleAsync(Publish(courseId, courseVersionId, 1, "Zweite Fassung", CourseVersionEvents.ThreeChapters()), TestContext.Current.CancellationToken);
         await consumer.HandleAsync(
-            CourseVersionEvents.PublishedV3(courseId, courseVersionId, 1, "Dritte Fassung", CourseVersionEvents.Release([], Expired)),
+            Publish(courseId, courseVersionId, 1, "Zweite Fassung", CourseVersionEvents.ThreeChapters()),
+            TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            CourseVersionEvents.PublishedV3(
+                courseId,
+                courseVersionId,
+                1,
+                "Dritte Fassung",
+                CourseVersionEvents.Release([], Expired)),
             TestContext.Current.CancellationToken);
 
         store.Stored.ShouldHaveSingleItem().Title.ShouldBe("Erste Fassung");
@@ -151,12 +179,16 @@ public class CourseVersionPublishedV3ConsumerTests
     public async Task A_document_of_another_version_is_refused_and_nothing_stored()
     {
         var courseVersionId = Guid.CreateVersion7();
-        var document = ContentDocuments.Serialize(new CourseVersionContentV1(Guid.CreateVersion7(), CourseVersionEvents.ThreeChapters()));
+        var document = ContentDocuments.Serialize(new CourseVersionContentV1(
+            Guid.CreateVersion7(),
+            CourseVersionEvents.ThreeChapters()));
         var content = CourseVersionEvents.Release(document, Valid);
         claimChecks.Serve(content.ReadUrl, document);
 
         var refused = await Should.ThrowAsync<GuardException>(() =>
-            Consumer().HandleAsync(CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", content), TestContext.Current.CancellationToken));
+            Consumer().HandleAsync(
+                CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", content),
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(CourseVersionContentV1.CourseVersionId));
         store.Stored.ShouldBeEmpty();
@@ -166,9 +198,17 @@ public class CourseVersionPublishedV3ConsumerTests
     [Fact]
     public async Task A_version_without_a_claim_check_is_refused_by_its_name_and_nothing_read()
     {
-        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters()) with { Content = null! };
+        var published = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            "Hygiene",
+            CourseVersionEvents.ThreeChapters()) with
+        { Content = null! };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(CourseVersionPublishedV3.Content));
         claimChecks.Reads.ShouldBeEmpty();
@@ -180,7 +220,15 @@ public class CourseVersionPublishedV3ConsumerTests
     {
         const string description = " Hygiene in der Apotheke:\nHände, Flächen, Geräte. ";
 
-        await Consumer().HandleAsync(Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters(), description), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            Publish(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                1,
+                "Hygiene",
+                CourseVersionEvents.ThreeChapters(),
+                description),
+            TestContext.Current.CancellationToken);
 
         store.Stored.ShouldHaveSingleItem().Description.ShouldBe(description);
     }
@@ -188,7 +236,9 @@ public class CourseVersionPublishedV3ConsumerTests
     [Fact]
     public async Task A_version_published_without_a_description_is_stored_without_one()
     {
-        await Consumer().HandleAsync(Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters()), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters()),
+            TestContext.Current.CancellationToken);
 
         store.Stored.ShouldHaveSingleItem().Description.ShouldBeNull();
     }
@@ -198,7 +248,15 @@ public class CourseVersionPublishedV3ConsumerTests
     {
         var description = new string('a', 500);
 
-        await Consumer().HandleAsync(Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters(), description), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            Publish(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                1,
+                "Hygiene",
+                CourseVersionEvents.ThreeChapters(),
+                description),
+            TestContext.Current.CancellationToken);
 
         CourseVersion.DescriptionMaxLength.ShouldBe(500);
         store.Stored.ShouldHaveSingleItem().Description.ShouldBe(description);
@@ -219,9 +277,17 @@ public class CourseVersionPublishedV3ConsumerTests
             "empty" => string.Empty,
             _ => throw new InvalidOperationException($"{what} is no description this test knows."),
         };
-        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters(), description);
+        var published = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            "Hygiene",
+            CourseVersionEvents.ThreeChapters(),
+            description);
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(CourseVersionPublishedV3.Description));
         store.Stored.ShouldBeEmpty();
@@ -232,9 +298,16 @@ public class CourseVersionPublishedV3ConsumerTests
     [InlineData(ChapterKindV1.Text, ChapterKind.Text)]
     [InlineData(ChapterKindV1.Pdf, ChapterKind.Pdf)]
     [InlineData(ChapterKindV1.Video, ChapterKind.Video)]
-    public async Task Each_kind_of_chapter_is_stored_as_its_own_kind(ChapterKindV1 sent, ChapterKind stored)
+    public async Task Each_kind_of_chapter_is_stored_as_its_own_kind(
+        ChapterKindV1 sent,
+        ChapterKind stored)
     {
-        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", [new CourseChapterV1(Guid.CreateVersion7(), 1, "Kapitel", sent, null, null, null)]);
+        var published = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            "Hygiene",
+            [new CourseChapterV1(Guid.CreateVersion7(), 1, "Kapitel", sent, null, null, null)]);
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
@@ -247,8 +320,12 @@ public class CourseVersionPublishedV3ConsumerTests
         var courseId = Guid.CreateVersion7();
         var consumer = Consumer();
 
-        await consumer.HandleAsync(Publish(courseId, Guid.CreateVersion7(), 2, "Hygiene 2", CourseVersionEvents.ThreeChapters()), TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(Publish(courseId, Guid.CreateVersion7(), 1, "Hygiene 1", CourseVersionEvents.ThreeChapters()), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            Publish(courseId, Guid.CreateVersion7(), 2, "Hygiene 2", CourseVersionEvents.ThreeChapters()),
+            TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            Publish(courseId, Guid.CreateVersion7(), 1, "Hygiene 1", CourseVersionEvents.ThreeChapters()),
+            TestContext.Current.CancellationToken);
 
         store.Stored.Select(version => version.VersionNumber).Order().ShouldBe([1, 2]);
     }
@@ -271,7 +348,9 @@ public class CourseVersionPublishedV3ConsumerTests
             where == "file" ? "blobs/\0.pdf" : null);
         var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, title, [chapter]);
 
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         store.Stored.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -280,11 +359,20 @@ public class CourseVersionPublishedV3ConsumerTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task An_empty_course_or_version_id_is_refused_and_nothing_stored(bool emptyCourse, bool emptyVersion)
+    public async Task An_empty_course_or_version_id_is_refused_and_nothing_stored(
+        bool emptyCourse,
+        bool emptyVersion)
     {
-        var published = Publish(emptyCourse ? Guid.Empty : Guid.CreateVersion7(), emptyVersion ? Guid.Empty : Guid.CreateVersion7(), 1, "Hygiene", CourseVersionEvents.ThreeChapters());
+        var published = Publish(
+            emptyCourse ? Guid.Empty : Guid.CreateVersion7(),
+            emptyVersion ? Guid.Empty : Guid.CreateVersion7(),
+            1,
+            "Hygiene",
+            CourseVersionEvents.ThreeChapters());
 
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         store.Stored.ShouldBeEmpty();
         claimChecks.Reads.ShouldBeEmpty();
@@ -301,12 +389,33 @@ public class CourseVersionPublishedV3ConsumerTests
         var repeated = Guid.CreateVersion7();
         List<CourseChapterV1> chapters =
         [
-            new CourseChapterV1(what == "empty chapter id" ? Guid.Empty : repeated, 1, what == "chapter title" ? null! : "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen", null),
-            new CourseChapterV1(what == "repeated chapter id" ? repeated : Guid.CreateVersion7(), 2, "Lagerung", ChapterKindV1.Text, null, "# Lagerung", null),
+            new CourseChapterV1(
+                what == "empty chapter id" ? Guid.Empty : repeated,
+                1,
+                what == "chapter title" ? null! : "Grundlagen",
+                ChapterKindV1.Text,
+                null,
+                "# Grundlagen",
+                null),
+            new CourseChapterV1(
+                what == "repeated chapter id" ? repeated : Guid.CreateVersion7(),
+                2,
+                "Lagerung",
+                ChapterKindV1.Text,
+                null,
+                "# Lagerung",
+                null),
         ];
-        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, what == "title" ? null! : "Kühlkette", what == "no chapter list" ? null! : chapters);
+        var published = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            what == "title" ? null! : "Kühlkette",
+            what == "no chapter list" ? null! : chapters);
 
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         store.Stored.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -315,7 +424,13 @@ public class CourseVersionPublishedV3ConsumerTests
     private CourseVersionPublishedV3Consumer Consumer() => new(store, store, claimChecks);
 
     /// <summary>Editorial's release of the version: its document served behind a URL valid for 15 minutes, and V3 naming it.</summary>
-    private CourseVersionPublishedV3 Publish(Guid courseId, Guid courseVersionId, int versionNumber, string title, IReadOnlyList<CourseChapterV1> chapters, string? description = null)
+    private CourseVersionPublishedV3 Publish(
+        Guid courseId,
+        Guid courseVersionId,
+        int versionNumber,
+        string title,
+        IReadOnlyList<CourseChapterV1> chapters,
+        string? description = null)
     {
         var document = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, chapters));
         var content = CourseVersionEvents.Release(document, Valid);

@@ -59,10 +59,18 @@ public partial class CertificatePdfRendererTests
             .ToList();
         descriptors.ShouldNotBeEmpty("the PDF holds no font descriptor, so no font is embedded");
         var names = descriptors.Select(descriptor => descriptor.Elements.GetName("/FontName")).ToList();
-        names.ShouldAllBe(name => name.Contains("Inter", StringComparison.Ordinal), $"fonts: {string.Join(", ", names)}");
-        descriptors.ShouldAllBe(descriptor => descriptor.Elements.ContainsKey("/FontFile2"), "a TrueType font of the PDF is not embedded");
-        names.ShouldContain(name => name.Contains("Bold", StringComparison.Ordinal), $"no bold face among: {string.Join(", ", names)}");
-        names.ShouldContain(name => !name.Contains("Bold", StringComparison.Ordinal), $"no regular face among: {string.Join(", ", names)}");
+        names.ShouldAllBe(
+            name => name.Contains("Inter", StringComparison.Ordinal),
+            $"fonts: {string.Join(", ", names)}");
+        descriptors.ShouldAllBe(
+            descriptor => descriptor.Elements.ContainsKey("/FontFile2"),
+            "a TrueType font of the PDF is not embedded");
+        names.ShouldContain(
+            name => name.Contains("Bold", StringComparison.Ordinal),
+            $"no bold face among: {string.Join(", ", names)}");
+        names.ShouldContain(
+            name => !name.Contains("Bold", StringComparison.Ordinal),
+            $"no regular face among: {string.Join(", ", names)}");
     }
 
     [Fact]
@@ -99,7 +107,11 @@ public partial class CertificatePdfRendererTests
     [Fact]
     public void A_title_and_a_name_as_long_as_they_may_be_still_fit_on_one_page()
     {
-        var content = Content() with { HolderName = new string('W', 100), CourseTitle = string.Concat(Enumerable.Repeat("Hygiene ", 25)).TrimEnd() };
+        var content = Content() with
+        {
+            HolderName = new string('W', 100),
+            CourseTitle = string.Concat(Enumerable.Repeat("Hygiene ", 25)).TrimEnd()
+        };
 
         var document = Read(new CertificatePdfRenderer().Render(content));
 
@@ -131,7 +143,9 @@ public partial class CertificatePdfRendererTests
     private static CertificateContent Content() =>
         new("Anna Berger", "Hygiene in der Apotheke", 3, "02.03.2027", "85 %", "02.03.2028", Link, IssuedAt);
 
-    private static PdfDocument Read(byte[] bytes) => PdfReader.Open(new MemoryStream(bytes), PdfDocumentOpenMode.Import);
+    private static PdfDocument Read(byte[] bytes) => PdfReader.Open(
+        new MemoryStream(bytes),
+        PdfDocumentOpenMode.Import);
 
     /// <summary>A PDF date, <c>D:YYYYMMDDHHmmSS</c> followed by <c>Z</c> or the offset as <c>+HH'mm'</c>, as an instant.</summary>
     private static DateTimeOffset PdfDate(string value)
@@ -141,8 +155,14 @@ public partial class CertificatePdfRendererTests
         var local = DateTime.ParseExact(match.Groups["local"].Value, "yyyyMMddHHmmss", CultureInfo.InvariantCulture);
         var offset = match.Groups["sign"].Value switch
         {
-            "+" => new TimeSpan(int.Parse(match.Groups["hours"].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups["minutes"].Value, CultureInfo.InvariantCulture), 0),
-            "-" => -new TimeSpan(int.Parse(match.Groups["hours"].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups["minutes"].Value, CultureInfo.InvariantCulture), 0),
+            "+" => new TimeSpan(
+                int.Parse(match.Groups["hours"].Value, CultureInfo.InvariantCulture),
+                int.Parse(match.Groups["minutes"].Value, CultureInfo.InvariantCulture),
+                0),
+            "-" => -new TimeSpan(
+                int.Parse(match.Groups["hours"].Value, CultureInfo.InvariantCulture),
+                int.Parse(match.Groups["minutes"].Value, CultureInfo.InvariantCulture),
+                0),
             _ => TimeSpan.Zero,
         };
         return new DateTimeOffset(local, offset);

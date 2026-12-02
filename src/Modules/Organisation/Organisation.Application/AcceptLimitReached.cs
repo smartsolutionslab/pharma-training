@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// how often one user looks up tokens, so it answers whatever the token, and the accept is not tried.
 /// </summary>
 public sealed record AcceptLimitReached()
-    : ApiError("organisation.accept-limit-reached", "You have tried to accept invitations too often; try again later.", HttpStatusCode.TooManyRequests);
+    : ApiError(
+        "organisation.accept-limit-reached",
+        "You have tried to accept invitations too often; try again later.",
+        HttpStatusCode.TooManyRequests);

@@ -120,7 +120,9 @@ public class LearningCourseVersionLifecycleTests(AspireFixture aspire)
         await WaitUntilRetiredAsync(aspire, v1.Id, cancellationToken);
 
         using var refused = await StartAsync(latecomer, v1.Id, cancellationToken);
-        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("learning.course-version-retired");
         (await CountSessionsAsync(aspire, SubjectOf(latecomer), v1.Id, cancellationToken)).ShouldBe(0);
 

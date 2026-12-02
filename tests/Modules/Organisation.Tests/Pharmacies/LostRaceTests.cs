@@ -44,7 +44,9 @@ public class LostRaceTests
     public async Task A_changed_membership_that_lost_the_race_is_told_the_pharmacy_changed()
     {
         var changed = await new ChangeMembershipHandler(store, store)
-            .HandleAsync(new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Manager), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Manager),
+                TestContext.Current.CancellationToken);
 
         ShouldBeChanged(changed);
         store.Commits.ShouldBe(0);
@@ -56,13 +58,23 @@ public class LostRaceTests
     {
         var token = InvitationToken.From(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
         var email = EmailAddress.From("bert@example.org");
-        var invitation = pharmacy.Invite(MembershipId.New(), email, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).Value;
+        var invitation = pharmacy.Invite(
+            MembershipId.New(),
+            email,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            TestPharmacies.RegisteredAt,
+            InvitationMailLimits.Default).Value;
         pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var accepted = await BothClocks.Accept(store, new FakeTimeProvider(TestPharmacies.RegisteredAt.Value))
             .HandleAsync(
-                new AcceptInvitation(token, PersonId.From(Guid.CreateVersion7()), DisplayName.From("Bert Klein"), AccountEmail.From(email, verified: true)),
+                new AcceptInvitation(
+                    token,
+                    PersonId.From(Guid.CreateVersion7()),
+                    DisplayName.From("Bert Klein"),
+                    AccountEmail.From(email, verified: true)),
                 TestContext.Current.CancellationToken);
 
         accepted.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");

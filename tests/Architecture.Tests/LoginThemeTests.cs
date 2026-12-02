@@ -34,7 +34,9 @@ public partial class LoginThemeTests
 
         var header = json["displayNameHtml"]?.GetValue<string>();
 
-        header.ShouldBe("Pharma Training", $"{realm} should show \"Pharma Training\" in the login header (\"displayNameHtml\").");
+        header.ShouldBe(
+            "Pharma Training",
+            $"{realm} should show \"Pharma Training\" in the login header (\"displayNameHtml\").");
         json.ContainsKey("displayName").ShouldBeFalse($"{realm} sets \"displayName\", which changes the page titles and every email; the name belongs in \"displayNameHtml\" alone.");
     }
 
@@ -51,9 +53,15 @@ public partial class LoginThemeTests
             .Where(pair => pair.Length == 2)
             .ToDictionary(pair => pair[0].Trim(), pair => pair[1].Trim(), StringComparer.Ordinal);
 
-        properties.GetValueOrDefault("parent").ShouldBe("keycloak.v2", "The login theme should extend keycloak.v2 (parent=keycloak.v2).");
-        var styles = properties.GetValueOrDefault("styles", string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        styles.FirstOrDefault().ShouldBe("css/styles.css", "The theme's styles should start with keycloak.v2's css/styles.css: a child's styles replace its parent's.");
+        properties.GetValueOrDefault("parent").ShouldBe(
+            "keycloak.v2",
+            "The login theme should extend keycloak.v2 (parent=keycloak.v2).");
+        var styles = properties.GetValueOrDefault("styles", string.Empty).Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries);
+        styles.FirstOrDefault().ShouldBe(
+            "css/styles.css",
+            "The theme's styles should start with keycloak.v2's css/styles.css: a child's styles replace its parent's.");
         styles.ShouldContain("css/pharma-training.css", "The theme's styles should load css/pharma-training.css.");
     }
 
@@ -78,8 +86,12 @@ public partial class LoginThemeTests
                 continue;
             }
 
-            var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(stylesheet) ?? resources, url.Split('?', '#')[0]));
-            if (!file.StartsWith(Path.GetFullPath(resources) + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(file))
+            var file = Path.GetFullPath(Path.Combine(
+                Path.GetDirectoryName(stylesheet) ?? resources,
+                url.Split('?', '#')[0]));
+            if (!file.StartsWith(
+                Path.GetFullPath(resources) + Path.DirectorySeparatorChar,
+                StringComparison.Ordinal) || !File.Exists(file))
             {
                 problems.Add($"{url} is not a file under {ThemeDirectory}/resources.");
             }

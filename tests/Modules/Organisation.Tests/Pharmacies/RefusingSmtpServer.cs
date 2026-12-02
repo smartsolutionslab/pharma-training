@@ -51,7 +51,9 @@ internal sealed class RefusingSmtpServer : IAsyncDisposable
         }
     }
 
-    private async Task AnswerAsync(TcpClient client, CancellationToken cancellationToken)
+    private async Task AnswerAsync(
+        TcpClient client,
+        CancellationToken cancellationToken)
     {
         await using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.ASCII);

@@ -154,7 +154,11 @@ public class ChangeAssignmentDueDateTests
     {
         var assignment = await SeedAsync();
 
-        var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null, by: PersonId.From(Guid.CreateVersion7()));
+        var result = await ChangeAsync(
+            assignment.Id,
+            EndOfApril,
+            reason: null,
+            by: PersonId.From(Guid.CreateVersion7()));
 
         result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -262,17 +266,32 @@ public class ChangeAssignmentDueDateTests
     }
 
     private static Assignment Assigned(PharmacyId pharmacy) =>
-        Assignment.Assign(AssignmentId.New(), Anna, pharmacy, Hygiene, EndOfMarch, null, Manager, Timestamp.From(Monday)).Value;
+        Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            pharmacy,
+            Hygiene,
+            EndOfMarch,
+            null,
+            Manager,
+            Timestamp.From(Monday)).Value;
 
-    private static void End(Assignment assignment, AssignmentStatus status)
+    private static void End(
+        Assignment assignment,
+        AssignmentStatus status)
     {
         if (status == AssignmentStatus.Completed)
         {
-            assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+            assignment.Complete(
+                CertificateId.From(Guid.CreateVersion7()),
+                Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
         }
         else
         {
-            assignment.Cancel(Manager, ChangeReason.From("Versehen"), Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+            assignment.Cancel(
+                Manager,
+                ChangeReason.From("Versehen"),
+                Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
         }
     }
 
@@ -280,7 +299,15 @@ public class ChangeAssignmentDueDateTests
     /// <summary>An open assignment of the manager's own in the pharmacy, assigned by the manager.</summary>
     private Assignment Own()
     {
-        var own = Assignment.Assign(AssignmentId.New(), Manager, Pharmacy, Hygiene, EndOfMarch, null, Manager, Timestamp.From(Monday)).Value;
+        var own = Assignment.Assign(
+            AssignmentId.New(),
+            Manager,
+            Pharmacy,
+            Hygiene,
+            EndOfMarch,
+            null,
+            Manager,
+            Timestamp.From(Monday)).Value;
         assignments.Stored.Add(own);
         return own;
     }
@@ -294,7 +321,13 @@ public class ChangeAssignmentDueDateTests
         return assignment;
     }
 
-    private Task<Result<Unit, ApiError>> ChangeAsync(AssignmentId assignment, DueDate dueDate, ChangeReason? reason, PersonId? by = null) =>
+    private Task<Result<Unit, ApiError>> ChangeAsync(
+        AssignmentId assignment,
+        DueDate dueDate,
+        ChangeReason? reason,
+        PersonId? by = null) =>
         new ChangeAssignmentDueDateHandler(members, assignments, assignments, time)
-            .HandleAsync(new ChangeAssignmentDueDate(Pharmacy, assignment, dueDate, reason, by ?? Manager), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ChangeAssignmentDueDate(Pharmacy, assignment, dueDate, reason, by ?? Manager),
+                TestContext.Current.CancellationToken);
 }

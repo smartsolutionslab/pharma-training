@@ -12,9 +12,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// themselves, which is stronger, since it also absorbs an old event under a new identifier. A save that lost a race
 /// throws, and the retry reloads and applies it again.
 /// </summary>
-public sealed class AttemptsExhaustedV1Consumer(IAssignmentStore assignments, IComplianceUnitOfWork unitOfWork, TimeProvider time)
+public sealed class AttemptsExhaustedV1Consumer(
+    IAssignmentStore assignments,
+    IComplianceUnitOfWork unitOfWork,
+    TimeProvider time)
 {
-    public async Task HandleAsync(AttemptsExhaustedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        AttemptsExhaustedV1 message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.SessionId, nameof(message.SessionId)).IsNotEmpty();
@@ -22,11 +27,11 @@ public sealed class AttemptsExhaustedV1Consumer(IAssignmentStore assignments, IC
         Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
         Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
 
-        var active = await assignments.ActiveOfLearnerAsync(PersonId.From(message.PersonId), CourseId.From(message.CourseId), cancellationToken);
-        if (active.Count == 0)
-        {
-            return;
-        }
+        var active = await assignments.ActiveOfLearnerAsync(
+            PersonId.From(message.PersonId),
+            CourseId.From(message.CourseId),
+            cancellationToken);
+        if (active.Count == 0) return;
 
         // A publisher's clock ahead of Compliance's would otherwise hold off every later lock or unlock: an event
         // stamped in the future counts as having happened when it was received (docs/adr/0023).

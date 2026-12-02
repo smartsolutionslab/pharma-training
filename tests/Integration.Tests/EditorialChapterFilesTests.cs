@@ -65,12 +65,22 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
         var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        var winner = await InsertChapterAsync(connection, transaction, id, 1, "Pdf", upload.BlobName, cancellationToken);
+        var winner = await InsertChapterAsync(
+            connection,
+            transaction,
+            id,
+            1,
+            "Pdf",
+            upload.BlobName,
+            cancellationToken);
         Task<HttpResponseMessage> added;
         bool waited;
         await using (var gate = new VersionLock(connection, transaction))
         {
-            added = client.PostAsJsonAsync(Chapters(id), new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName }, cancellationToken);
+            added = client.PostAsJsonAsync(
+                Chapters(id),
+                new { title = "Hygieneplan", kind = "Pdf", file = upload.BlobName },
+                cancellationToken);
             waited = await WaitUntilBlockedOrDoneAsync(connectionString, gate, added, cancellationToken);
             await gate.CommitAsync(cancellationToken);
         }
@@ -79,8 +89,12 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         var described = $"POST chapter answered {(int)response.StatusCode} ({body}); it {(waited ? "waited" : "never waited")} for the other writer's chapter";
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict, described);
-        JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web).ShouldNotBeNull(described).Code.ShouldBe("already-exists", described);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.Select(chapter => chapter.Id).ShouldBe([winner], "only the other writer's chapter holds the file");
+        JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web).ShouldNotBeNull(described).Code.ShouldBe("already-exists", described);
+        (await ReadAsync(client, id, cancellationToken)).Chapters.Select(chapter => chapter.Id).ShouldBe(
+            [winner],
+            "only the other writer's chapter holds the file");
     }
 
     [Fact]
@@ -92,7 +106,10 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
 
         var chapter = await AddPdfChapterAsync(client, id, EditorialPdfs.WithText(), cancellationToken);
 
-        var recorded = (await ReadAsync(client, id, cancellationToken)).Chapters.Single(candidate => candidate.Id == chapter);
+        var recorded = (await ReadAsync(
+            client,
+            id,
+            cancellationToken)).Chapters.Single(candidate => candidate.Id == chapter);
         recorded.Kind.ShouldBe("Pdf");
         recorded.PdfText.ShouldBe("Complete");
     }
@@ -123,7 +140,14 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         await connection.OpenAsync(cancellationToken);
 
         // Rows as #157's migration leaves those recorded before it: no extraction, no text.
-        var legacy = await InsertChapterAsync(connection, null, id, 1, "Pdf", $"course-versions/{id:D}/{Guid.CreateVersion7():D}.pdf", cancellationToken);
+        var legacy = await InsertChapterAsync(
+            connection,
+            null,
+            id,
+            1,
+            "Pdf",
+            $"course-versions/{id:D}/{Guid.CreateVersion7():D}.pdf",
+            cancellationToken);
         var text = await InsertChapterAsync(connection, null, id, 2, "Text", null, cancellationToken);
 
         var chapters = (await ReadAsync(client, id, cancellationToken)).Chapters;
@@ -138,7 +162,13 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
     private static Uri Uploads(Guid id) => new($"/editorial/course-versions/{id}/uploads", UriKind.Relative);
 
     private static async Task<Guid> InsertChapterAsync(
-        NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid version, int position, string kind, string? file, CancellationToken cancellationToken)
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid version,
+        int position,
+        string kind,
+        string? file,
+        CancellationToken cancellationToken)
     {
         var id = Guid.CreateVersion7();
         await using var command = new NpgsqlCommand(
@@ -160,7 +190,11 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
     /// Polls until a backend waits for the gate, or the request has answered without waiting, for at most 30 seconds;
     /// true when one waited.
     /// </summary>
-    private static async Task<bool> WaitUntilBlockedOrDoneAsync(string connectionString, VersionLock gate, Task request, CancellationToken cancellationToken)
+    private static async Task<bool> WaitUntilBlockedOrDoneAsync(
+        string connectionString,
+        VersionLock gate,
+        Task request,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         await using var connection = new NpgsqlConnection(connectionString);
@@ -169,11 +203,10 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         command.Parameters.AddWithValue("gate", gate.ProcessId);
         while (!request.IsCompleted)
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromSeconds(30), "the request neither waited for the other writer nor answered");
-            if ((long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L) > 0)
-            {
-                return true;
-            }
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                TimeSpan.FromSeconds(30),
+                "the request neither waited for the other writer nor answered");
+            if ((long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L) > 0) return true;
 
             await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
         }
@@ -182,23 +215,40 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
     }
 
     /// <summary>Requests an upload, puts the bytes as the browser does and records them as a PDF chapter: its id.</summary>
-    private static async Task<Guid> AddPdfChapterAsync(HttpClient client, Guid id, byte[] pdf, CancellationToken cancellationToken)
+    private static async Task<Guid> AddPdfChapterAsync(
+        HttpClient client,
+        Guid id,
+        byte[] pdf,
+        CancellationToken cancellationToken)
     {
         var upload = await RequestUploadAsync(client, id, cancellationToken);
         await PutBlobAsync(upload, pdf, cancellationToken);
-        using var added = await client.PostAsJsonAsync(Chapters(id), new { title = "Merkblatt", kind = "Pdf", file = upload.BlobName }, cancellationToken);
-        added.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Chapters(id)} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
+        using var added = await client.PostAsJsonAsync(
+            Chapters(id),
+            new { title = "Merkblatt", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
+        added.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            $"POST {Chapters(id)} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Upload> RequestUploadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<Upload> RequestUploadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         using var requested = await client.PostAsJsonAsync(Uploads(id), new { kind = "Pdf" }, cancellationToken);
         requested.StatusCode.ShouldBe(HttpStatusCode.OK, await requested.Content.ReadAsStringAsync(cancellationToken));
@@ -208,16 +258,25 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
     }
 
     /// <summary>Uploads as the browser does: a PUT of a block blob with the content type the upload names, straight to the storage emulator.</summary>
-    private static async Task PutBlobAsync(Upload upload, byte[] content, CancellationToken cancellationToken)
+    private static async Task PutBlobAsync(
+        Upload upload,
+        byte[] content,
+        CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Put, upload.UploadUrl) { Content = new ByteArrayContent(content) };
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put,
+            upload.UploadUrl)
+        { Content = new ByteArrayContent(content) };
         request.Headers.Add("x-ms-blob-type", "BlockBlob");
         request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(upload.ContentType);
         using var put = await Storage.SendAsync(request, cancellationToken);
         put.StatusCode.ShouldBe(HttpStatusCode.Created, await put.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private static async Task<CourseVersion> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<CourseVersion> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(Version(id), cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -226,11 +285,22 @@ public class EditorialChapterFilesTests(AspireFixture aspire)
         return version;
     }
 
-    private sealed record Upload(string BlobName, Uri UploadUrl, DateTimeOffset ExpiresAt, string ContentType, long MaxBytes);
+    private sealed record Upload(
+        string BlobName,
+        Uri UploadUrl,
+        DateTimeOffset ExpiresAt,
+        string ContentType,
+        long MaxBytes);
 
-    private sealed record CourseVersion(Guid Id, IReadOnlyList<ChapterView> Chapters);
+    private sealed record CourseVersion(
+        Guid Id,
+        IReadOnlyList<ChapterView> Chapters);
 
-    private sealed record ChapterView(Guid Id, string? File, string Kind, string? PdfText);
+    private sealed record ChapterView(
+        Guid Id,
+        string? File,
+        string Kind,
+        string? PdfText);
 
     private sealed record Problem(string Code);
 }

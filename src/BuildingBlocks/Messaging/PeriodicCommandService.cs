@@ -21,7 +21,11 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
     private readonly TimeProvider time;
     private readonly ILogger<PeriodicCommandService<TCommand>> logger;
 
-    public PeriodicCommandService(TimeSpan interval, IServiceScopeFactory scopes, TimeProvider time, ILogger<PeriodicCommandService<TCommand>> logger)
+    public PeriodicCommandService(
+        TimeSpan interval,
+        IServiceScopeFactory scopes,
+        TimeProvider time,
+        ILogger<PeriodicCommandService<TCommand>> logger)
     {
         Ensure.That(scopes).IsNotNull();
         Ensure.That(time).IsNotNull();
@@ -57,7 +61,9 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
         _ => false,
     };
 
-    private static bool IsStopping(Exception exception, CancellationToken stoppingToken) =>
+    private static bool IsStopping(
+        Exception exception,
+        CancellationToken stoppingToken) =>
         exception is OperationCanceledException && stoppingToken.IsCancellationRequested;
 
     private async Task PassAsync(CancellationToken stoppingToken)
@@ -84,11 +90,19 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A pass of {Command} ended on a unique violation: another writer announced the event first. The next pass finds its marker.")]
-    private static partial void LogLostRace(ILogger logger, string command);
+    private static partial void LogLostRace(
+        ILogger logger,
+        string command);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A pass of {Command} failed; the next interval runs it again.")]
-    private static partial void LogFailed(ILogger logger, string command, Exception exception);
+    private static partial void LogFailed(
+        ILogger logger,
+        string command,
+        Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A pass of {Command} answered {Code}; the next interval runs it again.")]
-    private static partial void LogRefused(ILogger logger, string command, string code);
+    private static partial void LogRefused(
+        ILogger logger,
+        string command,
+        string code);
 }

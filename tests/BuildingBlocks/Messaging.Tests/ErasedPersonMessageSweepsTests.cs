@@ -35,7 +35,11 @@ public class ErasedPersonMessageSweepsTests
         services.AddLogging();
         services.AddSingleton<TimeProvider>(time);
         services.AddSingleton(purge);
-        services.AddErasedPersonMessageSweep(Settings(("Learning:ErasedPersonMessageSweep:Interval", "00:00:07")), "Learning", "learning", Types);
+        services.AddErasedPersonMessageSweep(
+            Settings(("Learning:ErasedPersonMessageSweep:Interval", "00:00:07")),
+            "Learning",
+            "learning",
+            Types);
         await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         var sweep = provider.GetServices<IHostedService>().OfType<ErasedPersonMessageSweep>().ShouldHaveSingleItem();
 
@@ -63,7 +67,11 @@ public class ErasedPersonMessageSweepsTests
         var services = new ServiceCollection();
 
         var refused = Should.Throw<InvalidOperationException>(() =>
-            services.AddErasedPersonMessageSweep(Settings(("Compliance:ErasedPersonMessageSweep:Interval", "soon")), "Compliance", "compliance", Types));
+            services.AddErasedPersonMessageSweep(
+                Settings(("Compliance:ErasedPersonMessageSweep:Interval", "soon")),
+                "Compliance",
+                "compliance",
+                Types));
 
         refused.Message.ShouldContain("Compliance:ErasedPersonMessageSweep:Interval", Case.Sensitive);
         refused.Message.ShouldContain("'soon'", Case.Sensitive);
@@ -86,11 +94,17 @@ public class ErasedPersonMessageSweepsTests
     {
         var services = new ServiceCollection();
 
-        Should.Throw<GuardException>(() => services.AddErasedPersonMessageSweep(Settings(), "Learning", "learning", []));
+        Should.Throw<GuardException>(() => services.AddErasedPersonMessageSweep(
+            Settings(),
+            "Learning",
+            "learning",
+            []));
     }
 
     private static IConfiguration Settings(params (string Key, string? Value)[] settings) =>
         new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value)))
+            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(
+                setting.Key,
+                setting.Value)))
             .Build();
 }

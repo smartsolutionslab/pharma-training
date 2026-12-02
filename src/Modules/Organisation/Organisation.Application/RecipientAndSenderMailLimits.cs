@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// <see cref="MailsPerSenderPerDay"/> per UTC day. The host's configuration sets them; <see cref="Default"/> is 10
 /// minutes and 100 mails.
 /// </summary>
-public sealed record RecipientAndSenderMailLimits(RecipientCooldown RecipientCooldown, DailyMailCap MailsPerSenderPerDay)
+public sealed record RecipientAndSenderMailLimits(
+    RecipientCooldown RecipientCooldown,
+    DailyMailCap MailsPerSenderPerDay)
 {
     public const int DefaultRecipientCooldownMinutes = 10;
 

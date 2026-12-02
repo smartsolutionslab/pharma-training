@@ -9,16 +9,19 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class ErrorResponses
 {
-    /// <summary>
-    /// Problem details for every error the host answers: a failed guard (<see cref="GuardException"/>) is a 400
-    /// with the code of <see cref="InvalidArgument"/>; a request the endpoint cannot read or bind
-    /// (<see cref="BadHttpRequestException"/>) answers its own status, a 400; any other exception, an
-    /// <see cref="ArgumentException"/> included, is a 500 that says nothing about itself.
-    /// </summary>
-    public static IServiceCollection AddErrorResponses(this IServiceCollection services) =>
-        services.AddProblemDetails()
-            .Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = StatusOf)
-            .AddExceptionHandler<GuardExceptionHandler>();
+    extension(IServiceCollection services)
+    {
+        /// <summary>
+        /// Problem details for every error the host answers: a failed guard (<see cref="GuardException"/>) is a 400
+        /// with the code of <see cref="InvalidArgument"/>; a request the endpoint cannot read or bind
+        /// (<see cref="BadHttpRequestException"/>) answers its own status, a 400; any other exception, an
+        /// <see cref="ArgumentException"/> included, is a 500 that says nothing about itself.
+        /// </summary>
+        public IServiceCollection AddErrorResponses() =>
+            services.AddProblemDetails()
+                .Configure<ExceptionHandlerOptions>(options => options.StatusCodeSelector = StatusOf)
+                .AddExceptionHandler<GuardExceptionHandler>();
+    }
 
     /// <summary>
     /// Minimal APIs throw <see cref="BadHttpRequestException"/> for a request they cannot bind in Development only;
@@ -33,19 +36,21 @@ public static partial class ErrorResponses
     /// Expected failures are Results, not exceptions. Every other exception, a plain <see cref="ArgumentException"/>
     /// included, is a bug: it is left to the exception handler middleware, which answers 500 without details.
     /// </summary>
-    private sealed partial class GuardExceptionHandler(IProblemDetailsService problemDetails, ILogger<GuardExceptionHandler> logger) : IExceptionHandler
+    private sealed partial class GuardExceptionHandler(
+        IProblemDetailsService problemDetails,
+        ILogger<GuardExceptionHandler> logger) : IExceptionHandler
     {
         /// <summary>The code, title and status of every problem a failed guard answers.</summary>
         private static readonly InvalidArgument Refusal = new();
 
-        public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+        public async ValueTask<bool> TryHandleAsync(
+            HttpContext httpContext,
+            Exception exception,
+            CancellationToken cancellationToken)
         {
             Ensure.That(httpContext).IsNotNull();
 
-            if (exception is not GuardException guard)
-            {
-                return false;
-            }
+            if (exception is not GuardException guard) return false;
 
             LogRejected(logger, guard.ParamName, guard.Message);
 
@@ -69,6 +74,9 @@ public static partial class ErrorResponses
         }
 
         [LoggerMessage(Level = LogLevel.Information, Message = "A guard rejected the request's {Parameter}: {Reason}")]
-        private static partial void LogRejected(ILogger logger, string? parameter, string reason);
+        private static partial void LogRejected(
+            ILogger logger,
+            string? parameter,
+            string reason);
     }
 }

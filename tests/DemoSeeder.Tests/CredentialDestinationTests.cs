@@ -20,7 +20,9 @@ public class CredentialDestinationTests
     {
         var harness = new SeederHarness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), LocalSettings.Build(values => values["DemoSeeder:KeycloakAdminUrl"] = keycloakAdminUrl));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            LocalSettings.Build(values => values["DemoSeeder:KeycloakAdminUrl"] = keycloakAdminUrl));
 
         RefusedBeforeAnyCall(harness, exitCode, "DemoSeeder:KeycloakAdminUrl", new Uri(keycloakAdminUrl).Host);
         harness.Output.ToString().ShouldNotContain(FakeKeycloak.AdministratorPassword, Case.Sensitive);
@@ -33,7 +35,9 @@ public class CredentialDestinationTests
     {
         var harness = new SeederHarness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), LocalSettings.Build(values => values["DemoSeeder:MailpitUrl"] = mailpitUrl));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            LocalSettings.Build(values => values["DemoSeeder:MailpitUrl"] = mailpitUrl));
 
         RefusedBeforeAnyCall(harness, exitCode, "DemoSeeder:MailpitUrl", new Uri(mailpitUrl).Host);
     }
@@ -56,7 +60,10 @@ public class CredentialDestinationTests
     public async Task Staging_refuses_an_authority_over_http()
     {
         var harness = StagingSettings.Harness();
-        harness.App.Api.ReportedAuthority = StagingSettings.Authority.Replace("https://", "http://", StringComparison.Ordinal);
+        harness.App.Api.ReportedAuthority = StagingSettings.Authority.Replace(
+            "https://",
+            "http://",
+            StringComparison.Ordinal);
 
         var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), StagingSettings.Build());
 
@@ -81,7 +88,9 @@ public class CredentialDestinationTests
     {
         var harness = StagingSettings.Harness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), StagingSettings.Build(values => values["DemoSeeder:KeycloakAdminUrl"] = keycloakAdminUrl));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            StagingSettings.Build(values => values["DemoSeeder:KeycloakAdminUrl"] = keycloakAdminUrl));
 
         RefusedBeforeAnyCall(harness, exitCode, "DemoSeeder:KeycloakAdminUrl", null);
     }
@@ -91,23 +100,37 @@ public class CredentialDestinationTests
     {
         var harness = StagingSettings.Harness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), StagingSettings.Build(values => values.Remove("DemoSeeder:MailpitAuth")));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            StagingSettings.Build(values => values.Remove("DemoSeeder:MailpitAuth")));
 
         RefusedBeforeAnyCall(harness, exitCode, "DemoSeeder:MailpitAuth", null);
     }
 
-    private static void RefusedBeforeAnyCall(SeederHarness harness, int exitCode, string key, string? value)
+    private static void RefusedBeforeAnyCall(
+        SeederHarness harness,
+        int exitCode,
+        string key,
+        string? value)
     {
         var output = harness.Output.ToString();
-        exitCode.ShouldBe(2, $"The settings should be refused, naming {key}. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            2,
+            $"The settings should be refused, naming {key}. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Requests.ShouldBeEmpty("Refused settings make no call at all.");
         Named(output, key, value);
     }
 
-    private static void RefusedAfterTheConfiguration(SeederHarness harness, int exitCode, string key, string? value)
+    private static void RefusedAfterTheConfiguration(
+        SeederHarness harness,
+        int exitCode,
+        string key,
+        string? value)
     {
         var output = harness.Output.ToString();
-        exitCode.ShouldBe(2, $"The edge's {key} should be refused. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            2,
+            $"The edge's {key} should be refused. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Requests.Select(request => $"{request.Method} {request.Origin} {request.Path}").ShouldBe(
             ["GET edge /config.json"],
             "The edge's configuration is the one call before the refusal: no credential is sent anywhere.");
@@ -116,7 +139,10 @@ public class CredentialDestinationTests
         Named(output, key, value);
     }
 
-    private static void Named(string output, string key, string? value)
+    private static void Named(
+        string output,
+        string key,
+        string? value)
     {
         output.ShouldContain(key, Case.Sensitive, "The refusal names the key.");
         if (value is not null)

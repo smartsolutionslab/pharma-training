@@ -11,19 +11,29 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 public interface ICertificateStore
 {
     /// <summary>Whether a certificate was issued for the attempt, the natural key of a passed test.</summary>
-    Task<bool> ExistsForAttemptAsync(AttemptId attempt, CancellationToken cancellationToken);
+    Task<bool> ExistsForAttemptAsync(
+        AttemptId attempt,
+        CancellationToken cancellationToken);
 
     /// <summary>Whether the certificate is stored, read from the database whatever the context tracks.</summary>
-    Task<bool> ExistsAsync(CertificateId id, CancellationToken cancellationToken);
+    Task<bool> ExistsAsync(
+        CertificateId id,
+        CancellationToken cancellationToken);
 
     /// <summary>The certificate, tracked, to change it and save it with the module's unit of work; none when no certificate has the id.</summary>
-    Task<Option<Certificate>> LoadAsync(CertificateId id, CancellationToken cancellationToken);
+    Task<Option<Certificate>> LoadAsync(
+        CertificateId id,
+        CancellationToken cancellationToken);
 
     /// <summary>The certificate as stored, read without tracking, to answer a query; none when no certificate has the id.</summary>
-    Task<Option<Certificate>> FindAsync(CertificateId id, CancellationToken cancellationToken);
+    Task<Option<Certificate>> FindAsync(
+        CertificateId id,
+        CancellationToken cancellationToken);
 
     /// <summary>The certificate the code names, read without tracking, if any.</summary>
-    Task<Option<Certificate>> FindByVerificationCodeAsync(VerificationCode code, CancellationToken cancellationToken);
+    Task<Option<Certificate>> FindByVerificationCodeAsync(
+        VerificationCode code,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// The certificates issued from <paramref name="issuedFrom"/> on and before <paramref name="issuedBefore"/> whose holder
@@ -33,18 +43,31 @@ public interface ICertificateStore
     /// read without tracking, oldest first, then by id, at most <paramref name="limit"/>. The limit counts only the
     /// certificates kept.
     /// </summary>
-    Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(PharmacyId pharmacy, Timestamp issuedFrom, Timestamp issuedBefore, Timestamp keptAt, RetentionPeriod keptFor, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(
+        PharmacyId pharmacy,
+        Timestamp issuedFrom,
+        Timestamp issuedBefore,
+        Timestamp keptAt,
+        RetentionPeriod keptFor,
+        int limit,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// A page of the holder's certificates, read without tracking, newest first (issued later, then the larger id), and
     /// how many the holder has in all.
     /// </summary>
-    Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(PersonId holder, Page page, PageSize pageSize, CancellationToken cancellationToken);
+    Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(
+        PersonId holder,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken);
 
     void Add(Certificate certificate);
 
     /// <summary>Every certificate issued to the holder, tracked, to remove the ones an erasure deletes (#115).</summary>
-    Task<IReadOnlyList<Certificate>> OfHolderAsync(PersonId holder, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Certificate>> OfHolderAsync(
+        PersonId holder,
+        CancellationToken cancellationToken);
 
     /// <summary>Deletes the certificate's row when the module's unit of work commits (#115).</summary>
     void Remove(Certificate certificate);

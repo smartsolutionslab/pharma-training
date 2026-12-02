@@ -99,13 +99,17 @@ public class ClientRateSubjectTests
     {
         var anonymous = Request(Edge, "203.0.113.9");
         var signedIn = Request(Edge, "203.0.113.9");
-        signedIn.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "0198c1a0-0000-7000-8000-000000000001")], authenticationType: "Bearer"));
+        signedIn.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("sub", "0198c1a0-0000-7000-8000-000000000001")],
+            authenticationType: "Bearer"));
 
         ClientRateSubject.Of(signedIn).ShouldBe(ClientRateSubject.Of(anonymous));
         ClientRateSubject.Of(signedIn).ShouldBe("address:203.0.113.9");
     }
 
-    private static DefaultHttpContext Request(IPAddress? remote, params string[] forwarded)
+    private static DefaultHttpContext Request(
+        IPAddress? remote,
+        params string[] forwarded)
     {
         var context = new DefaultHttpContext();
         context.Connection.RemoteIpAddress = remote;

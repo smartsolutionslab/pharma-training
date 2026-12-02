@@ -61,7 +61,10 @@ internal static class TestPdfs
     /// A page of text whose document information names an author, title, creator and subject, with a bookmark-like link
     /// annotation: none of it is page content.
     /// </summary>
-    public static byte[] WithMetadata(string page, string author, string link) => Build(builder =>
+    public static byte[] WithMetadata(
+        string page,
+        string author,
+        string link) => Build(builder =>
     {
         builder.DocumentInformation.Author = author;
         builder.DocumentInformation.Title = $"Titel von {author}";
@@ -95,7 +98,11 @@ internal static class TestPdfs
         var font = builder.AddStandard14Font(Standard14Font.Helvetica);
         for (var number = 1; number <= count; number++)
         {
-            Draw(builder.AddPage(PageSize.A4), font, [string.Create(CultureInfo.InvariantCulture, $"Seite {number}: Zytostatika werden getrennt gelagert.")], 12);
+            Draw(
+                builder.AddPage(PageSize.A4),
+                font,
+                [string.Create(CultureInfo.InvariantCulture, $"Seite {number}: Zytostatika werden getrennt gelagert.")],
+                12);
         }
     });
 
@@ -103,7 +110,9 @@ internal static class TestPdfs
     /// <paramref name="pages"/> pages of seventy lines of <paramref name="line"/> each, in small type: 40 pages of an
     /// 82-character line are some 230,000 characters of text, above <c>PdfText.MaxLength</c>.
     /// </summary>
-    public static byte[] Long(int pages, string line) => Build(builder =>
+    public static byte[] Long(
+        int pages,
+        string line) => Build(builder =>
     {
         var font = builder.AddStandard14Font(Standard14Font.Helvetica);
         for (var page = 0; page < pages; page++)
@@ -128,7 +137,9 @@ internal static class TestPdfs
     /// a character outside the Basic Multilingual Plane and so a surrogate pair in .NET's UTF-16. Drawn in a composite
     /// font whose ToUnicode map names the emoji, as a PDF writer does; there is no font program, as the text needs none.
     /// </summary>
-    public static byte[] LettersThenEmoji(int letters, int emoji)
+    public static byte[] LettersThenEmoji(
+        int letters,
+        int emoji)
     {
         var codes = new StringBuilder();
         codes.Insert(0, "0041", letters);
@@ -159,7 +170,11 @@ internal static class TestPdfs
         return [.. "%PDF-"u8, .. noise];
     }
 
-    private static void Draw(PdfPageBuilder page, PdfDocumentBuilder.AddedFont font, string[] lines, double size)
+    private static void Draw(
+        PdfPageBuilder page,
+        PdfDocumentBuilder.AddedFont font,
+        string[] lines,
+        double size)
     {
         for (var index = 0; index < lines.Length; index++)
         {
@@ -179,7 +194,9 @@ internal static class TestPdfs
     /// then <paramref name="fonts"/> from object 5 on, the first of them the page's font <c>/F1</c>, with a correct
     /// cross-reference table.
     /// </summary>
-    private static byte[] Handwritten(string content, IReadOnlyList<string> fonts)
+    private static byte[] Handwritten(
+        string content,
+        IReadOnlyList<string> fonts)
     {
         List<string> objects =
         [
@@ -204,7 +221,9 @@ internal static class TestPdfs
             pdf.Append(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
         }
 
-        pdf.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{crossReference}\n%%EOF\n");
+        pdf.Append(
+            CultureInfo.InvariantCulture,
+            $"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{crossReference}\n%%EOF\n");
         return Encoding.Latin1.GetBytes(pdf.ToString());
     }
 }

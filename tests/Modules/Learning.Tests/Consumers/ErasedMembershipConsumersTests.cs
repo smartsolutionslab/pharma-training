@@ -26,12 +26,17 @@ public class ErasedMembershipConsumersTests
         var logger = new FakeLogger<MembershipStartedV1Consumer>();
         var started = MembershipEvents.Started(Guid.CreateVersion7(), person, Guid.CreateVersion7());
 
-        await new MembershipStartedV1Consumer(copies, copies, purge, copies, logger).HandleAsync(started, TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(copies, copies, purge, copies, logger).HandleAsync(
+            started,
+            TestContext.Current.CancellationToken);
 
         copies.Members.ShouldBeEmpty();
         copies.PersonCalls.ShouldBe(["hold", "is-erased"]);
         logger.Collector.GetSnapshot().ShouldHaveSingleItem().Message.ShouldNotContain(Name);
-        await purge.Received(1).PurgeAsync(person, Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipStartedV1))), Arg.Any<CancellationToken>());
+        await purge.Received(1).PurgeAsync(
+            person,
+            Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipStartedV1))),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -41,12 +46,17 @@ public class ErasedMembershipConsumersTests
         var logger = new FakeLogger<MembershipChangedV1Consumer>();
         var changed = MembershipEvents.Changed(Guid.CreateVersion7(), person, Guid.CreateVersion7(), 2);
 
-        await new MembershipChangedV1Consumer(copies, copies, purge, copies, logger).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(copies, copies, purge, copies, logger).HandleAsync(
+            changed,
+            TestContext.Current.CancellationToken);
 
         copies.Changes.ShouldBeEmpty();
         copies.PersonCalls.ShouldBe(["hold", "is-erased"]);
         logger.Collector.GetSnapshot().ShouldHaveSingleItem().Message.ShouldNotContain(Name);
-        await purge.Received(1).PurgeAsync(person, Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipChangedV1))), Arg.Any<CancellationToken>());
+        await purge.Received(1).PurgeAsync(
+            person,
+            Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipChangedV1))),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -54,12 +64,21 @@ public class ErasedMembershipConsumersTests
     {
         var started = MembershipEvents.Started(Guid.CreateVersion7(), person, Guid.CreateVersion7());
 
-        await new MembershipStartedV1Consumer(copies, copies, purge, copies, new FakeLogger<MembershipStartedV1Consumer>()).HandleAsync(started, TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            copies,
+            copies,
+            purge,
+            copies,
+            new FakeLogger<MembershipStartedV1Consumer>()).HandleAsync(started, TestContext.Current.CancellationToken);
 
         copies.PersonCalls.ShouldBe(["hold", "is-erased"]);
         copies.Members.ShouldHaveSingleItem();
         await purge.DidNotReceiveWithAnyArgs().PurgeAsync(default, default!, TestContext.Current.CancellationToken);
     }
 
-    private void Tombstone() => copies.ErasedPersons.Add(new ErasedPersonCopy { PersonId = person, ErasedAt = new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero) });
+    private void Tombstone() => copies.ErasedPersons.Add(new ErasedPersonCopy
+    {
+        PersonId = person,
+        ErasedAt = new DateTimeOffset(2027, 2, 1, 9, 0, 0, TimeSpan.Zero)
+    });
 }

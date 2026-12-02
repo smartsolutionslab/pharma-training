@@ -17,7 +17,13 @@ public class CertificationIntegrationEventMappingsTests
         var issuedAt = Timestamp.From(new DateTimeOffset(2027, 3, 1, 23, 30, 0, TimeSpan.Zero));
         var validUntil = CalendarDate.From(new DateOnly(2028, 3, 2));
 
-        var announced = new CertificateIssued(certificate, holder, course, version, issuedAt, validUntil).ToIntegrationEvent();
+        var announced = new CertificateIssued(
+            certificate,
+            holder,
+            course,
+            version,
+            issuedAt,
+            validUntil).ToIntegrationEvent();
 
         announced.CertificateId.ShouldBe(certificate.Value);
         announced.PersonId.ShouldBe(holder.Value);

@@ -105,7 +105,9 @@ public class EditorialReturnsTests(AspireFixture aspire)
             using var response = await client.GetAsync(ReturnsPath(id, string.Empty), cancellationToken);
 
             response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"GET {ReturnsPath(id, string.Empty)}");
-            (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found", $"GET {ReturnsPath(id, string.Empty)}");
+            (await CodeOfAsync(response, cancellationToken)).ShouldBe(
+                "editorial.course-version-not-found",
+                $"GET {ReturnsPath(id, string.Empty)}");
         }
     }
 
@@ -130,7 +132,9 @@ public class EditorialReturnsTests(AspireFixture aspire)
         {
             responses.Select(response => response.StatusCode).Order().ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict]);
             var loser = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
-            (await CodeOfAsync(loser, cancellationToken)).ShouldBeOneOf("editorial.course-version-changed", "editorial.not-in-review");
+            (await CodeOfAsync(loser, cancellationToken)).ShouldBeOneOf(
+                "editorial.course-version-changed",
+                "editorial.not-in-review");
             var listed = await ReturnsAsync(client, draft.Id, string.Empty, cancellationToken);
             listed.TotalCount.ShouldBe(1);
             listed.Items.ShouldHaveSingleItem();
@@ -144,10 +148,14 @@ public class EditorialReturnsTests(AspireFixture aspire)
         }
     }
 
-    private static Uri ReturnsPath(Guid id, string query) => new($"/editorial/course-versions/{id}/returns{query}", UriKind.Relative);
+    private static Uri ReturnsPath(
+        Guid id,
+        string query) => new($"/editorial/course-versions/{id}/returns{query}", UriKind.Relative);
 
     /// <summary>A new course's first version, submitted and returned, submitted and returned again, by the calling editor.</summary>
-    private static async Task<Guid> ReturnedTwiceAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> ReturnedTwiceAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         var draft = await ReadyToSubmitAsync(client, cancellationToken);
         await SubmitAsync(client, draft.Id, cancellationToken);
@@ -158,7 +166,9 @@ public class EditorialReturnsTests(AspireFixture aspire)
     }
 
     /// <summary>A new course's first version, submitted and returned once, by the calling editor.</summary>
-    private static async Task<Guid> ReturnedOnceAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> ReturnedOnceAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         var draft = await ReadyToSubmitAsync(client, cancellationToken);
         await SubmitAsync(client, draft.Id, cancellationToken);
@@ -166,7 +176,11 @@ public class EditorialReturnsTests(AspireFixture aspire)
         return draft.Id;
     }
 
-    private static async Task<ReturnsPage> ReturnsAsync(HttpClient client, Guid id, string query, CancellationToken cancellationToken)
+    private static async Task<ReturnsPage> ReturnsAsync(
+        HttpClient client,
+        Guid id,
+        string query,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(ReturnsPath(id, query), cancellationToken);
         response.StatusCode.ShouldBe(
@@ -177,7 +191,16 @@ public class EditorialReturnsTests(AspireFixture aspire)
         return page;
     }
 
-    private sealed record ReturnsPage(List<ReturnItem> Items, int TotalCount, int Page, int PageSize);
+    private sealed record ReturnsPage(
+        List<ReturnItem> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
-    private sealed record ReturnItem(Guid Id, Guid ReturnedBy, string? ReturnedByName, DateTimeOffset ReturnedAt, string Reason);
+    private sealed record ReturnItem(
+        Guid Id,
+        Guid ReturnedBy,
+        string? ReturnedByName,
+        DateTimeOffset ReturnedAt,
+        string Reason);
 }

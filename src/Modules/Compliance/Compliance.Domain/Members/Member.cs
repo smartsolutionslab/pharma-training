@@ -9,7 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 /// </summary>
 public sealed class Member : Entity<MembershipId>
 {
-    private Member(MembershipId id, PersonId person, PharmacyId pharmacy, MemberName name, JobFunction jobFunction, MembershipRole role)
+    private Member(
+        MembershipId id,
+        PersonId person,
+        PharmacyId pharmacy,
+        MemberName name,
+        JobFunction jobFunction,
+        MembershipRole role)
         : base(id)
     {
         Person = person;
@@ -30,7 +36,13 @@ public sealed class Member : Entity<MembershipId>
 
     public MembershipRole Role { get; }
 
-    public static Member Started(MembershipId id, PersonId person, PharmacyId pharmacy, MemberName name, JobFunction jobFunction, MembershipRole role)
+    public static Member Started(
+        MembershipId id,
+        PersonId person,
+        PharmacyId pharmacy,
+        MemberName name,
+        JobFunction jobFunction,
+        MembershipRole role)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(person).IsNotNull();

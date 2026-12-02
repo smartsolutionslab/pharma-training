@@ -15,16 +15,29 @@ public class QuestionOriginTests
     [Fact]
     public void After_a_settings_change_an_ai_draft_keeps_every_copied_and_hand_written_question()
     {
-        var next = Published().DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = Published().DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         var copied = next.Questions.ShouldHaveSingleItem().Id;
         var handWritten = next.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
-        var earlierAi = next.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
-        next.SetBlueprint(new TestBlueprint(QuestionCount.From(4), ScorePercent.From(90), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        var earlierAi = next.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        next.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(4), ScorePercent.From(90), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Unreviewed);
         var keptBefore = Contents(next, copied, handWritten);
 
-        var applied = next.ApplyAiTestDraft([SingleChoice(chapter), MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
+        var applied = next.ApplyAiTestDraft(
+            [SingleChoice(chapter), MultipleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New);
 
         applied.IsSuccess.ShouldBeTrue();
         next.Questions.Select(question => question.Id).ShouldBe([copied, handWritten, .. applied.Value]);
@@ -50,7 +63,10 @@ public class QuestionOriginTests
     {
         var version = DraftWithChapter(out var chapter);
 
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
 
         var question = version.Questions.Single(question => question.Id == drafted);
         question.Origin.ShouldBe(QuestionOrigin.AiDraft);
@@ -62,7 +78,12 @@ public class QuestionOriginTests
     {
         var published = PublishedWithAHandWrittenAndAnAiDraftedQuestion();
 
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         next.Questions.Select(question => question.Origin).ShouldBe([QuestionOrigin.Copied, QuestionOrigin.Copied]);
         next.Questions.Select(question => question.Provenance).ShouldBe([Provenance.Human, Provenance.AiDrafted]);
@@ -76,7 +97,9 @@ public class QuestionOriginTests
             .DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         List<QuestionId> copied = [.. next.Questions.Select(question => question.Id)];
-        next.SetBlueprint(new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        next.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(3), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
 
         var applied = next.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
 
@@ -88,7 +111,10 @@ public class QuestionOriginTests
     public void An_unreviewed_ai_drafted_question_is_replaced_and_an_approved_one_stays()
     {
         var version = DraftWithChapter(out var chapter);
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value;
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter), SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value;
         version.ApproveQuestion(drafted[0], Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
 
         var applied = version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
@@ -105,7 +131,10 @@ public class QuestionOriginTests
     public void An_ai_drafted_question_an_editor_edited_survives_the_next_draft()
     {
         var version = DraftWithChapter(out var chapter);
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         version.EditQuestion(drafted, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         var edited = version.Questions.ShouldHaveSingleItem();
         edited.Origin.ShouldBe(QuestionOrigin.AiDraft);
@@ -126,14 +155,22 @@ public class QuestionOriginTests
     public void An_ai_drafted_question_approved_once_survives_the_next_draft_after_a_settings_change_reset_it()
     {
         var version = DraftWithChapter(out var chapter);
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(3), ScorePercent.From(90), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(3), ScorePercent.From(90), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var reset = version.Questions.ShouldHaveSingleItem();
         reset.Review.ShouldBe(ReviewState.Unreviewed);
         reset.ApprovalHistory.ShouldBe(ApprovalHistory.ApprovedOnce);
 
-        var applied = version.ApplyAiTestDraft([SingleChoice(chapter), MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
+        var applied = version.ApplyAiTestDraft(
+            [SingleChoice(chapter), MultipleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New);
 
         applied.IsSuccess.ShouldBeTrue();
         version.Questions.Select(question => question.Id).ShouldBe([drafted, .. applied.Value]);
@@ -143,7 +180,10 @@ public class QuestionOriginTests
     public void An_ai_drafted_question_approved_once_survives_the_next_draft_after_a_chapter_change_reset_it()
     {
         var version = DraftWithChapter(out var chapter);
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.ReplaceChapter(TextChapter(chapter, "Geändert"), Author).IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
@@ -158,7 +198,10 @@ public class QuestionOriginTests
     public void An_untouched_ai_drafted_question_never_approved_is_replaced_by_the_next_draft()
     {
         var version = DraftWithChapter(out var chapter);
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         var untouched = version.Questions.ShouldHaveSingleItem();
         untouched.EditHistory.ShouldBe(EditHistory.Untouched);
         untouched.ApprovalHistory.ShouldBe(ApprovalHistory.NeverApproved);
@@ -183,7 +226,10 @@ public class QuestionOriginTests
     public void An_edit_after_an_approval_keeps_the_question_approved_once()
     {
         var version = DraftWithChapter(out var chapter);
-        var drafted = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
 
         version.EditQuestion(drafted, MultipleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
@@ -199,15 +245,25 @@ public class QuestionOriginTests
     public void Drafting_the_next_version_keeps_each_question_s_edit_and_approval_history()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
-        List<QuestionId> drafted = [.. version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value];
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
+        List<QuestionId> drafted = [.. version.ApplyAiTestDraft(
+            [SingleChoice(chapter), SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value];
         version.EditQuestion(drafted[0], SingleChoice(chapter), Author, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         drafted.ForEach(id => version.ApproveQuestion(id, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue());
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
 
-        var next = version.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = version.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         next.Questions.Select(question => question.EditHistory).ShouldBe([EditHistory.Edited, EditHistory.Untouched]);
         next.Questions.Select(question => question.ApprovalHistory).ShouldBe([ApprovalHistory.ApprovedOnce, ApprovalHistory.ApprovedOnce]);
@@ -234,10 +290,15 @@ public class QuestionOriginTests
     private static CourseVersion PublishedWithAHandWrittenAndAnAiDraftedQuestion()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var handWritten = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(handWritten, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        var drafted = version.ApplyAiTestDraft([MultipleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var drafted = version.ApplyAiTestDraft(
+            [MultipleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         version.ApproveQuestion(drafted, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
@@ -245,7 +306,9 @@ public class QuestionOriginTests
         return version;
     }
 
-    private static IReadOnlyList<string> Contents(CourseVersion version, params QuestionId[] ids) =>
+    private static IReadOnlyList<string> Contents(
+        CourseVersion version,
+        params QuestionId[] ids) =>
         [.. version.Questions.Where(question => ids.Contains(question.Id)).Select(question =>
             $"{question.Id}|{question.Text}|{question.Type}|{question.Chapter}|{question.Provenance}|{question.Origin}|"
             + string.Join(";", question.Options.Select(option => $"{option.Id}:{option.Text}:{option.Correctness}")))];

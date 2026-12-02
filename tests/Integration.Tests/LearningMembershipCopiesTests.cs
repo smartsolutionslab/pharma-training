@@ -42,8 +42,12 @@ public class LearningMembershipCopiesTests(AspireFixture aspire)
         await DeliverAsync(aspire, ChangedType, changed, cancellationToken);
         await DeliverAsync(aspire, StartedType, Started(membership, person, pharmacy), cancellationToken);
 
-        (await ChangesAsync(membership, cancellationToken)).ShouldHaveSingleItem().ShouldBe(new ChangeRow(2, person, pharmacy));
-        (await MembersAsync(membership, cancellationToken)).ShouldHaveSingleItem().ShouldBe(new MemberRow(person, pharmacy));
+        (await ChangesAsync(
+            membership,
+            cancellationToken)).ShouldHaveSingleItem().ShouldBe(new ChangeRow(2, person, pharmacy));
+        (await MembersAsync(
+            membership,
+            cancellationToken)).ShouldHaveSingleItem().ShouldBe(new MemberRow(person, pharmacy));
     }
 
     [Fact]
@@ -57,20 +61,46 @@ public class LearningMembershipCopiesTests(AspireFixture aspire)
         await DeliverAsync(aspire, EndedType, Ended(membership, person, pharmacy), cancellationToken);
         await DeliverAsync(aspire, StartedType, Started(membership, person, pharmacy), cancellationToken);
 
-        (await EndingsAsync(membership, cancellationToken)).ShouldHaveSingleItem().ShouldBe(new MemberRow(person, pharmacy));
-        (await MembersAsync(membership, cancellationToken)).ShouldHaveSingleItem().ShouldBe(new MemberRow(person, pharmacy));
+        (await EndingsAsync(
+            membership,
+            cancellationToken)).ShouldHaveSingleItem().ShouldBe(new MemberRow(person, pharmacy));
+        (await MembersAsync(
+            membership,
+            cancellationToken)).ShouldHaveSingleItem().ShouldBe(new MemberRow(person, pharmacy));
     }
 
-    private Task<List<MemberRow>> MembersAsync(Guid membership, CancellationToken cancellationToken) =>
-        RowsAsync("select person_id, pharmacy_id from learning.members where id = @id", membership, reader => new MemberRow(reader.GetGuid(0), reader.GetGuid(1)), cancellationToken);
+    private Task<List<MemberRow>> MembersAsync(
+        Guid membership,
+        CancellationToken cancellationToken) =>
+        RowsAsync(
+            "select person_id, pharmacy_id from learning.members where id = @id",
+            membership,
+            reader => new MemberRow(reader.GetGuid(0), reader.GetGuid(1)),
+            cancellationToken);
 
-    private Task<List<MemberRow>> EndingsAsync(Guid membership, CancellationToken cancellationToken) =>
-        RowsAsync("select person_id, pharmacy_id from learning.membership_endings where id = @id", membership, reader => new MemberRow(reader.GetGuid(0), reader.GetGuid(1)), cancellationToken);
+    private Task<List<MemberRow>> EndingsAsync(
+        Guid membership,
+        CancellationToken cancellationToken) =>
+        RowsAsync(
+            "select person_id, pharmacy_id from learning.membership_endings where id = @id",
+            membership,
+            reader => new MemberRow(reader.GetGuid(0), reader.GetGuid(1)),
+            cancellationToken);
 
-    private Task<List<ChangeRow>> ChangesAsync(Guid membership, CancellationToken cancellationToken) =>
-        RowsAsync("select version, person_id, pharmacy_id from learning.membership_changes where membership_id = @id", membership, reader => new ChangeRow(reader.GetInt32(0), reader.GetGuid(1), reader.GetGuid(2)), cancellationToken);
+    private Task<List<ChangeRow>> ChangesAsync(
+        Guid membership,
+        CancellationToken cancellationToken) =>
+        RowsAsync(
+            "select version, person_id, pharmacy_id from learning.membership_changes where membership_id = @id",
+            membership,
+            reader => new ChangeRow(reader.GetInt32(0), reader.GetGuid(1), reader.GetGuid(2)),
+            cancellationToken);
 
-    private async Task<List<TRow>> RowsAsync<TRow>(string query, Guid id, Func<NpgsqlDataReader, TRow> read, CancellationToken cancellationToken)
+    private async Task<List<TRow>> RowsAsync<TRow>(
+        string query,
+        Guid id,
+        Func<NpgsqlDataReader, TRow> read,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(query, connection);
@@ -85,7 +115,12 @@ public class LearningMembershipCopiesTests(AspireFixture aspire)
         return rows;
     }
 
-    private sealed record MemberRow(Guid PersonId, Guid PharmacyId);
+    private sealed record MemberRow(
+        Guid PersonId,
+        Guid PharmacyId);
 
-    private sealed record ChangeRow(int Version, Guid PersonId, Guid PharmacyId);
+    private sealed record ChangeRow(
+        int Version,
+        Guid PersonId,
+        Guid PharmacyId);
 }

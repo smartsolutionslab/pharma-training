@@ -22,7 +22,12 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         (await DefinitionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem()
             .ShouldBe(new DefinitionRow(published.CourseId, published.PassingScorePercent, published.MaxAttempts));
         (await QuestionsAsync(published.CourseVersionId, cancellationToken)).ShouldBe(
-            [.. published.Questions.Select((question, index) => new QuestionRow(question.QuestionId, index + 1, question.ChapterId, question.Type, question.Text))]);
+            [.. published.Questions.Select((question, index) => new QuestionRow(
+                question.QuestionId,
+                index + 1,
+                question.ChapterId,
+                question.Type,
+                question.Text))]);
         (await OptionsAsync(published.CourseVersionId, cancellationToken)).ShouldBe(
             [.. published.Questions.SelectMany(question => question.Options.Select((option, index) =>
                 new OptionRow(question.QuestionId, option.AnswerOptionId, index + 1, option.Text, option.IsCorrect)))]);
@@ -56,7 +61,9 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
             .ShouldBe(published.Questions.Sum(question => question.Options.Count));
     }
 
-    private async Task<List<DefinitionRow>> DefinitionsAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    private async Task<List<DefinitionRow>> DefinitionsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -73,7 +80,9 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         return rows;
     }
 
-    private async Task<List<QuestionRow>> QuestionsAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    private async Task<List<QuestionRow>> QuestionsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -84,13 +93,20 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         List<QuestionRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new QuestionRow(reader.GetGuid(0), reader.GetInt32(1), reader.GetGuid(2), reader.GetString(3), reader.GetString(4)));
+            rows.Add(new QuestionRow(
+                reader.GetGuid(0),
+                reader.GetInt32(1),
+                reader.GetGuid(2),
+                reader.GetString(3),
+                reader.GetString(4)));
         }
 
         return rows;
     }
 
-    private async Task<List<OptionRow>> OptionsAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    private async Task<List<OptionRow>> OptionsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -107,15 +123,33 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         List<OptionRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new OptionRow(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), reader.GetString(3), reader.GetBoolean(4)));
+            rows.Add(new OptionRow(
+                reader.GetGuid(0),
+                reader.GetGuid(1),
+                reader.GetInt32(2),
+                reader.GetString(3),
+                reader.GetBoolean(4)));
         }
 
         return rows;
     }
 
-    private sealed record DefinitionRow(Guid CourseId, int PassingScorePercent, int MaxAttempts);
+    private sealed record DefinitionRow(
+        Guid CourseId,
+        int PassingScorePercent,
+        int MaxAttempts);
 
-    private sealed record QuestionRow(Guid QuestionId, int Position, Guid ChapterId, string Type, string Text);
+    private sealed record QuestionRow(
+        Guid QuestionId,
+        int Position,
+        Guid ChapterId,
+        string Type,
+        string Text);
 
-    private sealed record OptionRow(Guid QuestionId, Guid OptionId, int Position, string Text, bool IsCorrect);
+    private sealed record OptionRow(
+        Guid QuestionId,
+        Guid OptionId,
+        int Position,
+        string Text,
+        bool IsCorrect);
 }

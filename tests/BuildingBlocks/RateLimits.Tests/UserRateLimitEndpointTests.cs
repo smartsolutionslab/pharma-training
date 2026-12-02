@@ -35,7 +35,10 @@ public sealed class UserRateLimitEndpointTests : IAsyncDisposable
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(time);
         builder.Services.AddSingleton<IChatClient>(model);
-        builder.Services.AddUserRateLimit(UserRateLimit.Of(LimitName, new TestLimitReached(), UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
+        builder.Services.AddUserRateLimit(UserRateLimit.Of(
+            LimitName,
+            new TestLimitReached(),
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
         app = builder.Build();
         app.MapPost(Ask, async (IChatClient chat, CancellationToken cancellationToken) =>
         {
@@ -127,7 +130,10 @@ public sealed class UserRateLimitEndpointTests : IAsyncDisposable
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(time);
-        builder.Services.AddUserRateLimit(UserRateLimit.Of(LimitName, new TestLimitReached(), UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
+        builder.Services.AddUserRateLimit(UserRateLimit.Of(
+            LimitName,
+            new TestLimitReached(),
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
         await using var misnamed = builder.Build();
         misnamed.MapPost("/typo", () => TypedResults.Ok()).RequireUserRateLimit("test.aks");
 
@@ -156,7 +162,9 @@ public sealed class UserRateLimitEndpointTests : IAsyncDisposable
             .OfType<RouteEndpoint>()
             .Single(candidate => candidate.RoutePattern.RawText == route);
 
-    private async Task<Answer> PostAsync(string route, string subject)
+    private async Task<Answer> PostAsync(
+        string route,
+        string subject)
     {
         await using var scope = app.Services.CreateAsyncScope();
         using var body = new MemoryStream();
@@ -179,16 +187,21 @@ public sealed class UserRateLimitEndpointTests : IAsyncDisposable
             Property(body, "title"));
     }
 
-    private static string? Property(MemoryStream body, string name)
+    private static string? Property(
+        MemoryStream body,
+        string name)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
-        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(
+            name,
+            out var value) ? value.GetString() : null;
     }
 
-    private sealed record Answer(int Status, string? RetryAfter, string? Code, string? Title);
+    private sealed record Answer(
+        int Status,
+        string? RetryAfter,
+        string? Code,
+        string? Title);
 }

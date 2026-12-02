@@ -9,5 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 public interface IUserDelegationKeySource
 {
     /// <summary>A user delegation key for the blob service at <paramref name="blobServiceUri"/>, valid until at least <paramref name="expiresOn"/>.</summary>
-    Task<UserDelegationKey> GetKeyAsync(Uri blobServiceUri, DateTimeOffset expiresOn, CancellationToken cancellationToken);
+    Task<UserDelegationKey> GetKeyAsync(
+        Uri blobServiceUri,
+        DateTimeOffset expiresOn,
+        CancellationToken cancellationToken);
 }

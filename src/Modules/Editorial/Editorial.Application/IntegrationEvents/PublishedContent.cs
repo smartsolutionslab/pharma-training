@@ -13,30 +13,50 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Integra
 /// of type <c>application/json</c>. Publish, republish and release call it before their first publish, which opens the
 /// outbox's transaction, so no storage request runs while rows are held.
 /// </summary>
-public sealed class PublishedContent(IBlobWrites writes, IBlobUrls urls)
+public sealed class PublishedContent(
+    IBlobWrites writes,
+    IBlobUrls urls)
 {
     private const string ContentType = "application/json";
 
     /// <summary>Releases both documents: the chapters' claim check as <c>Content</c>, the test definition's as <c>Questions</c>.</summary>
-    public async Task<(ContentReleaseV1 Content, ContentReleaseV1 Questions)> ReleaseAsync(CourseVersion version, CancellationToken cancellationToken)
+    public async Task<(ContentReleaseV1 Content, ContentReleaseV1 Questions)> ReleaseAsync(
+        CourseVersion version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(writes).IsNotNull();
         Ensure.That(urls).IsNotNull();
         Ensure.That(version).IsNotNull();
 
-        var content = await ReleaseAsync(ContentDocuments.Serialize(version.ToCourseVersionContentV1()), version, "content", cancellationToken);
-        var questions = await ReleaseAsync(ContentDocuments.Serialize(version.ToTestDefinitionContentV1()), version, "test-definition", cancellationToken);
+        var content = await ReleaseAsync(
+            ContentDocuments.Serialize(version.ToCourseVersionContentV1()),
+            version,
+            "content",
+            cancellationToken);
+        var questions = await ReleaseAsync(
+            ContentDocuments.Serialize(version.ToTestDefinitionContentV1()),
+            version,
+            "test-definition",
+            cancellationToken);
         return (content, questions);
     }
 
-    private async Task<ContentReleaseV1> ReleaseAsync(byte[] bytes, CourseVersion version, string document, CancellationToken cancellationToken)
+    private async Task<ContentReleaseV1> ReleaseAsync(
+        byte[] bytes,
+        CourseVersion version,
+        string document,
+        CancellationToken cancellationToken)
     {
         var sha256 = ContentDocuments.Sha256Of(bytes);
         var name = BlobName.From($"course-versions/{version.Id.Value:D}/published/{document}-{sha256}.json");
 
         // Created or already there: either way the blob under this name holds exactly these bytes.
         await writes.CreateAsync(name, BinaryData.FromBytes(bytes), ContentType, cancellationToken);
-        var readUrl = await urls.CreateReadUrlAsync(name, BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment(ContentType), cancellationToken);
+        var readUrl = await urls.CreateReadUrlAsync(
+            name,
+            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+            BlobReadHeaders.Attachment(ContentType),
+            cancellationToken);
         return new ContentReleaseV1(sha256, readUrl.Url, readUrl.ExpiresAt);
     }
 }

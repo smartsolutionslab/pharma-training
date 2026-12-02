@@ -7,27 +7,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 public sealed class GetMyPharmacyHandler(IPharmacyStore pharmacies)
     : IQueryHandler<GetMyPharmacy, Result<MyPharmacyDto, ApiError>>
 {
-    public async Task<Result<MyPharmacyDto, ApiError>> HandleAsync(GetMyPharmacy query, CancellationToken cancellationToken)
+    public async Task<Result<MyPharmacyDto, ApiError>> HandleAsync(
+        GetMyPharmacy query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty)
-        {
-            return Failure(PharmacyFailures.NotFound(query.Id));
-        }
+        if (query.Id == Guid.Empty) return Failure(PharmacyFailures.NotFound(query.Id));
 
         var found = await pharmacies.FindAsync(PharmacyId.From(query.Id), cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(PharmacyFailures.NotFound(query.Id));
-        }
+        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(query.Id));
 
         var pharmacy = found.Value;
         var membership = pharmacy.ActiveMembershipOf(query.Person);
-        if (!membership.HasValue)
-        {
-            return Failure(PharmacyFailures.NotFound(query.Id));
-        }
+        if (!membership.HasValue) return Failure(PharmacyFailures.NotFound(query.Id));
 
         return Success(pharmacy.ToMyPharmacyDto(membership.Value));
     }

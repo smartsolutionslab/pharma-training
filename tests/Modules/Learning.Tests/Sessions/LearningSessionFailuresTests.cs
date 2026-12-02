@@ -68,6 +68,8 @@ public class LearningSessionFailuresTests
     [Fact]
     public void A_stream_that_moved_on_is_still_a_session_that_changed()
     {
-        LearningSessionFailures.LostRace(LostRaces.VersionMovedOn(), Guid.CreateVersion7()).Code.ShouldBe("learning.session-changed");
+        LearningSessionFailures.LostRace(
+            LostRaces.VersionMovedOn(),
+            Guid.CreateVersion7()).Code.ShouldBe("learning.session-changed");
     }
 }

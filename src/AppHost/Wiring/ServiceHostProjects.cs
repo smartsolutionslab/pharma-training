@@ -11,21 +11,21 @@ namespace Aspire.Hosting;
 /// </summary>
 public static class ServiceHostProjects
 {
-    public static IEnumerable<(string Module, string ProjectPath)> ServiceHosts(this IDistributedApplicationBuilder builder)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        var services = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "Services"));
-        if (!Directory.Exists(services))
+        public IEnumerable<(string Module, string ProjectPath)> ServiceHosts()
         {
-            return [];
-        }
+            ArgumentNullException.ThrowIfNull(builder);
 
-        return Directory.EnumerateDirectories(services)
-            .Select(service => Path.Combine(service, "Host", "Host.csproj"))
-            .Where(File.Exists)
-            .Order(StringComparer.Ordinal)
-            .Select(path => (ModuleName(path), path));
+            var services = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "Services"));
+            if (!Directory.Exists(services)) return [];
+
+            return Directory.EnumerateDirectories(services)
+                .Select(service => Path.Combine(service, "Host", "Host.csproj"))
+                .Where(File.Exists)
+                .Order(StringComparer.Ordinal)
+                .Select(path => (ModuleName(path), path));
+        }
     }
 
     /// <summary>
@@ -50,32 +50,33 @@ public static class ServiceHostProjects
     /// </summary>
     public static bool ManagesAccounts(string projectPath) => Flag(projectPath, "ManagesAccounts");
 
-    private static bool Flag(string projectPath, string name)
+    private static bool Flag(
+        string projectPath,
+        string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
 
         var value = XDocument.Load(projectPath).Descendants().LastOrDefault(element => element.Name.LocalName == name)?.Value;
-        if (value is null)
-        {
-            return false;
-        }
+        if (value is null) return false;
 
-        if (bool.TryParse(value.Trim(), out var flag))
-        {
-            return flag;
-        }
+        if (bool.TryParse(value.Trim(), out var flag)) return flag;
 
         throw new InvalidOperationException($"{projectPath} says <{name}> is \"{value}\"; it is true or false, or absent for false.");
     }
 
-    /// <summary>Adds the service host at <paramref name="projectPath"/>, which Aspire builds before it starts it.</summary>
-    public static IResourceBuilder<DotnetProjectResource> AddServiceHost(this IDistributedApplicationBuilder builder, string name, string projectPath)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
+        /// <summary>Adds the service host at <paramref name="projectPath"/>, which Aspire builds before it starts it.</summary>
+        public IResourceBuilder<DotnetProjectResource> AddServiceHost(
+            string name,
+            string projectPath)
+        {
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentException.ThrowIfNullOrWhiteSpace(projectPath);
 
-        return builder.AddDotnetProject(name, Path.GetFullPath(projectPath));
+            return builder.AddDotnetProject(name, Path.GetFullPath(projectPath));
+        }
     }
 
     private static string ModuleName(string projectPath) =>

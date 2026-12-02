@@ -58,7 +58,9 @@ public sealed class PharmacyEndpoints : IEndpoint
                 return Result<PagedResult<MyPharmacyDto>, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
             }
 
-            return (await dispatcher.QueryAsync(new ListMyPharmacies(person.Value, page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult();
+            return (await dispatcher.QueryAsync(
+                new ListMyPharmacies(person.Value, page ?? Page.First, pageSize ?? PageSize.Default),
+                cancellationToken)).ToHttpResult();
         }).RequireAuthorization();
 
         endpoints.MapGet("/pharmacies/{id:guid}", async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>

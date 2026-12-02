@@ -53,7 +53,9 @@ public static class ExaminationMappings
         /// A submitted attempt's result. The chapters to repeat are every chapter failed since the unlock once the
         /// examination is exhausted, the attempt's own failed chapters when it failed otherwise, and none when it passed.
         /// </summary>
-        public AssessmentAttemptResultDto ToAssessmentAttemptResultDto(TestAttempt attempt, TestDefinitionCopy copy)
+        public AssessmentAttemptResultDto ToAssessmentAttemptResultDto(
+            TestAttempt attempt,
+            TestDefinitionCopy copy)
         {
             Ensure.That(examination).IsNotNull();
             Ensure.That(attempt).IsNotNull();
@@ -74,16 +76,24 @@ public static class ExaminationMappings
         }
     }
 
-    private static int AttemptsLeft(Examination examination, TestDefinitionCopy copy) =>
+    private static int AttemptsLeft(
+        Examination examination,
+        TestDefinitionCopy copy) =>
         examination.Status is ExaminationStatus.Unlocked or ExaminationStatus.InAttempt
             ? Math.Max(0, copy.MaxAttempts - examination.AttemptsSinceUnlock.Count)
             : 0;
 
-    private static AssessmentAttemptQuestionDto ToQuestionDto(TestAttempt attempt, TestQuestionCopy question)
+    private static AssessmentAttemptQuestionDto ToQuestionDto(
+        TestAttempt attempt,
+        TestQuestionCopy question)
     {
         var texts = question.Options.ToDictionary(option => option.OptionId, option => option.Text);
-        var options = AttemptShuffle.Options(attempt.Id, question.Options.Select(option => AnswerOptionId.From(option.OptionId)));
-        var chosen = attempt.Answers.TryGetValue(QuestionVersionId.From(question.QuestionId), out var answer) ? answer : [];
+        var options = AttemptShuffle.Options(
+            attempt.Id,
+            question.Options.Select(option => AnswerOptionId.From(option.OptionId)));
+        var chosen = attempt.Answers.TryGetValue(
+            QuestionVersionId.From(question.QuestionId),
+            out var answer) ? answer : [];
         return new AssessmentAttemptQuestionDto(
             question.QuestionId,
             ToType(question.Type),

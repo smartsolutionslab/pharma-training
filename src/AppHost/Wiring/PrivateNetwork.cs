@@ -36,48 +36,51 @@ public static class PrivateNetwork
 
     private const string SubnetParameter = "network_outputs_acasubnetid";
 
-    /// <summary>
-    /// Adds the network for the server, the vault and the blobs, and gives the environment its subnet; publish mode only.
-    /// </summary>
-    public static IDistributedApplicationBuilder AddPrivateNetwork(
-        this IDistributedApplicationBuilder builder,
-        DeploymentSecrets secrets,
-        IResourceBuilder<IResourceWithConnectionString> databaseServer,
-        IResourceBuilder<AzureStorageResource> storage)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(secrets);
-        ArgumentNullException.ThrowIfNull(databaseServer);
-        ArgumentNullException.ThrowIfNull(storage);
-
-        if (!secrets.IsPublishing)
+        /// <summary>
+        /// Adds the network for the server, the vault and the blobs, and gives the environment its subnet; publish mode only.
+        /// </summary>
+        public IDistributedApplicationBuilder AddPrivateNetwork(
+            DeploymentSecrets secrets,
+            IResourceBuilder<IResourceWithConnectionString> databaseServer,
+            IResourceBuilder<AzureStorageResource> storage)
         {
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentNullException.ThrowIfNull(secrets);
+            ArgumentNullException.ThrowIfNull(databaseServer);
+            ArgumentNullException.ThrowIfNull(storage);
+
+            if (!secrets.IsPublishing) return builder;
+
+            if (databaseServer.Resource is not AzurePostgresFlexibleServerResource server)
+            {
+                throw new InvalidOperationException($"{databaseServer.Resource.Name} is not the Flexible Server; the private network exists once published alone.");
+            }
+
+            var network = builder.AddBicepTemplate(Name, Template)
+                .WithParameter("postgres_outputs_id", new BicepOutputReference("id", server))
+                .WithParameter("secrets_outputs_id", new BicepOutputReference("id", secrets.Vault.Resource));
+
+            // A module of its own: the account comes after the environment, which comes after the network, so the network
+            // cannot wait for the account (docs/adr/0038).
+            builder.AddBicepTemplate(BlobEndpointName, BlobEndpointTemplate)
+                .WithParameter("storage_outputs_id", new BicepOutputReference("id", storage.Resource))
+                .WithParameter(
+                    "network_outputs_privateendpointssubnetid",
+                    network.GetOutput("privateEndpointsSubnetId"))
+                .WithParameter("network_outputs_blobzoneid", network.GetOutput("blobZoneId"));
+
+            builder.CreateResourceBuilder(builder.Resources.OfType<AzureContainerAppEnvironmentResource>().Single())
+                .WithParameter(SubnetParameter, network.GetOutput(SubnetOutput));
             return builder;
         }
-
-        if (databaseServer.Resource is not AzurePostgresFlexibleServerResource server)
-        {
-            throw new InvalidOperationException($"{databaseServer.Resource.Name} is not the Flexible Server; the private network exists once published alone.");
-        }
-
-        var network = builder.AddBicepTemplate(Name, Template)
-            .WithParameter("postgres_outputs_id", new BicepOutputReference("id", server))
-            .WithParameter("secrets_outputs_id", new BicepOutputReference("id", secrets.Vault.Resource));
-
-        // A module of its own: the account comes after the environment, which comes after the network, so the network
-        // cannot wait for the account (docs/adr/0038).
-        builder.AddBicepTemplate(BlobEndpointName, BlobEndpointTemplate)
-            .WithParameter("storage_outputs_id", new BicepOutputReference("id", storage.Resource))
-            .WithParameter("network_outputs_privateendpointssubnetid", network.GetOutput("privateEndpointsSubnetId"))
-            .WithParameter("network_outputs_blobzoneid", network.GetOutput("blobZoneId"));
-
-        builder.CreateResourceBuilder(builder.Resources.OfType<AzureContainerAppEnvironmentResource>().Single())
-            .WithParameter(SubnetParameter, network.GetOutput(SubnetOutput));
-        return builder;
     }
 
     /// <summary>Injects the environment into the network's subnet <c>aca-subnet</c>; its ingress stays public.</summary>
-    public static void InjectInto(AzureResourceInfrastructure infrastructure, ContainerAppManagedEnvironment environment)
+    public static void InjectInto(
+        AzureResourceInfrastructure infrastructure,
+        ContainerAppManagedEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(infrastructure);
         ArgumentNullException.ThrowIfNull(environment);
@@ -92,7 +95,9 @@ public static class PrivateNetwork
     }
 
     /// <summary>Takes the server's public endpoint and every firewall rule away, Aspire's <c>AllowAllAzureIps</c> included.</summary>
-    public static void DenyPublicAccess(AzureResourceInfrastructure infrastructure, PostgreSqlFlexibleServer server)
+    public static void DenyPublicAccess(
+        AzureResourceInfrastructure infrastructure,
+        PostgreSqlFlexibleServer server)
     {
         ArgumentNullException.ThrowIfNull(infrastructure);
         ArgumentNullException.ThrowIfNull(server);

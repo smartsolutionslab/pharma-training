@@ -18,23 +18,23 @@ public static class WebBuild
 
     private const string WebRoot = "./wwwroot";
 
-    public static IResourceBuilder<DotnetProjectResource> PublishWithTheWebBuild(this IResourceBuilder<DotnetProjectResource> edge)
+    extension(IResourceBuilder<DotnetProjectResource> edge)
     {
-        ArgumentNullException.ThrowIfNull(edge);
-
-        var builder = edge.ApplicationBuilder;
-        if (!builder.ExecutionContext.IsPublishMode)
+        public IResourceBuilder<DotnetProjectResource> PublishWithTheWebBuild()
         {
-            return edge;
-        }
+            ArgumentNullException.ThrowIfNull(edge);
 
-        var web = builder.AddViteApp(Name, Workspace).WithPnpm();
-        foreach (var build in web.Resource.Annotations.OfType<DockerfileBuildAnnotation>())
-        {
-            // web/Dockerfile ends in a stage that holds the build output alone; there is nothing to start.
-            build.HasEntrypoint = false;
-        }
+            var builder = edge.ApplicationBuilder;
+            if (!builder.ExecutionContext.IsPublishMode) return edge;
 
-        return edge.PublishWithContainerFiles(web, WebRoot);
+            var web = builder.AddViteApp(Name, Workspace).WithPnpm();
+            foreach (var build in web.Resource.Annotations.OfType<DockerfileBuildAnnotation>())
+            {
+                // web/Dockerfile ends in a stage that holds the build output alone; there is nothing to start.
+                build.HasEntrypoint = false;
+            }
+
+            return edge.PublishWithContainerFiles(web, WebRoot);
+        }
     }
 }

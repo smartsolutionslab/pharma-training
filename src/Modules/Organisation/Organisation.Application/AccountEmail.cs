@@ -8,7 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// </summary>
 public sealed record AccountEmail : IValueObject<EmailAddress>
 {
-    private AccountEmail(EmailAddress value, bool isVerified)
+    private AccountEmail(
+        EmailAddress value,
+        bool isVerified)
     {
         Value = value;
         IsVerified = isVerified;
@@ -19,7 +21,9 @@ public sealed record AccountEmail : IValueObject<EmailAddress>
     /// <summary>Whether Keycloak verified the address; an unverified one proves nothing about who holds the account.</summary>
     public bool IsVerified { get; }
 
-    public static AccountEmail From(EmailAddress address, bool verified)
+    public static AccountEmail From(
+        EmailAddress address,
+        bool verified)
     {
         Ensure.That(address).IsNotNull();
         return new AccountEmail(address, verified);

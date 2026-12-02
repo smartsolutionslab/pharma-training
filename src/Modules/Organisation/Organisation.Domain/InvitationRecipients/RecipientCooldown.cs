@@ -9,7 +9,9 @@ public sealed record RecipientCooldown : IValueObject<TimeSpan>
 
     public static RecipientCooldown From(TimeSpan value)
     {
-        Ensure.That((decimal)value.Ticks).Satisfies(ticks => ticks > 0 && ticks <= TimeSpan.TicksPerDay, "A recipient cooldown is more than nothing and at most a day.");
+        Ensure.That((decimal)value.Ticks).Satisfies(
+            ticks => ticks > 0 && ticks <= TimeSpan.TicksPerDay,
+            "A recipient cooldown is more than nothing and at most a day.");
         return new RecipientCooldown(value);
     }
 }

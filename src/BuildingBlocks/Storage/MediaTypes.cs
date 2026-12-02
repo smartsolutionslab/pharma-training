@@ -8,10 +8,14 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 /// </summary>
 internal static partial class MediaTypes
 {
-    public static EnsuredString Guard(string contentType, string parameterName = "value") =>
+    public static EnsuredString Guard(
+        string contentType,
+        string parameterName = "value") =>
         Ensure.That(contentType, parameterName)
             .IsNotNullOrWhiteSpace()
-            .Matches(MediaType(), "must be one bare type/subtype in lower case, without parameters, whitespace or a line break.");
+            .Matches(
+                MediaType(),
+                "must be one bare type/subtype in lower case, without parameters, whitespace or a line break.");
 
     [GeneratedRegex("^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$")]
     private static partial Regex MediaType();

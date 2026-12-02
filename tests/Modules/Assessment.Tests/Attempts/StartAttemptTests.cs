@@ -43,21 +43,29 @@ public class StartAttemptTests
         current.IsSuccess.ShouldBeTrue();
         current.Value.Id.ShouldBe(started.Value.Value);
         current.Value.Number.ShouldBe(1);
-        current.Value.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(started.Value, [Q1, Q2]).Select(question => question.Value));
+        current.Value.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(
+            started.Value,
+            [Q1, Q2]).Select(question => question.Value));
 
         var single = current.Value.Questions.Single(question => question.Id == Q1.Value);
         single.Type.ShouldBe(AssessmentQuestionType.SingleChoice);
         single.Text.ShouldBe(Q1Text);
-        single.Options.ShouldBe([.. AttemptShuffle.Options(started.Value, [A, D]).Select(option => new AssessmentAnswerOptionDto(option.Value, TextOf(option)))]);
+        single.Options.ShouldBe([.. AttemptShuffle.Options(
+            started.Value,
+            [A, D]).Select(option => new AssessmentAnswerOptionDto(option.Value, TextOf(option)))]);
         single.ChosenOptionIds.ShouldBeEmpty();
 
         var multiple = current.Value.Questions.Single(question => question.Id == Q2.Value);
         multiple.Type.ShouldBe(AssessmentQuestionType.MultipleChoice);
         multiple.Text.ShouldBe(Q2Text);
-        multiple.Options.ShouldBe([.. AttemptShuffle.Options(started.Value, [B, C, E]).Select(option => new AssessmentAnswerOptionDto(option.Value, TextOf(option)))]);
+        multiple.Options.ShouldBe([.. AttemptShuffle.Options(
+            started.Value,
+            [B, C, E]).Select(option => new AssessmentAnswerOptionDto(option.Value, TextOf(option)))]);
         multiple.ChosenOptionIds.ShouldBeEmpty();
 
-        typeof(AssessmentAnswerOptionDto).GetProperties().Select(property => property.Name).ShouldBe(["Id", "Text"], ignoreOrder: true);
+        typeof(AssessmentAnswerOptionDto).GetProperties().Select(property => property.Name).ShouldBe(
+            ["Id", "Text"],
+            ignoreOrder: true);
     }
 
     [Fact]

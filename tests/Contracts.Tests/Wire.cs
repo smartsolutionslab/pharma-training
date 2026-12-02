@@ -23,7 +23,9 @@ public static class Wire
 
         var published = unpublished with
         {
-            Metadata = new EventMetadata(Guid.CreateVersion7(), new DateTimeOffset(2026, 11, 21, 9, 30, 0, TimeSpan.FromHours(1))),
+            Metadata = new EventMetadata(
+                Guid.CreateVersion7(),
+                new DateTimeOffset(2026, 11, 21, 9, 30, 0, TimeSpan.FromHours(1))),
         };
 
         var json = JsonSerializer.Serialize(published, Options);
@@ -41,13 +43,17 @@ public static class Wire
     /// Every value a record is built from is on the wire under its own name, at every depth, so a member the serializer
     /// skips (<c>[JsonIgnore]</c>, a getter it cannot see) fails here rather than reaching consumers as its default.
     /// </summary>
-    private static void ShouldCarryEveryParameter(Type type, JsonElement element)
+    private static void ShouldCarryEveryParameter(
+        Type type,
+        JsonElement element)
     {
         var constructor = type.GetConstructors().OrderByDescending(candidate => candidate.GetParameters().Length).First();
         foreach (var parameter in constructor.GetParameters())
         {
             var name = Options.PropertyNamingPolicy?.ConvertName(parameter.Name ?? string.Empty) ?? parameter.Name ?? string.Empty;
-            element.TryGetProperty(name, out var value).ShouldBeTrue($"{type.Name}.{parameter.Name} is not on the wire as \"{name}\".");
+            element.TryGetProperty(
+                name,
+                out var value).ShouldBeTrue($"{type.Name}.{parameter.Name} is not on the wire as \"{name}\".");
 
             var elementType = parameter.ParameterType.IsGenericType ? parameter.ParameterType.GetGenericArguments()[0] : null;
             if (elementType is { IsClass: true } && elementType != typeof(string) && value.ValueKind == JsonValueKind.Array)

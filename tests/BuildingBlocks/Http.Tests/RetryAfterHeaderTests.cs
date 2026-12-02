@@ -29,7 +29,9 @@ public class RetryAfterHeaderTests
         using var problem = JsonDocument.Parse(answer.Body);
         problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
         problem.RootElement.TryGetProperty("retryAt", out var retryAt).ShouldBeTrue("the problem carries no retryAt");
-        DateTimeOffset.Parse(retryAt.GetString()!, CultureInfo.InvariantCulture).ShouldBe(Now + RetryLaterEndpoints.Wait);
+        DateTimeOffset.Parse(
+            retryAt.GetString()!,
+            CultureInfo.InvariantCulture).ShouldBe(Now + RetryLaterEndpoints.Wait);
     }
 
     [Fact]
@@ -76,11 +78,17 @@ public class RetryAfterHeaderTests
         var answer = await InvokeAsync(HttpMethods.Get, route);
 
         answer.Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
-        answer.RetryAfter.ShouldBe("91", $"Retry-After of a refusal 90.2 seconds before it may be retried, counted from the instant it was refused at ({route})");
+        answer.RetryAfter.ShouldBe(
+            "91",
+            $"Retry-After of a refusal 90.2 seconds before it may be retried, counted from the instant it was refused at ({route})");
         using var problem = JsonDocument.Parse(answer.Body);
-        problem.RootElement.TryGetProperty("refusedAt", out var refused).ShouldBeTrue("the problem carries no refusedAt");
+        problem.RootElement.TryGetProperty(
+            "refusedAt",
+            out var refused).ShouldBeTrue("the problem carries no refusedAt");
         DateTimeOffset.Parse(refused.GetString()!, CultureInfo.InvariantCulture).ShouldBe(refusedAt);
-        DateTimeOffset.Parse(problem.RootElement.GetProperty("retryAt").GetString()!, CultureInfo.InvariantCulture).ShouldBe(refusedAt + RetryLaterEndpoints.Wait);
+        DateTimeOffset.Parse(
+            problem.RootElement.GetProperty("retryAt").GetString()!,
+            CultureInfo.InvariantCulture).ShouldBe(refusedAt + RetryLaterEndpoints.Wait);
     }
 
     [Fact]
@@ -89,10 +97,14 @@ public class RetryAfterHeaderTests
         var answer = await InvokeAsync(HttpMethods.Get, "/refusals/later");
 
         using var problem = JsonDocument.Parse(answer.Body);
-        problem.RootElement.TryGetProperty("refusedAt", out _).ShouldBeFalse("a refusal without its instant carries a refusedAt");
+        problem.RootElement.TryGetProperty(
+            "refusedAt",
+            out _).ShouldBeFalse("a refusal without its instant carries a refusedAt");
     }
 
-    private static async Task<(int Status, string RetryAfter, byte[] Body)> InvokeAsync(string method, string route)
+    private static async Task<(int Status, string RetryAfter, byte[] Body)> InvokeAsync(
+        string method,
+        string route)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));

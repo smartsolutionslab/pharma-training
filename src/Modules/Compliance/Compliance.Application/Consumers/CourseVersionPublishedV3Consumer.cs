@@ -11,9 +11,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// changes nothing, and the first one wins (docs/adr/0019).
 /// It deduplicates on the version id, not on <c>Metadata.EventIdentifier</c>: for a fact only ever inserted that is stronger, since it also absorbs a re-publish under a new identifier.
 /// </summary>
-public sealed class CourseVersionPublishedV3Consumer(ICourseVersionStore versions, IComplianceUnitOfWork unitOfWork)
+public sealed class CourseVersionPublishedV3Consumer(
+    ICourseVersionStore versions,
+    IComplianceUnitOfWork unitOfWork)
 {
-    public async Task HandleAsync(CourseVersionPublishedV3 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CourseVersionPublishedV3 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -28,10 +32,7 @@ public sealed class CourseVersionPublishedV3Consumer(ICourseVersionStore version
         }
 
         var version = CourseVersionId.From(message.CourseVersionId);
-        if (await versions.ExistsAsync(version, cancellationToken))
-        {
-            return;
-        }
+        if (await versions.ExistsAsync(version, cancellationToken)) return;
 
         // Backs the unique (course, number) index: a number its course already has under another id is a conflict no
         // retry resolves, refused here with the version it conflicts with rather than by the index.

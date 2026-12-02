@@ -17,7 +17,9 @@ public class InvitationMailLimitTests
     private static readonly DateTimeOffset Start = new(2027, 4, 1, 8, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset NextMidnight = new(2027, 4, 2, 0, 0, 0, TimeSpan.Zero);
     private static readonly PersonId Owner = PersonId.From(Guid.CreateVersion7());
-    private static readonly InvitationMailLimits CapOfThree = new(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(3));
+    private static readonly InvitationMailLimits CapOfThree = new(
+        RenewCooldown.From(TimeSpan.FromMinutes(10)),
+        DailyMailCap.From(3));
 
     [Fact]
     public void A_renewal_within_the_cooldown_is_refused_with_the_instant_it_may_be_renewed()
@@ -25,7 +27,10 @@ public class InvitationMailLimitTests
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = Invite(pharmacy, "anna@example.org", Start);
 
-        var refused = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(10).AddSeconds(-1)), InvitationMailLimits.Default);
+        var refused = pharmacy.RenewInvitation(
+            invitation,
+            At(Start.AddMinutes(10).AddSeconds(-1)),
+            InvitationMailLimits.Default);
 
         refused.IsSuccess.ShouldBeFalse("an invitation was renewed 9:59 minutes after its invite");
         refused.Error.Code.ShouldBe(RenewedTooSoon);
@@ -53,7 +58,10 @@ public class InvitationMailLimitTests
     {
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = Invite(pharmacy, "anna@example.org", Start);
-        pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(10)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.RenewInvitation(
+            invitation,
+            At(Start.AddMinutes(10)),
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
 
         var refused = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(15)), InvitationMailLimits.Default);
         var renewed = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(20)), InvitationMailLimits.Default);
@@ -121,7 +129,13 @@ public class InvitationMailLimitTests
         var pharmacy = TestPharmacies.Register(Owner);
         Invite(pharmacy, "anna@example.org", Start, capOfOne);
 
-        var refused = pharmacy.Invite(MembershipId.New(), EmailAddress.From("ben@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddHours(14)), capOfOne);
+        var refused = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("ben@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddHours(14)),
+            capOfOne);
 
         refused.Error.ShouldBeOfType<TooManyInvitationsToday>().RefusedAt.ShouldBe(At(Start.AddHours(14)));
     }
@@ -163,7 +177,13 @@ public class InvitationMailLimitTests
         pharmacy.ClearDomainEvents();
         var memberships = pharmacy.Memberships.Count;
 
-        var refused = pharmacy.Invite(MembershipId.New(), EmailAddress.From("dora@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddHours(3)), CapOfThree);
+        var refused = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("dora@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddHours(3)),
+            CapOfThree);
 
         refused.IsSuccess.ShouldBeFalse("a fourth invitation mail was requested on a day capped at three");
         refused.Error.Code.ShouldBe(TooManyToday);
@@ -183,7 +203,13 @@ public class InvitationMailLimitTests
         var ben = Invite(pharmacy, "ben@example.org", Start, CapOfThree);
         pharmacy.RenewInvitation(anna, At(Start.AddMinutes(10)), CapOfThree).IsSuccess.ShouldBeTrue();
 
-        var invite = pharmacy.Invite(MembershipId.New(), EmailAddress.From("cleo@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddMinutes(11)), CapOfThree);
+        var invite = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("cleo@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddMinutes(11)),
+            CapOfThree);
         var renewal = pharmacy.RenewInvitation(ben, At(Start.AddMinutes(20)), CapOfThree);
 
         invite.IsSuccess.ShouldBeFalse("a fourth mail was requested after two invites and a renewal on a day capped at three");
@@ -202,8 +228,20 @@ public class InvitationMailLimitTests
         Invite(pharmacy, "anna@example.org", NextMidnight.AddMinutes(-2), limits);
         Invite(pharmacy, "ben@example.org", NextMidnight.AddMinutes(-1), limits);
 
-        var lastMinute = pharmacy.Invite(MembershipId.New(), EmailAddress.From("cleo@example.org"), JobFunction.Pta, MembershipRole.Employee, At(NextMidnight.AddSeconds(-1)), limits);
-        var midnight = pharmacy.Invite(MembershipId.New(), EmailAddress.From("cleo@example.org"), JobFunction.Pta, MembershipRole.Employee, At(NextMidnight), limits);
+        var lastMinute = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("cleo@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(NextMidnight.AddSeconds(-1)),
+            limits);
+        var midnight = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("cleo@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(NextMidnight),
+            limits);
 
         lastMinute.IsSuccess.ShouldBeFalse("a third mail was requested at 23:59:59 UTC on a day capped at two");
         lastMinute.Error.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight));
@@ -219,10 +257,22 @@ public class InvitationMailLimitTests
         var pharmacy = TestPharmacies.Register(Owner);
         Invite(pharmacy, "anna@example.org", NextMidnight.AddSeconds(30), limits);
 
-        var behind = pharmacy.Invite(MembershipId.New(), EmailAddress.From("ben@example.org"), JobFunction.Pta, MembershipRole.Employee, At(NextMidnight.AddSeconds(-10)), limits);
+        var behind = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("ben@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(NextMidnight.AddSeconds(-10)),
+            limits);
         var counted = pharmacy.InvitationMailsThatDay.Value;
         var day = pharmacy.InvitationMailDay;
-        var third = pharmacy.Invite(MembershipId.New(), EmailAddress.From("cleo@example.org"), JobFunction.Pta, MembershipRole.Employee, At(NextMidnight.AddSeconds(-5)), limits);
+        var third = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("cleo@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(NextMidnight.AddSeconds(-5)),
+            limits);
 
         behind.IsSuccess.ShouldBeTrue("the second mail of a day capped at two was refused");
         counted.ShouldBe(2, "a clock 40 seconds behind restarted the next day's count");
@@ -240,10 +290,18 @@ public class InvitationMailLimitTests
         Invite(pharmacy, "anna@example.org", Start.AddDays(3), limits);
         Invite(pharmacy, "ben@example.org", Start.AddDays(3).AddMinutes(1), limits);
 
-        var today = pharmacy.Invite(MembershipId.New(), EmailAddress.From("cleo@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start), limits);
+        var today = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("cleo@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start),
+            limits);
 
         today.IsSuccess.ShouldBeTrue("a stored day three days ahead with its tally at the cap refused today's first mail");
-        pharmacy.InvitationMailDay.ShouldBe(UtcDay.Of(At(Start)), "a stored day three days ahead was kept as the counted day");
+        pharmacy.InvitationMailDay.ShouldBe(
+            UtcDay.Of(At(Start)),
+            "a stored day three days ahead was kept as the counted day");
         pharmacy.InvitationMailsThatDay.Value.ShouldBe(1, "a stored day three days ahead kept its tally");
     }
 
@@ -253,10 +311,24 @@ public class InvitationMailLimitTests
         var limits = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
         Invite(pharmacy, "anna@example.org", Start, limits);
-        typeof(Pharmacy).GetProperty(nameof(Pharmacy.InvitationMailDay)).ShouldNotBeNull().SetValue(pharmacy, UtcDay.From(DateOnly.MaxValue));
+        typeof(Pharmacy).GetProperty(nameof(Pharmacy.InvitationMailDay)).ShouldNotBeNull().SetValue(
+            pharmacy,
+            UtcDay.From(DateOnly.MaxValue));
 
-        var twoDaysLater = pharmacy.Invite(MembershipId.New(), EmailAddress.From("ben@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddDays(2)), limits);
-        var monthLater = pharmacy.Invite(MembershipId.New(), EmailAddress.From("cleo@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddDays(30)), limits);
+        var twoDaysLater = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("ben@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddDays(2)),
+            limits);
+        var monthLater = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("cleo@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddDays(30)),
+            limits);
 
         twoDaysLater.IsSuccess.ShouldBeTrue("a stored day of 9999-12-31 still refused invitation mail two days later");
         monthLater.IsSuccess.ShouldBeTrue("a stored day of 9999-12-31 still refused invitation mail 30 days later");
@@ -290,9 +362,21 @@ public class InvitationMailLimitTests
         var pharmacy = TestPharmacies.Register(Owner);
         Invite(pharmacy, "anna@example.org", Start, limits);
 
-        var again = pharmacy.Invite(MembershipId.New(), EmailAddress.From("anna@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddMinutes(1)), limits);
+        var again = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("anna@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddMinutes(1)),
+            limits);
         var counted = pharmacy.InvitationMailsThatDay.Value;
-        var ben = pharmacy.Invite(MembershipId.New(), EmailAddress.From("ben@example.org"), JobFunction.Pta, MembershipRole.Employee, At(Start.AddMinutes(2)), limits);
+        var ben = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From("ben@example.org"),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(Start.AddMinutes(2)),
+            limits);
 
         again.IsSuccess.ShouldBeFalse();
         again.Error.Code.ShouldBe("organisation.already-member-or-invited");
@@ -310,7 +394,9 @@ public class InvitationMailLimitTests
         pharmacy.IssueInvitationLink(invitation, withdrawn, At(Start.AddMinutes(1))).IsSuccess.ShouldBeTrue();
         pharmacy.WithdrawInvitationLink(invitation, withdrawn).IsSuccess.ShouldBeTrue();
         pharmacy.IssueInvitationLink(invitation, Token(), At(Start.AddMinutes(2))).IsSuccess.ShouldBeTrue();
-        pharmacy.RecordInvitationMailed(invitation, pharmacy.Membership(invitation).InvitationVersion).IsSuccess.ShouldBeTrue();
+        pharmacy.RecordInvitationMailed(
+            invitation,
+            pharmacy.Membership(invitation).InvitationVersion).IsSuccess.ShouldBeTrue();
 
         pharmacy.Membership(invitation).InvitationRequestedAt.ShouldBe(At(Start));
         pharmacy.InvitationMailDay.ShouldBe(UtcDay.Of(At(Start)));
@@ -351,9 +437,19 @@ public class InvitationMailLimitTests
 
     private static Timestamp At(DateTimeOffset instant) => Timestamp.From(instant);
 
-    private static MembershipId Invite(Pharmacy pharmacy, string email, DateTimeOffset at, InvitationMailLimits? limits = null)
+    private static MembershipId Invite(
+        Pharmacy pharmacy,
+        string email,
+        DateTimeOffset at,
+        InvitationMailLimits? limits = null)
     {
-        var invited = pharmacy.Invite(MembershipId.New(), EmailAddress.From(email), JobFunction.Pta, MembershipRole.Employee, At(at), limits ?? InvitationMailLimits.Default);
+        var invited = pharmacy.Invite(
+            MembershipId.New(),
+            EmailAddress.From(email),
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            At(at),
+            limits ?? InvitationMailLimits.Default);
         invited.IsSuccess.ShouldBeTrue($"inviting {email} at {at:O} was refused");
         return invited.Value;
     }

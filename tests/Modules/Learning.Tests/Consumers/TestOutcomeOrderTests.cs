@@ -58,9 +58,15 @@ public class TestOutcomeOrderTests
         // The learner is still an active member, so the refusal comes from the finished session, not the membership check.
         var memberships = new InMemoryMembershipCopies();
         memberships.Hold(MembershipCopyRows.Started(sessions.Learner));
-        var reported = await new ReportProgressHandler(memberships, sessions.Store, sessions.Store, new InMemoryAnnouncedEvents(sessions.Store.Steps), new InMemoryCourseVersionCopies(), sessions.Time).HandleAsync(
-            new ReportProgress(session, sessions.Learner, sessions.Film, ProgressPercent.Complete),
-            TestContext.Current.CancellationToken);
+        var reported = await new ReportProgressHandler(
+            memberships,
+            sessions.Store,
+            sessions.Store,
+            new InMemoryAnnouncedEvents(sessions.Store.Steps),
+            new InMemoryCourseVersionCopies(),
+            sessions.Time).HandleAsync(
+                new ReportProgress(session, sessions.Learner, sessions.Film, ProgressPercent.Complete),
+                TestContext.Current.CancellationToken);
 
         reported.IsFailure.ShouldBeTrue("a progress report on a passed session was accepted");
         reported.Error.Code.ShouldBe("learning.session-finished");
@@ -69,8 +75,14 @@ public class TestOutcomeOrderTests
     }
 
     private Task PassAsync(LearningSessionId session) =>
-        new TestPassedV1Consumer(sessions.Store).HandleAsync(sessions.Passed(session), TestContext.Current.CancellationToken);
+        new TestPassedV1Consumer(sessions.Store).HandleAsync(
+            sessions.Passed(session),
+            TestContext.Current.CancellationToken);
 
-    private Task ExhaustAsync(LearningSessionId session, params ChapterId[] failed) =>
-        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Time).HandleAsync(sessions.Exhausted(session, failed), TestContext.Current.CancellationToken);
+    private Task ExhaustAsync(
+        LearningSessionId session,
+        params ChapterId[] failed) =>
+        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Time).HandleAsync(
+            sessions.Exhausted(session, failed),
+            TestContext.Current.CancellationToken);
 }

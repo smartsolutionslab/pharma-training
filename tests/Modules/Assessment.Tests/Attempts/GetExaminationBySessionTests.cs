@@ -87,8 +87,12 @@ public class GetExaminationBySessionTests
         var current = read.Value.CurrentAttempt.ShouldNotBeNull();
         current.Id.ShouldBe(started.Value.Value);
         current.Number.ShouldBe(1);
-        current.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(started.Value, [Q1, Q2]).Select(question => question.Value));
-        current.Questions.Single(question => question.Id == Q2.Value).ChosenOptionIds.ShouldBe([C.Value, B.Value], ignoreOrder: true);
+        current.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(
+            started.Value,
+            [Q1, Q2]).Select(question => question.Value));
+        current.Questions.Single(question => question.Id == Q2.Value).ChosenOptionIds.ShouldBe(
+            [C.Value, B.Value],
+            ignoreOrder: true);
         current.Questions.Single(question => question.Id == Q1.Value).ChosenOptionIds.ShouldBeEmpty();
     }
 

@@ -17,17 +17,18 @@ internal sealed class InMemoryTestDefinitionCopies : ITestDefinitionCopies, IAss
     /// <summary>The integration events published through the unit of work, in order.</summary>
     public List<IntegrationEvent> Published { get; } = [];
 
-    public Task<bool> ExistsAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Definitions.Any(stored => stored.CourseVersionId == version.Value));
 
     /// <summary>The stored copy of the version, as the store reads it back: questions and options in position order.</summary>
-    public Task<Option<TestDefinitionCopy>> FindAsync(CourseVersionId version, CancellationToken cancellationToken)
+    public Task<Option<TestDefinitionCopy>> FindAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken)
     {
         var stored = Definitions.SingleOrDefault(candidate => candidate.CourseVersionId == version.Value);
-        if (stored is null)
-        {
-            return Task.FromResult(Option<TestDefinitionCopy>.None);
-        }
+        if (stored is null) return Task.FromResult(Option<TestDefinitionCopy>.None);
 
         foreach (var question in stored.Questions)
         {

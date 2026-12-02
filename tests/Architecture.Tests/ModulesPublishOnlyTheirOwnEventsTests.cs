@@ -9,7 +9,9 @@ public class ModulesPublishOnlyTheirOwnEventsTests
     [Fact]
     public void A_module_that_creates_another_modules_event_fails_the_rule()
     {
-        var violations = ModulesPublishOnlyTheirOwnEvents.Violations("Catalog", [typeof(ProbeTestDefinitionPublisher)]).ToList();
+        var violations = ModulesPublishOnlyTheirOwnEvents.Violations(
+            "Catalog",
+            [typeof(ProbeTestDefinitionPublisher)]).ToList();
 
         var violation = violations.ShouldHaveSingleItem();
         violation.ShouldContain(nameof(ProbeTestDefinitionPublisher));
@@ -19,13 +21,17 @@ public class ModulesPublishOnlyTheirOwnEventsTests
     [Fact]
     public void A_module_that_creates_its_own_event_passes_the_rule()
     {
-        ModulesPublishOnlyTheirOwnEvents.Violations("Editorial", [typeof(ProbeTestDefinitionPublisher)]).ShouldBeEmpty();
+        ModulesPublishOnlyTheirOwnEvents.Violations(
+            "Editorial",
+            [typeof(ProbeTestDefinitionPublisher)]).ShouldBeEmpty();
     }
 
     [Fact]
     public void The_module_is_matched_ignoring_case()
     {
-        ModulesPublishOnlyTheirOwnEvents.Violations("editorial", [typeof(ProbeTestDefinitionPublisher)]).ShouldBeEmpty();
+        ModulesPublishOnlyTheirOwnEvents.Violations(
+            "editorial",
+            [typeof(ProbeTestDefinitionPublisher)]).ShouldBeEmpty();
     }
 
     [Fact]
@@ -40,6 +46,8 @@ public class ModulesPublishOnlyTheirOwnEventsTests
     [Fact]
     public void A_module_whose_namespace_only_begins_with_the_events_fails_the_rule()
     {
-        ModulesPublishOnlyTheirOwnEvents.Violations("Edit", [typeof(ProbeTestDefinitionPublisher)]).ShouldHaveSingleItem();
+        ModulesPublishOnlyTheirOwnEvents.Violations(
+            "Edit",
+            [typeof(ProbeTestDefinitionPublisher)]).ShouldHaveSingleItem();
     }
 }

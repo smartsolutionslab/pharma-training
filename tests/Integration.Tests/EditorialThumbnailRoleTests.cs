@@ -18,7 +18,10 @@ public class EditorialThumbnailRoleTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = (await EditorialWorkflow.ReadyToSubmitAsync(client, cancellationToken)).Id;
 
-        using var requested = await client.PostAsJsonAsync(VersionPath(id, "thumbnail-uploads"), new { type = "Png" }, cancellationToken);
+        using var requested = await client.PostAsJsonAsync(
+            VersionPath(id, "thumbnail-uploads"),
+            new { type = "Png" },
+            cancellationToken);
 
         await ShouldAnswerAsync(requested, HttpStatusCode.OK, cancellationToken);
     }
@@ -53,7 +56,9 @@ public class EditorialThumbnailRoleTests(AspireFixture aspire)
     [InlineData("POST", "thumbnail-uploads")]
     [InlineData("PUT", "thumbnail")]
     [InlineData("DELETE", "thumbnail")]
-    public async Task A_visitor_is_forbidden(string method, string route)
+    public async Task A_visitor_is_forbidden(
+        string method,
+        string route)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("visitor");
@@ -68,7 +73,9 @@ public class EditorialThumbnailRoleTests(AspireFixture aspire)
     [InlineData("POST", "thumbnail-uploads")]
     [InlineData("PUT", "thumbnail")]
     [InlineData("DELETE", "thumbnail")]
-    public async Task An_anonymous_caller_is_unauthorized(string method, string route)
+    public async Task An_anonymous_caller_is_unauthorized(
+        string method,
+        string route)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = aspire.CreateHostClient();
@@ -79,7 +86,9 @@ public class EditorialThumbnailRoleTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    private static HttpRequestMessage Request(string method, string route)
+    private static HttpRequestMessage Request(
+        string method,
+        string route)
     {
         var id = Guid.CreateVersion7();
         return new HttpRequestMessage(new HttpMethod(method), VersionPath(id, route))

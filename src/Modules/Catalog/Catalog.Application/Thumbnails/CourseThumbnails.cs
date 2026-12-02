@@ -13,7 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Thumbnail
 public static class CourseThumbnails
 {
     /// <summary>Where Catalog keeps its copy of the version's thumbnail.</summary>
-    public static BlobName NameFor(Guid courseVersionId, ThumbnailType type) =>
+    public static BlobName NameFor(
+        Guid courseVersionId,
+        ThumbnailType type) =>
         BlobName.From($"course-versions/{courseVersionId:D}/thumbnail{ExtensionOf(type)}");
 
     /// <summary>
@@ -40,13 +42,23 @@ public static class CourseThumbnails
         _ => throw new UnreachableException($"Thumbnail type {(int)type} is not defined."),
     };
 
-    /// <summary>A read URL on Catalog's copy, for the longest a signed URL lives (15 minutes).</summary>
-    public static async Task<Uri> SignReadUrlAsync(this IBlobUrls urls, Guid courseVersionId, ThumbnailType type, CancellationToken cancellationToken)
+    extension(IBlobUrls urls)
     {
-        Ensure.That(urls).IsNotNull();
+        /// <summary>A read URL on Catalog's copy, for the longest a signed URL lives (15 minutes).</summary>
+        public async Task<Uri> SignReadUrlAsync(
+            Guid courseVersionId,
+            ThumbnailType type,
+            CancellationToken cancellationToken)
+        {
+            Ensure.That(urls).IsNotNull();
 
-        var url = await urls.CreateReadUrlAsync(NameFor(courseVersionId, type), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), ReadHeadersFor(type), cancellationToken);
-        return url.Url;
+            var url = await urls.CreateReadUrlAsync(
+                NameFor(courseVersionId, type),
+                BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+                ReadHeadersFor(type),
+                cancellationToken);
+            return url.Url;
+        }
     }
 
     private static string ExtensionOf(ThumbnailType type) => type switch

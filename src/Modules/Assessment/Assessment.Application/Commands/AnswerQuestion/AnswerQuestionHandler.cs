@@ -16,7 +16,9 @@ public sealed class AnswerQuestionHandler(
     TimeProvider time)
     : ICommandHandler<AnswerQuestion, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(AnswerQuestion command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        AnswerQuestion command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -28,10 +30,7 @@ public sealed class AnswerQuestionHandler(
 
         var examination = loaded.Value;
         var answered = examination.Answer(command.Question, command.Chosen, Timestamp.From(time.GetUtcNow()));
-        if (answered.IsFailure)
-        {
-            return Failure(ExaminationFailures.From(answered.Error));
-        }
+        if (answered.IsFailure) return Failure(ExaminationFailures.From(answered.Error));
 
         // The aggregate and its pending answer are discarded with the request when the options are refused.
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
@@ -43,21 +42,17 @@ public sealed class AnswerQuestionHandler(
         }
 
         var refused = Refusal(question, command.Chosen);
-        if (refused.HasValue)
-        {
-            return Failure(refused.Value);
-        }
+        if (refused.HasValue) return Failure(refused.Value);
 
         var saved = await store.TrySaveAsync(examination, cancellationToken);
-        if (saved.IsFailure)
-        {
-            return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
-        }
+        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
 
         return Success(Unit.Value);
     }
 
-    private static Option<ApiError> Refusal(TestQuestionCopy question, IReadOnlyList<AnswerOptionId> chosen)
+    private static Option<ApiError> Refusal(
+        TestQuestionCopy question,
+        IReadOnlyList<AnswerOptionId> chosen)
     {
         var options = question.Options.Select(option => option.OptionId).ToHashSet();
         var foreign = chosen.FirstOrDefault(option => !options.Contains(option.Value));

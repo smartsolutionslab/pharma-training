@@ -14,9 +14,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Con
 /// A membership of a person Certification erased (#115) is dropped, logged without the name, so a redelivery or a replayed
 /// dead letter cannot write the name back; the person is held before the tombstone is read, as the erasure holds them.
 /// </summary>
-public sealed partial class MembershipStartedV1Consumer(IMembershipStore memberships, IErasedPersonStore erased, ICertificationUnitOfWork unitOfWork, ILogger<MembershipStartedV1Consumer> logger)
+public sealed partial class MembershipStartedV1Consumer(
+    IMembershipStore memberships,
+    IErasedPersonStore erased,
+    ICertificationUnitOfWork unitOfWork,
+    ILogger<MembershipStartedV1Consumer> logger)
 {
-    public async Task HandleAsync(MembershipStartedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipStartedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -35,10 +41,7 @@ public sealed partial class MembershipStartedV1Consumer(IMembershipStore members
         }
 
         var membership = MembershipId.From(message.MembershipId);
-        if (await memberships.ExistsAsync(membership, cancellationToken))
-        {
-            return;
-        }
+        if (await memberships.ExistsAsync(membership, cancellationToken)) return;
 
         memberships.Add(Membership.Started(
             membership,
@@ -51,5 +54,7 @@ public sealed partial class MembershipStartedV1Consumer(IMembershipStore members
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Membership {Membership} belongs to an erased person; its event is dropped.")]
-    private static partial void ErasedPersonDropped(ILogger logger, Guid membership);
+    private static partial void ErasedPersonDropped(
+        ILogger logger,
+        Guid membership);
 }

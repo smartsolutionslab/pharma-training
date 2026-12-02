@@ -7,7 +7,14 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// </summary>
 internal static class Seeder
 {
-    public static async Task<int> SeedAsync(SeedPlan plan, SeederSettings settings, EdgeRealm realm, HttpClient http, TimeProvider time, TextWriter output, CancellationToken cancellationToken)
+    public static async Task<int> SeedAsync(
+        SeedPlan plan,
+        SeederSettings settings,
+        EdgeRealm realm,
+        HttpClient http,
+        TimeProvider time,
+        TextWriter output,
+        CancellationToken cancellationToken)
     {
         var (authority, clientId) = realm;
         var count = new SeedCount();
@@ -23,10 +30,19 @@ internal static class Seeder
         }
 
         var signIn = new KeycloakSignIn(http, authority, clientId, settings.WebOrigin);
-        var edge = new EdgeClient(http, settings.EdgeUrl, (user, token) => signIn.SignInAsync(user, settings.PasswordOf(user), token), poller);
+        var edge = new EdgeClient(
+            http,
+            settings.EdgeUrl,
+            (user, token) => signIn.SignInAsync(user, settings.PasswordOf(user), token),
+            poller);
         var users = plan.Users.ToDictionary(user => user.Username, StringComparer.Ordinal);
 
-        var pharmacies = new PharmacySeeding(edge, new Mailbox(http, settings.MailpitUrl, settings.MailpitAuth, poller), users, count, output);
+        var pharmacies = new PharmacySeeding(
+            edge,
+            new Mailbox(http, settings.MailpitUrl, settings.MailpitAuth, poller),
+            users,
+            count,
+            output);
         foreach (var pharmacy in plan.Pharmacies)
         {
             await pharmacies.EnsureAsync(pharmacy, cancellationToken);

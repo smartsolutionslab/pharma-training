@@ -39,7 +39,10 @@ public sealed class AzureBlobCopies : IBlobCopies
         });
     }
 
-    public async Task<BlobCopyOutcome> CopyFromAsync(BlobUrl source, BlobName target, CancellationToken cancellationToken)
+    public async Task<BlobCopyOutcome> CopyFromAsync(
+        BlobUrl source,
+        BlobName target,
+        CancellationToken cancellationToken)
     {
         Ensure.That(source).IsNotNull();
         Ensure.That(target).IsNotNull();

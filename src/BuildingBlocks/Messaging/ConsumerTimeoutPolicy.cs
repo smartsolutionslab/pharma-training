@@ -13,7 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// </summary>
 public sealed class ConsumerTimeoutPolicy : IHandlerPolicy
 {
-    public void Apply(IReadOnlyList<HandlerChain> chains, GenerationRules rules, IServiceContainer container)
+    public void Apply(
+        IReadOnlyList<HandlerChain> chains,
+        GenerationRules rules,
+        IServiceContainer container)
     {
         Ensure.That(chains).IsNotNull();
 

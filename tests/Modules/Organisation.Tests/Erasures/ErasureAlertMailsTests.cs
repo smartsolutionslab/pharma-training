@@ -24,8 +24,12 @@ public class ErasureAlertMailsTests
     {
         var text = ErasureAlertMails.Compose(Owner, alert).Text;
 
-        text.ShouldContain($"Das Support-Konto {alert.RequestedBy} hat innerhalb von 60 Minuten 7 Löschungen personenbezogener Daten beauftragt.", Case.Sensitive);
-        text.ShouldContain($"Die letzte davon ist die Löschung {alert.ErasureId} vom 2027-05-03 10:07 UTC.", Case.Sensitive);
+        text.ShouldContain(
+            $"Das Support-Konto {alert.RequestedBy} hat innerhalb von 60 Minuten 7 Löschungen personenbezogener Daten beauftragt.",
+            Case.Sensitive);
+        text.ShouldContain(
+            $"Die letzte davon ist die Löschung {alert.ErasureId} vom 2027-05-03 10:07 UTC.",
+            Case.Sensitive);
         text.ShouldContain("Dies ist ein Hinweis, keine Sperre: die Löschungen laufen weiter.", Case.Sensitive);
         text.ShouldContain("GET /organisation/erasures/{id}", Case.Sensitive);
         text.ShouldNotContain("@", Case.Sensitive);

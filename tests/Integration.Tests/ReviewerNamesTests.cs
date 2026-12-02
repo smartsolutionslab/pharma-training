@@ -26,15 +26,38 @@ public class ReviewerNamesTests(AspireFixture aspire)
         var someoneElse = Guid.CreateVersion7();
         var theirs = await ReturnedAsync(editor, "Quelle fehlt.", cancellationToken);
         var others = await ReturnedAsync(editor, "Bild fehlt.", cancellationToken);
-        await EditorialReviewers.AttributeAsync(connectionString, theirs.Id, theirs.Question, person, $"Reviewer {person:N}", cancellationToken);
-        await EditorialReviewers.AttributeAsync(connectionString, others.Id, others.Question, someoneElse, $"Reviewer {someoneElse:N}", cancellationToken);
+        await EditorialReviewers.AttributeAsync(
+            connectionString,
+            theirs.Id,
+            theirs.Question,
+            person,
+            $"Reviewer {person:N}",
+            cancellationToken);
+        await EditorialReviewers.AttributeAsync(
+            connectionString,
+            others.Id,
+            others.Question,
+            someoneElse,
+            $"Reviewer {someoneElse:N}",
+            cancellationToken);
 
         await ForgetAsync(connectionString, person, cancellationToken);
 
-        (await EditorialReviewers.ApprovalOfAsync(connectionString, theirs.Question, cancellationToken)).ShouldBe((person, null));
-        (await EditorialReviewers.ReturnOfAsync(connectionString, theirs.Id, cancellationToken)).ShouldBe((person, null, "Quelle fehlt."), "the PersonId and the reason stay");
-        (await EditorialReviewers.ApprovalOfAsync(connectionString, others.Question, cancellationToken)).ShouldBe((someoneElse, $"Reviewer {someoneElse:N}"));
-        (await EditorialReviewers.ReturnOfAsync(connectionString, others.Id, cancellationToken)).ShouldBe((someoneElse, $"Reviewer {someoneElse:N}", "Bild fehlt."));
+        (await EditorialReviewers.ApprovalOfAsync(
+            connectionString,
+            theirs.Question,
+            cancellationToken)).ShouldBe((person, null));
+        (await EditorialReviewers.ReturnOfAsync(connectionString, theirs.Id, cancellationToken)).ShouldBe(
+            (person, null, "Quelle fehlt."),
+            "the PersonId and the reason stay");
+        (await EditorialReviewers.ApprovalOfAsync(
+            connectionString,
+            others.Question,
+            cancellationToken)).ShouldBe((someoneElse, $"Reviewer {someoneElse:N}"));
+        (await EditorialReviewers.ReturnOfAsync(
+            connectionString,
+            others.Id,
+            cancellationToken)).ShouldBe((someoneElse, $"Reviewer {someoneElse:N}", "Bild fehlt."));
     }
 
     [Fact]
@@ -45,18 +68,33 @@ public class ReviewerNamesTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var person = Guid.CreateVersion7();
         var theirs = await ReturnedAsync(editor, "Quelle fehlt.", cancellationToken);
-        await EditorialReviewers.AttributeAsync(connectionString, theirs.Id, theirs.Question, person, $"Reviewer {person:N}", cancellationToken);
+        await EditorialReviewers.AttributeAsync(
+            connectionString,
+            theirs.Id,
+            theirs.Question,
+            person,
+            $"Reviewer {person:N}",
+            cancellationToken);
         await ForgetAsync(connectionString, person, cancellationToken);
 
         await ForgetAsync(connectionString, person, cancellationToken);
         await ForgetAsync(connectionString, Guid.CreateVersion7(), cancellationToken);
 
-        (await EditorialReviewers.ApprovalOfAsync(connectionString, theirs.Question, cancellationToken)).ShouldBe((person, null));
-        (await EditorialReviewers.ReturnOfAsync(connectionString, theirs.Id, cancellationToken)).ShouldBe((person, null, "Quelle fehlt."));
+        (await EditorialReviewers.ApprovalOfAsync(
+            connectionString,
+            theirs.Question,
+            cancellationToken)).ShouldBe((person, null));
+        (await EditorialReviewers.ReturnOfAsync(
+            connectionString,
+            theirs.Id,
+            cancellationToken)).ShouldBe((person, null, "Quelle fehlt."));
     }
 
     /// <summary>A new course's first version, submitted and returned to draft with the reason, by the editor.</summary>
-    private static async Task<WorkflowDraft> ReturnedAsync(HttpClient editor, string reason, CancellationToken cancellationToken)
+    private static async Task<WorkflowDraft> ReturnedAsync(
+        HttpClient editor,
+        string reason,
+        CancellationToken cancellationToken)
     {
         var draft = await ReadyToSubmitAsync(editor, cancellationToken);
         await SubmitAsync(editor, draft.Id, cancellationToken);
@@ -64,7 +102,10 @@ public class ReviewerNamesTests(AspireFixture aspire)
         return draft;
     }
 
-    private static async Task ForgetAsync(string connectionString, Guid person, CancellationToken cancellationToken)
+    private static async Task ForgetAsync(
+        string connectionString,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var options = new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options;
         await using var context = new EditorialDbContext(options, NoServices.Instance);

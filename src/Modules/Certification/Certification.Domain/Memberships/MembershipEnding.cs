@@ -9,7 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Membersh
 /// </summary>
 public sealed class MembershipEnding : Entity<MembershipId>
 {
-    private MembershipEnding(MembershipId id, PersonId person, PharmacyId pharmacy, Timestamp endedAt)
+    private MembershipEnding(
+        MembershipId id,
+        PersonId person,
+        PharmacyId pharmacy,
+        Timestamp endedAt)
         : base(id)
     {
         Person = person;
@@ -23,7 +27,11 @@ public sealed class MembershipEnding : Entity<MembershipId>
 
     public Timestamp EndedAt { get; }
 
-    public static MembershipEnding Of(MembershipId id, PersonId person, PharmacyId pharmacy, Timestamp endedAt)
+    public static MembershipEnding Of(
+        MembershipId id,
+        PersonId person,
+        PharmacyId pharmacy,
+        Timestamp endedAt)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(person).IsNotNull();

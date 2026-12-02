@@ -60,7 +60,10 @@ public class ErrorCodesExportTests
         var entries = Entries;
 
         entries.ShouldContain(new ErrorCatalogEntry("invalid-argument", 400, "The request is invalid."));
-        entries.ShouldContain(new ErrorCatalogEntry("already-exists", 409, "Something with that name or key already exists."));
+        entries.ShouldContain(new ErrorCatalogEntry(
+            "already-exists",
+            409,
+            "Something with that name or key already exists."));
         entries.ShouldContain(new ErrorCatalogEntry("model-not-configured", 503, "The AI model is not configured."));
     }
 
@@ -89,10 +92,7 @@ public class ErrorCodesExportTests
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "build.proj")))
-            {
-                return directory.FullName;
-            }
+            if (File.Exists(Path.Combine(directory.FullName, "build.proj"))) return directory.FullName;
         }
 
         throw new InvalidOperationException("No build.proj above " + AppContext.BaseDirectory);

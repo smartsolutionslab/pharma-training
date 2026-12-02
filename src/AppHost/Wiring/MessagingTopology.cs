@@ -25,7 +25,9 @@ public static class MessagingTopology
 
     private const string ContractsAssembly = "Contracts";
 
-    private static readonly HashSet<string> HandlerMethodNames = new(["Handle", "HandleAsync", "Consume", "ConsumeAsync"], StringComparer.Ordinal);
+    private static readonly HashSet<string> HandlerMethodNames = new(
+        ["Handle", "HandleAsync", "Consume", "ConsumeAsync"],
+        StringComparer.Ordinal);
 
     /// <summary>
     /// The events whose topics the module's service subscribes to (<c>Consumed</c>) and those it publishes to
@@ -41,21 +43,31 @@ public static class MessagingTopology
     /// the module's Application (<c>SmartSolutionsLab.PharmaTraining.Modules.&lt;Module&gt;.Application.dll</c>) and the
     /// contracts (<c>Contracts.dll</c>) among them. No other assembly needs to be given.
     /// </summary>
-    public static (IReadOnlyList<string> Consumed, IReadOnlyList<string> Published) Of(string module, IReadOnlyCollection<string> assemblyPaths)
+    public static (IReadOnlyList<string> Consumed, IReadOnlyList<string> Published) Of(
+        string module,
+        IReadOnlyCollection<string> assemblyPaths)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(module);
         ArgumentNullException.ThrowIfNull(assemblyPaths);
 
         var applicationName = $"SmartSolutionsLab.PharmaTraining.Modules.{module}.Application";
-        var applicationPath = assemblyPaths.SingleOrDefault(path => string.Equals(Path.GetFileNameWithoutExtension(path), applicationName, StringComparison.OrdinalIgnoreCase));
-        var contractsPath = assemblyPaths.SingleOrDefault(path => string.Equals(Path.GetFileNameWithoutExtension(path), ContractsAssembly, StringComparison.Ordinal));
+        var applicationPath = assemblyPaths.SingleOrDefault(path => string.Equals(
+            Path.GetFileNameWithoutExtension(path),
+            applicationName,
+            StringComparison.OrdinalIgnoreCase));
+        var contractsPath = assemblyPaths.SingleOrDefault(path => string.Equals(
+            Path.GetFileNameWithoutExtension(path),
+            ContractsAssembly,
+            StringComparison.Ordinal));
         if (applicationPath is null || !File.Exists(applicationPath) || contractsPath is null || !File.Exists(contractsPath))
         {
             throw new InvalidOperationException(
                 $"The AppHost's build recorded no Application assembly of the module '{module}' ({applicationName}) beside the contracts; AppHost.csproj references every src/Modules/*/*.Application/*.Application.csproj and src/Contracts, so build the AppHost again.");
         }
 
-        var resolver = new PathAssemblyResolver([.. Directory.EnumerateFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll"), .. assemblyPaths.Where(File.Exists)]);
+        var resolver = new PathAssemblyResolver([.. Directory.EnumerateFiles(
+            RuntimeEnvironment.GetRuntimeDirectory(),
+            "*.dll"), .. assemblyPaths.Where(File.Exists)]);
         using var context = new MetadataLoadContext(resolver);
         var contracts = context.LoadFromAssemblyPath(contractsPath);
         var application = context.LoadFromAssemblyPath(applicationPath);
@@ -73,7 +85,9 @@ public static class MessagingTopology
         // Only an integration event ever has a topic: a helper named like a handler, or a typo in one, grants nothing.
         var integrationEvents = events.Select(type => type.FullName!).ToHashSet(StringComparer.Ordinal);
         var consumed = application.GetExportedTypes()
-            .Where(type => type.Name.EndsWith("Consumer", StringComparison.Ordinal) && type is { IsClass: true, IsAbstract: false })
+            .Where(type => type.Name.EndsWith(
+                "Consumer",
+                StringComparison.Ordinal) && type is { IsClass: true, IsAbstract: false })
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(method => HandlerMethodNames.Contains(method.Name))
             .Select(method => FirstParameterType(metadata, method.MetadataToken))
@@ -92,9 +106,13 @@ public static class MessagingTopology
     /// assembly, and a consumer may take services of any assembly beside its message (AGENTS.md), which the AppHost
     /// does not have at hand.
     /// </summary>
-    private static string? FirstParameterType(MetadataReader metadata, int token)
+    private static string? FirstParameterType(
+        MetadataReader metadata,
+        int token)
     {
-        var signature = metadata.GetMethodDefinition((MethodDefinitionHandle)MetadataTokens.EntityHandle(token)).DecodeSignature(new SignatureTypeNames(metadata), null);
+        var signature = metadata.GetMethodDefinition((MethodDefinitionHandle)MetadataTokens.EntityHandle(token)).DecodeSignature(
+            new SignatureTypeNames(metadata),
+            null);
         return signature.ParameterTypes.IsEmpty ? null : signature.ParameterTypes[0];
     }
 
@@ -102,10 +120,7 @@ public static class MessagingTopology
     {
         for (var current = type.BaseType; current is not null; current = current.BaseType)
         {
-            if (current.FullName == IntegrationEvent)
-            {
-                return true;
-            }
+            if (current.FullName == IntegrationEvent) return true;
         }
 
         return false;

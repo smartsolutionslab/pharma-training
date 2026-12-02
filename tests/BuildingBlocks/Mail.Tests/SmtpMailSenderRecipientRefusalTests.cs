@@ -57,7 +57,9 @@ public class SmtpMailSenderRecipientRefusalTests
     [InlineData(SmtpStatusCode.MailboxUnavailable, "5.7.1")]
     [InlineData(SmtpStatusCode.MailboxUnavailable, "")]
     [InlineData(SmtpStatusCode.MailboxNameNotAllowed, "5.4.1")]
-    public async Task A_recipient_refused_by_the_relay_or_without_a_bad_mailbox_code_is_no_refused_recipient(SmtpStatusCode status, string enhanced)
+    public async Task A_recipient_refused_by_the_relay_or_without_a_bad_mailbox_code_is_no_refused_recipient(
+        SmtpStatusCode status,
+        string enhanced)
     {
         // A misconfigured relay (530 authentication required, 5.7.x relay denied) answers every recipient so; giving each
         // up would erase a person without mailing them, so such a refusal is retried like any other failure.
@@ -72,7 +74,9 @@ public class SmtpMailSenderRecipientRefusalTests
     [InlineData(SmtpErrorCode.SenderNotAccepted, SmtpStatusCode.MailboxUnavailable)]
     [InlineData(SmtpErrorCode.MessageNotAccepted, SmtpStatusCode.TransactionFailed)]
     [InlineData(SmtpErrorCode.UnexpectedStatusCode, SmtpStatusCode.MailboxUnavailable)]
-    public async Task A_refusal_of_anything_but_the_recipient_is_no_refused_recipient(SmtpErrorCode step, SmtpStatusCode status)
+    public async Task A_refusal_of_anything_but_the_recipient_is_no_refused_recipient(
+        SmtpErrorCode step,
+        SmtpStatusCode status)
     {
         var failed = await RefusedAsync(step, status);
 
@@ -81,7 +85,10 @@ public class SmtpMailSenderRecipientRefusalTests
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }
 
-    private static async Task<MailNotSentException> RefusedAsync(SmtpErrorCode step, SmtpStatusCode status, string enhanced = "5.1.1")
+    private static async Task<MailNotSentException> RefusedAsync(
+        SmtpErrorCode step,
+        SmtpStatusCode status,
+        string enhanced = "5.1.1")
     {
         var text = $"{enhanced} {ServerText} {Recipient}".TrimStart();
         var refusal = step == SmtpErrorCode.RecipientNotAccepted
@@ -89,9 +96,14 @@ public class SmtpMailSenderRecipientRefusalTests
             : new SmtpCommandException(step, status, text);
         var client = Substitute.For<ISmtpClient>();
         client.SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(refusal);
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, "smtp://127.0.0.1:25"), (FromKey, "noreply@example.com")), new FakeTimeProvider(), () => client);
+        var sender = new SmtpMailSender(
+            Settings.Of((ServerKey, "smtp://127.0.0.1:25"), (FromKey, "noreply@example.com")),
+            new FakeTimeProvider(),
+            () => client);
 
-        return await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Mail, TestContext.Current.CancellationToken));
+        return await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Mail,
+            TestContext.Current.CancellationToken));
     }
 
     private static void ShouldNameNeitherTheServersTextNorTheRecipient(MailNotSentException failed)

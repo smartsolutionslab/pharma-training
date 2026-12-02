@@ -37,7 +37,9 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.Value]);
@@ -58,7 +60,9 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".mp4");
         blobs.Upload(file, "video/mp4", 10_000_000);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         var chapter = version.Chapters.ShouldHaveSingleItem();
@@ -76,14 +80,19 @@ public class AddFileChapterTests
     [InlineData(ChapterKind.Pdf, ".pdf", "application/pdf", 52_428_800L)]
     [InlineData(ChapterKind.Video, ".mp4", "video/mp4", 2_147_483_648L)]
     public async Task An_upload_of_the_kinds_content_type_in_any_case_with_parameters_and_up_to_its_maximum_is_accepted(
-        ChapterKind kind, string extension, string contentType, long length)
+        ChapterKind kind,
+        string extension,
+        string contentType,
+        long length)
     {
         var version = Draft();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, extension);
         blobs.Upload(file, contentType, length);
 
-        var added = await Handler().HandleAsync(Command(version.Id, kind, file, Duration(kind)), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, kind, file, Duration(kind)),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         version.Chapters.ShouldHaveSingleItem().File.ShouldBe(BlobReference.From(file));
@@ -98,9 +107,14 @@ public class AddFileChapterTests
         var file = IssuedName(other.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.invalid-chapter-file", HttpStatusCode.BadRequest);
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.invalid-chapter-file",
+            HttpStatusCode.BadRequest);
         blobs.Lookups.ShouldBe(0);
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -114,9 +128,14 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".mp4");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.invalid-chapter-file", HttpStatusCode.BadRequest);
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.invalid-chapter-file",
+            HttpStatusCode.BadRequest);
         store.Commits.ShouldBe(0);
     }
 
@@ -126,7 +145,9 @@ public class AddFileChapterTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")),
+            TestContext.Current.CancellationToken);
 
         ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.upload-not-found", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(1);
@@ -136,16 +157,27 @@ public class AddFileChapterTests
 
     [Theory]
     [MemberData(nameof(NotAccepted))]
-    public async Task An_upload_that_is_not_what_the_kind_asks_for_is_refused(ChapterKind kind, string contentType, long length, bool isBlockBlob, string because)
+    public async Task An_upload_that_is_not_what_the_kind_asks_for_is_refused(
+        ChapterKind kind,
+        string contentType,
+        long length,
+        bool isBlockBlob,
+        string because)
     {
         var version = Draft();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, kind == ChapterKind.Pdf ? ".pdf" : ".mp4");
         blobs.Upload(file, contentType, length, isBlockBlob);
 
-        var added = await Handler().HandleAsync(Command(version.Id, kind, file, Duration(kind)), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, kind, file, Duration(kind)),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.upload-not-accepted", HttpStatusCode.BadRequest, because);
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.upload-not-accepted",
+            HttpStatusCode.BadRequest,
+            because);
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -153,18 +185,29 @@ public class AddFileChapterTests
     [Theory]
     [InlineData(ChapterKind.Pdf, ".pdf", "application/pdf")]
     [InlineData(ChapterKind.Video, ".mp4", "video/mp4")]
-    public async Task A_file_another_chapter_of_the_version_holds_is_in_use_and_nothing_is_committed(ChapterKind kind, string extension, string contentType)
+    public async Task A_file_another_chapter_of_the_version_holds_is_in_use_and_nothing_is_committed(
+        ChapterKind kind,
+        string extension,
+        string contentType)
     {
         var version = Draft();
         store.Stored.Add(version);
         var file = IssuedName(version.Id, extension);
         blobs.Upload(file, contentType, 1024);
-        var first = await Handler().HandleAsync(Command(version.Id, kind, file, Duration(kind)), TestContext.Current.CancellationToken);
+        var first = await Handler().HandleAsync(
+            Command(version.Id, kind, file, Duration(kind)),
+            TestContext.Current.CancellationToken);
         first.IsSuccess.ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
 
-        var second = await Handler().HandleAsync(Command(version.Id, kind, file, Duration(kind)), TestContext.Current.CancellationToken);
+        var second = await Handler().HandleAsync(
+            Command(version.Id, kind, file, Duration(kind)),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(second.IsFailure ? second.Error : null, "editorial.file-in-use", HttpStatusCode.Conflict, "one blob is the file of one chapter of a version");
+        ShouldBeRefused(
+            second.IsFailure ? second.Error : null,
+            "editorial.file-in-use",
+            HttpStatusCode.Conflict,
+            "one blob is the file of one chapter of a version");
         version.Chapters.ShouldHaveSingleItem().Id.Value.ShouldBe(first.Value);
         store.Commits.ShouldBe(1);
     }
@@ -177,9 +220,15 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024, content: InMemoryStoredBlobs.HtmlStart);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.upload-not-accepted", HttpStatusCode.BadRequest, "the declared content type is the uploader's word, not the file's");
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.upload-not-accepted",
+            HttpStatusCode.BadRequest,
+            "the declared content type is the uploader's word, not the file's");
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -192,7 +241,9 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
         ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(chapter);
@@ -205,7 +256,9 @@ public class AddFileChapterTests
         var version = Published(out var chapter);
         store.Stored.Add(version);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")),
+            TestContext.Current.CancellationToken);
 
         ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(0);
@@ -222,7 +275,9 @@ public class AddFileChapterTests
         var file = IssuedName(other.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var added = await Handler().HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
         ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(0);
@@ -235,9 +290,14 @@ public class AddFileChapterTests
     {
         var unknown = CourseVersionId.New();
 
-        var added = await Handler().HandleAsync(Command(unknown, ChapterKind.Pdf, IssuedName(unknown, ".pdf")), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(unknown, ChapterKind.Pdf, IssuedName(unknown, ".pdf")),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.course-version-not-found", HttpStatusCode.NotFound);
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.course-version-not-found",
+            HttpStatusCode.NotFound);
         blobs.Lookups.ShouldBe(0);
         store.Commits.ShouldBe(0);
     }
@@ -248,9 +308,15 @@ public class AddFileChapterTests
         var (next, copied, file) = ReplaceFileChapterTests.NextOfPublishedWithPdf();
         store.Stored.Add(next);
 
-        var added = await Handler().HandleAsync(Command(next.Id, ChapterKind.Pdf, file.Value), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(next.Id, ChapterKind.Pdf, file.Value),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.file-in-use", HttpStatusCode.Conflict, "the copied chapter holds the file, which sits under the version it was copied from");
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.file-in-use",
+            HttpStatusCode.Conflict,
+            "the copied chapter holds the file, which sits under the version it was copied from");
         blobs.Lookups.ShouldBe(0, "a file the version already holds is in use whatever the storage would say");
         blobs.StartReads.ShouldBe(0);
         next.Chapters.ShouldHaveSingleItem().Id.ShouldBe(copied);
@@ -260,7 +326,9 @@ public class AddFileChapterTests
     [Theory]
     [InlineData(ChapterKind.Pdf, ".pdf")]
     [InlineData(ChapterKind.Video, ".mp4")]
-    public async Task A_file_another_chapter_holds_is_in_use_even_when_the_storage_has_no_such_blob(ChapterKind kind, string extension)
+    public async Task A_file_another_chapter_holds_is_in_use_even_when_the_storage_has_no_such_blob(
+        ChapterKind kind,
+        string extension)
     {
         var version = Draft();
         var holder = ChapterId.New();
@@ -268,9 +336,15 @@ public class AddFileChapterTests
         version.AddChapter(FileChapter(holder, kind, file)).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var added = await Handler().HandleAsync(Command(version.Id, kind, file.Value, Duration(kind)), TestContext.Current.CancellationToken);
+        var added = await Handler().HandleAsync(
+            Command(version.Id, kind, file.Value, Duration(kind)),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.file-in-use", HttpStatusCode.Conflict, "another chapter of the version holds the file; the in-use check comes before the storage's");
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.file-in-use",
+            HttpStatusCode.Conflict,
+            "another chapter of the version holds the file; the in-use check comes before the storage's");
         blobs.Lookups.ShouldBe(0);
         blobs.StartReads.ShouldBe(0);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(holder);
@@ -287,13 +361,19 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         byte[] content = [.. InMemoryStoredBlobs.PdfStart, .. "2 0 obj << /Type /Pages >> endobj\n%%EOF\n"u8];
         blobs.Upload(file, "application/pdf", content.Length, content: content);
-        var outcome = new PdfChapterText(extraction, PdfText.From("Zytostatika werden getrennt von anderen Arzneimitteln gelagert."));
+        var outcome = new PdfChapterText(
+            extraction,
+            PdfText.From("Zytostatika werden getrennt von anderen Arzneimitteln gelagert."));
         var reads = new FakePdfTextExtractor(outcome);
 
-        var added = await Handler(reads).HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler(reads).HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
-        reads.Read.ShouldHaveSingleItem().ShouldBe(content, "the extractor reads the whole uploaded file, not only its leading bytes");
+        reads.Read.ShouldHaveSingleItem().ShouldBe(
+            content,
+            "the extractor reads the whole uploaded file, not only its leading bytes");
         blobs.ReadCounts.ShouldContain(content.Length);
         var chapter = version.Chapters.ShouldHaveSingleItem();
         chapter.Extraction.ShouldBe(extraction);
@@ -310,7 +390,9 @@ public class AddFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var added = await Handler(new FakePdfTextExtractor(FakePdfTextExtractor.NoText)).HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler(new FakePdfTextExtractor(FakePdfTextExtractor.NoText)).HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         var chapter = version.Chapters.ShouldHaveSingleItem();
@@ -329,9 +411,15 @@ public class AddFileChapterTests
         blobs.Upload(file, "application/pdf", 1024);
         var retryAt = new DateTimeOffset(2026, 11, 24, 9, 0, 5, TimeSpan.Zero);
 
-        var added = await Handler(FakePdfTextExtractor.Busy(retryAt)).HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler(FakePdfTextExtractor.Busy(retryAt)).HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.pdf-readers-busy", HttpStatusCode.TooManyRequests, "every PDF reader is busy");
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.pdf-readers-busy",
+            HttpStatusCode.TooManyRequests,
+            "every PDF reader is busy");
         added.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -346,7 +434,9 @@ public class AddFileChapterTests
         blobs.Upload(file, "video/mp4", 10_000_000);
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.Complete("Ein Video hat keinen Text, den der Extraktor lesen dürfte."));
 
-        var added = await Handler(reads).HandleAsync(Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)), TestContext.Current.CancellationToken);
+        var added = await Handler(reads).HandleAsync(
+            Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
         reads.Read.ShouldBeEmpty();
@@ -367,9 +457,15 @@ public class AddFileChapterTests
         blobs.AfterNextStartRead(() => blobs.Upload(file, "application/pdf", 1024));
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.Complete("Zytostatika werden getrennt von anderen Arzneimitteln gelagert."));
 
-        var added = await Handler(reads).HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler(reads).HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.upload-not-accepted", HttpStatusCode.BadRequest, "fewer bytes than the file had when it was found are no file to record");
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.upload-not-accepted",
+            HttpStatusCode.BadRequest,
+            "fewer bytes than the file had when it was found are no file to record");
         reads.Read.ShouldBeEmpty();
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -384,33 +480,55 @@ public class AddFileChapterTests
         blobs.Upload(file, "application/pdf", 1024, content: InMemoryStoredBlobs.HtmlStart);
         var reads = new FakePdfTextExtractor();
 
-        var added = await Handler(reads).HandleAsync(Command(version.Id, ChapterKind.Pdf, file), TestContext.Current.CancellationToken);
+        var added = await Handler(reads).HandleAsync(
+            Command(version.Id, ChapterKind.Pdf, file),
+            TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.upload-not-accepted", HttpStatusCode.BadRequest);
+        ShouldBeRefused(
+            added.IsFailure ? added.Error : null,
+            "editorial.upload-not-accepted",
+            HttpStatusCode.BadRequest);
         reads.Read.ShouldBeEmpty();
         blobs.StartReads.ShouldBe(1, "only the leading bytes are read before the upload is refused");
     }
 
-    internal static string IssuedName(CourseVersionId version, string extension) =>
+    internal static string IssuedName(
+        CourseVersionId version,
+        string extension) =>
         $"course-versions/{version.Value:D}/{Guid.CreateVersion7():D}{extension}";
 
     internal static VideoDuration? Duration(ChapterKind kind) => kind == ChapterKind.Video ? VideoDuration.From(90) : null;
 
     /// <summary>A PDF or video chapter recorded on the aggregate itself, as a copy or an earlier add left it, whatever the storage holds.</summary>
-    internal static Chapter FileChapter(ChapterId id, ChapterKind kind, BlobReference file) =>
+    internal static Chapter FileChapter(
+        ChapterId id,
+        ChapterKind kind,
+        BlobReference file) =>
         kind == ChapterKind.Video
             ? Chapter.OfVideo(id, ChapterTitle.From("Vorführung"), file, VideoDuration.From(90))
             : Chapter.OfPdf(id, ChapterTitle.From("Hygieneplan"), file, PdfTextExtraction.NoText, null);
 
-    internal static void ShouldBeRefused(ApiError? error, string code, HttpStatusCode status, string because = "")
+    internal static void ShouldBeRefused(
+        ApiError? error,
+        string code,
+        HttpStatusCode status,
+        string because = "")
     {
         error.ShouldNotBeNull($"the change should be refused with {code}: {because}");
         error.Code.ShouldBe(code, because);
         error.Status.ShouldBe(status, because);
     }
 
-    private static AddFileChapter Command(CourseVersionId version, ChapterKind kind, string file, VideoDuration? duration = null) =>
+    private static AddFileChapter Command(
+        CourseVersionId version,
+        ChapterKind kind,
+        string file,
+        VideoDuration? duration = null) =>
         new(version, ChapterTitle.From("Hygieneplan"), kind, BlobReference.From(file), duration);
 
-    private AddFileChapterHandler Handler(IPdfTextExtractor? reads = null) => new(store, store, blobs, reads ?? extractor);
+    private AddFileChapterHandler Handler(IPdfTextExtractor? reads = null) => new(
+        store,
+        store,
+        blobs,
+        reads ?? extractor);
 }

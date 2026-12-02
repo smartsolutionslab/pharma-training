@@ -22,7 +22,9 @@ public class EditorialRepublishRoleTests(AspireFixture aspire)
 
         using var response = await client.PostAsync(Republish, null, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         var counts = await response.Content.ReadFromJsonAsync<RepublishedCounts>(cancellationToken);
         counts.ShouldNotBeNull();
         counts.CourseVersions.ShouldBeGreaterThanOrEqualTo(0);
@@ -44,5 +46,8 @@ public class EditorialRepublishRoleTests(AspireFixture aspire)
     }
 
     /// <summary>The answer as the test reads it; the module's DTO is not referenced.</summary>
-    private sealed record RepublishedCounts(int CourseVersions, int TestDefinitions, int Retirements);
+    private sealed record RepublishedCounts(
+        int CourseVersions,
+        int TestDefinitions,
+        int Retirements);
 }

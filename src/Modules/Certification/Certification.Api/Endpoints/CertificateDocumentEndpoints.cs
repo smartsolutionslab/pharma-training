@@ -36,6 +36,8 @@ public sealed class CertificateDocumentEndpoints : IEndpoint
             return Result<CertificationDocumentUrlDto, ApiError>.Failure(CertificateFailures.IdentityIncomplete()).ToHttpResult();
         }
 
-        return (await dispatcher.QueryAsync(new GetCertificateDocument(id, caller.Value.Value), cancellationToken)).ToHttpResult();
+        return (await dispatcher.QueryAsync(
+            new GetCertificateDocument(id, caller.Value.Value),
+            cancellationToken)).ToHttpResult();
     }
 }

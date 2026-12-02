@@ -20,10 +20,17 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// lost the append race answers assessment.examination-changed and stores and publishes nothing; the server does not
 /// retry it (docs/adr/0016).
 /// </summary>
-public sealed class SubmitAttemptHandler(IAssessmentAggregateStore store, ITestDefinitionCopies copies, IAssessmentUnitOfWork unitOfWork, IAnnouncedEvents announced, TimeProvider time)
+public sealed class SubmitAttemptHandler(
+    IAssessmentAggregateStore store,
+    ITestDefinitionCopies copies,
+    IAssessmentUnitOfWork unitOfWork,
+    IAnnouncedEvents announced,
+    TimeProvider time)
     : ICommandHandler<SubmitAttempt, Result<AttemptId, ApiError>>
 {
-    public async Task<Result<AttemptId, ApiError>> HandleAsync(SubmitAttempt command, CancellationToken cancellationToken)
+    public async Task<Result<AttemptId, ApiError>> HandleAsync(
+        SubmitAttempt command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -50,20 +57,14 @@ public sealed class SubmitAttemptHandler(IAssessmentAggregateStore store, ITestD
 
         var now = time.GetUtcNow();
         var submitted = examination.Submit(copy.Value.ToDefinition(), Timestamp.From(now));
-        if (submitted.IsFailure)
-        {
-            return Failure(ExaminationFailures.From(submitted.Error));
-        }
+        if (submitted.IsFailure) return Failure(ExaminationFailures.From(submitted.Error));
 
         // Saving clears the pending events, so what is announced is taken before, and with it the version Marten stores
         // each event at: the examination's version before the save plus its place among the pending events, counted from 1.
         var announcements = AnnouncementsOf(examination);
         var stored = StreamVersionsOf(examination);
         var saved = await store.TrySaveAsync(examination, cancellationToken);
-        if (saved.IsFailure)
-        {
-            return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
-        }
+        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
 
         // The append has landed: a caller who goes away now must not cancel the announcement, or it is lost for good,
         // so the outbox commit no longer takes the request's token. Each stored event's marker is committed with the

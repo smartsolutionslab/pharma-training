@@ -31,7 +31,9 @@ public class CertificationErasureCompletedV1ConsumerTests
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start));
         time.Advance(TimeSpan.FromMinutes(3));
 
-        await Consumer().HandleAsync(new CertificationErasureCompletedV1(erasure.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new CertificationErasureCompletedV1(erasure.Id.Value),
+            TestContext.Current.CancellationToken);
 
         erasure.Steps.Select(step => step.Module).ShouldBe([ErasureModule.Organisation, Certification]);
         erasure.Steps.Single(step => step.Module == Certification).CompletedAt.ShouldBe(Timestamp.From(Start.AddMinutes(3)));
@@ -58,7 +60,9 @@ public class CertificationErasureCompletedV1ConsumerTests
     {
         var unknown = Guid.CreateVersion7();
 
-        await Consumer().HandleAsync(new CertificationErasureCompletedV1(unknown), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new CertificationErasureCompletedV1(unknown),
+            TestContext.Current.CancellationToken);
 
         store.Commits.ShouldBe(0);
         store.StoredErasures.ShouldBeEmpty();
@@ -70,7 +74,9 @@ public class CertificationErasureCompletedV1ConsumerTests
     [Fact]
     public async Task An_empty_erasure_id_is_refused_by_its_name_and_nothing_committed()
     {
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(new CertificationErasureCompletedV1(Guid.Empty), TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            new CertificationErasureCompletedV1(Guid.Empty),
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(CertificationErasureCompletedV1.ErasureId));
         store.Commits.ShouldBe(0);
@@ -79,7 +85,9 @@ public class CertificationErasureCompletedV1ConsumerTests
     [Fact]
     public async Task No_message_is_refused_and_nothing_committed()
     {
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         store.Commits.ShouldBe(0);
     }
@@ -88,7 +96,11 @@ public class CertificationErasureCompletedV1ConsumerTests
 
     private Erasure Logged()
     {
-        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(
+            ErasureId.New(),
+            PersonId.From(Guid.CreateVersion7()),
+            Support,
+            Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
     }

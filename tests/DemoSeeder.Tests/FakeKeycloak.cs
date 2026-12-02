@@ -70,9 +70,15 @@ public sealed class FakeKeycloak
     public int Changes { get; private set; }
 
     /// <summary>A user of the realm with a password, as the realm import or an earlier run made them.</summary>
-    public RealmUser AddUser(string username, string password, string? realmRole = null)
+    public RealmUser AddUser(
+        string username,
+        string password,
+        string? realmRole = null)
     {
-        var user = new RealmUser(Guid.CreateVersion7().ToString(), username) { Password = password, Email = $"{username}@example.com", Enabled = true, EmailVerified = true };
+        var user = new RealmUser(
+            Guid.CreateVersion7().ToString(),
+            username)
+        { Password = password, Email = $"{username}@example.com", Enabled = true, EmailVerified = true };
         if (realmRole is not null)
         {
             user.Roles.Add(realmRole);
@@ -94,11 +100,18 @@ public sealed class FakeKeycloak
         return users.ContainsKey(username) ? username : null;
     }
 
-    public bool HasRole(string username, string role) => users.TryGetValue(username, out var user) && user.Roles.Contains(role);
+    public bool HasRole(
+        string username,
+        string role) => users.TryGetValue(username, out var user) && user.Roles.Contains(role);
 
-    public string NameOf(string username) => users.TryGetValue(username, out var user) ? $"{user.FirstName} {user.LastName}".Trim() : username;
+    public string NameOf(string username) => users.TryGetValue(
+        username,
+        out var user) ? $"{user.FirstName} {user.LastName}".Trim() : username;
 
-    internal FakeAnswer Handle(HttpRequestMessage request, string body, string cookie)
+    internal FakeAnswer Handle(
+        HttpRequestMessage request,
+        string body,
+        string cookie)
     {
         var path = request.RequestUri?.AbsolutePath ?? string.Empty;
         var query = FakeRoute.Pairs(request.RequestUri?.Query ?? string.Empty);
@@ -134,7 +147,9 @@ public sealed class FakeKeycloak
 
             // demo-seeder's service account holds realm-management's manage-users and view-users alone: reading a realm
             // role by name asks view-realm too, which it does not hold.
-            if (authorization == "Bearer " + SeederClientToken && path.StartsWith($"/admin/realms/{Realm}/roles/", StringComparison.Ordinal))
+            if (authorization == "Bearer " + SeederClientToken && path.StartsWith(
+                $"/admin/realms/{Realm}/roles/",
+                StringComparison.Ordinal))
             {
                 return new FakeAnswer("/roles/{name}", null, new HttpResponseMessage(HttpStatusCode.Forbidden));
             }
@@ -146,9 +161,13 @@ public sealed class FakeKeycloak
     }
 
     private static string Challenge(string verifier) =>
-        Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace(
+            '+',
+            '-').Replace('/', '_');
 
-    private static string LoginPage(string sessionCode, string? error) =>
+    private static string LoginPage(
+        string sessionCode,
+        string? error) =>
         $"""
         <!DOCTYPE html>
         <html lang="en">
@@ -175,30 +194,54 @@ public sealed class FakeKeycloak
             && !string.IsNullOrEmpty(query.GetValueOrDefault("state"));
         if (!valid)
         {
-            return FakeResponses.Html(HttpStatusCode.BadRequest, "<html><head><title>Error</title></head><body>Invalid parameter</body></html>");
+            return FakeResponses.Html(
+                HttpStatusCode.BadRequest,
+                "<html><head><title>Error</title></head><body>Invalid parameter</body></html>");
         }
 
-        var session = new LoginSession(Guid.CreateVersion7().ToString("N"), Guid.CreateVersion7().ToString("N"), query["state"], query["code_challenge"], query["redirect_uri"]);
+        var session = new LoginSession(
+            Guid.CreateVersion7().ToString("N"),
+            Guid.CreateVersion7().ToString("N"),
+            query["state"],
+            query["code_challenge"],
+            query["redirect_uri"]);
         logins[session.Code] = session;
         var response = FakeResponses.Html(HttpStatusCode.OK, LoginPage(session.Code, null));
-        response.Headers.Add("Set-Cookie", $"AUTH_SESSION_ID={session.Cookie}.keycloak; Version=1; Path=/realms/{Realm}/; HttpOnly");
-        response.Headers.Add("Set-Cookie", $"KC_RESTART=eyJhbGciOiJIUzUxMiJ9.{session.Code}; Version=1; Path=/realms/{Realm}/; HttpOnly");
+        response.Headers.Add(
+            "Set-Cookie",
+            $"AUTH_SESSION_ID={session.Cookie}.keycloak; Version=1; Path=/realms/{Realm}/; HttpOnly");
+        response.Headers.Add(
+            "Set-Cookie",
+            $"KC_RESTART=eyJhbGciOiJIUzUxMiJ9.{session.Code}; Version=1; Path=/realms/{Realm}/; HttpOnly");
         return response;
     }
 
-    private FakeAnswer Login(Dictionary<string, string> query, Dictionary<string, string> form, string cookie)
+    private FakeAnswer Login(
+        Dictionary<string, string> query,
+        Dictionary<string, string> form,
+        string cookie)
     {
         var username = form.GetValueOrDefault("username");
         if (!logins.TryGetValue(query.GetValueOrDefault("session_code") ?? string.Empty, out var session)
             || query.GetValueOrDefault("client_id") != ClientId
             || !cookie.Contains($"AUTH_SESSION_ID={session.Cookie}.keycloak", StringComparison.Ordinal))
         {
-            return new FakeAnswer("login", username, FakeResponses.Html(HttpStatusCode.BadRequest, "<html><head><title>Cookie not found</title></head><body>Cookie not found. Please make sure cookies are enabled in your browser.</body></html>"));
+            return new FakeAnswer(
+                "login",
+                username,
+                FakeResponses.Html(
+                    HttpStatusCode.BadRequest,
+                    "<html><head><title>Cookie not found</title></head><body>Cookie not found. Please make sure cookies are enabled in your browser.</body></html>"));
         }
 
-        if (username is null || !users.TryGetValue(username, out var user) || user.Password != form.GetValueOrDefault("password") || !user.Enabled)
+        if (username is null || !users.TryGetValue(
+            username,
+            out var user) || user.Password != form.GetValueOrDefault("password") || !user.Enabled)
         {
-            return new FakeAnswer("login", username, FakeResponses.Html(HttpStatusCode.OK, LoginPage(session.Code, InvalidCredentials)));
+            return new FakeAnswer(
+                "login",
+                username,
+                FakeResponses.Html(HttpStatusCode.OK, LoginPage(session.Code, InvalidCredentials)));
         }
 
         logins.Remove(session.Code);
@@ -216,12 +259,19 @@ public sealed class FakeKeycloak
         {
             return new FakeAnswer("token", null, form.GetValueOrDefault("client_id") == SeederClientId && form.GetValueOrDefault("client_secret") == SeederClientSecret
                 ? FakeResponses.Ok(new JsonObject { ["access_token"] = SeederClientToken, ["token_type"] = "Bearer", ["expires_in"] = 300 })
-                : FakeResponses.Json(HttpStatusCode.Unauthorized, new { error = "unauthorized_client", error_description = "Invalid client or Invalid client credentials" }));
+                : FakeResponses.Json(
+                    HttpStatusCode.Unauthorized,
+                    new { error = "unauthorized_client", error_description = "Invalid client or Invalid client credentials" }));
         }
 
         if (form.GetValueOrDefault("grant_type") != "authorization_code")
         {
-            return new FakeAnswer("token", null, FakeResponses.Json(HttpStatusCode.BadRequest, new { error = "unauthorized_client", error_description = "Client not allowed for direct access grants" }));
+            return new FakeAnswer(
+                "token",
+                null,
+                FakeResponses.Json(
+                    HttpStatusCode.BadRequest,
+                    new { error = "unauthorized_client", error_description = "Client not allowed for direct access grants" }));
         }
 
         var code = form.GetValueOrDefault("code") ?? string.Empty;
@@ -230,7 +280,10 @@ public sealed class FakeKeycloak
             || form.GetValueOrDefault("redirect_uri") != issued.RedirectUri
             || Challenge(form.GetValueOrDefault("code_verifier") ?? string.Empty) != issued.Challenge)
         {
-            return new FakeAnswer("token", null, FakeResponses.Json(HttpStatusCode.BadRequest, new { error = "invalid_grant" }));
+            return new FakeAnswer(
+                "token",
+                null,
+                FakeResponses.Json(HttpStatusCode.BadRequest, new { error = "invalid_grant" }));
         }
 
         var token = new JsonObject
@@ -257,12 +310,18 @@ public sealed class FakeKeycloak
         return FakeResponses.Json(HttpStatusCode.Unauthorized, new { error = "invalid_grant" });
     }
 
-    private FakeAnswer Admin(string method, string path, Dictionary<string, string> query, string body)
+    private FakeAnswer Admin(
+        string method,
+        string path,
+        Dictionary<string, string> query,
+        string body)
     {
         if (method == "GET" && path == "/users")
         {
             var username = query.GetValueOrDefault("username") ?? string.Empty;
-            var found = users.Values.Where(user => query.GetValueOrDefault("exact") == "true" ? user.Username == username : user.Username.Contains(username, StringComparison.Ordinal));
+            var found = users.Values.Where(user => query.GetValueOrDefault("exact") == "true" ? user.Username == username : user.Username.Contains(
+                username,
+                StringComparison.Ordinal));
             return new FakeAnswer("/users", null, FakeResponses.Ok(found.Select(Representation).ToList()));
         }
 
@@ -272,7 +331,12 @@ public sealed class FakeKeycloak
             var username = created["username"]?.GetValue<string>() ?? string.Empty;
             if (users.ContainsKey(username))
             {
-                return new FakeAnswer("/users", null, FakeResponses.Json(HttpStatusCode.Conflict, new { errorMessage = "User exists with same username" }));
+                return new FakeAnswer(
+                    "/users",
+                    null,
+                    FakeResponses.Json(
+                        HttpStatusCode.Conflict,
+                        new { errorMessage = "User exists with same username" }));
             }
 
             var user = new RealmUser(Guid.CreateVersion7().ToString(), username);
@@ -291,10 +355,7 @@ public sealed class FakeKeycloak
 
         foreach (var template in new[] { "/users/{id}", "/users/{id}/reset-password", "/users/{id}/role-mappings/realm", "/users/{id}/role-mappings/realm/available", "/roles/{name}" })
         {
-            if (!FakeRoute.TryMatch(template, path, out var values))
-            {
-                continue;
-            }
+            if (!FakeRoute.TryMatch(template, path, out var values)) continue;
 
             if (template == "/roles/{name}")
             {
@@ -304,10 +365,7 @@ public sealed class FakeKeycloak
             }
 
             var user = users.Values.SingleOrDefault(each => each.Id == values["id"]);
-            if (user is null)
-            {
-                return new FakeAnswer(template, null, new HttpResponseMessage(HttpStatusCode.NotFound));
-            }
+            if (user is null) return new FakeAnswer(template, null, new HttpResponseMessage(HttpStatusCode.NotFound));
 
             var answer = (method, template) switch
             {
@@ -338,7 +396,9 @@ public sealed class FakeKeycloak
         return FakeResponses.NoContent();
     }
 
-    private static void Apply(RealmUser user, JsonNode representation)
+    private static void Apply(
+        RealmUser user,
+        JsonNode representation)
     {
         user.Email = representation["email"]?.GetValue<string>() ?? user.Email;
         user.FirstName = representation["firstName"]?.GetValue<string>() ?? user.FirstName;
@@ -361,7 +421,9 @@ public sealed class FakeKeycloak
     };
 
     /// <summary>A user of the realm, as the fake keeps them.</summary>
-    public sealed class RealmUser(string id, string username)
+    public sealed class RealmUser(
+        string id,
+        string username)
     {
         public string Id { get; } = id;
 
@@ -382,7 +444,15 @@ public sealed class FakeKeycloak
         public HashSet<string> Roles { get; } = [with(StringComparer.Ordinal)];
     }
 
-    private sealed record LoginSession(string Code, string Cookie, string State, string Challenge, string RedirectUri);
+    private sealed record LoginSession(
+        string Code,
+        string Cookie,
+        string State,
+        string Challenge,
+        string RedirectUri);
 
-    private sealed record IssuedCode(string Username, string Challenge, string RedirectUri);
+    private sealed record IssuedCode(
+        string Username,
+        string Challenge,
+        string RedirectUri);
 }

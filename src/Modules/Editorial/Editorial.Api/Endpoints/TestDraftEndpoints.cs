@@ -30,7 +30,9 @@ public sealed class TestDraftEndpoints : IEndpoint
                 return Result<EditorialTestDraftDto, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
             }
 
-            return (await dispatcher.SendAsync(new ApplyAiTestDraft(CourseVersionId.From(id)), cancellationToken)).ToHttpResult();
+            return (await dispatcher.SendAsync(
+                new ApplyAiTestDraft(CourseVersionId.From(id)),
+                cancellationToken)).ToHttpResult();
         })
         .RequireAuthorization(EditorialPolicyNames.Edit)
         .RequireUserRateLimit(EditorialModelLimits.TestDraft);

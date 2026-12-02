@@ -6,10 +6,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// <summary>A question's provenance under its own name in the endpoints; an undefined one is a bug.</summary>
 public static class ProvenanceMappings
 {
-    public static EditorialQuestionProvenance ToDto(this Provenance provenance) => provenance switch
+    extension(Provenance provenance)
     {
-        Provenance.Human => EditorialQuestionProvenance.Human,
-        Provenance.AiDrafted => EditorialQuestionProvenance.AiDrafted,
-        _ => throw new UnreachableException($"Undefined provenance {provenance}."),
-    };
+        public EditorialQuestionProvenance ToDto() => provenance switch
+        {
+            Provenance.Human => EditorialQuestionProvenance.Human,
+            Provenance.AiDrafted => EditorialQuestionProvenance.AiDrafted,
+            _ => throw new UnreachableException($"Undefined provenance {provenance}."),
+        };
+    }
 }

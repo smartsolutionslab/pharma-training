@@ -8,7 +8,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// <summary>What the reference tests leave out of the Assignment aggregate: each refusal of each step, and each error's code.</summary>
 public class AssignmentCoverageTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
+        2027,
+        3,
+        1,
+        9,
+        0,
+        0,
+        TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
@@ -19,7 +26,15 @@ public class AssignmentCoverageTests
     {
         var id = AssignmentId.New();
 
-        var assignment = Assignment.Assign(id, Anna, Pharmacy, Hygiene, DueInDays(30), RecurrenceInterval.Yearly, Manager, Monday).Value;
+        var assignment = Assignment.Assign(
+            id,
+            Anna,
+            Pharmacy,
+            Hygiene,
+            DueInDays(30),
+            RecurrenceInterval.Yearly,
+            Manager,
+            Monday).Value;
 
         assignment.Id.ShouldBe(id);
         assignment.Learner.ShouldBe(Anna);
@@ -34,7 +49,12 @@ public class AssignmentCoverageTests
         assignment.CompletedAt.ShouldBeNull();
         assignment.Certificate.ShouldBeNull();
         assignment.History.ShouldBeEmpty();
-        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(id, Anna, Pharmacy, Hygiene, DueInDays(30)));
+        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(
+            id,
+            Anna,
+            Pharmacy,
+            Hygiene,
+            DueInDays(30)));
     }
 
     [Fact]
@@ -43,7 +63,11 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1));
 
-        var refusal = assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
+        var refusal = assignment.ChangeDueDate(
+            DueInDays(60),
+            Manager,
+            null,
+            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>();
 
         refusal.Assignment.ShouldBe(assignment.Id);
         refusal.Status.ShouldBe(AssignmentStatus.Cancelled);
@@ -55,7 +79,11 @@ public class AssignmentCoverageTests
     {
         var assignment = Assign(DueInDays(30));
 
-        var refusal = assignment.ChangeDueDate(DueInDays(1), Manager, null, Later(2)).Error.Value.ShouldBeOfType<DueDateInThePast>();
+        var refusal = assignment.ChangeDueDate(
+            DueInDays(1),
+            Manager,
+            null,
+            Later(2)).Error.Value.ShouldBeOfType<DueDateInThePast>();
 
         refusal.DueDate.ShouldBe(DueInDays(1));
         assignment.DueDate.ShouldBe(DueInDays(30));
@@ -68,7 +96,11 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(DueInDays(30), Manager, ChangeReason.From("Urlaub"), Later(1)).IsSuccess.ShouldBeTrue();
+        assignment.ChangeDueDate(
+            DueInDays(30),
+            Manager,
+            ChangeReason.From("Urlaub"),
+            Later(1)).IsSuccess.ShouldBeTrue();
 
         assignment.History.ShouldBeEmpty();
         assignment.DomainEvents.ShouldBeEmpty();
@@ -83,7 +115,9 @@ public class AssignmentCoverageTests
         assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)).IsSuccess.ShouldBeTrue();
 
         assignment.DueDate.ShouldBe(DueInDays(60));
-        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new AssignmentDueDateChanged(assignment.Id, DueInDays(60)));
+        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new AssignmentDueDateChanged(
+            assignment.Id,
+            DueInDays(60)));
         var change = assignment.History.ShouldHaveSingleItem();
         change.ChangedAt.ShouldBe(Later(1));
         change.Reason.ShouldBeNull();
@@ -137,7 +171,14 @@ public class AssignmentCoverageTests
         assignment.CompletedAt.ShouldBe(Later(5));
         assignment.Certificate.ShouldBe(certificate);
         assignment.DomainEvents.ShouldHaveSingleItem()
-            .ShouldBe(new AssignmentCompleted(assignment.Id, Anna, Pharmacy, Hygiene, certificate, Later(5), DueInDays(30)));
+            .ShouldBe(new AssignmentCompleted(
+                assignment.Id,
+                Anna,
+                Pharmacy,
+                Hygiene,
+                certificate,
+                Later(5),
+                DueInDays(30)));
     }
 
     [Fact]
@@ -160,7 +201,9 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1));
 
-        assignment.Complete(Certificate(), Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>().Status.ShouldBe(AssignmentStatus.Cancelled);
+        assignment.Complete(
+            Certificate(),
+            Later(2)).Error.Value.ShouldBeOfType<AssignmentNotActive>().Status.ShouldBe(AssignmentStatus.Cancelled);
     }
 
     [Fact]
@@ -187,7 +230,12 @@ public class AssignmentCoverageTests
         next.Recurrence.ShouldBe(RecurrenceInterval.Yearly);
         next.AssignedBy.ShouldBe(Manager);
         next.AssignedAt.ShouldBe(Later(10));
-        next.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(id, Anna, Pharmacy, Hygiene, next.DueDate));
+        next.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(
+            id,
+            Anna,
+            Pharmacy,
+            Hygiene,
+            next.DueDate));
     }
 
     [Theory]
@@ -195,7 +243,10 @@ public class AssignmentCoverageTests
     [InlineData("Completed", 40, "Completed")]
     [InlineData("InProgress", 10, "InProgress")]
     [InlineData("InProgress", 31, "Overdue")]
-    public void The_state_on_a_day_follows_status_and_due_date(string status, int daysFromMonday, string expected)
+    public void The_state_on_a_day_follows_status_and_due_date(
+        string status,
+        int daysFromMonday,
+        string expected)
     {
         var assignment = Assign(DueInDays(30));
         switch (status)
@@ -220,13 +271,19 @@ public class AssignmentCoverageTests
     [InlineData("AssignmentNotActive", "compliance.assignment-not-active")]
     [InlineData("CertificatePredatesAssignment", "compliance.certificate-predates-assignment")]
     [InlineData("AssignmentAlreadyActive", "compliance.assignment-already-active")]
-    public void Each_error_carries_its_code(string name, string code)
+    public void Each_error_carries_its_code(
+        string name,
+        string code)
     {
         var error = name switch
         {
             "DueDateInThePast" => AssignmentErrors.DueDateInThePast(DueInDays(-1)).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
-            "AssignmentNotActive" => AssignmentErrors.NotActive(AssignmentId.New(), AssignmentStatus.Completed).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
-            "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(AssignmentId.New(), Certificate()).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
+            "AssignmentNotActive" => AssignmentErrors.NotActive(
+                AssignmentId.New(),
+                AssignmentStatus.Completed).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
+            "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(
+                AssignmentId.New(),
+                Certificate()).Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull(),
             "AssignmentAlreadyActive" => AssignmentErrors.AlreadyActive(Anna, Hygiene),
             _ => throw new InvalidOperationException($"No assignment error is named {name}."),
         };
@@ -239,17 +296,25 @@ public class AssignmentCoverageTests
     [Fact]
     public void A_due_date_in_the_past_says_so_without_the_date()
     {
-        var error = AssignmentErrors.DueDateInThePast(DueDate.From(new DateOnly(2027, 2, 28))).Value.ShouldBeOfType<DueDateInThePast>();
+        var error = AssignmentErrors.DueDateInThePast(DueDate.From(new DateOnly(
+            2027,
+            2,
+            28))).Value.ShouldBeOfType<DueDateInThePast>();
 
         error.Message.ShouldBe("The due date is in the past.");
     }
 
-    private static Assignment Assign(DueDate dueDate, RecurrenceInterval? recurrence = null) =>
+    private static Assignment Assign(
+        DueDate dueDate,
+        RecurrenceInterval? recurrence = null) =>
         Assignment.Assign(AssignmentId.New(), Anna, Pharmacy, Hygiene, dueDate, recurrence, Manager, Monday).Value;
 
     private static DueDate DueInDays(int days) => DueDate.On(Day(days));
 
-    private static CalendarDate Day(int daysFromMonday) => CalendarDate.From(new DateOnly(2027, 3, 1).AddDays(daysFromMonday));
+    private static CalendarDate Day(int daysFromMonday) => CalendarDate.From(new DateOnly(
+        2027,
+        3,
+        1).AddDays(daysFromMonday));
 
     private static Timestamp Later(int days) => Timestamp.From(Monday.Value.AddDays(days));
 

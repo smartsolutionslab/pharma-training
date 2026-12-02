@@ -6,4 +6,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples.Event
 /// A sample was created with this name. Kept, with the aggregate's <c>Apply</c>, only so the events already stored stay
 /// readable (#507's review, docs/adr/0055): a stored event is never edited or removed.
 /// </summary>
-public sealed record SampleCreated(SampleId Id, SampleName Name) : IDomainEvent;
+public sealed record SampleCreated(
+    SampleId Id,
+    SampleName Name) : IDomainEvent;

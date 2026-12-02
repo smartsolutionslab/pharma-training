@@ -13,7 +13,9 @@ public sealed class MinimumLengthParameter : ProvisioningParameter
 {
     private readonly int minimum;
 
-    public MinimumLengthParameter(string bicepIdentifier, int minimum)
+    public MinimumLengthParameter(
+        string bicepIdentifier,
+        int minimum)
         : base(bicepIdentifier, typeof(string))
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimum);
@@ -30,7 +32,11 @@ public sealed class MinimumLengthParameter : ProvisioningParameter
         {
             if (statement is ParameterStatement parameter)
             {
-                parameter.Decorators.Insert(0, new DecoratorExpression(new FunctionCallExpression(new IdentifierExpression("minLength"), new IntLiteralExpression(minimum))));
+                parameter.Decorators.Insert(
+                    0,
+                    new DecoratorExpression(new FunctionCallExpression(
+                        new IdentifierExpression("minLength"),
+                        new IntLiteralExpression(minimum))));
             }
 
             yield return statement;

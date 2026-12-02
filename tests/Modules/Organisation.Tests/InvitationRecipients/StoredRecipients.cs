@@ -12,7 +12,9 @@ internal static class StoredRecipients
 {
     private static readonly RecipientCooldown OneTick = RecipientCooldown.From(TimeSpan.FromTicks(1));
 
-    public static InvitationRecipient MailedAt(EmailAddress address, Timestamp at)
+    public static InvitationRecipient MailedAt(
+        EmailAddress address,
+        Timestamp at)
     {
         var recipient = InvitationRecipient.NotYetMailed(address);
         recipient.RequestMail(at, OneTick).IsSuccess.ShouldBeTrue($"no mail could be counted at {at.Value:O}");

@@ -35,12 +35,11 @@ public sealed class BlueprintEndpoints : IEndpoint
             }
 
             var blueprint = Blueprint(request);
-            if (blueprint.IsFailure)
-            {
-                return Result<Unit, ApiError>.Failure(blueprint.Error).ToHttpResult();
-            }
+            if (blueprint.IsFailure) return Result<Unit, ApiError>.Failure(blueprint.Error).ToHttpResult();
 
-            return (await dispatcher.SendAsync(new SetTestBlueprint(CourseVersionId.From(id), blueprint.Value, editor.Value), cancellationToken)).ToHttpResult();
+            return (await dispatcher.SendAsync(
+                new SetTestBlueprint(CourseVersionId.From(id), blueprint.Value, editor.Value),
+                cancellationToken)).ToHttpResult();
         }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
@@ -57,7 +56,9 @@ public sealed class BlueprintEndpoints : IEndpoint
             return Failure(CourseVersionFailures.InvalidPassingScore());
         }
 
-        if (request.ValidityMonths is not { } validityMonths || !RecurrenceInterval.TryFrom(validityMonths, out var validity))
+        if (request.ValidityMonths is not { } validityMonths || !RecurrenceInterval.TryFrom(
+            validityMonths,
+            out var validity))
         {
             return Failure(CourseVersionFailures.InvalidValidity());
         }

@@ -45,7 +45,9 @@ public class AttemptShuffleTests
     [Fact]
     public void The_order_is_a_permutation_of_the_items()
     {
-        List<AnswerOptionId> items = [.. Enumerable.Range(0, 10).Select(_ => AnswerOptionId.From(Guid.CreateVersion7()))];
+        List<AnswerOptionId> items = [.. Enumerable.Range(
+            0,
+            10).Select(_ => AnswerOptionId.From(Guid.CreateVersion7()))];
         var attempt = AttemptId.New();
 
         var ordered = AttemptShuffle.Options(attempt, items);
@@ -62,12 +64,18 @@ public class AttemptShuffleTests
         var question = QuestionVersionId.From(Guid.CreateVersion7());
         var option = AnswerOptionId.From(Guid.CreateVersion7());
 
-        Should.Throw<GuardException>(() => AttemptShuffle.Questions(Pinned, [question, QuestionVersionId.From(Guid.CreateVersion7()), question]));
+        Should.Throw<GuardException>(() => AttemptShuffle.Questions(
+            Pinned,
+            [question, QuestionVersionId.From(Guid.CreateVersion7()), question]));
         Should.Throw<GuardException>(() => AttemptShuffle.Options(Pinned, [option, option]));
     }
 
     /// <summary>The items 00000000-0000-7000-8000-00000000000N for each N, in the order given.</summary>
-    private static List<T> Numbered<T>(Func<Guid, T> from, params int[] numbers)
+    private static List<T> Numbered<T>(
+        Func<Guid, T> from,
+        params int[] numbers)
         where T : notnull =>
-        [.. numbers.Select(number => from(Guid.Parse("00000000-0000-7000-8000-" + number.ToString("D12", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)))];
+        [.. numbers.Select(number => from(Guid.Parse(
+            "00000000-0000-7000-8000-" + number.ToString("D12", CultureInfo.InvariantCulture),
+            CultureInfo.InvariantCulture)))];
 }

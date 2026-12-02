@@ -228,7 +228,9 @@ public class ValueObjectTests
     }
 
     public static TheoryData<string?> NoBlobNames { get; } =
-        [(string?)null, "", "   ", new string('a', 1025), "https://store.example/editorial/hygiene.pdf?sig=key", "course-versions/hand\0out.pdf", "course-versions/hand\u0001out.pdf"];
+        [(string?)null, "", "   ", new string(
+            'a',
+            1025), "https://store.example/editorial/hygiene.pdf?sig=key", "course-versions/hand\0out.pdf", "course-versions/hand\u0001out.pdf"];
 
     public static TheoryData<int?> NoDurations { get; } = [(int?)null, 0, -1, (4 * 60 * 60) + 1];
 
@@ -253,7 +255,9 @@ public class ValueObjectTests
     [MemberData(nameof(NoBlobNames))]
     public void A_callers_file_that_is_no_blob_name_is_no_reference_and_no_exception(string? value)
     {
-        BlobReference.TryFrom("course-versions/hygiene.pdf", out _).ShouldBeTrue("a blob name beside it is a reference");
+        BlobReference.TryFrom(
+            "course-versions/hygiene.pdf",
+            out _).ShouldBeTrue("a blob name beside it is a reference");
 
         BlobReference.TryFrom(value, out var reference).ShouldBeFalse();
         reference.ShouldBeNull();
@@ -313,10 +317,16 @@ public class ValueObjectTests
         blueprint.Questions.ShouldBe(QuestionCount.Default);
         blueprint.PassingScore.ShouldBe(ScorePercent.From(80));
         blueprint.Validity.ShouldBe(RecurrenceInterval.Yearly);
-        blueprint.ShouldBe(new TestBlueprint(QuestionCount.From(10), ScorePercent.From(80), RecurrenceInterval.From(12)));
+        blueprint.ShouldBe(new TestBlueprint(
+            QuestionCount.From(10),
+            ScorePercent.From(80),
+            RecurrenceInterval.From(12)));
     }
 
     [Fact]
     public void A_blueprint_without_questions_is_refused() =>
-        Should.Throw<GuardException>(() => new TestBlueprint(QuestionCount.From(0), ScorePercent.From(80), RecurrenceInterval.Yearly));
+        Should.Throw<GuardException>(() => new TestBlueprint(
+            QuestionCount.From(0),
+            ScorePercent.From(80),
+            RecurrenceInterval.Yearly));
 }

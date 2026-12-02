@@ -8,10 +8,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// (ADR 0022). Another person's examination is not found, like an unknown one. The version's test definition must
 /// have arrived (ADR 0012). A start that lost the append race answers assessment.examination-changed and stores nothing.
 /// </summary>
-public sealed class StartAttemptHandler(IAssessmentAggregateStore store, ITestDefinitionCopies copies, TimeProvider time)
+public sealed class StartAttemptHandler(
+    IAssessmentAggregateStore store,
+    ITestDefinitionCopies copies,
+    TimeProvider time)
     : ICommandHandler<StartAttempt, Result<AttemptId, ApiError>>
 {
-    public async Task<Result<AttemptId, ApiError>> HandleAsync(StartAttempt command, CancellationToken cancellationToken)
+    public async Task<Result<AttemptId, ApiError>> HandleAsync(
+        StartAttempt command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -23,24 +28,17 @@ public sealed class StartAttemptHandler(IAssessmentAggregateStore store, ITestDe
 
         var examination = loaded.Value;
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue)
-        {
-            return Failure(ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value));
-        }
+        if (!copy.HasValue) return Failure(ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value));
 
         var attempt = AttemptId.New();
-        var order = AttemptShuffle.Questions(attempt, copy.Value.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
+        var order = AttemptShuffle.Questions(
+            attempt,
+            copy.Value.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
         var started = examination.StartAttempt(attempt, order, Timestamp.From(time.GetUtcNow()));
-        if (started.IsFailure)
-        {
-            return Failure(ExaminationFailures.From(started.Error));
-        }
+        if (started.IsFailure) return Failure(ExaminationFailures.From(started.Error));
 
         var saved = await store.TrySaveAsync(examination, cancellationToken);
-        if (saved.IsFailure)
-        {
-            return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
-        }
+        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
 
         return Success(attempt);
     }

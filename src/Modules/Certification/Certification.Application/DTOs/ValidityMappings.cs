@@ -6,10 +6,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.DTO
 /// <summary>A certificate's validity under its own name in the endpoints; an undefined one is a bug.</summary>
 public static class ValidityMappings
 {
-    public static CertificateValidity ToDto(this Validity validity) => validity switch
+    extension(Validity validity)
     {
-        Validity.Valid => CertificateValidity.Valid,
-        Validity.Expired => CertificateValidity.Expired,
-        _ => throw new UnreachableException($"Undefined validity {validity}."),
-    };
+        public CertificateValidity ToDto() => validity switch
+        {
+            Validity.Valid => CertificateValidity.Valid,
+            Validity.Expired => CertificateValidity.Expired,
+            _ => throw new UnreachableException($"Undefined validity {validity}."),
+        };
+    }
 }

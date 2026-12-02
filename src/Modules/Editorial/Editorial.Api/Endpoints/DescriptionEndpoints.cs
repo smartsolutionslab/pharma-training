@@ -32,7 +32,9 @@ public sealed class DescriptionEndpoints : IEndpoint
                 return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidDescription()).ToNoContentHttpResult();
             }
 
-            return (await dispatcher.SendAsync(new SetCourseDescription(CourseVersionId.From(id), description), cancellationToken)).ToNoContentHttpResult();
+            return (await dispatcher.SendAsync(
+                new SetCourseDescription(CourseVersionId.From(id), description),
+                cancellationToken)).ToNoContentHttpResult();
         }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

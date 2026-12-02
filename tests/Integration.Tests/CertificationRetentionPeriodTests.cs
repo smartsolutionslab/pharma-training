@@ -26,14 +26,20 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         using var developer = await aspire.CreateHostClientAsync("developer");
         var pharmacy = await ManagedPharmacyAsync(aspire, developer, cancellationToken);
 
-        (await ReadAsync(developer, pharmacy, cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(5, true));
+        (await ReadAsync(
+            developer,
+            pharmacy,
+            cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(5, true));
 
         using (var put = await PutAsync(developer, pharmacy, """{"years":7}""", cancellationToken))
         {
             put.StatusCode.ShouldBe(HttpStatusCode.NoContent, await put.Content.ReadAsStringAsync(cancellationToken));
         }
 
-        (await ReadAsync(developer, pharmacy, cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(7, false));
+        (await ReadAsync(
+            developer,
+            pharmacy,
+            cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(7, false));
     }
 
     [Fact]
@@ -42,9 +48,18 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
         var pharmacy = Guid.CreateVersion7();
-        await CertificationDatabase.DeliverAsync(aspire, StartedType, StartedIn(SubjectOf(developer), pharmacy, "Employee", LongAgo), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            StartedType,
+            StartedIn(SubjectOf(developer), pharmacy, "Employee", LongAgo),
+            cancellationToken);
 
-        await ShouldBeRefusedOnBothRoutesAsync(developer, pharmacy, HttpStatusCode.Forbidden, "certification.capability-missing", cancellationToken);
+        await ShouldBeRefusedOnBothRoutesAsync(
+            developer,
+            pharmacy,
+            HttpStatusCode.Forbidden,
+            "certification.capability-missing",
+            cancellationToken);
     }
 
     [Fact]
@@ -55,11 +70,23 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         var pharmacy = Guid.CreateVersion7();
         var started = StartedIn(SubjectOf(developer), pharmacy, "Manager", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
-        (await ReadAsync(developer, pharmacy, cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(5, true));
+        (await ReadAsync(
+            developer,
+            pharmacy,
+            cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(5, true));
 
-        await CertificationDatabase.DeliverAsync(aspire, ChangedType, Changed(started, "Employee", 2), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            ChangedType,
+            Changed(started, "Employee", 2),
+            cancellationToken);
 
-        await ShouldBeRefusedOnBothRoutesAsync(developer, pharmacy, HttpStatusCode.Forbidden, "certification.capability-missing", cancellationToken);
+        await ShouldBeRefusedOnBothRoutesAsync(
+            developer,
+            pharmacy,
+            HttpStatusCode.Forbidden,
+            "certification.capability-missing",
+            cancellationToken);
     }
 
     [Fact]
@@ -68,7 +95,12 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
 
-        await ShouldBeRefusedOnBothRoutesAsync(developer, Guid.CreateVersion7(), HttpStatusCode.NotFound, "certification.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedOnBothRoutesAsync(
+            developer,
+            Guid.CreateVersion7(),
+            HttpStatusCode.NotFound,
+            "certification.pharmacy-not-found",
+            cancellationToken);
     }
 
     /// <summary>
@@ -85,7 +117,11 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
 
         using var response = await PutAsync(developer, pharmacy, body, cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.NotFound, "certification.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "certification.pharmacy-not-found",
+            cancellationToken);
     }
 
     /// <summary>#422: a member whose role lacks the capability is forbidden before the period is looked at.</summary>
@@ -97,11 +133,19 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var developer = await aspire.CreateHostClientAsync("developer");
         var pharmacy = Guid.CreateVersion7();
-        await CertificationDatabase.DeliverAsync(aspire, StartedType, StartedIn(SubjectOf(developer), pharmacy, "Employee", LongAgo), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            StartedType,
+            StartedIn(SubjectOf(developer), pharmacy, "Employee", LongAgo),
+            cancellationToken);
 
         using var response = await PutAsync(developer, pharmacy, body, cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.Forbidden, "certification.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "certification.capability-missing",
+            cancellationToken);
     }
 
     /// <summary>#422: the empty Guid names no pharmacy; it is not found, whatever the period.</summary>
@@ -115,7 +159,11 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
 
         using var response = await PutAsync(developer, Guid.Empty, body, cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.NotFound, "certification.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "certification.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -145,8 +193,15 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
 
         using var response = await PutAsync(developer, pharmacy, body, cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.BadRequest, "certification.invalid-retention-period", cancellationToken);
-        (await ReadAsync(developer, pharmacy, cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(5, true));
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "certification.invalid-retention-period",
+            cancellationToken);
+        (await ReadAsync(
+            developer,
+            pharmacy,
+            cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(5, true));
     }
 
     [Theory]
@@ -160,10 +215,15 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
 
         using (var response = await PutAsync(developer, pharmacy, $$"""{"years":{{years}}}""", cancellationToken))
         {
-            response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(cancellationToken));
+            response.StatusCode.ShouldBe(
+                HttpStatusCode.NoContent,
+                await response.Content.ReadAsStringAsync(cancellationToken));
         }
 
-        (await ReadAsync(developer, pharmacy, cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(years, false));
+        (await ReadAsync(
+            developer,
+            pharmacy,
+            cancellationToken)).ShouldBe(new CertificationRetentionPeriodDto(years, false));
     }
 
     /// <summary>
@@ -187,7 +247,9 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
             {
                 foreach (var response in responses)
                 {
-                    response.StatusCode.ShouldBe(HttpStatusCode.NoContent, $"round {round}: {await response.Content.ReadAsStringAsync(cancellationToken)}");
+                    response.StatusCode.ShouldBe(
+                        HttpStatusCode.NoContent,
+                        $"round {round}: {await response.Content.ReadAsStringAsync(cancellationToken)}");
                 }
             }
             finally
@@ -204,23 +266,37 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         }
     }
 
-    private static Uri RetentionPeriod(Guid pharmacy) => new($"/certification/pharmacies/{pharmacy:D}/retention-period", UriKind.Relative);
+    private static Uri RetentionPeriod(Guid pharmacy) => new(
+        $"/certification/pharmacies/{pharmacy:D}/retention-period",
+        UriKind.Relative);
 
-    private static async Task<HttpResponseMessage> PutAsync(HttpClient client, Guid pharmacy, string json, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> PutAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string json,
+        CancellationToken cancellationToken)
     {
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
         return await client.PutAsync(RetentionPeriod(pharmacy), content, cancellationToken);
     }
 
     /// <summary>The pharmacy's period as a 200 answers it.</summary>
-    private static async Task<CertificationRetentionPeriodDto> ReadAsync(HttpClient client, Guid pharmacy, CancellationToken cancellationToken)
+    private static async Task<CertificationRetentionPeriodDto> ReadAsync(
+        HttpClient client,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(RetentionPeriod(pharmacy), cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
         return (await response.Content.ReadFromJsonAsync<CertificationRetentionPeriodDto>(cancellationToken)).ShouldNotBeNull();
     }
 
-    private static async Task ShouldBeRefusedOnBothRoutesAsync(HttpClient client, Guid pharmacy, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedOnBothRoutesAsync(
+        HttpClient client,
+        Guid pharmacy,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         using var get = await client.GetAsync(RetentionPeriod(pharmacy), cancellationToken);
         await ShouldBeRefusedAsync(get, status, code, cancellationToken);
@@ -229,7 +305,11 @@ public class CertificationRetentionPeriodTests(AspireFixture aspire)
         await ShouldBeRefusedAsync(put, status, code, cancellationToken);
     }
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, $"{response.RequestMessage?.Method} answered: {body}");

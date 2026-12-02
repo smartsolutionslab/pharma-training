@@ -27,27 +27,34 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
 
     public int Commits { get; private set; }
 
-    public Task<Option<Assignment>> ReadAsync(AssignmentId assignment, CancellationToken cancellationToken)
+    public Task<Option<Assignment>> ReadAsync(
+        AssignmentId assignment,
+        CancellationToken cancellationToken)
     {
         var found = Stored.FirstOrDefault(stored => stored.Id == assignment);
-        if (found is null)
-        {
-            return Task.FromResult(Option<Assignment>.None);
-        }
+        if (found is null) return Task.FromResult(Option<Assignment>.None);
 
         return Task.FromResult(Option<Assignment>.Some(found));
     }
 
-    public Task<bool> HasFollowUpAsync(AssignmentId assignment, CancellationToken cancellationToken) =>
+    public Task<bool> HasFollowUpAsync(
+        AssignmentId assignment,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(stored => stored.Follows == assignment));
 
-    public Task<IReadOnlyList<Assignment>> InPharmacyAsync(PharmacyId pharmacy, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Assignment>> InPharmacyAsync(
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<Assignment> inPharmacy = [.. Stored.Where(assignment => assignment.Pharmacy == pharmacy)];
         return Task.FromResult(inPharmacy);
     }
 
-    public Task<IReadOnlySet<PersonId>> ActiveLearnersAsync(PharmacyId pharmacy, CourseId course, IReadOnlyCollection<PersonId> learners, CancellationToken cancellationToken)
+    public Task<IReadOnlySet<PersonId>> ActiveLearnersAsync(
+        PharmacyId pharmacy,
+        CourseId course,
+        IReadOnlyCollection<PersonId> learners,
+        CancellationToken cancellationToken)
     {
         IReadOnlySet<PersonId> active = Stored
             .Where(assignment => assignment.Pharmacy == pharmacy
@@ -59,7 +66,10 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
         return Task.FromResult(active);
     }
 
-    public Task<IReadOnlyList<Assignment>> ActiveOfLearnerAsync(PersonId learner, CourseId course, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Assignment>> ActiveOfLearnerAsync(
+        PersonId learner,
+        CourseId course,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<Assignment> active = Stored
             .Where(assignment => assignment.Learner == learner
@@ -72,7 +82,9 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
     public void Add(Assignment assignment) => added.Add(assignment);
 
     /// <summary>The stored instances themselves, so what the caller changes is "tracked" and stays changed.</summary>
-    public Task<IReadOnlyList<Assignment>> ActiveOfLearnerInEveryPharmacyAsync(PersonId learner, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Assignment>> ActiveOfLearnerInEveryPharmacyAsync(
+        PersonId learner,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<Assignment> active =
         [
@@ -83,16 +95,25 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
     }
 
     /// <summary>The stored instance itself, so what the caller changes is "tracked" and stays changed.</summary>
-    public Task<Option<Assignment>> FindInPharmacyAsync(PharmacyId pharmacy, AssignmentId assignment, CancellationToken cancellationToken) =>
+    public Task<Option<Assignment>> FindInPharmacyAsync(
+        PharmacyId pharmacy,
+        AssignmentId assignment,
+        CancellationToken cancellationToken) =>
         Task.FromResult(InPharmacy(pharmacy, assignment));
 
-    public Task<Option<Assignment>> ReadInPharmacyAsync(PharmacyId pharmacy, AssignmentId assignment, CancellationToken cancellationToken) =>
+    public Task<Option<Assignment>> ReadInPharmacyAsync(
+        PharmacyId pharmacy,
+        AssignmentId assignment,
+        CancellationToken cancellationToken) =>
         Task.FromResult(InPharmacy(pharmacy, assignment));
 
     /// <summary>How often a tracked read of a learner's active assignments in a pharmacy was asked for; a query asks for none.</summary>
     public int TrackedReadsOfLearnerInPharmacy { get; private set; }
 
-    public Task<IReadOnlyList<Assignment>> ReadActiveOfLearnerInPharmacyAsync(PersonId learner, PharmacyId pharmacy, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Assignment>> ReadActiveOfLearnerInPharmacyAsync(
+        PersonId learner,
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<Assignment> active =
         [
@@ -103,7 +124,10 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
         return Task.FromResult(active);
     }
 
-    public Task<IReadOnlyList<Assignment>> ActiveOfLearnerInPharmacyAsync(PersonId learner, PharmacyId pharmacy, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Assignment>> ActiveOfLearnerInPharmacyAsync(
+        PersonId learner,
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken)
     {
         TrackedReadsOfLearnerInPharmacy++;
         IReadOnlyList<Assignment> active =
@@ -155,13 +179,12 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
         return Success(Unit.Value);
     }
 
-    private Option<Assignment> InPharmacy(PharmacyId pharmacy, AssignmentId id)
+    private Option<Assignment> InPharmacy(
+        PharmacyId pharmacy,
+        AssignmentId id)
     {
         var found = Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
-        if (found is null)
-        {
-            return Option<Assignment>.None;
-        }
+        if (found is null) return Option<Assignment>.None;
 
         return Option<Assignment>.Some(found);
     }

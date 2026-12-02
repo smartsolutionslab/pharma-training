@@ -18,7 +18,9 @@ public class CourseThumbnailReleasedV1ConsumerTimeoutTests
     [Fact]
     public void Its_chain_is_given_thirty_minutes_instead_of_wolverines_default()
     {
-        var chain = HandlerChain.For<CourseThumbnailReleasedV1Consumer>(nameof(CourseThumbnailReleasedV1Consumer.HandleAsync), new HandlerGraph());
+        var chain = HandlerChain.For<CourseThumbnailReleasedV1Consumer>(
+            nameof(CourseThumbnailReleasedV1Consumer.HandleAsync),
+            new HandlerGraph());
 
         new ConsumerTimeoutPolicy().Apply([chain], new GenerationRules(), Substitute.For<IServiceContainer>());
 

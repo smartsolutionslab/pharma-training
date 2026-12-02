@@ -60,17 +60,17 @@ public sealed class RetentionPeriodEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         Ensure.That(request).IsNotNull();
-        var command = new SetRetentionPeriod(PharmacyOf(id), RequestedRetentionYears.From(request.Years), CertificationCaller.PersonOf(user));
+        var command = new SetRetentionPeriod(
+            PharmacyOf(id),
+            RequestedRetentionYears.From(request.Years),
+            CertificationCaller.PersonOf(user));
         return (await dispatcher.SendAsync(command, cancellationToken)).ToNoContentHttpResult();
     }
 
     /// <summary>The pharmacy the route names; the empty Guid names none, which the handler answers 404.</summary>
     private static Option<PharmacyId> PharmacyOf(Guid id)
     {
-        if (id == Guid.Empty)
-        {
-            return Option<PharmacyId>.None;
-        }
+        if (id == Guid.Empty) return Option<PharmacyId>.None;
 
         return Option<PharmacyId>.Some(PharmacyId.From(id));
     }

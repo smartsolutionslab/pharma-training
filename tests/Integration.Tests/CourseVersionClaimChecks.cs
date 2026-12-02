@@ -37,8 +37,21 @@ internal static class CourseVersionClaimChecks
         DateTimeOffset occurredAt,
         CancellationToken cancellationToken)
     {
-        var content = await ReleaseAsync(aspire, courseVersionId, chapters, TimeProvider.System.GetUtcNow(), cancellationToken);
-        return new Announcement(courseId, courseVersionId, versionNumber, title, validityMonths, description, content, new AnnouncementMetadata(eventIdentifier, occurredAt));
+        var content = await ReleaseAsync(
+            aspire,
+            courseVersionId,
+            chapters,
+            TimeProvider.System.GetUtcNow(),
+            cancellationToken);
+        return new Announcement(
+            courseId,
+            courseVersionId,
+            versionNumber,
+            title,
+            validityMonths,
+            description,
+            content,
+            new AnnouncementMetadata(eventIdentifier, occurredAt));
     }
 
     /// <summary>
@@ -46,12 +59,21 @@ internal static class CourseVersionClaimChecks
     /// same bytes), and answers the claim check on it with a read URL signed at <paramref name="signedAt"/>: one signed
     /// more than fifteen minutes ago has expired.
     /// </summary>
-    public static async Task<ContentReleaseV1> ReleaseAsync<TChapter>(AspireFixture aspire, Guid courseVersionId, IReadOnlyList<TChapter> chapters, DateTimeOffset signedAt, CancellationToken cancellationToken)
+    public static async Task<ContentReleaseV1> ReleaseAsync<TChapter>(
+        AspireFixture aspire,
+        Guid courseVersionId,
+        IReadOnlyList<TChapter> chapters,
+        DateTimeOffset signedAt,
+        CancellationToken cancellationToken)
     {
         var bytes = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, ChaptersOf(chapters)));
         var sha256 = ContentDocuments.Sha256Of(bytes);
         var name = BlobName.From($"course-versions/{courseVersionId:D}/published/content-{sha256}.json");
-        await new AzureBlobWrites(await EditorialBlobsAsync(aspire, cancellationToken)).CreateAsync(name, BinaryData.FromBytes(bytes), ContentType, cancellationToken);
+        await new AzureBlobWrites(await EditorialBlobsAsync(aspire, cancellationToken)).CreateAsync(
+            name,
+            BinaryData.FromBytes(bytes),
+            ContentType,
+            cancellationToken);
         var readUrl = await SignAsync(aspire, name.Value, signedAt, cancellationToken);
         return new ContentReleaseV1(sha256, readUrl.Url, readUrl.ExpiresAt);
     }
@@ -60,15 +82,27 @@ internal static class CourseVersionClaimChecks
     /// A read URL on a blob of Editorial's container, signed at <paramref name="signedAt"/> as Editorial signs a claim
     /// check's: for fifteen minutes, as an attachment of type <c>application/json</c>.
     /// </summary>
-    public static async Task<BlobUrl> SignAsync(AspireFixture aspire, string name, DateTimeOffset signedAt, CancellationToken cancellationToken) =>
+    public static async Task<BlobUrl> SignAsync(
+        AspireFixture aspire,
+        string name,
+        DateTimeOffset signedAt,
+        CancellationToken cancellationToken) =>
         await new AzureBlobUrls(await EditorialBlobsAsync(aspire, cancellationToken), new FakeTimeProvider(signedAt))
-            .CreateReadUrlAsync(BlobName.From(name), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment(ContentType), cancellationToken);
+            .CreateReadUrlAsync(
+                BlobName.From(name),
+                BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+                BlobReadHeaders.Attachment(ContentType),
+                cancellationToken);
 
     private static List<CourseChapterV1> ChaptersOf<TChapter>(IReadOnlyList<TChapter> chapters) =>
-        JsonSerializer.Deserialize<List<CourseChapterV1>>(JsonSerializer.SerializeToUtf8Bytes(chapters, JsonSerializerOptions.Web), JsonSerializerOptions.Web)
+        JsonSerializer.Deserialize<List<CourseChapterV1>>(
+            JsonSerializer.SerializeToUtf8Bytes(chapters, JsonSerializerOptions.Web),
+            JsonSerializerOptions.Web)
             ?? throw new InvalidOperationException("The chapters serialized to no list.");
 
-    private static async Task<IConfiguration> EditorialBlobsAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    private static async Task<IConfiguration> EditorialBlobsAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync("editorial-blobs", cancellationToken);
         var connectionString = await aspire.App.GetConnectionStringAsync("editorial-blobs", cancellationToken)
@@ -89,5 +123,7 @@ internal static class CourseVersionClaimChecks
         ContentReleaseV1 Content,
         AnnouncementMetadata Metadata);
 
-    public sealed record AnnouncementMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    public sealed record AnnouncementMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 }

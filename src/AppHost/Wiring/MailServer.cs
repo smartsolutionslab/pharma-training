@@ -48,7 +48,11 @@ public sealed class MailServer
 
     private readonly IResourceBuilder<ContainerResource>? stagingMailpit;
 
-    private MailServer(IResourceBuilder<ContainerResource> mailpit, IResourceBuilder<IResourceWithConnectionString> connectionString, IResourceBuilder<ParameterResource> from, IResourceBuilder<ParameterResource> ownerAddress)
+    private MailServer(
+        IResourceBuilder<ContainerResource> mailpit,
+        IResourceBuilder<IResourceWithConnectionString> connectionString,
+        IResourceBuilder<ParameterResource> from,
+        IResourceBuilder<ParameterResource> ownerAddress)
     {
         this.mailpit = mailpit;
         this.connectionString = connectionString;
@@ -56,14 +60,19 @@ public sealed class MailServer
         OwnerAddress = ownerAddress;
     }
 
-    private MailServer(PublishedSmtp published, IResourceBuilder<ParameterResource> ownerAddress)
+    private MailServer(
+        PublishedSmtp published,
+        IResourceBuilder<ParameterResource> ownerAddress)
     {
         this.published = published;
         From = published.From;
         OwnerAddress = ownerAddress;
     }
 
-    private MailServer(IResourceBuilder<ContainerResource> stagingMailpit, IResourceBuilder<ParameterResource> from, IResourceBuilder<ParameterResource> ownerAddress)
+    private MailServer(
+        IResourceBuilder<ContainerResource> stagingMailpit,
+        IResourceBuilder<ParameterResource> from,
+        IResourceBuilder<ParameterResource> ownerAddress)
     {
         this.stagingMailpit = stagingMailpit;
         From = from;
@@ -76,7 +85,9 @@ public sealed class MailServer
     /// <summary>The owner's address for operational alerts (#514): <c>owner-address</c>, with a default in run mode alone.</summary>
     public IResourceBuilder<ParameterResource> OwnerAddress { get; }
 
-    public static MailServer Add(IDistributedApplicationBuilder builder, DeploymentSecrets secrets)
+    public static MailServer Add(
+        IDistributedApplicationBuilder builder,
+        DeploymentSecrets secrets)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(secrets);
@@ -89,9 +100,15 @@ public sealed class MailServer
                 .WithEndpoint(targetPort: 1025, name: "smtp")
                 .WithHttpHealthCheck("/livez");
             // The services run on the host, not in the containers' network: they send to Mailpit's allocated port, without credentials.
-            var connectionString = builder.AddConnectionString(Name, ReferenceExpression.Create($"smtp://{mailpit.GetEndpoint("smtp").Property(EndpointProperty.HostAndPort)}"));
+            var connectionString = builder.AddConnectionString(
+                Name,
+                ReferenceExpression.Create($"smtp://{mailpit.GetEndpoint("smtp").Property(EndpointProperty.HostAndPort)}"));
             // Not owner@example.com, the realm user owner's address: an alert never lands among that user's mails.
-            return new MailServer(mailpit, connectionString, builder.AddParameter("mail-from", "noreply@example.com"), builder.AddParameter("owner-address", "alerts@example.com"));
+            return new MailServer(
+                mailpit,
+                connectionString,
+                builder.AddParameter("mail-from", "noreply@example.com"),
+                builder.AddParameter("owner-address", "alerts@example.com"));
         }
 
         var from = builder.AddParameter("smtp-from");
@@ -110,7 +127,9 @@ public sealed class MailServer
         // password nor a mail with its link travels in clear. Main.bicep does not URI-escape a value it assembles (Aspire
         // 13.6.5 drops a reference expression's :uri format there), so the SMTP user and password must be URI-safe
         // (docs/adr/0005), as the broker's are: Azure Communication Services' <resource>.<app id>.<tenant id> user is.
-        secrets.Store($"{Name}-connection-string", ReferenceExpression.Create($"smtp://{userName.Resource}:{password.Resource}@{host.Resource}:{SubmissionPort}"));
+        secrets.Store(
+            $"{Name}-connection-string",
+            ReferenceExpression.Create($"smtp://{userName.Resource}:{password.Resource}@{host.Resource}:{SubmissionPort}"));
         return new MailServer(new PublishedSmtp(host, from, userName, password), ownerAddress);
     }
 
@@ -118,7 +137,9 @@ public sealed class MailServer
     /// Keycloak's mail server: in run mode the realm names Mailpit, and Keycloak waits for it; published, the SMTP host,
     /// sender, user and password, the last two as Key Vault references.
     /// </summary>
-    internal IResourceBuilder<ContainerResource> ServeKeycloak(IResourceBuilder<ContainerResource> keycloak, DeploymentSecrets secrets)
+    internal IResourceBuilder<ContainerResource> ServeKeycloak(
+        IResourceBuilder<ContainerResource> keycloak,
+        DeploymentSecrets secrets)
     {
         ArgumentNullException.ThrowIfNull(keycloak);
         ArgumentNullException.ThrowIfNull(secrets);
@@ -127,7 +148,9 @@ public sealed class MailServer
         {
             return keycloak
                 .WithEnvironment("SMTP_HOST", stagingMailpit.GetEndpoint("smtp").Property(EndpointProperty.Host))
-                .WithEnvironment("SMTP_PORT", MailpitSmtpPort.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .WithEnvironment(
+                    "SMTP_PORT",
+                    MailpitSmtpPort.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .WithEnvironment("SMTP_STARTTLS", "false")
                 .WithEnvironment("SMTP_AUTH", "false")
                 .WithEnvironment("SMTP_FROM", From)
@@ -135,10 +158,7 @@ public sealed class MailServer
                 .WithEnvironment("SMTP_PASSWORD", string.Empty);
         }
 
-        if (published is null)
-        {
-            return keycloak.WaitFor(Mailpit);
-        }
+        if (published is null) return keycloak.WaitFor(Mailpit);
 
         return keycloak
             .WithEnvironment("SMTP_HOST", published.Host)
@@ -154,7 +174,9 @@ public sealed class MailServer
     /// A service's mail: the connection string <c>mail</c> (in run mode as a reference, published as the Key Vault secret
     /// <see cref="Add"/> stored), the sender, <c>Mail:From</c>, and the owner's address for alerts, <c>Mail:OwnerAddress</c>.
     /// </summary>
-    internal IResourceBuilder<T> ServeService<T>(IResourceBuilder<T> service, DeploymentSecrets secrets)
+    internal IResourceBuilder<T> ServeService<T>(
+        IResourceBuilder<T> service,
+        DeploymentSecrets secrets)
         where T : IResourceWithEnvironment
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -164,7 +186,9 @@ public sealed class MailServer
         {
             var smtp = stagingMailpit.GetEndpoint("smtp");
             return service
-                .WithEnvironment($"ConnectionStrings__{Name}", ReferenceExpression.Create($"smtp://{smtp.Property(EndpointProperty.HostAndPort)}"))
+                .WithEnvironment(
+                    $"ConnectionStrings__{Name}",
+                    ReferenceExpression.Create($"smtp://{smtp.Property(EndpointProperty.HostAndPort)}"))
                 .WithEnvironment("Mail__UnencryptedHost", smtp.Property(EndpointProperty.Host))
                 .WithEnvironment("Mail__From", From)
                 .WithEnvironment("Mail__OwnerAddress", OwnerAddress);
@@ -190,7 +214,11 @@ public sealed class MailServer
     /// <c>mailpit-ui-auth</c> (<c>user:password</c>, a Key Vault secret), its SMTP port inside the environment alone, one
     /// replica and no volume: a restart empties the inbox, which holds the end-to-end run's mails alone.
     /// </summary>
-    private static MailServer AddStagingMailpit(IDistributedApplicationBuilder builder, DeploymentSecrets secrets, IResourceBuilder<ParameterResource> from, IResourceBuilder<ParameterResource> ownerAddress)
+    private static MailServer AddStagingMailpit(
+        IDistributedApplicationBuilder builder,
+        DeploymentSecrets secrets,
+        IResourceBuilder<ParameterResource> from,
+        IResourceBuilder<ParameterResource> ownerAddress)
     {
         var inboxAuth = secrets.Secret("mailpit-ui-auth");
         var mailpit = builder.AddContainer("mailpit", MailpitImage)

@@ -6,15 +6,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 /// <summary>A copy of a version's test becomes the definition the aggregate scores against, its questions and options in position order. For scoring only.</summary>
 public static class TestDefinitionCopyMappings
 {
-    public static TestDefinition ToDefinition(this TestDefinitionCopy copy)
+    extension(TestDefinitionCopy copy)
     {
-        Ensure.That(copy).IsNotNull();
+        public TestDefinition ToDefinition()
+        {
+            Ensure.That(copy).IsNotNull();
 
-        return new TestDefinition(
-            CourseVersionId.From(copy.CourseVersionId),
-            [.. copy.Questions.OrderBy(question => question.Position).Select(ToDefinedQuestion)],
-            ScorePercent.From(copy.PassingScorePercent),
-            AttemptNumber.From(copy.MaxAttempts));
+            return new TestDefinition(
+                CourseVersionId.From(copy.CourseVersionId),
+                [.. copy.Questions.OrderBy(question => question.Position).Select(ToDefinedQuestion)],
+                ScorePercent.From(copy.PassingScorePercent),
+                AttemptNumber.From(copy.MaxAttempts));
+        }
     }
 
     private static DefinedQuestion ToDefinedQuestion(TestQuestionCopy question)

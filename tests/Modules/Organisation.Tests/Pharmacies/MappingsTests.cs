@@ -79,7 +79,9 @@ public class MappingsTests
     [Theory]
     [MemberData(nameof(JobFunctions))]
     public void A_job_function_travels_under_its_own_name_in_the_membership_started_event(JobFunction jobFunction) =>
-        Started(jobFunction, MembershipRole.Employee).ToIntegrationEvent().JobFunction.ToString().ShouldBe(jobFunction.ToString());
+        Started(
+            jobFunction,
+            MembershipRole.Employee).ToIntegrationEvent().JobFunction.ToString().ShouldBe(jobFunction.ToString());
 
     [Theory]
     [MemberData(nameof(MembershipRoles))]
@@ -148,13 +150,30 @@ public class MappingsTests
     [Fact]
     public void An_ended_membership_is_announced_with_every_field()
     {
-        var ended = new MembershipEnded(PharmacyId.New(), MembershipId.New(), PersonId.From(Guid.CreateVersion7()), Now);
+        var ended = new MembershipEnded(
+            PharmacyId.New(),
+            MembershipId.New(),
+            PersonId.From(Guid.CreateVersion7()),
+            Now);
 
         var announced = ended.ToIntegrationEvent();
 
-        announced.ShouldBe(new MembershipEndedV1(ended.Membership.Value, ended.Person.Value, ended.Pharmacy.Value, Now.Value));
+        announced.ShouldBe(new MembershipEndedV1(
+            ended.Membership.Value,
+            ended.Person.Value,
+            ended.Pharmacy.Value,
+            Now.Value));
     }
 
-    private static MembershipStarted Started(JobFunction jobFunction, MembershipRole role) =>
-        new(PharmacyId.New(), MembershipId.New(), PersonId.From(Guid.CreateVersion7()), DisplayName.From("Olaf Owner"), jobFunction, role, Now);
+    private static MembershipStarted Started(
+        JobFunction jobFunction,
+        MembershipRole role) =>
+        new(
+            PharmacyId.New(),
+            MembershipId.New(),
+            PersonId.From(Guid.CreateVersion7()),
+            DisplayName.From("Olaf Owner"),
+            jobFunction,
+            role,
+            Now);
 }

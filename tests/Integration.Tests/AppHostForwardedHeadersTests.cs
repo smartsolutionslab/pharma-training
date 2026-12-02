@@ -30,7 +30,10 @@ public class AppHostForwardedHeadersTests
             var configuration = await ExecutionConfigurationBuilder.Create(project)
                 .WithEnvironmentVariablesConfig()
                 .BuildAsync(builder.ExecutionContext, NullLogger.Instance, TestContext.Current.CancellationToken);
-            var variables = configuration.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+            var variables = configuration.EnvironmentVariables.ToDictionary(
+                variable => variable.Key,
+                variable => variable.Value,
+                StringComparer.Ordinal);
 
             variables.ShouldContainKey(Variable, $"{project.Name} does not trust the ingress's X-Forwarded-For hop.");
             variables[Variable].ShouldBe("true", $"{project.Name} does not trust the ingress's X-Forwarded-For hop.");

@@ -86,8 +86,17 @@ public class CourseVersionCoverageTests
     [Fact]
     public void A_pdf_chapter_holds_its_file_and_a_video_chapter_its_file_and_length()
     {
-        var pdf = Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Hygieneplan"), BlobReference.From("courses/plan.pdf"), PdfTextExtraction.NoText, null);
-        var video = Chapter.OfVideo(ChapterId.New(), ChapterTitle.From("Vorführung"), BlobReference.From("courses/demo.mp4"), VideoDuration.From(90));
+        var pdf = Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Hygieneplan"),
+            BlobReference.From("courses/plan.pdf"),
+            PdfTextExtraction.NoText,
+            null);
+        var video = Chapter.OfVideo(
+            ChapterId.New(),
+            ChapterTitle.From("Vorführung"),
+            BlobReference.From("courses/demo.mp4"),
+            VideoDuration.From(90));
 
         pdf.Kind.ShouldBe(ChapterKind.Pdf);
         pdf.File.ShouldBe(BlobReference.From("courses/plan.pdf"));
@@ -107,7 +116,14 @@ public class CourseVersionCoverageTests
         version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
         var stored = version.Chapters[0];
 
-        var replaced = version.ReplaceChapter(Chapter.OfPdf(first, ChapterTitle.From("Hygieneplan"), BlobReference.From("courses/plan.pdf"), PdfTextExtraction.NoText, null), Author);
+        var replaced = version.ReplaceChapter(
+            Chapter.OfPdf(
+                first,
+                ChapterTitle.From("Hygieneplan"),
+                BlobReference.From("courses/plan.pdf"),
+                PdfTextExtraction.NoText,
+                null),
+            Author);
 
         replaced.IsSuccess.ShouldBeTrue();
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([first, second]);
@@ -125,7 +141,13 @@ public class CourseVersionCoverageTests
     {
         var version = DraftWithChapter(out var chapter);
 
-        version.ReplaceChapter(Chapter.OfVideo(chapter, ChapterTitle.From("Vorführung"), BlobReference.From("courses/demo.mp4"), VideoDuration.From(90)), Author)
+        version.ReplaceChapter(
+            Chapter.OfVideo(
+                chapter,
+                ChapterTitle.From("Vorführung"),
+                BlobReference.From("courses/demo.mp4"),
+                VideoDuration.From(90)),
+            Author)
             .IsSuccess.ShouldBeTrue();
 
         var replaced = version.Chapters.ShouldHaveSingleItem();
@@ -304,7 +326,11 @@ public class CourseVersionCoverageTests
     public void A_question_with_fewer_than_two_options_cannot_be_approved()
     {
         var version = DraftWithChapter(out var chapter);
-        var lonely = new DraftedQuestion(QuestionText.From("Wie oft?"), QuestionType.SingleChoice, chapter, [(AnswerText.From("Täglich"), Correctness.Correct)]);
+        var lonely = new DraftedQuestion(
+            QuestionText.From("Wie oft?"),
+            QuestionType.SingleChoice,
+            chapter,
+            [(AnswerText.From("Täglich"), Correctness.Correct)]);
         var id = version.AddQuestion(QuestionId.New(), lonely, AnswerOptionId.New).Value;
 
         var approved = version.ApproveQuestion(id, Author, AuthorsName, Now);
@@ -343,7 +369,9 @@ public class CourseVersionCoverageTests
     public void A_question_in_review_can_still_be_approved()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var id = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
@@ -359,7 +387,10 @@ public class CourseVersionCoverageTests
         var version = DraftWithChapter(out var chapter);
         var stranger = ChapterId.New();
 
-        var applied = version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(stranger)], QuestionId.New, AnswerOptionId.New);
+        var applied = version.ApplyAiTestDraft(
+            [SingleChoice(chapter), SingleChoice(stranger)],
+            QuestionId.New,
+            AnswerOptionId.New);
 
         applied.Error.ShouldBe(new ChapterNotFound(version.Id, stranger));
         version.Questions.ShouldBeEmpty();
@@ -371,9 +402,14 @@ public class CourseVersionCoverageTests
     {
         var version = DraftWithChapter(out var chapter);
 
-        version.ApplyAiTestDraft([SingleChoice(chapter), SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.ApplyAiTestDraft(
+            [SingleChoice(chapter), SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
 
-        version.DomainEvents.OfType<AiTestDraftApplied>().ShouldHaveSingleItem().ShouldBe(new AiTestDraftApplied(version.Id, QuestionCount.From(2)));
+        version.DomainEvents.OfType<AiTestDraftApplied>().ShouldHaveSingleItem().ShouldBe(new AiTestDraftApplied(
+            version.Id,
+            QuestionCount.From(2)));
     }
 
     [Fact]
@@ -408,7 +444,9 @@ public class CourseVersionCoverageTests
 
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.SubmittedBy.ShouldBe(Author);
-        version.DomainEvents.OfType<SubmittedForReview>().ShouldHaveSingleItem().ShouldBe(new SubmittedForReview(version.Id, Author));
+        version.DomainEvents.OfType<SubmittedForReview>().ShouldHaveSingleItem().ShouldBe(new SubmittedForReview(
+            version.Id,
+            Author));
     }
 
     [Fact]
@@ -425,8 +463,16 @@ public class CourseVersionCoverageTests
         var draft = Draft();
         var inReview = InReview();
 
-        var fromDraft = draft.ReturnToDraft(Reviewer, ReviewersName, ReturnReason.From("Kapitel 2 braucht eine Quelle."), Now);
-        var fromReview = inReview.ReturnToDraft(Reviewer, ReviewersName, ReturnReason.From("Kapitel 2 braucht eine Quelle."), Now);
+        var fromDraft = draft.ReturnToDraft(
+            Reviewer,
+            ReviewersName,
+            ReturnReason.From("Kapitel 2 braucht eine Quelle."),
+            Now);
+        var fromReview = inReview.ReturnToDraft(
+            Reviewer,
+            ReviewersName,
+            ReturnReason.From("Kapitel 2 braucht eine Quelle."),
+            Now);
 
         fromDraft.Error.Value.ShouldBe(new NotInReview(draft.Id, CourseVersionStatus.Draft));
         fromDraft.Error.Value.ShouldBeOfType<NotInReview>().Code.ShouldBe("editorial.not-in-review");
@@ -439,7 +485,10 @@ public class CourseVersionCoverageTests
     {
         var version = DraftWithChapter(out _);
 
-        version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now).Error.Value.ShouldBe(new NotInReview(version.Id, CourseVersionStatus.Draft));
+        version.Publish(
+            Reviewer,
+            ReviewPolicy.SingleEditor,
+            Now).Error.Value.ShouldBe(new NotInReview(version.Id, CourseVersionStatus.Draft));
         version.Status.ShouldBe(CourseVersionStatus.Draft);
     }
 
@@ -463,14 +512,22 @@ public class CourseVersionCoverageTests
         var unapproved = Draft();
         var chapter = ChapterId.New();
         unapproved.AddChapter(TextChapter(chapter)).IsSuccess.ShouldBeTrue();
-        unapproved.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        unapproved.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         unapproved.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         unapproved.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
         unapproved.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         var approved = InReview();
 
-        unapproved.Publish(Reviewer, ReviewPolicy.SingleEditor, Now).Error.Value.ShouldBeOfType<QuestionNotApproved>().Code.ShouldBe("editorial.question-not-approved");
-        approved.Publish(Author, ReviewPolicy.FourEyes, Now).Error.Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe("editorial.four-eyes");
+        unapproved.Publish(
+            Reviewer,
+            ReviewPolicy.SingleEditor,
+            Now).Error.Value.ShouldBeOfType<QuestionNotApproved>().Code.ShouldBe("editorial.question-not-approved");
+        approved.Publish(
+            Author,
+            ReviewPolicy.FourEyes,
+            Now).Error.Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe("editorial.four-eyes");
     }
 
     [Fact]
@@ -493,7 +550,10 @@ public class CourseVersionCoverageTests
         version.Retire(Reviewer, Now).IsSuccess.ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.Retired);
-        version.DomainEvents.OfType<CourseVersionRetired>().ShouldHaveSingleItem().ShouldBe(new CourseVersionRetired(version.Id, version.Course, Reviewer));
+        version.DomainEvents.OfType<CourseVersionRetired>().ShouldHaveSingleItem().ShouldBe(new CourseVersionRetired(
+            version.Id,
+            version.Course,
+            Reviewer));
     }
 
     [Fact]
@@ -543,8 +603,18 @@ public class CourseVersionCoverageTests
         var draft = Draft();
         var inReview = InReview();
 
-        var fromDraft = draft.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New);
-        var fromReview = inReview.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New);
+        var fromDraft = draft.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New);
+        var fromReview = inReview.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New);
 
         fromDraft.Error.ShouldBe(new NotPublished(draft.Id, CourseVersionStatus.Draft));
         fromReview.Error.ShouldBe(new NotPublished(inReview.Id, CourseVersionStatus.InReview));
@@ -577,20 +647,30 @@ public class CourseVersionCoverageTests
         published.Status.ShouldBe(CourseVersionStatus.Published);
     }
 
-    private static DomainError Refusal(CourseVersion version, ChapterId chapter, string edit) => edit switch
-    {
-        "add a chapter" => version.AddChapter(TextChapter(ChapterId.New())).Error,
-        "replace a chapter" => version.ReplaceChapter(TextChapter(chapter, "Neu", "Neu: …"), Author).Error,
-        "remove a chapter" => version.RemoveChapter(chapter).Error,
-        "reorder the chapters" => version.ReorderChapters([chapter]).Error,
-        "rename" => version.Rename(CourseTitle.From("Anders")).Error,
-        "set the blueprint" => version.SetBlueprint(TestBlueprint.Default, Author).Error,
-        "apply an ai test draft" => version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Error,
-        "add a question" => version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Error,
-        "edit a question" => version.EditQuestion(version.Questions.Single().Id, SingleChoice(chapter), Author, AnswerOptionId.New).Error,
-        "remove a question" => version.RemoveQuestion(version.Questions.Single().Id).Error,
-        _ => throw new InvalidOperationException($"No edit is called '{edit}'."),
-    };
+    private static DomainError Refusal(
+        CourseVersion version,
+        ChapterId chapter,
+        string edit) => edit switch
+        {
+            "add a chapter" => version.AddChapter(TextChapter(ChapterId.New())).Error,
+            "replace a chapter" => version.ReplaceChapter(TextChapter(chapter, "Neu", "Neu: …"), Author).Error,
+            "remove a chapter" => version.RemoveChapter(chapter).Error,
+            "reorder the chapters" => version.ReorderChapters([chapter]).Error,
+            "rename" => version.Rename(CourseTitle.From("Anders")).Error,
+            "set the blueprint" => version.SetBlueprint(TestBlueprint.Default, Author).Error,
+            "apply an ai test draft" => version.ApplyAiTestDraft(
+                [SingleChoice(chapter)],
+                QuestionId.New,
+                AnswerOptionId.New).Error,
+            "add a question" => version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Error,
+            "edit a question" => version.EditQuestion(
+                version.Questions.Single().Id,
+                SingleChoice(chapter),
+                Author,
+                AnswerOptionId.New).Error,
+            "remove a question" => version.RemoveQuestion(version.Questions.Single().Id).Error,
+            _ => throw new InvalidOperationException($"No edit is called '{edit}'."),
+        };
 
     private static (CourseVersion Version, ChapterId First, ChapterId Second, ChapterId Third) ThreeChapters()
     {

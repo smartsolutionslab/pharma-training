@@ -21,7 +21,9 @@ public sealed record RecurrenceInterval : IValueObject<int>
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would.</summary>
-    public static bool TryFrom(int value, [NotNullWhen(true)] out RecurrenceInterval? result)
+    public static bool TryFrom(
+        int value,
+        [NotNullWhen(true)] out RecurrenceInterval? result)
     {
         result = value is >= MinimumMonths and <= MaximumMonths ? new RecurrenceInterval(value) : null;
         return result is not null;

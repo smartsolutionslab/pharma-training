@@ -28,7 +28,9 @@ public class ReturnToDraftTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var returned = await Handler().HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+        var returned = await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Draft);
@@ -41,12 +43,17 @@ public class ReturnToDraftTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var returned = await Handler().HandleAsync(new ReturnToDraft(version.Id, Approver, ApproversName, Reason), TestContext.Current.CancellationToken);
+        var returned = await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Approver, ApproversName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.IsSuccess.ShouldBeTrue();
         version.ReturnedBy.ShouldBe(Approver);
         version.ReturnedAt.ShouldBe(Timestamp.From(Start));
-        version.DomainEvents.OfType<CourseVersionReturned>().ShouldHaveSingleItem().ShouldBe(new CourseVersionReturned(version.Id, Approver, Reason));
+        version.DomainEvents.OfType<CourseVersionReturned>().ShouldHaveSingleItem().ShouldBe(new CourseVersionReturned(
+            version.Id,
+            Approver,
+            Reason));
         store.Commits.ShouldBe(1);
     }
 
@@ -56,7 +63,9 @@ public class ReturnToDraftTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var returned = await Handler().HandleAsync(new ReturnToDraft(version.Id, Approver, ApproversName, Reason), TestContext.Current.CancellationToken);
+        var returned = await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Approver, ApproversName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.IsSuccess.ShouldBeTrue();
         var record = store.Returns.ShouldHaveSingleItem();
@@ -73,7 +82,9 @@ public class ReturnToDraftTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var returned = await Handler().HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+        var returned = await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.IsSuccess.ShouldBeTrue();
         var record = store.Returns.ShouldHaveSingleItem();
@@ -87,11 +98,15 @@ public class ReturnToDraftTests
     {
         var version = InReview();
         store.Stored.Add(version);
-        (await Handler().HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        (await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         time.Advance(TimeSpan.FromHours(1));
 
-        (await Handler().HandleAsync(new ReturnToDraft(version.Id, Approver, ApproversName, OtherReason), TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        (await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Approver, ApproversName, OtherReason),
+            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
 
         store.Returns.Count.ShouldBe(2);
         store.Returns[0].ReturnedBy.ShouldBe(Reviewer);
@@ -111,7 +126,9 @@ public class ReturnToDraftTests
         var version = DraftWithChapter(out _);
         store.Stored.Add(version);
 
-        var returned = await Handler().HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+        var returned = await Handler().HandleAsync(
+            new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.Error.Code.ShouldBe("editorial.not-in-review");
         returned.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -123,7 +140,9 @@ public class ReturnToDraftTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var returned = await Handler().HandleAsync(new ReturnToDraft(CourseVersionId.New(), Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+        var returned = await Handler().HandleAsync(
+            new ReturnToDraft(CourseVersionId.New(), Reviewer, ReviewersName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.Error.Code.ShouldBe("editorial.course-version-not-found");
         returned.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -139,7 +158,9 @@ public class ReturnToDraftTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var returned = await new ReturnToDraftHandler(store, store, lostRace, time).HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+        var returned = await new ReturnToDraftHandler(store, store, lostRace, time).HandleAsync(
+            new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+            TestContext.Current.CancellationToken);
 
         returned.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
         returned.Error.Code.ShouldBe("editorial.course-version-changed");

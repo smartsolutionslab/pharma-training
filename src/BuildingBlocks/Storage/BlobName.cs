@@ -18,8 +18,12 @@ public sealed record BlobName : IValueObject<string>
         Ensure.That(value)
             .IsNotNullOrWhiteSpace()
             .HasMaxLength(MaxLength)
-            .Satisfies(name => !name.Any(character => character == '\\' || char.IsControl(character)), "must not contain a backslash or a control character.")
-            .Satisfies(name => name.Split('/').All(IsSegment), "must be a relative path whose segments are neither empty, '.' nor '..'.");
+            .Satisfies(
+                name => !name.Any(character => character == '\\' || char.IsControl(character)),
+                "must not contain a backslash or a control character.")
+            .Satisfies(
+                name => name.Split('/').All(IsSegment),
+                "must be a relative path whose segments are neither empty, '.' nor '..'.");
         return new BlobName(value);
     }
 

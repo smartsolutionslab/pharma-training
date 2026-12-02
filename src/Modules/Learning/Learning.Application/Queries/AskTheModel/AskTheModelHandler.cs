@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.
 /// </summary>
 public sealed class AskTheModelHandler(IChatClient model) : IQueryHandler<AskTheModel, Result<string, ApiError>>
 {
-    public async Task<Result<string, ApiError>> HandleAsync(AskTheModel query, CancellationToken cancellationToken)
+    public async Task<Result<string, ApiError>> HandleAsync(
+        AskTheModel query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 

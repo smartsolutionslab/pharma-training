@@ -75,14 +75,26 @@ public sealed record SeedPlan(
             User("demo-markt-leitung", "Andrea", "Brandt"),
             User("demo-rosen-leitung", "Michael", "Roth"),
             User("demo-loewen-leitung", "Sabine", "Löwe"),
-            .. markt.Concat(rosen).Concat(loewen).Select(employee => User(employee.Username, employee.FirstName, employee.LastName)),
+            .. markt.Concat(rosen).Concat(loewen).Select(employee => User(
+                employee.Username,
+                employee.FirstName,
+                employee.LastName)),
         ];
 
         DemoPharmacy[] pharmacies =
         [
-            new(Markt, "demo-markt-leitung", [.. markt.Select(employee => new DemoEmployee(employee.Username, employee.JobFunction))]),
-            new(Rosen, "demo-rosen-leitung", [.. rosen.Select(employee => new DemoEmployee(employee.Username, employee.JobFunction))]),
-            new(Loewen, "demo-loewen-leitung", [.. loewen.Select(employee => new DemoEmployee(employee.Username, employee.JobFunction))]),
+            new(
+                Markt,
+                "demo-markt-leitung",
+                [.. markt.Select(employee => new DemoEmployee(employee.Username, employee.JobFunction))]),
+            new(
+                Rosen,
+                "demo-rosen-leitung",
+                [.. rosen.Select(employee => new DemoEmployee(employee.Username, employee.JobFunction))]),
+            new(
+                Loewen,
+                "demo-loewen-leitung",
+                [.. loewen.Select(employee => new DemoEmployee(employee.Username, employee.JobFunction))]),
         ];
 
         string[] loewenAll = [.. loewen.Select(employee => employee.Username)];
@@ -111,10 +123,18 @@ public sealed record SeedPlan(
         return new SeedPlan(editors, users, pharmacies, DemoCourses(), scenarios);
     }
 
-    private static DemoUser User(string username, string firstName, string lastName, string? realmRole = null) =>
+    private static DemoUser User(
+        string username,
+        string firstName,
+        string lastName,
+        string? realmRole = null) =>
         new(username, firstName, lastName, $"{username}@example.com", realmRole);
 
-    private static DemoQuestion Question(string text, string correct, string wrong, string alsoWrong) =>
+    private static DemoQuestion Question(
+        string text,
+        string correct,
+        string wrong,
+        string alsoWrong) =>
         new(text, [new DemoOption(correct, true), new DemoOption(wrong, false), new DemoOption(alsoWrong, false)]);
 
     private static DemoCourse[] DemoCourses() =>
@@ -124,20 +144,40 @@ public sealed record SeedPlan(
             "Wie die Apotheke Hände, Flächen und Rezeptur sauber hält und wer im Hygieneplan wofür zuständig ist.",
             [
                 new("Händehygiene", "Die hygienische Händedesinfektion ist die wichtigste Einzelmaßnahme gegen die Übertragung von Erregern. Das Mittel wird mindestens 30 Sekunden lang auf allen Flächen der Hände verrieben.", [
-                    Question("Wie lange dauert eine hygienische Händedesinfektion mindestens?", "30 Sekunden", "5 Sekunden", "5 Minuten"),
-                    Question("Wann ist eine Händedesinfektion vorgeschrieben?", "Vor dem Herstellen einer Rezeptur", "Nur nach Dienstschluss", "Nur bei sichtbarer Verschmutzung"),
+                    Question(
+                        "Wie lange dauert eine hygienische Händedesinfektion mindestens?",
+                        "30 Sekunden",
+                        "5 Sekunden",
+                        "5 Minuten"),
+                    Question(
+                        "Wann ist eine Händedesinfektion vorgeschrieben?",
+                        "Vor dem Herstellen einer Rezeptur",
+                        "Nur nach Dienstschluss",
+                        "Nur bei sichtbarer Verschmutzung"),
                 ]),
                 new("Flächendesinfektion in der Rezeptur", "Arbeitsflächen in der Rezeptur werden vor und nach jeder Herstellung mit einem gelisteten Flächendesinfektionsmittel behandelt; die Einwirkzeit wird eingehalten.", [
-                    Question("Womit werden Arbeitsflächen in der Rezeptur desinfiziert?", "Mit einem gelisteten Flächendesinfektionsmittel", "Mit Leitungswasser", "Mit Glasreiniger"),
+                    Question(
+                        "Womit werden Arbeitsflächen in der Rezeptur desinfiziert?",
+                        "Mit einem gelisteten Flächendesinfektionsmittel",
+                        "Mit Leitungswasser",
+                        "Mit Glasreiniger"),
                 ]),
                 new("Der Hygieneplan", "Der Hygieneplan legt fest, wer was wann womit reinigt und desinfiziert. Alle Mitarbeitenden kennen ihn und bestätigen die Unterweisung.", [
-                    Question("Wer muss den Hygieneplan der Apotheke kennen?", "Alle Mitarbeitenden", "Nur die Apothekenleitung", "Nur das Reinigungspersonal"),
+                    Question(
+                        "Wer muss den Hygieneplan der Apotheke kennen?",
+                        "Alle Mitarbeitenden",
+                        "Nur die Apothekenleitung",
+                        "Nur das Reinigungspersonal"),
                 ]),
             ],
             new DemoBlueprint(4, 80, 12),
             [
                 new("Hygiene im Kundenkontakt", "Bei Kundinnen und Kunden mit Atemwegsinfekten wird Abstand gehalten; nach dem Kontakt werden die Hände desinfiziert.", [
-                    Question("Was gilt im Kontakt mit Kundschaft mit Atemwegsinfekt?", "Abstand halten und danach die Hände desinfizieren", "Nichts Besonderes", "Die Apotheke sofort schließen"),
+                    Question(
+                        "Was gilt im Kontakt mit Kundschaft mit Atemwegsinfekt?",
+                        "Abstand halten und danach die Hände desinfizieren",
+                        "Nichts Besonderes",
+                        "Die Apotheke sofort schließen"),
                 ]),
             ]),
         new(
@@ -145,14 +185,30 @@ public sealed record SeedPlan(
             "Wie Betäubungsmittel beliefert, dokumentiert und aufbewahrt werden, vom BtM-Rezept bis zum Nachweis.",
             [
                 new("Grundlagen des BtM-Verkehrs", "Der Verkehr mit Betäubungsmitteln ist im Betäubungsmittelgesetz und in der Betäubungsmittel-Verschreibungsverordnung geregelt.", [
-                    Question("Welches Gesetz regelt den Verkehr mit Betäubungsmitteln?", "Das Betäubungsmittelgesetz (BtMG)", "Allein das Ladenschlussgesetz", "Allein die Gewerbeordnung"),
+                    Question(
+                        "Welches Gesetz regelt den Verkehr mit Betäubungsmitteln?",
+                        "Das Betäubungsmittelgesetz (BtMG)",
+                        "Allein das Ladenschlussgesetz",
+                        "Allein die Gewerbeordnung"),
                 ]),
                 new("Das BtM-Rezept", "Ein BtM-Rezept wird innerhalb von sieben Tagen nach seiner Ausstellung beliefert. Teil I verbleibt in der Apotheke, Teil II dient der Abrechnung.", [
-                    Question("Wie lange darf ein BtM-Rezept nach seiner Ausstellung beliefert werden?", "Sieben Tage", "Drei Monate", "Ein Jahr"),
-                    Question("Welcher Teil des BtM-Rezepts verbleibt in der Apotheke?", "Teil I", "Teil III", "Keiner der Teile"),
+                    Question(
+                        "Wie lange darf ein BtM-Rezept nach seiner Ausstellung beliefert werden?",
+                        "Sieben Tage",
+                        "Drei Monate",
+                        "Ein Jahr"),
+                    Question(
+                        "Welcher Teil des BtM-Rezepts verbleibt in der Apotheke?",
+                        "Teil I",
+                        "Teil III",
+                        "Keiner der Teile"),
                 ]),
                 new("Dokumentation und Aufbewahrung", "Zu- und Abgänge werden lückenlos dokumentiert; die Nachweise werden drei Jahre aufbewahrt.", [
-                    Question("Wie lange werden die BtM-Nachweise aufbewahrt?", "Drei Jahre", "Drei Monate", "Dreißig Jahre"),
+                    Question(
+                        "Wie lange werden die BtM-Nachweise aufbewahrt?",
+                        "Drei Jahre",
+                        "Drei Monate",
+                        "Dreißig Jahre"),
                 ]),
             ],
             new DemoBlueprint(4, 80, 12),
@@ -162,14 +218,30 @@ public sealed record SeedPlan(
             "Wie Gesundheitsdaten am HV-Tisch und im Alltag geschützt werden und was bei einer Datenpanne zu tun ist.",
             [
                 new("Gesundheitsdaten", "Gesundheitsdaten gehören zu den besonderen Kategorien personenbezogener Daten und sind besonders geschützt.", [
-                    Question("Was sind Gesundheitsdaten nach der DSGVO?", "Besondere Kategorien personenbezogener Daten", "Öffentlich zugängliche Daten", "Anonyme Statistikdaten"),
+                    Question(
+                        "Was sind Gesundheitsdaten nach der DSGVO?",
+                        "Besondere Kategorien personenbezogener Daten",
+                        "Öffentlich zugängliche Daten",
+                        "Anonyme Statistikdaten"),
                 ]),
                 new("Diskretion am HV-Tisch", "Am HV-Tisch wird mit Diskretionsabstand und leise beraten. Auskünfte über die Medikation Dritter gibt es nur mit deren Einwilligung.", [
-                    Question("Wie wahren Sie Diskretion am HV-Tisch?", "Diskretionsabstand einhalten und leise beraten", "Die Medikation laut wiederholen", "Rezepte offen liegen lassen"),
-                    Question("Darf jemand ohne Einwilligung Auskunft über die Medikation eines Nachbarn erhalten?", "Nein", "Ja, immer", "Ja, wenn freundlich gefragt wird"),
+                    Question(
+                        "Wie wahren Sie Diskretion am HV-Tisch?",
+                        "Diskretionsabstand einhalten und leise beraten",
+                        "Die Medikation laut wiederholen",
+                        "Rezepte offen liegen lassen"),
+                    Question(
+                        "Darf jemand ohne Einwilligung Auskunft über die Medikation eines Nachbarn erhalten?",
+                        "Nein",
+                        "Ja, immer",
+                        "Ja, wenn freundlich gefragt wird"),
                 ]),
                 new("Datenpannen", "Eine Datenpanne wird sofort der Apothekenleitung oder dem Datenschutzbeauftragten gemeldet; die Meldefrist an die Behörde beträgt 72 Stunden.", [
-                    Question("Was tun Sie bei einer Datenpanne zuerst?", "Sofort die Leitung oder den Datenschutzbeauftragten informieren", "Abwarten, ob es jemand bemerkt", "Die Spuren löschen"),
+                    Question(
+                        "Was tun Sie bei einer Datenpanne zuerst?",
+                        "Sofort die Leitung oder den Datenschutzbeauftragten informieren",
+                        "Abwarten, ob es jemand bemerkt",
+                        "Die Spuren löschen"),
                 ]),
             ],
             new DemoBlueprint(4, 80, 12),
@@ -182,14 +254,30 @@ public sealed record SeedPlan(
                     Question("Welche Nummer wählen Sie für den Rettungsdienst?", "112", "110", "116 117"),
                 ]),
                 new("Bewusstlosigkeit", "Eine bewusstlose Person mit normaler Atmung wird in die stabile Seitenlage gebracht und bis zum Eintreffen des Rettungsdienstes beobachtet.", [
-                    Question("Wie lagern Sie eine bewusstlose Person mit normaler Atmung?", "In der stabilen Seitenlage", "Auf dem Bauch", "Sitzend an die Wand gelehnt"),
+                    Question(
+                        "Wie lagern Sie eine bewusstlose Person mit normaler Atmung?",
+                        "In der stabilen Seitenlage",
+                        "Auf dem Bauch",
+                        "Sitzend an die Wand gelehnt"),
                 ]),
                 new("Herz-Lungen-Wiederbelebung", "Ohne normale Atmung beginnen Sie sofort mit 30 Herzdruckmassagen und 2 Beatmungen, 5 bis 6 Zentimeter tief und 100- bis 120-mal pro Minute.", [
-                    Question("In welchem Verhältnis wechseln Herzdruckmassage und Beatmung?", "30 zu 2", "15 zu 1", "5 zu 5"),
-                    Question("Wie tief drücken Sie den Brustkorb eines Erwachsenen ein?", "5 bis 6 Zentimeter", "1 bis 2 Zentimeter", "10 bis 12 Zentimeter"),
+                    Question(
+                        "In welchem Verhältnis wechseln Herzdruckmassage und Beatmung?",
+                        "30 zu 2",
+                        "15 zu 1",
+                        "5 zu 5"),
+                    Question(
+                        "Wie tief drücken Sie den Brustkorb eines Erwachsenen ein?",
+                        "5 bis 6 Zentimeter",
+                        "1 bis 2 Zentimeter",
+                        "10 bis 12 Zentimeter"),
                 ]),
                 new("Notfallausstattung der Apotheke", "Der Notfallkoffer steht an einem bekannten, gut erreichbaren Ort; sein Inhalt wird regelmäßig geprüft.", [
-                    Question("Wo gehört der Notfallkoffer der Apotheke hin?", "An einen bekannten, gut erreichbaren Ort", "In den abgeschlossenen Keller", "In das Auto der Leitung"),
+                    Question(
+                        "Wo gehört der Notfallkoffer der Apotheke hin?",
+                        "An einen bekannten, gut erreichbaren Ort",
+                        "In den abgeschlossenen Keller",
+                        "In das Auto der Leitung"),
                 ]),
             ],
             new DemoBlueprint(5, 80, 24),

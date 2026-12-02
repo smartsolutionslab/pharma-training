@@ -92,7 +92,9 @@ public abstract partial class ModuleUnitOfWork<TContext>(IServiceProvider servic
         catch (Exception exception) when (EndedAsLostRace(exception) is { } ended)
         {
             LogLostRace(Logger, ended, ended.SqlState, typeof(TContext).Name);
-            foreach (var other in Leaves(exception).Distinct<Exception>(ReferenceEqualityComparer.Instance).Where(leaf => !ReferenceEquals(leaf, ended)))
+            foreach (var other in Leaves(exception).Distinct<Exception>(ReferenceEqualityComparer.Instance).Where(leaf => !ReferenceEquals(
+                leaf,
+                ended)))
             {
                 LogOtherFailure(Logger, other, typeof(TContext).Name);
             }
@@ -162,8 +164,15 @@ public abstract partial class ModuleUnitOfWork<TContext>(IServiceProvider servic
     };
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "PostgreSQL ended a save of {Context} with SqlState {SqlState}; answered as a lost race.")]
-    private static partial void LogLostRace(ILogger logger, Exception exception, string sqlState, string context);
+    private static partial void LogLostRace(
+        ILogger logger,
+        Exception exception,
+        string sqlState,
+        string context);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A save of {Context} that lost a race also failed otherwise; the save was answered as a lost race.")]
-    private static partial void LogOtherFailure(ILogger logger, Exception exception, string context);
+    private static partial void LogOtherFailure(
+        ILogger logger,
+        Exception exception,
+        string context);
 }

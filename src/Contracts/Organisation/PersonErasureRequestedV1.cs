@@ -7,4 +7,6 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 /// #115, so no module consumes it yet. It carries ids only, never a name or an address, so its envelope and its dead
 /// letter hold no personal data; the PersonId stays behind as the pseudonym.
 /// </summary>
-public sealed record PersonErasureRequestedV1(Guid ErasureId, Guid PersonId) : IntegrationEvent;
+public sealed record PersonErasureRequestedV1(
+    Guid ErasureId,
+    Guid PersonId) : IntegrationEvent;

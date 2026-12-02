@@ -10,7 +10,9 @@ public sealed record BlobReadHeaders
 {
     private static readonly string[] InlineTypes = ["application/pdf", "video/mp4"];
 
-    private BlobReadHeaders(string contentType, BlobDisposition disposition)
+    private BlobReadHeaders(
+        string contentType,
+        BlobDisposition disposition)
     {
         ContentType = contentType;
         Disposition = disposition;
@@ -24,7 +26,9 @@ public sealed record BlobReadHeaders
     public static BlobReadHeaders Inline(string contentType)
     {
         Guard(contentType)
-            .Satisfies(type => InlineTypes.Contains(type, StringComparer.Ordinal), "only application/pdf and video/mp4 are served inline.");
+            .Satisfies(
+                type => InlineTypes.Contains(type, StringComparer.Ordinal),
+                "only application/pdf and video/mp4 are served inline.");
         return new BlobReadHeaders(contentType, BlobDisposition.Inline);
     }
 

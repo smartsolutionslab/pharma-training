@@ -56,22 +56,34 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
             var expected = client == other ? HttpStatusCode.NotFound : HttpStatusCode.Unauthorized;
             using var read = await client.GetAsync(BySession(opened.Completed.SessionId), cancellationToken);
             using var started = await StartAsync(client, opened.ExaminationId, cancellationToken);
-            using var answered = await AnswerAsync(client, opened.ExaminationId, question.QuestionId, Right(question), cancellationToken);
+            using var answered = await AnswerAsync(
+                client,
+                opened.ExaminationId,
+                question.QuestionId,
+                Right(question),
+                cancellationToken);
             using var submitted = await SubmitAsync(client, opened.ExaminationId, cancellationToken);
 
             foreach (var response in new[] { read, started, answered, submitted })
             {
-                response.StatusCode.ShouldBe(expected, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}");
+                response.StatusCode.ShouldBe(
+                    expected,
+                    $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}");
                 if (client == other)
                 {
-                    (await EditorialWorkflow.CodeOfAsync(response, cancellationToken)).ShouldBe("assessment.examination-not-found");
+                    (await EditorialWorkflow.CodeOfAsync(
+                        response,
+                        cancellationToken)).ShouldBe("assessment.examination-not-found");
                 }
             }
         }
 
         // Nothing anyone else sent reached the learner's examination.
         (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken)).ShouldBe(["examination_opened"]);
-        (await ReadExaminationAsync(learner, opened.Completed.SessionId, cancellationToken)).Status.ShouldBe("Unlocked");
+        (await ReadExaminationAsync(
+            learner,
+            opened.Completed.SessionId,
+            cancellationToken)).Status.ShouldBe("Unlocked");
     }
 
     [Fact]
@@ -87,13 +99,17 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         started.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe($"/assessment/examinations/by-session/{opened.Completed.SessionId}");
         var attempt = await BodyOfAsync<AttemptBody>(started, cancellationToken);
         attempt.Number.ShouldBe(1);
-        attempt.Questions.Select(question => question.Id).ShouldBe(opened.Definition.Questions.Select(question => question.QuestionId), ignoreOrder: true);
+        attempt.Questions.Select(question => question.Id).ShouldBe(
+            opened.Definition.Questions.Select(question => question.QuestionId),
+            ignoreOrder: true);
         foreach (var question in attempt.Questions)
         {
             var defined = opened.Definition.Questions.Single(candidate => candidate.QuestionId == question.Id);
             question.Type.ShouldBe(defined.Type);
             question.Text.ShouldBe(defined.Text);
-            question.Options.ShouldBe([.. defined.Options.Select(option => new OptionBody(option.AnswerOptionId, option.Text))], ignoreOrder: true);
+            question.Options.ShouldBe(
+                [.. defined.Options.Select(option => new OptionBody(option.AnswerOptionId, option.Text))],
+                ignoreOrder: true);
             question.ChosenOptionIds.ShouldBeEmpty();
         }
 
@@ -123,7 +139,9 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         using var second = await StartAsync(client, opened.ExaminationId, cancellationToken);
 
         second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await EditorialWorkflow.CodeOfAsync(second, cancellationToken)).ShouldBe("assessment.examination-not-unlocked");
+        (await EditorialWorkflow.CodeOfAsync(
+            second,
+            cancellationToken)).ShouldBe("assessment.examination-not-unlocked");
         (await StoredQuestionOrdersAsync(aspire, opened.ExaminationId, cancellationToken)).Count.ShouldBe(1);
     }
 
@@ -137,7 +155,9 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         using var started = await StartAsync(client, opened.ExaminationId, cancellationToken);
 
         started.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await EditorialWorkflow.CodeOfAsync(started, cancellationToken)).ShouldBe("assessment.test-definition-missing");
+        (await EditorialWorkflow.CodeOfAsync(
+            started,
+            cancellationToken)).ShouldBe("assessment.test-definition-missing");
         (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken)).ShouldBe(["examination_opened"]);
         (await ReadExaminationAsync(client, opened.Completed.SessionId, cancellationToken)).MaxAttempts.ShouldBeNull();
     }
@@ -149,16 +169,24 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("employee-a");
         var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, ConcurrentStarts).Select(_ => StartAsync(client, opened.ExaminationId, cancellationToken)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, ConcurrentStarts).Select(_ => StartAsync(
+            client,
+            opened.ExaminationId,
+            cancellationToken)));
         try
         {
             var statuses = responses.Select(response => response.StatusCode).ToList();
             statuses.Count(status => status == HttpStatusCode.Created).ShouldBe(1, string.Join(", ", statuses));
             foreach (var refused in responses.Where(response => response.StatusCode != HttpStatusCode.Created))
             {
-                refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync(cancellationToken));
+                refused.StatusCode.ShouldBe(
+                    HttpStatusCode.Conflict,
+                    await refused.Content.ReadAsStringAsync(cancellationToken));
                 // A start that lost the race on the stream is told it changed; one PostgreSQL ended as a deadlock is told to try again.
-                (await EditorialWorkflow.CodeOfAsync(refused, cancellationToken)).ShouldBeOneOf("assessment.examination-not-unlocked", "assessment.examination-changed", "assessment.concurrent-save");
+                (await EditorialWorkflow.CodeOfAsync(refused, cancellationToken)).ShouldBeOneOf(
+                    "assessment.examination-not-unlocked",
+                    "assessment.examination-changed",
+                    "assessment.concurrent-save");
             }
         }
         finally
@@ -169,7 +197,10 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
             }
         }
 
-        (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken)).Count(type => type == "attempt_started").ShouldBe(1);
+        (await EventTypesAsync(
+            aspire,
+            opened.ExaminationId,
+            cancellationToken)).Count(type => type == "attempt_started").ShouldBe(1);
     }
 
     /// <summary>#48's "a reload keeps the answers": the last answer to each question comes back with the examination.</summary>
@@ -181,22 +212,44 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
         using (var started = await StartAsync(client, opened.ExaminationId, cancellationToken))
         {
-            started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
+            started.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                await started.Content.ReadAsStringAsync(cancellationToken));
         }
 
         var single = opened.Definition.Questions[0];
         var multiple = opened.Definition.Questions[1];
 
-        using var wrong = await AnswerAsync(client, opened.ExaminationId, single.QuestionId, Wrong(single), cancellationToken);
-        using var right = await AnswerAsync(client, opened.ExaminationId, single.QuestionId, Right(single), cancellationToken);
-        using var several = await AnswerAsync(client, opened.ExaminationId, multiple.QuestionId, Right(multiple), cancellationToken);
+        using var wrong = await AnswerAsync(
+            client,
+            opened.ExaminationId,
+            single.QuestionId,
+            Wrong(single),
+            cancellationToken);
+        using var right = await AnswerAsync(
+            client,
+            opened.ExaminationId,
+            single.QuestionId,
+            Right(single),
+            cancellationToken);
+        using var several = await AnswerAsync(
+            client,
+            opened.ExaminationId,
+            multiple.QuestionId,
+            Right(multiple),
+            cancellationToken);
 
         wrong.StatusCode.ShouldBe(HttpStatusCode.NoContent, await wrong.Content.ReadAsStringAsync(cancellationToken));
         right.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         several.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        var current = (await ReadExaminationAsync(client, opened.Completed.SessionId, cancellationToken)).CurrentAttempt.ShouldNotBeNull();
+        var current = (await ReadExaminationAsync(
+            client,
+            opened.Completed.SessionId,
+            cancellationToken)).CurrentAttempt.ShouldNotBeNull();
         current.Questions.Single(question => question.Id == single.QuestionId).ChosenOptionIds.ShouldBe(Right(single));
-        current.Questions.Single(question => question.Id == multiple.QuestionId).ChosenOptionIds.ShouldBe(Right(multiple), ignoreOrder: true);
+        current.Questions.Single(question => question.Id == multiple.QuestionId).ChosenOptionIds.ShouldBe(
+            Right(multiple),
+            ignoreOrder: true);
         (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken))
             .ShouldBe(["examination_opened", "attempt_started", "question_answered", "question_answered", "question_answered"]);
     }
@@ -211,7 +264,12 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         var multiple = opened.Definition.Questions[1];
 
         // Before any attempt: no open attempt to answer.
-        using (var early = await AnswerAsync(client, opened.ExaminationId, single.QuestionId, Right(single), cancellationToken))
+        using (var early = await AnswerAsync(
+            client,
+            opened.ExaminationId,
+            single.QuestionId,
+            Right(single),
+            cancellationToken))
         {
             early.StatusCode.ShouldBe(HttpStatusCode.Conflict);
             (await EditorialWorkflow.CodeOfAsync(early, cancellationToken)).ShouldBe("assessment.no-open-attempt");
@@ -219,33 +277,71 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
 
         using (var started = await StartAsync(client, opened.ExaminationId, cancellationToken))
         {
-            started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
+            started.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                await started.Content.ReadAsStringAsync(cancellationToken));
         }
 
         var bothOptions = single.Options.Select(option => option.AnswerOptionId).ToList();
-        await ShouldRefuseAsync(single.QuestionId, bothOptions, HttpStatusCode.UnprocessableEntity, "assessment.single-choice-takes-one-option");
-        await ShouldRefuseAsync(single.QuestionId, [multiple.Options[0].AnswerOptionId], HttpStatusCode.UnprocessableEntity, "assessment.option-not-in-question");
-        await ShouldRefuseAsync(Guid.CreateVersion7(), Right(single), HttpStatusCode.NotFound, "assessment.question-not-in-attempt");
+        await ShouldRefuseAsync(
+            single.QuestionId,
+            bothOptions,
+            HttpStatusCode.UnprocessableEntity,
+            "assessment.single-choice-takes-one-option");
+        await ShouldRefuseAsync(
+            single.QuestionId,
+            [multiple.Options[0].AnswerOptionId],
+            HttpStatusCode.UnprocessableEntity,
+            "assessment.option-not-in-question");
+        await ShouldRefuseAsync(
+            Guid.CreateVersion7(),
+            Right(single),
+            HttpStatusCode.NotFound,
+            "assessment.question-not-in-attempt");
         await ShouldRefuseAsync(single.QuestionId, [], HttpStatusCode.BadRequest, "invalid-argument");
-        await ShouldRefuseAsync(multiple.QuestionId, [multiple.Options[0].AnswerOptionId, multiple.Options[0].AnswerOptionId], HttpStatusCode.BadRequest, "invalid-argument");
+        await ShouldRefuseAsync(
+            multiple.QuestionId,
+            [multiple.Options[0].AnswerOptionId, multiple.Options[0].AnswerOptionId],
+            HttpStatusCode.BadRequest,
+            "invalid-argument");
         await ShouldRefuseAsync(multiple.QuestionId, [Guid.Empty], HttpStatusCode.BadRequest, "invalid-argument");
         await ShouldRefuseAsync(Guid.Empty, Right(single), HttpStatusCode.BadRequest, "invalid-argument");
-        (await EventTypesAsync(aspire, opened.ExaminationId, cancellationToken)).ShouldBe(["examination_opened", "attempt_started"]);
+        (await EventTypesAsync(
+            aspire,
+            opened.ExaminationId,
+            cancellationToken)).ShouldBe(["examination_opened", "attempt_started"]);
 
         using (var submitted = await SubmitAsync(client, opened.ExaminationId, cancellationToken))
         {
-            submitted.StatusCode.ShouldBe(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync(cancellationToken));
+            submitted.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await submitted.Content.ReadAsStringAsync(cancellationToken));
         }
 
-        await ShouldRefuseAsync(single.QuestionId, Right(single), HttpStatusCode.Conflict, "assessment.no-open-attempt");
+        await ShouldRefuseAsync(
+            single.QuestionId,
+            Right(single),
+            HttpStatusCode.Conflict,
+            "assessment.no-open-attempt");
         using var again = await SubmitAsync(client, opened.ExaminationId, cancellationToken);
         again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await EditorialWorkflow.CodeOfAsync(again, cancellationToken)).ShouldBe("assessment.no-open-attempt");
 
-        async Task ShouldRefuseAsync(Guid questionId, IReadOnlyList<Guid> optionIds, HttpStatusCode status, string code)
+        async Task ShouldRefuseAsync(
+            Guid questionId,
+            IReadOnlyList<Guid> optionIds,
+            HttpStatusCode status,
+            string code)
         {
-            using var refused = await AnswerAsync(client, opened.ExaminationId, questionId, optionIds, cancellationToken);
-            refused.StatusCode.ShouldBe(status, $"{questionId} [{string.Join(", ", optionIds)}]: {await refused.Content.ReadAsStringAsync(cancellationToken)}");
+            using var refused = await AnswerAsync(
+                client,
+                opened.ExaminationId,
+                questionId,
+                optionIds,
+                cancellationToken);
+            refused.StatusCode.ShouldBe(
+                status,
+                $"{questionId} [{string.Join(", ", optionIds)}]: {await refused.Content.ReadAsStringAsync(cancellationToken)}");
             (await EditorialWorkflow.CodeOfAsync(refused, cancellationToken)).ShouldBe(code);
         }
     }
@@ -277,7 +373,11 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
 
         var marker = await OpenExaminationAsync(aspire, client, cancellationToken);
         await AttemptAsync(client, marker, Right, cancellationToken);
-        var announced = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, received => SessionOf(received) == marker.Completed.SessionId, cancellationToken);
+        var announced = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            received => SessionOf(received) == marker.Completed.SessionId,
+            cancellationToken);
         var passed = announced.Where(received => SessionOf(received) == opened.Completed.SessionId).ShouldHaveSingleItem();
         passed.GetProperty("attemptId").GetGuid().ShouldBe(result.AttemptId);
         passed.GetProperty("sessionId").GetGuid().ShouldNotBe(opened.ExaminationId);
@@ -312,7 +412,11 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
 
         var marker = await OpenExaminationAsync(aspire, client, cancellationToken);
         await AttemptAsync(client, marker, Right, cancellationToken);
-        var announced = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, received => SessionOf(received) == marker.Completed.SessionId, cancellationToken);
+        var announced = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            received => SessionOf(received) == marker.Completed.SessionId,
+            cancellationToken);
         announced.ShouldNotContain(received => SessionOf(received) == opened.Completed.SessionId);
     }
 
@@ -339,9 +443,21 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         var single = opened.Definition.Questions[0];
         var multiple = opened.Definition.Questions[1];
 
-        var first = await AttemptAsync(client, opened, question => question.QuestionId == single.QuestionId ? Wrong(question) : Right(question), cancellationToken);
-        var second = await AttemptAsync(client, opened, question => question.QuestionId == multiple.QuestionId ? Wrong(question) : Right(question), cancellationToken);
-        var third = await AttemptAsync(client, opened, question => question.QuestionId == single.QuestionId ? Wrong(question) : Right(question), cancellationToken);
+        var first = await AttemptAsync(
+            client,
+            opened,
+            question => question.QuestionId == single.QuestionId ? Wrong(question) : Right(question),
+            cancellationToken);
+        var second = await AttemptAsync(
+            client,
+            opened,
+            question => question.QuestionId == multiple.QuestionId ? Wrong(question) : Right(question),
+            cancellationToken);
+        var third = await AttemptAsync(
+            client,
+            opened,
+            question => question.QuestionId == single.QuestionId ? Wrong(question) : Right(question),
+            cancellationToken);
 
         (first.Number, first.AttemptsLeft).ShouldBe((1, 2));
         first.ChaptersToRepeat.ShouldBe([single.ChapterId]);
@@ -356,7 +472,9 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         using var fourth = await StartAsync(client, opened.ExaminationId, cancellationToken);
 
         fourth.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await EditorialWorkflow.CodeOfAsync(fourth, cancellationToken)).ShouldBe("assessment.examination-not-unlocked");
+        (await EditorialWorkflow.CodeOfAsync(
+            fourth,
+            cancellationToken)).ShouldBe("assessment.examination-not-unlocked");
     }
 
     private static Guid SessionOf(JsonElement received) => received.GetProperty("sessionId").GetGuid();

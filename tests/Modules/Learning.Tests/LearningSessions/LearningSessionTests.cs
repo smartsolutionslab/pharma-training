@@ -78,7 +78,11 @@ public class LearningSessionTests
     {
         var session = Start();
 
-        session.RecordProgress(ChapterId.From(Guid.CreateVersion7()), ProgressPercent.Complete, Option<VideoDuration>.None, Now)
+        session.RecordProgress(
+            ChapterId.From(Guid.CreateVersion7()),
+            ProgressPercent.Complete,
+            Option<VideoDuration>.None,
+            Now)
             .Error.Value.ShouldBeOfType<ChapterNotInCourse>();
     }
 
@@ -129,7 +133,11 @@ public class LearningSessionTests
         session.Finish(Now);
         var stored = Pending(session).Count;
 
-        session.RecordProgress(Intro, ProgressPercent.Complete, DurationOf(Intro), Now).Error.Value.ShouldBeOfType<SessionFinishedAlready>();
+        session.RecordProgress(
+            Intro,
+            ProgressPercent.Complete,
+            DurationOf(Intro),
+            Now).Error.Value.ShouldBeOfType<SessionFinishedAlready>();
         session.ReopenChapters(Notice(), [Intro], Now).IsSuccess.ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored);
@@ -232,7 +240,10 @@ public class LearningSessionTests
         session.Finish(Now);
         var stored = Pending(session).Count;
 
-        session.ReopenChapters(Notice(), [Handbook, ChapterId.From(Guid.CreateVersion7())], Now).IsSuccess.ShouldBeTrue();
+        session.ReopenChapters(
+            Notice(),
+            [Handbook, ChapterId.From(Guid.CreateVersion7())],
+            Now).IsSuccess.ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored);
         session.Status.ShouldBe(SessionStatus.Finished);

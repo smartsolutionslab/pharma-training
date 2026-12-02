@@ -13,7 +13,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// </summary>
 public class AssignmentTestAccessTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
+        2027,
+        3,
+        1,
+        9,
+        0,
+        0,
+        TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
@@ -39,7 +46,9 @@ public class AssignmentTestAccessTests
     [Theory]
     [InlineData(1, 2)]
     [InlineData(2, 1)]
-    public void The_earliest_start_wins_whatever_order_the_starts_arrive_in(int first, int second)
+    public void The_earliest_start_wins_whatever_order_the_starts_arrive_in(
+        int first,
+        int second)
     {
         var assignment = Assign();
 
@@ -264,7 +273,15 @@ public class AssignmentTestAccessTests
     }
 
     private static Assignment Assign() =>
-        Assignment.Assign(AssignmentId.New(), Anna, Pharmacy, Hygiene, DueDate.On(Day(30)), null, Manager, Monday).Value;
+        Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            Pharmacy,
+            Hygiene,
+            DueDate.On(Day(30)),
+            null,
+            Manager,
+            Monday).Value;
 
     /// <summary>An assignment the learner started on day 1.</summary>
     private static Assignment Started()
@@ -275,7 +292,9 @@ public class AssignmentTestAccessTests
     }
 
     /// <summary>Applies the events in the order given, such as <c>"AE3,CC2"</c>.</summary>
-    private static void Apply(Assignment assignment, string order)
+    private static void Apply(
+        Assignment assignment,
+        string order)
     {
         foreach (var step in order.Split(','))
         {
@@ -324,7 +343,10 @@ public class AssignmentTestAccessTests
         }
     }
 
-    private static CalendarDate Day(int daysFromMonday) => CalendarDate.From(new DateOnly(2027, 3, 1).AddDays(daysFromMonday));
+    private static CalendarDate Day(int daysFromMonday) => CalendarDate.From(new DateOnly(
+        2027,
+        3,
+        1).AddDays(daysFromMonday));
 
     private static Timestamp Later(int days) => Timestamp.From(Monday.Value.AddDays(days));
 }

@@ -23,7 +23,9 @@ public sealed class DeploymentSecrets
 
     private bool grantsRegistered;
 
-    private DeploymentSecrets(IDistributedApplicationBuilder builder, IResourceBuilder<AzureKeyVaultResource>? vault)
+    private DeploymentSecrets(
+        IDistributedApplicationBuilder builder,
+        IResourceBuilder<AzureKeyVaultResource>? vault)
     {
         this.builder = builder;
         this.vault = vault;
@@ -62,7 +64,9 @@ public sealed class DeploymentSecrets
     /// A value made of secrets (a connection string with its password), stored in the vault as one secret, so a Container
     /// App can read it as one Key Vault reference; publish mode only.
     /// </summary>
-    public IResourceBuilder<AzureKeyVaultSecretResource> Store(string name, ReferenceExpression value)
+    public IResourceBuilder<AzureKeyVaultSecretResource> Store(
+        string name,
+        ReferenceExpression value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(value);
@@ -77,7 +81,9 @@ public sealed class DeploymentSecrets
     {
         ArgumentNullException.ThrowIfNull(parameter);
 
-        return stored.TryGetValue(parameter.Resource.Name, out var secret) && ReferenceEquals(secret.Resource.Value, parameter.Resource)
+        return stored.TryGetValue(parameter.Resource.Name, out var secret) && ReferenceEquals(
+            secret.Resource.Value,
+            parameter.Resource)
             ? secret
             : null;
     }
@@ -85,10 +91,7 @@ public sealed class DeploymentSecrets
     /// <summary>Records that each app's grants are registered (<see cref="SecretAccess"/>); false when they already were.</summary>
     internal bool RegisterGrants()
     {
-        if (grantsRegistered)
-        {
-            return false;
-        }
+        if (grantsRegistered) return false;
 
         grantsRegistered = true;
         return true;

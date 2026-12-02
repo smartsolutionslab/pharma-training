@@ -37,7 +37,11 @@ public sealed class MemberEndpoints : IEndpoint
                 return Result<PagedResult<PharmacyMemberDto>, ApiError>.Failure(PharmacyFailures.NotFound(id)).ToHttpResult();
             }
 
-            var query = new ListPharmacyMembers(PharmacyId.From(id), person.Value, page ?? Page.First, pageSize ?? PageSize.Default);
+            var query = new ListPharmacyMembers(
+                PharmacyId.From(id),
+                person.Value,
+                page ?? Page.First,
+                pageSize ?? PageSize.Default);
             return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
         }).RequireAuthorization();
 
@@ -49,10 +53,7 @@ public sealed class MemberEndpoints : IEndpoint
                 return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
             }
 
-            if (Unknown(id, membershipId) is { } unknown)
-            {
-                return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-            }
+            if (Unknown(id, membershipId) is { } unknown) return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
 
             var command = new EndMembership(PharmacyId.From(id), MembershipId.From(membershipId), person.Value);
             return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
@@ -77,10 +78,7 @@ public sealed class MemberEndpoints : IEndpoint
                 return Result<Unit, ApiError>.Failure(PharmacyFailures.InvalidMembershipRole()).ToHttpResult();
             }
 
-            if (Unknown(id, membershipId) is { } unknown)
-            {
-                return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-            }
+            if (Unknown(id, membershipId) is { } unknown) return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
 
             var command = new ChangeMembership(
                 PharmacyId.From(id),
@@ -93,17 +91,13 @@ public sealed class MemberEndpoints : IEndpoint
     }
 
     /// <summary>An empty id names nothing: answered as not found, as the other pharmacy endpoints do, before its factory would refuse it.</summary>
-    private static ApiError? Unknown(Guid pharmacy, Guid membership)
+    private static ApiError? Unknown(
+        Guid pharmacy,
+        Guid membership)
     {
-        if (pharmacy == Guid.Empty)
-        {
-            return PharmacyFailures.NotFound(pharmacy);
-        }
+        if (pharmacy == Guid.Empty) return PharmacyFailures.NotFound(pharmacy);
 
-        if (membership == Guid.Empty)
-        {
-            return PharmacyFailures.MembershipNotFound(membership);
-        }
+        if (membership == Guid.Empty) return PharmacyFailures.MembershipNotFound(membership);
 
         return null;
     }

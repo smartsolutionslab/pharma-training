@@ -59,7 +59,9 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
         await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
         await database.SeedMemberAsync(pharmacy, "employee-b", "Employee", "Pka", cancellationToken);
 
-        var listed = await owner.GetFromJsonAsync<Paged<Member>>(ListUri(pharmacy, "members", "?page=2&pageSize=2"), cancellationToken);
+        var listed = await owner.GetFromJsonAsync<Paged<Member>>(
+            ListUri(pharmacy, "members", "?page=2&pageSize=2"),
+            cancellationToken);
 
         listed.ShouldNotBeNull();
         listed.Items.ShouldHaveSingleItem().MembershipId.ShouldBe(ownMembership);
@@ -76,13 +78,45 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var now = TimeProvider.System.GetUtcNow();
         var (latestMail, sooner, expiredMail) = (Invitee(), Invitee(), Invitee());
-        var latest = await database.InsertInvitationAsync(pharmacy, latestMail, TokenHash(), "Invited", cancellationToken, now.AddDays(10), "Manager", "Pharmacist");
-        var expired = await database.InsertInvitationAsync(pharmacy, expiredMail, TokenHash(), "Invited", cancellationToken, now.AddDays(-1), "Employee", "Pka");
-        var soon = await database.InsertInvitationAsync(pharmacy, sooner, TokenHash(), "Invited", cancellationToken, now.AddDays(3), "Employee", "Trainee");
-        await database.InsertInvitationAsync(pharmacy, Invitee(), TokenHash(), "Revoked", cancellationToken, now.AddDays(1));
+        var latest = await database.InsertInvitationAsync(
+            pharmacy,
+            latestMail,
+            TokenHash(),
+            "Invited",
+            cancellationToken,
+            now.AddDays(10),
+            "Manager",
+            "Pharmacist");
+        var expired = await database.InsertInvitationAsync(
+            pharmacy,
+            expiredMail,
+            TokenHash(),
+            "Invited",
+            cancellationToken,
+            now.AddDays(-1),
+            "Employee",
+            "Pka");
+        var soon = await database.InsertInvitationAsync(
+            pharmacy,
+            sooner,
+            TokenHash(),
+            "Invited",
+            cancellationToken,
+            now.AddDays(3),
+            "Employee",
+            "Trainee");
+        await database.InsertInvitationAsync(
+            pharmacy,
+            Invitee(),
+            TokenHash(),
+            "Revoked",
+            cancellationToken,
+            now.AddDays(1));
         await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
 
-        var listed = await owner.GetFromJsonAsync<Paged<Invitation>>(ListUri(pharmacy, "invitations"), cancellationToken);
+        var listed = await owner.GetFromJsonAsync<Paged<Invitation>>(
+            ListUri(pharmacy, "invitations"),
+            cancellationToken);
 
         listed.ShouldNotBeNull();
         listed.Items.Select(invitation => invitation.MembershipId).ShouldBe([expired, soon, latest]);
@@ -110,11 +144,15 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var ben = await database.SeedMemberAsync(pharmacy, "employee-b", "Employee", "Pta", cancellationToken);
-        using var ended = await owner.DeleteAsync(new Uri($"/organisation/pharmacies/{pharmacy}/members/{ben}", UriKind.Relative), cancellationToken);
+        using var ended = await owner.DeleteAsync(
+            new Uri($"/organisation/pharmacies/{pharmacy}/members/{ben}", UriKind.Relative),
+            cancellationToken);
         ended.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         var members = await owner.GetFromJsonAsync<Paged<Member>>(ListUri(pharmacy, "members"), cancellationToken);
-        var invitations = await owner.GetFromJsonAsync<Paged<Invitation>>(ListUri(pharmacy, "invitations"), cancellationToken);
+        var invitations = await owner.GetFromJsonAsync<Paged<Invitation>>(
+            ListUri(pharmacy, "invitations"),
+            cancellationToken);
 
         members.ShouldNotBeNull();
         members.Items.Select(member => member.MembershipId).ShouldNotContain(ben);
@@ -151,7 +189,11 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
 
         using var refused = await employee.GetAsync(ListUri(pharmacy, list), cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
     }
 
     [Theory]
@@ -166,7 +208,11 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
 
         using var refused = await visitor.GetAsync(ListUri(pharmacy, list), cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Theory]
@@ -195,7 +241,9 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
 
         using var refused = await owner.GetAsync(ListUri(pharmacy, list, "?pageSize=101"), cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Theory]
@@ -209,44 +257,89 @@ public class OrganisationMemberListsTests(AspireFixture aspire)
 
         using var refused = await owner.GetAsync(ListUri(Guid.Empty, list), cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
     }
 
-    private static Uri ListUri(Guid pharmacy, string list, string query = "") =>
+    private static Uri ListUri(
+        Guid pharmacy,
+        string list,
+        string query = "") =>
         new($"/organisation/pharmacies/{pharmacy}/{list}{query}", UriKind.Relative);
 
     private static string Invitee() => $"invitee-{Guid.CreateVersion7():N}@example.org";
 
     private static string TokenHash() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> MembershipOfAsync(HttpClient client, Guid pharmacy, CancellationToken cancellationToken)
+    private static async Task<Guid> MembershipOfAsync(
+        HttpClient client,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
-        var read = await client.GetFromJsonAsync<MyPharmacy>(new Uri($"/organisation/pharmacies/{pharmacy}", UriKind.Relative), cancellationToken);
+        var read = await client.GetFromJsonAsync<MyPharmacy>(
+            new Uri($"/organisation/pharmacies/{pharmacy}", UriKind.Relative),
+            cancellationToken);
         return read!.MembershipId;
     }
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
+        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web);
         (problem?.Code).ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
     }
 
-    private sealed record Paged<T>(List<T> Items, int TotalCount, int Page, int PageSize);
+    private sealed record Paged<T>(
+        List<T> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
-    private sealed record Member(Guid MembershipId, Guid PersonId, string Name, string JobFunction, string Role, DateTimeOffset Since);
+    private sealed record Member(
+        Guid MembershipId,
+        Guid PersonId,
+        string Name,
+        string JobFunction,
+        string Role,
+        DateTimeOffset Since);
 
-    private sealed record Invitation(Guid MembershipId, string Email, string JobFunction, string Role, DateTimeOffset ExpiresAt);
+    private sealed record Invitation(
+        Guid MembershipId,
+        string Email,
+        string JobFunction,
+        string Role,
+        DateTimeOffset ExpiresAt);
 
-    private sealed record MyPharmacy(Guid Id, string Name, Guid MembershipId, string Role, string JobFunction, bool CanManageMembers, bool CanAssignCourses);
+    private sealed record MyPharmacy(
+        Guid Id,
+        string Name,
+        Guid MembershipId,
+        string Role,
+        string JobFunction,
+        bool CanManageMembers,
+        bool CanAssignCourses);
 
     private sealed record Problem(string Code);
 }

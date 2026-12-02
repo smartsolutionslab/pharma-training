@@ -30,7 +30,11 @@ public sealed class AzureBlobWritesTests : IDisposable
         service.AnswerWith(HttpStatusCode.Created, errorCode: null);
         var content = "%PDF-1.7"u8.ToArray();
 
-        var outcome = await Writes().CreateAsync(Name, BinaryData.FromBytes(content), "application/pdf", TestContext.Current.CancellationToken);
+        var outcome = await Writes().CreateAsync(
+            Name,
+            BinaryData.FromBytes(content),
+            "application/pdf",
+            TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(BlobWriteOutcome.Created);
         var put = service.Requests.ShouldHaveSingleItem();
@@ -44,11 +48,17 @@ public sealed class AzureBlobWritesTests : IDisposable
     [Theory]
     [InlineData(HttpStatusCode.Conflict, "BlobAlreadyExists")]
     [InlineData(HttpStatusCode.PreconditionFailed, "ConditionNotMet")]
-    public async Task A_blob_already_under_the_name_is_already_there(HttpStatusCode status, string errorCode)
+    public async Task A_blob_already_under_the_name_is_already_there(
+        HttpStatusCode status,
+        string errorCode)
     {
         service.AnswerWith(status, errorCode);
 
-        var outcome = await Writes().CreateAsync(Name, BinaryData.FromBytes("%PDF-1.7"u8.ToArray()), "application/pdf", TestContext.Current.CancellationToken);
+        var outcome = await Writes().CreateAsync(
+            Name,
+            BinaryData.FromBytes("%PDF-1.7"u8.ToArray()),
+            "application/pdf",
+            TestContext.Current.CancellationToken);
 
         outcome.ShouldBe(BlobWriteOutcome.AlreadyThere);
         service.Requests.Count.ShouldBe(1, "the storage service said so; nothing is written again");
@@ -59,12 +69,18 @@ public sealed class AzureBlobWritesTests : IDisposable
     [InlineData(HttpStatusCode.Forbidden, "AuthorizationPermissionMismatch")]
     [InlineData(HttpStatusCode.Conflict, "LeaseIdMissing")]
     [InlineData(HttpStatusCode.PreconditionFailed, "LeaseIdMismatchWithBlobOperation")]
-    public async Task Any_other_failure_is_thrown(HttpStatusCode status, string errorCode)
+    public async Task Any_other_failure_is_thrown(
+        HttpStatusCode status,
+        string errorCode)
     {
         service.AnswerWith(status, errorCode);
 
         var thrown = await Should.ThrowAsync<RequestFailedException>(() =>
-            Writes().CreateAsync(Name, BinaryData.FromBytes("%PDF-1.7"u8.ToArray()), "application/pdf", TestContext.Current.CancellationToken));
+            Writes().CreateAsync(
+                Name,
+                BinaryData.FromBytes("%PDF-1.7"u8.ToArray()),
+                "application/pdf",
+                TestContext.Current.CancellationToken));
 
         thrown.Status.ShouldBe((int)status);
         thrown.ErrorCode.ShouldBe(errorCode);
@@ -80,7 +96,11 @@ public sealed class AzureBlobWritesTests : IDisposable
     public async Task A_content_type_that_is_not_one_bare_type_is_refused_before_any_request(string contentType)
     {
         await Should.ThrowAsync<GuardException>(() =>
-            Writes().CreateAsync(Name, BinaryData.FromBytes("%PDF-1.7"u8.ToArray()), contentType, TestContext.Current.CancellationToken));
+            Writes().CreateAsync(
+                Name,
+                BinaryData.FromBytes("%PDF-1.7"u8.ToArray()),
+                contentType,
+                TestContext.Current.CancellationToken));
 
         service.Requests.ShouldBeEmpty();
     }
@@ -90,9 +110,21 @@ public sealed class AzureBlobWritesTests : IDisposable
     {
         var content = BinaryData.FromBytes("%PDF-1.7"u8.ToArray());
 
-        await Should.ThrowAsync<GuardException>(() => Writes().CreateAsync(null!, content, "application/pdf", TestContext.Current.CancellationToken));
-        await Should.ThrowAsync<GuardException>(() => Writes().CreateAsync(Name, null!, "application/pdf", TestContext.Current.CancellationToken));
-        await Should.ThrowAsync<GuardException>(() => Writes().CreateAsync(Name, content, null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Writes().CreateAsync(
+            null!,
+            content,
+            "application/pdf",
+            TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Writes().CreateAsync(
+            Name,
+            null!,
+            "application/pdf",
+            TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Writes().CreateAsync(
+            Name,
+            content,
+            null!,
+            TestContext.Current.CancellationToken));
 
         service.Requests.ShouldBeEmpty();
     }
@@ -103,7 +135,11 @@ public sealed class AzureBlobWritesTests : IDisposable
         var writes = new AzureBlobWrites(new ConfigurationBuilder().Build());
 
         var failure = await Should.ThrowAsync<InvalidOperationException>(() =>
-            writes.CreateAsync(Name, BinaryData.FromBytes("%PDF-1.7"u8.ToArray()), "application/pdf", TestContext.Current.CancellationToken));
+            writes.CreateAsync(
+                Name,
+                BinaryData.FromBytes("%PDF-1.7"u8.ToArray()),
+                "application/pdf",
+                TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("ConnectionStrings:blobs");
     }
@@ -120,7 +156,12 @@ public sealed class AzureBlobWritesTests : IDisposable
     }
 
     /// <summary>What the blob endpoint was sent: the method, the path, the condition, the blob's content type and the bytes.</summary>
-    private sealed record SentRequest(string Method, string Path, string? IfNoneMatch, string? BlobContentType, byte[] Body);
+    private sealed record SentRequest(
+        string Method,
+        string Path,
+        string? IfNoneMatch,
+        string? BlobContentType,
+        byte[] Body);
 
     /// <summary>A blob endpoint on the loopback interface that answers every request with one status and error code.</summary>
     private sealed class RecordingBlobService : IDisposable
@@ -154,7 +195,9 @@ public sealed class AzureBlobWritesTests : IDisposable
             }
         }
 
-        public void AnswerWith(HttpStatusCode status, string? errorCode)
+        public void AnswerWith(
+            HttpStatusCode status,
+            string? errorCode)
         {
             this.status = status;
             this.errorCode = errorCode;

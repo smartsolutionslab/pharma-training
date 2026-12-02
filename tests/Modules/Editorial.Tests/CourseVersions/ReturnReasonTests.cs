@@ -117,7 +117,10 @@ public class ReturnReasonTests
     [InlineData("a", 0xD800, "b")]
     [InlineData("a", 0xDC00, "b")]
     [InlineData("Quelle fehlt", 0xDBFF, "")]
-    public void A_reason_with_an_unpaired_surrogate_is_refused(string before, int surrogate, string after)
+    public void A_reason_with_an_unpaired_surrogate_is_refused(
+        string before,
+        int surrogate,
+        string after)
     {
         var value = before + (char)surrogate + after;
         char.IsSurrogate(value[before.Length]).ShouldBeTrue();

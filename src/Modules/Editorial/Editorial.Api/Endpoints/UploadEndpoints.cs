@@ -26,13 +26,18 @@ public sealed class UploadEndpoints : IEndpoint
         // document describes it as EditorialUploadRequest, whose kind names exactly what is accepted: Pdf or Video.
         endpoints.MapPost("/course-versions/{id:guid}/uploads", async (Guid id, HttpRequest http, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
         {
-            var request = await StrictJsonBody.ReadAsync<EditorialUploadRequest>(http, json.Value.SerializerOptions, cancellationToken);
+            var request = await StrictJsonBody.ReadAsync<EditorialUploadRequest>(
+                http,
+                json.Value.SerializerOptions,
+                cancellationToken);
             if (request is not { Kind: var kind } || !Enum.IsDefined(kind))
             {
                 return Result<EditorialChapterUploadDto, ApiError>.Failure(CourseVersionFailures.InvalidUploadKind()).ToHttpResult();
             }
 
-            return (await dispatcher.QueryAsync(new RequestChapterUpload(id, kind.ToEditorialChapterKind()), cancellationToken)).ToHttpResult();
+            return (await dispatcher.QueryAsync(
+                new RequestChapterUpload(id, kind.ToEditorialChapterKind()),
+                cancellationToken)).ToHttpResult();
         })
         .Accepts<EditorialUploadRequest>("application/json")
         .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(StrictJsonBody.Limit))

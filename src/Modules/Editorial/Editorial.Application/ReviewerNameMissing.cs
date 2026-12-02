@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// to record.
 /// </summary>
 public sealed record ReviewerNameMissing()
-    : ApiError("editorial.reviewer-name-missing", "The access token names no usable display name (claim `name`): it is missing, longer than 100 characters, or holds characters that cannot be shown.", HttpStatusCode.Forbidden);
+    : ApiError(
+        "editorial.reviewer-name-missing",
+        "The access token names no usable display name (claim `name`): it is missing, longer than 100 characters, or holds characters that cannot be shown.",
+        HttpStatusCode.Forbidden);

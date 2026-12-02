@@ -27,7 +27,9 @@ public sealed record ReturnReason : IValueObject<string>
         return new ReturnReason(value.Trim());
     }
 
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out ReturnReason? result)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out ReturnReason? result)
     {
         result = value is not null && IsValid(value) ? new ReturnReason(value.Trim()) : null;
         return result is not null;
@@ -38,6 +40,8 @@ public sealed record ReturnReason : IValueObject<string>
     private static bool IsValid(string value)
     {
         var text = value.Trim();
-        return text.Length > 0 && text.EnumerateRunes().Count() <= MaxLength && PlainText.IsPlain(text, allowLineBreaksAndTabs: true);
+        return text.Length > 0 && text.EnumerateRunes().Count() <= MaxLength && PlainText.IsPlain(
+            text,
+            allowLineBreaksAndTabs: true);
     }
 }

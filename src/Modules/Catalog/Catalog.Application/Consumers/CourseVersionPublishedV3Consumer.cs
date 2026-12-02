@@ -16,7 +16,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers
 /// Catalog copied the document asks Editorial for a new release with <see cref="CatalogCourseVersionContentRequestedV1"/>
 /// and stores nothing.
 /// </summary>
-public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore versions, ICatalogUnitOfWork unitOfWork, IClaimCheckReads claimChecks)
+public sealed partial class CourseVersionPublishedV3Consumer(
+    ICourseVersionStore versions,
+    ICatalogUnitOfWork unitOfWork,
+    IClaimCheckReads claimChecks)
 {
     private const string NoNul = "must not contain a NUL character.";
 
@@ -28,7 +31,9 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
     // the copy's network timeout (10 minutes), so the message gets 30 minutes instead of Wolverine's 60 seconds (#547).
     [ConsumerTimeout(30)]
 
-    public async Task HandleAsync(CourseVersionPublishedV3 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CourseVersionPublishedV3 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, rather than by the database: a poison message then dead-letters with a message that says why.
         Ensure.That(message).IsNotNull();
@@ -46,12 +51,11 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
 
         Ensure.That(message.Content, nameof(message.Content)).IsNotNull();
         Ensure.That(message.Content.ReadUrl, nameof(message.Content.ReadUrl)).IsNotNull();
-        Ensure.That(message.Content.Sha256, nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(
+            message.Content.Sha256,
+            nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
-        if (await versions.ExistsAsync(message.CourseVersionId, cancellationToken))
-        {
-            return;
-        }
+        if (await versions.ExistsAsync(message.CourseVersionId, cancellationToken)) return;
 
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Content.ReadUrl, message.Content.ExpiresAt),
@@ -61,7 +65,10 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
         switch (read)
         {
             case ClaimCheckContent content:
-                await StoreAsync(message, ContentDocuments.Deserialize<CourseVersionContentV1>(content.Bytes.Span), cancellationToken);
+                await StoreAsync(
+                    message,
+                    ContentDocuments.Deserialize<CourseVersionContentV1>(content.Bytes.Span),
+                    cancellationToken);
                 break;
             case ClaimCheckExpired:
                 await unitOfWork.PublishAsync(new CatalogCourseVersionContentRequestedV1(message.CourseVersionId));
@@ -73,13 +80,21 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
     [GeneratedRegex("^[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256();
 
-    private static void EnsureNoNul(string? value, string name) =>
-        Ensure.That(value ?? string.Empty, name).Satisfies(text => !text.Contains('\0', StringComparison.Ordinal), NoNul);
+    private static void EnsureNoNul(
+        string? value,
+        string name) =>
+        Ensure.That(value ?? string.Empty, name).Satisfies(
+            text => !text.Contains('\0', StringComparison.Ordinal),
+            NoNul);
 
-    private static void EnsureChapters(CourseVersionPublishedV3 message, CourseVersionContentV1 document)
+    private static void EnsureChapters(
+        CourseVersionPublishedV3 message,
+        CourseVersionContentV1 document)
     {
         Ensure.That(document.CourseVersionId.ToString(), nameof(document.CourseVersionId))
-            .Satisfies(_ => document.CourseVersionId == message.CourseVersionId, $"must be the published version's, {message.CourseVersionId:D}.");
+            .Satisfies(
+                _ => document.CourseVersionId == message.CourseVersionId,
+                $"must be the published version's, {message.CourseVersionId:D}.");
         Ensure.That(document.Chapters, nameof(document.Chapters)).IsNotNull();
         HashSet<Guid> chapterIds = [];
         foreach (var chapter in document.Chapters)
@@ -87,7 +102,9 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
             Ensure.That(chapter, "Chapters[]").IsNotNull();
             var at = $"Chapters[{chapter.Position}]";
             Ensure.That(chapter.ChapterId, $"{at}.ChapterId").IsNotEmpty();
-            Ensure.That(chapter.ChapterId.ToString(), $"{at}.ChapterId").Satisfies(_ => chapterIds.Add(chapter.ChapterId), "A chapter id may appear once in a version.");
+            Ensure.That(chapter.ChapterId.ToString(), $"{at}.ChapterId").Satisfies(
+                _ => chapterIds.Add(chapter.ChapterId),
+                "A chapter id may appear once in a version.");
             Ensure.That(chapter.Title, $"{at}.Title").IsNotNull();
             EnsureNoNul(chapter.Title, $"{at}.Title");
             EnsureNoNul(chapter.Text, $"{at}.Text");
@@ -95,17 +112,19 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
         }
     }
 
-    private static CourseChapter ToChapter(Guid courseVersionId, CourseChapterV1 chapter) => new()
-    {
-        CourseVersionId = courseVersionId,
-        ChapterId = chapter.ChapterId,
-        Position = chapter.Position,
-        Title = chapter.Title,
-        Kind = ToKind(chapter.Kind),
-        VideoDurationSeconds = chapter.VideoDurationSeconds,
-        Text = chapter.Text,
-        File = chapter.File,
-    };
+    private static CourseChapter ToChapter(
+        Guid courseVersionId,
+        CourseChapterV1 chapter) => new()
+        {
+            CourseVersionId = courseVersionId,
+            ChapterId = chapter.ChapterId,
+            Position = chapter.Position,
+            Title = chapter.Title,
+            Kind = ToKind(chapter.Kind),
+            VideoDurationSeconds = chapter.VideoDurationSeconds,
+            Text = chapter.Text,
+            File = chapter.File,
+        };
 
     private static ChapterKind ToKind(ChapterKindV1 kind) => kind switch
     {
@@ -115,7 +134,10 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
         _ => throw new InvalidOperationException($"Chapter kind {kind} has no counterpart in the catalog."),
     };
 
-    private async Task StoreAsync(CourseVersionPublishedV3 message, CourseVersionContentV1 document, CancellationToken cancellationToken)
+    private async Task StoreAsync(
+        CourseVersionPublishedV3 message,
+        CourseVersionContentV1 document,
+        CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
         versions.Add(new CourseVersion

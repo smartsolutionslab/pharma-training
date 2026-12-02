@@ -36,25 +36,34 @@ public static class EditorialModelLimits
 
         return
         [
-            Limit(ContentReview, PermitsAt(configuration, ContentReviewPerMinuteKey, DefaultPerMinute), PermitsAt(configuration, ContentReviewPerDayKey, DefaultPerDay)),
-            Limit(TestDraft, PermitsAt(configuration, TestDraftPerMinuteKey, DefaultPerMinute), PermitsAt(configuration, TestDraftPerDayKey, DefaultPerDay)),
+            Limit(
+                ContentReview,
+                PermitsAt(configuration, ContentReviewPerMinuteKey, DefaultPerMinute),
+                PermitsAt(configuration, ContentReviewPerDayKey, DefaultPerDay)),
+            Limit(
+                TestDraft,
+                PermitsAt(configuration, TestDraftPerMinuteKey, DefaultPerMinute),
+                PermitsAt(configuration, TestDraftPerDayKey, DefaultPerDay)),
         ];
     }
 
-    private static UserRateLimit Limit(string name, int perMinute, int perDay) =>
+    private static UserRateLimit Limit(
+        string name,
+        int perMinute,
+        int perDay) =>
         UserRateLimit.Of(
             name,
             ModelLimitFailures.Reached(),
             UserRateWindow.Of(perMinute, TimeSpan.FromMinutes(1)),
             UserRateWindow.Of(perDay, TimeSpan.FromDays(1)));
 
-    private static int PermitsAt(IConfiguration configuration, string key, int fallback)
+    private static int PermitsAt(
+        IConfiguration configuration,
+        string key,
+        int fallback)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
         if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var permits) || permits < 1)
         {

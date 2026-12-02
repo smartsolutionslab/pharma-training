@@ -12,7 +12,9 @@ public class CreateCourseTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var created = await new CreateCourseHandler(store, store).HandleAsync(new CreateCourse(CourseTitle.From("Hygiene 2027"), Editor), TestContext.Current.CancellationToken);
+        var created = await new CreateCourseHandler(store, store).HandleAsync(
+            new CreateCourse(CourseTitle.From("Hygiene 2027"), Editor),
+            TestContext.Current.CancellationToken);
 
         var version = store.Stored.ShouldHaveSingleItem();
         created.Value.ShouldBe(version.Id.Value);
@@ -33,8 +35,12 @@ public class CreateCourseTests
         var store = new InMemoryCourseVersionStore();
         var handler = new CreateCourseHandler(store, store);
 
-        await handler.HandleAsync(new CreateCourse(CourseTitle.From("Hygiene 2027"), Editor), TestContext.Current.CancellationToken);
-        await handler.HandleAsync(new CreateCourse(CourseTitle.From("Hygiene 2027"), Editor), TestContext.Current.CancellationToken);
+        await handler.HandleAsync(
+            new CreateCourse(CourseTitle.From("Hygiene 2027"), Editor),
+            TestContext.Current.CancellationToken);
+        await handler.HandleAsync(
+            new CreateCourse(CourseTitle.From("Hygiene 2027"), Editor),
+            TestContext.Current.CancellationToken);
 
         store.Stored.Select(version => version.Course).Distinct().Count().ShouldBe(2);
     }

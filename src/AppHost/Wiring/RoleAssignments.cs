@@ -16,7 +16,12 @@ public static class RoleAssignments
     /// <summary>The principal the role is granted to, a parameter of the module the assignment is in.</summary>
     public const string PrincipalId = "principalId";
 
-    public static RoleAssignment Grant(ProvisionableResource scope, BicepValue<ResourceIdentifier> scopeId, string roleName, string roleId, ProvisioningParameter principalId)
+    public static RoleAssignment Grant(
+        ProvisionableResource scope,
+        BicepValue<ResourceIdentifier> scopeId,
+        string roleName,
+        string roleId,
+        ProvisioningParameter principalId)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(scopeId);

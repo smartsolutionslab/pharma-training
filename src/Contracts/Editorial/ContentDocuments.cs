@@ -16,7 +16,9 @@ public static class ContentDocuments
 
     /// <summary>The document <see cref="Serialize{T}"/> wrote; JSON that holds none (<c>null</c>) throws a <see cref="JsonException"/>.</summary>
     public static T Deserialize<T>(ReadOnlySpan<byte> bytes) =>
-        JsonSerializer.Deserialize<T>(bytes, Options) ?? throw new JsonException($"The content document holds no {typeof(T).Name}.");
+        JsonSerializer.Deserialize<T>(
+            bytes,
+            Options) ?? throw new JsonException($"The content document holds no {typeof(T).Name}.");
 
     /// <summary>The SHA-256 of the bytes, 64 lower-case hex characters.</summary>
     public static string Sha256Of(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));

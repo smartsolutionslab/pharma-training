@@ -5,25 +5,30 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.DTOs;
 
 public static class LearningSessionMappings
 {
-    /// <summary>The session's view, its chapters in the reading order of its version's copy.</summary>
-    public static LearningSessionDto ToDto(this LearningSessionView session, CourseVersionCopy version)
+    extension(LearningSessionView session)
     {
-        Ensure.That(session).IsNotNull();
-        Ensure.That(version).IsNotNull();
+        /// <summary>The session's view, its chapters in the reading order of its version's copy.</summary>
+        public LearningSessionDto ToDto(CourseVersionCopy version)
+        {
+            Ensure.That(session).IsNotNull();
+            Ensure.That(version).IsNotNull();
 
-        var chapters = session.Chapters.ToDictionary(chapter => chapter.ChapterId);
-        return new LearningSessionDto(
-            session.Id,
-            session.CourseId,
-            session.CourseVersionId,
-            ToStatus(session.Status),
-            [.. version.Chapters
-                .Where(chapter => chapters.ContainsKey(chapter.ChapterId))
-                .OrderBy(chapter => chapter.Position)
-                .Select(chapter => ToChapterDto(chapters[chapter.ChapterId], chapter.Position))]);
+            var chapters = session.Chapters.ToDictionary(chapter => chapter.ChapterId);
+            return new LearningSessionDto(
+                session.Id,
+                session.CourseId,
+                session.CourseVersionId,
+                ToStatus(session.Status),
+                [.. version.Chapters
+                    .Where(chapter => chapters.ContainsKey(chapter.ChapterId))
+                    .OrderBy(chapter => chapter.Position)
+                    .Select(chapter => ToChapterDto(chapters[chapter.ChapterId], chapter.Position))]);
+        }
     }
 
-    private static LearningSessionChapterDto ToChapterDto(LearningSessionChapterView chapter, int position) =>
+    private static LearningSessionChapterDto ToChapterDto(
+        LearningSessionChapterView chapter,
+        int position) =>
         new(chapter.ChapterId, position, ToKind(chapter.Kind), chapter.ProgressPercent, chapter.Completed);
 
     private static LearningSessionStatus ToStatus(SessionStatus status) => status switch

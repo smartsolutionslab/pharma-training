@@ -39,10 +39,7 @@ public sealed class ChapterEndpoints : IEndpoint
             }
 
             var parsed = Content(request);
-            if (parsed.IsFailure)
-            {
-                return Result<Guid, ApiError>.Failure(parsed.Error).ToCreatedHttpResult(Location);
-            }
+            if (parsed.IsFailure) return Result<Guid, ApiError>.Failure(parsed.Error).ToCreatedHttpResult(Location);
 
             var content = parsed.Value;
             var version = CourseVersionId.From(id);
@@ -52,7 +49,10 @@ public sealed class ChapterEndpoints : IEndpoint
                 return (await dispatcher.SendAsync(addFile, cancellationToken)).ToCreatedHttpResult(Location);
             }
 
-            var addText = new AddTextChapter(version, content.Title, content.Text ?? throw new UnreachableException("A text chapter has its text."));
+            var addText = new AddTextChapter(
+                version,
+                content.Title,
+                content.Text ?? throw new UnreachableException("A text chapter has its text."));
             return (await dispatcher.SendAsync(addText, cancellationToken)).ToCreatedHttpResult(Location);
         }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -70,21 +70,30 @@ public sealed class ChapterEndpoints : IEndpoint
             }
 
             var parsed = Content(request);
-            if (parsed.IsFailure)
-            {
-                return Result<Unit, ApiError>.Failure(parsed.Error).ToHttpResult();
-            }
+            if (parsed.IsFailure) return Result<Unit, ApiError>.Failure(parsed.Error).ToHttpResult();
 
             var content = parsed.Value;
             var version = CourseVersionId.From(id);
             var chapter = ChapterId.From(chapterId);
             if (content.File is { } file)
             {
-                var replaceFile = new ReplaceFileChapter(version, chapter, content.Title, content.Kind, file, content.Duration, editor.Value);
+                var replaceFile = new ReplaceFileChapter(
+                    version,
+                    chapter,
+                    content.Title,
+                    content.Kind,
+                    file,
+                    content.Duration,
+                    editor.Value);
                 return (await dispatcher.SendAsync(replaceFile, cancellationToken)).ToHttpResult();
             }
 
-            var replaceText = new ReplaceTextChapter(version, chapter, content.Title, content.Text ?? throw new UnreachableException("A text chapter has its text."), editor.Value);
+            var replaceText = new ReplaceTextChapter(
+                version,
+                chapter,
+                content.Title,
+                content.Text ?? throw new UnreachableException("A text chapter has its text."),
+                editor.Value);
             return (await dispatcher.SendAsync(replaceText, cancellationToken)).ToHttpResult();
         }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -95,7 +104,9 @@ public sealed class ChapterEndpoints : IEndpoint
                 return Result<Unit, ApiError>.Failure(unknown.Value).ToHttpResult();
             }
 
-            return (await dispatcher.SendAsync(new RemoveChapter(CourseVersionId.From(id), ChapterId.From(chapterId)), cancellationToken)).ToHttpResult();
+            return (await dispatcher.SendAsync(
+                new RemoveChapter(CourseVersionId.From(id), ChapterId.From(chapterId)),
+                cancellationToken)).ToHttpResult();
         }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut("/course-versions/{id:guid}/chapters/order", async (Guid id, ReorderEditorialChaptersRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
@@ -131,10 +142,7 @@ public sealed class ChapterEndpoints : IEndpoint
         // A body without a kind binds to Text, the enum's default. The converter also reads numbers, so an undefined one
         // is the caller's mistake, not a bug.
         var kind = request.Kind;
-        if (!Enum.IsDefined(kind))
-        {
-            return Failure(CourseVersionFailures.InvalidChapterKind());
-        }
+        if (!Enum.IsDefined(kind)) return Failure(CourseVersionFailures.InvalidChapterKind());
 
         var takesText = kind == EditorialChapterRequestKind.Text;
         var takesDuration = kind == EditorialChapterRequestKind.Video;
@@ -169,24 +177,27 @@ public sealed class ChapterEndpoints : IEndpoint
 
     /// <summary>A name in the module's container: no backslash, and no empty, <c>.</c> or <c>..</c> segment (as <c>BlobName</c> requires).</summary>
     private static bool IsBlobName(string name) =>
-        !name.Contains('\\', StringComparison.Ordinal) && name.Split('/').All(segment => segment.Length > 0 && segment != "." && segment != "..");
+        !name.Contains(
+            '\\',
+            StringComparison.Ordinal) && name.Split('/').All(segment => segment.Length > 0 && segment != "." && segment != "..");
 
     /// <summary>The empty Guid is no version's and no chapter's id: not found, before anything is loaded.</summary>
-    private static Option<ApiError> Unknown(Guid id, Guid chapterId)
+    private static Option<ApiError> Unknown(
+        Guid id,
+        Guid chapterId)
     {
-        if (id == Guid.Empty)
-        {
-            return Option<ApiError>.Some(CourseVersionFailures.NotFound(id));
-        }
+        if (id == Guid.Empty) return Option<ApiError>.Some(CourseVersionFailures.NotFound(id));
 
-        if (chapterId == Guid.Empty)
-        {
-            return Option<ApiError>.Some(CourseVersionFailures.UnknownChapter(id, chapterId));
-        }
+        if (chapterId == Guid.Empty) return Option<ApiError>.Some(CourseVersionFailures.UnknownChapter(id, chapterId));
 
         return Option<ApiError>.None;
     }
 
     /// <summary>A chapter as the body describes it: its text for a text chapter, its file and a video's duration otherwise.</summary>
-    private sealed record ChapterContent(ChapterTitle Title, ChapterKind Kind, MarkdownText? Text, BlobReference? File, VideoDuration? Duration);
+    private sealed record ChapterContent(
+        ChapterTitle Title,
+        ChapterKind Kind,
+        MarkdownText? Text,
+        BlobReference? File,
+        VideoDuration? Duration);
 }

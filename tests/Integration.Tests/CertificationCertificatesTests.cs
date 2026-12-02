@@ -49,7 +49,10 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         certificate.ValidUntil.ShouldBe(LastValidDay);
         certificate.CourseVersionNumber.ShouldBe(published.VersionNumber);
         certificate.VerificationCode.Length.ShouldBe(32);
-        (await CountAsync("select count(*) from certification.course_versions where id = @id and version_number = 3", published.CourseVersionId, cancellationToken))
+        (await CountAsync(
+            "select count(*) from certification.course_versions where id = @id and version_number = 3",
+            published.CourseVersionId,
+            cancellationToken))
             .ShouldBe(1, "Certification's copy of the course version keeps its number");
     }
 
@@ -69,13 +72,20 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         await DeliverPublishedAsync(aspire, published, cancellationToken);
         await DeliverAsync(PassedType, passed, cancellationToken);
 
-        await CertificationDatabase.WaitUntilCountAsync(aspire, StoredByAttempt, passed.AttemptId, 1, cancellationToken);
+        await CertificationDatabase.WaitUntilCountAsync(
+            aspire,
+            StoredByAttempt,
+            passed.AttemptId,
+            1,
+            cancellationToken);
 
         var certificate = (await CertificatesAsync(passed.AttemptId, cancellationToken)).ShouldHaveSingleItem();
         certificate.DocumentState.ShouldBe("Stored");
         certificate.DocumentLocation.ShouldBe($"certificates/{certificate.Id:D}.pdf");
         var blobs = await CertificationBlobsAsync(cancellationToken);
-        var stored = await blobs.FindAsync(BlobName.From(certificate.DocumentLocation.ShouldNotBeNull()), cancellationToken);
+        var stored = await blobs.FindAsync(
+            BlobName.From(certificate.DocumentLocation.ShouldNotBeNull()),
+            cancellationToken);
         stored.HasValue.ShouldBeTrue("the PDF lies in Certification's own container");
         stored.Value.ContentType.ShouldBe("application/pdf");
         var start = await blobs.ReadStartAsync(stored.Value, 5, cancellationToken);
@@ -93,10 +103,17 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         var published = Published();
         await DeliverPublishedAsync(aspire, published, cancellationToken);
         var passed = await IssueAsync(published, cancellationToken);
-        await CertificationDatabase.WaitUntilCountAsync(aspire, StoredByAttempt, passed.AttemptId, 1, cancellationToken);
+        await CertificationDatabase.WaitUntilCountAsync(
+            aspire,
+            StoredByAttempt,
+            passed.AttemptId,
+            1,
+            cancellationToken);
 
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        (await connection.Administration.TopicExistsAsync(Broker.Topic(DocumentRequestedExchange), cancellationToken)).Value
+        (await connection.Administration.TopicExistsAsync(
+            Broker.Topic(DocumentRequestedExchange),
+            cancellationToken)).Value
             .ShouldBeFalse("Service Bus holds a topic for CertificateDocumentRequestedV1, which stays in Certification's host.");
     }
 
@@ -144,7 +161,11 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         await DeliverAsync(PassedType, passed with { Metadata = NewMetadata() }, cancellationToken);
         var marker = await IssueAsync(published, cancellationToken);
 
-        var announced = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, received => PersonOf(received) == marker.PersonId, cancellationToken);
+        var announced = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            received => PersonOf(received) == marker.PersonId,
+            cancellationToken);
         var issued = announced.Where(received => PersonOf(received) == passed.PersonId).ShouldHaveSingleItem();
         var certificate = (await CertificatesAsync(passed.AttemptId, cancellationToken)).ShouldHaveSingleItem();
         issued.GetProperty("certificateId").GetGuid().ShouldBe(certificate.Id);
@@ -170,8 +191,15 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         await SendAsync(PassedType, passed, Guid.CreateVersion7(), cancellationToken);
         await DeliverAsync(StartedType, started, cancellationToken);
 
-        await CertificationDatabase.WaitUntilCountAsync(aspire, CertificatesByAttempt, passed.AttemptId, 1, cancellationToken);
-        (await CertificatesAsync(passed.AttemptId, cancellationToken)).ShouldHaveSingleItem().HolderName.ShouldBe(started.DisplayName);
+        await CertificationDatabase.WaitUntilCountAsync(
+            aspire,
+            CertificatesByAttempt,
+            passed.AttemptId,
+            1,
+            cancellationToken);
+        (await CertificatesAsync(
+            passed.AttemptId,
+            cancellationToken)).ShouldHaveSingleItem().HolderName.ShouldBe(started.DisplayName);
     }
 
     /// <summary>
@@ -195,16 +223,22 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         await DeliverPublishedAsync(aspire, published, cancellationToken);
         await DeliverAsync(PassedType, passed, cancellationToken);
 
-        (await CertificatesAsync(passed.AttemptId, cancellationToken)).ShouldHaveSingleItem().HolderName.ShouldBe(latest.DisplayName);
+        (await CertificatesAsync(
+            passed.AttemptId,
+            cancellationToken)).ShouldHaveSingleItem().HolderName.ShouldBe(latest.DisplayName);
     }
 
     private static Guid PersonOf(JsonElement received) => received.GetProperty("personId").GetGuid();
 
-    private static PassedEvent Passed(StartedEvent started, PublishedEvent published) =>
+    private static PassedEvent Passed(
+        StartedEvent started,
+        PublishedEvent published) =>
         CertificationIssuing.Passed(started, published, PassedAt);
 
     /// <summary>A person of their own passes the published version, and the certificate is issued.</summary>
-    private async Task<PassedEvent> IssueAsync(PublishedEvent published, CancellationToken cancellationToken)
+    private async Task<PassedEvent> IssueAsync(
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         var started = Started(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
         var passed = Passed(started, published);
@@ -215,16 +249,28 @@ public class CertificationCertificatesTests(AspireFixture aspire)
     }
 
     // The helpers live in CertificationDatabase and CertificationIssuing; these keep the tests above short.
-    private Task DeliverAsync<T>(string type, T message, CancellationToken cancellationToken) =>
+    private Task DeliverAsync<T>(
+        string type,
+        T message,
+        CancellationToken cancellationToken) =>
         CertificationDatabase.DeliverAsync(aspire, type, message, cancellationToken);
 
-    private Task SendAsync<T>(string type, T message, Guid messageId, CancellationToken cancellationToken) =>
+    private Task SendAsync<T>(
+        string type,
+        T message,
+        Guid messageId,
+        CancellationToken cancellationToken) =>
         CertificationDatabase.SendAsync(aspire, type, message, messageId, cancellationToken);
 
-    private Task<long> CountAsync(string query, Guid id, CancellationToken cancellationToken) =>
+    private Task<long> CountAsync(
+        string query,
+        Guid id,
+        CancellationToken cancellationToken) =>
         CertificationDatabase.CountAsync(aspire, query, id, cancellationToken);
 
-    private Task<List<CertificateRow>> CertificatesAsync(Guid attemptId, CancellationToken cancellationToken) =>
+    private Task<List<CertificateRow>> CertificatesAsync(
+        Guid attemptId,
+        CancellationToken cancellationToken) =>
         CertificationIssuing.CertificatesAsync(aspire, attemptId, cancellationToken);
 
     /// <summary>Certification's own container, read as its service reads it.</summary>

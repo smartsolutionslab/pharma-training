@@ -6,7 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// A transaction a test holds on rows or a table (a pharmacy's row and its memberships' rows, or the invitation
 /// recipients' table); committing it lets the requests waiting on them go on.
 /// </summary>
-public sealed class PharmacyLock(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
+public sealed class PharmacyLock(
+    NpgsqlConnection connection,
+    NpgsqlTransaction transaction) : IAsyncDisposable
 {
     /// <summary>The backend that holds the rows, which the requests waiting on them wait for.</summary>
     public int ProcessId => connection.ProcessID;
@@ -21,7 +23,10 @@ public sealed class PharmacyLock(NpgsqlConnection connection, NpgsqlTransaction 
     /// </summary>
     public async Task LockIncomingEnvelopesAsync(CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand("LOCK TABLE wolverine.wolverine_incoming_envelopes IN SHARE MODE", connection, transaction);
+        await using var command = new NpgsqlCommand(
+            "LOCK TABLE wolverine.wolverine_incoming_envelopes IN SHARE MODE",
+            connection,
+            transaction);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

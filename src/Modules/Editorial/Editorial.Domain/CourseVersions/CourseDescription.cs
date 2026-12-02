@@ -25,7 +25,9 @@ public sealed record CourseDescription : IValueObject<string>
         return new CourseDescription(value.Trim());
     }
 
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out CourseDescription? result)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out CourseDescription? result)
     {
         result = value is not null && IsValid(value) ? new CourseDescription(value.Trim()) : null;
         return result is not null;
@@ -34,5 +36,7 @@ public sealed record CourseDescription : IValueObject<string>
     public override string ToString() => Value;
 
     private static bool IsValid(string value) =>
-        !string.IsNullOrWhiteSpace(value) && value.Length <= MaxLength && PlainText.IsPlain(value, allowLineBreaksAndTabs: true);
+        !string.IsNullOrWhiteSpace(value) && value.Length <= MaxLength && PlainText.IsPlain(
+            value,
+            allowLineBreaksAndTabs: true);
 }

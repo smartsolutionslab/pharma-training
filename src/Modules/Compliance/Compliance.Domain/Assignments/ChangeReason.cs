@@ -25,7 +25,9 @@ public sealed record ChangeReason : IValueObject<string>
     }
 
     /// <summary>The reason when it is one: not blank, at most <see cref="MaxLength"/> characters, plain text.</summary>
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out ChangeReason? result)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out ChangeReason? result)
     {
         result = value is not null && !string.IsNullOrWhiteSpace(value) && value.Length <= MaxLength && IsPlain(value) ? new ChangeReason(value) : null;
         return result is not null;

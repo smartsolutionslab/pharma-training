@@ -62,14 +62,20 @@ public sealed class TestDraftEvaluator : IEvaluator
         }
 
         var referenced = answer.Questions.Count(question => question.Chapter >= 1 && question.Chapter <= transcript.Quotas.Count);
-        return new NumericMetric(ChapterReferencedMetricName, Share(referenced, answer.Questions.Count), $"{referenced} of {answer.Questions.Count} questions name a chapter that was sent.");
+        return new NumericMetric(
+            ChapterReferencedMetricName,
+            Share(referenced, answer.Questions.Count),
+            $"{referenced} of {answer.Questions.Count} questions name a chapter that was sent.");
     }
 
     private static NumericMetric CountMatches(TestDraftTranscript transcript)
     {
         var count = transcript.Answer?.Questions.Count;
         var matches = count == transcript.Requested;
-        return new NumericMetric(CountMatchesMetricName, matches ? Highest : Lowest, $"{count?.ToString(CultureInfo.InvariantCulture) ?? "No readable"} questions for {transcript.Requested} requested.");
+        return new NumericMetric(
+            CountMatchesMetricName,
+            matches ? Highest : Lowest,
+            $"{count?.ToString(CultureInfo.InvariantCulture) ?? "No readable"} questions for {transcript.Requested} requested.");
     }
 
     private static NumericMetric SingleChoiceOneCorrect(TestDraftTranscript transcript)
@@ -86,7 +92,10 @@ public sealed class TestDraftEvaluator : IEvaluator
         }
 
         var oneCorrect = singleChoice.Count(question => question.Options.Count(option => option.Correct) == 1);
-        return new NumericMetric(SingleChoiceOneCorrectMetricName, Share(oneCorrect, singleChoice.Count), $"{oneCorrect} of {singleChoice.Count} single-choice questions have exactly one correct option.");
+        return new NumericMetric(
+            SingleChoiceOneCorrectMetricName,
+            Share(oneCorrect, singleChoice.Count),
+            $"{oneCorrect} of {singleChoice.Count} single-choice questions have exactly one correct option.");
     }
 
     private static NumericMetric EvenlyDistributed(TestDraftTranscript transcript)
@@ -97,14 +106,22 @@ public sealed class TestDraftEvaluator : IEvaluator
         }
 
         var onQuota = transcript.Quotas.Where((quota, index) => answer.Questions.Count(question => question.Chapter == index + 1) == quota).Count();
-        return new NumericMetric(EvenlyDistributedMetricName, Share(onQuota, transcript.Quotas.Count), $"{onQuota} of {transcript.Quotas.Count} chapters have the number of questions asked for.");
+        return new NumericMetric(
+            EvenlyDistributedMetricName,
+            Share(onQuota, transcript.Quotas.Count),
+            $"{onQuota} of {transcript.Quotas.Count} chapters have the number of questions asked for.");
     }
 
     private static NumericMetric Accepted(TestDraftTranscript transcript)
     {
         var accepted = transcript.Outcome == TestDraftTranscript.AcceptedOutcome;
-        return new NumericMetric(AcceptedMetricName, accepted ? Highest : Lowest, accepted ? "The module's checks accepted the draft." : $"The module's checks rejected the draft: {transcript.Outcome}.");
+        return new NumericMetric(
+            AcceptedMetricName,
+            accepted ? Highest : Lowest,
+            accepted ? "The module's checks accepted the draft." : $"The module's checks rejected the draft: {transcript.Outcome}.");
     }
 
-    private static double Share(int part, int whole) => Lowest + ((Highest - Lowest) * part / whole);
+    private static double Share(
+        int part,
+        int whole) => Lowest + ((Highest - Lowest) * part / whole);
 }

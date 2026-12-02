@@ -8,4 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 /// stream another append moved on is told that instead, to load again first.
 /// </summary>
 public sealed record AssessmentConcurrentSave()
-    : ApiError("assessment.concurrent-save", "Another change to the examination was saved at the same moment; try again.", HttpStatusCode.Conflict);
+    : ApiError(
+        "assessment.concurrent-save",
+        "Another change to the examination was saved at the same moment; try again.",
+        HttpStatusCode.Conflict);

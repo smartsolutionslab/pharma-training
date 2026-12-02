@@ -57,7 +57,12 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var token = Token();
-        var membership = await database.InsertInvitationAsync(pharmacy, await database.EmailOfAsync("employee-a"), HashOf(token), "Invited", cancellationToken);
+        var membership = await database.InsertInvitationAsync(
+            pharmacy,
+            await database.EmailOfAsync("employee-a"),
+            HashOf(token),
+            "Invited",
+            cancellationToken);
         using var employee = await aspire.CreateHostClientAsync("employee-a");
 
         using var accepted = await AcceptAsync(employee, token, cancellationToken);
@@ -69,7 +74,9 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         stored.Person.ShouldBe(await database.SubjectOfAsync("employee-a"));
         stored.Name.ShouldBe("Anna Employee");
         stored.TokenHashes.ShouldBeEmpty();
-        var mine = await employee.GetFromJsonAsync<MyPharmacy>(new Uri($"/organisation/pharmacies/{pharmacy}", UriKind.Relative), cancellationToken);
+        var mine = await employee.GetFromJsonAsync<MyPharmacy>(
+            new Uri($"/organisation/pharmacies/{pharmacy}", UriKind.Relative),
+            cancellationToken);
         mine.ShouldNotBeNull().MembershipId.ShouldBe(membership);
     }
 
@@ -88,7 +95,11 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 
         using var refused = await employee.PostAsync(Accept, content, cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.BadRequest, "organisation.invalid-invitation-token", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.BadRequest,
+            "organisation.invalid-invitation-token",
+            cancellationToken);
     }
 
     [Fact]
@@ -98,7 +109,12 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var token = Token();
-        var membership = await database.InsertInvitationAsync(pharmacy, await database.EmailOfAsync("employee-a"), HashOf(token), "Invited", cancellationToken);
+        var membership = await database.InsertInvitationAsync(
+            pharmacy,
+            await database.EmailOfAsync("employee-a"),
+            HashOf(token),
+            "Invited",
+            cancellationToken);
         using var anonymous = aspire.CreateHostClient();
 
         using var refused = await AcceptAsync(anonymous, token, cancellationToken);
@@ -114,7 +130,10 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var name = $"Apotheke {Guid.CreateVersion7()}";
         var pharmacy = await RegisterAsync(owner, name, cancellationToken);
-        using var invited = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = "employee-b@example.com", jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = "employee-b@example.com", jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         await ShouldAnswerAsync(invited, HttpStatusCode.Created, cancellationToken);
         var membership = await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         var token = TokenIn(await mailpit.MessageToAsync("employee-b@example.com", name, cancellationToken));
@@ -147,14 +166,24 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var again = await AcceptAsync(employee, token, cancellationToken);
         using var unknown = await AcceptAsync(employee, Token(), cancellationToken);
 
-        await ShouldBeRefusedAsync(again, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(unknown, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            again,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            unknown,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
         var againBody = await again.Content.ReadAsStringAsync(cancellationToken);
         var unknownBody = await unknown.Content.ReadAsStringAsync(cancellationToken);
         var expected = ErrorCodeCatalog.MessageOf("organisation.invitation-not-found");
         Title(againBody).ShouldBe(expected);
         Title(unknownBody).ShouldBe(expected);
-        WithoutTraceId(againBody).ShouldBe(WithoutTraceId(unknownBody), "a used link answers otherwise than an unknown one");
+        WithoutTraceId(againBody).ShouldBe(
+            WithoutTraceId(unknownBody),
+            "a used link answers otherwise than an unknown one");
         againBody.ShouldNotContain(pharmacy.ToString(), Case.Insensitive);
     }
 
@@ -166,14 +195,21 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 
         using var refused = await AcceptAsync(employee, Token(), cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
     }
 
     [Fact]
     public async Task An_invitation_that_ran_out_is_gone_and_stays_open()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var (_, membership, token) = await InvitedAsync("employee-a", cancellationToken, expiresAt: TimeProvider.System.GetUtcNow().AddMinutes(-1));
+        var (_, membership, token) = await InvitedAsync(
+            "employee-a",
+            cancellationToken,
+            expiresAt: TimeProvider.System.GetUtcNow().AddMinutes(-1));
         using var employee = await aspire.CreateHostClientAsync("employee-a");
 
         using var refused = await AcceptAsync(employee, token, cancellationToken);
@@ -194,7 +230,11 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 
         using var forwarded = await AcceptAsync(forwardedTo, token, cancellationToken);
 
-        await ShouldBeRefusedAsync(forwarded, HttpStatusCode.Forbidden, "organisation.invitation-for-another-address", cancellationToken);
+        await ShouldBeRefusedAsync(
+            forwarded,
+            HttpStatusCode.Forbidden,
+            "organisation.invitation-for-another-address",
+            cancellationToken);
         var stored = await database.MemberAsync(membership, cancellationToken);
         stored.Status.ShouldBe("Invited");
         stored.Person.ShouldBeNull();
@@ -211,7 +251,12 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var token = Token();
-        var membership = await database.InsertInvitationAsync(pharmacy, "employee-a@example.com", HashOf(token), "Invited", cancellationToken);
+        var membership = await database.InsertInvitationAsync(
+            pharmacy,
+            "employee-a@example.com",
+            HashOf(token),
+            "Invited",
+            cancellationToken);
         using (var revoked = await owner.DeleteAsync(InvitationUri(pharmacy, membership), cancellationToken))
         {
             revoked.IsSuccessStatusCode.ShouldBeTrue(await revoked.Content.ReadAsStringAsync(cancellationToken));
@@ -221,7 +266,11 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 
         using var refused = await AcceptAsync(employee, token, cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
         (await database.MemberAsync(membership, cancellationToken)).Status.ShouldBe("Revoked");
     }
 
@@ -232,7 +281,12 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var token = Token();
-        var membership = await database.InsertInvitationAsync(pharmacy, "employee-a@example.com", HashOf(token), "Invited", cancellationToken);
+        var membership = await database.InsertInvitationAsync(
+            pharmacy,
+            "employee-a@example.com",
+            HashOf(token),
+            "Invited",
+            cancellationToken);
         // The other renewal of this class may have mailed employee-a within the address's cooldown (#265).
         await database.ForgetRecipientMailAsync("employee-a@example.com", cancellationToken);
         using (var renewed = await owner.PostAsync(RenewUri(pharmacy, membership), content: null, cancellationToken))
@@ -244,7 +298,11 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
 
         using var refused = await AcceptAsync(employee, token, cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
         (await database.MemberAsync(membership, cancellationToken)).Status.ShouldBe("Invited");
     }
 
@@ -252,12 +310,19 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
     public async Task An_account_whose_address_keycloak_has_not_verified_cannot_accept()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var (_, membership, token) = await InvitedAsync("unverified", cancellationToken, address: "unverified@example.com");
+        var (_, membership, token) = await InvitedAsync(
+            "unverified",
+            cancellationToken,
+            address: "unverified@example.com");
         using var unverified = await aspire.CreateHostClientAsync("unverified");
 
         using var refused = await AcceptAsync(unverified, token, cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.Forbidden, "organisation.email-not-verified", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.Forbidden,
+            "organisation.email-not-verified",
+            cancellationToken);
         var stored = await database.MemberAsync(membership, cancellationToken);
         stored.Status.ShouldBe("Invited");
         stored.Person.ShouldBeNull();
@@ -282,8 +347,12 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
             .Where(membership => membership.PharmacyId == first || membership.PharmacyId == second)
             .ToList();
         active.Select(membership => membership.Id).ShouldBe([firstMembership, secondMembership], ignoreOrder: true);
-        (await employee.GetFromJsonAsync<MyPharmacy>(PharmacyUri(first), cancellationToken)).ShouldNotBeNull().MembershipId.ShouldBe(firstMembership);
-        (await employee.GetFromJsonAsync<MyPharmacy>(PharmacyUri(second), cancellationToken)).ShouldNotBeNull().MembershipId.ShouldBe(secondMembership);
+        (await employee.GetFromJsonAsync<MyPharmacy>(
+            PharmacyUri(first),
+            cancellationToken)).ShouldNotBeNull().MembershipId.ShouldBe(firstMembership);
+        (await employee.GetFromJsonAsync<MyPharmacy>(
+            PharmacyUri(second),
+            cancellationToken)).ShouldNotBeNull().MembershipId.ShouldBe(secondMembership);
     }
 
     [Fact]
@@ -291,12 +360,21 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var (pharmacy, membership, token) = await InvitedAsync("employee-a", cancellationToken);
-        await database.InsertMembershipOfPersonAsync(pharmacy, await database.SubjectOfAsync("employee-a"), Address(), "Active", cancellationToken);
+        await database.InsertMembershipOfPersonAsync(
+            pharmacy,
+            await database.SubjectOfAsync("employee-a"),
+            Address(),
+            "Active",
+            cancellationToken);
         using var employee = await aspire.CreateHostClientAsync("employee-a");
 
         using var refused = await AcceptAsync(employee, token, cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.Conflict, "organisation.person-already-member", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.Conflict,
+            "organisation.person-already-member",
+            cancellationToken);
         var stored = await database.MemberAsync(membership, cancellationToken);
         stored.Status.ShouldBe("Invited");
         stored.TokenHashes.ShouldBe([HashOf(token)]);
@@ -327,17 +405,30 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         try
         {
             var described = await DescribeAsync(responses, cancellationToken);
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.NotFound], ignoreOrder: true, described);
+            responses.Select(response => response.StatusCode).ShouldBe(
+                [HttpStatusCode.OK, HttpStatusCode.NotFound],
+                ignoreOrder: true,
+                described);
             var lost = responses.Single(response => response.StatusCode == HttpStatusCode.NotFound);
-            await ShouldBeRefusedAsync(lost, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
-            (await lost.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(pharmacy.ToString(), Case.Insensitive);
+            await ShouldBeRefusedAsync(
+                lost,
+                HttpStatusCode.NotFound,
+                "organisation.invitation-not-found",
+                cancellationToken);
+            (await lost.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(
+                pharmacy.ToString(),
+                Case.Insensitive);
             var person = await database.SubjectOfAsync("employee-a");
             (await database.ActiveMembershipsOfAsync(person, cancellationToken))
                 .Where(active => active.PharmacyId == pharmacy)
                 .Select(active => active.Id)
                 .ShouldBe([membership]);
             using var retry = await AcceptAsync(employee, token, cancellationToken);
-            await ShouldBeRefusedAsync(retry, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+            await ShouldBeRefusedAsync(
+                retry,
+                HttpStatusCode.NotFound,
+                "organisation.invitation-not-found",
+                cancellationToken);
         }
         finally
         {
@@ -364,14 +455,24 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var revoke = firstResponse;
         using var accept = secondResponse;
         revoke.IsSuccessStatusCode.ShouldBeTrue(await revoke.Content.ReadAsStringAsync(cancellationToken));
-        await ShouldBeRefusedAsync(accept, HttpStatusCode.Conflict, "organisation.invitation-changed", cancellationToken);
-        (await accept.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(pharmacy.ToString(), Case.Insensitive);
+        await ShouldBeRefusedAsync(
+            accept,
+            HttpStatusCode.Conflict,
+            "organisation.invitation-changed",
+            cancellationToken);
+        (await accept.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(
+            pharmacy.ToString(),
+            Case.Insensitive);
 
         var stored = await database.MemberAsync(membership, cancellationToken);
         stored.Status.ShouldBe("Revoked");
         stored.Person.ShouldBeNull();
         using var retry = await AcceptAsync(employee, token, cancellationToken);
-        await ShouldBeRefusedAsync(retry, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            retry,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -392,21 +493,35 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         using var renew = firstResponse;
         using var accept = secondResponse;
         await ShouldAnswerAsync(renew, HttpStatusCode.OK, cancellationToken);
-        await ShouldBeRefusedAsync(accept, HttpStatusCode.Conflict, "organisation.invitation-changed", cancellationToken);
-        (await accept.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(pharmacy.ToString(), Case.Insensitive);
+        await ShouldBeRefusedAsync(
+            accept,
+            HttpStatusCode.Conflict,
+            "organisation.invitation-changed",
+            cancellationToken);
+        (await accept.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain(
+            pharmacy.ToString(),
+            Case.Insensitive);
 
         var stored = await database.MemberAsync(membership, cancellationToken);
         stored.Status.ShouldBe("Invited");
         stored.Person.ShouldBeNull();
         using var retry = await AcceptAsync(employee, token, cancellationToken);
-        await ShouldBeRefusedAsync(retry, HttpStatusCode.NotFound, "organisation.invitation-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            retry,
+            HttpStatusCode.NotFound,
+            "organisation.invitation-not-found",
+            cancellationToken);
     }
 
     [Fact]
     public async Task Compliance_stores_the_accepted_membership_as_a_member()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var (pharmacy, membership, token) = await InvitedAsync("employee-a", cancellationToken, role: "Employee", jobFunction: "Pka");
+        var (pharmacy, membership, token) = await InvitedAsync(
+            "employee-a",
+            cancellationToken,
+            role: "Employee",
+            jobFunction: "Pka");
         using var employee = await aspire.CreateHostClientAsync("employee-a");
 
         using var accepted = await AcceptAsync(employee, token, cancellationToken);
@@ -429,35 +544,65 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
     /// <summary>The SHA-256 of the token in lower-case hex, as the row keeps it.</summary>
     private static string HashOf(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-    private static Task<HttpResponseMessage> AcceptAsync(HttpClient client, string token, CancellationToken cancellationToken) =>
+    private static Task<HttpResponseMessage> AcceptAsync(
+        HttpClient client,
+        string token,
+        CancellationToken cancellationToken) =>
         client.PostAsJsonAsync(Accept, new { token }, cancellationToken);
 
-    private static async Task ShouldAnswerAsync(HttpResponseMessage response, HttpStatusCode status, CancellationToken cancellationToken) =>
+    private static async Task ShouldAnswerAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        CancellationToken cancellationToken) =>
         response.StatusCode.ShouldBe(status, await response.Content.ReadAsStringAsync(cancellationToken));
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
-        problem.ShouldNotBeNull($"{(int)response.StatusCode} without a body").Code.ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
+        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web);
+        problem.ShouldNotBeNull($"{(int)response.StatusCode} without a body").Code.ShouldBe(
+            code,
+            $"{(int)response.StatusCode} with body: {body}");
     }
 
-    private static Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken) =>
+    private static Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken) =>
         RegisterAsync(client, $"Apotheke {Guid.CreateVersion7()}", cancellationToken);
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, string name, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        string name,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name, jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name, jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static Uri InvitationsUri(Guid pharmacy) => new($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative);
+    private static Uri InvitationsUri(Guid pharmacy) => new(
+        $"/organisation/pharmacies/{pharmacy}/invitations",
+        UriKind.Relative);
 
-    private static Uri InvitationUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}", UriKind.Relative);
+    private static Uri InvitationUri(
+        Guid pharmacy,
+        Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}", UriKind.Relative);
 
-    private static Uri RenewUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew", UriKind.Relative);
+    private static Uri RenewUri(
+        Guid pharmacy,
+        Guid membership) => new(
+            $"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew",
+            UriKind.Relative);
 
     private static Uri PharmacyUri(Guid pharmacy) => new($"/organisation/pharmacies/{pharmacy}", UriKind.Relative);
 
@@ -475,7 +620,9 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         return problem.RootElement.TryGetProperty("title", out var title) ? title.GetString() : null;
     }
 
-    private static async Task<string> DescribeAsync(HttpResponseMessage[] responses, CancellationToken cancellationToken)
+    private static async Task<string> DescribeAsync(
+        HttpResponseMessage[] responses,
+        CancellationToken cancellationToken)
     {
         List<string> answers = [];
         foreach (var response in responses)
@@ -505,7 +652,15 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var token = Token();
         var email = address ?? await database.EmailOfAsync(user);
-        var membership = await database.InsertInvitationAsync(pharmacy, email, HashOf(token), "Invited", cancellationToken, expiresAt, role, jobFunction);
+        var membership = await database.InsertInvitationAsync(
+            pharmacy,
+            email,
+            HashOf(token),
+            "Invited",
+            cancellationToken,
+            expiresAt,
+            role,
+            jobFunction);
         return (pharmacy, membership, token);
     }
 
@@ -533,7 +688,9 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
     private string TokenIn(Mailpit.CaughtMail mail)
     {
         var accept = $"{aspire.App.GetEndpoint("web", "http").AbsoluteUri.TrimEnd('/')}/invitations/accept#token=";
-        var line = mail.Text.ReplaceLineEndings("\n").Split('\n').Select(candidate => candidate.Trim()).SingleOrDefault(candidate => candidate.Contains("#token=", StringComparison.Ordinal));
+        var line = mail.Text.ReplaceLineEndings("\n").Split('\n').Select(candidate => candidate.Trim()).SingleOrDefault(candidate => candidate.Contains(
+            "#token=",
+            StringComparison.Ordinal));
         line.ShouldNotBeNull($"the mail holds no link with a token: {mail.Text}");
         line.ShouldStartWith(accept, Case.Sensitive);
         var match = LinkToken().Match(line);
@@ -542,7 +699,10 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
     }
 
     /// <summary>Polls Compliance's members for the membership until at least the given number of rows exist, or the wait ends.</summary>
-    private async Task<List<ComplianceMember>> ComplianceMembersAsync(Guid membership, int atLeast, CancellationToken cancellationToken)
+    private async Task<List<ComplianceMember>> ComplianceMembersAsync(
+        Guid membership,
+        int atLeast,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("compliance-database", cancellationToken)
             ?? throw new InvalidOperationException("Compliance's database has no connection string.");
@@ -552,19 +712,28 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         while (true)
         {
             List<ComplianceMember> rows = [];
-            await using (var command = new NpgsqlCommand("select person_id, pharmacy_id, display_name, job_function, role from compliance.members where id = @id", connection))
+            await using (var command = new NpgsqlCommand(
+                "select person_id, pharmacy_id, display_name, job_function, role from compliance.members where id = @id",
+                connection))
             {
                 command.Parameters.AddWithValue("id", membership);
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
                 {
-                    rows.Add(new ComplianceMember(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)));
+                    rows.Add(new ComplianceMember(
+                        reader.GetGuid(0),
+                        reader.GetGuid(1),
+                        reader.GetString(2),
+                        reader.GetString(3),
+                        reader.GetString(4)));
                 }
             }
 
             if (rows.Count >= atLeast || TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
-                rows.Count.ShouldBeGreaterThanOrEqualTo(atLeast, $"Compliance had not stored the membership {membership} after {WaitTimeout.TotalSeconds:0} s");
+                rows.Count.ShouldBeGreaterThanOrEqualTo(
+                    atLeast,
+                    $"Compliance had not stored the membership {membership} after {WaitTimeout.TotalSeconds:0} s");
                 return rows;
             }
 
@@ -572,11 +741,18 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
         }
     }
 
-    private sealed record MyPharmacy(Guid Id, Guid MembershipId);
+    private sealed record MyPharmacy(
+        Guid Id,
+        Guid MembershipId);
 
     private sealed record MyPharmacyPage(IReadOnlyList<MyPharmacy> Items);
 
-    private sealed record ComplianceMember(Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role);
+    private sealed record ComplianceMember(
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role);
 
     private sealed record Problem(string? Code);
 }

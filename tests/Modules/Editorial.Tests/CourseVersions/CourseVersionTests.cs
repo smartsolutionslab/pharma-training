@@ -58,7 +58,9 @@ public class CourseVersionTests
         var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now);
 
-        version.ReplaceChapter(Chapter.OfText(chapter, ChapterTitle.From("Händehygiene"), MarkdownText.From("Neu: …")), Author);
+        version.ReplaceChapter(
+            Chapter.OfText(chapter, ChapterTitle.From("Händehygiene"), MarkdownText.From("Neu: …")),
+            Author);
 
         version.Questions.Single().Review.ShouldBe(ReviewState.Unreviewed);
     }
@@ -174,8 +176,17 @@ public class CourseVersionTests
         var pdf = NewChapter();
         var video = NewChapter();
 
-        version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From("Hygieneplan"), BlobReference.From("course-versions/a/plan.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(video, ChapterTitle.From("Vorführung"), BlobReference.From("course-versions/a/demo.mp4"), VideoDuration.From(90))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            pdf,
+            ChapterTitle.From("Hygieneplan"),
+            BlobReference.From("course-versions/a/plan.pdf"),
+            PdfTextExtraction.NoText,
+            null)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfVideo(
+            video,
+            ChapterTitle.From("Vorführung"),
+            BlobReference.From("course-versions/a/demo.mp4"),
+            VideoDuration.From(90))).IsSuccess.ShouldBeTrue();
 
         version.Chapters[0].Kind.ShouldBe(ChapterKind.Pdf);
         version.Chapters[0].File.ShouldBe(BlobReference.From("course-versions/a/plan.pdf"));
@@ -191,23 +202,43 @@ public class CourseVersionTests
     {
         var version = DraftWithChapter(out var chapter);
 
-        version.ReplaceChapter(Chapter.OfVideo(chapter, ChapterTitle.From("Vorführung"), BlobReference.From("course-versions/a/demo.mp4"), VideoDuration.From(90)), Author).IsSuccess.ShouldBeTrue();
+        version.ReplaceChapter(
+            Chapter.OfVideo(
+                chapter,
+                ChapterTitle.From("Vorführung"),
+                BlobReference.From("course-versions/a/demo.mp4"),
+                VideoDuration.From(90)),
+            Author).IsSuccess.ShouldBeTrue();
         var asVideo = version.Chapters.Single();
         (asVideo.Kind, asVideo.File, asVideo.Duration, asVideo.Text).ShouldBe((ChapterKind.Video, BlobReference.From("course-versions/a/demo.mp4"), VideoDuration.From(90), (MarkdownText?)null));
 
-        version.ReplaceChapter(Chapter.OfPdf(chapter, ChapterTitle.From("Hygieneplan"), BlobReference.From("course-versions/a/plan.pdf"), PdfTextExtraction.NoText, null), Author).IsSuccess.ShouldBeTrue();
+        version.ReplaceChapter(
+            Chapter.OfPdf(
+                chapter,
+                ChapterTitle.From("Hygieneplan"),
+                BlobReference.From("course-versions/a/plan.pdf"),
+                PdfTextExtraction.NoText,
+                null),
+            Author).IsSuccess.ShouldBeTrue();
         var asPdf = version.Chapters.Single();
         (asPdf.Kind, asPdf.File, asPdf.Duration, asPdf.Text).ShouldBe((ChapterKind.Pdf, BlobReference.From("course-versions/a/plan.pdf"), (VideoDuration?)null, (MarkdownText?)null));
     }
 
     private static CourseVersion Draft() =>
-        CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.From(Guid.CreateVersion7()), CourseTitle.From("Hygiene 2027"), Author);
+        CourseVersion.DraftFirst(
+            CourseVersionId.New(),
+            CourseId.From(Guid.CreateVersion7()),
+            CourseTitle.From("Hygiene 2027"),
+            Author);
 
     private static CourseVersion DraftWithChapter(out ChapterId chapter)
     {
         var version = Draft();
         chapter = NewChapter();
-        version.AddChapter(Chapter.OfText(chapter, ChapterTitle.From("Händehygiene"), MarkdownText.From("Hände vor und nach …")));
+        version.AddChapter(Chapter.OfText(
+            chapter,
+            ChapterTitle.From("Händehygiene"),
+            MarkdownText.From("Hände vor und nach …")));
         return version;
     }
 

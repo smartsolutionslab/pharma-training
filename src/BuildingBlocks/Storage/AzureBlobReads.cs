@@ -18,7 +18,9 @@ public sealed class AzureBlobReads : IBlobReads
         container = new Lazy<BlobContainerClient>(() => ModuleBlobContainer.From(configuration));
     }
 
-    public async Task<Stream> OpenReadAsync(BlobName name, CancellationToken cancellationToken)
+    public async Task<Stream> OpenReadAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
         Ensure.That(name).IsNotNull();
 

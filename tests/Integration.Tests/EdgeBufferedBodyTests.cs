@@ -44,7 +44,10 @@ public class EdgeBufferedBodyTests(AspireFixture aspire)
         using var anonymous = aspire.CreateHostClient();
         using var body = JsonContent.Create(new { padding = new string('a', 1_100_000) });
 
-        using var response = await anonymous.PostAsync(new Uri($"/compliance/pharmacies/{Guid.CreateVersion7()}/assignments", UriKind.Relative), body, cancellationToken);
+        using var response = await anonymous.PostAsync(
+            new Uri($"/compliance/pharmacies/{Guid.CreateVersion7()}/assignments", UriKind.Relative),
+            body,
+            cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }

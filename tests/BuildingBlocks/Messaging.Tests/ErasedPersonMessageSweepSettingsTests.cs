@@ -48,7 +48,9 @@ public class ErasedPersonMessageSweepSettingsTests
     [InlineData("1:30")]
     public void An_interval_that_does_not_parse_or_lies_outside_its_range_stops_the_host_naming_the_key_and_the_value(string value)
     {
-        var refused = Should.Throw<InvalidOperationException>(() => ErasedPersonMessageSweepSettings.From(Settings((Key, value)), "Learning"));
+        var refused = Should.Throw<InvalidOperationException>(() => ErasedPersonMessageSweepSettings.From(
+            Settings((Key, value)),
+            "Learning"));
 
         refused.Message.ShouldBe($"The setting {Key} is '{value}'; it accepts a duration from 00:00:01 to 01:00:00, or nothing for 00:01:00.");
     }
@@ -63,12 +65,16 @@ public class ErasedPersonMessageSweepSettingsTests
 
         ErasedPersonMessageSweepSettings.From(configuration, "Learning").Interval.ShouldBe(TimeSpan.FromMinutes(1));
         ErasedPersonMessageSweepSettings.From(configuration, "Compliance").Interval.ShouldBe(TimeSpan.FromSeconds(5));
-        Should.Throw<InvalidOperationException>(() => ErasedPersonMessageSweepSettings.From(configuration, "Certification"))
+        Should.Throw<InvalidOperationException>(() => ErasedPersonMessageSweepSettings.From(
+            configuration,
+            "Certification"))
             .Message.ShouldContain("Certification:ErasedPersonMessageSweep:Interval", Case.Sensitive);
     }
 
     private static IConfiguration Settings(params (string Key, string? Value)[] settings) =>
         new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value)))
+            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(
+                setting.Key,
+                setting.Value)))
             .Build();
 }

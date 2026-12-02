@@ -10,13 +10,19 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Api;
 
 public sealed class ComplianceModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddModuleInfrastructure<ComplianceModule>(configuration);
 
         // Removes the dead letters and handled envelopes of an erased person's membership messages that arrive after the
         // erasure's purge (#439, docs/adr/0036), under Compliance:ErasedPersonMessageSweep.
-        services.AddErasedPersonMessageSweep(configuration, "Compliance", ComplianceDbContext.Schema, PersonalMessages.Types);
+        services.AddErasedPersonMessageSweep(
+            configuration,
+            "Compliance",
+            ComplianceDbContext.Schema,
+            PersonalMessages.Types);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) =>

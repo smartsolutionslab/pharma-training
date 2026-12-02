@@ -21,7 +21,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 /// host's pipeline. Any answer but success or "not found" throws <see cref="AccountsUnavailableException"/>, naming the
 /// step and the status and never the secret, a token, an address or Keycloak's answer.
 /// </summary>
-public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsSettings> settings) : IAccounts
+public sealed class KeycloakAccounts(
+    HttpClient http,
+    IOptions<KeycloakAccountsSettings> settings) : IAccounts
 {
     private const string ServiceAccountPrefix = "service-account-";
     private const string RealmManagementClientId = "realm-management";
@@ -29,7 +31,9 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
     private readonly HttpClient http = http;
     private readonly IOptions<KeycloakAccountsSettings> settings = settings;
 
-    public async Task<Option<Account>> FindAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task<Option<Account>> FindAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
@@ -37,28 +41,24 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
         using var request = new HttpRequestMessage(HttpMethod.Get, UserUri(person));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return Option<Account>.None;
-        }
+        if (response.StatusCode == HttpStatusCode.NotFound) return Option<Account>.None;
 
-        if (response.StatusCode != HttpStatusCode.OK)
-        {
-            throw Unavailable("read", response.StatusCode);
-        }
+        if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("read", response.StatusCode);
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var user = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
         var staff = await HoldsStaffRoleAsync(person, token, cancellationToken);
-        if (!staff.HasValue)
-        {
-            return Option<Account>.None;
-        }
+        if (!staff.HasValue) return Option<Account>.None;
 
-        return Option<Account>.Some(new Account(VerifiedAddress(user.RootElement), IsServiceAccount(user.RootElement), staff.Value));
+        return Option<Account>.Some(new Account(
+            VerifiedAddress(user.RootElement),
+            IsServiceAccount(user.RootElement),
+            staff.Value));
     }
 
-    public async Task DeleteAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task DeleteAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
@@ -106,20 +106,19 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
     /// <c>realm-management</c> client; none when the user is gone by now. An answer of another shape throws: a guard that
     /// cannot read the roles must not let the account be deleted.
     /// </summary>
-    private async Task<Option<bool>> HoldsStaffRoleAsync(PersonId person, string token, CancellationToken cancellationToken)
+    private async Task<Option<bool>> HoldsStaffRoleAsync(
+        PersonId person,
+        string token,
+        CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{UserUri(person).AbsoluteUri}/role-mappings/realm/composite"));
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri($"{UserUri(person).AbsoluteUri}/role-mappings/realm/composite"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return Option<bool>.None;
-        }
+        if (response.StatusCode == HttpStatusCode.NotFound) return Option<bool>.None;
 
-        if (response.StatusCode != HttpStatusCode.OK)
-        {
-            throw Unavailable("roles", response.StatusCode);
-        }
+        if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("roles", response.StatusCode);
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var roles = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
@@ -130,10 +129,7 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
         }
 
         var admin = await HoldsRealmManagementRoleAsync(person, token, cancellationToken);
-        if (!admin.HasValue)
-        {
-            return Option<bool>.None;
-        }
+        if (!admin.HasValue) return Option<bool>.None;
 
         return Option<bool>.Some(staff || admin.Value);
     }
@@ -143,21 +139,20 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
     /// administrator, who is staff though they may hold no staff realm role. None when the user is gone by now. It fails
     /// closed like the realm read: any other status, or an answer of another shape, throws.
     /// </summary>
-    private async Task<Option<bool>> HoldsRealmManagementRoleAsync(PersonId person, string token, CancellationToken cancellationToken)
+    private async Task<Option<bool>> HoldsRealmManagementRoleAsync(
+        PersonId person,
+        string token,
+        CancellationToken cancellationToken)
     {
         var client = await RealmManagementClientAsync(token, cancellationToken);
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{UserUri(person).AbsoluteUri}/role-mappings/clients/{Uri.EscapeDataString(client)}/composite"));
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri($"{UserUri(person).AbsoluteUri}/role-mappings/clients/{Uri.EscapeDataString(client)}/composite"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return Option<bool>.None;
-        }
+        if (response.StatusCode == HttpStatusCode.NotFound) return Option<bool>.None;
 
-        if (response.StatusCode != HttpStatusCode.OK)
-        {
-            throw Unavailable("client roles", response.StatusCode);
-        }
+        if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("client roles", response.StatusCode);
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var roles = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
@@ -171,7 +166,9 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
     /// (Keycloak answers a holder of <c>query-clients</c> alone with an empty list). Exactly one service account must
     /// answer and its mappings must name <c>realm-management</c>; anything else throws, so the guard fails closed.
     /// </summary>
-    private async Task<string> RealmManagementClientAsync(string token, CancellationToken cancellationToken)
+    private async Task<string> RealmManagementClientAsync(
+        string token,
+        CancellationToken cancellationToken)
     {
         var current = settings.Value;
         var username = ServiceAccountPrefix + current.ClientId.ToLowerInvariant();
@@ -181,16 +178,15 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
             new Uri($"{realm}/users?username={Uri.EscapeDataString(username)}&exact=true"));
         lookup.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var found = await http.SendAsync(lookup, cancellationToken);
-        if (found.StatusCode != HttpStatusCode.OK)
-        {
-            throw Unavailable("service account lookup", found.StatusCode);
-        }
+        if (found.StatusCode != HttpStatusCode.OK) throw Unavailable("service account lookup", found.StatusCode);
 
         await using var users = await found.Content.ReadAsStreamAsync(cancellationToken);
         using var matches = await JsonDocument.ParseAsync(users, cancellationToken: cancellationToken);
         var serviceAccount = ServiceAccountId(matches.RootElement, username);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{realm}/users/{Uri.EscapeDataString(serviceAccount)}/role-mappings"));
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri($"{realm}/users/{Uri.EscapeDataString(serviceAccount)}/role-mappings"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
         if (response.StatusCode != HttpStatusCode.OK)
@@ -216,12 +212,11 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
     }
 
     /// <summary>The id of the one user named exactly <paramref name="username"/> in a user search's answer; anything else throws.</summary>
-    private static string ServiceAccountId(JsonElement users, string username)
+    private static string ServiceAccountId(
+        JsonElement users,
+        string username)
     {
-        if (users.ValueKind != JsonValueKind.Array)
-        {
-            throw Unreadable("service account lookup");
-        }
+        if (users.ValueKind != JsonValueKind.Array) throw Unreadable("service account lookup");
 
         List<string> ids = [];
         foreach (var user in users.EnumerateArray())
@@ -242,21 +237,17 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
             }
         }
 
-        if (ids.Count != 1)
-        {
-            throw Unreadable("service account lookup");
-        }
+        if (ids.Count != 1) throw Unreadable("service account lookup");
 
         return ids[0];
     }
 
     /// <summary>The names of an array of role representations; any other shape throws, naming the step.</summary>
-    private static List<string> RoleNames(JsonElement roles, string step)
+    private static List<string> RoleNames(
+        JsonElement roles,
+        string step)
     {
-        if (roles.ValueKind != JsonValueKind.Array)
-        {
-            throw Unreadable(step);
-        }
+        if (roles.ValueKind != JsonValueKind.Array) throw Unreadable(step);
 
         List<string> names = [];
         foreach (var role in roles.EnumerateArray())
@@ -278,13 +269,17 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
     private static AccountsUnavailableException Unreadable(string step) =>
         new($"Keycloak answered the account {step} read in a shape Organisation does not read.");
 
-    private static AccountsUnavailableException Unavailable(string step, HttpStatusCode status) =>
+    private static AccountsUnavailableException Unavailable(
+        string step,
+        HttpStatusCode status) =>
         new($"Keycloak answered the account {step} with {((int)status).ToString(CultureInfo.InvariantCulture)} ({status}).");
 
     private async Task<string> MintTokenAsync(CancellationToken cancellationToken)
     {
         var current = settings.Value;
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Address(current)}/realms/{Uri.EscapeDataString(current.Realm)}/protocol/openid-connect/token")
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{Address(current)}/realms/{Uri.EscapeDataString(current.Realm)}/protocol/openid-connect/token")
         {
             Content = new FormUrlEncodedContent(
             [
@@ -294,10 +289,7 @@ public sealed class KeycloakAccounts(HttpClient http, IOptions<KeycloakAccountsS
             ]),
         };
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.OK)
-        {
-            throw Unavailable("token", response.StatusCode);
-        }
+        if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("token", response.StatusCode);
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var answer = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);

@@ -24,22 +24,32 @@ public sealed class ListMyAssignmentsHandler(
     TimeProvider time)
     : IQueryHandler<ListMyAssignments, Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> HandleAsync(ListMyAssignments query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> HandleAsync(
+        ListMyAssignments query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        var access = await ComplianceAccess.RequireMembershipAsync(members, query.Learner, query.Pharmacy, cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        var access = await ComplianceAccess.RequireMembershipAsync(
+            members,
+            query.Learner,
+            query.Pharmacy,
+            cancellationToken);
+        if (access.IsFailure) return Failure(access.Error);
 
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
-        var active = await assignments.ReadActiveOfLearnerInPharmacyAsync(query.Learner, query.Pharmacy, cancellationToken);
+        var active = await assignments.ReadActiveOfLearnerInPharmacyAsync(
+            query.Learner,
+            query.Pharmacy,
+            cancellationToken);
         List<CourseId> assigned = [.. active.Select(assignment => assignment.Course).Distinct()];
-        var published = (await courses.FindCoursesAsync(assigned, cancellationToken)).ToDictionary(course => course.Course);
+        var published = (await courses.FindCoursesAsync(
+            assigned,
+            cancellationToken)).ToDictionary(course => course.Course);
         var running = (await progress.OfLearnerAsync(query.Learner, assigned, cancellationToken))
-            .ToDictionary(learnerProgress => learnerProgress.Course, learnerProgress => learnerProgress.RunningSession());
+            .ToDictionary(
+                learnerProgress => learnerProgress.Course,
+                learnerProgress => learnerProgress.RunningSession());
 
         List<MyAssignment> rows =
         [
@@ -61,15 +71,16 @@ public sealed class ListMyAssignmentsHandler(
     }
 
     /// <summary>A read URL per latest version on the page whose thumbnail is recorded: a row means the copy is there.</summary>
-    private async Task<Dictionary<CourseVersionId, Uri>> SignThumbnailsAsync(List<MyAssignment> page, CancellationToken cancellationToken)
+    private async Task<Dictionary<CourseVersionId, Uri>> SignThumbnailsAsync(
+        List<MyAssignment> page,
+        CancellationToken cancellationToken)
     {
         Dictionary<CourseVersionId, Uri> signed = [];
-        if (page.Count == 0)
-        {
-            return signed;
-        }
+        if (page.Count == 0) return signed;
 
-        var thumbnails = await courses.FindThumbnailsAsync([.. page.Select(row => row.LatestVersion).Distinct()], cancellationToken);
+        var thumbnails = await courses.FindThumbnailsAsync(
+            [.. page.Select(row => row.LatestVersion).Distinct()],
+            cancellationToken);
         foreach (var thumbnail in thumbnails)
         {
             signed[thumbnail.Id] = await urls.SignReadUrlAsync(thumbnail.Id, thumbnail.Type, cancellationToken);
@@ -92,6 +103,12 @@ public sealed class ListMyAssignmentsHandler(
         }
 
         var session = running.GetValueOrDefault(assignment.Course, Option<LearningSessionStart>.None);
-        return new MyAssignment(assignment, assignment.StateOn(today), course.Title, CourseStart.For(session, course), course.Latest.Id, course.Latest.Description);
+        return new MyAssignment(
+            assignment,
+            assignment.StateOn(today),
+            course.Title,
+            CourseStart.For(session, course),
+            course.Latest.Id,
+            course.Latest.Description);
     }
 }

@@ -19,14 +19,19 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// </summary>
 public sealed class RowVersionBump : SaveChangesInterceptor
 {
-    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    public override InterceptionResult<int> SavingChanges(
+        DbContextEventData eventData,
+        InterceptionResult<int> result)
     {
         Ensure.That(eventData).IsNotNull();
         Bump(eventData.Context);
         return result;
     }
 
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
     {
         Ensure.That(eventData).IsNotNull();
         Bump(eventData.Context);
@@ -35,10 +40,7 @@ public sealed class RowVersionBump : SaveChangesInterceptor
 
     private static void Bump(DbContext? context)
     {
-        if (context is null || !context.Model.GetEntityTypes().Any(entityType => entityType.HasRowVersion()))
-        {
-            return;
-        }
+        if (context is null || !context.Model.GetEntityTypes().Any(entityType => entityType.HasRowVersion())) return;
 
         // EF Core calls interceptors before it detects changes itself; without this the save's changes are not seen.
         context.ChangeTracker.DetectChanges();
@@ -54,12 +56,12 @@ public sealed class RowVersionBump : SaveChangesInterceptor
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         while (waiting.TryDequeue(out var entry))
         {
-            foreach (var principal in entry.Metadata.GetForeignKeys().Select(foreignKey => PrincipalOf(entry, foreignKey, tracked)).OfType<EntityEntry>())
+            foreach (var principal in entry.Metadata.GetForeignKeys().Select(foreignKey => PrincipalOf(
+                entry,
+                foreignKey,
+                tracked)).OfType<EntityEntry>())
             {
-                if (!visited.Add(principal.Entity))
-                {
-                    continue;
-                }
+                if (!visited.Add(principal.Entity)) continue;
 
                 if (principal.State == EntityState.Unchanged && principal.Metadata.HasRowVersion())
                 {
@@ -74,22 +76,18 @@ public sealed class RowVersionBump : SaveChangesInterceptor
     /// <summary>Whether the entry's change is kept to its nearest row version: its type is marked, or every property it changed is.</summary>
     private static bool ChangesOnlyItsOwnersRowVersion(EntityEntry entry)
     {
-        if (entry.Metadata.ChangesOnlyItsOwnersRowVersion())
-        {
-            return true;
-        }
+        if (entry.Metadata.ChangesOnlyItsOwnersRowVersion()) return true;
 
-        if (entry.State != EntityState.Modified)
-        {
-            return false;
-        }
+        if (entry.State != EntityState.Modified) return false;
 
         var modified = entry.Properties.Where(property => property.IsModified && property.Metadata.Name != RowVersion.PropertyName).ToList();
         return modified.Count > 0 && modified.All(property => property.Metadata.ChangesOnlyItsOwnersRowVersion());
     }
 
     /// <summary>Updates the entry itself when it carries a row version, or else the first principal above it that does.</summary>
-    private static void BumpNearest(EntityEntry entry, IReadOnlyList<EntityEntry> tracked)
+    private static void BumpNearest(
+        EntityEntry entry,
+        IReadOnlyList<EntityEntry> tracked)
     {
         var current = entry;
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -105,7 +103,10 @@ public sealed class RowVersionBump : SaveChangesInterceptor
                 return;
             }
 
-            if (current.Metadata.GetForeignKeys().Select(foreignKey => PrincipalOf(current, foreignKey, tracked)).OfType<EntityEntry>().FirstOrDefault() is not { } principal)
+            if (current.Metadata.GetForeignKeys().Select(foreignKey => PrincipalOf(
+                current,
+                foreignKey,
+                tracked)).OfType<EntityEntry>().FirstOrDefault() is not { } principal)
             {
                 return;
             }
@@ -115,22 +116,24 @@ public sealed class RowVersionBump : SaveChangesInterceptor
     }
 
     /// <summary>The tracked entry the foreign key points to, if any: a removed entry points where it pointed when loaded.</summary>
-    private static EntityEntry? PrincipalOf(EntityEntry dependent, IForeignKey foreignKey, IReadOnlyList<EntityEntry> tracked)
+    private static EntityEntry? PrincipalOf(
+        EntityEntry dependent,
+        IForeignKey foreignKey,
+        IReadOnlyList<EntityEntry> tracked)
     {
         var values = foreignKey.Properties
             .Select(property => dependent.State == EntityState.Deleted
                 ? dependent.Property(property.Name).OriginalValue
                 : dependent.Property(property.Name).CurrentValue)
             .ToList();
-        if (values.Any(value => value is null))
-        {
-            return null;
-        }
+        if (values.Any(value => value is null)) return null;
 
         var keys = foreignKey.PrincipalKey.Properties;
         return tracked.FirstOrDefault(candidate =>
             foreignKey.PrincipalEntityType.IsAssignableFrom(candidate.Metadata)
             && candidate.State != EntityState.Detached
-            && keys.Select((key, index) => Equals(candidate.Property(key.Name).CurrentValue, values[index])).All(match => match));
+            && keys.Select((key, index) => Equals(
+                candidate.Property(key.Name).CurrentValue,
+                values[index])).All(match => match));
     }
 }

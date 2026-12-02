@@ -40,7 +40,9 @@ public class RunFailureTests
         var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse());
 
         var output = harness.Output.ToString();
-        exitCode.ShouldBe(1, $"A {kind} failure at the admin API should end the run with exit code 1. Output:\n{output}");
+        exitCode.ShouldBe(
+            1,
+            $"A {kind} failure at the admin API should end the run with exit code 1. Output:\n{output}");
         output.ShouldContain("a step failed", Case.Sensitive);
         output.ShouldContain("/users", Case.Sensitive, "The failure names the step it happened in.");
         output.ShouldNotContain(FakeKeycloak.AdministratorPassword, Case.Sensitive);
@@ -48,7 +50,9 @@ public class RunFailureTests
 
     private static Exception Unexpected(string kind) => kind switch
     {
-        "timeout" => new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.", new TimeoutException("The operation was canceled.")),
+        "timeout" => new TaskCanceledException(
+            "The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.",
+            new TimeoutException("The operation was canceled.")),
         "format" => new FormatException("The input string 'many' was not in a correct format."),
         "uri" => new UriFormatException("Invalid URI: The format of the URI could not be determined."),
         "invalid-operation" => new InvalidOperationException("An element of type 'String' cannot be converted to 'System.Int32'."),

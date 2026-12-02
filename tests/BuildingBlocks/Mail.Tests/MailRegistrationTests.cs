@@ -94,11 +94,17 @@ public class MailRegistrationTests
     public async Task Outside_development_a_host_that_registers_no_mail_starts_without_mail_settings()
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Production, DisableDefaults = true });
-        builder.Configuration.AddInMemoryCollection([new KeyValuePair<string, string?>("ConnectionStrings:database", "Host=localhost")]);
+        builder.Configuration.AddInMemoryCollection([new KeyValuePair<string, string?>(
+            "ConnectionStrings:database",
+            "Host=localhost")]);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddModuleInfrastructure<CatalogModule>(builder.Configuration);
-        builder.Services.ShouldNotContain(service => service.ServiceType == typeof(IMailSender), "the infrastructure of a module that sends no mail registered a mail sender");
-        builder.Services.ShouldNotContain(service => service.ServiceType == typeof(IFrontendLinks), "the infrastructure of a module that sends no mail registered the links into the web app");
+        builder.Services.ShouldNotContain(
+            service => service.ServiceType == typeof(IMailSender),
+            "the infrastructure of a module that sends no mail registered a mail sender");
+        builder.Services.ShouldNotContain(
+            service => service.ServiceType == typeof(IFrontendLinks),
+            "the infrastructure of a module that sends no mail registered the links into the web app");
         using var host = builder.Build();
 
         await host.StartAsync(TestContext.Current.CancellationToken);
@@ -106,10 +112,14 @@ public class MailRegistrationTests
     }
 
     /// <summary>A bare host in the environment with the settings given, registering the mail twice as two modules would.</summary>
-    private static IHost Host(string environment, params (string Key, string Value)[] settings)
+    private static IHost Host(
+        string environment,
+        params (string Key, string Value)[] settings)
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = environment, DisableDefaults = true });
-        builder.Configuration.AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value)));
+        builder.Configuration.AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(
+            setting.Key,
+            setting.Value)));
         builder.Services.AddModuleMail(builder.Configuration);
         builder.Services.AddModuleMail(builder.Configuration);
         return builder.Build();

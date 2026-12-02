@@ -31,7 +31,9 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
     // the copy's network timeout (10 minutes), so the message gets 30 minutes instead of Wolverine's 60 seconds (#547).
     [ConsumerTimeout(30)]
 
-    public async Task HandleAsync(TestDefinitionPublishedV2 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        TestDefinitionPublishedV2 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -41,12 +43,11 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         Ensure.That(message.MaxAttempts, nameof(message.MaxAttempts)).AtLeast(1);
         Ensure.That(message.Questions, nameof(message.Questions)).IsNotNull();
         Ensure.That(message.Questions.ReadUrl, nameof(message.Questions.ReadUrl)).IsNotNull();
-        Ensure.That(message.Questions.Sha256, nameof(message.Questions.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(
+            message.Questions.Sha256,
+            nameof(message.Questions.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
-        if (await definitions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken))
-        {
-            return;
-        }
+        if (await definitions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
 
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Questions.ReadUrl, message.Questions.ExpiresAt),
@@ -56,7 +57,10 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         switch (read)
         {
             case ClaimCheckContent content:
-                await StoreAsync(message, ContentDocuments.Deserialize<TestDefinitionContentV1>(content.Bytes.Span), cancellationToken);
+                await StoreAsync(
+                    message,
+                    ContentDocuments.Deserialize<TestDefinitionContentV1>(content.Bytes.Span),
+                    cancellationToken);
                 break;
             case ClaimCheckExpired:
                 await unitOfWork.PublishAsync(new AssessmentTestDefinitionRequestedV1(message.CourseVersionId));
@@ -72,11 +76,15 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
     /// Editorial's publish invariants on the document, refused here each by its field's name, so a poison message
     /// dead-letters with a reason that says which: a definition that breaks one could never be passed.
     /// </summary>
-    private static void Refuse(TestDefinitionPublishedV2 message, TestDefinitionContentV1 document)
+    private static void Refuse(
+        TestDefinitionPublishedV2 message,
+        TestDefinitionContentV1 document)
     {
         Ensure.That(document).IsNotNull();
         Ensure.That(document.CourseVersionId.ToString(), nameof(document.CourseVersionId))
-            .Satisfies(_ => document.CourseVersionId == message.CourseVersionId, $"must be the published version's, {message.CourseVersionId:D}.");
+            .Satisfies(
+                _ => document.CourseVersionId == message.CourseVersionId,
+                $"must be the published version's, {message.CourseVersionId:D}.");
         Ensure.That(document.Questions, nameof(document.Questions)).IsNotNull();
         Ensure.That(document.Questions.Count, nameof(document.Questions)).AtLeast(1);
 
@@ -88,14 +96,20 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         }
     }
 
-    private static void Refuse(TestQuestionV1 question, HashSet<Guid> questionIds)
+    private static void Refuse(
+        TestQuestionV1 question,
+        HashSet<Guid> questionIds)
     {
         Ensure.That(question.QuestionId, nameof(question.QuestionId)).IsNotEmpty();
-        Ensure.That(question.QuestionId.ToString(), nameof(question.QuestionId)).Satisfies(_ => questionIds.Add(question.QuestionId), "A question id may appear once in a test definition.");
+        Ensure.That(question.QuestionId.ToString(), nameof(question.QuestionId)).Satisfies(
+            _ => questionIds.Add(question.QuestionId),
+            "A question id may appear once in a test definition.");
         Ensure.That(question.ChapterId, nameof(question.ChapterId)).IsNotEmpty();
         Ensure.That(question.Text, nameof(question.Text)).IsNotNullOrWhiteSpace();
         // A number the converter accepts but the enum does not name would pass the count below as multiple choice.
-        Ensure.That(question.Type.ToString(), nameof(question.Type)).Satisfies(_ => Enum.IsDefined(question.Type), "A question type is SingleChoice or MultipleChoice.");
+        Ensure.That(question.Type.ToString(), nameof(question.Type)).Satisfies(
+            _ => Enum.IsDefined(question.Type),
+            "A question type is SingleChoice or MultipleChoice.");
         Ensure.That(question.Options, nameof(question.Options)).IsNotNull();
         Ensure.That(question.Options.Count, nameof(question.Options)).AtLeast(1);
 
@@ -104,14 +118,18 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         {
             Ensure.That(option, nameof(question.Options)).IsNotNull();
             Ensure.That(option.AnswerOptionId, nameof(option.AnswerOptionId)).IsNotEmpty();
-            Ensure.That(option.AnswerOptionId.ToString(), nameof(option.AnswerOptionId)).Satisfies(_ => optionIds.Add(option.AnswerOptionId), "An option id may appear once in its question.");
+            Ensure.That(option.AnswerOptionId.ToString(), nameof(option.AnswerOptionId)).Satisfies(
+                _ => optionIds.Add(option.AnswerOptionId),
+                "An option id may appear once in its question.");
             Ensure.That(option.Text, nameof(option.Text)).IsNotNullOrWhiteSpace();
         }
 
         var correct = question.Options.Count(option => option.IsCorrect);
         if (question.Type == QuestionTypeV1.SingleChoice)
         {
-            Ensure.That(correct, nameof(AnswerOptionV1.IsCorrect)).Satisfies(count => count == 1, "A single choice question has exactly one correct option.");
+            Ensure.That(correct, nameof(AnswerOptionV1.IsCorrect)).Satisfies(
+                count => count == 1,
+                "A single choice question has exactly one correct option.");
         }
         else
         {
@@ -126,7 +144,10 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         _ => throw new InvalidOperationException($"Question type {type} has no counterpart in Assessment; Refuse lets only defined values through."),
     };
 
-    private async Task StoreAsync(TestDefinitionPublishedV2 message, TestDefinitionContentV1 document, CancellationToken cancellationToken)
+    private async Task StoreAsync(
+        TestDefinitionPublishedV2 message,
+        TestDefinitionContentV1 document,
+        CancellationToken cancellationToken)
     {
         Refuse(message, document);
         definitions.Add(new TestDefinitionCopy

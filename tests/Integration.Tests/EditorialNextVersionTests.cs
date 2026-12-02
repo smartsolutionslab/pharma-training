@@ -22,7 +22,9 @@ public class EditorialNextVersionTests(AspireFixture aspire)
 
         using var response = await client.PostAsync(NextOf(first.Id), null, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {NextOf(first.Id)} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            $"POST {NextOf(first.Id)} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         var id = await response.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         id.ShouldNotBe(first.Id);
         response.Headers.Location.ShouldBe(new Uri($"/editorial/course-versions/{id}", UriKind.Relative));
@@ -53,7 +55,10 @@ public class EditorialNextVersionTests(AspireFixture aspire)
         copied.Questions.Where(question => question.ChapterId == chapter.Id).ShouldAllBe(question => question.Review == "Approved");
 
         var path = new Uri($"/editorial/course-versions/{id}/chapters/{chapter.Id}", UriKind.Relative);
-        using (var replaced = await client.PutAsJsonAsync(path, new { title = chapter.Title, text = "Neu: vor und nach …" }, cancellationToken))
+        using (var replaced = await client.PutAsJsonAsync(
+            path,
+            new { title = chapter.Title, text = "Neu: vor und nach …" },
+            cancellationToken))
         {
             replaced.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {path} answered {(int)replaced.StatusCode}.");
         }
@@ -77,7 +82,10 @@ public class EditorialNextVersionTests(AspireFixture aspire)
         copied.Questions.ShouldAllBe(question => question.Review == "Approved");
 
         var path = new Uri($"/editorial/course-versions/{id}/blueprint", UriKind.Relative);
-        using (var set = await client.PutAsJsonAsync(path, new { questions = 1, passingScorePercent = 81, validityMonths = 12 }, cancellationToken))
+        using (var set = await client.PutAsJsonAsync(
+            path,
+            new { questions = 1, passingScorePercent = 81, validityMonths = 12 },
+            cancellationToken))
         {
             set.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {path} answered {(int)set.StatusCode}.");
         }
@@ -120,7 +128,9 @@ public class EditorialNextVersionTests(AspireFixture aspire)
 
         using var refused = await client.PostAsync(NextOf(id), null, cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"POST {NextOf(id)} of a {state} version answered {(int)refused.StatusCode}.");
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            $"POST {NextOf(id)} of a {state} version answered {(int)refused.StatusCode}.");
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.not-published");
     }
 
@@ -134,7 +144,9 @@ public class EditorialNextVersionTests(AspireFixture aspire)
         {
             using var response = await client.PostAsync(NextOf(id), null, cancellationToken);
 
-            response.StatusCode.ShouldBe(HttpStatusCode.NotFound, $"POST {NextOf(id)} answered {(int)response.StatusCode}.");
+            response.StatusCode.ShouldBe(
+                HttpStatusCode.NotFound,
+                $"POST {NextOf(id)} answered {(int)response.StatusCode}.");
             (await CodeOfAsync(response, cancellationToken)).ShouldBe("editorial.course-version-not-found");
         }
     }
@@ -153,7 +165,11 @@ public class EditorialNextVersionTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var first = await PublishedAsync(client, publisher, cancellationToken);
 
-        await using (var gate = await EditorialDatabase.HoldVersionNumberAsync(connectionString, first.CourseId, 2, cancellationToken))
+        await using (var gate = await EditorialDatabase.HoldVersionNumberAsync(
+            connectionString,
+            first.CourseId,
+            2,
+            cancellationToken))
         {
             var pending = client.PostAsync(NextOf(first.Id), null, cancellationToken);
             await EditorialDatabase.WaitUntilBlockedAsync(connectionString, gate, 1, cancellationToken);
@@ -161,11 +177,17 @@ public class EditorialNextVersionTests(AspireFixture aspire)
 
             using var response = await pending;
 
-            response.StatusCode.ShouldBe(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync(cancellationToken));
+            response.StatusCode.ShouldBe(
+                HttpStatusCode.Conflict,
+                await response.Content.ReadAsStringAsync(cancellationToken));
             (await CodeOfAsync(response, cancellationToken)).ShouldBe("already-exists");
         }
 
-        (await EditorialDatabase.CountVersionsNumberedAsync(connectionString, first.CourseId, 2, cancellationToken)).ShouldBe(1L);
+        (await EditorialDatabase.CountVersionsNumberedAsync(
+            connectionString,
+            first.CourseId,
+            2,
+            cancellationToken)).ShouldBe(1L);
     }
 
     [Fact]
@@ -212,7 +234,11 @@ public class EditorialNextVersionTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
-        var (first, _) = await PublishedWithPdfChapterAsync(client, publisher, EditorialPdfs.WithText(), cancellationToken);
+        var (first, _) = await PublishedWithPdfChapterAsync(
+            client,
+            publisher,
+            EditorialPdfs.WithText(),
+            cancellationToken);
 
         var id = await DraftNextAsync(client, first, cancellationToken);
 
@@ -226,47 +252,83 @@ public class EditorialNextVersionTests(AspireFixture aspire)
 
     private static Uri NextOf(Guid id) => new($"/editorial/course-versions/{id}/next", UriKind.Relative);
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/editorial/courses", UriKind.Relative),
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> RetiredAsync(HttpClient client, HttpClient publisher, CancellationToken cancellationToken)
+    private static async Task<Guid> RetiredAsync(
+        HttpClient client,
+        HttpClient publisher,
+        CancellationToken cancellationToken)
     {
         var published = await PublishedAsync(client, publisher, cancellationToken);
         using var retired = await StepAsync(client, published.Id, "retire", cancellationToken);
-        retired.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST …/{published.Id}/retire answered {(int)retired.StatusCode}.");
+        retired.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST …/{published.Id}/retire answered {(int)retired.StatusCode}.");
         return published.Id;
     }
 
-    private static async Task<VersionContent> ReadContentAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<VersionContent> ReadContentAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var version = await client.GetFromJsonAsync<VersionContent>(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        var version = await client.GetFromJsonAsync<VersionContent>(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         version.ShouldNotBeNull();
         return version;
     }
 
     /// <summary>How many of the listed versions belong to the course and carry the number, read a page at a time until the pages run out.</summary>
-    private static async Task<int> CountListedAsync(HttpClient client, Guid courseId, int number, CancellationToken cancellationToken)
+    private static async Task<int> CountListedAsync(
+        HttpClient client,
+        Guid courseId,
+        int number,
+        CancellationToken cancellationToken)
     {
         var count = 0;
         for (var page = 1; ; page++)
         {
-            var listed = await client.GetFromJsonAsync<WorkflowSummaryPage>(new Uri($"/editorial/course-versions?page={page}&pageSize=100", UriKind.Relative), cancellationToken);
+            var listed = await client.GetFromJsonAsync<WorkflowSummaryPage>(
+                new Uri($"/editorial/course-versions?page={page}&pageSize=100", UriKind.Relative),
+                cancellationToken);
             listed.ShouldNotBeNull();
             count += listed.Items.Count(version => version.CourseId == courseId && version.Number == number);
-            if (listed.Items.Count == 0 || page * listed.PageSize >= listed.TotalCount)
-            {
-                return count;
-            }
+            if (listed.Items.Count == 0 || page * listed.PageSize >= listed.TotalCount) return count;
         }
     }
 
-    private sealed record VersionContent(Guid Id, Guid CourseId, int Number, string Status, IReadOnlyList<ChapterContent> Chapters, IReadOnlyList<QuestionContent> Questions);
+    private sealed record VersionContent(
+        Guid Id,
+        Guid CourseId,
+        int Number,
+        string Status,
+        IReadOnlyList<ChapterContent> Chapters,
+        IReadOnlyList<QuestionContent> Questions);
 
-    private sealed record ChapterContent(Guid Id, string Title, string? Text, string Kind, string? PdfText);
+    private sealed record ChapterContent(
+        Guid Id,
+        string Title,
+        string? Text,
+        string Kind,
+        string? PdfText);
 
-    private sealed record QuestionContent(Guid Id, Guid ChapterId, string Review, Guid? ReviewedBy, DateTimeOffset? ReviewedAt, string? ApprovedByName, DateTimeOffset? ApprovedAt);
+    private sealed record QuestionContent(
+        Guid Id,
+        Guid ChapterId,
+        string Review,
+        Guid? ReviewedBy,
+        DateTimeOffset? ReviewedAt,
+        string? ApprovedByName,
+        DateTimeOffset? ApprovedAt);
 }

@@ -65,7 +65,9 @@ public class PurgeErasedCertificatesHandlerTests
         result.IsSuccess.ShouldBeTrue();
         certificates.Stored.ShouldBeEmpty();
         blobs.Deleted.ShouldBe([CertificateDocuments.NameFor(retained.Id)]);
-        journal.IndexOf("commit").ShouldBeGreaterThan(journal.IndexOf($"delete:{CertificateDocuments.NameFor(retained.Id).Value}"), "the row goes only after its PDF");
+        journal.IndexOf("commit").ShouldBeGreaterThan(
+            journal.IndexOf($"delete:{CertificateDocuments.NameFor(retained.Id).Value}"),
+            "the row goes only after its PDF");
     }
 
     /// <summary>A certificate whose PDF is still pending has its derived name deleted all the same: a render in flight may write it.</summary>
@@ -90,7 +92,9 @@ public class PurgeErasedCertificatesHandlerTests
     [Theory]
     [InlineData(7, true)]
     [InlineData(10, false)]
-    public async Task A_certificate_covered_in_two_pharmacies_stays_while_the_longer_period_keeps_it(int yearsLater, bool isKept)
+    public async Task A_certificate_covered_in_two_pharmacies_stays_while_the_longer_period_keeps_it(
+        int yearsLater,
+        bool isKept)
     {
         retention.Keep(pharmacy, 5);
         retention.Keep(otherPharmacy, 10);
@@ -118,7 +122,9 @@ public class PurgeErasedCertificatesHandlerTests
     [Theory]
     [InlineData(4, true)]
     [InlineData(6, false)]
-    public async Task The_default_period_applies_where_the_covering_pharmacy_chose_none(int yearsLater, bool isKept)
+    public async Task The_default_period_applies_where_the_covering_pharmacy_chose_none(
+        int yearsLater,
+        bool isKept)
     {
         Member(person, pharmacy, MembershipStart);
         Stored(Issue(person, Issued));
@@ -174,7 +180,9 @@ public class PurgeErasedCertificatesHandlerTests
         passes.Count.ShouldBe(2, string.Join(", ", journal));
         foreach (var pass in passes)
         {
-            pass[0].ShouldBe("hold", "a membership, passed test or render running at the same time must not slip in between the reads and the deletes");
+            pass[0].ShouldBe(
+                "hold",
+                "a membership, passed test or render running at the same time must not slip in between the reads and the deletes");
             pass.ShouldContain("read-certificates");
             pass.ShouldContain("read-memberships");
             pass[^1].ShouldBe("commit");
@@ -205,7 +213,9 @@ public class PurgeErasedCertificatesHandlerTests
         var result = await Handler().HandleAsync(new PurgeErasedCertificates(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(stuck, "the failed person's certificate stays for the next pass");
+        certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(
+            stuck,
+            "the failed person's certificate stays for the next pass");
         blobs.Deleted.ShouldBe([CertificateDocuments.NameFor(purged.Id)]);
         unitOfWork.Commits.ShouldBe(1);
         journal.Count(entry => entry == "abandon").ShouldBe(1, string.Join(", ", journal));
@@ -213,7 +223,9 @@ public class PurgeErasedCertificatesHandlerTests
         var abandon = journal.IndexOf("abandon");
         failedDelete.ShouldBeGreaterThanOrEqualTo(0);
         abandon.ShouldBeGreaterThan(failedDelete, "the failed person is abandoned after their failure");
-        abandon.ShouldBeLessThan(journal.LastIndexOf("hold"), "and before the next person is held, whose hold would otherwise run in their transaction");
+        abandon.ShouldBeLessThan(
+            journal.LastIndexOf("hold"),
+            "and before the next person is held, whose hold would otherwise run in their transaction");
         var logged = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         logged.Level.ShouldBe(LogLevel.Error);
         logged.Message.ShouldContain(first.Value.ToString());
@@ -302,7 +314,9 @@ public class PurgeErasedCertificatesHandlerTests
         certificates.Published.ShouldBeEmpty();
     }
 
-    private static Certificate Issue(PersonId holder, DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
+    private static Certificate Issue(
+        PersonId holder,
+        DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
 
     /// <summary>The journal after the read of the erased holders, cut into one list per person, each ending at its commit.</summary>
     private static List<List<string>> PassesIn(List<string> entries)
@@ -324,14 +338,33 @@ public class PurgeErasedCertificatesHandlerTests
         return passes;
     }
 
-    private PurgeErasedCertificatesHandler Handler() => new(erased, certificates, memberships, retention, blobs, unitOfWork, time, logger);
+    private PurgeErasedCertificatesHandler Handler() => new(
+        erased,
+        certificates,
+        memberships,
+        retention,
+        blobs,
+        unitOfWork,
+        time,
+        logger);
 
     /// <summary>A membership of the person in the pharmacy from the instant on, stored as if committed earlier.</summary>
-    private void Member(PersonId of, PharmacyId at, DateTimeOffset startedAt) =>
-        memberships.Memberships.Add(Membership.Started(MembershipId.From(Guid.CreateVersion7()), of, at, HolderName.From("Anna Berger"), MembershipRole.Employee, Timestamp.From(startedAt)));
+    private void Member(
+        PersonId of,
+        PharmacyId at,
+        DateTimeOffset startedAt) =>
+        memberships.Memberships.Add(Membership.Started(
+            MembershipId.From(Guid.CreateVersion7()),
+            of,
+            at,
+            HolderName.From("Anna Berger"),
+            MembershipRole.Employee,
+            Timestamp.From(startedAt)));
 
     /// <summary>The certificate stored as if committed earlier, its PDF stored at its derived name or still pending.</summary>
-    private Certificate Stored(Certificate certificate, bool withDocument = true)
+    private Certificate Stored(
+        Certificate certificate,
+        bool withDocument = true)
     {
         if (withDocument)
         {

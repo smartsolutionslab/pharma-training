@@ -27,7 +27,12 @@ public class ErasedMembershipConsumersTests
         var logger = new FakeLogger<MembershipStartedV1Consumer>();
         var started = MembershipEvents.Started(Guid.CreateVersion7(), person.Value, Guid.CreateVersion7(), Name);
 
-        await new MembershipStartedV1Consumer(store, store, Substitute.For<IPersonalMessagePurge>(), store, logger).HandleAsync(started, TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            store,
+            store,
+            Substitute.For<IPersonalMessagePurge>(),
+            store,
+            logger).HandleAsync(started, TestContext.Current.CancellationToken);
 
         store.Members.ShouldBeEmpty();
         store.Commits.ShouldBe(1, "only the tombstone was committed");
@@ -40,9 +45,21 @@ public class ErasedMembershipConsumersTests
     {
         await EraseAsync(person);
         var logger = new FakeLogger<MembershipChangedV1Consumer>();
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), person.Value, Guid.CreateVersion7(), Name, JobFunctionV1.Pta, MembershipRoleV1.Employee, 2);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            person.Value,
+            Guid.CreateVersion7(),
+            Name,
+            JobFunctionV1.Pta,
+            MembershipRoleV1.Employee,
+            2);
 
-        await new MembershipChangedV1Consumer(store, store, Substitute.For<IPersonalMessagePurge>(), store, logger).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            store,
+            Substitute.For<IPersonalMessagePurge>(),
+            store,
+            logger).HandleAsync(changed, TestContext.Current.CancellationToken);
 
         store.Changes.ShouldBeEmpty();
         store.Commits.ShouldBe(1, "only the tombstone was committed");
@@ -55,19 +72,40 @@ public class ErasedMembershipConsumersTests
     {
         var started = MembershipEvents.Started(Guid.CreateVersion7(), person.Value, Guid.CreateVersion7(), Name);
 
-        await new MembershipStartedV1Consumer(store, store, Substitute.For<IPersonalMessagePurge>(), store, new FakeLogger<MembershipStartedV1Consumer>()).HandleAsync(started, TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            store,
+            store,
+            Substitute.For<IPersonalMessagePurge>(),
+            store,
+            new FakeLogger<MembershipStartedV1Consumer>()).HandleAsync(started, TestContext.Current.CancellationToken);
 
-        store.PersonCalls.ShouldBe(["hold", "is-erased"], "an erasure running at the same time must not commit its tombstone between the check and this write");
+        store.PersonCalls.ShouldBe(
+            ["hold", "is-erased"],
+            "an erasure running at the same time must not commit its tombstone between the check and this write");
     }
 
     [Fact]
     public async Task A_changed_membership_holds_the_person_before_it_asks_whether_they_were_erased()
     {
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), person.Value, Guid.CreateVersion7(), Name, JobFunctionV1.Pta, MembershipRoleV1.Employee, 2);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            person.Value,
+            Guid.CreateVersion7(),
+            Name,
+            JobFunctionV1.Pta,
+            MembershipRoleV1.Employee,
+            2);
 
-        await new MembershipChangedV1Consumer(store, store, Substitute.For<IPersonalMessagePurge>(), store, new FakeLogger<MembershipChangedV1Consumer>()).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            store,
+            Substitute.For<IPersonalMessagePurge>(),
+            store,
+            new FakeLogger<MembershipChangedV1Consumer>()).HandleAsync(changed, TestContext.Current.CancellationToken);
 
-        store.PersonCalls.ShouldBe(["hold", "is-erased"], "an erasure running at the same time must not commit its tombstone between the check and this write");
+        store.PersonCalls.ShouldBe(
+            ["hold", "is-erased"],
+            "an erasure running at the same time must not commit its tombstone between the check and this write");
     }
 
     /// <summary>
@@ -81,9 +119,17 @@ public class ErasedMembershipConsumersTests
         var purge = Substitute.For<IPersonalMessagePurge>();
         var started = MembershipEvents.Started(Guid.CreateVersion7(), person.Value, Guid.CreateVersion7(), Name);
 
-        await new MembershipStartedV1Consumer(store, store, purge, store, new FakeLogger<MembershipStartedV1Consumer>()).HandleAsync(started, TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            store,
+            store,
+            purge,
+            store,
+            new FakeLogger<MembershipStartedV1Consumer>()).HandleAsync(started, TestContext.Current.CancellationToken);
 
-        await purge.Received(1).PurgeAsync(person.Value, Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipStartedV1))), Arg.Any<CancellationToken>());
+        await purge.Received(1).PurgeAsync(
+            person.Value,
+            Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipStartedV1))),
+            Arg.Any<CancellationToken>());
     }
 
     /// <summary>#421 review: likewise for a change in flight past the purge.</summary>
@@ -92,11 +138,26 @@ public class ErasedMembershipConsumersTests
     {
         await EraseAsync(person);
         var purge = Substitute.For<IPersonalMessagePurge>();
-        var changed = MembershipEvents.Changed(Guid.CreateVersion7(), person.Value, Guid.CreateVersion7(), Name, JobFunctionV1.Pta, MembershipRoleV1.Employee, 2);
+        var changed = MembershipEvents.Changed(
+            Guid.CreateVersion7(),
+            person.Value,
+            Guid.CreateVersion7(),
+            Name,
+            JobFunctionV1.Pta,
+            MembershipRoleV1.Employee,
+            2);
 
-        await new MembershipChangedV1Consumer(store, store, purge, store, new FakeLogger<MembershipChangedV1Consumer>()).HandleAsync(changed, TestContext.Current.CancellationToken);
+        await new MembershipChangedV1Consumer(
+            store,
+            store,
+            purge,
+            store,
+            new FakeLogger<MembershipChangedV1Consumer>()).HandleAsync(changed, TestContext.Current.CancellationToken);
 
-        await purge.Received(1).PurgeAsync(person.Value, Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipChangedV1))), Arg.Any<CancellationToken>());
+        await purge.Received(1).PurgeAsync(
+            person.Value,
+            Arg.Is<IReadOnlyCollection<Type>>(types => types.Contains(typeof(MembershipChangedV1))),
+            Arg.Any<CancellationToken>());
     }
 
     private async Task EraseAsync(PersonId erased)

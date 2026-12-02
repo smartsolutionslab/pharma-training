@@ -49,7 +49,9 @@ public class ErasureConfirmationMailsTests
     {
         var text = ErasureConfirmationMails.Compose(Address).Text;
 
-        text.ShouldContain("Offene Einladungen an diese Adresse in den Apotheken, in denen Sie Mitglied waren, wurden zurückgezogen.", Case.Sensitive);
+        text.ShouldContain(
+            "Offene Einladungen an diese Adresse in den Apotheken, in denen Sie Mitglied waren, wurden zurückgezogen.",
+            Case.Sensitive);
         text.ShouldNotContain("offene Einladungen an diese Adresse wurden zurückgezogen", Case.Insensitive);
         text.ShouldContain("aus diesen Mitgliedschaften und Einladungen entfernt", Case.Sensitive);
         text.ShouldNotContain("aus den Mitgliedschaftsdaten", Case.Insensitive);

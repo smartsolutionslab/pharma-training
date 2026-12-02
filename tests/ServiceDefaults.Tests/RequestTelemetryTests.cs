@@ -27,12 +27,16 @@ public partial class RequestTelemetryTests
 
         await RequestAsync($"/certification/verify/{code}");
 
-        var server = activities.Stopped.Where(activity => (activity.GetTagItem("url.path") as string)?.StartsWith("/certification/verify", StringComparison.Ordinal) == true).ToList();
+        var server = activities.Stopped.Where(activity => (activity.GetTagItem("url.path") as string)?.StartsWith(
+            "/certification/verify",
+            StringComparison.Ordinal) == true).ToList();
         server.ShouldNotBeEmpty("No server span for the verification was recorded.");
         server.ShouldAllBe(activity => (string?)activity.GetTagItem("url.path") == Verify);
         // The host's own spans; the test's HttpClient, the caller, records its own request in a client span.
         var hosts = activities.Stopped.Where(activity => activity.Kind == System.Diagnostics.ActivityKind.Server).ToList();
-        hosts.SelectMany(activity => activity.TagObjects).Where(tag => tag.Value != null && tag.Value.ToString()!.Contains(code, StringComparison.Ordinal))
+        hosts.SelectMany(activity => activity.TagObjects).Where(tag => tag.Value != null && tag.Value.ToString()!.Contains(
+            code,
+            StringComparison.Ordinal))
             .ShouldBeEmpty("A span of the host carries the verification code.");
         hosts.Where(activity => activity.DisplayName.Contains(code, StringComparison.Ordinal)).ShouldBeEmpty();
     }
@@ -45,7 +49,9 @@ public partial class RequestTelemetryTests
     [InlineData("HEAD", "")]
     [InlineData("POST", "")]
     [InlineData("GET", "/extra")]
-    public async Task A_request_no_route_took_records_only_its_first_segment(string method, string suffix)
+    public async Task A_request_no_route_took_records_only_its_first_segment(
+        string method,
+        string suffix)
     {
         var code = Guid.CreateVersion7().ToString("N");
         using var activities = new RecordedActivities();
@@ -53,8 +59,12 @@ public partial class RequestTelemetryTests
         await RequestAsync($"/certification/verify/{code}{suffix}", method: new HttpMethod(method));
 
         var hosts = activities.Stopped.Where(activity => activity.Kind == System.Diagnostics.ActivityKind.Server).ToList();
-        hosts.ShouldContain(activity => (string?)activity.GetTagItem("url.path") == "/certification/…", $"No server span recorded /certification/… for {method} with '{suffix}'.");
-        hosts.SelectMany(activity => activity.TagObjects).Where(tag => tag.Value != null && tag.Value.ToString()!.Contains(code, StringComparison.Ordinal))
+        hosts.ShouldContain(
+            activity => (string?)activity.GetTagItem("url.path") == "/certification/…",
+            $"No server span recorded /certification/… for {method} with '{suffix}'.");
+        hosts.SelectMany(activity => activity.TagObjects).Where(tag => tag.Value != null && tag.Value.ToString()!.Contains(
+            code,
+            StringComparison.Ordinal))
             .ShouldBeEmpty($"A span of the host carries the verification code for {method} with '{suffix}'.");
     }
 
@@ -79,7 +89,9 @@ public partial class RequestTelemetryTests
 
         var verifying = logs.Logs.Where(log => log.Message == "Verifying").ShouldHaveSingleItem();
         verifying.Scopes.ShouldContain($"RequestPath={Verify}");
-        logs.Logs.SelectMany(log => log.Scopes.Append(log.Message)).Where(value => value.Contains(code, StringComparison.Ordinal))
+        logs.Logs.SelectMany(log => log.Scopes.Append(log.Message)).Where(value => value.Contains(
+            code,
+            StringComparison.Ordinal))
             .ShouldBeEmpty("A log or its scopes carries the verification code.");
     }
 
@@ -101,7 +113,10 @@ public partial class RequestTelemetryTests
     private static partial void LogReading(ILogger logger);
 
     /// <summary>Serves the request with a host as every service builds it: the service defaults, then its endpoints.</summary>
-    private static async Task RequestAsync(string path, CapturingLoggerProvider? logs = null, HttpMethod? method = null)
+    private static async Task RequestAsync(
+        string path,
+        CapturingLoggerProvider? logs = null,
+        HttpMethod? method = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");

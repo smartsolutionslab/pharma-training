@@ -6,12 +6,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class ListCourseVersionsHandler(ICourseVersionStore versions)
     : IQueryHandler<ListCourseVersions, Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>> HandleAsync(ListCourseVersions query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>> HandleAsync(
+        ListCourseVersions query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
         var page = await versions.ListAsync(query.Status, query.Page, query.PageSize, cancellationToken);
-        var dtos = new PagedResult<EditorialCourseVersionSummaryDto>([.. page.Items.Select(version => version.ToSummaryDto())], page.TotalCount, page.Page, page.PageSize);
+        var dtos = new PagedResult<EditorialCourseVersionSummaryDto>(
+            [.. page.Items.Select(version => version.ToSummaryDto())],
+            page.TotalCount,
+            page.Page,
+            page.PageSize);
         return Success(dtos);
     }
 }

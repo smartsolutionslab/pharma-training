@@ -41,7 +41,9 @@ public class AssignmentValueObjectTests
     [InlineData("2027-03-01T23:30:00Z", "2027-03-02")]
     [InlineData("2027-07-01T21:59:00Z", "2027-07-01")]
     [InlineData("2027-07-01T22:00:00Z", "2027-07-02")]
-    public void The_day_in_germany_follows_german_local_time(string instant, string day)
+    public void The_day_in_germany_follows_german_local_time(
+        string instant,
+        string day)
     {
         var timestamp = Timestamp.From(DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture));
 
@@ -96,7 +98,9 @@ public class AssignmentValueObjectTests
     [InlineData("", 1)]
     [InlineData("   ", 1)]
     [InlineData("x", 501)]
-    public void A_blank_or_too_long_change_reason_is_refused(string? reason, int repeat)
+    public void A_blank_or_too_long_change_reason_is_refused(
+        string? reason,
+        int repeat)
     {
         var value = reason is null ? null : string.Concat(Enumerable.Repeat(reason, repeat));
 

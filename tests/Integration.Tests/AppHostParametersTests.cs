@@ -78,7 +78,10 @@ public class AppHostParametersTests
         (await ownerAddress.GetValueAsync(timeout.Token)).ShouldBe("alerts@example.com");
         var mail = builder.Resources.OfType<IResourceWithConnectionString>().SingleOrDefault(resource => resource.Name == "mail");
         mail.ShouldNotBeNull("the AppHost has no connection string mail");
-        mail.ConnectionStringExpression.ValueExpression.ShouldStartWith("smtp://", Case.Sensitive, "in run mode the services send to Mailpit's SMTP endpoint, without credentials");
+        mail.ConnectionStringExpression.ValueExpression.ShouldStartWith(
+            "smtp://",
+            Case.Sensitive,
+            "in run mode the services send to Mailpit's SMTP endpoint, without credentials");
         mail.ConnectionStringExpression.ValueExpression.ShouldContain("{mailpit.bindings.smtp.", Case.Sensitive);
 
         var services = Services(builder);
@@ -89,13 +92,19 @@ public class AppHostParametersTests
         {
             var environment = await EnvironmentAsync(service, timeout.Token);
 
-            environment.ShouldContainKey("ConnectionStrings__mail", $"{service.Name} sends mail but does not read the connection string mail.");
+            environment.ShouldContainKey(
+                "ConnectionStrings__mail",
+                $"{service.Name} sends mail but does not read the connection string mail.");
             environment["ConnectionStrings__mail"].ShouldBe("{mail.connectionString}");
             environment.ShouldContainKey("Mail__From", $"{service.Name} sends mail but does not read Mail:From.");
             environment["Mail__From"].ShouldBe("{mail-from.value}");
-            environment.ShouldContainKey("Mail__OwnerAddress", $"{service.Name} sends mail but does not read Mail:OwnerAddress.");
+            environment.ShouldContainKey(
+                "Mail__OwnerAddress",
+                $"{service.Name} sends mail but does not read Mail:OwnerAddress.");
             environment["Mail__OwnerAddress"].ShouldBe("{owner-address.value}");
-            environment.ShouldContainKey("Frontend__BaseUrl", $"{service.Name} sends mail but does not read Frontend:BaseUrl.");
+            environment.ShouldContainKey(
+                "Frontend__BaseUrl",
+                $"{service.Name} sends mail but does not read Frontend:BaseUrl.");
             environment["Frontend__BaseUrl"].ShouldContain("{web.bindings.http.", Case.Sensitive);
         }
     }
@@ -120,18 +129,26 @@ public class AppHostParametersTests
         {
             var environment = await EnvironmentAsync(service, timeout.Token);
 
-            environment.ShouldNotContainKey("ConnectionStrings__mail", $"{service.Name} sends no mail but reads the connection string mail.");
+            environment.ShouldNotContainKey(
+                "ConnectionStrings__mail",
+                $"{service.Name} sends no mail but reads the connection string mail.");
             environment.ShouldNotContainKey("Mail__From", $"{service.Name} sends no mail but reads Mail:From.");
-            environment.ShouldNotContainKey("Mail__OwnerAddress", $"{service.Name} sends no mail but reads Mail:OwnerAddress.");
+            environment.ShouldNotContainKey(
+                "Mail__OwnerAddress",
+                $"{service.Name} sends no mail but reads Mail:OwnerAddress.");
             if (LinksToFrontend(service))
             {
                 // A host that prints links into the web app without mailing gets its address alone (#50).
-                environment.ShouldContainKey("Frontend__BaseUrl", $"{service.Name} says <LinksToFrontend>true</LinksToFrontend> but does not read Frontend:BaseUrl.");
+                environment.ShouldContainKey(
+                    "Frontend__BaseUrl",
+                    $"{service.Name} says <LinksToFrontend>true</LinksToFrontend> but does not read Frontend:BaseUrl.");
                 environment["Frontend__BaseUrl"].ShouldContain("{web.bindings.http.", Case.Sensitive);
             }
             else
             {
-                environment.ShouldNotContainKey("Frontend__BaseUrl", $"{service.Name} sends no mail and links nowhere but reads Frontend:BaseUrl.");
+                environment.ShouldNotContainKey(
+                    "Frontend__BaseUrl",
+                    $"{service.Name} sends no mail and links nowhere but reads Frontend:BaseUrl.");
             }
         }
 
@@ -143,7 +160,9 @@ public class AppHostParametersTests
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(Timeout);
-        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(["--operation", "publish", "--environment", "staging"], timeout.Token);
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+            ["--operation", "publish", "--environment", "staging"],
+            timeout.Token);
         Unconfigured(builder);
         builder.ExecutionContext.IsPublishMode.ShouldBeTrue("the AppHost's model was not built in publish mode");
 
@@ -176,7 +195,9 @@ public class AppHostParametersTests
 
         var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == "keycloak");
         var keycloakEnvironment = await EnvironmentAsync(keycloak, timeout.Token);
-        keycloakEnvironment.ShouldContainKey("KEYCLOAK_ERASURE_CLIENT_SECRET", "Keycloak's realm import has no value for the erasure client's secret.");
+        keycloakEnvironment.ShouldContainKey(
+            "KEYCLOAK_ERASURE_CLIENT_SECRET",
+            "Keycloak's realm import has no value for the erasure client's secret.");
         keycloakEnvironment["KEYCLOAK_ERASURE_CLIENT_SECRET"].ShouldBe($"{{{ErasureClientSecret}.value}}");
 
         var services = Services(builder);
@@ -186,9 +207,13 @@ public class AppHostParametersTests
             var environment = await EnvironmentAsync(service, timeout.Token);
             if (service.Name == "organisation")
             {
-                environment.ShouldContainKey("Keycloak__Accounts__ClientSecret", "Organisation deletes accounts but does not read the erasure client's secret.");
+                environment.ShouldContainKey(
+                    "Keycloak__Accounts__ClientSecret",
+                    "Organisation deletes accounts but does not read the erasure client's secret.");
                 environment["Keycloak__Accounts__ClientSecret"].ShouldBe($"{{{ErasureClientSecret}.value}}");
-                environment.ShouldContainKey("Keycloak__Accounts__Address", "Organisation deletes accounts but does not read Keycloak's address.");
+                environment.ShouldContainKey(
+                    "Keycloak__Accounts__Address",
+                    "Organisation deletes accounts but does not read Keycloak's address.");
                 environment["Keycloak__Accounts__Address"].ShouldContain("{keycloak.bindings.http.", Case.Sensitive);
                 environment.ShouldContainKey("Keycloak__Accounts__Realm");
                 environment["Keycloak__Accounts__Realm"].ShouldBe("pharma-training");
@@ -208,12 +233,20 @@ public class AppHostParametersTests
     private static bool LinksToFrontend(DotnetProjectResource service) => ServiceHostMail.LinksToFrontend(service.GetProjectMetadata().ProjectPath);
 
     /// <summary>The service's environment as the model sets it, values unresolved.</summary>
-    private static async Task<Dictionary<string, string>> EnvironmentAsync(IResource service, CancellationToken cancellationToken)
+    private static async Task<Dictionary<string, string>> EnvironmentAsync(
+        IResource service,
+        CancellationToken cancellationToken)
     {
         var configuration = await ExecutionConfigurationBuilder.Create(service)
             .WithEnvironmentVariablesConfig()
-            .BuildAsync(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish), NullLogger.Instance, cancellationToken);
-        return configuration.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+            .BuildAsync(
+                new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish),
+                NullLogger.Instance,
+                cancellationToken);
+        return configuration.EnvironmentVariables.ToDictionary(
+            variable => variable.Key,
+            variable => variable.Value,
+            StringComparer.Ordinal);
     }
 
     /// <summary>A developer's user secrets must not decide what these tests see.</summary>
@@ -223,7 +256,9 @@ public class AppHostParametersTests
         builder.Configuration[$"Parameters:{ApiKey}"] = null;
     }
 
-    private static ParameterResource Parameter(IDistributedApplicationTestingBuilder builder, string name) =>
+    private static ParameterResource Parameter(
+        IDistributedApplicationTestingBuilder builder,
+        string name) =>
         builder.Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == name);
 
     /// <summary>Every module's service host, found as the AppHost finds them: src/Services/*/Host/Host.csproj.</summary>

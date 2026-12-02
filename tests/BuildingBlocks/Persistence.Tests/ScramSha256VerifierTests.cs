@@ -48,9 +48,15 @@ public class ScramSha256VerifierTests
 
         // The server's check of the client: ClientKey = ClientProof XOR HMAC(StoredKey, AuthMessage), and H(ClientKey) = StoredKey.
         var clientSignature = HMACSHA256.HashData(storedKey, authMessage);
-        var clientKey = Convert.FromBase64String(ClientProof).Zip(clientSignature, (proof, signature) => (byte)(proof ^ signature)).ToArray();
-        Convert.ToBase64String(SHA256.HashData(clientKey)).ShouldBe(keys[0], "The StoredKey does not accept the RFC's client proof for 'pencil'.");
+        var clientKey = Convert.FromBase64String(ClientProof).Zip(
+            clientSignature,
+            (proof, signature) => (byte)(proof ^ signature)).ToArray();
+        Convert.ToBase64String(SHA256.HashData(clientKey)).ShouldBe(
+            keys[0],
+            "The StoredKey does not accept the RFC's client proof for 'pencil'.");
         // The client's check of the server: ServerSignature = HMAC(ServerKey, AuthMessage).
-        Convert.ToBase64String(HMACSHA256.HashData(serverKey, authMessage)).ShouldBe(ServerSignature, "The ServerKey does not sign the RFC's exchange as the RFC's server does.");
+        Convert.ToBase64String(HMACSHA256.HashData(serverKey, authMessage)).ShouldBe(
+            ServerSignature,
+            "The ServerKey does not sign the RFC's exchange as the RFC's server does.");
     }
 }

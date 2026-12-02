@@ -48,11 +48,41 @@ public class ExaminationEventSerialisationTests
         {
             nameof(ExaminationOpened) => new ExaminationOpened(Examination, Session, Learner, Course, Version, At),
             nameof(ExaminationUnlocked) => new ExaminationUnlocked(Examination, At),
-            nameof(AttemptStarted) => new AttemptStarted(Examination, Attempt, AttemptNumber.From(2), [NewQuestion(), NewQuestion()], At),
-            nameof(QuestionAnswered) => new QuestionAnswered(Examination, Attempt, NewQuestion(), [NewOption(), NewOption()], At),
-            nameof(AttemptSubmitted) => new AttemptSubmitted(Examination, Attempt, ScorePercent.From(66), AttemptOutcome.Failed, [NewChapter(), NewChapter()], At),
-            nameof(ExaminationPassed) => new ExaminationPassed(Examination, Session, Learner, Course, Version, Attempt, ScorePercent.From(100), At),
-            nameof(ExaminationExhausted) => new ExaminationExhausted(Examination, Session, Learner, Version, [NewChapter(), NewChapter()], At),
+            nameof(AttemptStarted) => new AttemptStarted(
+                Examination,
+                Attempt,
+                AttemptNumber.From(2),
+                [NewQuestion(), NewQuestion()],
+                At),
+            nameof(QuestionAnswered) => new QuestionAnswered(
+                Examination,
+                Attempt,
+                NewQuestion(),
+                [NewOption(), NewOption()],
+                At),
+            nameof(AttemptSubmitted) => new AttemptSubmitted(
+                Examination,
+                Attempt,
+                ScorePercent.From(66),
+                AttemptOutcome.Failed,
+                [NewChapter(), NewChapter()],
+                At),
+            nameof(ExaminationPassed) => new ExaminationPassed(
+                Examination,
+                Session,
+                Learner,
+                Course,
+                Version,
+                Attempt,
+                ScorePercent.From(100),
+                At),
+            nameof(ExaminationExhausted) => new ExaminationExhausted(
+                Examination,
+                Session,
+                Learner,
+                Version,
+                [NewChapter(), NewChapter()],
+                At),
             _ => throw new InvalidOperationException($"{name} is no examination event."),
         };
 
@@ -60,17 +90,34 @@ public class ExaminationEventSerialisationTests
     /// A record compares a list by reference: each list read back is compared element by element, then replaced by the
     /// stored one, so the record's own equality compares every other member.
     /// </summary>
-    private static IDomainEvent WithStoredLists(IDomainEvent read, IDomainEvent stored) =>
+    private static IDomainEvent WithStoredLists(
+        IDomainEvent read,
+        IDomainEvent stored) =>
         (read, stored) switch
         {
-            (AttemptStarted started, AttemptStarted original) => Same(started.Questions, original.Questions, started with { Questions = original.Questions }),
-            (QuestionAnswered answered, QuestionAnswered original) => Same(answered.Chosen, original.Chosen, answered with { Chosen = original.Chosen }),
-            (AttemptSubmitted submitted, AttemptSubmitted original) => Same(submitted.FailedChapters, original.FailedChapters, submitted with { FailedChapters = original.FailedChapters }),
-            (ExaminationExhausted exhausted, ExaminationExhausted original) => Same(exhausted.FailedChapters, original.FailedChapters, exhausted with { FailedChapters = original.FailedChapters }),
+            (AttemptStarted started, AttemptStarted original) => Same(
+                started.Questions,
+                original.Questions,
+                started with { Questions = original.Questions }),
+            (QuestionAnswered answered, QuestionAnswered original) => Same(
+                answered.Chosen,
+                original.Chosen,
+                answered with { Chosen = original.Chosen }),
+            (AttemptSubmitted submitted, AttemptSubmitted original) => Same(
+                submitted.FailedChapters,
+                original.FailedChapters,
+                submitted with { FailedChapters = original.FailedChapters }),
+            (ExaminationExhausted exhausted, ExaminationExhausted original) => Same(
+                exhausted.FailedChapters,
+                original.FailedChapters,
+                exhausted with { FailedChapters = original.FailedChapters }),
             _ => read,
         };
 
-    private static IDomainEvent Same<T>(IReadOnlyList<T> read, IReadOnlyList<T> stored, IDomainEvent withStoredList)
+    private static IDomainEvent Same<T>(
+        IReadOnlyList<T> read,
+        IReadOnlyList<T> stored,
+        IDomainEvent withStoredList)
     {
         read.ShouldBe(stored);
         return withStoredList;

@@ -21,9 +21,13 @@ internal sealed class ScenarioSeeding(
 {
     private static readonly TimeZoneInfo Germany = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
-    private readonly Dictionary<string, DemoUser> users = plan.Users.ToDictionary(user => user.Username, StringComparer.Ordinal);
+    private readonly Dictionary<string, DemoUser> users = plan.Users.ToDictionary(
+        user => user.Username,
+        StringComparer.Ordinal);
 
-    public async Task DriveAsync(DemoScenario scenario, CancellationToken cancellationToken)
+    public async Task DriveAsync(
+        DemoScenario scenario,
+        CancellationToken cancellationToken)
     {
         var pharmacy = plan.Pharmacies.Single(each => each.Name == scenario.Pharmacy);
         var pharmacyId = pharmacies.IdOf(pharmacy.Name);
@@ -34,10 +38,7 @@ internal sealed class ScenarioSeeding(
         List<string> unassigned = [];
         foreach (var learner in scenario.Learners)
         {
-            if (await HasCertificateAsync(learner, course.Title, requireDocument: false, cancellationToken))
-            {
-                continue;
-            }
+            if (await HasCertificateAsync(learner, course.Title, requireDocument: false, cancellationToken)) continue;
 
             var assignment = await AssignmentAsync(learner, pharmacyId, version.CourseId, cancellationToken);
             if (assignment is null)
@@ -62,7 +63,13 @@ internal sealed class ScenarioSeeding(
         }
     }
 
-    private async Task AssignAsync(DemoScenario scenario, DemoPharmacy pharmacy, string pharmacyId, SeededVersion version, List<string> learners, CancellationToken cancellationToken)
+    private async Task AssignAsync(
+        DemoScenario scenario,
+        DemoPharmacy pharmacy,
+        string pharmacyId,
+        SeededVersion version,
+        List<string> learners,
+        CancellationToken cancellationToken)
     {
         var persons = await PersonsAsync(pharmacy, pharmacyId, learners, cancellationToken);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Germany).DateTime);
@@ -73,8 +80,16 @@ internal sealed class ScenarioSeeding(
             ["dueDate"] = today.AddDays(scenario.DueInDays).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["recurrenceMonths"] = scenario.RecurrenceMonths,
         };
-        var answer = await edge.CallAsync(pharmacy.Manager, HttpMethod.Post, $"/compliance/pharmacies/{pharmacyId}/assignments", body, cancellationToken, "compliance.course-not-found");
-        var refused = Json.Items(answer.Body, "refused").Where(each => Json.Text(each, "code") != "compliance.already-assigned").ToList();
+        var answer = await edge.CallAsync(
+            pharmacy.Manager,
+            HttpMethod.Post,
+            $"/compliance/pharmacies/{pharmacyId}/assignments",
+            body,
+            cancellationToken,
+            "compliance.course-not-found");
+        var refused = Json.Items(
+            answer.Body,
+            "refused").Where(each => Json.Text(each, "code") != "compliance.already-assigned").ToList();
         if (refused.Count > 0)
         {
             throw new SeedingException($"Assigning {scenario.Course} in {pharmacy.Name} was refused: {string.Join(", ", refused.Select(each => Json.Text(each, "code")))}.");
@@ -85,12 +100,19 @@ internal sealed class ScenarioSeeding(
     }
 
     /// <summary>The learners' person ids, by name, once Compliance lists every one of them as a member.</summary>
-    private Task<Dictionary<string, string>> PersonsAsync(DemoPharmacy pharmacy, string pharmacyId, List<string> learners, CancellationToken cancellationToken) =>
+    private Task<Dictionary<string, string>> PersonsAsync(
+        DemoPharmacy pharmacy,
+        string pharmacyId,
+        List<string> learners,
+        CancellationToken cancellationToken) =>
         poller.UntilAsync($"The members of {pharmacy.Name} in Compliance", async token =>
         {
             var members = await edge.AllAsync(pharmacy.Manager, $"/compliance/pharmacies/{pharmacyId}/members", token);
             var byName = members.GroupBy(member => Json.Text(member, "name") ?? string.Empty, StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => Json.Text(group.First(), "personId"), StringComparer.Ordinal);
+                .ToDictionary(
+                    group => group.Key,
+                    group => Json.Text(group.First(), "personId"),
+                    StringComparer.Ordinal);
             Dictionary<string, string> persons = [with(StringComparer.Ordinal)];
             foreach (var learner in learners)
             {
@@ -105,7 +127,14 @@ internal sealed class ScenarioSeeding(
             return Polled<Dictionary<string, string>>.Done(persons);
         }, cancellationToken);
 
-    private async Task LearnAsync(string learner, DemoOutcome outcome, string state, string pharmacyId, SeededVersion version, DemoCourse course, CancellationToken cancellationToken)
+    private async Task LearnAsync(
+        string learner,
+        DemoOutcome outcome,
+        string state,
+        string pharmacyId,
+        SeededVersion version,
+        DemoCourse course,
+        CancellationToken cancellationToken)
     {
         var done = outcome switch
         {
@@ -115,12 +144,16 @@ internal sealed class ScenarioSeeding(
             DemoOutcome.Passed => false,
             _ => throw new SeedingException($"{outcome} is no outcome the seeder drives."),
         };
-        if (done)
-        {
-            return;
-        }
+        if (done) return;
 
-        var start = await edge.CallAsync(learner, HttpMethod.Post, "/learning/sessions", new JsonObject { ["courseVersionId"] = version.Id }, cancellationToken, "learning.membership-missing", "learning.course-version-not-found");
+        var start = await edge.CallAsync(
+            learner,
+            HttpMethod.Post,
+            "/learning/sessions",
+            new JsonObject { ["courseVersionId"] = version.Id },
+            cancellationToken,
+            "learning.membership-missing",
+            "learning.course-version-not-found");
         var sessionId = Json.Required(start.Body, "id", "Starting a session");
         if (start.Status == System.Net.HttpStatusCode.Created)
         {
@@ -129,7 +162,12 @@ internal sealed class ScenarioSeeding(
         else
         {
             // A resumed session: an examination that ended is never touched again; progress after exhaustion would open a new round.
-            var examination = await edge.SendAsync(learner, HttpMethod.Get, $"/assessment/examinations/by-session/{sessionId}", null, cancellationToken);
+            var examination = await edge.SendAsync(
+                learner,
+                HttpMethod.Get,
+                $"/assessment/examinations/by-session/{sessionId}",
+                null,
+                cancellationToken);
             if (examination.Succeeded && Json.Text(examination.Body, "status") is "Exhausted" or "Passed")
             {
                 await SettleAsync(learner, outcome, pharmacyId, version, course, cancellationToken);
@@ -138,10 +176,21 @@ internal sealed class ScenarioSeeding(
         }
 
         var chapters = Json.Items(start.Body, "chapters").OrderBy(chapter => Json.Int(chapter, "position")).ToList();
-        foreach (var chapter in (outcome == DemoOutcome.Started ? chapters.Take(1) : chapters).Where(chapter => !Json.Bool(chapter, "completed")))
+        foreach (var chapter in (outcome == DemoOutcome.Started ? chapters.Take(1) : chapters).Where(chapter => !Json.Bool(
+            chapter,
+            "completed")))
         {
-            var progress = new JsonObject { ["chapterId"] = Json.Required(chapter, "chapterId", "The session"), ["percent"] = 100 };
-            await edge.CallAsync(learner, HttpMethod.Post, $"/learning/sessions/{sessionId}/progress", progress, cancellationToken);
+            var progress = new JsonObject
+            {
+                ["chapterId"] = Json.Required(chapter, "chapterId", "The session"),
+                ["percent"] = 100
+            };
+            await edge.CallAsync(
+                learner,
+                HttpMethod.Post,
+                $"/learning/sessions/{sessionId}/progress",
+                progress,
+                cancellationToken);
         }
 
         if (outcome != DemoOutcome.Started)
@@ -153,29 +202,44 @@ internal sealed class ScenarioSeeding(
     }
 
     /// <summary>Takes attempts until the outcome is reached: passed, one attempt failed, or every attempt failed.</summary>
-    private async Task ExamineAsync(string learner, string sessionId, DemoOutcome outcome, DemoCourse course, CancellationToken cancellationToken)
+    private async Task ExamineAsync(
+        string learner,
+        string sessionId,
+        DemoOutcome outcome,
+        DemoCourse course,
+        CancellationToken cancellationToken)
     {
         const int MostRounds = 10;
         for (var round = 0; round < MostRounds; round++)
         {
             var examination = await poller.UntilAsync($"The examination of {learner}'s session", async token =>
             {
-                var answer = await edge.SendAsync(learner, HttpMethod.Get, $"/assessment/examinations/by-session/{sessionId}", null, token);
-                if (answer.Code == "assessment.examination-not-found")
-                {
-                    return Polled<JsonNode>.Wait("not found");
-                }
+                var answer = await edge.SendAsync(
+                    learner,
+                    HttpMethod.Get,
+                    $"/assessment/examinations/by-session/{sessionId}",
+                    null,
+                    token);
+                if (answer.Code == "assessment.examination-not-found") return Polled<JsonNode>.Wait("not found");
 
                 if (!answer.Succeeded || answer.Body is null)
                 {
-                    throw EdgeClient.Failure(learner, HttpMethod.Get, $"/assessment/examinations/by-session/{sessionId}", answer);
+                    throw EdgeClient.Failure(
+                        learner,
+                        HttpMethod.Get,
+                        $"/assessment/examinations/by-session/{sessionId}",
+                        answer);
                 }
 
-                return Json.Text(answer.Body, "status") == "Locked" ? Polled<JsonNode>.Wait("Locked") : Polled<JsonNode>.Done(answer.Body);
+                return Json.Text(
+                    answer.Body,
+                    "status") == "Locked" ? Polled<JsonNode>.Wait("Locked") : Polled<JsonNode>.Done(answer.Body);
             }, cancellationToken);
 
             var status = Json.Text(examination, "status");
-            if (status is "Passed" or "Exhausted" || (outcome == DemoOutcome.Failed && status == "Unlocked" && Json.Int(examination, "attemptsUsed") >= 1))
+            if (status is "Passed" or "Exhausted" || (outcome == DemoOutcome.Failed && status == "Unlocked" && Json.Int(
+                examination,
+                "attemptsUsed") >= 1))
             {
                 return;
             }
@@ -183,14 +247,32 @@ internal sealed class ScenarioSeeding(
             var examinationId = Json.Required(examination, "id", "The examination");
             var attempt = status == "InAttempt"
                 ? examination["currentAttempt"]
-                : (await edge.CallAsync(learner, HttpMethod.Post, $"/assessment/examinations/{examinationId}/attempts", null, cancellationToken)).Body;
+                : (await edge.CallAsync(
+                    learner,
+                    HttpMethod.Post,
+                    $"/assessment/examinations/{examinationId}/attempts",
+                    null,
+                    cancellationToken)).Body;
             foreach (var question in Json.Items(attempt, "questions"))
             {
-                var answer = new JsonObject { ["optionIds"] = new JsonArray(Choose(course, question, pass: outcome == DemoOutcome.Passed)) };
-                await edge.CallAsync(learner, HttpMethod.Put, $"/assessment/examinations/{examinationId}/attempts/current/answers/{Json.Required(question, "id", "The attempt")}", answer, cancellationToken);
+                var answer = new JsonObject
+                {
+                    ["optionIds"] = new JsonArray(Choose(course, question, pass: outcome == DemoOutcome.Passed))
+                };
+                await edge.CallAsync(
+                    learner,
+                    HttpMethod.Put,
+                    $"/assessment/examinations/{examinationId}/attempts/current/answers/{Json.Required(question, "id", "The attempt")}",
+                    answer,
+                    cancellationToken);
             }
 
-            await edge.CallAsync(learner, HttpMethod.Post, $"/assessment/examinations/{examinationId}/attempts/current/submit", null, cancellationToken);
+            await edge.CallAsync(
+                learner,
+                HttpMethod.Post,
+                $"/assessment/examinations/{examinationId}/attempts/current/submit",
+                null,
+                cancellationToken);
             count.Add();
         }
 
@@ -198,24 +280,39 @@ internal sealed class ScenarioSeeding(
     }
 
     /// <summary>The attempt's option the plan marks correct (to pass) or a wrong one (to fail), found by the question's and the option's text.</summary>
-    private static string Choose(DemoCourse course, JsonNode question, bool pass)
+    private static string Choose(
+        DemoCourse course,
+        JsonNode question,
+        bool pass)
     {
         var text = Json.Text(question, "text");
         var planned = course.Chapters.Concat(course.SecondVersionChapters).SelectMany(chapter => chapter.Questions).FirstOrDefault(each => each.Text == text)
             ?? throw new SeedingException($"The attempt asks '{text}', which {course.Title} does not plan.");
         var wanted = planned.Options.Where(option => option.Correct == pass).Select(option => option.Text).ToHashSet(StringComparer.Ordinal);
-        var option = Json.Items(question, "options").FirstOrDefault(each => wanted.Contains(Json.Text(each, "text") ?? string.Empty))
+        var option = Json.Items(
+            question,
+            "options").FirstOrDefault(each => wanted.Contains(Json.Text(each, "text") ?? string.Empty))
             ?? throw new SeedingException($"The attempt shows no option of '{text}' the plan names.");
         return Json.Required(option, "id", "The attempt");
     }
 
     /// <summary>Waits until the outcome shows: the certificate with its document, and Compliance's assignment state.</summary>
-    private async Task SettleAsync(string learner, DemoOutcome outcome, string pharmacyId, SeededVersion version, DemoCourse course, CancellationToken cancellationToken)
+    private async Task SettleAsync(
+        string learner,
+        DemoOutcome outcome,
+        string pharmacyId,
+        SeededVersion version,
+        DemoCourse course,
+        CancellationToken cancellationToken)
     {
         if (outcome == DemoOutcome.Passed)
         {
             await poller.UntilAsync($"{learner}'s certificate of {course.Title}", async token =>
-                await HasCertificateAsync(learner, course.Title, requireDocument: true, token) ? Polled<string>.Done(course.Title) : Polled<string>.Wait("not listed with its document"), cancellationToken);
+                await HasCertificateAsync(
+                    learner,
+                    course.Title,
+                    requireDocument: true,
+                    token) ? Polled<string>.Done(course.Title) : Polled<string>.Wait("not listed with its document"), cancellationToken);
         }
 
         var expected = outcome switch
@@ -233,14 +330,26 @@ internal sealed class ScenarioSeeding(
         }, cancellationToken);
     }
 
-    private async Task<bool> HasCertificateAsync(string learner, string title, bool requireDocument, CancellationToken cancellationToken) =>
+    private async Task<bool> HasCertificateAsync(
+        string learner,
+        string title,
+        bool requireDocument,
+        CancellationToken cancellationToken) =>
         (await edge.AllAsync(learner, "/certification/me/certificates", cancellationToken))
-            .Any(certificate => Json.Text(certificate, "courseTitle") == title && (!requireDocument || Json.Bool(certificate, "documentReady")));
+            .Any(certificate => Json.Text(certificate, "courseTitle") == title && (!requireDocument || Json.Bool(
+                certificate,
+                "documentReady")));
 
     /// <summary>The learner's active assignment of the course in the pharmacy, or null.</summary>
-    private async Task<JsonNode?> AssignmentAsync(string learner, string pharmacyId, string courseId, CancellationToken cancellationToken) =>
+    private async Task<JsonNode?> AssignmentAsync(
+        string learner,
+        string pharmacyId,
+        string courseId,
+        CancellationToken cancellationToken) =>
         (await edge.AllAsync(learner, $"/compliance/me/assignments?pharmacyId={pharmacyId}", cancellationToken))
             .FirstOrDefault(assignment => Json.Text(assignment, "courseId") == courseId);
 
-    private string NameOf(string username) => users.TryGetValue(username, out var user) ? $"{user.FirstName} {user.LastName}" : username;
+    private string NameOf(string username) => users.TryGetValue(
+        username,
+        out var user) ? $"{user.FirstName} {user.LastName}" : username;
 }

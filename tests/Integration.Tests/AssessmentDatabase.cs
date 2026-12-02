@@ -37,13 +37,22 @@ internal static class AssessmentDatabase
                     Guid.CreateVersion7(),
                     "SingleChoice",
                     "Ist Händewaschen vor dem Herstellen Pflicht?",
-                    [new SentOption(Guid.CreateVersion7(), "Ja", true), new SentOption(Guid.CreateVersion7(), "Nein", false)]),
+                    [new SentOption(Guid.CreateVersion7(), "Ja", true), new SentOption(
+                        Guid.CreateVersion7(),
+                        "Nein",
+                        false)]),
                 new SentQuestion(
                     Guid.CreateVersion7(),
                     Guid.CreateVersion7(),
                     "MultipleChoice",
                     "Was gehört zur Schutzkleidung?",
-                    [new SentOption(Guid.CreateVersion7(), "Handschuhe", true), new SentOption(Guid.CreateVersion7(), "Kittel", true), new SentOption(Guid.CreateVersion7(), "Schmuck", false)]),
+                    [new SentOption(
+                        Guid.CreateVersion7(),
+                        "Handschuhe",
+                        true), new SentOption(Guid.CreateVersion7(), "Kittel", true), new SentOption(
+                            Guid.CreateVersion7(),
+                            "Schmuck",
+                            false)]),
             ],
             NewMetadata());
 
@@ -52,11 +61,17 @@ internal static class AssessmentDatabase
         new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), courseVersionId, NewMetadata());
 
     /// <summary>The person completed the content of a new session of a course version: their examination opens.</summary>
-    public static SentCompletion Completed(Guid courseVersionId, Guid personId) =>
+    public static SentCompletion Completed(
+        Guid courseVersionId,
+        Guid personId) =>
         new(Guid.CreateVersion7(), personId, Guid.CreateVersion7(), courseVersionId, NewMetadata());
 
     /// <summary>Sends the event under a new envelope id and waits until Assessment's inbox has handled it.</summary>
-    public static async Task DeliverAsync<T>(AspireFixture aspire, string type, T message, CancellationToken cancellationToken)
+    public static async Task DeliverAsync<T>(
+        AspireFixture aspire,
+        string type,
+        T message,
+        CancellationToken cancellationToken)
     {
         var messageId = Guid.CreateVersion7();
         await Broker.SendAsync(aspire, type, message, messageId, cancellationToken);
@@ -69,7 +84,10 @@ internal static class AssessmentDatabase
     /// <c>TestDefinitionPublishedV2</c> carrying that claim check sent under a new envelope id; then waits until
     /// Assessment's inbox has handled it.
     /// </summary>
-    public static async Task DeliverAsync(AspireFixture aspire, SentDefinition definition, CancellationToken cancellationToken)
+    public static async Task DeliverAsync(
+        AspireFixture aspire,
+        SentDefinition definition,
+        CancellationToken cancellationToken)
     {
         Ensure.That(definition).IsNotNull();
 
@@ -77,7 +95,13 @@ internal static class AssessmentDatabase
         await DeliverAsync(
             aspire,
             DefinitionType,
-            new SentDefinitionV2(definition.CourseId, definition.CourseVersionId, definition.PassingScorePercent, definition.MaxAttempts, questions, definition.Metadata),
+            new SentDefinitionV2(
+                definition.CourseId,
+                definition.CourseVersionId,
+                definition.PassingScorePercent,
+                definition.MaxAttempts,
+                questions,
+                definition.Metadata),
             cancellationToken);
     }
 
@@ -85,19 +109,21 @@ internal static class AssessmentDatabase
     /// The barrier: Assessment's durable inbox marks the envelope handled once its consumer is done with it. A later
     /// message is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    public static async Task WaitUntilHandledAsync(AspireFixture aspire, Guid messageId, CancellationToken cancellationToken)
+    public static async Task WaitUntilHandledAsync(
+        AspireFixture aspire,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new NpgsqlCommand("select status from wolverine.wolverine_incoming_envelopes where id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", messageId);
             var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled")
-            {
-                return;
-            }
+            if (status == "Handled") return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
@@ -112,7 +138,12 @@ internal static class AssessmentDatabase
     /// Appends an <c>ExaminationExhausted</c> to the examination's stream in Assessment's event store, as three failed
     /// attempts would have, at <paramref name="exhaustedAt"/>.
     /// </summary>
-    public static async Task PlantExhaustionAsync(AspireFixture aspire, Guid stream, SentCompletion completed, DateTimeOffset exhaustedAt, CancellationToken cancellationToken)
+    public static async Task PlantExhaustionAsync(
+        AspireFixture aspire,
+        Guid stream,
+        SentCompletion completed,
+        DateTimeOffset exhaustedAt,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("assessment-database", cancellationToken)
             ?? throw new InvalidOperationException("Assessment's database has no connection string.");
@@ -128,7 +159,13 @@ internal static class AssessmentDatabase
         await using var session = store.LightweightSession();
         session.Events.Append(
             stream,
-            new PlantedExaminationExhausted(stream, completed.SessionId, completed.PersonId, completed.CourseVersionId, [Guid.CreateVersion7()], exhaustedAt));
+            new PlantedExaminationExhausted(
+                stream,
+                completed.SessionId,
+                completed.PersonId,
+                completed.CourseVersionId,
+                [Guid.CreateVersion7()],
+                exhaustedAt));
         await session.SaveChangesAsync(cancellationToken);
     }
 
@@ -137,7 +174,10 @@ internal static class AssessmentDatabase
     /// announcement, as a crash between the submit's append and its outbox commit leaves it (#277); answers the stream
     /// version Marten stored it at.
     /// </summary>
-    public static async Task<long> PlantPassAsync(AspireFixture aspire, PlantedExaminationPassed passed, CancellationToken cancellationToken)
+    public static async Task<long> PlantPassAsync(
+        AspireFixture aspire,
+        PlantedExaminationPassed passed,
+        CancellationToken cancellationToken)
     {
         Ensure.That(passed).IsNotNull();
 
@@ -157,16 +197,24 @@ internal static class AssessmentDatabase
         await session.SaveChangesAsync(cancellationToken);
 
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select version from assessment.mt_events where id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "select version from assessment.mt_events where id = @id",
+            connection);
         command.Parameters.AddWithValue("id", planted.Id);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Assessment's event store holds no event {planted.Id}."));
     }
 
     /// <summary>The stream version of the stream's only event of the stored type (<c>examination_passed</c>).</summary>
-    public static async Task<long> StoredVersionAsync(AspireFixture aspire, Guid stream, string type, CancellationToken cancellationToken)
+    public static async Task<long> StoredVersionAsync(
+        AspireFixture aspire,
+        Guid stream,
+        string type,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select version from assessment.mt_events where stream_id = @stream and type = @type", connection);
+        await using var command = new NpgsqlCommand(
+            "select version from assessment.mt_events where stream_id = @stream and type = @type",
+            connection);
         command.Parameters.AddWithValue("stream", stream);
         command.Parameters.AddWithValue("type", type);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -180,25 +228,40 @@ internal static class AssessmentDatabase
     }
 
     /// <summary>How many markers Assessment holds for the stored event at the stream's version (#277): one once it was announced.</summary>
-    public static async Task<long> CountAnnouncedAsync(AspireFixture aspire, Guid stream, long version, CancellationToken cancellationToken)
+    public static async Task<long> CountAnnouncedAsync(
+        AspireFixture aspire,
+        Guid stream,
+        long version,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select count(*) from assessment.announced_events where stream_id = @stream and stream_version = @version", connection);
+        await using var command = new NpgsqlCommand(
+            "select count(*) from assessment.announced_events where stream_id = @stream and stream_version = @version",
+            connection);
         command.Parameters.AddWithValue("stream", stream);
         command.Parameters.AddWithValue("version", version);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
     /// <summary>Deletes the completion's handled marker, as when the marker's commit failed on every retry (ADR 0012's window).</summary>
-    public static async Task ForgetHandledAsync(AspireFixture aspire, Guid eventIdentifier, CancellationToken cancellationToken)
+    public static async Task ForgetHandledAsync(
+        AspireFixture aspire,
+        Guid eventIdentifier,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("delete from assessment.handled_content_completions where event_identifier = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "delete from assessment.handled_content_completions where event_identifier = @id",
+            connection);
         command.Parameters.AddWithValue("id", eventIdentifier);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public static async Task<long> CountAsync(AspireFixture aspire, string query, Guid id, CancellationToken cancellationToken)
+    public static async Task<long> CountAsync(
+        AspireFixture aspire,
+        string query,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(query, connection);
@@ -206,7 +269,9 @@ internal static class AssessmentDatabase
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
-    public static async Task<NpgsqlConnection> OpenAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    public static async Task<NpgsqlConnection> OpenAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("assessment-database", cancellationToken)
             ?? throw new InvalidOperationException("Assessment's database has no connection string.");
@@ -216,7 +281,10 @@ internal static class AssessmentDatabase
     }
 
     /// <summary>Writes the definition's document to Editorial's container, as Editorial's publish does, and signs a read URL on it.</summary>
-    private static async Task<ContentReleaseV1> ReleaseAsync(AspireFixture aspire, SentDefinition definition, CancellationToken cancellationToken)
+    private static async Task<ContentReleaseV1> ReleaseAsync(
+        AspireFixture aspire,
+        SentDefinition definition,
+        CancellationToken cancellationToken)
     {
         var document = new TestDefinitionContentV1(
             definition.CourseVersionId,
@@ -225,13 +293,20 @@ internal static class AssessmentDatabase
                 question.ChapterId,
                 Enum.Parse<QuestionTypeV1>(question.Type),
                 question.Text,
-                [.. question.Options.Select(option => new AnswerOptionV1(option.AnswerOptionId, option.Text, option.IsCorrect))]))]);
+                [.. question.Options.Select(option => new AnswerOptionV1(
+                    option.AnswerOptionId,
+                    option.Text,
+                    option.IsCorrect))]))]);
         var bytes = ContentDocuments.Serialize(document);
         var sha256 = ContentDocuments.Sha256Of(bytes);
         var name = BlobName.From($"course-versions/{definition.CourseVersionId:D}/published/test-definition-{sha256}.json");
 
         var editorial = await EditorialBlobsAsync(aspire, cancellationToken);
-        await new AzureBlobWrites(editorial).CreateAsync(name, BinaryData.FromBytes(bytes), "application/json", cancellationToken);
+        await new AzureBlobWrites(editorial).CreateAsync(
+            name,
+            BinaryData.FromBytes(bytes),
+            "application/json",
+            cancellationToken);
         var readUrl = await new AzureBlobUrls(editorial, TimeProvider.System).CreateReadUrlAsync(
             name,
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
@@ -241,7 +316,9 @@ internal static class AssessmentDatabase
     }
 
     /// <summary>Editorial's container, configured as its service is configured.</summary>
-    private static async Task<IConfiguration> EditorialBlobsAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    private static async Task<IConfiguration> EditorialBlobsAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         const string Container = "editorial-blobs";
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
@@ -259,17 +336,44 @@ internal static class AssessmentDatabase
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
-    public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    public sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    public sealed record SentOption(Guid AnswerOptionId, string Text, bool IsCorrect);
+    public sealed record SentOption(
+        Guid AnswerOptionId,
+        string Text,
+        bool IsCorrect);
 
-    public sealed record SentQuestion(Guid QuestionId, Guid ChapterId, string Type, string Text, IReadOnlyList<SentOption> Options);
+    public sealed record SentQuestion(
+        Guid QuestionId,
+        Guid ChapterId,
+        string Type,
+        string Text,
+        IReadOnlyList<SentOption> Options);
 
     /// <summary>A definition as the tests describe it; <see cref="DeliverAsync(AspireFixture, SentDefinition, CancellationToken)"/> releases its questions by claim check.</summary>
-    public sealed record SentDefinition(Guid CourseId, Guid CourseVersionId, int PassingScorePercent, int MaxAttempts, IReadOnlyList<SentQuestion> Questions, EventMetadata Metadata);
+    public sealed record SentDefinition(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int PassingScorePercent,
+        int MaxAttempts,
+        IReadOnlyList<SentQuestion> Questions,
+        EventMetadata Metadata);
 
     /// <summary><c>TestDefinitionPublishedV2</c> as Editorial's Wolverine sends it: the questions are the claim check of their document.</summary>
-    public sealed record SentDefinitionV2(Guid CourseId, Guid CourseVersionId, int PassingScorePercent, int MaxAttempts, ContentReleaseV1 Questions, EventMetadata Metadata);
+    public sealed record SentDefinitionV2(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int PassingScorePercent,
+        int MaxAttempts,
+        ContentReleaseV1 Questions,
+        EventMetadata Metadata);
 
-    public sealed record SentCompletion(Guid SessionId, Guid PersonId, Guid CourseId, Guid CourseVersionId, EventMetadata Metadata);
+    public sealed record SentCompletion(
+        Guid SessionId,
+        Guid PersonId,
+        Guid CourseId,
+        Guid CourseVersionId,
+        EventMetadata Metadata);
 }

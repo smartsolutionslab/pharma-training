@@ -42,14 +42,18 @@ public static class ThumbnailUploads
     private static ReadOnlySpan<byte> Webp => "WEBP"u8;
 
     /// <summary>A new name for one upload of a thumbnail of the type for the version.</summary>
-    public static BlobName NameFor(CourseVersionId version, ThumbnailType type)
+    public static BlobName NameFor(
+        CourseVersionId version,
+        ThumbnailType type)
     {
         Ensure.That(version).IsNotNull();
         return BlobName.From($"{PrefixOf(version)}{Guid.CreateVersion7():D}{ExtensionOf(Defined(type))}");
     }
 
     /// <summary>The type of the thumbnail, when the file is a name <see cref="NameFor"/> issues for the version, exactly; none otherwise.</summary>
-    public static Option<ThumbnailType> IsIssuedFor(BlobReference file, CourseVersionId version)
+    public static Option<ThumbnailType> IsIssuedFor(
+        BlobReference file,
+        CourseVersionId version)
     {
         Ensure.That(file).IsNotNull();
         Ensure.That(version).IsNotNull();
@@ -113,40 +117,34 @@ public static class ThumbnailUploads
     /// directly, not created by a server-side copy, with no content disposition or encoding of the uploader's, and whose
     /// own first 12 bytes are the type's. Answers the thumbnail's type.
     /// </summary>
-    public static async Task<Result<ThumbnailType, ApiError>> AcceptAsync(IStoredBlobs blobs, BlobReference file, CourseVersionId version, CancellationToken cancellationToken)
+    public static async Task<Result<ThumbnailType, ApiError>> AcceptAsync(
+        IStoredBlobs blobs,
+        BlobReference file,
+        CourseVersionId version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(blobs).IsNotNull();
 
         var issued = IsIssuedFor(file, version);
-        if (!issued.HasValue)
-        {
-            return Failure(CourseVersionFailures.InvalidThumbnailFile());
-        }
+        if (!issued.HasValue) return Failure(CourseVersionFailures.InvalidThumbnailFile());
 
         var type = issued.Value;
         // An issued name is a blob name: the module wrote it.
         var stored = await blobs.FindAsync(BlobName.From(file.Value), cancellationToken);
-        if (!stored.HasValue)
-        {
-            return Failure(CourseVersionFailures.UploadNotFound());
-        }
+        if (!stored.HasValue) return Failure(CourseVersionFailures.UploadNotFound());
 
-        if (!IsWhatTheTypeTakes(stored.Value, type))
-        {
-            return Failure(CourseVersionFailures.ThumbnailNotAccepted());
-        }
+        if (!IsWhatTheTypeTakes(stored.Value, type)) return Failure(CourseVersionFailures.ThumbnailNotAccepted());
 
         // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
         var start = await blobs.ReadStartAsync(stored.Value, SignatureLength, cancellationToken);
-        if (!StartsAsTheTypeDoes(start.Span, type))
-        {
-            return Failure(CourseVersionFailures.ThumbnailNotAccepted());
-        }
+        if (!StartsAsTheTypeDoes(start.Span, type)) return Failure(CourseVersionFailures.ThumbnailNotAccepted());
 
         return Success(type);
     }
 
-    private static bool IsWhatTheTypeTakes(StoredBlob blob, ThumbnailType type)
+    private static bool IsWhatTheTypeTakes(
+        StoredBlob blob,
+        ThumbnailType type)
     {
         var mediaType = blob.ContentType.Split(';', 2)[0].Trim();
         return blob.IsBlockBlob
@@ -158,26 +156,33 @@ public static class ThumbnailUploads
             && string.Equals(mediaType, ContentTypeOf(type), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool StartsAsTheTypeDoes(ReadOnlySpan<byte> start, ThumbnailType type) => type switch
-    {
-        ThumbnailType.Png => start.StartsWith(PngSignature),
-        ThumbnailType.Jpeg => start.StartsWith(JpegSignature),
-        ThumbnailType.Webp => start.Length >= SignatureLength
-            && start.StartsWith(Riff)
-            && start.Slice(WebpFormatOffset, Webp.Length).SequenceEqual(Webp),
-        _ => throw new UnreachableException($"{type} is no thumbnail type."),
-    };
+    private static bool StartsAsTheTypeDoes(
+        ReadOnlySpan<byte> start,
+        ThumbnailType type) => type switch
+        {
+            ThumbnailType.Png => start.StartsWith(PngSignature),
+            ThumbnailType.Jpeg => start.StartsWith(JpegSignature),
+            ThumbnailType.Webp => start.Length >= SignatureLength
+                && start.StartsWith(Riff)
+                && start.Slice(WebpFormatOffset, Webp.Length).SequenceEqual(Webp),
+            _ => throw new UnreachableException($"{type} is no thumbnail type."),
+        };
 
     /// <summary>The type, when it is one of the three; any other value is a bug of the caller, which checked it first.</summary>
     private static ThumbnailType Defined(ThumbnailType type)
     {
-        Ensure.That((int)type, nameof(type)).Satisfies(_ => Enum.IsDefined(type), "A thumbnail is a PNG, JPEG or WebP image.");
+        Ensure.That((int)type, nameof(type)).Satisfies(
+            _ => Enum.IsDefined(type),
+            "A thumbnail is a PNG, JPEG or WebP image.");
         return type;
     }
 
     /// <summary>A Guid as <see cref="NameFor"/> writes it, in lower case: "D" parsing alone would take upper case too.</summary>
     private static bool IsIssuedGuid(string segment) =>
-        Guid.TryParseExact(segment, "D", out var parsed) && string.Equals(segment, parsed.ToString("D"), StringComparison.Ordinal);
+        Guid.TryParseExact(segment, "D", out var parsed) && string.Equals(
+            segment,
+            parsed.ToString("D"),
+            StringComparison.Ordinal);
 
     private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/{Folder}/";
 

@@ -100,44 +100,45 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         Ensure.That(assignedBy).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (dueDate.AsDate() < now.DayInGermany())
-        {
-            return Failure(AssignmentErrors.DueDateInThePast(dueDate));
-        }
+        if (dueDate.AsDate() < now.DayInGermany()) return Failure(AssignmentErrors.DueDateInThePast(dueDate));
 
         var assignment = new Assignment(id, learner, pharmacy, course, dueDate, recurrence, assignedBy, now, null);
         assignment.Raise(new CourseAssigned(id, learner, pharmacy, course, dueDate));
         return Success(assignment);
     }
 
-    public Result<Unit, AssignmentError> ChangeDueDate(DueDate newDueDate, PersonId changedBy, ChangeReason? reason, Timestamp now)
+    public Result<Unit, AssignmentError> ChangeDueDate(
+        DueDate newDueDate,
+        PersonId changedBy,
+        ChangeReason? reason,
+        Timestamp now)
     {
         Ensure.That(newDueDate).IsNotNull();
         Ensure.That(changedBy).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (!IsActive)
-        {
-            return Failure(AssignmentErrors.NotActive(Id, Status));
-        }
+        if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
 
-        if (newDueDate.AsDate() < now.DayInGermany())
-        {
-            return Failure(AssignmentErrors.DueDateInThePast(newDueDate));
-        }
+        if (newDueDate.AsDate() < now.DayInGermany()) return Failure(AssignmentErrors.DueDateInThePast(newDueDate));
 
-        if (newDueDate == DueDate)
-        {
-            return Success(Unit.Value);
-        }
+        if (newDueDate == DueDate) return Success(Unit.Value);
 
-        history.Add(new AssignmentChange(AssignmentChangeKind.DueDateChanged, changedBy, now, DueDate, newDueDate, reason));
+        history.Add(new AssignmentChange(
+            AssignmentChangeKind.DueDateChanged,
+            changedBy,
+            now,
+            DueDate,
+            newDueDate,
+            reason));
         DueDate = newDueDate;
         Raise(new AssignmentDueDateChanged(Id, newDueDate));
         return Success(Unit.Value);
     }
 
-    public Result<Unit, AssignmentError> Cancel(PersonId cancelledBy, ChangeReason reason, Timestamp now)
+    public Result<Unit, AssignmentError> Cancel(
+        PersonId cancelledBy,
+        ChangeReason reason,
+        Timestamp now)
     {
         Ensure.That(cancelledBy).IsNotNull();
         Ensure.That(reason).IsNotNull();
@@ -149,10 +150,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
             return Success(Unit.Value);
         }
 
-        if (!IsActive)
-        {
-            return Failure(AssignmentErrors.NotActive(Id, Status));
-        }
+        if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
 
         history.Add(new AssignmentChange(AssignmentChangeKind.Cancelled, cancelledBy, now, null, null, reason));
         Status = AssignmentStatus.Cancelled;
@@ -171,10 +169,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     {
         Ensure.That(at).IsNotNull();
 
-        if (!IsActive)
-        {
-            return;
-        }
+        if (!IsActive) return;
 
         if (Status == AssignmentStatus.Open)
         {
@@ -196,10 +191,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     {
         Ensure.That(at).IsNotNull();
 
-        if (!IsActive || at < AssignedAt || (TestAccessChangedAt is not null && at < TestAccessChangedAt))
-        {
-            return;
-        }
+        if (!IsActive || at < AssignedAt || (TestAccessChangedAt is not null && at < TestAccessChangedAt)) return;
 
         TestAccess = TestAccess.LockedAfterFailedAttempts;
         TestAccessChangedAt = at;
@@ -213,10 +205,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     {
         Ensure.That(at).IsNotNull();
 
-        if (!IsActive || at < AssignedAt || (TestAccessChangedAt is not null && at <= TestAccessChangedAt))
-        {
-            return;
-        }
+        if (!IsActive || at < AssignedAt || (TestAccessChangedAt is not null && at <= TestAccessChangedAt)) return;
 
         TestAccess = TestAccess.Available;
         TestAccessChangedAt = at;
@@ -228,25 +217,18 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// certificate issued at or before it was assigned, so the certificate that completed its predecessor never completes
     /// it, whatever the two services' clocks say (docs/adr/0026).
     /// </summary>
-    public Result<Unit, AssignmentError> Complete(CertificateId certificate, Timestamp issuedAt)
+    public Result<Unit, AssignmentError> Complete(
+        CertificateId certificate,
+        Timestamp issuedAt)
     {
         Ensure.That(certificate).IsNotNull();
         Ensure.That(issuedAt).IsNotNull();
 
-        if (Status == AssignmentStatus.Completed && Certificate == certificate)
-        {
-            return Success(Unit.Value);
-        }
+        if (Status == AssignmentStatus.Completed && Certificate == certificate) return Success(Unit.Value);
 
-        if (!IsActive)
-        {
-            return Failure(AssignmentErrors.NotActive(Id, Status));
-        }
+        if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
 
-        if (Predates(issuedAt))
-        {
-            return Failure(AssignmentErrors.CertificatePredatesAssignment(Id, certificate));
-        }
+        if (Predates(issuedAt)) return Failure(AssignmentErrors.CertificatePredatesAssignment(Id, certificate));
 
         Status = AssignmentStatus.Completed;
         TestAccess = TestAccess.Available;
@@ -261,7 +243,9 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// runs out. It records the assignment it follows and is never assigned before the completion it follows. Called by
     /// the consumer of the follow-up request (docs/adr/0026).
     /// </summary>
-    public Option<Assignment> FollowUp(AssignmentId id, Timestamp now)
+    public Option<Assignment> FollowUp(
+        AssignmentId id,
+        Timestamp now)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(now).IsNotNull();

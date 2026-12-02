@@ -36,7 +36,11 @@ public class CertificationRetentionTests(AspireFixture aspire)
     [InlineData(2, "2027-03-01T23:30:00Z", "2029-03-01T23:30:00Z", false)]
     [InlineData(30, "2027-03-01T23:30:00Z", "2057-03-01T23:29:59.999999Z", true)] // #391: the longest period
     [InlineData(30, "2027-03-01T23:30:00Z", "2057-03-01T23:30:00Z", false)]
-    public async Task Postgres_counts_the_pharmacys_years_as_the_domain_does(int years, string issuedAt, string keptAt, bool kept)
+    public async Task Postgres_counts_the_pharmacys_years_as_the_domain_does(
+        int years,
+        string issuedAt,
+        string keptAt,
+        bool kept)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var issued = At(issuedAt);
@@ -53,7 +57,13 @@ public class CertificationRetentionTests(AspireFixture aspire)
         var options = new DbContextOptionsBuilder<CertificationDbContext>().UseNpgsql(connectionString).Options;
         await using (var context = new CertificationDbContext(options, services))
         {
-            context.Add(Membership.Started(MembershipId.From(Guid.CreateVersion7()), holder, pharmacy, HolderName.From("Anna Berger"), MembershipRole.Employee, Timestamp.From(issued.Value.AddYears(-1))));
+            context.Add(Membership.Started(
+                MembershipId.From(Guid.CreateVersion7()),
+                holder,
+                pharmacy,
+                HolderName.From("Anna Berger"),
+                MembershipRole.Employee,
+                Timestamp.From(issued.Value.AddYears(-1))));
             context.Add(certificate);
             await context.SaveChangesAsync(cancellationToken);
         }
@@ -61,7 +71,13 @@ public class CertificationRetentionTests(AspireFixture aspire)
         await using (var context = new CertificationDbContext(options, services))
         {
             var found = await new CertificateStore(context).IssuedInPharmacyAsync(
-                pharmacy, Timestamp.From(issued.Value.AddDays(-1)), Timestamp.From(issued.Value.AddDays(1)), asked, keptFor, 10, cancellationToken);
+                pharmacy,
+                Timestamp.From(issued.Value.AddDays(-1)),
+                Timestamp.From(issued.Value.AddDays(1)),
+                asked,
+                keptFor,
+                10,
+                cancellationToken);
 
             CertificateId[] expected = kept ? [certificate.Id] : [];
             found.Select(item => item.Id).ShouldBe(expected);
@@ -71,7 +87,9 @@ public class CertificationRetentionTests(AspireFixture aspire)
     private static Timestamp At(string instant) =>
         Timestamp.From(DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture));
 
-    private static Certificate Issue(PersonId holder, Timestamp issuedAt) =>
+    private static Certificate Issue(
+        PersonId holder,
+        Timestamp issuedAt) =>
         Certificate.Issue(
             CertificateId.From(Guid.CreateVersion7()),
             AttemptId.From(Guid.CreateVersion7()),

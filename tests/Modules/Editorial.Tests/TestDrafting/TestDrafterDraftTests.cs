@@ -18,7 +18,9 @@ public class TestDrafterDraftTests
     [InlineData("no text chapters", "editorial.no-text-chapters")]
     [InlineData("nothing to draft", "editorial.nothing-to-draft")]
     [InlineData("too much content", "editorial.too-much-content-to-draft")]
-    public async Task Draft_refuses_before_asking_the_model_when_the_version_cannot_be_drafted(string state, string code)
+    public async Task Draft_refuses_before_asking_the_model_when_the_version_cannot_be_drafted(
+        string state,
+        string code)
     {
         var version = TestDraftVersions.Undraftable(state);
         using var model = new FakeChatClient(Sound(1));
@@ -133,7 +135,9 @@ public class TestDrafterDraftTests
     [Theory]
     [InlineData("An invoice records what was sold.", nameof(TestDraftDefect.Unreadable))]
     [InlineData("""{"questions":[]}""", nameof(TestDraftDefect.WrongCount))]
-    public async Task Draft_reports_a_malformed_answer_and_returns_no_questions(string answer, string defect)
+    public async Task Draft_reports_a_malformed_answer_and_returns_no_questions(
+        string answer,
+        string defect)
     {
         var version = TestDraftVersions.WithTextChapters(2, "Händehygiene");
         using var model = new FakeChatClient(answer);
@@ -167,7 +171,10 @@ public class TestDrafterDraftTests
         var otherApproved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(approved, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(otherApproved, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        var unreviewed = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).Value.ShouldHaveSingleItem();
+        var unreviewed = version.ApplyAiTestDraft(
+            [SingleChoice(chapter)],
+            QuestionId.New,
+            AnswerOptionId.New).Value.ShouldHaveSingleItem();
         using var model = new FakeChatClient(DraftAnswers.Sound(1, 1, 2));
 
         var drafted = (await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken)).Value;

@@ -16,11 +16,14 @@ public static class PdfTextExtractionMappings
         return chapter.Kind == ChapterKind.Pdf ? (chapter.Extraction ?? PdfTextExtraction.NoText).ToDto() : null;
     }
 
-    public static EditorialPdfText ToDto(this PdfTextExtraction extraction) => extraction switch
+    extension(PdfTextExtraction extraction)
     {
-        PdfTextExtraction.Complete => EditorialPdfText.Complete,
-        PdfTextExtraction.Truncated => EditorialPdfText.Truncated,
-        PdfTextExtraction.NoText => EditorialPdfText.NoText,
-        _ => throw new UnreachableException($"Undefined PDF text extraction {extraction}."),
-    };
+        public EditorialPdfText ToDto() => extraction switch
+        {
+            PdfTextExtraction.Complete => EditorialPdfText.Complete,
+            PdfTextExtraction.Truncated => EditorialPdfText.Truncated,
+            PdfTextExtraction.NoText => EditorialPdfText.NoText,
+            _ => throw new UnreachableException($"Undefined PDF text extraction {extraction}."),
+        };
+    }
 }

@@ -63,7 +63,9 @@ public class AppHostPrivateNetworkTests
     [InlineData(PublishedAppHost.Production, "vault")]
     [InlineData(PublishedAppHost.Staging, "blob")]
     [InlineData(PublishedAppHost.Production, "blob")]
-    public async Task The_server_the_vault_and_the_blobs_are_reached_through_a_private_endpoint(string environment, string groupId)
+    public async Task The_server_the_vault_and_the_blobs_are_reached_through_a_private_endpoint(
+        string environment,
+        string groupId)
     {
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
 
@@ -107,14 +109,25 @@ public class AppHostPrivateNetworkTests
     [InlineData(PublishedAppHost.Production, "network", "secrets_outputs_id", "secrets.outputs.id")]
     [InlineData(PublishedAppHost.Production, "blob_endpoint", "storage_outputs_id", "storage.outputs.id")]
     [InlineData(PublishedAppHost.Production, "aca", "network_outputs_acasubnetid", "network.outputs.acaSubnetId")]
-    public async Task Main_bicep_hands_each_network_module_the_right_ids(string environment, string module, string parameter, string value)
+    public async Task Main_bicep_hands_each_network_module_the_right_ids(
+        string environment,
+        string module,
+        string parameter,
+        string value)
     {
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
 
-        var block = Regex.Match(bicep.Files["main.bicep"], $@"(?ms)^module\s+{Regex.Escape(module)}\s+'[^']+'\s*=\s*\{{.*?^\}}", RegexOptions.None, TimeSpan.FromSeconds(1)).Value;
+        var block = Regex.Match(
+            bicep.Files["main.bicep"],
+            $@"(?ms)^module\s+{Regex.Escape(module)}\s+'[^']+'\s*=\s*\{{.*?^\}}",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).Value;
 
         block.ShouldNotBeEmpty($"main.bicep has no module {module}.");
-        block.ShouldContain($"{parameter}: {value}", Case.Sensitive, $"main.bicep's module {module} does not hand {parameter} the value {value}: {block}");
+        block.ShouldContain(
+            $"{parameter}: {value}",
+            Case.Sensitive,
+            $"main.bicep's module {module} does not hand {parameter} the value {value}: {block}");
     }
 
     // Subnets looked up by name, never by their position in the list, so reordering them cannot swap them (#415).

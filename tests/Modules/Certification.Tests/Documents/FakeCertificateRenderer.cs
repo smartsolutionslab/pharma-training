@@ -14,10 +14,7 @@ internal sealed class FakeCertificateRenderer : ICertificateRenderer
     public byte[] Render(CertificateContent content)
     {
         Rendering.Add(content);
-        if (Failure is not null)
-        {
-            throw Failure;
-        }
+        if (Failure is not null) throw Failure;
 
         return Rendered;
     }

@@ -79,7 +79,10 @@ public sealed class FakeApplication : HttpMessageHandler
     /// <paramref name="after"/> such requests have been answered as usual, answers 500 once and changes nothing: a run
     /// that stops there.
     /// </summary>
-    public void FailOnce(HttpMethod method, string template, int after = 0)
+    public void FailOnce(
+        HttpMethod method,
+        string template,
+        int after = 0)
     {
         lock (gate)
         {
@@ -92,7 +95,10 @@ public sealed class FakeApplication : HttpMessageHandler
     /// <paramref name="exception"/> from the handler, once, and changes nothing: a timeout (HttpClient's
     /// <see cref="TaskCanceledException"/>) or another exception the run did not expect at that step.
     /// </summary>
-    public void ThrowOnce(HttpMethod method, string template, Exception exception)
+    public void ThrowOnce(
+        HttpMethod method,
+        string template,
+        Exception exception)
     {
         lock (gate)
         {
@@ -100,33 +106,58 @@ public sealed class FakeApplication : HttpMessageHandler
         }
     }
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
         var uri = request.RequestUri ?? throw new InvalidOperationException("A request without a URI.");
         var origin = new Uri(uri.GetLeftPart(UriPartial.Authority));
-        var cookie = request.Headers.TryGetValues("Cookie", out var cookies) ? string.Join("; ", cookies) : string.Empty;
+        var cookie = request.Headers.TryGetValues(
+            "Cookie",
+            out var cookies) ? string.Join("; ", cookies) : string.Empty;
         lock (gate)
         {
             var name = origin == EdgeUrl || origin == StagingEdgeUrl ? "edge"
                 : origin == KeycloakUrl || origin == StagingKeycloakUrl ? "keycloak"
                 : origin == MailpitUrl || origin == StagingMailpitUrl ? "mailpit"
                 : origin.ToString();
-            var path = name == "edge" && uri.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal) ? uri.AbsolutePath[4..] : uri.AbsolutePath;
-            var throwing = thrown.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(each.Template, path, out _));
+            var path = name == "edge" && uri.AbsolutePath.StartsWith(
+                "/api/",
+                StringComparison.Ordinal) ? uri.AbsolutePath[4..] : uri.AbsolutePath;
+            var throwing = thrown.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(
+                each.Template,
+                path,
+                out _));
             if (throwing is not null)
             {
                 thrown.Remove(throwing);
-                requests.Add(new RecordedRequest(name, request.Method.Method, path, uri.Query, throwing.Template, null, body, cookie, time.GetUtcNow(), 0));
+                requests.Add(new RecordedRequest(
+                    name,
+                    request.Method.Method,
+                    path,
+                    uri.Query,
+                    throwing.Template,
+                    null,
+                    body,
+                    cookie,
+                    time.GetUtcNow(),
+                    0));
                 throw throwing.Exception;
             }
 
-            var failure = failures.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(each.Template, path, out _));
+            var failure = failures.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(
+                each.Template,
+                path,
+                out _));
             FakeAnswer answer;
             if (failure is not null && failure.After == 0)
             {
                 failures.Remove(failure);
-                answer = new FakeAnswer(failure.Template, null, new HttpResponseMessage(HttpStatusCode.InternalServerError));
+                answer = new FakeAnswer(
+                    failure.Template,
+                    null,
+                    new HttpResponseMessage(HttpStatusCode.InternalServerError));
             }
             else
             {
@@ -144,12 +175,25 @@ public sealed class FakeApplication : HttpMessageHandler
                 };
             }
 
-            requests.Add(new RecordedRequest(name, request.Method.Method, path, uri.Query, answer.Route, answer.User, body, cookie, time.GetUtcNow(), (int)answer.Response.StatusCode));
+            requests.Add(new RecordedRequest(
+                name,
+                request.Method.Method,
+                path,
+                uri.Query,
+                answer.Route,
+                answer.User,
+                body,
+                cookie,
+                time.GetUtcNow(),
+                (int)answer.Response.StatusCode));
             return answer.Response;
         }
     }
 
-    private sealed class Failure(string method, string template, int after)
+    private sealed class Failure(
+        string method,
+        string template,
+        int after)
     {
         public string Method { get; } = method;
 
@@ -158,5 +202,8 @@ public sealed class FakeApplication : HttpMessageHandler
         public int After { get; set; } = after;
     }
 
-    private sealed record Thrown(string Method, string Template, Exception Exception);
+    private sealed record Thrown(
+        string Method,
+        string Template,
+        Exception Exception);
 }

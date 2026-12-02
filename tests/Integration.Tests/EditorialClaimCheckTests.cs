@@ -67,8 +67,12 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         var listener = await ListenAsync(editor, publisher, connection, channel, cancellationToken);
-        var texts = Enumerable.Range(1, TextChapters).Select(chapter => Filled($"Kapitel {chapter}: ", ChapterTextLength)).ToList();
-        Encoding.UTF8.GetByteCount(string.Concat(texts)).ShouldBeGreaterThan(ServiceBusStandardBytes, "the chapters' text alone must not fit a Service Bus Standard message");
+        var texts = Enumerable.Range(1, TextChapters).Select(chapter => Filled(
+            $"Kapitel {chapter}: ",
+            ChapterTextLength)).ToList();
+        Encoding.UTF8.GetByteCount(string.Concat(texts)).ShouldBeGreaterThan(
+            ServiceBusStandardBytes,
+            "the chapters' text alone must not fit a Service Bus Standard message");
 
         var large = await PublishedLargeAsync(editor, publisher, texts, cancellationToken);
 
@@ -82,13 +86,29 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
 
         var catalogued = await WaitUntilCataloguedAsync(editor, large.Id, cancellationToken);
         catalogued.Chapters.OrderBy(chapter => chapter.Position).Select(chapter => chapter.Text).ShouldBe(texts);
-        await WaitUntilCountAsync(() => LearningDatabase.CountAsync(aspire, LearningChaptersOf, large.Id, cancellationToken), TextChapters, $"Learning's chapter structure of {large.Id}", cancellationToken);
-        await WaitUntilCountAsync(() => CertificationDatabase.CountAsync(aspire, CertificationVersionsById, large.Id, cancellationToken), 1, $"Certification's copy of {large.Id}", cancellationToken);
-        await WaitUntilCountAsync(() => ComplianceDatabase.CountAsync(aspire, ComplianceVersionsById, large.Id, cancellationToken), 1, $"Compliance's copy of {large.Id}", cancellationToken);
+        await WaitUntilCountAsync(
+            () => LearningDatabase.CountAsync(aspire, LearningChaptersOf, large.Id, cancellationToken),
+            TextChapters,
+            $"Learning's chapter structure of {large.Id}",
+            cancellationToken);
+        await WaitUntilCountAsync(
+            () => CertificationDatabase.CountAsync(aspire, CertificationVersionsById, large.Id, cancellationToken),
+            1,
+            $"Certification's copy of {large.Id}",
+            cancellationToken);
+        await WaitUntilCountAsync(
+            () => ComplianceDatabase.CountAsync(aspire, ComplianceVersionsById, large.Id, cancellationToken),
+            1,
+            $"Compliance's copy of {large.Id}",
+            cancellationToken);
 
         // Test definition V2 on the transport proves it was sent; Assessment storing every question proves it copied,
         // read and kept the largest document a test definition can be.
-        await WaitUntilCountAsync(() => AssessmentDatabase.CountAsync(aspire, AssessmentQuestionsOf, large.Id, cancellationToken), Questions, $"Assessment's questions of {large.Id}", cancellationToken);
+        await WaitUntilCountAsync(
+            () => AssessmentDatabase.CountAsync(aspire, AssessmentQuestionsOf, large.Id, cancellationToken),
+            Questions,
+            $"Assessment's questions of {large.Id}",
+            cancellationToken);
     }
 
     /// <summary>
@@ -107,7 +127,9 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         var listener = await ListenAsync(editor, publisher, connection, channel, cancellationToken);
         var everything = await ListenToEveryEditorialExchangeAsync(connection, channel, cancellationToken);
-        var texts = Enumerable.Range(1, TextChapters).Select(chapter => Filled($"Kapitel {chapter}: ", ChapterTextLength)).ToList();
+        var texts = Enumerable.Range(1, TextChapters).Select(chapter => Filled(
+            $"Kapitel {chapter}: ",
+            ChapterTextLength)).ToList();
 
         var large = await PublishedLargeAsync(editor, publisher, texts, cancellationToken);
 
@@ -145,20 +167,37 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         var requestQueue = await Broker.BindQueueAsync(channel, CatalogContentRequestedExchange, cancellationToken);
 
         var published = await PublishedAsync(editor, publisher, cancellationToken);
-        var original = JsonSerializer.Deserialize<ReceivedVersion>(await ReceiveBodyAsync(channel, courseQueue, published.Id, cancellationToken), JsonSerializerOptions.Web);
+        var original = JsonSerializer.Deserialize<ReceivedVersion>(
+            await ReceiveBodyAsync(channel, courseQueue, published.Id, cancellationToken),
+            JsonSerializerOptions.Web);
         original.ShouldNotBeNull();
-        (await WaitUntilCataloguedAsync(editor, published.Id, cancellationToken)).Chapters.ShouldHaveSingleItem().ChapterId.ShouldBe(published.Chapter);
+        (await WaitUntilCataloguedAsync(
+            editor,
+            published.Id,
+            cancellationToken)).Chapters.ShouldHaveSingleItem().ChapterId.ShouldBe(published.Chapter);
         await ForgetInCatalogAsync(published.Id, original.Content.Sha256, cancellationToken);
 
         var expired = await CourseVersionClaimChecks.SignAsync(
-            aspire, BlobNameOf(published.Id, original.Content.Sha256), TimeProvider.System.GetUtcNow() - Expired, cancellationToken);
+            aspire, BlobNameOf(
+                published.Id,
+                original.Content.Sha256), TimeProvider.System.GetUtcNow() - Expired, cancellationToken);
         expired.ExpiresAt.ShouldBeLessThan(TimeProvider.System.GetUtcNow());
-        var replayed = original with { Content = new ContentReleaseV1(original.Content.Sha256, expired.Url, expired.ExpiresAt), Metadata = new ReceivedMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()) };
+        var replayed = original with
+        {
+            Content = new ContentReleaseV1(original.Content.Sha256, expired.Url, expired.ExpiresAt),
+            Metadata = new ReceivedMetadata(
+                Guid.CreateVersion7(),
+                TimeProvider.System.GetUtcNow())
+        };
         var messageId = Guid.CreateVersion7();
         await Broker.SendAsync(aspire, CourseVersionPublishedV3Exchange, replayed, messageId, cancellationToken);
         await CatalogDatabase.WaitUntilHandledAsync(aspire, messageId, cancellationToken);
 
-        var request = await Broker.ReceiveAsync<JsonElement>(channel, requestQueue, received => VersionOf(received) == published.Id, cancellationToken);
+        var request = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            requestQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
         request.GetProperty("courseVersionId").GetGuid().ShouldBe(published.Id);
         var catalogued = await WaitUntilCataloguedAsync(editor, published.Id, cancellationToken);
         catalogued.CourseId.ShouldBe(published.CourseId);
@@ -168,14 +207,20 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
 
     private static Guid VersionOf(JsonElement received) => received.GetProperty("courseVersionId").GetGuid();
 
-    private static string BlobNameOf(Guid courseVersionId, string sha256) => $"course-versions/{courseVersionId:D}/published/content-{sha256}.json";
+    private static string BlobNameOf(
+        Guid courseVersionId,
+        string sha256) => $"course-versions/{courseVersionId:D}/published/content-{sha256}.json";
 
     private static Uri CatalogVersionUri(Guid id) => new($"/catalog/course-versions/{id}", UriKind.Relative);
 
-    private static Uri VersionPath(Guid id, string path) => new($"/editorial/course-versions/{id}/{path}", UriKind.Relative);
+    private static Uri VersionPath(
+        Guid id,
+        string path) => new($"/editorial/course-versions/{id}/{path}", UriKind.Relative);
 
     /// <summary>The prefix, then German text up to exactly the length.</summary>
-    private static string Filled(string prefix, int length)
+    private static string Filled(
+        string prefix,
+        int length)
     {
         var text = new StringBuilder(prefix, length + GermanText.Length);
         while (text.Length < length)
@@ -190,7 +235,12 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     /// Binds a queue to V3 and one to the test definition's V2. A version of the listener's own is published first, so
     /// Editorial has sent a test definition V2 and Wolverine has declared its exchange, which no consumer may declare yet.
     /// </summary>
-    private static async Task<Listener> ListenAsync(HttpClient editor, HttpClient publisher, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
+    private static async Task<Listener> ListenAsync(
+        HttpClient editor,
+        HttpClient publisher,
+        BrokerConnection connection,
+        BrokerChannel channel,
+        CancellationToken cancellationToken)
     {
         await PublishedAsync(editor, publisher, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV3Exchange, cancellationToken);
@@ -205,18 +255,28 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     /// <see cref="OptionsPerQuestion"/> options, every text at its maximum length, submitted and approved by the editor
     /// and published by the publisher.
     /// </summary>
-    private static async Task<WorkflowDraft> PublishedLargeAsync(HttpClient editor, HttpClient publisher, IReadOnlyList<string> texts, CancellationToken cancellationToken)
+    private static async Task<WorkflowDraft> PublishedLargeAsync(
+        HttpClient editor,
+        HttpClient publisher,
+        IReadOnlyList<string> texts,
+        CancellationToken cancellationToken)
     {
         var draft = await ReadyToSubmitAsync(editor, cancellationToken);
         await DeleteAsync(editor, VersionPath(draft.Id, $"questions/{draft.Question}"), cancellationToken);
         await ShouldAnswerAsync(
-            await editor.PutAsJsonAsync(VersionPath(draft.Id, "blueprint"), new { questions = Questions, passingScorePercent = 80, validityMonths = 12 }, cancellationToken),
+            await editor.PutAsJsonAsync(
+                VersionPath(draft.Id, "blueprint"),
+                new { questions = Questions, passingScorePercent = 80, validityMonths = 12 },
+                cancellationToken),
             HttpStatusCode.OK,
             cancellationToken);
         List<Guid> chapters = [];
         foreach (var (text, index) in texts.Select((text, index) => (text, index)))
         {
-            var added = await editor.PostAsJsonAsync(VersionPath(draft.Id, "chapters"), new { title = $"Kapitel {index + 1}", text }, cancellationToken);
+            var added = await editor.PostAsJsonAsync(
+                VersionPath(draft.Id, "chapters"),
+                new { title = $"Kapitel {index + 1}", text },
+                cancellationToken);
             chapters.Add(await CreatedAsync(added, cancellationToken));
         }
 
@@ -224,11 +284,21 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         for (var question = 0; question < Questions; question++)
         {
             var options = Enumerable.Range(0, OptionsPerQuestion)
-                .Select(option => new { text = Filled($"Frage {question}, Antwort {option}: ", OptionTextLength), correct = option == 0 })
+                .Select(option => new
+                {
+                    text = Filled($"Frage {question}, Antwort {option}: ", OptionTextLength),
+                    correct = option == 0
+                })
                 .ToArray();
             var added = await editor.PostAsJsonAsync(
                 VersionPath(draft.Id, "questions"),
-                new { chapterId = chapters[question % TextChapters], text = Filled($"Frage {question}: ", QuestionTextLength), type = "SingleChoice", options },
+                new
+                {
+                    chapterId = chapters[question % TextChapters],
+                    text = Filled($"Frage {question}: ", QuestionTextLength),
+                    type = "SingleChoice",
+                    options
+                },
                 cancellationToken);
             await CreatedAsync(added, cancellationToken);
         }
@@ -240,31 +310,47 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     }
 
     /// <summary>The ready draft's short chapter and question go, so the version is made of the long ones alone.</summary>
-    private static async Task DeleteAsync(HttpClient editor, Uri path, CancellationToken cancellationToken)
+    private static async Task DeleteAsync(
+        HttpClient editor,
+        Uri path,
+        CancellationToken cancellationToken)
     {
         using var deleted = await editor.DeleteAsync(path, cancellationToken);
         deleted.IsSuccessStatusCode.ShouldBeTrue($"DELETE {path} answered {(int)deleted.StatusCode} {await deleted.Content.ReadAsStringAsync(cancellationToken)}");
     }
 
-    private static async Task<Guid> CreatedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<Guid> CreatedAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         using (response)
         {
-            response.StatusCode.ShouldBe(HttpStatusCode.Created, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+            response.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
             return await response.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         }
     }
 
-    private static async Task ShouldAnswerAsync(HttpResponseMessage response, HttpStatusCode wanted, CancellationToken cancellationToken)
+    private static async Task ShouldAnswerAsync(
+        HttpResponseMessage response,
+        HttpStatusCode wanted,
+        CancellationToken cancellationToken)
     {
         using (response)
         {
-            response.StatusCode.ShouldBe(wanted, $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+            response.StatusCode.ShouldBe(
+                wanted,
+                $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         }
     }
 
     /// <summary>The raw body of the first message on the queue for the version, as it travelled; the ones before it are taken off the queue.</summary>
-    private static async Task<byte[]> ReceiveBodyAsync(BrokerChannel channel, string queue, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReceiveBodyAsync(
+        BrokerChannel channel,
+        string queue,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var receiver = channel.ReceiverOf(queue);
         var started = TimeProvider.System.GetTimestamp();
@@ -273,21 +359,23 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
             var delivery = await receiver.ReceiveMessageAsync(PollInterval, cancellationToken);
             if (delivery is null)
             {
-                TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"No message for {courseVersionId} reached {queue}.");
+                TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                    WaitTimeout,
+                    $"No message for {courseVersionId} reached {queue}.");
                 continue;
             }
 
             var body = delivery.Body.ToArray();
             using var document = JsonDocument.Parse(body);
-            if (VersionOf(document.RootElement) == courseVersionId)
-            {
-                return body;
-            }
+            if (VersionOf(document.RootElement) == courseVersionId) return body;
         }
     }
 
     /// <summary>The version as Catalog answers it, once it does.</summary>
-    private static async Task<CatalogVersion> WaitUntilCataloguedAsync(HttpClient client, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<CatalogVersion> WaitUntilCataloguedAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -300,43 +388,59 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
                 return version;
             }
 
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"GET {CatalogVersionUri(courseVersionId)} still answered {(int)response.StatusCode}.");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                WaitTimeout,
+                $"GET {CatalogVersionUri(courseVersionId)} still answered {(int)response.StatusCode}.");
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
-    private static async Task WaitUntilCountAsync(Func<Task<long>> count, long expected, string what, CancellationToken cancellationToken)
+    private static async Task WaitUntilCountAsync(
+        Func<Task<long>> count,
+        long expected,
+        string what,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var counted = await count();
-            if (counted == expected)
-            {
-                return;
-            }
+            if (counted == expected) return;
 
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"{what} counted {counted}, not {expected}.");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                WaitTimeout,
+                $"{what} counted {counted}, not {expected}.");
             await Task.Delay(PollInterval, cancellationToken);
         }
     }
 
     /// <summary>Removes the version from Catalog's tables (its chapters go with it) and Catalog's own copy of its document.</summary>
-    private async Task ForgetInCatalogAsync(Guid courseVersionId, string sha256, CancellationToken cancellationToken)
+    private async Task ForgetInCatalogAsync(
+        Guid courseVersionId,
+        string sha256,
+        CancellationToken cancellationToken)
     {
         var database = await aspire.App.GetConnectionStringAsync("catalog-database", cancellationToken)
             ?? throw new InvalidOperationException("Catalog's database has no connection string.");
         await using (var connection = new NpgsqlConnection(database))
         {
             await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("delete from catalog.course_versions where id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "delete from catalog.course_versions where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", courseVersionId);
             (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
         }
 
         var blobs = await aspire.App.GetConnectionStringAsync("catalog-blobs", cancellationToken)
             ?? throw new InvalidOperationException("catalog-blobs has no connection string.");
-        var account = string.Join(';', blobs.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)));
+        var account = string.Join(
+            ';',
+            blobs.Split(
+                ';',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(part => !part.StartsWith(
+                    "ContainerName=",
+                    StringComparison.OrdinalIgnoreCase)));
         var copy = new BlobServiceClient(account).GetBlobContainerClient("catalog").GetBlobClient($"course-versions/{courseVersionId:D}/content-{sha256}.json");
         (await copy.DeleteIfExistsAsync(cancellationToken: cancellationToken)).Value.ShouldBeTrue("Catalog's own copy of the document was not where its consumer puts it");
     }
@@ -345,7 +449,10 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     /// A subscription of the test's own to every topic Editorial may publish to, as the AppHost derives them from
     /// <see cref="MessagingTopology"/> and declares them (docs/adr/0053).
     /// </summary>
-    private static async Task<IReadOnlyList<(string Exchange, string Queue)>> ListenToEveryEditorialExchangeAsync(BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<(string Exchange, string Queue)>> ListenToEveryEditorialExchangeAsync(
+        BrokerConnection connection,
+        BrokerChannel channel,
+        CancellationToken cancellationToken)
     {
         List<(string Exchange, string Queue)> queues = [];
         foreach (var exchange in MessagingTopology.Of("editorial").Published)
@@ -360,11 +467,16 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     }
 
     /// <summary>Whether the event's topic exists; the AppHost declares one for every event a module publishes (docs/adr/0053).</summary>
-    private static async Task<bool> ExistsAsync(BrokerConnection connection, string exchange, CancellationToken cancellationToken) =>
+    private static async Task<bool> ExistsAsync(
+        BrokerConnection connection,
+        string exchange,
+        CancellationToken cancellationToken) =>
         (await connection.Administration.TopicExistsAsync(Broker.Topic(exchange), cancellationToken)).Value;
 
     /// <summary>Whether a body is JSON about the version; other tests send bodies that are not JSON through the same topics on purpose.</summary>
-    private static bool IsAbout(byte[] body, Guid courseVersionId)
+    private static bool IsAbout(
+        byte[] body,
+        Guid courseVersionId)
     {
         try
         {
@@ -381,7 +493,11 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     }
 
     /// <summary>Every message about the version that reaches one of the queues within <see cref="Settle"/>, with its exchange and its size as it travelled.</summary>
-    private static async Task<IReadOnlyList<(string Exchange, int Bytes)>> DrainAsync(BrokerChannel channel, IReadOnlyList<(string Exchange, string Queue)> queues, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<(string Exchange, int Bytes)>> DrainAsync(
+        BrokerChannel channel,
+        IReadOnlyList<(string Exchange, string Queue)> queues,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         List<(string Exchange, int Bytes)> sent = [];
         var started = TimeProvider.System.GetTimestamp();
@@ -409,14 +525,33 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         return sent;
     }
 
-    private sealed record Listener(string CourseQueue, string TestQueue);
+    private sealed record Listener(
+        string CourseQueue,
+        string TestQueue);
 
-    private sealed record ReceivedMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record ReceivedMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
     /// <summary>V3 as it travels, read back so the test can send it again with another claim check.</summary>
-    private sealed record ReceivedVersion(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, string? Description, ContentReleaseV1 Content, ReceivedMetadata Metadata);
+    private sealed record ReceivedVersion(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        string? Description,
+        ContentReleaseV1 Content,
+        ReceivedMetadata Metadata);
 
-    private sealed record CatalogChapter(Guid ChapterId, int Position, string Kind, string? Text);
+    private sealed record CatalogChapter(
+        Guid ChapterId,
+        int Position,
+        string Kind,
+        string? Text);
 
-    private sealed record CatalogVersion(Guid CourseVersionId, Guid CourseId, IReadOnlyList<CatalogChapter> Chapters);
+    private sealed record CatalogVersion(
+        Guid CourseVersionId,
+        Guid CourseId,
+        IReadOnlyList<CatalogChapter> Chapters);
 }

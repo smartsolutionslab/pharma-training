@@ -65,7 +65,9 @@ internal sealed class SmtpSettings
             // without credentials (Mailpit), or the host the AppHost names as unencrypted (staging's Mailpit), may have
             // no TLS at all.
             Security = secure ? SecureSocketOptions.SslOnConnect
-                : user is null && (IsLoopback(server) || IsUnencryptedHost(server, configuration[UnencryptedHostKey])) ? SecureSocketOptions.StartTlsWhenAvailable
+                : user is null && (IsLoopback(server) || IsUnencryptedHost(
+                    server,
+                    configuration[UnencryptedHostKey])) ? SecureSocketOptions.StartTlsWhenAvailable
                 : SecureSocketOptions.StartTls,
         };
     }
@@ -76,22 +78,18 @@ internal sealed class SmtpSettings
         || (IPAddress.TryParse(url.DnsSafeHost, out var address) && IPAddress.IsLoopback(address));
 
     /// <summary>The host is exactly the one named as unencrypted; nothing is when none is named.</summary>
-    private static bool IsUnencryptedHost(Uri url, string? unencryptedHost) =>
+    private static bool IsUnencryptedHost(
+        Uri url,
+        string? unencryptedHost) =>
         !string.IsNullOrWhiteSpace(unencryptedHost)
         && string.Equals(url.DnsSafeHost, unencryptedHost.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static (string? User, string? Password) Credentials(string userInfo)
     {
-        if (string.IsNullOrEmpty(userInfo))
-        {
-            return (null, null);
-        }
+        if (string.IsNullOrEmpty(userInfo)) return (null, null);
 
         var separator = userInfo.IndexOf(':', StringComparison.Ordinal);
-        if (separator < 0)
-        {
-            return (Uri.UnescapeDataString(userInfo), null);
-        }
+        if (separator < 0) return (Uri.UnescapeDataString(userInfo), null);
 
         return (Uri.UnescapeDataString(userInfo[..separator]), Uri.UnescapeDataString(userInfo[(separator + 1)..]));
     }

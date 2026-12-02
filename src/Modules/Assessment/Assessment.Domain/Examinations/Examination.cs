@@ -81,53 +81,49 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     /// <param name="attempt">The new attempt's id.</param>
     /// <param name="shuffledQuestions">The definition's questions in this attempt's random order (shuffled by the Application), at least one.</param>
     /// <param name="now">When the attempt starts.</param>
-    public Result<AttemptId, ExaminationError> StartAttempt(AttemptId attempt, IReadOnlyList<QuestionVersionId> shuffledQuestions, Timestamp now)
+    public Result<AttemptId, ExaminationError> StartAttempt(
+        AttemptId attempt,
+        IReadOnlyList<QuestionVersionId> shuffledQuestions,
+        Timestamp now)
     {
         Ensure.That(attempt).IsNotNull();
         Ensure.That(shuffledQuestions).IsNotNull();
         Ensure.That(shuffledQuestions.Count, nameof(shuffledQuestions)).AtLeast(1);
         Ensure.That(now).IsNotNull();
 
-        if (Status != ExaminationStatus.Unlocked)
-        {
-            return Failure(ExaminationErrors.NotUnlocked(Id, Status));
-        }
+        if (Status != ExaminationStatus.Unlocked) return Failure(ExaminationErrors.NotUnlocked(Id, Status));
 
         var number = attemptsSinceUnlock.Count == 0 ? AttemptNumber.First : attemptsSinceUnlock[^1].Number.Next();
         Raise(new AttemptStarted(Id, attempt, number, [.. shuffledQuestions], now));
         return Success(attempt);
     }
 
-    public Result<Unit, ExaminationError> Answer(QuestionVersionId question, IReadOnlyList<AnswerOptionId> chosen, Timestamp now)
+    public Result<Unit, ExaminationError> Answer(
+        QuestionVersionId question,
+        IReadOnlyList<AnswerOptionId> chosen,
+        Timestamp now)
     {
         Ensure.That(question).IsNotNull();
         Ensure.That(chosen).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (OpenAttempt is not { } attempt)
-        {
-            return Failure(ExaminationErrors.NoOpenAttempt(Id));
-        }
+        if (OpenAttempt is not { } attempt) return Failure(ExaminationErrors.NoOpenAttempt(Id));
 
-        if (!attempt.Questions.Contains(question))
-        {
-            return Failure(ExaminationErrors.QuestionNotInAttempt(Id, question));
-        }
+        if (!attempt.Questions.Contains(question)) return Failure(ExaminationErrors.QuestionNotInAttempt(Id, question));
 
         Raise(new QuestionAnswered(Id, attempt.Id, question, [.. chosen], now));
         return Success(Unit.Value);
     }
 
     /// <summary>Scores the open attempt on the server against the version's definition. Unanswered questions are wrong.</summary>
-    public Result<AttemptOutcome, ExaminationError> Submit(TestDefinition definition, Timestamp now)
+    public Result<AttemptOutcome, ExaminationError> Submit(
+        TestDefinition definition,
+        Timestamp now)
     {
         Ensure.That(definition).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (OpenAttempt is not { } attempt)
-        {
-            return Failure(ExaminationErrors.NoOpenAttempt(Id));
-        }
+        if (OpenAttempt is not { } attempt) return Failure(ExaminationErrors.NoOpenAttempt(Id));
 
         if (definition.CourseVersion != CourseVersion)
         {
@@ -196,7 +192,10 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
 
     private void Apply(AttemptSubmitted submitted)
     {
-        attempts.Single(attempt => attempt.Id == submitted.Attempt).Close(submitted.Score, submitted.Outcome, submitted.FailedChapters);
+        attempts.Single(attempt => attempt.Id == submitted.Attempt).Close(
+            submitted.Score,
+            submitted.Outcome,
+            submitted.FailedChapters);
         Status = ExaminationStatus.Unlocked;
     }
 

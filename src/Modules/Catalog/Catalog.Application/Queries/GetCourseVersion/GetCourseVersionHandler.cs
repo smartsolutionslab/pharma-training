@@ -5,26 +5,27 @@ using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Thumbnails;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
 
-public sealed class GetCourseVersionHandler(ICourseVersionStore versions, IBlobUrls urls)
+public sealed class GetCourseVersionHandler(
+    ICourseVersionStore versions,
+    IBlobUrls urls)
     : IQueryHandler<GetCourseVersion, Result<CatalogCourseVersionDto, ApiError>>
 {
-    public async Task<Result<CatalogCourseVersionDto, ApiError>> HandleAsync(GetCourseVersion query, CancellationToken cancellationToken)
+    public async Task<Result<CatalogCourseVersionDto, ApiError>> HandleAsync(
+        GetCourseVersion query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty)
-        {
-            return Failure(CourseVersionFailures.NotFound(query.Id));
-        }
+        if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
 
         var version = await versions.FindAsync(query.Id, cancellationToken);
-        if (!version.HasValue)
-        {
-            return Failure(CourseVersionFailures.NotFound(query.Id));
-        }
+        if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
 
         var isRetired = await versions.IsRetiredAsync(query.Id, cancellationToken);
-        var isSuperseded = await versions.HasNewerVersionAsync(version.Value.CourseId, version.Value.VersionNumber, cancellationToken);
+        var isSuperseded = await versions.HasNewerVersionAsync(
+            version.Value.CourseId,
+            version.Value.VersionNumber,
+            cancellationToken);
         var thumbnail = await versions.FindThumbnailAsync(query.Id, cancellationToken);
         Uri? thumbnailUrl = null;
         if (thumbnail.HasValue)
@@ -36,17 +37,13 @@ public sealed class GetCourseVersionHandler(ICourseVersionStore versions, IBlobU
     }
 
     // Derived from what is stored on every read, as the list decides the current version: nothing stored changes.
-    private static CatalogCourseVersionStatus StatusOf(bool isRetired, bool isSuperseded)
+    private static CatalogCourseVersionStatus StatusOf(
+        bool isRetired,
+        bool isSuperseded)
     {
-        if (isRetired)
-        {
-            return CatalogCourseVersionStatus.Retired;
-        }
+        if (isRetired) return CatalogCourseVersionStatus.Retired;
 
-        if (isSuperseded)
-        {
-            return CatalogCourseVersionStatus.Superseded;
-        }
+        if (isSuperseded) return CatalogCourseVersionStatus.Superseded;
 
         return CatalogCourseVersionStatus.Current;
     }

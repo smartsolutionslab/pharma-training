@@ -37,12 +37,12 @@ public sealed record IndexLockTimeout
         Ensure.That(configuration).IsNotNull();
 
         var value = configuration[Setting];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return new IndexLockTimeout(Default);
-        }
+        if (string.IsNullOrWhiteSpace(value)) return new IndexLockTimeout(Default);
 
-        if (!TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out var lockTimeout) || lockTimeout < Least || lockTimeout > Most)
+        if (!TimeSpan.TryParse(
+            value,
+            CultureInfo.InvariantCulture,
+            out var lockTimeout) || lockTimeout < Least || lockTimeout > Most)
         {
             throw new InvalidOperationException(
                 $"The setting {Setting} is '{value}'; it accepts a duration from {Render(Least)} to {Render(Most)}, or nothing for {Render(Default)}.");

@@ -72,7 +72,11 @@ public class SetRetentionPeriodTests
     public async Task A_manager_whose_membership_ended_is_told_the_pharmacy_is_not_found()
     {
         var membership = Start(MembershipRole.Manager);
-        memberships.Endings.Add(MembershipEnding.Of(membership, manager, pharmacy, Timestamp.From(LongAgo.AddYears(1))));
+        memberships.Endings.Add(MembershipEnding.Of(
+            membership,
+            manager,
+            pharmacy,
+            Timestamp.From(LongAgo.AddYears(1))));
 
         var result = await HandleAsync(7);
 
@@ -83,7 +87,12 @@ public class SetRetentionPeriodTests
     public async Task A_manager_demoted_by_a_later_change_is_forbidden()
     {
         var membership = Start(MembershipRole.Manager);
-        memberships.Changes.Add(MembershipChange.Of(membership, manager, pharmacy, MembershipVersion.From(2), MembershipRole.Employee));
+        memberships.Changes.Add(MembershipChange.Of(
+            membership,
+            manager,
+            pharmacy,
+            MembershipVersion.From(2),
+            MembershipRole.Employee));
 
         var result = await HandleAsync(7);
 
@@ -297,18 +306,34 @@ public class SetRetentionPeriodTests
     private Task<Result<Unit, ApiError>> HandleAsync(int? years) =>
         HandleAsync(Option<PharmacyId>.Some(pharmacy), years, Option<PersonId>.Some(manager));
 
-    private Task<Result<Unit, ApiError>> HandleAsync(Option<PharmacyId> where, int? years, Option<PersonId> caller) =>
+    private Task<Result<Unit, ApiError>> HandleAsync(
+        Option<PharmacyId> where,
+        int? years,
+        Option<PersonId> caller) =>
         new SetRetentionPeriodHandler(memberships, retention, logger)
-            .HandleAsync(new SetRetentionPeriod(where, RequestedRetentionYears.From(years), caller), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new SetRetentionPeriod(where, RequestedRetentionYears.From(years), caller),
+                TestContext.Current.CancellationToken);
 
-    private MembershipId Start(MembershipRole role, PharmacyId? where = null)
+    private MembershipId Start(
+        MembershipRole role,
+        PharmacyId? where = null)
     {
         var id = MembershipId.From(Guid.CreateVersion7());
-        memberships.Memberships.Add(Membership.Started(id, manager, where ?? pharmacy, HolderName.From("Anna Berger"), role, Timestamp.From(LongAgo)));
+        memberships.Memberships.Add(Membership.Started(
+            id,
+            manager,
+            where ?? pharmacy,
+            HolderName.From("Anna Berger"),
+            role,
+            Timestamp.From(LongAgo)));
         return id;
     }
 
-    private void ShouldBeRefused(Result<Unit, ApiError> result, HttpStatusCode status, string code)
+    private void ShouldBeRefused(
+        Result<Unit, ApiError> result,
+        HttpStatusCode status,
+        string code)
     {
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe(code);

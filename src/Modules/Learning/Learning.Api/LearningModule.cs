@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Api;
 
 public sealed class LearningModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddModuleInfrastructure<LearningModule>(configuration);
 
@@ -20,7 +22,11 @@ public sealed class LearningModule : IModule
 
         // Removes the dead letters and handled envelopes of an erased person's membership messages that arrive after the
         // erasure's purge (#439, docs/adr/0036), under Learning:ErasedPersonMessageSweep.
-        services.AddErasedPersonMessageSweep(configuration, "Learning", LearningDbContext.Schema, PersonalMessages.Types);
+        services.AddErasedPersonMessageSweep(
+            configuration,
+            "Learning",
+            LearningDbContext.Schema,
+            PersonalMessages.Types);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) =>

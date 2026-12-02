@@ -29,7 +29,9 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
     /// The integration events of another module's contract namespace that the types create, the types taken as the
     /// module's code; the module is matched by name, ignoring case.
     /// </summary>
-    public static IEnumerable<string> Violations(string module, IEnumerable<Type> types)
+    public static IEnumerable<string> Violations(
+        string module,
+        IEnumerable<Type> types)
     {
         Ensure.That(module).IsNotNullOrWhiteSpace();
         Ensure.That(types).IsNotNull();
@@ -37,7 +39,10 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
         foreach (var type in types.OrderBy(type => type.FullName, StringComparer.Ordinal))
         {
             var foreign = CreatedEvents(type)
-                .Where(created => !string.Equals(created.Namespace, ContractsPrefix + module, StringComparison.OrdinalIgnoreCase))
+                .Where(created => !string.Equals(
+                    created.Namespace,
+                    ContractsPrefix + module,
+                    StringComparison.OrdinalIgnoreCase))
                 .Select(created => created.FullName!)
                 .Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal);
@@ -76,10 +81,7 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
     {
         for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
         {
-            if (baseType.FullName == IntegrationEvent)
-            {
-                return true;
-            }
+            if (baseType.FullName == IntegrationEvent) return true;
         }
 
         return false;
@@ -103,7 +105,10 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
             position += twoBytes ? 2 : 1;
 
             if ((code == OpCodes.Newobj || code == OpCodes.Call || code == OpCodes.Ldtoken)
-                && method.Module.ResolveMember(BitConverter.ToInt32(il, position), typeArguments, methodArguments) is ConstructorInfo constructor)
+                && method.Module.ResolveMember(
+                    BitConverter.ToInt32(il, position),
+                    typeArguments,
+                    methodArguments) is ConstructorInfo constructor)
             {
                 yield return constructor;
             }
@@ -112,13 +117,16 @@ public sealed class ModulesPublishOnlyTheirOwnEvents : IArchitectureRule
         }
     }
 
-    private static int OperandSize(OpCode code, byte[] il, int position) => code.OperandType switch
-    {
-        OperandType.InlineNone => 0,
-        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-        OperandType.InlineVar => 2,
-        OperandType.InlineI8 or OperandType.InlineR => 8,
-        OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
-        _ => 4,
-    };
+    private static int OperandSize(
+        OpCode code,
+        byte[] il,
+        int position) => code.OperandType switch
+        {
+            OperandType.InlineNone => 0,
+            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+            OperandType.InlineVar => 2,
+            OperandType.InlineI8 or OperandType.InlineR => 8,
+            OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
+            _ => 4,
+        };
 }

@@ -10,7 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Membersh
 /// </summary>
 public sealed class MembershipChange
 {
-    private MembershipChange(MembershipId membership, PersonId person, PharmacyId pharmacy, MembershipVersion version, MembershipRole role)
+    private MembershipChange(
+        MembershipId membership,
+        PersonId person,
+        PharmacyId pharmacy,
+        MembershipVersion version,
+        MembershipRole role)
     {
         Membership = membership;
         Person = person;
@@ -30,13 +35,20 @@ public sealed class MembershipChange
     public MembershipRole Role { get; }
 
     /// <summary>A change at a version after the start; the start itself is version 1 and arrives as a <see cref="Membership"/>.</summary>
-    public static MembershipChange Of(MembershipId membership, PersonId person, PharmacyId pharmacy, MembershipVersion version, MembershipRole role)
+    public static MembershipChange Of(
+        MembershipId membership,
+        PersonId person,
+        PharmacyId pharmacy,
+        MembershipVersion version,
+        MembershipRole role)
     {
         Ensure.That(membership).IsNotNull();
         Ensure.That(person).IsNotNull();
         Ensure.That(pharmacy).IsNotNull();
         Ensure.That(version).IsNotNull();
-        Ensure.That(version.Value, nameof(version)).Satisfies(_ => version > MembershipVersion.First, "must come after the membership's start, which is version 1.");
+        Ensure.That(version.Value, nameof(version)).Satisfies(
+            _ => version > MembershipVersion.First,
+            "must come after the membership's start, which is version 1.");
         return new MembershipChange(membership, person, pharmacy, version, role);
     }
 }

@@ -42,21 +42,22 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
 
     public List<string> Steps { get; } = [];
 
-    public Task<Option<TAggregate>> LoadAsync<TAggregate>(IAggregateId id, CancellationToken cancellationToken)
+    public Task<Option<TAggregate>> LoadAsync<TAggregate>(
+        IAggregateId id,
+        CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
         Loads++;
-        if (!streams.TryGetValue(id.Value, out var history))
-        {
-            return Task.FromResult(Option<TAggregate>.None);
-        }
+        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult(Option<TAggregate>.None);
 
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;
         aggregate.Replay(history);
         return Task.FromResult(Option<TAggregate>.Some(aggregate));
     }
 
-    public Task SaveAsync(IEventSourced aggregate, CancellationToken cancellationToken)
+    public Task SaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken)
     {
         if (loseNextSave)
         {
@@ -69,7 +70,9 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     }
 
     /// <summary>What the module's store answers once it opts in to lost races: how the race was lost, with nothing stored and the aggregate left unmarked.</summary>
-    public Task<Result<Unit, LostRace>> TrySaveAsync(IEventSourced aggregate, CancellationToken cancellationToken)
+    public Task<Result<Unit, LostRace>> TrySaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken)
     {
         if (loseNextSave)
         {
@@ -91,7 +94,10 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
     /// <summary>The caller goes away (the request is aborted) just after the next save has stored its events.</summary>
     public void CancelAfterNextSave(CancellationTokenSource caller) => cancelledAfterNextSave = caller;
 
-    public Task<IReadOnlyList<LearningSessionView>> ListAsync(PersonId learner, CourseVersionId version, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<LearningSessionView>> ListAsync(
+        PersonId learner,
+        CourseVersionId version,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<LearningSessionView> views = [.. streams.Values
             .Select(LearningSessionViews.Project)
@@ -99,7 +105,9 @@ internal sealed class InMemoryLearningSessions : ILearningAggregateStore, ILearn
         return Task.FromResult(views);
     }
 
-    public Task<Option<LearningSessionView>> FindAsync(LearningSessionId id, CancellationToken cancellationToken) =>
+    public Task<Option<LearningSessionView>> FindAsync(
+        LearningSessionId id,
+        CancellationToken cancellationToken) =>
         Task.FromResult(streams.TryGetValue(id.Value, out var stream)
             ? Option<LearningSessionView>.Some(LearningSessionViews.Project(stream))
             : Option<LearningSessionView>.None);

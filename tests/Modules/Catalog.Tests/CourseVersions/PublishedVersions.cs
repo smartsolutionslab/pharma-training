@@ -13,7 +13,13 @@ internal static class PublishedVersions
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
     /// <summary>Publishes the version with <see cref="CourseVersionEvents.ThreeChapters"/>; answers the chapters it was published with.</summary>
-    public static async Task<IReadOnlyList<CourseChapterV1>> PublishAsync(InMemoryCourseVersionStore store, Guid courseId, Guid courseVersionId, int versionNumber, string title, string? description = null)
+    public static async Task<IReadOnlyList<CourseChapterV1>> PublishAsync(
+        InMemoryCourseVersionStore store,
+        Guid courseId,
+        Guid courseVersionId,
+        int versionNumber,
+        string title,
+        string? description = null)
     {
         var chapters = CourseVersionEvents.ThreeChapters();
         var claimChecks = new FakeClaimCheckReads(new FakeTimeProvider(Now));

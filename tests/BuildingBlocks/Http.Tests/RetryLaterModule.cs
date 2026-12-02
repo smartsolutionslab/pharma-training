@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Http.Tests;
 /// <summary>A module whose endpoints (<see cref="RetryLaterEndpoints"/>) are mapped the way every module's are, through <see cref="ModuleEndpoints.MapModuleEndpoints{TModule}"/>.</summary>
 public sealed class RetryLaterModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
     }
 

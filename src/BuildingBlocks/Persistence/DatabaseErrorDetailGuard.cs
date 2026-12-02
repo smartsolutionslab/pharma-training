@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// and it is registered once. It is given the connection string as it is registered and the environment as the host
 /// starts it, so a container that only validates a module's registrations needs neither.
 /// </summary>
-public sealed class DatabaseErrorDetailGuard(string? connectionString, IHostEnvironment environment) : IHostedService
+public sealed class DatabaseErrorDetailGuard(
+    string? connectionString,
+    IHostEnvironment environment) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {

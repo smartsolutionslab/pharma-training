@@ -23,7 +23,10 @@ public class CourseThumbnailReleasedV1ConsumerTests
 
     public CourseThumbnailReleasedV1ConsumerTests()
     {
-        copies.CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied);
+        copies.CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied);
     }
 
     [Fact]
@@ -45,20 +48,27 @@ public class CourseThumbnailReleasedV1ConsumerTests
     [InlineData(ThumbnailTypeV1.Png, "png")]
     [InlineData(ThumbnailTypeV1.Jpeg, "jpg")]
     [InlineData(ThumbnailTypeV1.Webp, "webp")]
-    public async Task Each_type_is_copied_under_its_own_extension(ThumbnailTypeV1 type, string extension)
+    public async Task Each_type_is_copied_under_its_own_extension(
+        ThumbnailTypeV1 type,
+        string extension)
     {
         var version = Guid.CreateVersion7();
 
         await Consumer().HandleAsync(Released(version, type), TestContext.Current.CancellationToken);
 
-        await copies.Received(1).CopyFromAsync(Arg.Any<BlobUrl>(), BlobName.From($"course-versions/{version:D}/thumbnail.{extension}"), Arg.Any<CancellationToken>());
+        await copies.Received(1).CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            BlobName.From($"course-versions/{version:D}/thumbnail.{extension}"),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [InlineData(ThumbnailTypeV1.Png, ThumbnailType.Png)]
     [InlineData(ThumbnailTypeV1.Jpeg, ThumbnailType.Jpeg)]
     [InlineData(ThumbnailTypeV1.Webp, ThumbnailType.Webp)]
-    public async Task The_copy_is_recorded_with_its_type_and_committed_once(ThumbnailTypeV1 sent, ThumbnailType recorded)
+    public async Task The_copy_is_recorded_with_its_type_and_committed_once(
+        ThumbnailTypeV1 sent,
+        ThumbnailType recorded)
     {
         var version = Guid.CreateVersion7();
 
@@ -74,7 +84,10 @@ public class CourseThumbnailReleasedV1ConsumerTests
     public async Task A_copy_already_there_is_recorded_as_copied()
     {
         var version = Guid.CreateVersion7();
-        copies.CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.AlreadyThere);
+        copies.CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.AlreadyThere);
 
         await Consumer().HandleAsync(Released(version, ThumbnailTypeV1.Png), TestContext.Current.CancellationToken);
 
@@ -120,10 +133,15 @@ public class CourseThumbnailReleasedV1ConsumerTests
     public async Task A_copy_that_fails_throws_and_records_nothing()
     {
         var failure = new InvalidOperationException("The storage service refused the source: it expired.");
-        copies.CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns<BlobCopyOutcome>(_ => throw failure);
+        copies.CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>()).Returns<BlobCopyOutcome>(_ => throw failure);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() =>
-            Consumer().HandleAsync(Released(Guid.CreateVersion7(), ThumbnailTypeV1.Png), TestContext.Current.CancellationToken));
+            Consumer().HandleAsync(
+                Released(Guid.CreateVersion7(), ThumbnailTypeV1.Png),
+                TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(failure);
         store.Thumbnails.ShouldBeEmpty();
@@ -135,7 +153,9 @@ public class CourseThumbnailReleasedV1ConsumerTests
     [InlineData("no type", nameof(CourseThumbnailReleasedV1.Type))]
     [InlineData("an unknown type", nameof(CourseThumbnailReleasedV1.Type))]
     [InlineData("no read url", nameof(CourseThumbnailReleasedV1.ReadUrl))]
-    public async Task A_malformed_release_is_refused_by_its_field_before_anything_is_copied_and_without_its_url(string malformation, string field)
+    public async Task A_malformed_release_is_refused_by_its_field_before_anything_is_copied_and_without_its_url(
+        string malformation,
+        string field)
     {
         var wellFormed = Released(Guid.CreateVersion7(), ThumbnailTypeV1.Png);
         var malformed = malformation switch
@@ -147,7 +167,9 @@ public class CourseThumbnailReleasedV1ConsumerTests
             _ => throw new InvalidOperationException($"{malformation} is no malformation this test knows."),
         };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(malformed, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            malformed,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         refused.ToString().ShouldNotContain("sig=");
@@ -160,7 +182,9 @@ public class CourseThumbnailReleasedV1ConsumerTests
     private CourseThumbnailReleasedV1Consumer Consumer() => new(store, store, copies);
 
     /// <summary>The release as Editorial's unit of work publishes it, with a read URL on Editorial's container.</summary>
-    private static CourseThumbnailReleasedV1 Released(Guid courseVersionId, ThumbnailTypeV1 type) =>
+    private static CourseThumbnailReleasedV1 Released(
+        Guid courseVersionId,
+        ThumbnailTypeV1 type) =>
         new(
             courseVersionId,
             type,

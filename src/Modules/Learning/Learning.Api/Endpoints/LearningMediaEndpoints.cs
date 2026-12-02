@@ -37,6 +37,8 @@ public sealed class LearningMediaEndpoints : IEndpoint
             return Result<LearningMediaUrlDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
         }
 
-        return (await dispatcher.QueryAsync(new GetChapterMedia(chapterId, learner.Value.Value), cancellationToken)).ToHttpResult();
+        return (await dispatcher.QueryAsync(
+            new GetChapterMedia(chapterId, learner.Value.Value),
+            cancellationToken)).ToHttpResult();
     }
 }

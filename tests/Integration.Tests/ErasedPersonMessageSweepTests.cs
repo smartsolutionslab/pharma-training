@@ -28,10 +28,26 @@ public class ErasedPersonMessageSweepTests(AspireFixture aspire)
         await using var connection = await WolverineStorageRows.OpenAsync(aspire, service, cancellationToken);
         await WolverineStorageRows.TombstoneAsync(connection, service, person, cancellationToken);
 
-        var deadLetter = await WolverineStorageRows.DeadLetterAsync(connection, service, Started, person, cancellationToken);
-        var handled = await WolverineStorageRows.IncomingAsync(connection, service, Changed, person, "Handled", cancellationToken);
+        var deadLetter = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            service,
+            Started,
+            person,
+            cancellationToken);
+        var handled = await WolverineStorageRows.IncomingAsync(
+            connection,
+            service,
+            Changed,
+            person,
+            "Handled",
+            cancellationToken);
 
-        await WolverineStorageRows.WaitUntilGoneAsync(connection, DeadLetters, [deadLetter], SweepWait, cancellationToken);
+        await WolverineStorageRows.WaitUntilGoneAsync(
+            connection,
+            DeadLetters,
+            [deadLetter],
+            SweepWait,
+            cancellationToken);
         await WolverineStorageRows.WaitUntilGoneAsync(connection, Incoming, [handled], SweepWait, cancellationToken);
     }
 
@@ -47,11 +63,38 @@ public class ErasedPersonMessageSweepTests(AspireFixture aspire)
         var someoneElse = Guid.CreateVersion7();
         await using var connection = await WolverineStorageRows.OpenAsync(aspire, service, cancellationToken);
         await WolverineStorageRows.TombstoneAsync(connection, service, person, cancellationToken);
-        var deadEnded = await WolverineStorageRows.DeadLetterAsync(connection, service, Ended, person, cancellationToken);
-        var waiting = await WolverineStorageRows.IncomingAsync(connection, service, Started, person, "Scheduled", cancellationToken);
-        var deadOfAnother = await WolverineStorageRows.DeadLetterAsync(connection, service, Started, someoneElse, cancellationToken);
-        var handledOfAnother = await WolverineStorageRows.IncomingAsync(connection, service, Changed, someoneElse, "Handled", cancellationToken);
-        var barrier = await WolverineStorageRows.DeadLetterAsync(connection, service, Started, person, cancellationToken);
+        var deadEnded = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            service,
+            Ended,
+            person,
+            cancellationToken);
+        var waiting = await WolverineStorageRows.IncomingAsync(
+            connection,
+            service,
+            Started,
+            person,
+            "Scheduled",
+            cancellationToken);
+        var deadOfAnother = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            service,
+            Started,
+            someoneElse,
+            cancellationToken);
+        var handledOfAnother = await WolverineStorageRows.IncomingAsync(
+            connection,
+            service,
+            Changed,
+            someoneElse,
+            "Handled",
+            cancellationToken);
+        var barrier = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            service,
+            Started,
+            person,
+            cancellationToken);
 
         await WolverineStorageRows.WaitUntilGoneAsync(connection, DeadLetters, [barrier], SweepWait, cancellationToken);
 

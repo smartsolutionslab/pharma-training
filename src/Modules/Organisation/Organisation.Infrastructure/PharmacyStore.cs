@@ -11,29 +11,43 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
 {
     public void Add(Pharmacy pharmacy) => context.Add(pharmacy);
 
-    public async Task<Option<Pharmacy>> FindAsync(PharmacyId id, CancellationToken cancellationToken) =>
+    public async Task<Option<Pharmacy>> FindAsync(
+        PharmacyId id,
+        CancellationToken cancellationToken) =>
         await WithMemberships().SingleOrDefaultAsync(pharmacy => pharmacy.Id == id, cancellationToken) is { } pharmacy
             ? Option<Pharmacy>.Some(pharmacy)
             : Option<Pharmacy>.None;
 
-    public async Task<Option<Pharmacy>> LoadAsync(PharmacyId id, CancellationToken cancellationToken) =>
-        await context.Set<Pharmacy>().Include(pharmacy => pharmacy.Memberships).SingleOrDefaultAsync(pharmacy => pharmacy.Id == id, cancellationToken) is { } pharmacy
+    public async Task<Option<Pharmacy>> LoadAsync(
+        PharmacyId id,
+        CancellationToken cancellationToken) =>
+        await context.Set<Pharmacy>().Include(pharmacy => pharmacy.Memberships).SingleOrDefaultAsync(
+            pharmacy => pharmacy.Id == id,
+            cancellationToken) is { } pharmacy
             ? Option<Pharmacy>.Some(pharmacy)
             : Option<Pharmacy>.None;
 
-    public async Task<Option<Pharmacy>> LoadByInvitationAsync(InvitationTokenHash hash, CancellationToken cancellationToken)
+    public async Task<Option<Pharmacy>> LoadByInvitationAsync(
+        InvitationTokenHash hash,
+        CancellationToken cancellationToken)
     {
         Ensure.That(hash).IsNotNull();
 
         // Across every pharmacy: the link names none. The unique index on invitation_links.token_hash finds at most one.
         return await context.Set<Pharmacy>()
             .Include(pharmacy => pharmacy.Memberships)
-            .SingleOrDefaultAsync(pharmacy => pharmacy.Memberships.Any(membership => membership.InvitationLinks.Any(link => link.Hash == hash)), cancellationToken) is { } pharmacy
+            .SingleOrDefaultAsync(
+                pharmacy => pharmacy.Memberships.Any(membership => membership.InvitationLinks.Any(link => link.Hash == hash)),
+                cancellationToken) is { } pharmacy
             ? Option<Pharmacy>.Some(pharmacy)
             : Option<Pharmacy>.None;
     }
 
-    public async Task<PagedResult<Pharmacy>> ListWithActiveMemberAsync(PersonId person, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<Pharmacy>> ListWithActiveMemberAsync(
+        PersonId person,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
         Ensure.That(page).IsNotNull();
@@ -51,7 +65,11 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         return new PagedResult<Pharmacy>(items, total, page.Value, pageSize.Value);
     }
 
-    public async Task<PagedResult<Membership>> ListActiveMembershipsAsync(PharmacyId pharmacy, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<Membership>> ListActiveMembershipsAsync(
+        PharmacyId pharmacy,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
@@ -67,7 +85,11 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
         return new PagedResult<Membership>(items, total, page.Value, pageSize.Value);
     }
 
-    public async Task<PagedResult<Membership>> ListInvitedMembershipsAsync(PharmacyId pharmacy, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public async Task<PagedResult<Membership>> ListInvitedMembershipsAsync(
+        PharmacyId pharmacy,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
@@ -97,7 +119,9 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
     private IQueryable<Pharmacy> WithMemberships() =>
         context.Set<Pharmacy>().AsNoTracking().Include(pharmacy => pharmacy.Memberships);
 
-    public async Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
@@ -108,7 +132,9 @@ public sealed class PharmacyStore(OrganisationDbContext context) : IPharmacyStor
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<EmailAddress>> AddressesOfAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<EmailAddress>> AddressesOfAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 

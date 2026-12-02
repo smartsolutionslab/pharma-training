@@ -7,7 +7,9 @@ public readonly struct EnsuredString
     private readonly string value;
     private readonly string parameter;
 
-    internal EnsuredString(string value, string parameter)
+    internal EnsuredString(
+        string value,
+        string parameter)
     {
         this.value = value;
         this.parameter = parameter;
@@ -15,10 +17,7 @@ public readonly struct EnsuredString
 
     public EnsuredString IsNotNull()
     {
-        if (value is null)
-        {
-            throw new GuardException($"{parameter} must not be null.", parameter);
-        }
+        if (value is null) throw new GuardException($"{parameter} must not be null.", parameter);
         return this;
     }
 
@@ -35,8 +34,7 @@ public readonly struct EnsuredString
     {
         if (value.Length < minimumLength)
         {
-            throw new GuardException(
-                $"{parameter} must be at least {minimumLength} character(s).", parameter);
+            throw new GuardException($"{parameter} must be at least {minimumLength} character(s).", parameter);
         }
         return this;
     }
@@ -45,37 +43,35 @@ public readonly struct EnsuredString
     {
         if (value.Length > maximumLength)
         {
-            throw new GuardException(
-                $"{parameter} must be no more than {maximumLength} character(s).", parameter);
+            throw new GuardException($"{parameter} must be no more than {maximumLength} character(s).", parameter);
         }
         return this;
     }
 
-    public EnsuredString StartsWith(string prefix, StringComparison comparison)
+    public EnsuredString StartsWith(
+        string prefix,
+        StringComparison comparison)
     {
         if (!value.StartsWith(prefix, comparison))
         {
-            throw new GuardException(
-                $"{parameter} must start with '{prefix}'.", parameter);
+            throw new GuardException($"{parameter} must start with '{prefix}'.", parameter);
         }
         return this;
     }
 
-    public EnsuredString Matches(Regex pattern, string message)
+    public EnsuredString Matches(
+        Regex pattern,
+        string message)
     {
-        if (!pattern.IsMatch(value))
-        {
-            throw new GuardException($"{parameter}: {message}", parameter);
-        }
+        if (!pattern.IsMatch(value)) throw new GuardException($"{parameter}: {message}", parameter);
         return this;
     }
 
-    public EnsuredString Satisfies(Func<string, bool> predicate, string message)
+    public EnsuredString Satisfies(
+        Func<string, bool> predicate,
+        string message)
     {
-        if (!predicate(value))
-        {
-            throw new GuardException($"{parameter}: {message}", parameter);
-        }
+        if (!predicate(value)) throw new GuardException($"{parameter}: {message}", parameter);
         return this;
     }
 }

@@ -25,20 +25,26 @@ internal sealed class InMemoryUnannouncedExaminationEvents<TEvent> : IUnannounce
 
     public HashSet<PlantedExaminationEvent<TEvent>> Unreachable { get; } = [];
 
-    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(DateTimeOffset storedFrom, DateTimeOffset storedUntil, long after, int limit, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken)
     {
         Asked.Add(new Question(storedFrom, storedUntil, after, limit));
-        IReadOnlyList<UnannouncedEvent> found = [.. Stored.Select((stored, index) => Found(stored, index + 1L)).Where(@event => @event.Sequence > after).Take(limit)];
+        IReadOnlyList<UnannouncedEvent> found = [.. Stored.Select((stored, index) => Found(
+            stored,
+            index + 1L)).Where(@event => @event.Sequence > after).Take(limit)];
         return Task.FromResult(found);
     }
 
-    public Task<StoredExaminationEvent<TEvent>> LoadAsync(UnannouncedEvent found, CancellationToken cancellationToken)
+    public Task<StoredExaminationEvent<TEvent>> LoadAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken)
     {
         var stored = loaded[found.EventId];
-        if (Unreachable.Contains(stored))
-        {
-            throw new DatabaseUnavailable();
-        }
+        if (Unreachable.Contains(stored)) throw new DatabaseUnavailable();
 
         if (Unreadable.Contains(stored))
         {
@@ -48,12 +54,18 @@ internal sealed class InMemoryUnannouncedExaminationEvents<TEvent> : IUnannounce
         return Task.FromResult(new StoredExaminationEvent<TEvent>(stored.Event, stored.Examination));
     }
 
-    private UnannouncedEvent Found(PlantedExaminationEvent<TEvent> stored, long sequence)
+    private UnannouncedEvent Found(
+        PlantedExaminationEvent<TEvent> stored,
+        long sequence)
     {
         var id = Guid.CreateVersion7();
         loaded[id] = stored;
         return new UnannouncedEvent(id, stored.Examination.Id.Value, stored.StreamVersion, stored.StoredAt, sequence);
     }
 
-    public sealed record Question(DateTimeOffset StoredFrom, DateTimeOffset StoredUntil, long After, int Limit);
+    public sealed record Question(
+        DateTimeOffset StoredFrom,
+        DateTimeOffset StoredUntil,
+        long After,
+        int Limit);
 }

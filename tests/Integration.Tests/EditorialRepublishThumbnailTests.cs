@@ -26,7 +26,11 @@ public class EditorialRepublishThumbnailTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
-        var published = await PublishedWithDetailsAsync(client, publisher, "Lagerung von Arzneimitteln.", cancellationToken);
+        var published = await PublishedWithDetailsAsync(
+            client,
+            publisher,
+            "Lagerung von Arzneimitteln.",
+            cancellationToken);
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV3Exchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseThumbnailReleasedExchange, cancellationToken);
@@ -39,7 +43,11 @@ public class EditorialRepublishThumbnailTests(AspireFixture aspire)
 
         counts.ThumbnailReleases.ShouldBeGreaterThanOrEqualTo(1);
         counts.ThumbnailReleases.ShouldBeLessThanOrEqualTo(counts.CourseVersions);
-        var announced = await Broker.ReceiveAsync<JsonElement>(channel, announcements, received => VersionOf(received) == published.Id, cancellationToken);
+        var announced = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            announcements,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
         announced.GetProperty("description").GetString().ShouldBe("Lagerung von Arzneimitteln.");
         // The version's own release, from its publish, may still reach the subscription after it is made: the outbox sends it
         // after the publish answers. The republish's is the one whose URL was signed after the republish went out.
@@ -60,12 +68,21 @@ public class EditorialRepublishThumbnailTests(AspireFixture aspire)
 
     private static Guid VersionOf(JsonElement received) => received.GetProperty("courseVersionId").GetGuid();
 
-    private static async Task<RepublishedCounts> RepublishAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<RepublishedCounts> RepublishAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         using var response = await client.PostAsync(Republish, null, cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         return (await response.Content.ReadFromJsonAsync<RepublishedCounts>(cancellationToken)).ShouldNotBeNull();
     }
 
-    private sealed record RepublishedCounts(int CourseVersions, int TestDefinitions, int FileReleases, int Retirements, int ThumbnailReleases);
+    private sealed record RepublishedCounts(
+        int CourseVersions,
+        int TestDefinitions,
+        int FileReleases,
+        int Retirements,
+        int ThumbnailReleases);
 }

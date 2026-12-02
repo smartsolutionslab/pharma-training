@@ -11,38 +11,34 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// model answers: the version's row version refuses the save if the version changed meanwhile (ADR 0002), which costs
 /// the model call. Exceptions from the model's client are not caught (ADR 0008 D8), and nothing is saved then.
 /// </summary>
-public sealed class ApplyAiTestDraftHandler(ICourseVersionStore versions, IEditorialUnitOfWork unitOfWork, IChatClient model)
+public sealed class ApplyAiTestDraftHandler(
+    ICourseVersionStore versions,
+    IEditorialUnitOfWork unitOfWork,
+    IChatClient model)
     : ICommandHandler<ApplyAiTestDraft, Result<EditorialTestDraftDto, ApiError>>
 {
-    public async Task<Result<EditorialTestDraftDto, ApiError>> HandleAsync(ApplyAiTestDraft command, CancellationToken cancellationToken)
+    public async Task<Result<EditorialTestDraftDto, ApiError>> HandleAsync(
+        ApplyAiTestDraft command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-        }
+        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
 
         var version = found.Value;
         var draft = await TestDrafter.DraftAsync(model, version, cancellationToken);
-        if (draft.IsFailure)
-        {
-            return Failure(draft.Error);
-        }
+        if (draft.IsFailure) return Failure(draft.Error);
 
         var applied = version.ApplyAiTestDraft(draft.Value.Questions, QuestionId.New, AnswerOptionId.New);
-        if (applied.IsFailure)
-        {
-            return Failure(CourseVersionFailures.From(applied.Error));
-        }
+        if (applied.IsFailure) return Failure(CourseVersionFailures.From(applied.Error));
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
-        {
-            return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-        }
+        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
-        return Success(new AppliedTestDraft(applied.Value, draft.Value.LeftOutChapters, draft.Value.TruncatedChapters).ToDto());
+        return Success(new AppliedTestDraft(
+            applied.Value,
+            draft.Value.LeftOutChapters,
+            draft.Value.TruncatedChapters).ToDto());
     }
 }

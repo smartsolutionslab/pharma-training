@@ -12,20 +12,29 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 public interface IMembershipCopies
 {
     /// <summary>Whether the membership's start is stored.</summary>
-    Task<bool> ExistsAsync(MembershipId membership, CancellationToken cancellationToken);
+    Task<bool> ExistsAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken);
 
     void Add(MemberCopy member);
 
     /// <summary>Whether the membership's ending is stored.</summary>
-    Task<bool> IsEndedAsync(MembershipId membership, CancellationToken cancellationToken);
+    Task<bool> IsEndedAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken);
 
     void Add(MembershipEndingCopy ending);
 
     /// <summary>Whether the membership's change at that version is stored.</summary>
-    Task<bool> HasChangeAsync(MembershipId membership, MembershipVersion version, CancellationToken cancellationToken);
+    Task<bool> HasChangeAsync(
+        MembershipId membership,
+        MembershipVersion version,
+        CancellationToken cancellationToken);
 
     void Add(MembershipChangeCopy change);
 
     /// <summary>Every start, change and ending of the person's memberships, in any pharmacy.</summary>
-    Task<PersonMemberships> OfPersonAsync(PersonId person, CancellationToken cancellationToken);
+    Task<PersonMemberships> OfPersonAsync(
+        PersonId person,
+        CancellationToken cancellationToken);
 }

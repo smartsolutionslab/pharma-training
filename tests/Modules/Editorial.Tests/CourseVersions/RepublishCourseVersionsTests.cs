@@ -59,8 +59,12 @@ public class RepublishCourseVersionsTests
 
         republished.IsSuccess.ShouldBeTrue();
         var events = store.Published.Skip(before).ToList();
-        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
-        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
+        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe(
+            [hygiene.Id.Value, storage.Id.Value],
+            ignoreOrder: true);
+        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe(
+            [hygiene.Id.Value, storage.Id.Value],
+            ignoreOrder: true);
         events.OfType<CourseVersionRetiredV1>().ShouldBeEmpty();
         events.Count.ShouldBe(4, "V3 and test definition V2 (#547) of each, and nothing unbounded (#553)");
     }
@@ -76,8 +80,12 @@ public class RepublishCourseVersionsTests
         await RepublishAsync();
 
         var events = store.Published.Skip(before).ToList();
-        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
-        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([first.Id.Value, next.Id.Value], ignoreOrder: true);
+        events.OfType<CourseVersionPublishedV3>().Select(announced => announced.CourseVersionId).ShouldBe(
+            [first.Id.Value, next.Id.Value],
+            ignoreOrder: true);
+        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe(
+            [first.Id.Value, next.Id.Value],
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -239,8 +247,16 @@ public class RepublishCourseVersionsTests
         released.CourseVersionId.ShouldBe(version.Id.Value);
         released.Files.ShouldBe(
         [
-            new ReleasedChapterFileV1(pdf.Value, ChapterKindV1.Pdf, urls.UrlFor(pdfFile, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)),
-            new ReleasedChapterFileV1(video.Value, ChapterKindV1.Video, urls.UrlFor(videoFile, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)),
+            new ReleasedChapterFileV1(
+                pdf.Value,
+                ChapterKindV1.Pdf,
+                urls.UrlFor(pdfFile, lifetime, "r").Url,
+                Start.AddHours(2).AddMinutes(15)),
+            new ReleasedChapterFileV1(
+                video.Value,
+                ChapterKindV1.Video,
+                urls.UrlFor(videoFile, lifetime, "r").Url,
+                Start.AddHours(2).AddMinutes(15)),
         ]);
         original.Files.Select(file => file.ExpiresAt).ShouldAllBe(expiresAt => expiresAt == Start.AddMinutes(15));
     }
@@ -317,7 +333,10 @@ public class RepublishCourseVersionsTests
         urls.ContentReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
         var released = store.Published.Skip(before).OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Content.ShouldBe(new ContentReleaseV1(original.Content.Sha256, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)));
+        released.Content.ShouldBe(new ContentReleaseV1(
+            original.Content.Sha256,
+            urls.UrlFor(name, lifetime, "r").Url,
+            Start.AddHours(2).AddMinutes(15)));
         original.Content.ExpiresAt.ShouldBe(Start.AddMinutes(15));
     }
 
@@ -347,7 +366,10 @@ public class RepublishCourseVersionsTests
         urls.TestDefinitionReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
         var released = store.Published.Skip(before).OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Questions.ShouldBe(new ContentReleaseV1(original.Questions.Sha256, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)));
+        released.Questions.ShouldBe(new ContentReleaseV1(
+            original.Questions.Sha256,
+            urls.UrlFor(name, lifetime, "r").Url,
+            Start.AddHours(2).AddMinutes(15)));
         original.Questions.ExpiresAt.ShouldBe(Start.AddMinutes(15));
     }
 
@@ -420,13 +442,12 @@ public class RepublishCourseVersionsTests
         types.ShouldNotContain(typeof(TestDefinitionPublishedV1));
     }
 
-    private static int CompareByCourseAndNumber(CourseVersion left, CourseVersion right)
+    private static int CompareByCourseAndNumber(
+        CourseVersion left,
+        CourseVersion right)
     {
         var byCourse = left.Course.Value.CompareTo(right.Course.Value);
-        if (byCourse != 0)
-        {
-            return byCourse;
-        }
+        if (byCourse != 0) return byCourse;
 
         return left.Number.Value.CompareTo(right.Number.Value);
     }
@@ -442,14 +463,14 @@ public class RepublishCourseVersionsTests
             _ => throw new InvalidOperationException($"Editorial announced an unexpected {announced.GetType().Name}."),
         };
 
-    private static string Payload(IntegrationEvent announced) => JsonSerializer.Serialize(announced, announced.GetType(), WithoutMetadata);
+    private static string Payload(IntegrationEvent announced) => JsonSerializer.Serialize(
+        announced,
+        announced.GetType(),
+        WithoutMetadata);
 
     private static void DropMetadata(JsonTypeInfo type)
     {
-        if (type.Kind != JsonTypeInfoKind.Object)
-        {
-            return;
-        }
+        if (type.Kind != JsonTypeInfoKind.Object) return;
 
         for (var index = type.Properties.Count - 1; index >= 0; index--)
         {
@@ -465,14 +486,27 @@ public class RepublishCourseVersionsTests
     private static string VideoFile(CourseVersion version) => $"course-versions/{version.Id.Value:D}/0193a1b2-0000-7000-8000-000000000002.mp4";
 
     /// <summary>A version with a text, a PDF and a video chapter, in that order, and one approved question, submitted by the author.</summary>
-    private static CourseVersion InReviewWithFiles(out ChapterId pdf, out ChapterId video)
+    private static CourseVersion InReviewWithFiles(
+        out ChapterId pdf,
+        out ChapterId video)
     {
         var version = DraftWithChapter(out var text);
         pdf = ChapterId.New();
         video = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From("Merkblatt"), BlobReference.From(PdfFile(version)), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(video, ChapterTitle.From("Praxis"), BlobReference.From(VideoFile(version)), VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            pdf,
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From(PdfFile(version)),
+            PdfTextExtraction.NoText,
+            null)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfVideo(
+            video,
+            ChapterTitle.From("Praxis"),
+            BlobReference.From(VideoFile(version)),
+            VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
@@ -481,7 +515,9 @@ public class RepublishCourseVersionsTests
     }
 
     /// <summary>A version with a text chapter, then the given number of PDF chapters, and one approved question, submitted by the author.</summary>
-    private static CourseVersion InReviewWithPdfs(int count, out List<ChapterId> pdfs)
+    private static CourseVersion InReviewWithPdfs(
+        int count,
+        out List<ChapterId> pdfs)
     {
         var version = DraftWithChapter(out var text);
         pdfs = [];
@@ -489,10 +525,17 @@ public class RepublishCourseVersionsTests
         {
             var pdf = ChapterId.New();
             pdfs.Add(pdf);
-            version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From($"Merkblatt {index + 1}"), BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+            version.AddChapter(Chapter.OfPdf(
+                pdf,
+                ChapterTitle.From($"Merkblatt {index + 1}"),
+                BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
+                PdfTextExtraction.NoText,
+                null)).IsSuccess.ShouldBeTrue();
         }
 
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
@@ -501,7 +544,13 @@ public class RepublishCourseVersionsTests
     }
 
     private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
-        new RepublishCourseVersionsHandler(store, store, urls, writes, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
+        new RepublishCourseVersionsHandler(
+            store,
+            store,
+            urls,
+            writes,
+            new InMemoryRepublishLock(),
+            NullLogger<RepublishCourseVersionsHandler>.Instance)
             .HandleAsync(new RepublishCourseVersions(Author), TestContext.Current.CancellationToken);
 
     /// <summary>A new course's first version, published through the handler by the reviewer.</summary>
@@ -516,7 +565,9 @@ public class RepublishCourseVersionsTests
     /// <summary>The next version of a published one, drafted, submitted and published through the handlers; it supersedes the other.</summary>
     private async Task<CourseVersion> PublishedNextAsync(CourseVersion published)
     {
-        var drafted = await new DraftNextVersionHandler(store, store, store).HandleAsync(new DraftNextVersion(published.Id, Author), TestContext.Current.CancellationToken);
+        var drafted = await new DraftNextVersionHandler(store, store, store).HandleAsync(
+            new DraftNextVersion(published.Id, Author),
+            TestContext.Current.CancellationToken);
         drafted.IsSuccess.ShouldBeTrue();
         var next = store.Stored.Single(version => version.Id.Value == drafted.Value);
         next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
@@ -527,7 +578,13 @@ public class RepublishCourseVersionsTests
 
     private async Task PublishAsync(CourseVersion version)
     {
-        var published = await new PublishCourseVersionHandler(store, store, publishUrls, writes, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(
+            store,
+            store,
+            publishUrls,
+            writes,
+            ReviewSettings.Default,
+            time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
@@ -535,7 +592,9 @@ public class RepublishCourseVersionsTests
 
     private async Task RetiredAsync(CourseVersion version)
     {
-        var retired = await new RetireCourseVersionHandler(store, store, time).HandleAsync(new RetireCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var retired = await new RetireCourseVersionHandler(store, store, time).HandleAsync(
+            new RetireCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
         retired.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
     }

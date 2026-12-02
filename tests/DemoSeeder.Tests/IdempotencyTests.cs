@@ -31,7 +31,9 @@ public class IdempotencyTests
         harness.App.EdgeRequests.Where(request => request.IsWrite).Select(request => request.ToString())
             .ShouldBeEmpty("A second run issues only GETs to the edge.");
         harness.App.Api.Changes.ShouldBe(changes, "The edge stored nothing on the second run.");
-        harness.App.Requests.ShouldNotContain(request => request.Origin == "mailpit", "Nothing to accept, no mail to read.");
+        harness.App.Requests.ShouldNotContain(
+            request => request.Origin == "mailpit",
+            "Nothing to accept, no mail to read.");
         harness.App.Mail.Mails.Count.ShouldBe(mails, "No invitation was mailed again.");
         harness.Output.ToString().ShouldContain("Demo data: 0 created");
     }
@@ -41,7 +43,9 @@ public class IdempotencyTests
     {
         var harness = new SeederHarness();
         harness.App.FailOnce(HttpMethod.Post, "/organisation/invitations/accept");
-        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(0, "The run should stop at the failed accept.");
+        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(
+            0,
+            "The run should stop at the failed accept.");
         var open = harness.App.Api.OpenInvitations;
         open.ShouldNotBeEmpty("The failed accept leaves its invitation open.");
         // The manager renews them meanwhile: each address gets a second mail, and only its token is accepted.
@@ -56,7 +60,9 @@ public class IdempotencyTests
         foreach (var address in open)
         {
             var newest = harness.App.Mail.Mails.Where(mail => mail.To == address).MaxBy(mail => mail.Created).ShouldNotBeNull();
-            var token = newest.Text[(newest.Text.IndexOf("#token=", StringComparison.Ordinal) + "#token=".Length)..].Trim();
+            var token = newest.Text[(newest.Text.IndexOf(
+                "#token=",
+                StringComparison.Ordinal) + "#token=".Length)..].Trim();
             var username = address[..address.IndexOf('@', StringComparison.Ordinal)];
             harness.App.EdgeRequests.Where(request => request.Route == "/organisation/invitations/accept" && request.User == username)
                 .ShouldHaveSingleItem($"{username} accepts once.")
@@ -73,19 +79,35 @@ public class IdempotencyTests
     {
         var harness = new SeederHarness();
         harness.App.FailOnce(HttpMethod.Post, "/editorial/course-versions/{id}/questions", after: 1);
-        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(0, "The run should stop at the second question.");
+        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(
+            0,
+            "The run should stop at the second question.");
         var halfWay = harness.App.Api.ContentOf(Plans.Course, 1);
-        halfWay.Chapters.ShouldBe(["Kapitel 1", "Kapitel 2"], "The first run leaves a draft with both chapters and one question.");
-        halfWay.Questions.ShouldBe(["Frage zu Kapitel 1?"], "The first run leaves a draft with both chapters and one question.");
+        halfWay.Chapters.ShouldBe(
+            ["Kapitel 1", "Kapitel 2"],
+            "The first run leaves a draft with both chapters and one question.");
+        halfWay.Questions.ShouldBe(
+            ["Frage zu Kapitel 1?"],
+            "The first run leaves a draft with both chapters and one question.");
         harness.App.Forget();
 
         await harness.SeedAsync(Plans.OnePharmacyOneCourse());
 
-        var editorialWrites = harness.App.EdgeRequests.Where(request => request.IsWrite && request.Route.StartsWith("/editorial/", StringComparison.Ordinal)).Select(request => (request.Method, request.Route)).ToList();
-        editorialWrites.ShouldNotContain(("POST", "/editorial/courses"), "The draft is found by its title, not drafted again.");
-        editorialWrites.ShouldNotContain(("POST", "/editorial/course-versions/{id}/chapters"), "Both chapters are there.");
-        editorialWrites.ShouldNotContain(("PUT", "/editorial/course-versions/{id}/blueprint"), "The blueprint is set as planned.");
-        editorialWrites.Count(write => write == ("POST", "/editorial/course-versions/{id}/questions")).ShouldBe(1, "Only the missing question is added.");
+        var editorialWrites = harness.App.EdgeRequests.Where(request => request.IsWrite && request.Route.StartsWith(
+            "/editorial/",
+            StringComparison.Ordinal)).Select(request => (request.Method, request.Route)).ToList();
+        editorialWrites.ShouldNotContain(
+            ("POST", "/editorial/courses"),
+            "The draft is found by its title, not drafted again.");
+        editorialWrites.ShouldNotContain(
+            ("POST", "/editorial/course-versions/{id}/chapters"),
+            "Both chapters are there.");
+        editorialWrites.ShouldNotContain(
+            ("PUT", "/editorial/course-versions/{id}/blueprint"),
+            "The blueprint is set as planned.");
+        editorialWrites.Count(write => write == ("POST", "/editorial/course-versions/{id}/questions")).ShouldBe(
+            1,
+            "Only the missing question is added.");
         harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "Published")]);
         var resumed = harness.App.Api.ContentOf(Plans.Course, 1);
         resumed.Chapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
@@ -104,8 +126,12 @@ public class IdempotencyTests
 
         await harness.SeedAsync(plan);
 
-        harness.App.Api.Examinations.ShouldBe([(learner, Plans.Course, 1, "Exhausted", FakeEdge.MaxAttempts)], "The examination is resumed, not started again.");
-        harness.App.EdgeRequests.ShouldNotContain(request => request.Route == "/learning/sessions/{id}/progress", "The content was completed already.");
+        harness.App.Api.Examinations.ShouldBe(
+            [(learner, Plans.Course, 1, "Exhausted", FakeEdge.MaxAttempts)],
+            "The examination is resumed, not started again.");
+        harness.App.EdgeRequests.ShouldNotContain(
+            request => request.Route == "/learning/sessions/{id}/progress",
+            "The content was completed already.");
         harness.App.Api.Assignments.Count.ShouldBe(1, "The course is not assigned again.");
     }
 
@@ -121,7 +147,9 @@ public class IdempotencyTests
 
         await harness.SeedAsync(plan);
 
-        harness.App.EdgeRequests.ShouldNotContain(request => request.Route == "/learning/sessions/{id}/progress", "Progress on an exhausted examination's session would open a new round.");
+        harness.App.EdgeRequests.ShouldNotContain(
+            request => request.Route == "/learning/sessions/{id}/progress",
+            "Progress on an exhausted examination's session would open a new round.");
         harness.App.Api.ProgressAfterExhaustion.ShouldBe(0);
     }
 
@@ -134,14 +162,18 @@ public class IdempotencyTests
     {
         var harness = new SeederHarness();
         harness.App.FailOnce(HttpMethod.Post, "/editorial/course-versions/{id}/publish");
-        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(0, "The run should stop at the failed publish.");
+        (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(
+            0,
+            "The run should stop at the failed publish.");
         harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "InReview")]);
         harness.App.Api.ForgetDescription(Plans.Course, 1);
         harness.App.Forget();
 
         await harness.SeedAsync(Plans.OnePharmacyOneCourse());
 
-        harness.App.EdgeRequests.Where(request => request.IsWrite && request.Route.StartsWith("/editorial/", StringComparison.Ordinal))
+        harness.App.EdgeRequests.Where(request => request.IsWrite && request.Route.StartsWith(
+            "/editorial/",
+            StringComparison.Ordinal))
             .Select(request => (request.Method, request.Route)).ShouldBe(
             [
                 ("POST", "/editorial/course-versions/{id}/return"),

@@ -13,13 +13,21 @@ public sealed record Timestamp : IValueObject<DateTimeOffset>, IComparable<Times
 
     public static Timestamp From(DateTimeOffset value) => new(value.ToUniversalTime());
 
-    public static bool operator <(Timestamp left, Timestamp right) => Compare(left, right) < 0;
+    public static bool operator <(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) < 0;
 
-    public static bool operator >(Timestamp left, Timestamp right) => Compare(left, right) > 0;
+    public static bool operator >(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) > 0;
 
-    public static bool operator <=(Timestamp left, Timestamp right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) <= 0;
 
-    public static bool operator >=(Timestamp left, Timestamp right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) >= 0;
 
     /// <summary>The calendar day in German local time; deadlines are days, not instants.</summary>
     public CalendarDate DayInGermany() =>
@@ -29,5 +37,7 @@ public sealed record Timestamp : IValueObject<DateTimeOffset>, IComparable<Times
 
     public override string ToString() => Value.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static int Compare(Timestamp? left, Timestamp? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+    private static int Compare(
+        Timestamp? left,
+        Timestamp? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }
