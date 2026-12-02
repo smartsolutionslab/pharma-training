@@ -209,7 +209,7 @@ A version or a pharmacy the red tests create is never committed into by their ra
   other classes' requests and say what the collection still guards (shared rows, the deadlock count, `owner`'s sender
   row).
 
-## 6. Escalated: Q1, the read-only waits behind ACCESS EXCLUSIVE (E7, E8)
+## 6. Decided: Q1, the read-only waits behind ACCESS EXCLUSIVE (E7, E8)
 
 A plain `SELECT` waits for nothing but a relation lock, and Editorial's version load (`CourseVersionStore`,
 `FindInOneSnapshotAsync`, one REPEATABLE READ transaction for the split queries) writes nothing and locks no row, so it
@@ -236,8 +236,10 @@ a row-level gate cannot hold a read. These sites are not the architect's to deci
 > foreign session cannot turn green, so the issue's "red first" is not met for these three.
 > **(C)** Leave the three on the bare count, outside #561, and accept the flake (re-run the job).
 
-The architect's recommendation is (A): it is the only one that meets the issue's "done when" for these sites. Until Q1 is
-answered, T5 is not eligible; T1 to T4 do not depend on it and ship first.
+The architect recommended (A). **The developer chose (B)** (2026-12-02, asked in the lane session): no production change
+for a test's sake. E7 and E8 move, unchanged, into a class of their own in a collection with
+`DisableParallelization = true`. The issue's "red first" is knowingly not met for these three sites, and a load by
+Editorial's own consumers for another version can still be counted there; the class's doc says both.
 
 ## 7. Plan
 
@@ -247,7 +249,7 @@ answered, T5 is not eligible; T1 to T4 do not depend on it and ship first.
 3. T3: Editorial's default count scoped to the gate's rows and keys (E1 to E5); E7 and E8 move to
    `WaitUntilBlockedOnTableAsync`, unchanged in behaviour.
 4. T4: Editorial's version overload: recursion through rows and keys only, root via held `transactionid` (E6).
-5. T5 (after Q1): E7 and E8 as the answer says.
+5. T5: E7 and E8 into a non-parallel collection (Q1 answered: B).
 6. T6: verification: all three integration shards green twice in a row on the pull request.
 
 Red first everywhere: a new overload is added first with the old query behind it (it ignores its scope), so the red
@@ -300,9 +302,9 @@ filtered to those classes) once Docker is free. Failure texts below are Shouldly
 - Expected red: `blocked should be 2L but was 3L`.
 - Green: R9 and E6 (both deadlock tests of `EditorialQuestionRacesTests`).
 
-### T5 Editorial: the read-only waits (after Q1)
+### T5 Editorial: the read-only waits (Q1 answered: B)
 
-- Blocked by Q1 (`## Depends on` names the decision issue or this issue's `needs:decision` answer).
+- Q1 is answered with (B); only the (B) bullet below applies.
 - If (A): `src/Modules/Editorial/Editorial.Infrastructure/CourseVersionStore.cs` names the snapshot transaction;
   `EditorialDatabase` gains a root "behind the gate, `application_name` names the version" with recursion as in 3.1;
   E7 and E8 pass their version id; `WaitUntilBlockedOnTableAsync` is deleted. Test first, R10
