@@ -36,7 +36,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         var passed = Passed(started, published);
 
         await DeliverAsync(StartedType, started, cancellationToken);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         await DeliverAsync(PassedType, passed, cancellationToken);
 
         var certificate = (await CertificatesAsync(passed.AttemptId, cancellationToken)).ShouldHaveSingleItem();
@@ -67,7 +67,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         var published = Published();
         var passed = Passed(started, published);
         await DeliverAsync(StartedType, started, cancellationToken);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         await DeliverAsync(PassedType, passed, cancellationToken);
 
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredByAttempt, passed.AttemptId, 1, cancellationToken);
@@ -92,7 +92,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var published = Published();
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var passed = await IssueAsync(published, cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredByAttempt, passed.AttemptId, 1, cancellationToken);
 
@@ -111,7 +111,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         var published = Published();
         var passed = Passed(started, published);
         await DeliverAsync(StartedType, started, cancellationToken);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         await DeliverAsync(PassedType, passed, cancellationToken);
 
         // The same event again under another envelope id, so the inbox lets it through to the consumer, then
@@ -132,7 +132,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var published = Published();
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
 
         // A warm-up certificate, so Certification has sent an announcement and Wolverine has declared its exchange,
         // whether or not Compliance's consumer has declared it yet.
@@ -168,7 +168,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         var started = Started(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
         var published = Published();
         var passed = Passed(started, published);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
 
         await SendAsync(PassedType, passed, Guid.CreateVersion7(), cancellationToken);
         await DeliverAsync(StartedType, started, cancellationToken);
@@ -195,7 +195,7 @@ public class CertificationCertificatesTests(AspireFixture aspire)
         await DeliverAsync(StartedType, latest, cancellationToken);
         await DeliverAsync(EndedType, Ended(latest), cancellationToken);
         await DeliverAsync(StartedType, earlier, cancellationToken);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         await DeliverAsync(PassedType, passed, cancellationToken);
 
         (await CertificatesAsync(passed.AttemptId, cancellationToken)).ShouldHaveSingleItem().HolderName.ShouldBe(latest.DisplayName);

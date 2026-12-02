@@ -17,7 +17,7 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const string EndingsById = "select count(*) from compliance.membership_endings where id = @id";
     private const string Withdrawn = "Von der Leitung zurückgezogen";
     private const string MembershipEnded = "Mitgliedschaft beendet";
@@ -561,7 +561,7 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
     private async Task<Guid> CourseAsync(CancellationToken cancellationToken)
     {
         var course = Published(Guid.CreateVersion7());
-        await DeliverAsync(PublishedType, course, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
         return course.CourseId;
     }
 
@@ -610,6 +610,11 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
         (await reader.ReadAsync(cancellationToken)).ShouldBeTrue($"Compliance holds no assignment {assignment}.");
         return reader.GetFieldValue<T>(0);
     }
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
 
     private sealed record Setting(Guid Pharmacy, Guid Manager, Guid EmployeeA, Guid EmployeeB, Guid ManagerMembership, Guid EmployeeAMembership, Guid EmployeeBMembership);
 

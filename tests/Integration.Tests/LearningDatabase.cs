@@ -6,7 +6,7 @@ using Npgsql;
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// Learning's side of the tests: Editorial's <c>CourseVersionPublishedV1</c> and <c>CourseVersionRetiredV1</c> and Organisation's membership events sent
+/// Learning's side of the tests: Editorial's <c>CourseVersionPublishedV3</c> (#547: with a claim check on the chapters) and <c>CourseVersionRetiredV1</c> and Organisation's membership events sent
 /// as their publishers' Wolverine sends them, the barrier that Learning's inbox handled them, and Learning's own tables
 /// read directly.
 /// <para>
@@ -19,7 +19,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 internal static class LearningDatabase
 {
-    public const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    public const string PublishedType = CourseVersionClaimChecks.PublishedType;
 
     public const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
 
@@ -60,9 +60,18 @@ internal static class LearningDatabase
             ],
             new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
-    /// <summary>Sends the event under a new envelope id and waits until Learning's inbox has handled it.</summary>
-    public static Task DeliverAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken) =>
-        DeliverAsync(aspire, PublishedType, published, cancellationToken);
+    /// <summary>Sends the version as V3, with its chapters released by claim check, under a new envelope id and waits until Learning's inbox has handled it.</summary>
+    public static async Task DeliverAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken) =>
+        await DeliverAsync(aspire, PublishedType, await AnnouncedAsync(aspire, published, cancellationToken), cancellationToken);
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    public static Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken)
+    {
+        Ensure.That(published).IsNotNull();
+
+        return CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+    }
 
     /// <summary>Sends any event under a new envelope id and waits until Learning's inbox has handled it.</summary>
     public static async Task DeliverAsync<T>(AspireFixture aspire, string type, T message, CancellationToken cancellationToken)
