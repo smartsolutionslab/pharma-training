@@ -83,8 +83,8 @@ a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVer
 - No new Azure resource, role assignment, credential or setting. Five new topics (34 events of the emulator's room for
   about 45). Editorial consumes events of Catalog, Learning and Assessment, as Organisation consumes every module's
   erasure completion (ADR 0036).
-- The content is stored up to three times (Editorial, Catalog, Learning) and the test twice; none of it is ever deleted
-  and it joins ADR 0002's cleanup follow-up. It holds no personal data.
+- The content is stored up to three times (Editorial, Catalog, Learning) and the test twice. Nothing deletes it, by the
+  decision below (#555).
 - A content document is as large as its version; a consumer reads its own copy into memory once, as it did the message.
 - `ChapterFilesReleasedV1` still grows with the number of PDF and video chapters (roughly 300 pass 256 KB); a cap on
   chapters or a release per file is the owner's decision, left to a follow-up.
@@ -93,3 +93,37 @@ a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVer
   republish once (ADR 0019), as ADR 0051 required for V2.
 - `0054` was the next free number when this was written (0002 and 0007 are each held twice already). If it is taken when
   #547 merges, this file and every reference to it are renumbered.
+
+## Retention of the content documents (#555)
+
+**Decision: no content document and no consumer's copy is deleted for now, and no cleanup is built.** A document is
+deleted only together with the version it holds, which nothing does today. Reasons:
+
+- **Every document can be rebuilt, so a deletion would lose nothing and keeping one costs little.** Editorial's
+  documents are a serialization of a published version that never changes, and its database keeps that version,
+  superseded and retired ones included. `ReleaseCourseVersionContent` writes a missing document again under the same
+  hash. A consumer's copy only spares a replay the round trip of a release request: a consumer without its copy and with
+  an expired URL asks for a release and copies again. So neither kind of blob is the record of anything; each is a
+  cache of rows that are kept anyway.
+- **Deleting them would shorten no retention.** The same chapters and questions stay in Editorial's database, and in
+  Catalog's, Learning's and Assessment's tables, for as long as the version exists. No module deletes a version or its
+  copy: there is no endpoint, sweep or consumer that does.
+- **They hold no personal data.** `CourseVersionContentV1` holds the version's id and each chapter's id, position, title,
+  kind, duration, text and file name. `TestDefinitionContentV1` holds each question's and option's id, type, text and
+  correctness. No author, reviewer, approver, publisher, learner or person id is in either. The reviewer and returner
+  names that the erasure forgets (ADR 0036, Editorial's slice) live in Editorial's tables, never in a document.
+
+  Chapter and question text is course material an editor writes. If an editor wrote a person's details into it, that
+  person's erasure would not find them, neither in the documents nor in any module's tables. Such text is corrected the
+  way any course content is: by a new version, which writes documents of its own. The documents of the old version keep
+  the text exactly as long as the old version does. This is no new exposure, and an erasure that had to search course
+  text would be a decision of its own.
+- **Orphans are rare and small.** A publish whose transaction lost its race (409) leaves its documents behind. A later
+  publish of the same content finds them under the same name. A publish of edited content writes new names, and the old
+  ones are orphaned. A document is a few KB to a few MB, at most two per publish attempt.
+
+**When to revisit:** when a version, or a module's copy of one, can be deleted, its documents go with it. That is also
+when content-document storage shows up in the storage account's costs. Editorial's orphans can then be swept: a blob
+under `course-versions/{version}/published/` whose hash matches neither of the version's documents, if any, and that
+is older than a grace period of a day, the longest a publish can hold a name before its transaction ends. That sweep
+belongs with ADR 0002's sweep of unreferenced chapter files, not here.
