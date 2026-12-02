@@ -9,29 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 internal static class EditorialDatabase
 {
-    // Every backend that waits for the gate's backend, directly or behind another that waits for it: a second request
-    // that waits for a row behind the first is blocked by the first, not by the gate.
-    private const string BlockedBehindGate =
+    // Every backend the gate holds back, directly or behind another, whoever sent it: pg_blocking_pids names the holders
+    // of a conflicting lock and the earlier waiters in the same lock's queue, a table's included. Only for the waits of
+    // EditorialSnapshotRacesTests, whose requests have only read when they reach the gate (#561 Q1, decided B).
+    private const string BlockedOnTable =
         """
         WITH RECURSIVE behind(pid) AS (
             SELECT activity.pid FROM pg_stat_activity activity WHERE @gate = ANY(pg_blocking_pids(activity.pid))
-            UNION
-            SELECT activity.pid FROM pg_stat_activity activity JOIN behind ON behind.pid = ANY(pg_blocking_pids(activity.pid))
-        )
-        SELECT count(*) FROM behind
-        """;
-
-    // As above, but only the backends of the requests for one version: the one whose transaction has updated the
-    // version's row (its xid is the row's xmax, visible to every session before it commits) and waits for the gate, and
-    // every backend that waits behind it. A request for another version, from a test class that runs alongside (an
-    // assessment or learning test publishing a course), waits for a gate that locks a whole table too, but neither
-    // holds this version's row nor waits behind the one that does, so it is not counted (#492).
-    private const string BlockedBehindGateForVersion =
-        """
-        WITH RECURSIVE behind(pid) AS (
-            SELECT activity.pid FROM pg_stat_activity activity
-            WHERE activity.backend_xid = (SELECT version.xmax FROM editorial.course_versions version WHERE version.id = @version)
-              AND @gate = ANY(pg_blocking_pids(activity.pid))
             UNION
             SELECT activity.pid FROM pg_stat_activity activity JOIN behind ON behind.pid = ANY(pg_blocking_pids(activity.pid))
         )
@@ -181,29 +165,46 @@ internal static class EditorialDatabase
     }
 
     /// <summary>
-    /// Polls the editorial database until the given number of backends wait for the gate, directly or behind each
-    /// other, and fails the test when they do not within 30 seconds. It counts every backend behind the gate, whichever
-    /// test sent it: a gate that locks a whole table holds every request that touches that table, so a test class whose
-    /// requests touch it must be in <see cref="EditorialDrafts"/>. Classes outside it that publish a course for a test
-    /// of their own touch the questions and options too; behind a gate on those tables, count one version's requests
-    /// with the overload below.
+    /// Polls the editorial database until the given number of backends wait for the gate's rows or keys, directly or
+    /// behind each other through rows and keys, and fails the test when they do not within 30 seconds. A backend counts
+    /// only when it waits for a row, transaction or key the gate holds, or for one a backend already counted holds
+    /// (#561): a second request that waits for a row behind the first is blocked by the first, not by the gate. A backend
+    /// queued on a table, the gate's or a counted request's, is never counted, whoever sent it. For a gate that locks a
+    /// whole table, count one version's requests with the overload below.
     /// </summary>
     public static Task WaitUntilBlockedAsync(string connectionString, VersionLock gate, int expected, CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
-        return WaitUntilAsync(connectionString, BlockedBehindGate, gate, null, expected, cancellationToken);
+        return WaitUntilAsync(connectionString, GateWaiters.BehindRowsAndKeys, gate, null, expected, cancellationToken);
     }
 
     /// <summary>
-    /// As above, counting only the requests for <paramref name="version"/>: the first must have updated the version's
-    /// row before it waits for the gate, and the others wait behind it. For a gate that locks a whole table, which also
-    /// holds the requests of test classes outside <see cref="EditorialDrafts"/> that touch it for versions of their own.
+    /// For a gate that locks a whole table, counting only the requests for <paramref name="version"/>: the first must
+    /// have updated the version's row before it waits for the gate (it holds the transaction that is the row's
+    /// <c>xmax</c>), and the others wait behind it through rows and keys (#492, #561). A request for another version, of
+    /// a test class that runs alongside, waits at the same gate but is not counted, nor is a session queued on a table
+    /// behind a counted request.
     /// </summary>
     public static Task WaitUntilBlockedAsync(string connectionString, VersionLock gate, Guid version, int expected, CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
         Ensure.That(version).IsNotEmpty();
-        return WaitUntilAsync(connectionString, BlockedBehindGateForVersion, gate, version, expected, cancellationToken);
+        return WaitUntilAsync(connectionString, GateWaiters.BehindVersion, gate, version, expected, cancellationToken);
+    }
+
+    /// <summary>
+    /// Polls the editorial database until the given number of backends wait for a gate that locks a whole table, directly
+    /// or behind each other, and fails the test when they do not within 30 seconds. It counts every backend on the table,
+    /// whoever sent it: the requests it is for have only read when they reach the gate, and nothing in the database ties
+    /// such a load to the test's version. That is why <see cref="EditorialTableGates"/>, the only collection that may call
+    /// it, runs alone; a load by Editorial's own consumers for another version (a content or test-definition release that
+    /// Catalog, Learning or Assessment asked for) can still be counted there. Counting every backend, rather than naming
+    /// the version's load in production, was the developer's decision on #561 Q1 (B).
+    /// </summary>
+    public static Task WaitUntilBlockedOnTableAsync(string connectionString, VersionLock gate, int expected, CancellationToken cancellationToken)
+    {
+        Ensure.That(gate).IsNotNull();
+        return WaitUntilAsync(connectionString, BlockedOnTable, gate, null, expected, cancellationToken);
     }
 
     /// <summary>
