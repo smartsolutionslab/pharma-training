@@ -17,16 +17,22 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
 
     public const string PixabayLicense = "Pixabay Content License";
 
-    public const long MostVideoBytes = 8_000_000;
+    /// <summary>
+    /// The most bytes of a video: 1080p clips of up to 30 seconds, the owner's decision on #505 (2026-12-02, docs/adr/0056);
+    /// the largest pinned clip has about 12.6 MB.
+    /// </summary>
+    public const long MostVideoBytes = 16_000_000;
 
     /// <summary>Editorial's limit for a thumbnail (ThumbnailUploads.MaxBytes, 2 MiB).</summary>
     public const long MostImageBytes = 2_097_152;
 
     public const int MostVideoSeconds = 30;
 
-    public const int MostVideoWidth = 1280;
+    /// <summary>The most pixels of a video's longer side, landscape or portrait (1080p, #505).</summary>
+    public const int MostVideoLongSide = 1920;
 
-    public const int MostVideoHeight = 720;
+    /// <summary>The most pixels of a video's shorter side, landscape or portrait (1080p, #505).</summary>
+    public const int MostVideoShortSide = 1080;
 
     private const string ResourceName = "demo-media.json";
 
@@ -182,14 +188,47 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
             yield return Problem("durationSeconds", "must be absent for an image");
         }
 
-        if (video && item.Width is not (>= 1 and <= MostVideoWidth))
+        if (video)
         {
-            yield return Problem("width", $"must be 1 to {MostVideoWidth} for a video");
+            foreach (var (field, reason) in SizeProblems(item.Width, item.Height))
+            {
+                yield return Problem(field, reason);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A video is at most 1080p either way round: its longer side at most <see cref="MostVideoLongSide"/> and its shorter
+    /// side at most <see cref="MostVideoShortSide"/>; each side that breaks the rule is named.
+    /// </summary>
+    private static IEnumerable<(string Field, string Reason)> SizeProblems(int? width, int? height)
+    {
+        if (width is not >= 1)
+        {
+            yield return ("width", "must be at least 1 for a video");
         }
 
-        if (video && item.Height is not (>= 1 and <= MostVideoHeight))
+        if (height is not >= 1)
         {
-            yield return Problem("height", $"must be 1 to {MostVideoHeight} for a video");
+            yield return ("height", "must be at least 1 for a video");
+        }
+
+        if (width is not >= 1 || height is not >= 1)
+        {
+            yield break;
+        }
+
+        var portrait = height.Value > width.Value;
+        var widthLimit = portrait ? MostVideoShortSide : MostVideoLongSide;
+        var heightLimit = portrait ? MostVideoLongSide : MostVideoShortSide;
+        if (width.Value > widthLimit)
+        {
+            yield return ("width", $"must be at most {widthLimit} for a {(portrait ? "portrait" : "landscape")} video ({MostVideoLongSide} × {MostVideoShortSide} either way round)");
+        }
+
+        if (height.Value > heightLimit)
+        {
+            yield return ("height", $"must be at most {heightLimit} for a {(portrait ? "portrait" : "landscape")} video ({MostVideoLongSide} × {MostVideoShortSide} either way round)");
         }
     }
 
