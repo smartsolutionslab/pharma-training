@@ -12,8 +12,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Integra
 /// and video chapters go out with the read URLs Editorial signed on them, for Learning to copy (#41); its retirement
 /// names the course and the version. Since #503 the version also goes out as V2, V1 with its description, and its
 /// thumbnail on its own with the read URL Editorial signed on it (docs/adr/0051). Since #547 the chapters also go out
-/// as a content document, and V3 carries V2's fields with a claim check on that document instead of the chapters
-/// (docs/adr/0054).
+/// as a content document, and V3 carries V2's fields with a claim check on that document instead of the chapters;
+/// likewise the questions go out as a test definition document, and test definition V2 carries V1's fields with a claim
+/// check on it (docs/adr/0054).
 /// </summary>
 public static class EditorialIntegrationEventMappings
 {
@@ -100,19 +101,25 @@ public static class EditorialIntegrationEventMappings
                     option.Correctness == Correctness.Correct))]))]);
     }
 
-    /// <summary>The version's questions, with their solutions, as the test definition document its claim check points at (#547, docs/adr/0054). Stub.</summary>
+    /// <summary>The version's questions, with their solutions, as the test definition document its claim check points at (#547, docs/adr/0054): test definition V1's questions, in order.</summary>
     public static TestDefinitionContentV1 ToTestDefinitionContentV1(this CourseVersion version)
     {
-        Ensure.That(version).IsNotNull();
-        throw new NotImplementedException("#547 T10: map the version to its test definition document.");
+        var first = version.ToTestDefinitionPublishedV1();
+        return new TestDefinitionContentV1(first.CourseVersionId, first.Questions);
     }
 
-    /// <summary>Test definition V1's fields without the questions, and the claim check on the test definition document (#547, docs/adr/0054). Stub.</summary>
+    /// <summary>Test definition V1's fields without the questions, and the claim check on the test definition document (#547, docs/adr/0054).</summary>
     public static TestDefinitionPublishedV2 ToTestDefinitionPublishedV2(this CourseVersion version, ContentReleaseV1 questions)
     {
         Ensure.That(version).IsNotNull();
         Ensure.That(questions).IsNotNull();
-        throw new NotImplementedException("#547 T10: map the version to test definition V2.");
+
+        return new TestDefinitionPublishedV2(
+            version.Course.Value,
+            version.Id.Value,
+            version.Blueprint.PassingScore.Value,
+            MaxAttempts,
+            questions);
     }
 
     public static CourseVersionRetiredV1 ToCourseVersionRetiredV1(this CourseVersion version)

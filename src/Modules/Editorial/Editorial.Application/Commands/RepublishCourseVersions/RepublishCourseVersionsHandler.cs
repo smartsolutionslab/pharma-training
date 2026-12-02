@@ -80,11 +80,12 @@ public sealed partial class RepublishCourseVersionsHandler(
                 {
                     var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
                     var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
-                    var content = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
+                    var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
+                    await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
                     if (readUrls.Count > 0)
                     {
                         await unitOfWork.PublishAsync(version.ToChapterFilesReleasedV1(readUrls));

@@ -7,9 +7,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>
 /// Releases a published version's content again (#547, docs/adr/0054): superseded and retired versions included, since a
-/// consumer may still be catching up on one. The content document is written under its hash (already there, as a rule)
-/// and a read URL signed now, before the first publish opens the outbox's transaction; then the version's
-/// <c>CourseVersionPublishedV3</c> alone is published and committed. Nothing tracked changes, so the commit cannot lose a
+/// consumer may still be catching up on one. The content and test definition documents are written under their hashes
+/// (already there, as a rule) and a read URL signed now on each, before the first publish opens the outbox's
+/// transaction; then the version's <c>CourseVersionPublishedV3</c> and <c>TestDefinitionPublishedV2</c> alone are
+/// published and committed together. Nothing tracked changes, so the commit cannot lose a
 /// race. An unknown or never published version is logged as a warning and answers success with nothing sent: a retry
 /// cannot change it.
 /// </summary>
@@ -33,8 +34,9 @@ public sealed partial class ReleaseCourseVersionContentHandler(
         }
 
         var version = found.Value;
-        var content = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
+        var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
         await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
+        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
         await unitOfWork.CommitAsync(cancellationToken);
         return Success(Unit.Value);
     }

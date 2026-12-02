@@ -21,7 +21,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// last, with a fifteen-minute attachment read URL (<c>CourseThumbnailReleasedV1</c>, docs/adr/0051). Since #547 it
 /// writes the version's chapters as a content document under its hash, before the first publish as well, and announces
 /// the version as <c>CourseVersionPublishedV3</c>, with a claim check on that document, right after V2 (docs/adr/0054);
-/// a publish that loses its race may leave the document written, and sends nothing.
+/// likewise it writes the test's questions as a test definition document and announces the test as
+/// <c>TestDefinitionPublishedV2</c>, with a claim check on it, right after test definition V1; a publish that loses its
+/// race may leave the documents written, and sends nothing.
 /// </summary>
 public sealed class PublishCourseVersionHandler(
     ICourseVersionStore versions,
@@ -60,11 +62,12 @@ public sealed class PublishCourseVersionHandler(
         // Before the first publish, which opens the outbox's transaction: signing may ask the storage service for a key.
         var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
         var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger ?? NullLogger<PublishCourseVersionHandler>.Instance, cancellationToken);
-        var content = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
+        var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
         await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV1());
         await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV2());
         await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
         await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV1());
+        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
         if (readUrls.Count > 0)
         {
             await unitOfWork.PublishAsync(version.ToChapterFilesReleasedV1(readUrls));
