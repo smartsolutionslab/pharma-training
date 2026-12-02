@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using Azure.Storage.Blobs;
 using Npgsql;
@@ -16,7 +17,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// hold far more text than a Service Bus Standard message may carry reaches every consumer of
 /// <c>CourseVersionPublishedV3</c> through the broker, in messages bounded by their fields; and a V3 whose read URL
 /// expired before Catalog copied the document makes Catalog ask Editorial, whose new release brings the version after
-/// all. The messages are read off queues of the test's own, as they travel.
+/// all. The messages are read off queues of the test's own, as they travel. #553: every message Editorial sends for such
+/// a version fits a Service Bus Standard message, since V1, V2 and test definition V1, which carry the content in the
+/// message, are no longer sent.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
 public class EditorialClaimCheckTests(AspireFixture aspire)
@@ -24,6 +27,9 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     private const string CourseVersionPublishedV3Exchange = CourseVersionClaimChecks.PublishedType;
     private const string TestDefinitionPublishedV2Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV2";
     private const string CatalogContentRequestedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Catalog.CatalogCourseVersionContentRequestedV1";
+    private const string CourseVersionPublishedV1Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    private const string CourseVersionPublishedV2Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string TestDefinitionPublishedV1Exchange = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV1";
 
     /// <summary>A Service Bus Standard message's limit (ADR 0053), which the content alone passes.</summary>
     private const int ServiceBusStandardBytes = 256 * 1024;
@@ -49,6 +55,9 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan Expired = TimeSpan.FromMinutes(20);
+
+    /// <summary>How long the test keeps reading Editorial's other exchanges once V3 and test definition V2 arrived, which were committed with them.</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(5);
 
     [Fact]
     public async Task A_version_with_more_chapter_text_than_a_message_may_carry_reaches_every_consumer_in_messages_below_16_KiB()
@@ -81,6 +90,40 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         // Test definition V2 on the transport proves it was sent; Assessment storing every question proves it copied,
         // read and kept the largest document a test definition can be.
         await WaitUntilCountAsync(() => AssessmentDatabase.CountAsync(aspire, AssessmentQuestionsOf, large.Id, cancellationToken), Questions, $"Assessment's questions of {large.Id}", cancellationToken);
+    }
+
+    /// <summary>
+    /// #553: every message Editorial sends for a version whose content passes 256 KiB is below what Service Bus Standard
+    /// accepts. The test reads every exchange Editorial may publish to (its topology, docs/adr/0011) that Editorial has
+    /// declared by sending to it; an exchange Editorial never sent to holds no message. V1, V2 and test definition V1 carry
+    /// the content in the message and are not sent at all.
+    /// </summary>
+    [Fact]
+    public async Task Every_message_editorial_sends_for_a_version_with_more_content_than_a_message_may_carry_is_below_256_KiB_and_none_is_v1_v2_or_test_definition_v1()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var editor = await aspire.CreateHostClientAsync("editor");
+        using var publisher = await aspire.CreateHostClientAsync(Publisher);
+        await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        var listener = await ListenAsync(editor, publisher, connection, channel, cancellationToken);
+        var everything = await ListenToEveryEditorialExchangeAsync(connection, channel, cancellationToken);
+        var texts = Enumerable.Range(1, TextChapters).Select(chapter => Filled($"Kapitel {chapter}: ", ChapterTextLength)).ToList();
+
+        var large = await PublishedLargeAsync(editor, publisher, texts, cancellationToken);
+
+        await ReceiveBodyAsync(channel, listener.CourseQueue, large.Id, cancellationToken);
+        await ReceiveBodyAsync(channel, listener.TestQueue, large.Id, cancellationToken);
+        var sent = await DrainAsync(channel, everything, large.Id, cancellationToken);
+        var described = string.Join(", ", sent.Select(message => $"{message.Exchange}: {message.Bytes} bytes"));
+        TestContext.Current.TestOutputHelper?.WriteLine(described);
+        var exchanges = sent.Select(message => message.Exchange).ToList();
+        exchanges.ShouldNotContain(CourseVersionPublishedV1Exchange, described);
+        exchanges.ShouldNotContain(CourseVersionPublishedV2Exchange, described);
+        exchanges.ShouldNotContain(TestDefinitionPublishedV1Exchange, described);
+        exchanges.ShouldContain(CourseVersionPublishedV3Exchange, described);
+        exchanges.ShouldContain(TestDefinitionPublishedV2Exchange, described);
+        sent.ShouldAllBe(message => message.Bytes < ServiceBusStandardBytes, described);
     }
 
     /// <summary>
@@ -297,6 +340,67 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         var account = string.Join(';', blobs.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(part => !part.StartsWith("ContainerName=", StringComparison.OrdinalIgnoreCase)));
         var copy = new BlobServiceClient(account).GetBlobContainerClient("catalog").GetBlobClient($"course-versions/{courseVersionId:D}/content-{sha256}.json");
         (await copy.DeleteIfExistsAsync(cancellationToken: cancellationToken)).Value.ShouldBeTrue("Catalog's own copy of the document was not where its consumer puts it");
+    }
+
+    /// <summary>
+    /// A queue bound to every exchange Editorial may publish to, as the AppHost derives them (docs/adr/0011), that exists:
+    /// Wolverine declares a publisher's exchange when it first sends to it, so one that does not exist was never sent to.
+    /// </summary>
+    private static async Task<IReadOnlyList<(string Exchange, string Queue)>> ListenToEveryEditorialExchangeAsync(IConnection connection, IChannel channel, CancellationToken cancellationToken)
+    {
+        List<(string Exchange, string Queue)> queues = [];
+        foreach (var exchange in MessagingTopology.Of("editorial").Published)
+        {
+            if (await ExistsAsync(connection, exchange, cancellationToken))
+            {
+                queues.Add((exchange, await Broker.BindQueueAsync(channel, exchange, cancellationToken)));
+            }
+        }
+
+        return queues;
+    }
+
+    /// <summary>Asks for the exchange without declaring it, on a channel of its own, which a missing exchange closes.</summary>
+    private static async Task<bool> ExistsAsync(IConnection connection, string exchange, CancellationToken cancellationToken)
+    {
+        await using var probe = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        try
+        {
+            await probe.ExchangeDeclarePassiveAsync(exchange, cancellationToken);
+            return true;
+        }
+        catch (RabbitMQ.Client.Exceptions.OperationInterruptedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Every message about the version that reaches one of the queues within <see cref="Settle"/>, with its exchange and its size as it travelled.</summary>
+    private static async Task<IReadOnlyList<(string Exchange, int Bytes)>> DrainAsync(IChannel channel, IReadOnlyList<(string Exchange, string Queue)> queues, Guid courseVersionId, CancellationToken cancellationToken)
+    {
+        List<(string Exchange, int Bytes)> sent = [];
+        var started = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(started) < Settle)
+        {
+            foreach (var (exchange, queue) in queues)
+            {
+                var delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+                while (delivery is not null)
+                {
+                    using var document = JsonDocument.Parse(delivery.Body);
+                    if (document.RootElement.TryGetProperty("courseVersionId", out var version) && version.GetGuid() == courseVersionId)
+                    {
+                        sent.Add((exchange, delivery.Body.Length));
+                    }
+
+                    delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+                }
+            }
+
+            await Task.Delay(PollInterval, cancellationToken);
+        }
+
+        return sent;
     }
 
     private sealed record Listener(string CourseQueue, string TestQueue);
