@@ -96,7 +96,7 @@ test('a member who may manage the pharmacy sees the pages for managers too', () 
   );
 });
 
-// The realm role manager is Fabric's sample policy; the manager pages follow the membership's capabilities instead.
+// The realm role manager gives no page; the manager pages follow the membership's capabilities instead.
 test('the realm role manager alone shows no page for managers', () => {
   answer([employee]);
 

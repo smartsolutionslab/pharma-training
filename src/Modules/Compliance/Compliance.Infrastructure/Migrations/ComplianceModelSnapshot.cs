@@ -17,7 +17,7 @@ partial class ComplianceModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201171544_AddCourseVersionThumbnails";
+    public override string LastMigrationId => "20261201213755_DropSamples";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -399,23 +399,6 @@ partial class ComplianceModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_learning_session_starts_learner_id_course_id");
 
                 b.ToTable("learning_session_starts", "compliance");
-            });
-
-        modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Samples.Sample", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("name");
-
-                b.HasKey("Id");
-
-                b.ToTable("samples", "compliance");
             });
 #pragma warning restore 612, 618
     }

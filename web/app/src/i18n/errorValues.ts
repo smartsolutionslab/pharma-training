@@ -16,11 +16,6 @@ export const pharmacyNameMaxLength = 120;
 export const changeReasonMaxLength = 500;
 /** How often a recurring assignment may recur, in months. */
 export const recurrenceMonths = { min: 1, max: 60 } as const;
-/** The longest name of a module's generated sample. */
-export const sampleNameMaxLength = 100;
-
-const sampleName = { max: sampleNameMaxLength };
-
 /**
  * The values an errors.<code> text fills in, by code: the limits it names, which the problem body never carries. Only
  * src/i18n/errorText.ts passes them; a caller's own values go to its fallback text.
@@ -45,12 +40,5 @@ export const errorValues: Partial<Record<string, Readonly<Record<string, number>
   'compliance.invalid-change-reason': { max: changeReasonMaxLength },
   'compliance.invalid-recurrence': recurrenceMonths,
   'compliance.too-many-learners': { max: maximumLearners },
-  'assessment.invalid-sample-name': sampleName,
-  'catalog.invalid-sample-name': sampleName,
   'certification.invalid-retention-period': retentionYears,
-  'certification.invalid-sample-name': sampleName,
-  'compliance.invalid-sample-name': sampleName,
-  'editorial.invalid-sample-name': sampleName,
-  'learning.invalid-sample-name': sampleName,
-  'organisation.invalid-sample-name': sampleName,
 };

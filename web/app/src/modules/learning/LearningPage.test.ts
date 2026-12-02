@@ -87,16 +87,6 @@ test('the page heads its list Zugewiesene Schulungen', async () => {
   expect(within(section ?? heading).getByRole('list')).toBeInTheDocument();
 });
 
-test('the page shows the sample no more', async () => {
-  await renderMyCoursesPage();
-
-  await screen.findByText(intro());
-  expect(screen.queryByRole('heading', { name: t('samples.title') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: t('samples.manage') })).not.toBeInTheDocument();
-  expect(readsOf(fetch, '/api/learning/samples')).toEqual([]);
-  expect(readsOf(fetch, '/api/learning/permissions/manage')).toEqual([]);
-});
-
 test('the page asks for the first page of 50 of the caller’s courses in the current pharmacy', async () => {
   await renderMyCoursesPage();
 

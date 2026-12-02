@@ -14,7 +14,7 @@ interface Member {
 // in the language shown.
 const members = columnsOf<Member>();
 const columns = members.columns([
-  members.accessor('name', translatedHeader('samples.form.name')),
+  members.accessor('name', translatedHeader('organisation.team.columns.name')),
   members.accessor('pharmacy', translatedHeader('shell.pharmacy.region')),
 ]);
 const data: Member[] = [{ name: 'Anna', pharmacy: 'Apotheke am Markt' }];
@@ -42,7 +42,7 @@ test('the Columns control names a translated column as its header does', async (
   await user.click(screen.getByRole('button', { name: t('dataTable.columns') }));
 
   const shown = within(screen.getByRole('group', { name: t('dataTable.visibleColumns') }));
-  expect(shown.getByRole('checkbox', { name: t('samples.form.name') })).toBeChecked();
+  expect(shown.getByRole('checkbox', { name: t('organisation.team.columns.name') })).toBeChecked();
   expect(shown.getByRole('checkbox', { name: t('shell.pharmacy.region') })).toBeChecked();
   expect(shown.getByRole('checkbox', { name: 'Apotheke' })).toBeInTheDocument();
   expect(shown.queryByRole('checkbox', { name: 'pharmacy' })).not.toBeInTheDocument();

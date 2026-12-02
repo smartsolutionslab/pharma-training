@@ -57,7 +57,7 @@ public class SecurityHeadersTests
 
     [Theory]
     [InlineData("/config.json")]
-    [InlineData("/catalog/samples")]
+    [InlineData("/catalog/courses")]
     public async Task Data_is_answered_with_nosniff(string path)
     {
         await using var edge = await EdgeHost.ServingTheAppAsync(Environments.Production);

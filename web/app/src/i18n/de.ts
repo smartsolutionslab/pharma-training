@@ -974,23 +974,6 @@ export const de = {
       passedNext: 'Ihre Teilnahmebestätigung wird ausgestellt.',
     },
   },
-  samples: {
-    manage: 'Verwalten',
-    permissionsFailed: 'Die Berechtigungen für {module} konnten nicht geladen werden.',
-    title: 'Beispiele',
-    loadFailed: 'Die Beispiele konnten nicht geladen werden.',
-    empty: 'Noch keine Beispiele.',
-    createFirst: 'Erstes Beispiel anlegen',
-    form: {
-      label: 'Neues Beispiel',
-      name: 'Name',
-      submit: 'Anlegen',
-      nameRequired: 'Geben Sie dem Beispiel einen Namen.',
-      nameTooLong: 'Der Name eines Beispiels hat höchstens 100 Zeichen.',
-    },
-    created: 'Das Beispiel {name} wurde angelegt.',
-    createFailed: 'Das Beispiel {name} konnte nicht angelegt werden.',
-  },
   shell: {
     home: 'Startseite',
     navigation: {
@@ -1074,20 +1057,16 @@ export const de = {
       'examination-not-unlocked':
         'Der Test ist gerade nicht freigeschaltet. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',
       'identity-incomplete': 'Ihre Anmeldung nennt keine Person. Melden Sie sich erneut an.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'no-open-attempt': 'Gerade läuft kein Testversuch. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',
       'option-not-in-question':
         'Diese Antwortoption gehört nicht zur Frage. Laden Sie die Seite neu und wählen Sie erneut.',
       'question-not-in-attempt': 'Diese Frage gehört nicht zu Ihrem aktuellen Testversuch. Laden Sie die Seite neu.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'single-choice-takes-one-option': 'Bei dieser Frage wählen Sie genau eine Antwortoption.',
       'test-definition-missing':
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
     },
     certification: {
       'capability-missing': 'Ihre Rolle in dieser Apotheke erlaubt das nicht.',
@@ -1102,9 +1081,7 @@ export const de = {
       'invalid-export-period':
         'Wählen Sie Beginn und Ende; das Ende darf nicht vor dem Beginn und höchstens fünf Jahre danach liegen.',
       'invalid-retention-period': 'Die Aufbewahrungsfrist ist eine ganze Zahl von {min} bis {max} Jahren.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'pharmacy-not-found': 'Sie sind nicht Mitglied dieser Apotheke, oder es gibt sie nicht.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'verification-limit-reached':
         'Gerade werden zu viele Prüfungen angefragt. Versuchen Sie es in einer Minute erneut.',
     },
@@ -1129,13 +1106,11 @@ export const de = {
       'invalid-job-function': 'Diese Tätigkeit gibt es nicht.',
       'invalid-person': 'Eine der gewählten Personen ist ungültig. Laden Sie die Seite neu.',
       'invalid-recurrence': 'Die Wiederholung liegt zwischen {min} und {max} Monaten.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'learner-not-a-member': 'Eine gewählte Person ist kein Mitglied dieser Apotheke mehr.',
       'no-learners': 'Wählen Sie mindestens eine Person.',
       'own-assignment': 'Ihre eigene Zuweisung kann nur ein anderer Apothekenleiter ändern oder zurückziehen.',
       'pharmacy-missing': 'Wählen Sie eine Apotheke.',
       'pharmacy-not-found': 'Sie sind nicht mehr Mitglied dieser Apotheke.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'too-many-learners': 'Weisen Sie höchstens {max} Personen auf einmal zu.',
     },
     editorial: {
@@ -1169,7 +1144,6 @@ export const de = {
       'invalid-question-text': 'Eine Frage hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-question-type': 'Eine Frage ist Single Choice oder Multiple Choice.',
       'invalid-return-reason': 'Der Grund enthält unzulässige Steuer- oder Formatzeichen oder ist zu lang.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-status': 'Diesen Status gibt es nicht.',
       'invalid-thumbnail-file': 'Das Vorschaubild ist ungültig. Laden Sie es erneut hoch.',
       'invalid-thumbnail-type': 'Ein Vorschaubild ist ein PNG-, JPEG- oder WebP-Bild.',
@@ -1198,7 +1172,6 @@ export const de = {
       'republish-running': 'Eine Neuveröffentlichung läuft bereits. Bitte warten Sie, bis sie abgeschlossen ist.',
       'reviewer-name-missing':
         'Ihr Konto nennt keinen anzeigbaren Namen. Ergänzen Sie Ihr Profil und melden Sie sich erneut an.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'single-choice-one-correct': 'Eine Single-Choice-Frage hat genau eine richtige Antwort.',
       'test-incomplete': 'Der Test hat nicht die vorgegebene Anzahl Fragen.',
       'thumbnail-not-accepted': 'Die Datei ist kein PNG-, JPEG- oder WebP-Bild von höchstens 2 MiB.',
@@ -1217,13 +1190,11 @@ export const de = {
       'course-version-not-found': 'Diese Schulung ist noch nicht verfügbar. Versuchen Sie es in Kürze erneut.',
       'course-version-retired': 'Diese Schulungsversion wurde zurückgezogen; Sie können sie nicht neu beginnen.',
       'identity-incomplete': 'Ihre Anmeldung nennt keine Person. Melden Sie sich erneut an.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'media-not-ready': 'Die Datei ist noch nicht bereit. Versuchen Sie es in Kürze erneut.',
       'membership-missing':
         'Sie sind in keiner Apotheke aktives Mitglied. Eine gerade begonnene Mitgliedschaft kann einen Moment brauchen.',
       'no-session-on-version': 'Sie haben diese Schulung nicht begonnen.',
       'progress-too-fast': 'Der Fortschritt wächst schneller, als das Video abgespielt werden kann.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'session-changed': 'Ihr Lerndurchlauf wurde inzwischen geändert. Versuchen Sie es erneut.',
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an Ihrem Lerndurchlauf gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
@@ -1250,7 +1221,6 @@ export const de = {
       'invalid-membership-role': 'Die Rolle fehlt oder ist unbekannt.',
       'invalid-pharmacy-name':
         'Der Name einer Apotheke hat 1 bis {max} Zeichen und enthält keine Steuer- oder Richtungszeichen.',
-      'invalid-sample-name': 'Der Name eines Beispiels hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invitation-changed': 'Die Einladung wurde gerade gleichzeitig geändert. Versuchen Sie es erneut.',
       'invitation-expired': 'Die Einladung ist abgelaufen. Bitten Sie Ihren Apothekenleiter, sie erneut zu senden.',
       'invitation-for-another-address': 'Die Einladung gilt für eine andere E-Mail-Adresse als die Ihres Kontos.',
@@ -1269,7 +1239,6 @@ export const de = {
       'pharmacy-not-found': 'Sie sind nicht mehr Mitglied dieser Apotheke.',
       'recipient-mailed-recently':
         'An diese Adresse wurde gerade erst eine Einladung gesendet. Sie können sie nach einer kurzen Wartezeit erneut einladen.',
-      'sample-not-found': 'Dieses Beispiel gibt es nicht.',
       'too-many-invitations-sent-today':
         'Sie haben heute so viele Einladungs-E-Mails gesendet, wie Sie dürfen. Versuchen Sie es morgen erneut.',
       'too-many-invitations-today':
