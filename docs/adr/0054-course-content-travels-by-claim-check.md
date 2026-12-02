@@ -86,8 +86,13 @@ a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVer
 - The content is stored up to three times (Editorial, Catalog, Learning) and the test twice; none of it is ever deleted
   and it joins ADR 0002's cleanup follow-up. It holds no personal data.
 - A content document is as large as its version; a consumer reads its own copy into memory once, as it did the message.
-- `ChapterFilesReleasedV1` still grows with the number of PDF and video chapters (roughly 300 pass 256 KB); a cap on
-  chapters or a release per file is the owner's decision, left to a follow-up.
+- `ChapterFilesReleasedV1` no longer grows with the number of PDF and video chapters (#554): Editorial releases a
+  version's files twenty at a time (`EditorialIntegrationEventMappings.FilesPerRelease`), as many releases as the
+  version needs, in chapter order, in the same commit. The fullest release, twenty files with 2 KB read URLs, stays
+  below 64 KiB (`IntegrationEventMappingsTests`). No cap on chapters was needed, so no product decision; the contract is
+  unchanged and Learning's consumer, which already deduplicates each file on its derived name, takes each release as
+  it comes. Rejected: a cap on chapters per version (a product rule nobody asked for) and one event per file (a new
+  contract, and a message and a copy attempt per file where twenty share one).
 - Deploy: remove by hand the durable bindings of V1, V2 and test definition V1 to their former consumers' queues on a
   broker that keeps its data (ADR 0011), or the subscriptions on Service Bus if the deployment leaves them, then run the
   republish once (ADR 0019), as ADR 0051 required for V2.

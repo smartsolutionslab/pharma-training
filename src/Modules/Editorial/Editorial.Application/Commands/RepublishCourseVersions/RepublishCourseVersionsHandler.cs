@@ -88,7 +88,10 @@ public sealed partial class RepublishCourseVersionsHandler(
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
                     if (readUrls.Count > 0)
                     {
-                        await unitOfWork.PublishAsync(version.ToChapterFilesReleasedV1(readUrls));
+                        foreach (var release in version.ToChapterFileReleasesV1(readUrls))
+                        {
+                            await unitOfWork.PublishAsync(release);
+                        }
                         fileRelease = true;
                     }
 

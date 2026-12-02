@@ -10,5 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 /// after signing; it is worthless after <see cref="ReleasedChapterFileV1.ExpiresAt"/>.
 /// </summary>
 /// <param name="CourseVersionId">The published course version the chapters belong to.</param>
-/// <param name="Files">One entry per PDF or video chapter of the version.</param>
+/// <param name="Files">
+/// One entry per PDF or video chapter of the version, twenty at most: since #554 a version with more releases its files
+/// across several events, in chapter order, each file in one of them (docs/adr/0054).
+/// </param>
 public sealed record ChapterFilesReleasedV1(Guid CourseVersionId, IReadOnlyList<ReleasedChapterFileV1> Files) : IntegrationEvent;
