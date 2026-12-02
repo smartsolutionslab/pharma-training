@@ -21,7 +21,9 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
 
     private static readonly Uri Pharmacies = new("/organisation/pharmacies", UriKind.Relative);
     private static readonly Uri Accept = new("/organisation/invitations/accept", UriKind.Relative);
+    private static readonly Uri Erasures = new("/organisation/erasures", UriKind.Relative);
     private static readonly TimeSpan BlockedWithin = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ForgottenWithin = TimeSpan.FromSeconds(60);
 
     private readonly OrganisationDatabase database = new(aspire);
     private readonly KeycloakAdmin keycloak = new(aspire);
@@ -128,6 +130,78 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
         }
     }
 
+    /// <summary>
+    /// #539, owner decision (a): once the confirmation is handled the person is forgotten in Organisation, but their account
+    /// lives on until the step keycloak. An account holding a staff role (here <c>editor</c>) keeps that step open (ADR
+    /// 0041), which holds the window open long enough to act in it. In that window the person may neither accept an
+    /// invitation nor register a pharmacy: both answer 409 <c>organisation.erasure-pending</c> and start nothing, and a
+    /// second request for the person answers the same erasure.
+    /// </summary>
+    [Fact]
+    public async Task Accepting_or_registering_after_the_confirmation_and_before_the_accounts_step_answers_409_erasure_pending()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var name = $"erasure-window-{Guid.CreateVersion7():N}@example.com";
+        var account = await keycloak.CreateUserAsync(name, emailVerified: true, cancellationToken);
+        try
+        {
+            await keycloak.SetPasswordAsync(account, name, cancellationToken);
+            await keycloak.RequireActionsAsync(account, [], cancellationToken);
+            await keycloak.GrantRealmRoleAsync(account, "editor", cancellationToken);
+            using var owner = await aspire.CreateHostClientAsync("owner");
+            var pharmacy = await RegisterAsync(owner, cancellationToken);
+            var token = Token();
+            var invitation = await database.InsertInvitationAsync(pharmacy, name, HashOf(token), "Invited", cancellationToken);
+            using var support = await aspire.CreateHostClientAsync("support");
+            using var requested = await support.PostAsJsonAsync(Erasures, new { personId = account }, cancellationToken);
+            requested.StatusCode.ShouldBe(HttpStatusCode.Created, await requested.Content.ReadAsStringAsync(cancellationToken));
+            var erasure = (await requested.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id;
+            var read = await WaitUntilForgottenAsync(support, erasure, cancellationToken);
+            read.Steps.Select(step => step.Module).ShouldNotContain("keycloak", "a staff account's step stays open, which is the window under test");
+            using var invited = await aspire.CreateHostClientAsync(name);
+
+            using var accepted = await invited.PostAsJsonAsync(Accept, new { token }, cancellationToken);
+            using var registered = await invited.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+            using var again = await support.PostAsJsonAsync(Erasures, new { personId = account }, cancellationToken);
+
+            await ShouldBeRefusedAsync(accepted, HttpStatusCode.Conflict, ErasurePending, cancellationToken);
+            await ShouldBeRefusedAsync(registered, HttpStatusCode.Conflict, ErasurePending, cancellationToken);
+            var stored = await database.MemberAsync(invitation, cancellationToken);
+            stored.Status.ShouldBe("Invited", "the refused accept started no membership");
+            stored.Person.ShouldBeNull();
+            again.StatusCode.ShouldBe(HttpStatusCode.OK, await again.Content.ReadAsStringAsync(cancellationToken));
+            (await again.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken)).ShouldNotBeNull().Id.ShouldBe(erasure, "the erasure is still the person's until the account's step");
+        }
+        finally
+        {
+            await keycloak.DeleteUserAsync(account, CancellationToken.None);
+        }
+    }
+
+    /// <summary>Reads the erasure until its confirmation is handled and Organisation's step recorded, the commit that forgets the person in Organisation.</summary>
+    private static async Task<ErasureRead> WaitUntilForgottenAsync(HttpClient support, Guid erasure, CancellationToken cancellationToken)
+    {
+        var started = TimeProvider.System.GetTimestamp();
+        while (true)
+        {
+            using var response = await support.GetAsync(new Uri($"/organisation/erasures/{erasure}", UriKind.Relative), cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+            var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
+            if (read is { ConfirmationHandledAt: not null } && read.Steps.Any(step => step.Module == "organisation"))
+            {
+                return read;
+            }
+
+            if (TimeProvider.System.GetElapsedTime(started) >= ForgottenWithin)
+            {
+                throw new TimeoutException($"Erasure {erasure} was not handled within {ForgottenWithin.TotalSeconds:0} s: {body}");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+    }
+
     private static string Address() => $"erasure-pending-{Guid.CreateVersion7():N}@example.com";
 
     private static string Token() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
@@ -153,4 +227,8 @@ public class OrganisationErasurePendingTests(AspireFixture aspire)
     }
 
     private sealed record Problem(string Code);
+
+    private sealed record ErasureRead(Guid Id, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+
+    private sealed record ErasureStepRead(string Module);
 }
