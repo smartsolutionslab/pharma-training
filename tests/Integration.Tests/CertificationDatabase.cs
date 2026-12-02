@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 internal static class CertificationDatabase
 {
-    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WaitTimeout = Broker.DeliveryTimeout;
 
     // Seven attempts, the waits doubling from 1 to 32 seconds, take about a minute before the dead letter.
     private static readonly TimeSpan DeadLetterTimeout = TimeSpan.FromMinutes(3);
