@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Samples;
 
 /// <summary>
 /// The sample's stored events stay readable (#507's review): the module is event-sourced, and a stored event is never
-/// removed (AGENTS.md), so `Sample` and `SampleCreated` keep their `Apply` with no endpoint, handler or table left.
+/// removed (AGENTS.md), so <c>Sample</c> and <c>SampleCreated</c> keep their <c>Apply</c> with no endpoint, handler or table left.
 /// </summary>
 public class SampleTests
 {

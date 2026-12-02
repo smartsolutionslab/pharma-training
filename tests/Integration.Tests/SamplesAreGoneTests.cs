@@ -7,7 +7,7 @@ using Npgsql;
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// The generated samples are removed from the seven modules (#507, docs/adr/0054): no sample route and no
+/// The generated samples are removed from the seven modules (#507, docs/adr/0055): no sample route and no
 /// <c>permissions/manage</c> probe is mapped, the OpenAPI document names neither them nor a <c>&lt;Module&gt;Sample</c>
 /// schema, and each module's database has dropped the sample table by a migration applied after
 /// <c>20261118000000_CreateSamples</c>, which stays in the history. The rows name the seven modules explicitly, so a module

@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Api;
 
 /// <summary>
 /// The module's authorization policies, registered under the names in <see cref="CatalogPolicyNames"/>; its
-/// endpoints name them. It registers none yet (ADR 0054).
+/// endpoints name them. It registers none yet (ADR 0055).
 /// </summary>
 public sealed class CatalogPolicies : IModulePolicies
 {

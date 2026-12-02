@@ -1,4 +1,4 @@
-# 0054: The generated samples are removed
+# 0055: The generated samples are removed
 
 **Status:** Accepted (#507). Makes a scoped exception to ADR 0027 point 4 (a released error code is never removed).
 Narrows, for the seven modules this project has, the sentences of AGENTS.md ("Module sample (base)", "Authorization:
@@ -20,7 +20,8 @@ and ADR 0041 (an erasure leaves an account holding a staff role alone).
 ## Decision
 
 - **No sample in Organisation, Editorial, Certification, Compliance, Catalog, Learning and Assessment.** Every type
-  and file named after the sample goes, with its unit and integration tests, the `CanManage` probe and its endpoint.
+  and file named after the sample goes, with its unit and integration tests, the `CanManage` probe and its endpoint,
+  except the event-sourced aggregate that reads Learning's and Assessment's stored events (below).
   The four routes answer `404`; the OpenAPI document names none of them and no `<Module>Sample` schema.
 - **No `<module>.manage` policy.** `organisation.erase-persons` and `editorial.edit` stay. `<Module>PolicyNames` and
   `<Module>Policies` stay as files in every module, empty where nothing is left: the place AGENTS.md's "To add a
@@ -31,10 +32,13 @@ and ADR 0041 (an erasure leaves an account holding a staff role alone).
   `20261118000000_CreateSamples`, which stays untouched in every module and in every history. A fresh database
   creates the table, then drops it; staging applies only the drop. Rows are dropped with the table; nothing reads
   them.
-- **Stored events stay.** `SampleCreated` leaves Learning and Assessment as a type, without a Marten alias. Any
-  `sample_created` event already in `learning.mt_events` or `assessment.mt_events` stays where it is (never edit or
-  delete a stored event) and is inert: Marten deserializes an event only when its stream is fetched by id or an inline
-  projection runs on append, and no code fetches a sample's stream any more.
+- **Stored events stay readable (#507's review).** Learning and Assessment are event-sourced, and a stored event is never
+  edited or removed, nor its type renamed without a Marten alias (AGENTS.md, "Module style: event-sourced" and "Event
+  store: Marten"). So their `Sample`, `SampleId`, `SampleName` and `SampleCreated` stay in the Domain projects, with
+  `Sample`'s `Apply`, and their unit tests (created, and loaded again from its events). Nothing else of the sample stays
+  there: no endpoint, command, query, handler, store, projection or table, and no code creates a sample. Any
+  `sample_created` event already in `learning.mt_events` or `assessment.mt_events` stays where it is and can still be
+  read by its stream. The CRUD and DDD modules keep no sample type: their table is gone with its rows.
 - **Error codes withdrawn with their endpoints.** The 14 codes `<module>.invalid-sample-name` and
   `<module>.sample-not-found` leave `web/app/src/i18n/error-codes.json`, and their texts and values leave the frontend
   catalogs. ADR 0027 point 4 keeps a released code; the exception here is that a code goes together with the only
@@ -55,4 +59,5 @@ and ADR 0041 (an erasure leaves an account holding a staff role alone).
   migration once a shared database has its table.
 - A client that still knew one of the 14 withdrawn codes never receives it again; the frontend's catalogs no longer
   carry them.
-- Stored `sample_created` events stay in Learning's and Assessment's event stores, unread.
+- Stored `sample_created` events stay in Learning's and Assessment's event stores, readable through the sample types
+  those two Domain projects keep; nothing reads them.

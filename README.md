@@ -75,7 +75,7 @@ One run goes at a time: a second answers `409` with `editorial.republish-running
 
 Keycloak imports these from `src/AppHost/realms/realm.json`, development only. Each one's password is its username.
 
-- `developer`: the realm role `manager`, which no policy requires (ADR 0054); an erasure leaves an account holding it alone (ADR 0041).
+- `developer`: the realm role `manager`, which no policy requires (ADR 0055); an erasure leaves an account holding it alone (ADR 0041).
 - `visitor`: no role.
 - `editor`: the realm role `editor`, the platform's editors (the Redaktion), which `editorial.edit` requires.
 - `owner`, `employee-a`, `employee-b`: no realm role; their pharmacy roles (owner, employee) come from the Organisation module, not from Keycloak.
