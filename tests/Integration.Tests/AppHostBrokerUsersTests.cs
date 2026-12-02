@@ -58,6 +58,10 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
 
     private const string LearningErasureCompleted = Contracts + "Learning.LearningErasureCompletedV1";
 
+    private const string CatalogContentRequested = Contracts + "Catalog.CatalogCourseVersionContentRequestedV1";
+
+    private const string LearningContentRequested = Contracts + "Learning.LearningCourseVersionContentRequestedV1";
+
     /// <summary>The default exchange's name in RabbitMQ's permissions.</summary>
     private const string DefaultExchange = "amq.default";
 
@@ -66,9 +70,9 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
     {
         {
             "catalog",
-            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired],
-            ["catalog"],
-            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired]
+            ["catalog", CatalogContentRequested, CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired],
+            ["catalog", CatalogContentRequested],
+            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired]
         },
         {
             "compliance",
@@ -78,15 +82,15 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
         },
         {
             "editorial",
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, PersonErasureRequested],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
             ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished],
-            ["editorial", PersonErasureRequested]
+            ["editorial", CatalogContentRequested, LearningContentRequested, PersonErasureRequested]
         },
         {
             "learning",
-            ["learning", ContentCompleted, LearningErasureCompleted, LearningSessionStarted, AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublished, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
-            ["learning", ContentCompleted, LearningErasureCompleted, LearningSessionStarted],
-            ["learning", AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublished, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
+            ["learning", ContentCompleted, LearningErasureCompleted, LearningContentRequested, LearningSessionStarted, AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublishedV3, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
+            ["learning", ContentCompleted, LearningErasureCompleted, LearningContentRequested, LearningSessionStarted],
+            ["learning", AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublishedV3, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
         },
         {
             "organisation",

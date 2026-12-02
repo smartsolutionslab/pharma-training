@@ -24,6 +24,9 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
 
     public int Commits { get; private set; }
 
+    /// <summary>#547: every integration event published through the unit of work, in order.</summary>
+    public List<IntegrationEvent> Published { get; } = [];
+
     /// <summary>How many times <see cref="FindThumbnailsAsync"/> was asked.</summary>
     public int ThumbnailQueries { get; private set; }
 
@@ -71,7 +74,11 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
         return Task.FromResult(found);
     }
 
-    public Task PublishAsync(IntegrationEvent integrationEvent) => Task.CompletedTask;
+    public Task PublishAsync(IntegrationEvent integrationEvent)
+    {
+        Published.Add(integrationEvent);
+        return Task.CompletedTask;
+    }
 
     public Task CommitAsync(CancellationToken cancellationToken)
     {

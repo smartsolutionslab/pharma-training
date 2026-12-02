@@ -31,6 +31,10 @@ public class BrokerPermissionsTests(AspireFixture aspire)
 
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
+    private const string CourseVersionPublishedV3 = Contracts + "Editorial.CourseVersionPublishedV3";
+
+    private const string CatalogContentRequested = Contracts + "Catalog.CatalogCourseVersionContentRequestedV1";
+
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
@@ -143,7 +147,7 @@ public class BrokerPermissionsTests(AspireFixture aspire)
 
         var catalog = permissions.Where(candidate => candidate.User == Catalog && candidate.Vhost == "/").ShouldHaveSingleItem($"The broker gives '{Catalog}' no permission of its own.");
         BrokerUsers.Alternatives(catalog.Configure).ShouldBe(
-            [CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Catalog],
+            [CatalogContentRequested, CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Catalog],
             ignoreOrder: false,
             $"{Catalog} may configure {catalog.Configure} on the running broker.");
     }
