@@ -1,9 +1,11 @@
+using System.Text;
 using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
+using Wolverine.Runtime.Serialization;
 using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions.CourseVersionBuilder;
 using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions.QuestionDrafts;
 
@@ -113,7 +115,7 @@ public class IntegrationEventMappingsTests
         var videoUrl = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/courses/kuehlkette/praxis.mp4?sp=r&sig=video"), new DateTimeOffset(2027, 3, 1, 9, 14, 59, TimeSpan.Zero));
         Dictionary<ChapterId, BlobUrl> readUrls = new() { [video] = videoUrl, [pdf] = pdfUrl };
 
-        var released = version.ToChapterFilesReleasedV1(readUrls);
+        var released = version.ToChapterFileReleasesV1(readUrls).ShouldHaveSingleItem();
 
         released.CourseVersionId.ShouldBe(version.Id.Value);
         released.Files.ShouldBe(
@@ -134,11 +136,42 @@ public class IntegrationEventMappingsTests
             [video] = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/praxis.mp4?sig=video"), expiresAt),
         };
 
-        var released = version.ToChapterFilesReleasedV1(readUrls);
+        var released = version.ToChapterFileReleasesV1(readUrls).ShouldHaveSingleItem();
 
         released.Files.Select(file => file.ChapterId).ShouldBe([pdf.Value, video.Value]);
         released.Files.ShouldNotContain(file => file.ChapterId == text.Value);
         released.Files.Select(file => file.Kind).ShouldNotContain(ChapterKindV1.Text);
+    }
+
+    /// <summary>
+    /// #554: a release carries at most twenty files, so the fullest one (twenty files, each with a 2 KB read URL and the
+    /// latest expiry) stays below 64 KiB, a quarter of Service Bus Standard's 256 KB, however many PDF or video chapters
+    /// the version has; past twenty they go out across several releases, in chapter order, each chapter once.
+    /// </summary>
+    [Fact]
+    public void The_fullest_file_release_serializes_below_64_KiB_however_many_files_the_version_has()
+    {
+        var version = DraftWithPdfs(301, out var pdfs);
+        var readUrls = pdfs.ToDictionary(pdf => pdf, pdf => new BlobUrl(TwoKilobyteUrl(version, pdf), DateTimeOffset.MaxValue));
+
+        var releases = version.ToChapterFileReleasesV1(readUrls);
+
+        releases.Count.ShouldBe(16);
+        releases.ShouldAllBe(release => release.CourseVersionId == version.Id.Value && release.Files.Count <= 20);
+        releases.SelectMany(release => release.Files).Select(file => file.ChapterId).ShouldBe(pdfs.Select(pdf => pdf.Value));
+        var sizes = releases.Select(release => Encoding.UTF8.GetByteCount(JsonSerializer.Serialize(
+            release with { Metadata = new EventMetadata(Guid.CreateVersion7(), DateTimeOffset.MaxValue) },
+            SystemTextJsonSerializer.DefaultOptions()))).ToList();
+        sizes.Max().ShouldBeGreaterThan(20 * 2048, "every URL of the fullest release is on the wire");
+        sizes.ShouldAllBe(size => size < 64 * 1024);
+    }
+
+    [Fact]
+    public void A_version_without_pdf_or_video_chapters_has_no_file_release()
+    {
+        var version = DraftWithPdfs(0, out _);
+
+        version.ToChapterFileReleasesV1(new Dictionary<ChapterId, BlobUrl>()).ShouldBeEmpty();
     }
 
     /// <summary>A released file Learning could not copy is a bug of the publish, not a message to send without it.</summary>
@@ -151,7 +184,7 @@ public class IntegrationEventMappingsTests
             [pdf] = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/merkblatt.pdf?sig=pdf"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero)),
         };
 
-        Should.Throw<GuardException>(() => version.ToChapterFilesReleasedV1(onlyThePdf));
+        Should.Throw<GuardException>(() => version.ToChapterFileReleasesV1(onlyThePdf));
     }
 
     /// <summary>#547: the content document holds the chapters exactly as V1 and V2 carry them, in order, with their text.</summary>
@@ -286,6 +319,29 @@ public class IntegrationEventMappingsTests
     /// A published first version with a text, a PDF and a video chapter, in that order, and two approved questions, as
     /// many as its blueprint asks: a single choice on the text chapter and a multiple choice on the video.
     /// </summary>
+    /// <summary>A draft with a text chapter, then the given number of PDF chapters.</summary>
+    private static CourseVersion DraftWithPdfs(int count, out List<ChapterId> pdfs)
+    {
+        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From("Kühlkette 2027"), Author);
+        version.AddChapter(Chapter.OfText(ChapterId.New(), ChapterTitle.From("Grundlagen"), MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
+        pdfs = [];
+        for (var index = 0; index < count; index++)
+        {
+            var pdf = ChapterId.New();
+            pdfs.Add(pdf);
+            version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From($"Merkblatt {index + 1}"), BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+        }
+
+        return version;
+    }
+
+    /// <summary>A read URL on the chapter's file in the shape Editorial signs, padded to 2048 characters.</summary>
+    private static Uri TwoKilobyteUrl(CourseVersion version, ChapterId chapter)
+    {
+        var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{version.Id.Value:D}/{chapter.Value:D}.pdf?sp=r&rsct=application%2Fpdf&rscd=inline&sig=";
+        return new Uri(prefix + new string('A', 2048 - prefix.Length));
+    }
+
     private static CourseVersion PublishedWithEveryKind(out ChapterId text, out ChapterId pdf, out ChapterId video)
     {
         var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From("Kühlkette 2027"), Author);

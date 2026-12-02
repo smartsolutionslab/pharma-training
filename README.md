@@ -45,7 +45,7 @@ You need:
 
 - The .NET SDK 11.0.100, or a later feature band of 11.0 (`global.json`).
 - Docker, installed and running: the AppHost starts the project's database and services in containers, and the integration tests do too. Messaging runs in Aspire's Azure Service Bus emulator, with a SQL Server of its own ([ADR 0053](docs/adr/0053-deployed-messaging-runs-on-azure-service-bus.md)): about 2.7 GB of images and 2 GB of memory, healthy about half a minute after it starts. SQL Server has no arm64 image, so on Apple Silicon Docker Desktop runs it under emulation (Rosetta, on by default); without it, the emulator does not start.
-- Node.js 22 and pnpm 10, the major `web/package.json`'s `packageManager` pins (`corepack enable` provides it): the AppHost's `web` resource runs `pnpm` and does not start without both on `PATH`.
+- Node.js 26, the version `web/Dockerfile` builds the app with, and pnpm 10, the major `web/package.json`'s `packageManager` pins. Node 26 ships no corepack, so install it first: `npm install --global corepack@0.36.0 && corepack enable`. The AppHost's `web` resource runs `pnpm` and does not start without both on `PATH`.
 
 Then start the AppHost, which starts everything else:
 

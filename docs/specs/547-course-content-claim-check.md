@@ -312,7 +312,7 @@ Application layers stay at or above 80 %.
 1. Stop publishing `CourseVersionPublishedV1`, `CourseVersionPublishedV2` and `TestDefinitionPublishedV1`; remove their
    mappings and contracts' producers (the contracts themselves stay, never edited). Must ship before a large version
    crosses Service Bus Standard.
-2. `ChapterFilesReleasedV1` grows with the number of file chapters (Q1 below).
+2. `ChapterFilesReleasedV1` grows with the number of file chapters (Q1 below; done in #554).
 3. Cleanup of unreferenced content documents joins ADR 0002's blob-cleanup follow-up.
 
 ## 10. Owner decisions this spec does not take
@@ -320,6 +320,8 @@ Application layers stay at or above 80 %.
 - **Q1.** `ChapterFilesReleasedV1` passes 256 KB at roughly 300 PDF or video chapters in one version, and nothing caps a
   version's chapters. Cap the number of chapters per version (a product rule; which number?), or release files one
   event per chapter (`ChapterFileReleasedV1`)? Not needed for #547; needed before such a course crosses Service Bus.
+  **Answered by #554 without an owner decision:** the files go out twenty per `ChapterFilesReleasedV1`, as many
+  releases as the version needs (ADR 0054).
 - **Not a question, but the owner may overrule:** ADR 0054 chooses re-release on request over giving consumers' identities
   read access to Editorial's published content (option C), because C reverses ADR 0002 (c). If the owner prefers C, that
   is an amendment of ADR 0002 and replaces T5, T8 to T9's request events and T12's.
