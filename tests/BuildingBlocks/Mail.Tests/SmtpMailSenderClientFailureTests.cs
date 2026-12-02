@@ -130,7 +130,7 @@ public class SmtpMailSenderClientFailureTests
     public async Task Any_failure_of_the_client_while_sending_is_not_sent_without_the_servers_address_or_text(string failure)
     {
         var client = Substitute.For<ISmtpClient>();
-        client.SendAsync(Arg.Any<MimeKit.MimeMessage>(), Arg.Any<CancellationToken>(), Arg.Any<ITransferProgress>())
+        client.SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(UnlistedFailures[failure]($"{ServerAddress} answered {ServerText} for {Recipient}"));
         var sender = Sender(client, new FakeTimeProvider());
 
@@ -157,7 +157,7 @@ public class SmtpMailSenderClientFailureTests
         // Awaited directly, not through Should.NotThrowAsync, which lets a cancelled task pass.
         await sender.SendAsync(Invitation, TestContext.Current.CancellationToken);
 
-        await client.Received(1).SendAsync(Arg.Any<MimeKit.MimeMessage>(), Arg.Any<CancellationToken>(), Arg.Any<ITransferProgress>());
+        await client.Received(1).SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>The bound that fires while disconnecting, after the mail was sent, does not undo the send either.</summary>

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 
 /// <summary>
-/// Uploads a course version's video or thumbnail as an editor's browser does (docs/adr/0002, 0051, 0053): asks Editorial
+/// Uploads a course version's video or thumbnail as an editor's browser does (docs/adr/0002, 0051, 0054): asks Editorial
 /// for an upload as the author, checks the upload URL it answers (a credential: loopback with the target Local, https with
 /// Staging), then PUTs the item's bytes to it once, with <c>x-ms-blob-type: BlockBlob</c> and the issued content type and
 /// nothing else. A refusal names the course and the item, never the URL. Answers the blob name the chapter or thumbnail

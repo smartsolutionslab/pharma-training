@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.InviteMember;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -33,7 +35,7 @@ public class InviteMemberTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(5));
 
-        var invited = await new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance)
+        var invited = await new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance)
             .HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pka, MembershipRole.Manager), TestContext.Current.CancellationToken);
 
         invited.IsSuccess.ShouldBeTrue();
@@ -183,7 +185,7 @@ public class InviteMemberTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromHours(1));
 
-        var refused = await new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(time), capOfOne, RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance)
+        var refused = await new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(time), capOfOne, RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance)
             .HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse("a second invitation mail was requested on a day capped at one");
@@ -205,7 +207,7 @@ public class InviteMemberTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<InviteMemberHandler>();
 
-        var invited = await new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var invited = await new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
 
         invited.IsSuccess.ShouldBeTrue();
@@ -226,7 +228,7 @@ public class InviteMemberTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<InviteMemberHandler>();
 
-        var invited = await new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var invited = await new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
 
         invited.IsSuccess.ShouldBeTrue();
@@ -242,6 +244,7 @@ public class InviteMemberTests
             .AddSingleton<IPharmacyStore>(store)
             .AddSingleton<IInvitationRecipientStore>(store)
             .AddSingleton<IInvitationSenderStore>(store)
+            .AddSingleton<IErasureStore>(store)
             .AddSingleton<IOrganisationUnitOfWork>(store)
             .AddSingleton<TimeProvider>(new FakeTimeProvider(Start.AddDays(3)))
             .AddSingleton<IDatabaseClock>(new FakeDatabaseClock(new FakeTimeProvider(Start)))
@@ -405,7 +408,7 @@ public class InviteMemberTests
         store.StoredRecipients.Add(StoredRecipients.MailedAt(Invitee, Timestamp.From(Start)));
         store.StoredSenders.Add(InvitationSender.FirstMailed(Owner, Timestamp.From(Start)));
         var time = new FakeTimeProvider(Start.AddMinutes(1));
-        var handler = new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(time), pharmacyCapOfOne, senderCapOfOne, NullLogger<InviteMemberHandler>.Instance);
+        var handler = new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(time), pharmacyCapOfOne, senderCapOfOne, NullLogger<InviteMemberHandler>.Instance);
 
         var pharmacyCap = await handler.HandleAsync(new InviteMember(full.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
         var recipientCooldown = await handler.HandleAsync(new InviteMember(open.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
@@ -516,7 +519,7 @@ public class InviteMemberTests
         store.StoredSenders.Add(InvitationSender.FirstMailed(Owner, Timestamp.From(Start.AddDays(3))));
         var logger = new FakeLogger<InviteMemberHandler>();
 
-        var invited = await new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var invited = await new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
 
         invited.IsSuccess.ShouldBeTrue();
@@ -542,7 +545,7 @@ public class InviteMemberTests
         store.StoredRecipients.Add(StoredRecipients.MailedAt(Invitee, Timestamp.From(Start.AddMinutes(minutesAhead))));
         var logger = new FakeLogger<InviteMemberHandler>();
 
-        var invited = await new InviteMemberHandler(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
+        var invited = await new InviteMemberHandler(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, logger)
             .HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
 
         invited.IsSuccess.ShouldBeTrue();
@@ -574,6 +577,7 @@ public class InviteMemberTests
             .AddSingleton<IPharmacyStore>(store)
             .AddSingleton<IInvitationRecipientStore>(store)
             .AddSingleton<IInvitationSenderStore>(store)
+            .AddSingleton<IErasureStore>(store)
             .AddSingleton<IOrganisationUnitOfWork>(store)
             .AddSingleton<TimeProvider>(new FakeTimeProvider(Start.AddDays(3)))
             .AddSingleton<IDatabaseClock>(new FakeDatabaseClock(new FakeTimeProvider(Start)))
@@ -597,8 +601,175 @@ public class InviteMemberTests
         RecipientAndSenderMailLimits.Default.MailsPerSenderPerDay.Value.ShouldBe(100);
     }
 
-    private static InviteMemberHandler Handler(InMemoryPharmacyStore store, FakeTimeProvider time, RecipientAndSenderMailLimits? recipientAndSender = null) =>
-        new(store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, recipientAndSender ?? RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance);
+    // #513, owner decision 2: while a person's erasure is pending, no invitation to their address starts in a pharmacy
+    // where they are or were a member; that is exactly where the erasure request revokes its invitations.
+    [Fact]
+    public async Task Inviting_an_address_whose_erasure_is_pending_is_refused_and_nothing_is_saved_or_counted()
+    {
+        var store = new InMemoryPharmacyStore();
+        var erased = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        var former = AcceptAs(pharmacy, erased, Invitee);
+        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        pharmacy.Stored(store);
+        PendingErasureOf(store, erased);
+        var mailDay = pharmacy.InvitationMailDay;
+        var mailsThatDay = pharmacy.InvitationMailsThatDay;
 
-    private static InviteMemberHandler Handler(InMemoryPharmacyStore store) => new(store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance);
+        var refused = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("an invitation to an address whose erasure is pending was accepted");
+        refused.Error.Code.ShouldBe("organisation.erasure-pending");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Memberships.ShouldNotContain(membership => membership.Status == MembershipStatus.Invited);
+        pharmacy.InvitationMailDay.ShouldBe(mailDay);
+        pharmacy.InvitationMailsThatDay.ShouldBe(mailsThatDay);
+        store.Published.ShouldBeEmpty();
+        store.StoredRecipients.ShouldBeEmpty();
+        store.StoredSenders.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the refusal ends the transaction that holds the address at once");
+    }
+
+    [Fact]
+    public async Task The_address_is_held_before_its_pending_erasure_is_looked_up()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner).Stored(store);
+
+        (await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+
+        store.ErasureSteps.ShouldBe([$"hold addresses {Invitee.Value}", "pending address"]);
+    }
+
+    /// <summary>Guard: the capability is checked first (ADR 0003), so a caller without it learns nothing about erasures.</summary>
+    [Fact]
+    public async Task A_caller_without_the_capability_learns_nothing_of_an_erasure()
+    {
+        var store = new InMemoryPharmacyStore();
+        var erased = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
+        var former = AcceptAs(pharmacy, erased, Invitee);
+        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        pharmacy.Stored(store);
+        PendingErasureOf(store, erased);
+
+        var refused = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Anna, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        refused.Error.Code.ShouldBe("organisation.capability-missing");
+        store.ErasureSteps.ShouldBeEmpty();
+    }
+
+    /// <summary>Guard: the refusal mirrors what the erasure revokes, so a pharmacy the erased person never belonged to may invite their address.</summary>
+    [Fact]
+    public async Task The_address_may_be_invited_in_a_pharmacy_the_erased_person_never_belonged_to()
+    {
+        var store = new InMemoryPharmacyStore();
+        var erased = PersonId.From(Guid.CreateVersion7());
+        var theirs = TestPharmacies.Register(Owner, "Markt-Apotheke");
+        AcceptAs(theirs, erased, Invitee);
+        theirs.Stored(store);
+        var pharmacy = TestPharmacies.Register(Owner).Stored(store);
+        PendingErasureOf(store, erased);
+
+        var invited = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        invited.IsSuccess.ShouldBeTrue();
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>Guard: once the erasure's confirmation is handled it holds no person any more, and the address may be invited again.</summary>
+    [Fact]
+    public async Task The_address_may_be_invited_again_once_the_erasure_is_handled()
+    {
+        var store = new InMemoryPharmacyStore();
+        var erased = PersonId.From(Guid.CreateVersion7());
+        var pharmacy = TestPharmacies.Register(Owner);
+        var former = AcceptAs(pharmacy, erased, Invitee);
+        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        pharmacy.Stored(store);
+        PendingErasureOf(store, erased).ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
+
+        var invited = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        invited.IsSuccess.ShouldBeTrue();
+        store.Commits.ShouldBe(1);
+    }
+
+    // #513's review: a hold of the address waited for past the lock timeout answers the retryable lost race, not a 500.
+    [Fact]
+    public async Task An_invitation_whose_hold_times_out_answers_concurrent_save_and_saves_nothing()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner).Stored(store);
+        store.HoldsTimeOut = true;
+
+        var refused = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        refused.IsFailure.ShouldBeTrue("an invitation whose hold timed out was saved");
+        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        pharmacy.Memberships.ShouldNotContain(membership => membership.Status == MembershipStatus.Invited);
+        store.ErasureSteps.ShouldBe([$"hold addresses {Invitee.Value}"]);
+        store.Published.ShouldBeEmpty();
+        store.StoredRecipients.ShouldBeEmpty();
+        store.StoredSenders.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+        store.Rollbacks.ShouldBe(1, "the timed-out hold ends its transaction at once");
+    }
+
+    // #513's review: a refusal of the pharmacy's own, after the address is held, ends the transaction that holds it at once.
+    [Fact]
+    public async Task A_refusal_by_the_pharmacy_after_the_address_is_held_rolls_back_at_once()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner);
+        TestPharmacies.Invite(pharmacy, Invitee.Value);
+        pharmacy.Stored(store);
+
+        var refused = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        refused.Error.Code.ShouldBe("organisation.already-member-or-invited");
+        store.Rollbacks.ShouldBe(1, "the refusal left the address's hold to the end of the scope");
+        store.Commits.ShouldBe(0);
+    }
+
+    // #538's review: TryCommitAsync only answers the lost race; the handler ends the transaction that holds the address.
+    [Fact]
+    public async Task A_lost_race_after_the_address_is_held_rolls_back_at_once()
+    {
+        var store = new InMemoryPharmacyStore();
+        var pharmacy = TestPharmacies.Register(Owner).Stored(store);
+        store.LoseNextCommit();
+
+        var lost = await Handler(store).HandleAsync(new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee), TestContext.Current.CancellationToken);
+
+        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
+        store.Rollbacks.ShouldBe(1, "the lost race left the address's hold to the end of the scope");
+    }
+
+    /// <summary>Invites the address and lets the person accept with it, so they are an active member holding that address.</summary>
+    private static MembershipId AcceptAs(Pharmacy pharmacy, PersonId person, EmailAddress address)
+    {
+        var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
+        var membership = MembershipId.New();
+        pharmacy.Invite(membership, address, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        pharmacy.AcceptInvitation(token, person, DisplayName.From("Erika Erased"), address, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        return membership;
+    }
+
+    /// <summary>A pending erasure of the person in the log: its confirmation is not handled yet, so it holds the person.</summary>
+    private static Erasure PendingErasureOf(InMemoryPharmacyStore store, PersonId person)
+    {
+        var erasure = Erasure.Request(ErasureId.New(), person, PersonId.From(Guid.CreateVersion7()), Timestamp.From(Start.AddMinutes(-5)));
+        store.StoredErasures.Add(erasure);
+        return erasure;
+    }
+
+    private static InviteMemberHandler Handler(InMemoryPharmacyStore store, FakeTimeProvider time, RecipientAndSenderMailLimits? recipientAndSender = null) =>
+        new(store, store, store, store, store, new FakeDatabaseClock(time), InvitationMailLimits.Default, recipientAndSender ?? RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance);
+
+    private static InviteMemberHandler Handler(InMemoryPharmacyStore store) => new(store, store, store, store, store, new FakeDatabaseClock(new FakeTimeProvider(Start)), InvitationMailLimits.Default, RecipientAndSenderMailLimits.Default, NullLogger<InviteMemberHandler>.Instance);
 }

@@ -7,9 +7,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 
 /// <summary>
 /// Registers the pharmacy and announces it and the founder's membership to other modules, in the same commit as the
-/// pharmacy itself.
+/// pharmacy itself. While the founder's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513); the
+/// founder is held first, so their erasure request and this registration commit one after the other.
 /// </summary>
-public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
+public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
     : ICommandHandler<RegisterPharmacy, Result<Guid, ApiError>>
 {
     public async Task<Result<Guid, ApiError>> HandleAsync(RegisterPharmacy command, CancellationToken cancellationToken)
@@ -19,6 +20,19 @@ public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IOrganisa
         if (!command.FounderEmail.IsVerified)
         {
             return Failure(PharmacyFailures.EmailNotVerified());
+        }
+
+        var held = await erasures.HoldPersonAsync(command.Founder, cancellationToken);
+        if (held.IsFailure)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.LostRace(held.Error));
+        }
+
+        if ((await erasures.FindPendingForAsync(command.Founder, cancellationToken)).HasValue)
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            return Failure(ErasureFailures.Pending());
         }
 
         var now = Timestamp.From(time.GetUtcNow());

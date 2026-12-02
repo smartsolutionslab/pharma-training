@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 
 /// <summary>
-/// Video chapters and thumbnails on drafts (#505, docs/adr/0053): each media item the manifest pins is downloaded once per
+/// Video chapters and thumbnails on drafts (#505, docs/adr/0054): each media item the manifest pins is downloaded once per
 /// run from its stock CDN, without a credential, and checked against its length and sha256; then uploaded through
 /// Editorial's endpoints as an editor's browser does (docs/adr/0002, 0051): ask for an upload, PUT the bytes to its URL
 /// (a SAS: loopback with the target Local, https with Staging, never printed), then add the chapter or set the

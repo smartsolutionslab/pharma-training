@@ -26,10 +26,11 @@ public interface IPharmacyStore
     Task<Option<Pharmacy>> LoadByInvitationAsync(InvitationTokenHash hash, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Every pharmacy, unpaged, where the person has a membership or one of the addresses is invited, with its
-    /// memberships, for a command: what it changes is saved when the unit of work commits. A person's pharmacies are few.
+    /// Every pharmacy, unpaged, where the person is or was a member (a membership whose PersonId is theirs, whatever its
+    /// status), with its memberships, for a command: what it changes is saved when the unit of work commits. A person's
+    /// pharmacies are few. An erasure acts in these alone (#513).
     /// </summary>
-    Task<IReadOnlyList<Pharmacy>> LoadTouchingPersonAsync(PersonId person, IReadOnlyCollection<EmailAddress> addresses, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Pharmacy>> LoadWithMemberAsync(PersonId person, CancellationToken cancellationToken);
 
     /// <summary>The distinct addresses of the person's memberships, in every pharmacy, as stored.</summary>
     Task<IReadOnlyList<EmailAddress>> AddressesOfAsync(PersonId person, CancellationToken cancellationToken);

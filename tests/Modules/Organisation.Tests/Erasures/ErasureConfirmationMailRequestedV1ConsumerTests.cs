@@ -22,7 +22,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Erasures;
 /// them; then their names and addresses, invitation recipients and sender are gone, and the erasure is announced with
 /// Organisation's step done, in one commit. A redelivery mails nothing again, and a failed send forgets nothing.
 /// Slice 6: the same commit requests the deletion of the person's Keycloak account, and a person Organisation holds no
-/// address for is confirmed at the account's address where Keycloak verified it (Q5).
+/// address for is confirmed at the account's address where Keycloak verified it (Q5). It forgets only in the pharmacies
+/// where the person is or was a member, and never touches another person's membership (#513).
 /// </summary>
 public class ErasureConfirmationMailRequestedV1ConsumerTests
 {
@@ -378,6 +379,95 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         logger.Collector.Count.ShouldBeGreaterThan(0, "a dropped message is logged");
     }
 
+    /// <summary>#514: the commit that records the confirmation forgets the person's id on the erasure, whatever became of the mail.</summary>
+    [Theory]
+    [InlineData(ErasureConfirmation.Mailed)]
+    [InlineData(ErasureConfirmation.NoAddress)]
+    [InlineData(ErasureConfirmation.Refused)]
+    public async Task Handling_the_confirmation_forgets_the_pending_person(ErasureConfirmation outcome)
+    {
+        Erasure erasure;
+        if (outcome == ErasureConfirmation.NoAddress)
+        {
+            erasure = StoredErasure();
+        }
+        else
+        {
+            erasure = ReleasedPersonWithTwoAddresses().Erasure;
+        }
+
+        if (outcome == ErasureConfirmation.Refused)
+        {
+            mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
+        }
+
+        erasure.Person.ShouldBe(person, "the pending erasure holds its person until the confirmation is handled");
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        erasure.Confirmation.ShouldBe(outcome);
+        erasure.Person.ShouldBeNull();
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#514: a confirmation that failed to send forgets nothing, so the erasure stays pending and is found by a second request.</summary>
+    [Fact]
+    public async Task A_failed_send_keeps_the_erasure_pending_with_its_person()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("The SMTP server is gone."));
+
+        await Should.ThrowAsync<IOException>(
+            () => Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken));
+
+        setup.Erasure.Person.ShouldBe(person);
+    }
+
+    /// <summary>
+    /// #513, owner decision A: an invitation to one of the person's addresses in a pharmacy they never belonged to is not
+    /// theirs (a shared mailbox): its address stays, open or revoked, and an open one is not reported as skipped.
+    /// </summary>
+    [Fact]
+    public async Task A_pharmacy_the_person_never_belonged_to_keeps_its_invitation_to_their_address()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        var stranger = TestPharmacies.Register(Owner, "Rosen-Apotheke");
+        var revoked = TestPharmacies.Invite(stranger, setup.First.Value);
+        stranger.RevokeInvitation(revoked).IsSuccess.ShouldBeTrue();
+        var open = TestPharmacies.Invite(stranger, setup.Second.Value);
+        stranger.Stored(store);
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        stranger.Membership(revoked).Email.ShouldBe(setup.First, "the person never belonged to this pharmacy, so its revoked invitation is not theirs to forget");
+        stranger.Membership(open).Status.ShouldBe(MembershipStatus.Invited);
+        stranger.Membership(open).Email.ShouldBe(setup.Second);
+        logger.Collector.GetSnapshot().ShouldNotContain(
+            record => record.Message.Contains("invited or active again", StringComparison.Ordinal),
+            "an invitation in a pharmacy the person never belonged to is not theirs, so it is not skipped either");
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#513: another person's membership is never touched, even one holding one of the addresses in the person's own pharmacy.</summary>
+    [Fact]
+    public async Task Another_persons_membership_holding_the_address_keeps_it()
+    {
+        var setup = ReleasedPersonWithTwoAddresses();
+        var other = PersonId.From(Guid.CreateVersion7());
+        var othersMembership = AcceptAs(setup.Home, other, setup.First, "Quentin Other");
+        setup.Home.EndMembership(othersMembership, TestPharmacies.RegisteredAt.PlusDays(2)).IsSuccess.ShouldBeTrue();
+        setup.Home.ClearDomainEvents();
+
+        await Consumer().HandleAsync(new ErasureConfirmationMailRequestedV1(setup.Erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        var others = setup.Home.Membership(othersMembership);
+        others.Person.ShouldBe(other);
+        others.Name.ShouldBe(DisplayName.From("Quentin Other"));
+        others.Email.ShouldBe(setup.First, "another person's membership is never touched, even one holding the same address");
+        setup.Home.Membership(setup.HomeMembership).Email.ShouldBeNull();
+        store.Commits.ShouldBe(1);
+    }
+
     /// <summary>What the mail sender throws when the server refuses the recipient for good (550 5.1.1 on RCPT TO).</summary>
     private static MailNotSentException RecipientRefused() =>
         new("The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.", mayHaveBeenDelivered: false, recipientRefused: true);
@@ -390,7 +480,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
 
     private Erasure StoredErasure()
     {
-        var erasure = Erasure.Request(ErasureId.New(), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
     }

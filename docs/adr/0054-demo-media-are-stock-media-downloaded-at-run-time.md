@@ -1,4 +1,4 @@
-# 0053: Demo media are free stock media, downloaded at run time and pinned in a committed manifest
+# 0054: Demo media are free stock media, downloaded at run time and pinned in a committed manifest
 
 **Status:** Accepted (#505; the owner decided the open questions on 2026-12-01). Amends ADR 0042: it closes the gap "no video chapters" and adds `DemoSeeder:MediaMirror` to the seeder's settings.
 

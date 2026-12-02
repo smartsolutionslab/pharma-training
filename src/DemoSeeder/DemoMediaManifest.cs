@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 
 /// <summary>
-/// The media manifest (docs/adr/0053): every stock video and image the seed may upload, embedded in the seeder as
+/// The media manifest (docs/adr/0054): every stock video and image the seed may upload, embedded in the seeder as
 /// <c>demo-media.json</c> (<c>{ "items": [ ... ] }</c>). <see cref="Validate"/> answers every problem of every item, each
 /// naming the item's id and the field by its name in the JSON: a source page on Pexels or Pixabay, an https download on one
 /// of the stock CDNs, an author, one of the two licences with its own URL, the day and the person who checked it, a sha256

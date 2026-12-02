@@ -63,6 +63,12 @@ case "${1:-}" in
           filters+=(--filter-class "$class")
         fi
       done <<<"$planned"
+      # Without a filter, dotnet test would run every class of the project here, twice over with the other shards, and
+      # silently; a shard below the count with nothing planned (more shards than classes) stops instead (#521).
+      if [ "${#filters[@]}" -eq 0 ]; then
+        echo "Integration shard $shard of $count has no test class planned; plan fewer shards than there are classes." >&2
+        exit 1
+      fi
     else
       while read -r planned_shard class; do
         if [ "$planned_shard" -ne "$count" ]; then

@@ -22,6 +22,9 @@ public class OrganisationLimitsTests
     private const string AcceptPerMinuteKey = "Organisation:AcceptLimit:PerMinute";
     private const string AcceptPerDayKey = "Organisation:AcceptLimit:PerDay";
     private const string AcceptLimit = "organisation.accept-invitation";
+    private const string AlertThresholdKey = "Organisation:ErasureAlert:Threshold";
+    private const string AlertWindowKey = "Organisation:ErasureAlert:Window";
+    private const string OwnerAddressKey = "Mail:OwnerAddress";
 
     [Fact]
     public void Without_configuration_the_limits_are_10_minutes_and_50_mails_a_day()
@@ -131,6 +134,75 @@ public class OrganisationLimitsTests
     {
         OrganisationLimits.RecipientCooldownMinutesKey.ShouldBe(RecipientCooldownKey);
         OrganisationLimits.MailsPerSenderPerDayKey.ShouldBe(SenderCapKey);
+    }
+
+    // #514: one support account's erasures alert the owner beyond a threshold within a window, both in configuration.
+    [Fact]
+    public void The_erasure_alert_defaults_to_more_than_five_within_an_hour_and_no_owner_address()
+    {
+        var settings = ErasureAlertWith();
+
+        settings.Threshold.ShouldBe(5);
+        settings.Window.ShouldBe(TimeSpan.FromHours(1));
+        settings.OwnerAddress.HasValue.ShouldBeFalse();
+        settings.ShouldBe(ErasureAlertSettings.Default);
+    }
+
+    [Fact]
+    public void The_erasure_alert_reads_its_threshold_window_and_owner_address()
+    {
+        var settings = ErasureAlertWith((AlertThresholdKey, "12"), (AlertWindowKey, "00:30:00"), (OwnerAddressKey, "Alerts@Example.com"));
+
+        settings.Threshold.ShouldBe(12);
+        settings.Window.ShouldBe(TimeSpan.FromMinutes(30));
+        settings.OwnerAddress.ShouldBe(Option<EmailAddress>.Some(EmailAddress.From("alerts@example.com")));
+    }
+
+    [Fact]
+    public void A_blank_owner_address_means_none()
+    {
+        var settings = ErasureAlertWith((AlertThresholdKey, "7"), (OwnerAddressKey, " "));
+
+        settings.Threshold.ShouldBe(7, "the threshold is read beside the blank address");
+        settings.OwnerAddress.HasValue.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("x")]
+    [InlineData("10001")]
+    public void A_threshold_that_is_no_whole_number_from_1_to_10000_stops_the_host_naming_the_key(string value)
+    {
+        var stopped = Should.Throw<InvalidOperationException>(() => ErasureAlertWith((AlertThresholdKey, value)), $"{AlertThresholdKey} = \"{value}\" started the host");
+
+        stopped.Message.ShouldContain(AlertThresholdKey);
+    }
+
+    [Theory]
+    [InlineData("00:00:59")]
+    [InlineData("1.00:00:01")]
+    [InlineData("1:00")]
+    [InlineData("abc")]
+    public void A_window_outside_one_minute_to_one_day_stops_the_host_naming_the_key(string value)
+    {
+        var stopped = Should.Throw<InvalidOperationException>(() => ErasureAlertWith((AlertWindowKey, value)), $"{AlertWindowKey} = \"{value}\" started the host");
+
+        stopped.Message.ShouldContain(AlertWindowKey);
+    }
+
+    [Fact]
+    public void An_owner_address_that_is_no_address_stops_the_host_naming_the_key()
+    {
+        var stopped = Should.Throw<InvalidOperationException>(() => ErasureAlertWith((OwnerAddressKey, "not an address")), $"{OwnerAddressKey} = \"not an address\" started the host");
+
+        stopped.Message.ShouldContain(OwnerAddressKey);
+    }
+
+    private static ErasureAlertSettings ErasureAlertWith(params (string Key, string Value)[] settings)
+    {
+        using var provider = ServicesWith(settings);
+        return provider.GetRequiredService<ErasureAlertSettings>();
     }
 
     private static RecipientAndSenderMailLimits RecipientAndSenderLimitsWith(params (string Key, string Value)[] settings)

@@ -107,7 +107,7 @@ public sealed partial class SmtpMailSender : IMailSender
             }
 
             handingOver = true;
-            await client.SendAsync(message, bound.Token);
+            await client.SendAsync(new SmtpSendRequest(message), bound.Token);
         }
         catch (Exception) when (bound.IsCancellationRequested)
         {

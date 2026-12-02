@@ -64,6 +64,8 @@ public class MessagingTopologyTests
         published.ShouldNotContain(Contracts + "Organisation.ErasureConfirmationMailRequestedV1");
         consumed.ShouldNotContain(Contracts + "Organisation.AccountDeletionRequestedV1", "#115 slice 6: the account's deletion is Organisation's own work item");
         published.ShouldNotContain(Contracts + "Organisation.AccountDeletionRequestedV1", "#115 slice 6: the account's deletion is Organisation's own work item");
+        consumed.ShouldNotContain(Contracts + "Organisation.ErasureAlertMailRequestedV1", "#514: the owner's alert is Organisation's own work item");
+        published.ShouldNotContain(Contracts + "Organisation.ErasureAlertMailRequestedV1", "#514: the owner's alert is Organisation's own work item");
         published.ShouldBe(
             [Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested, Contracts + "Organisation.PharmacyRegisteredV1"],
             ignoreOrder: false);

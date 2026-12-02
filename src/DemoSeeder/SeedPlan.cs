@@ -2,7 +2,7 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 
 /// <summary>
 /// What the seeder makes, as data: the users, the pharmacies, the courses and the scenarios driven on them, and the stock
-/// media the courses' video chapters and thumbnails name (docs/adr/0053).
+/// media the courses' video chapters and thumbnails name (docs/adr/0054).
 /// </summary>
 public sealed record SeedPlan(
     DemoEditors Editors,

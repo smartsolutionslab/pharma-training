@@ -118,6 +118,19 @@ export const en: MessageSchema = {
       },
     },
   },
+  catalog: {
+    courses: {
+      intro: 'The published courses. Assign a course to your team.',
+      title: 'Published courses',
+      empty: 'No course has been published yet.',
+      loadFailed: 'The courses could not be loaded.',
+      retry: 'Try again',
+      version: 'Version {number}',
+      validity: 'Valid for one month | Valid for {count} months',
+      assign: 'Assign',
+      assignCourse: 'Assign: {title}',
+    },
+  },
   certification: {
     validity: {
       Valid: 'Valid',
@@ -268,11 +281,8 @@ export const en: MessageSchema = {
       failed: 'The course could not be assigned. Please try again.',
       course: {
         title: 'Choose a course',
-        columns: {
-          title: 'Title',
-          version: 'Version',
-          validity: 'Validity',
-        },
+        chosen: 'Chosen: {title}',
+        version: 'Version {number}',
         months: 'one month | {count} months',
         choose: 'Choose {title}',
         required: 'Choose a course.',
@@ -1194,6 +1204,8 @@ export const en: MessageSchema = {
       'email-not-verified':
         'Your email address has not been verified yet. Verify it with the link in the verification email, then try again.',
       'erasure-not-found': 'This erasure does not exist.',
+      'erasure-pending':
+        'The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete.',
       'erasure-refused-last-manager':
         'The person is the last active manager of a pharmacy. Make another member manager there first.',
       'identity-incomplete': 'Your account gives no name or valid email address. Complete your profile.',

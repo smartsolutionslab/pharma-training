@@ -80,6 +80,39 @@ internal sealed class Mailpit(AspireFixture aspire, TimeSpan? timeout = null)
         return new CaughtMail(message.Subject, message.Text, message.From.Address, [.. message.To.Select(to => to.Address)], found[0].Created);
     }
 
+    /// <summary>
+    /// Waits until Mailpit holds a mail to the address whose text contains <paramref name="text"/>, polling once a second
+    /// for at most the wait, and answers it; fails the test naming the address and text when none arrives. For an address
+    /// many tests mail, such as the owner's alerts (#514), a test picks its own mail by something only it knows.
+    /// </summary>
+    public async Task<CaughtMail> MessageToContainingAsync(string address, string text, CancellationToken cancellationToken)
+    {
+        using var client = new HttpClient { BaseAddress = aspire.App.GetEndpoint("mailpit", "http") };
+        using var expired = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        expired.CancelAfter(wait);
+        var search = new Uri($"/api/v1/search?query={Uri.EscapeDataString($"to:{address}")}", UriKind.Relative);
+
+        while (true)
+        {
+            var result = await client.GetFromJsonAsync<SearchResult>(search, cancellationToken);
+            foreach (var summary in result?.Messages ?? [])
+            {
+                var message = await client.GetFromJsonAsync<Message>(new Uri($"/api/v1/message/{summary.Id}", UriKind.Relative), cancellationToken);
+                if (message is not null && message.Text.Contains(text, StringComparison.Ordinal))
+                {
+                    return new CaughtMail(message.Subject, message.Text, message.From.Address, [.. message.To.Select(to => to.Address)], summary.Created);
+                }
+            }
+
+            if (expired.IsCancellationRequested)
+            {
+                throw new ShouldAssertException($"no mail to {address} containing \"{text}\" within {wait.TotalSeconds:0} s");
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+    }
+
     /// <summary>The number of mails Mailpit holds to the address now, without waiting for any.</summary>
     public async Task<int> CountToAsync(string address, CancellationToken cancellationToken)
     {

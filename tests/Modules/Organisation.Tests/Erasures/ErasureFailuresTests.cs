@@ -18,6 +18,11 @@ public class ErasureFailuresTests
         notFound.Code.ShouldBe("organisation.erasure-not-found");
         notFound.Status.ShouldBe(HttpStatusCode.NotFound);
         notFound.Message.ShouldBe("This erasure does not exist.");
+
+        var pending = ErasureFailures.Pending();
+        pending.Code.ShouldBe("organisation.erasure-pending");
+        pending.Status.ShouldBe(HttpStatusCode.Conflict);
+        pending.Message.ShouldBe("The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete.");
     }
 
     [Fact]

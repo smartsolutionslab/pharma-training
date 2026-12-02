@@ -12,7 +12,8 @@ public class MailSdkStaysInBuildingBlocksTests
 
         violations.Count.ShouldBe(2, string.Join(" | ", violations));
         violations.ShouldContain(violation => violation.Contains("references MailKit,", StringComparison.Ordinal));
-        violations.ShouldContain(violation => violation.Contains("references MimeKit,", StringComparison.Ordinal));
+        // MimeKit 5 keeps MimeMessage in MimeKit.Core; the rule names any MimeKit.* assembly, as it does MailKit.*.
+        violations.ShouldContain(violation => violation.Contains("references MimeKit.Core,", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -129,6 +129,19 @@ export const de = {
       },
     },
   },
+  catalog: {
+    courses: {
+      intro: 'Die veröffentlichten Schulungen. Weisen Sie eine Schulung Ihrem Team zu.',
+      title: 'Veröffentlichte Schulungen',
+      empty: 'Es ist noch keine Schulung veröffentlicht.',
+      loadFailed: 'Die Schulungen konnten nicht geladen werden.',
+      retry: 'Erneut versuchen',
+      version: 'Version {number}',
+      validity: 'Gültig einen Monat | Gültig {count} Monate',
+      assign: 'Zuweisen',
+      assignCourse: 'Zuweisen: {title}',
+    },
+  },
   certification: {
     validity: {
       Valid: 'Gültig',
@@ -281,11 +294,8 @@ export const de = {
       failed: 'Die Schulung konnte nicht zugewiesen werden. Versuchen Sie es erneut.',
       course: {
         title: 'Schulung wählen',
-        columns: {
-          title: 'Titel',
-          version: 'Version',
-          validity: 'Gültigkeit',
-        },
+        chosen: 'Gewählt: {title}',
+        version: 'Version {number}',
         months: 'ein Monat | {count} Monate',
         choose: '{title} wählen',
         required: 'Wählen Sie eine Schulung.',
@@ -1228,6 +1238,8 @@ export const de = {
       'email-not-verified':
         'Ihre E-Mail-Adresse ist noch nicht bestätigt. Bestätigen Sie sie über den Link in der Bestätigungs-E-Mail und versuchen Sie es dann erneut.',
       'erasure-not-found': 'Diese Löschung gibt es nicht.',
+      'erasure-pending':
+        'Die Daten der Person mit dieser Adresse oder diesem Konto werden gerade gelöscht. Bis die Löschung abgeschlossen ist, kann für sie keine Einladung und keine Mitgliedschaft begonnen werden.',
       'erasure-refused-last-manager':
         'Die Person ist die letzte aktive Leitung einer Apotheke. Ernennen Sie dort zuerst ein anderes Mitglied zur Leitung.',
       'identity-incomplete': 'Ihr Konto nennt keinen Namen oder keine gültige E-Mail-Adresse. Ergänzen Sie Ihr Profil.',

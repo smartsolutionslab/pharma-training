@@ -1,6 +1,6 @@
 # 0011: Each service has a broker user of its own
 
-**Status:** Accepted (#183). The owner decided on 2026-11-22, in the review of #180, that each service gets its own broker user and secret parameters in run mode and once published. Amended after the review of 10e2dcd: user names are the modules' and placeholders like the passwords, and the broker's entrypoint fails closed (D3, D4). D5 (#202) adds the integrity of event types, which the owner required before going live in the review of #200.
+**Status:** Accepted (#183). The owner decided on 2026-11-22, in the review of #180, that each service gets its own broker user and secret parameters in run mode and once published. Amended after the review of 10e2dcd: user names are the modules' and placeholders like the passwords, and the broker's entrypoint fails closed (D3, D4). D5 (#202) adds the integrity of event types, which the owner required before going live in the review of #200. To be superseded by [ADR 0053](0053-deployed-messaging-runs-on-azure-service-bus.md) (Azure Service Bus, #532) once its step 5 is merged.
 
 ## Context
 
@@ -63,3 +63,11 @@
 
 - Published, Aspire gave the broker `/var/lib/rabbitmq` on a volume, which Container Apps backs with Azure Files (SMB). RabbitMQ refuses an Erlang cookie that is not `0600` (`Cookie file /var/lib/rabbitmq/.erlang.cookie must be accessible by owner only`), which SMB cannot hold, and stopped at every boot: staging's broker never ran (revision `ActivationFailed` since 2026-11-29). This is the risk "Khepri on the SMB volume" above named, observed.
 - Staging's broker has no volume (`Messaging.cs`). Its users, permissions and topology come from the definitions at every boot (D4); messages its queues hold are lost on a restart, and the services' outboxes send again what it never acknowledged. Production keeps the volume, so it is not deployed with this failure unnoticed: what replaces it, or the broker, is decided in #498 (Azure Service Bus).
+
+## Amendment (2026-12-01, #531): no deployed broker has a volume
+
+- The owner decided on #498, as an interim, that every deployed environment runs the broker without a data volume, production too. Keeping production's volume would deploy a broker that never starts, for the reason staging's did not.
+- So neither published broker has a volume (`Messaging.cs`). `AppHostMessagingTests.No_deployed_broker_has_a_volume` fails if one comes back, in either environment.
+- Run mode is unchanged: a local broker keeps its users and queues on a Docker volume, which holds the cookie's `0600` (`Run_mode_keeps_the_brokers_data_on_a_volume`).
+- **What it costs:** a deployed broker is volatile. At every boot it rebuilds its users, permissions, exchanges, queues and bindings from the definitions and the services' conventions (D4). Messages its queues held are lost on a restart; the services' outboxes keep and resend what the broker never acknowledged, but a message it had acknowledged and not yet delivered is gone. Accepted until Azure Service Bus replaces the broker (#532).
+- The bindings that had to be removed by hand "on an existing data volume" (Consequences) cannot outlive a restart any more.
