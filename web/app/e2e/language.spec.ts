@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './signIn';
+import { chooseInSubmenu } from './submenu';
 
 // The user menu in the header, named after the signed-in user in the language shown.
 const userMenu = (page: Page, name: string) => page.getByRole('banner').getByRole('button', { name });
@@ -14,7 +15,7 @@ test('the user switches to English, keeps it across a reload, and switches back'
 
   await userMenu(page, 'Angemeldet als developer').click();
   await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
-  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await chooseInSubmenu(page, page.getByRole('menuitemradio', { name: 'English' }));
 
   await expect(html).toHaveAttribute('lang', 'en-GB');
   await expect(userMenu(page, 'Signed in as developer')).toBeVisible();
@@ -30,7 +31,7 @@ test('the user switches to English, keeps it across a reload, and switches back'
 
   await userMenu(page, 'Signed in as developer').click();
   await page.getByRole('menuitem', { name: 'Language: English' }).click();
-  await page.getByRole('menuitemradio', { name: 'Deutsch' }).click();
+  await chooseInSubmenu(page, page.getByRole('menuitemradio', { name: 'Deutsch' }));
 
   await expect(userMenu(page, 'Angemeldet als developer')).toBeVisible();
   await expect(html).toHaveAttribute('lang', 'de-DE');
