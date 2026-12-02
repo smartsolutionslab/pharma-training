@@ -12,9 +12,7 @@ public class CourseVersionRetiredV1ConsumerTests
         var copies = new InMemoryCourseVersionCopies();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV1Consumer(copies, copies).HandleAsync(
-            CourseVersionEvents.Published(courseId, courseVersionId, 1, [CourseVersionEvents.Text(1)]),
-            TestContext.Current.CancellationToken);
+        await PublishedVersions.PublishAsync(copies, courseId, courseVersionId, 1, [CourseVersionEvents.Text(1)]);
 
         await new CourseVersionRetiredV1Consumer(copies, copies).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
 
@@ -63,9 +61,7 @@ public class CourseVersionRetiredV1ConsumerTests
         var courseVersionId = Guid.CreateVersion7();
 
         await new CourseVersionRetiredV1Consumer(copies, copies).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
-        await new CourseVersionPublishedV1Consumer(copies, copies).HandleAsync(
-            CourseVersionEvents.Published(courseId, courseVersionId, 1, [CourseVersionEvents.Text(1)]),
-            TestContext.Current.CancellationToken);
+        await PublishedVersions.PublishAsync(copies, courseId, courseVersionId, 1, [CourseVersionEvents.Text(1)]);
 
         copies.Versions.ShouldHaveSingleItem().Id.ShouldBe(courseVersionId);
         copies.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
