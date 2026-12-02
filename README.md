@@ -341,7 +341,7 @@ A release whose migration backfills `announced_events` for a type the sweeps did
 
 The first deploy with Service Bus ([ADR 0053](docs/adr/0053-deployed-messaging-runs-on-azure-service-bus.md)) replaces RabbitMQ in an environment that already runs. The new revisions have no RabbitMQ transport, so a message still on its way through RabbitMQ when they start would be lost or refused. Drain it first, then deploy. An environment deployed for the first time with Service Bus needs none of this.
 
-**Not before #547**, which keeps a course version's content out of its event: without it, a large course version's announcement exceeds Standard's 256 KB limit and stays in Editorial's outbox.
+**Not before #547 and #553.** #547 sends a course version's content by claim check, and #553 stops Editorial sending the older events that still embed it (`CourseVersionPublishedV1` and `V2`, `TestDefinitionPublishedV1`). Until both have merged, a large course version's announcement exceeds Standard's 256 KB limit and stays in Editorial's outbox.
 
 1. **Once per environment, before the deploy** (as someone who may register providers and assign roles in the subscription):
    - Register the provider and wait until it is registered: `az provider register --namespace Microsoft.ServiceBus`, then `az provider show --namespace Microsoft.ServiceBus --query registrationState` answers `"Registered"`.

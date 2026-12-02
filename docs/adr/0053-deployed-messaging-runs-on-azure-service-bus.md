@@ -153,8 +153,8 @@ secrets have nothing left to test or set, so leaving them for later pull request
 - **Keys for the emulator alone.** A host refuses a connection string that carries a key unless it is the emulator's
   (`UseDevelopmentEmulator=true`), so a published service never starts on a key, whatever the namespace allows.
 - **Owner decisions on review (2026-12-02, on #532).**
-  - Standard's 256 KB message limit: a course version's content travels by claim check (#547). #532 is not deployed to
-    Azure before that lands.
+  - Standard's 256 KB message limit: a course version's content travels by claim check (#547), and Editorial stops
+    sending the older events that still embed it (#553). #532 is not deployed to Azure before both have merged.
   - The switch itself is drained first, by the README's "Switch messaging from RabbitMQ to Service Bus".
     `RabbitMqOutboxCutover` in the MigrationRunner is a backstop for outgoing envelopes, not a migration of the inbox
     or the dead letters, which a new host refuses as not having come through their event's topic.
