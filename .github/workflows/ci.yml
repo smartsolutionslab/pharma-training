@@ -113,6 +113,8 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    # A broken web image fails frontend, the check the board and the review step watch, not only a job of its own (#568).
+    needs: web-image
     # Measured (#126): runs took at most 3.5 minutes.
     timeout-minutes: 10
     steps:
