@@ -28,13 +28,13 @@ internal sealed class MediaLibrary(HttpClient http, Uri? mirror)
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
-            using var response = await http.SendAsync(request, cancellationToken);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 throw new SeedingException($"Downloading the media item {item.Id} answered {(int)response.StatusCode}.");
             }
 
-            content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            content = await ReadBoundedAsync(item, response.Content, cancellationToken);
         }
         catch (HttpRequestException failure)
         {
@@ -57,5 +57,41 @@ internal sealed class MediaLibrary(HttpClient http, Uri? mirror)
 
         downloaded[item.Id] = content;
         return content;
+    }
+
+    /// <summary>
+    /// The most bytes an item may have: its kind's limit (16,000,000 for a video, 2 MiB for an image, docs/adr/0056), also
+    /// for a mirror's bytes, which are not checked against the manifest.
+    /// </summary>
+    private static long MostBytesOf(DemoMedia item) =>
+        item.Kind == DemoMediaKind.Video ? DemoMediaManifest.MostVideoBytes : DemoMediaManifest.MostImageBytes;
+
+    /// <summary>
+    /// Reads the answer only up to the item's limit (review of #574): a declared or actual length above it stops the run
+    /// before more is read, so an unexpectedly large answer never fills the seeder's memory.
+    /// </summary>
+    private static async Task<byte[]> ReadBoundedAsync(DemoMedia item, HttpContent body, CancellationToken cancellationToken)
+    {
+        var most = MostBytesOf(item);
+        if (body.Headers.ContentLength > most)
+        {
+            throw new SeedingException($"The media item {item.Id} has more than {most} bytes; it is not uploaded.");
+        }
+
+        await using var stream = await body.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81_920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > most)
+            {
+                throw new SeedingException($"The media item {item.Id} has more than {most} bytes; it is not uploaded.");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 }
