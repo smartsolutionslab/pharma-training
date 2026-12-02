@@ -38,7 +38,7 @@ internal static class AssessmentAttempts
         var definition = Definition(Guid.CreateVersion7());
         if (withDefinition)
         {
-            await DeliverAsync(aspire, DefinitionType, definition, cancellationToken);
+            await DeliverAsync(aspire, definition, cancellationToken);
         }
 
         var completed = Completed(definition.CourseVersionId, LearningSessions.SubjectOf(client));

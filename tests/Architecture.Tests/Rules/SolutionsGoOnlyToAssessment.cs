@@ -7,7 +7,10 @@ public sealed class SolutionsGoOnlyToAssessment : IArchitectureRule
 {
     public const string AllowedAssembly = "SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application";
 
-    public string Description => $"Only Assessment's Application ({AllowedAssembly}, matched by its exact name) may have a *Consumer that takes {nameof(TestDefinitionPublishedV1)}, which carries every question's solution (docs/domain/README.md). It checks Wolverine consumers only: what an endpoint answers is not checked here.";
+    /// <summary>What carries the solutions: the test definition V1 itself, V2's claim check on them and the document it points at (#547).</summary>
+    private static readonly Type[] Guarded = [typeof(TestDefinitionPublishedV1), typeof(TestDefinitionPublishedV2), typeof(TestDefinitionContentV1)];
+
+    public string Description => $"Only Assessment's Application ({AllowedAssembly}, matched by its exact name) may have a *Consumer with a method that takes {nameof(TestDefinitionPublishedV1)}, which carries every question's solution (docs/domain/README.md), {nameof(TestDefinitionPublishedV2)}, which carries a URL to them, or {nameof(TestDefinitionContentV1)}, the document that URL points at (#547, docs/adr/0054). It checks Wolverine consumers only: what an endpoint answers is not checked here.";
 
     public static IEnumerable<string> Violations(IEnumerable<Type> types, string allowedAssembly)
     {
@@ -18,11 +21,17 @@ public sealed class SolutionsGoOnlyToAssessment : IArchitectureRule
             && type.Name.EndsWith("Consumer", StringComparison.Ordinal)
             && !string.Equals(type.Assembly.GetName().Name, allowedAssembly, StringComparison.Ordinal)))
         {
-            var consumes = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-                .Any(method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(TestDefinitionPublishedV1)));
-            if (consumes)
+            var taken = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+                .SelectMany(method => method.GetParameters())
+                .Select(parameter => parameter.ParameterType)
+                .Where(Guarded.Contains)
+                .Distinct()
+                .Select(guarded => guarded.Name)
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            if (taken.Count > 0)
             {
-                yield return $"{type.FullName} in {type.Assembly.GetName().Name} takes {nameof(TestDefinitionPublishedV1)}; only Assessment may receive the questions' solutions.";
+                yield return $"{type.FullName} in {type.Assembly.GetName().Name} takes {string.Join(", ", taken)}; only Assessment may receive the questions' solutions.";
             }
         }
     }

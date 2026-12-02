@@ -20,9 +20,13 @@ public class MessagingTopologyTests
 
     private const string CourseVersionPublishedV2 = Contracts + "Editorial.CourseVersionPublishedV2";
 
+    private const string CourseVersionPublishedV3 = Contracts + "Editorial.CourseVersionPublishedV3";
+
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
     private const string TestDefinitionPublished = Contracts + "Editorial.TestDefinitionPublishedV1";
+
+    private const string TestDefinitionPublishedV2 = Contracts + "Editorial.TestDefinitionPublishedV2";
 
     private const string InvitationMailRequested = Contracts + "Organisation.InvitationMailRequestedV1";
 
@@ -40,15 +44,25 @@ public class MessagingTopologyTests
 
     private const string LearningSessionStarted = Contracts + "Learning.LearningSessionStartedV1";
 
-    /// <summary>#509: Catalog takes the published version from V2, no longer from V1, and copies the released thumbnail.</summary>
+    private const string CatalogContentRequested = Contracts + "Catalog.CatalogCourseVersionContentRequestedV1";
+
+    private const string LearningContentRequested = Contracts + "Learning.LearningCourseVersionContentRequestedV1";
+
+    private const string AssessmentTestDefinitionRequested = Contracts + "Assessment.AssessmentTestDefinitionRequestedV1";
+
+    /// <summary>
+    /// #509: Catalog copies the released thumbnail. #547: it takes the published version from V3, no longer from V2, and
+    /// asks Editorial for its content again when the claim check expired (docs/adr/0054).
+    /// </summary>
     [Fact]
-    public void Catalog_consumes_the_thumbnail_release_v2_of_the_published_version_and_its_retirement_and_publishes_none()
+    public void Catalog_consumes_the_thumbnail_release_v3_of_the_published_version_and_its_retirement_and_publishes_its_content_request()
     {
         var (consumed, published) = MessagingTopology.Of("catalog");
 
-        consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired], ignoreOrder: false);
+        consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired], ignoreOrder: false);
         consumed.ShouldNotContain(CourseVersionPublished);
-        published.ShouldBeEmpty();
+        consumed.ShouldNotContain(CourseVersionPublishedV2);
+        published.ShouldBe([CatalogContentRequested], ignoreOrder: false);
     }
 
     /// <summary>#115: Organisation announces the erasure to every service and records Certification's, Compliance's, Editorial's and Learning's completions as steps.</summary>
@@ -74,26 +88,48 @@ public class MessagingTopologyTests
     /// <summary>
     /// #115: Editorial consumes the erasure request, its only event from another module, and announces its completion.
     /// #503: it announces a published version in V2 beside V1, and releases its thumbnail, so its user may publish to both
-    /// exchanges, and it alone (ADR 0011 D5).
+    /// exchanges, and it alone (ADR 0011 D5). #547: and in V3, whose content travels by claim check (docs/adr/0054), and it
+    /// releases a version again when Catalog or Learning asks for its content, or Assessment for its test definition; its test
+    /// goes out as test definition V2 too, whose questions travel by claim check.
     /// </summary>
     [Fact]
-    public void Editorial_publishes_the_test_definition_the_released_files_and_its_erasure_completion_beside_the_course_versions_and_consumes_the_erasure_request()
+    public void Editorial_publishes_the_test_definition_the_released_files_and_its_erasure_completion_beside_the_course_versions_and_consumes_the_erasure_request_and_the_content_requests()
     {
         var (consumed, published) = MessagingTopology.Of("editorial");
 
-        consumed.ShouldBe([PersonErasureRequested], ignoreOrder: false);
-        published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished], ignoreOrder: false);
+        consumed.ShouldBe([AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested], ignoreOrder: false);
+        published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2], ignoreOrder: false);
     }
 
-    /// <summary>#509: Compliance takes the published version from V2, no longer from V1, and copies the released thumbnail.</summary>
+    /// <summary>
+    /// #547: Assessment takes the published test from test definition V2, no longer from V1, and asks Editorial for its
+    /// test definition again when the claim check expired (docs/adr/0054); it publishes its attempts' outcomes as before.
+    /// </summary>
+    [Fact]
+    public void Assessment_consumes_test_definition_v2_and_the_content_completions_and_publishes_its_test_definition_request_beside_the_outcomes()
+    {
+        var (consumed, published) = MessagingTopology.Of("assessment");
+
+        consumed.ShouldNotContain(TestDefinitionPublished);
+        consumed.ShouldBe([TestDefinitionPublishedV2, ContentCompleted], ignoreOrder: false);
+        published.ShouldBe(
+            [AssessmentTestDefinitionRequested, Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Assessment.TestFailedV1", Contracts + "Assessment.TestPassedV1"],
+            ignoreOrder: false);
+    }
+
+    /// <summary>
+    /// #509: Compliance takes the published version from V2, no longer from V1, and copies the released thumbnail. #547:
+    /// it takes it from V3, no longer from V2 (docs/adr/0054).
+    /// </summary>
     [Fact]
     public void Compliance_consumes_the_course_versions_the_memberships_the_learning_progress_and_the_certificates()
     {
         var (consumed, _) = MessagingTopology.Of("compliance");
 
         consumed.ShouldNotContain(CourseVersionPublished);
+        consumed.ShouldNotContain(CourseVersionPublishedV2);
         consumed.ShouldBe(
-            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
+            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
             ignoreOrder: false);
     }
 
@@ -105,6 +141,17 @@ public class MessagingTopologyTests
 
         consumed.ShouldContain(PersonErasureRequested);
         published.ShouldContain(ComplianceErasureCompleted);
+    }
+
+    /// <summary>#547: Certification takes the published version from V3, no longer from V1 (docs/adr/0054).</summary>
+    [Fact]
+    public void Certification_consumes_the_published_course_version_from_v3_only()
+    {
+        var (consumed, _) = MessagingTopology.Of("certification");
+
+        consumed.ShouldNotContain(CourseVersionPublished);
+        consumed.ShouldNotContain(CourseVersionPublishedV2);
+        consumed.ShouldContain(CourseVersionPublishedV3);
     }
 
     /// <summary>
@@ -125,17 +172,18 @@ public class MessagingTopologyTests
     /// #41: Learning copies the files Editorial releases, so its queue is bound to their exchange too; #194: it keeps a
     /// copy of the memberships, so it is bound to Organisation's three membership exchanges; #195: it keeps the
     /// retirements, so it is bound to the retirement's exchange; #42: it reopens or finishes a session on Assessment's
-    /// test outcomes, so it is bound to their two exchanges.
+    /// test outcomes, so it is bound to their two exchanges. #547: it takes the published version from V3, no longer from
+    /// V1, and asks Editorial for its content again when the claim check expired (docs/adr/0054).
     /// </summary>
     [Fact]
-    public void Learning_consumes_the_course_versions_the_released_files_and_the_memberships_and_publishes_its_session_events()
+    public void Learning_consumes_the_course_versions_the_released_files_and_the_memberships_and_publishes_its_session_events_and_its_content_request()
     {
         var (consumed, published) = MessagingTopology.Of("learning");
 
         consumed.ShouldBe(
-            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Assessment.TestPassedV1", ChapterFilesReleased, CourseVersionPublished, CourseVersionRetired, Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
+            [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Assessment.TestPassedV1", ChapterFilesReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
             ignoreOrder: false);
-        published.ShouldBe([Contracts + "Learning.ContentCompletedV1", LearningErasureCompleted, Contracts + "Learning.LearningSessionStartedV1"], ignoreOrder: false);
+        published.ShouldBe([Contracts + "Learning.ContentCompletedV1", LearningContentRequested, LearningErasureCompleted, Contracts + "Learning.LearningSessionStartedV1"], ignoreOrder: false);
     }
 
     /// <summary>#42: Learning reopens the failed chapters on the exhaustion and finishes the session on the passed test.</summary>
@@ -153,15 +201,16 @@ public class MessagingTopologyTests
     {
         var (consumed, published) = MessagingTopology.Of("learning");
 
-        consumed.ShouldContain(CourseVersionPublished);
+        consumed.ShouldContain(CourseVersionPublishedV3);
+        consumed.ShouldNotContain(CourseVersionPublished);
         consumed.ShouldContain(CourseVersionRetired);
-        published.ShouldBe([ContentCompleted, LearningErasureCompleted, LearningSessionStarted], ignoreOrder: false);
+        published.ShouldBe([ContentCompleted, LearningContentRequested, LearningErasureCompleted, LearningSessionStarted], ignoreOrder: false);
     }
 
     [Fact]
     public void The_module_is_matched_ignoring_case()
     {
-        MessagingTopology.Of("Catalog").Consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired], ignoreOrder: false);
+        MessagingTopology.Of("Catalog").Consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired], ignoreOrder: false);
     }
 
     [Fact]

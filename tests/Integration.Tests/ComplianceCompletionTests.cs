@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class ComplianceCompletionTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const string IssuedType = "SmartSolutionsLab.PharmaTraining.Contracts.Certification.CertificateIssuedV1";
     private const string CompletedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Compliance.AssignmentCompletedV1";
 
@@ -33,7 +33,7 @@ public class ComplianceCompletionTests(AspireFixture aspire)
         var pharmacyA = await PharmacyAsync(cancellationToken);
         var pharmacyB = await PharmacyAsync(cancellationToken);
         var course = Published(Guid.CreateVersion7());
-        await DeliverAsync(PublishedType, course, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
 
         // A warm-up completion, so Compliance has sent an announcement and Wolverine has declared its exchange.
@@ -88,7 +88,7 @@ public class ComplianceCompletionTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var setting = await PharmacyAsync(cancellationToken);
         var course = Published(Guid.CreateVersion7());
-        await DeliverAsync(PublishedType, course, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
         await AssignAsync(manager, setting.Pharmacy, course.CourseId, setting.EmployeeA, Today().AddDays(30), cancellationToken);
 
@@ -178,6 +178,11 @@ public class ComplianceCompletionTests(AspireFixture aspire)
 
         return rows;
     }
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
 
     private sealed record Setting(Guid Pharmacy, Guid EmployeeA, Guid EmployeeB);
 

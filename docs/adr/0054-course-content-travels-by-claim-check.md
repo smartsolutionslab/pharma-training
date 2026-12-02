@@ -1,0 +1,95 @@
+# 0054: A course version's content travels by claim check, and a consumer asks for a new release when its URL expired
+
+**Status:** Accepted (#547; the owner chose this read mechanism over consumers reading Editorial's container, and put the test definition in scope, on 2026-12-02). The owner decided on #532 (2026-12-02) that a published version's content travels by
+claim check; #547 left it to the spec to decide how a consumer reads it after a retry, a republish or a replay days
+later. Amends ADR 0002 (Editorial writes content documents with `IBlobWrites` and releases them like files; modules read
+a claim check with `IClaimCheckReads`), ADR 0019 (the republish sends `CourseVersionPublishedV3` and
+`TestDefinitionPublishedV2`) and ADR 0051 (the order of a version's events). Spec:
+[`docs/specs/547-course-content-claim-check.md`](../specs/547-course-content-claim-check.md).
+
+## Context
+
+- Azure Service Bus Standard refuses a message above 256 KB (ADR 0053); the emulator does not. `CourseVersionPublishedV1`
+  and `V2` carry every chapter with its text (up to 200,000 characters each, no chapter cap), and
+  `TestDefinitionPublishedV1` up to 50 questions with 10 options of 400 characters, about 310 KB in plain ASCII and more
+  once JSON escapes non-ASCII. Such an event cannot be sent and stays in Editorial's outbox.
+- Only Catalog keeps chapter text; Learning keeps the chapter structure; Certification and Compliance keep no chapter;
+  Assessment keeps the questions with their solutions.
+- ADR 0002 (c): each service signs for, and reads, its own container alone; another module's blob is read only through a
+  read URL that module signed, at most 15 minutes long, and copied into the reader's own container with `IBlobCopies`.
+  Read access for Learning on Editorial's container, Learning asking Editorial over HTTP, and Editorial writing into
+  Learning's container were each rejected there.
+- The file and thumbnail releases already work that way. A consumer that has not copied within 15 minutes fails,
+  is dead-lettered, and a replay fails again until an editor republishes (ADR 0002, ADR 0019). For a file that loses a
+  file; for a version's chapters it would lose the version in Catalog and Learning.
+- Dead letters stay in `wolverine_dead_letters` until replayed; nothing expires them.
+
+## Options
+
+- **A. A 15-minute read URL in the event, copied on first sight (the file pattern).** Retries within minutes work. A
+  replay after expiry fails, and the version stays missing until an editor republishes. Rejected: the issue asks that a
+  replay days later not lose the event.
+- **B. A longer-lived SAS.** A user delegation SAS lives at most 7 days, so a later replay still fails, and it puts a
+  week-long bearer credential for Editorial's blobs into every outbox row and dead letter. It amends
+  `BlobUrlLifetime`'s 15-minute maximum. Rejected.
+- **C. Consumers' identities read Editorial's published documents directly** (a container of published content, or a
+  prefix of Editorial's, with Storage Blob Data Reader for each consumer's identity, and a second connection string per
+  consumer in run mode). Never expires and needs no protocol. Rejected here because it reverses ADR 0002 (c), which the
+  owner accepted and which named this alternative as rejected; it remains open to the owner as an amendment of ADR 0002.
+- **D. Copy on first sight; when the URL has expired, ask Editorial for a new release.** Chosen.
+- Also rejected: the consumer asking Editorial over HTTP (no service-to-service calls); Editorial copying into each
+  consumer's container (it would sign for containers not its own); a Service Bus feature such as large messages
+  (Premium only, ADR 0053 keeps Standard).
+
+## Decision
+
+- **Editorial stores the content in its own container, content-addressed and create-only.** At publish and at every
+  republish or release, before the outbox's transaction opens, Editorial serializes the version's chapters
+  (`CourseVersionContentV1`) and its test (`TestDefinitionContentV1`, which carries the solutions) with
+  `ContentDocuments` (`src/Contracts/Editorial`, System.Text.Json web defaults), hashes each with SHA-256, and writes it
+  with `IBlobWrites` under `course-versions/{version}/published/content-{sha256}.json` and
+  `.../test-definition-{sha256}.json` (`application/json`). The hash in the name means a publish that lost its race
+  leaves an orphan no later publish can collide with, and a republish of the same version finds its blob there.
+- **The events carry identity and a claim check, never content.** `CourseVersionPublishedV3` (V2's fields without
+  `Chapters`, plus `ContentReleaseV1 Content`) and `TestDefinitionPublishedV2` (V1's fields without `Questions`, plus
+  `ContentReleaseV1 Questions`); `ContentReleaseV1(string Sha256, Uri ReadUrl, DateTimeOffset ExpiresAt)`, the URL signed
+  as ADR 0002 signs any read URL (15 minutes, `Attachment("application/json")`). Both are bounded, a few KB each.
+- **A consumer reads only its own copy once it has one** (`IClaimCheckReads`, `src/BuildingBlocks/Storage`): its own copy
+  `course-versions/{version}/content-{sha256}.json` (Assessment: `test-definition-{sha256}.json`) if present; otherwise,
+  while the URL has more than a minute left, `IBlobCopies` copies Editorial's blob into it; the bytes' SHA-256 must equal
+  the event's, or the message is dead-lettered at once (`IPermanentMessageFailure`). A retry or a replay after the copy
+  needs no URL.
+- **An expired claim check is a request, not a failure.** With no copy and an expired URL, the consumer publishes a
+  request of its own (`CatalogCourseVersionContentRequestedV1`, `LearningCourseVersionContentRequestedV1`,
+  `AssessmentTestDefinitionRequestedV1`, each `(Guid CourseVersionId)`), stores nothing, and completes. Editorial
+  consumes each and runs `ReleaseCourseVersionContent`: for a version it published (superseded and retired included) it
+  writes its documents again (a no-op unless one went missing), signs fresh URLs and publishes V3 and test definition V2
+  for that version alone. Every receiver deduplicates on the version id. A request for a version Editorial never
+  published is logged and dropped.
+- **Who reads content.** Catalog (chapters with text) and Learning (the structure) read `CourseVersionContentV1`;
+  Assessment reads `TestDefinitionContentV1`. Certification and Compliance use V3's identity fields and never touch the
+  claim check. Only Assessment may consume `TestDefinitionPublishedV2` or read `TestDefinitionContentV1`
+  (`SolutionsGoOnlyToAssessment`).
+- **V1, V2 and test definition V1 keep being published, unconsumed,** in the order V1, V2, V3, test definition V1,
+  test definition V2, file release, thumbnail release, retired. A follow-up stops them.
+
+## Consequences
+
+- No integration event's body grows with a course's content once the follow-up stops V1, V2 and test definition V1;
+  until then those three can still wait in Editorial's outbox on Service Bus Standard for a large version, without
+  holding back V3 or anything else (Wolverine sends per topic).
+- A replay days later works without an editor: one request and one release, a few KB each. A backlog longer than 14
+  minutes may cost another round; it converges once the backlog clears.
+- No new Azure resource, role assignment, credential or setting. Five new topics (34 events of the emulator's room for
+  about 45). Editorial consumes events of Catalog, Learning and Assessment, as Organisation consumes every module's
+  erasure completion (ADR 0036).
+- The content is stored up to three times (Editorial, Catalog, Learning) and the test twice; none of it is ever deleted
+  and it joins ADR 0002's cleanup follow-up. It holds no personal data.
+- A content document is as large as its version; a consumer reads its own copy into memory once, as it did the message.
+- `ChapterFilesReleasedV1` still grows with the number of PDF and video chapters (roughly 300 pass 256 KB); a cap on
+  chapters or a release per file is the owner's decision, left to a follow-up.
+- Deploy: remove by hand the durable bindings of V1, V2 and test definition V1 to their former consumers' queues on a
+  broker that keeps its data (ADR 0011), or the subscriptions on Service Bus if the deployment leaves them, then run the
+  republish once (ADR 0019), as ADR 0051 required for V2.
+- `0054` was the next free number when this was written (0002 and 0007 are each held twice already). If it is taken when
+  #547 merges, this file and every reference to it are renumbered.

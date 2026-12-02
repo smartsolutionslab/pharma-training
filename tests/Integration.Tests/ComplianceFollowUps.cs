@@ -21,7 +21,7 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     public const string AssignedExchange = "SmartSolutionsLab.PharmaTraining.Contracts.Compliance.CourseAssignedV1";
 
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const int Yearly = 12;
 
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
@@ -47,7 +47,7 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
         await DeliverAsync(StartedType, Started(employeeA, pharmacy, await organisation.NameOfAsync("employee-a"), "Pta", "Employee"), cancellationToken);
         await DeliverAsync(StartedType, Started(employeeB, pharmacy, await organisation.NameOfAsync("employee-b"), "Pka", "Employee"), cancellationToken);
         var course = Published(Guid.CreateVersion7());
-        await DeliverAsync(PublishedType, course, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
 
         using var client = await aspire.CreateHostClientAsync("developer");
         using var response = await client.PostAsJsonAsync(
@@ -203,6 +203,11 @@ internal sealed class ComplianceFollowUps(AspireFixture aspire)
     }
 
     /// <summary>The yearly assignment: its pharmacy, learner, assigner (the developer's subject), course and when it was made.</summary>
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+
     public sealed record Recurring(Guid Pharmacy, Guid Learner, Guid AssignedBy, Guid Course, Guid CourseVersion, Guid Assignment, DateTimeOffset AssignedAt);
 
     public sealed record FollowUpRow(Guid Id, DateOnly DueDate, string Status, int? RecurrenceMonths, Guid AssignedBy, DateTimeOffset AssignedAt);

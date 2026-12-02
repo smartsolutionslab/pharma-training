@@ -32,8 +32,7 @@ public class GetCourseVersionTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        var published = CourseVersionEvents.PublishedV2(courseId, courseVersionId, 2, "Kühlkette in der Apotheke");
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken);
+        var chapters = await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 2, "Kühlkette in der Apotheke");
 
         var read = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
 
@@ -47,9 +46,9 @@ public class GetCourseVersionTests
         version.Status.ShouldBe(CatalogCourseVersionStatus.Current);
         version.Description.ShouldBeNull();
         version.ThumbnailUrl.ShouldBeNull();
-        var text = published.Chapters.Single(chapter => chapter.Position == 1);
-        var video = published.Chapters.Single(chapter => chapter.Position == 2);
-        var pdf = published.Chapters.Single(chapter => chapter.Position == 3);
+        var text = chapters.Single(chapter => chapter.Position == 1);
+        var video = chapters.Single(chapter => chapter.Position == 2);
+        var pdf = chapters.Single(chapter => chapter.Position == 3);
         version.Chapters.ShouldBe(
         [
             new CatalogChapterDto(text.ChapterId, 1, "Grundlagen", CatalogChapterKind.Text, null, "# Grundlagen\n\nKühlkette **immer** einhalten."),
@@ -67,7 +66,7 @@ public class GetCourseVersionTests
         var store = new InMemoryCourseVersionStore();
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 1, "Hygiene"), TestContext.Current.CancellationToken);
+        await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 1, "Hygiene");
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(CourseVersionEvents.Retired(courseId, courseVersionId), TestContext.Current.CancellationToken);
 
         var read = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(new GetCourseVersion(courseVersionId), TestContext.Current.CancellationToken);
@@ -179,9 +178,7 @@ public class GetCourseVersionTests
     {
         var store = new InMemoryCourseVersionStore();
         var courseVersionId = Guid.CreateVersion7();
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
-            CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", "Hygiene in der Apotheke:\nHände, Flächen, Geräte."),
-            TestContext.Current.CancellationToken);
+        await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", "Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
 
         var read = await ReadAsync(store, courseVersionId);
 
@@ -292,10 +289,8 @@ public class GetCourseVersionTests
         json.ShouldBe("\"Video\"");
     }
 
-    private static Task PublishAsync(InMemoryCourseVersionStore store, Guid courseId, Guid courseVersionId, int versionNumber) =>
-        new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
-            CourseVersionEvents.PublishedV2(courseId, courseVersionId, versionNumber, $"Hygiene {versionNumber}"),
-            TestContext.Current.CancellationToken);
+    private static async Task PublishAsync(InMemoryCourseVersionStore store, Guid courseId, Guid courseVersionId, int versionNumber) =>
+        await PublishedVersions.PublishAsync(store, courseId, courseVersionId, versionNumber, $"Hygiene {versionNumber}");
 
     private static async Task<CatalogCourseVersionDto> ReadAsync(InMemoryCourseVersionStore store, Guid courseVersionId, IBlobUrls? urls = null)
     {
