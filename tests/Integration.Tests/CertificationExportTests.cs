@@ -351,8 +351,9 @@ public class CertificationExportTests(AspireFixture aspire)
     public async Task A_pharmacy_that_keeps_two_years_leaves_out_a_certificate_issued_three_years_ago()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        using var developer = await aspire.CreateHostClientAsync("developer");
-        var pharmacy = await ManagedPharmacyAsync(aspire, developer, cancellationToken);
+        // Its period reaches today, so its manager is its own: developer receives other tests' certificates now (#540).
+        await using var manager = await OwnManager.StartAsync(aspire, cancellationToken);
+        var pharmacy = manager.Pharmacy;
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
@@ -364,9 +365,9 @@ public class CertificationExportTests(AspireFixture aspire)
         var from = DayOf(now.AddYears(-3).AddDays(-3));
         var to = DayOf(now);
 
-        var before = await ExportAsync(developer, pharmacy, from, to, cancellationToken);
-        await KeepAsync(developer, pharmacy, 2, cancellationToken);
-        var after = await ExportAsync(developer, pharmacy, from, to, cancellationToken);
+        var before = await ExportAsync(manager.Client, pharmacy, from, to, cancellationToken);
+        await KeepAsync(manager.Client, pharmacy, 2, cancellationToken);
+        var after = await ExportAsync(manager.Client, pharmacy, from, to, cancellationToken);
 
         before.ExportedIds().ShouldBe([threeYearsOld, oneYearOld]);
         after.ExportedIds().ShouldBe([oneYearOld]);
