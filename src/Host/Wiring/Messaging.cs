@@ -33,6 +33,13 @@ public static class Messaging
         var subscription = configuration["Messaging:Subscription"]
             ?? throw new InvalidOperationException("Messaging:Subscription is missing; the AppHost names the service's subscription after its module.");
 
+        // Keyless everywhere but the emulator (docs/adr/0053): a key for a real namespace would work for as long as its local
+        // authentication is on, so the host refuses it rather than relying on the namespace to.
+        if (IsConnectionString(broker) && !IsEmulator(broker))
+        {
+            throw new InvalidOperationException("Connection string 'messaging' carries a key for a namespace; only the emulator's may (UseDevelopmentEmulator=true). Published, a service is given the namespace's address and reaches it under its own managed identity (docs/adr/0053).");
+        }
+
         // The purge of a person's stored messages (#115) runs over the service's own database, on a data source of its own,
         // keyed so nothing else in the host takes it for its connections.
         services.AddKeyedSingleton(nameof(PersonalMessagePurge), (_, _) => NpgsqlDataSource.Create(database));
@@ -140,6 +147,11 @@ public static class Messaging
     /// published service is given and reaches under its own identity.
     /// </summary>
     private static bool IsConnectionString(string broker) => broker.Contains("Endpoint=", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The emulator's connection string, which Aspire marks <c>UseDevelopmentEmulator=true</c>.</summary>
+    private static bool IsEmulator(string broker) =>
+        broker.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(part => string.Equals(part, "UseDevelopmentEmulator=true", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The namespace's host, <c>&lt;name&gt;.servicebus.windows.net</c>, of the address Aspire publishes.</summary>
     private static string FullyQualifiedNamespace(string broker) =>
