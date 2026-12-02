@@ -13,7 +13,7 @@
 29 BrokerPublisherRecoveryTests
 28 ComplianceLocalCopiesTests
 25 ComplianceAssignmentsTests
-24 DemoSeederTests
+50 DemoSeederTests
 21 CertificationVerificationTests
 18 SweptEventIndexTests
 13 ComplianceAssignmentChangesTests

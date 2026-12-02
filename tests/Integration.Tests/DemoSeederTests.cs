@@ -43,7 +43,10 @@ public class DemoSeederTests(AspireFixture aspire)
     public async Task Seeding_twice_leaves_the_counts_of_the_first_run()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        await using var mirror = await SyntheticMediaMirror.StartAsync(cancellationToken);
         var settings = await SettingsAsync(cancellationToken);
+        // Both runs take the media from the loopback mirror, never from Pexels or Pixabay (docs/adr/0056).
+        settings["DemoSeeder:MediaMirror"] = mirror.Address;
 
         var first = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
@@ -53,14 +56,16 @@ public class DemoSeederTests(AspireFixture aspire)
         seeded.ShouldSatisfyAllConditions(
             counts => counts.Pharmacies.ShouldBe($"{Rosen}, {Markt}, {Loewen}"),
             counts => counts.Members.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23"),
-            counts => counts.Versions.ShouldBe(5, "Four first versions and the Hygiene's second."),
+            counts => counts.Versions.ShouldBe(109, "Four first versions, the Hygiene's second and the 104 catalog courses of #505."),
             counts => counts.Hygiene.ShouldBe("1=Superseded, 2=Published"),
-            counts => counts.CatalogTitles.ShouldBe(4),
+            counts => counts.CatalogTitles.ShouldBe(108, "The four courses of #457 and the 104 catalog courses of #505."),
             counts => counts.MatrixRows.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23", "The Löwen matrix has two pages at the default size 20."),
             counts => counts.MatrixStates.ShouldContain($"{Rosen}: Completed=1, InProgress=1, Locked=1, Open=3"),
             counts => counts.MatrixStates.ShouldContain($"{Loewen}: Completed=6, InProgress=4, Open=34"),
             counts => counts.Certificates.ShouldBe(10, "Ten certificates, each with its PDF rendered."),
             counts => counts.InvitationMails.ShouldBe(29, "One invitation to each employee's address."));
+
+        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(52, "The first run took each of the manifest's 26 videos and 26 images from the mirror.");
 
         var second = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
