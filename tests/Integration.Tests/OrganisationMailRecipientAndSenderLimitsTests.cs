@@ -313,12 +313,15 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         var second = await RegisterAsync(owner, cancellationToken);
         await database.ForgetSenderAsync(person, cancellationToken);
 
+        var oneAddress = Invitee();
+        var otherAddress = Invitee();
+
         HttpResponseMessage[] responses;
         await using (var gate = await database.LockInvitationSendersAsync(cancellationToken))
         {
-            var one = owner.PostAsJsonAsync(InvitationsUri(first), Invitation(Invitee()), cancellationToken);
-            var other = owner.PostAsJsonAsync(InvitationsUri(second), Invitation(Invitee()), cancellationToken);
-            await database.WaitUntilBlockedAsync(gate, 2, cancellationToken);
+            var one = owner.PostAsJsonAsync(InvitationsUri(first), Invitation(oneAddress), cancellationToken);
+            var other = owner.PostAsJsonAsync(InvitationsUri(second), Invitation(otherAddress), cancellationToken);
+            await database.WaitUntilBlockedAsync(gate, [oneAddress, otherAddress], 2, cancellationToken);
             await gate.CommitAsync(cancellationToken);
             responses = await Task.WhenAll(one, other);
         }
@@ -371,8 +374,8 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         {
             var first = one.Client.PostAsJsonAsync(InvitationsUri(one.Pharmacy), Invitation(address), cancellationToken);
             var second = other.Client.PostAsJsonAsync(InvitationsUri(other.Pharmacy), Invitation(address), cancellationToken);
-            await database.WaitUntilAnyBlockedAsync(gate, cancellationToken);
-            raced = await database.TryWaitUntilBlockedAsync(gate, 2, RaceWindow, cancellationToken);
+            await database.WaitUntilAnyBlockedAsync(gate, [address], cancellationToken);
+            raced = await database.TryWaitUntilBlockedAsync(gate, [address], 2, RaceWindow, cancellationToken);
             await gate.CommitAsync(cancellationToken);
             responses = await Task.WhenAll(first, second);
         }
