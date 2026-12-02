@@ -34,6 +34,8 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
 
     private const string TestDefinitionPublished = Contracts + "Editorial.TestDefinitionPublishedV1";
 
+    private const string TestDefinitionPublishedV2 = Contracts + "Editorial.TestDefinitionPublishedV2";
+
     private const string AttemptsExhausted = Contracts + "Assessment.AttemptsExhaustedV1";
 
     private const string TestPassed = Contracts + "Assessment.TestPassedV1";
@@ -82,8 +84,8 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
         },
         {
             "editorial",
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2],
             ["editorial", CatalogContentRequested, LearningContentRequested, PersonErasureRequested]
         },
         {
@@ -291,6 +293,7 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
             if (module != "assessment")
             {
                 Matches(permissions.Read, TestDefinitionPublished).ShouldBeFalse($"{module} may bind a queue to the test definition, which carries every solution: {permissions.Read}");
+                Matches(permissions.Read, TestDefinitionPublishedV2).ShouldBeFalse($"{module} may bind a queue to test definition V2, which carries a URL to every solution: {permissions.Read}");
             }
         }
     }

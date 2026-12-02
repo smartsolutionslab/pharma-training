@@ -12,9 +12,21 @@ internal sealed class FakeBlobUrls(TimeProvider time) : IBlobUrls
 
     public List<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> Reads { get; } = [];
 
-    /// <summary>The reads signed on anything but a published content document (#547), which every publish and republish signs.</summary>
+    /// <summary>
+    /// The reads signed on anything but a published content or test definition document (#547), which every publish and
+    /// republish signs.
+    /// </summary>
     public IEnumerable<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> ReadsBesideContent =>
-        Reads.Where(read => !read.Name.Value.Contains("/published/content-", StringComparison.Ordinal));
+        Reads.Where(read => !read.Name.Value.Contains("/published/content-", StringComparison.Ordinal)
+            && !read.Name.Value.Contains("/published/test-definition-", StringComparison.Ordinal));
+
+    /// <summary>The reads signed on a published content document (#547).</summary>
+    public IEnumerable<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> ContentReads =>
+        Reads.Where(read => read.Name.Value.Contains("/published/content-", StringComparison.Ordinal));
+
+    /// <summary>The reads signed on a published test definition document (#547).</summary>
+    public IEnumerable<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> TestDefinitionReads =>
+        Reads.Where(read => read.Name.Value.Contains("/published/test-definition-", StringComparison.Ordinal));
 
     public Task<BlobUrl> CreateUploadUrlAsync(BlobName name, BlobUrlLifetime lifetime, CancellationToken cancellationToken)
     {

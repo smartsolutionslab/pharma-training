@@ -215,6 +215,68 @@ public class IntegrationEventMappingsTests
         values.ShouldNotContain("courses/kuehlkette/merkblatt.pdf", json);
     }
 
+    /// <summary>
+    /// #547: the test definition document holds every question with its options and solutions, in order, exactly as test
+    /// definition V1 carries them.
+    /// </summary>
+    [Fact]
+    public void The_test_definition_document_holds_every_question_with_its_options_and_solutions()
+    {
+        var version = PublishedWithEveryKind(out var text, out _, out var video);
+        var first = version.ToTestDefinitionPublishedV1();
+
+        var document = version.ToTestDefinitionContentV1();
+
+        document.CourseVersionId.ShouldBe(version.Id.Value);
+        document.Questions.Select(question => question.QuestionId).ShouldBe([version.Questions[0].Id.Value, version.Questions[1].Id.Value]);
+        document.Questions.Select(question => question.ChapterId).ShouldBe([text.Value, video.Value]);
+        document.Questions.Select(question => question.Type).ShouldBe([QuestionTypeV1.SingleChoice, QuestionTypeV1.MultipleChoice]);
+        document.Questions.Select(question => question.Text).ShouldBe(["Welche Temperatur gilt im Kühlschrank?", "Was gehört zur Kühlkette?"]);
+        document.Questions[0].Options.Select(option => option.IsCorrect).ShouldBe([true, false]);
+        document.Questions[1].Options.Select(option => option.IsCorrect).ShouldBe([true, true, false]);
+        ContentDocuments.Serialize(document).ShouldBe(ContentDocuments.Serialize(new TestDefinitionContentV1(first.CourseVersionId, first.Questions)));
+    }
+
+    /// <summary>#547: test definition V2 is test definition V1 without its questions, plus the claim check it is given.</summary>
+    [Fact]
+    public void Test_definition_v2_carries_v1s_fields_and_the_given_claim_check()
+    {
+        var version = PublishedWithEveryKind(out _, out _, out _);
+        var release = new ContentReleaseV1(
+            new string('d', 64),
+            new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/test-definition-{new string('d', 64)}.json?sp=r&sig=test"),
+            new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+        var first = version.ToTestDefinitionPublishedV1();
+
+        var announced = version.ToTestDefinitionPublishedV2(release);
+
+        announced.CourseId.ShouldBe(first.CourseId);
+        announced.CourseVersionId.ShouldBe(first.CourseVersionId);
+        announced.PassingScorePercent.ShouldBe(70);
+        announced.MaxAttempts.ShouldBe(3);
+        announced.Questions.ShouldBe(release);
+    }
+
+    /// <summary>#547: on the wire test definition V2 holds no question, option or solution, only the claim check.</summary>
+    [Fact]
+    public void Test_definition_v2_carries_no_question_text_or_solution()
+    {
+        var version = PublishedWithEveryKind(out _, out _, out _);
+        var release = new ContentReleaseV1(new string('e', 64), new Uri("https://blobs.example/editorial-blobs/test-definition.json?sp=r&sig=test"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+
+        // An unpublished event's Metadata throws when read; this fills a test copy only, as the unit of work would.
+        var announced = version.ToTestDefinitionPublishedV2(release) with
+        {
+            Metadata = new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()),
+        };
+        var json = JsonSerializer.Serialize(announced, JsonSerializerOptions.Web);
+
+        var (names, values) = Read(json);
+        names.ShouldNotContain(name => SolutionProperties.Contains(name) && name != "questions", json);
+        names.ShouldNotContain("text", json);
+        values.ShouldNotContain(value => QuestionAndAnswerTexts.Any(text => value.Contains(text, StringComparison.Ordinal)), json);
+    }
+
     /// <summary>docs/domain/README.md: "höchstens 3 Versuche", later perhaps configurable; fixed for MVP 1.</summary>
     [Fact]
     public void The_maximum_of_attempts_is_three() =>

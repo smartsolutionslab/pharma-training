@@ -47,9 +47,10 @@ public class PublishCourseDetailsTests
             typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
+            typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
-        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(5);
+        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(6);
         var second = store.Published.OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem();
         second.CourseVersionId.ShouldBe(version.Id.Value);
         second.Description.ShouldBe(Text);
@@ -93,6 +94,7 @@ public class PublishCourseDetailsTests
             typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
+            typeof(TestDefinitionPublishedV2),
             typeof(ChapterFilesReleasedV1),
             typeof(CourseThumbnailReleasedV1),
         ]);
@@ -114,6 +116,7 @@ public class PublishCourseDetailsTests
             typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
+            typeof(TestDefinitionPublishedV2),
         ]);
         urls.ReadsBesideContent.ShouldBeEmpty();
     }
@@ -140,7 +143,9 @@ public class PublishCourseDetailsTests
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        calls.ShouldBe(["sign", "sign", "publish", "publish", "publish", "publish", "publish"], "the thumbnail's and the content's URLs, then V1, V2, V3, the test and the thumbnail");
+        calls.ShouldBe(
+            ["sign", "sign", "sign", "publish", "publish", "publish", "publish", "publish", "publish"],
+            "the thumbnail's, the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, and the thumbnail");
     }
 
     /// <summary>A read URL is a bearer credential: a refused publish signs none and releases no thumbnail.</summary>

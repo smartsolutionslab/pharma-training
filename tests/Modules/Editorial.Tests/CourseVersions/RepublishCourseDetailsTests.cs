@@ -50,6 +50,7 @@ public class RepublishCourseDetailsTests
             typeof(CourseVersionPublishedV2),
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
+            typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
         events.OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem().Description.ShouldBe(version.Description.ShouldNotBeNull().Value);

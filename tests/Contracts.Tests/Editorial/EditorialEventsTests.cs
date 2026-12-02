@@ -376,6 +376,148 @@ public class EditorialEventsTests
         json.ShouldNotContain("\n");
     }
 
+    [Fact]
+    public void TestDefinitionPublishedV2_survives_the_wire()
+    {
+        var published = new TestDefinitionPublishedV2(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            80,
+            3,
+            new ContentReleaseV1(
+                new string('c', 64),
+                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/0193/published/test-definition-cccc.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=fake"),
+                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))));
+
+        var json = Wire.ShouldSurviveTheWire(published);
+
+        json.ShouldContain("\"questions\":{\"sha256\":", Case.Sensitive);
+        json.ShouldContain("/published/test-definition-", Case.Sensitive);
+    }
+
+    /// <summary>#547: test definition V2 is V1 without its questions, which travel by claim check, and with the claim check last.</summary>
+    [Fact]
+    public void TestDefinitionPublishedV2_is_V1_without_its_questions_and_with_the_content_release_after_it()
+    {
+        Parameters(typeof(TestDefinitionPublishedV2)).ShouldBe(
+            ["CourseId:Guid", "CourseVersionId:Guid", "PassingScorePercent:Int32", "MaxAttempts:Int32", "Questions:ContentReleaseV1"],
+            ignoreOrder: false);
+        typeof(TestDefinitionPublishedV2).IsSubclassOf(typeof(IntegrationEvent)).ShouldBeTrue();
+        typeof(TestDefinitionPublishedV2).IsSealed.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// #547: the solutions are only in the document, never in the event: no question, option or correctness at any depth,
+    /// only the claim check's hash, URL and expiry.
+    /// </summary>
+    [Fact]
+    public void TestDefinitionPublishedV2_carries_no_question_or_solution_outside_the_document()
+    {
+        List<Type> types = [];
+        List<string> parameters = [];
+        Walk(typeof(TestDefinitionPublishedV2), types, parameters);
+
+        types.ShouldNotContain(typeof(TestQuestionV1));
+        types.ShouldNotContain(typeof(AnswerOptionV1));
+        types.ShouldNotContain(typeof(QuestionTypeV1));
+        types.ShouldNotContain(typeof(TestDefinitionContentV1));
+        parameters.ShouldNotContain("Text");
+        parameters.ShouldNotContain("Options");
+        parameters.ShouldNotContain("IsCorrect");
+        Parameters(typeof(ContentReleaseV1)).ShouldBe(["Sha256:String", "ReadUrl:Uri", "ExpiresAt:DateTimeOffset"], ignoreOrder: false);
+    }
+
+    /// <summary>#547: the document holds the version and its questions with their solutions, in test definition V1's shape.</summary>
+    [Fact]
+    public void TestDefinitionContentV1_holds_the_version_and_its_questions_in_v1s_shape()
+    {
+        Parameters(typeof(TestDefinitionContentV1)).ShouldBe(["CourseVersionId:Guid", "Questions:IReadOnlyList`1"], ignoreOrder: false);
+        typeof(TestDefinitionContentV1).GetConstructors().OrderByDescending(candidate => candidate.GetParameters().Length).First()
+            .GetParameters()[1].ParameterType.ShouldBe(typeof(IReadOnlyList<TestQuestionV1>));
+        typeof(TestDefinitionContentV1).IsSubclassOf(typeof(IntegrationEvent)).ShouldBeFalse("a document, not an integration event");
+    }
+
+    /// <summary>
+    /// #547: the worst case test definition V2 (a 2 KB read URL, the largest numbers) stays far below Service Bus
+    /// Standard's 256 KB: below 16 KiB, however many questions the test has.
+    /// </summary>
+    [Fact]
+    public void The_worst_case_TestDefinitionPublishedV2_serializes_below_16_KiB()
+    {
+        var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{Guid.CreateVersion7()}/published/test-definition-{new string('f', 64)}.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=";
+        var readUrl = new Uri(prefix + new string('A', 2048 - prefix.Length));
+        var published = new TestDefinitionPublishedV2(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            int.MaxValue,
+            int.MaxValue,
+            new ContentReleaseV1(new string('f', 64), readUrl, DateTimeOffset.MaxValue));
+
+        var json = Wire.ShouldSurviveTheWire(published);
+        var bytes = Encoding.UTF8.GetByteCount(json);
+
+        readUrl.AbsoluteUri.Length.ShouldBe(2048);
+        bytes.ShouldBeGreaterThan(2048, "the worst case's URL is on the wire");
+        bytes.ShouldBeLessThan(16 * 1024);
+    }
+
+    /// <summary>#547: the test definition document round-trips through the one serializer Editorial and Assessment share, solutions included.</summary>
+    [Fact]
+    public void ContentDocuments_round_trips_a_test_definition_content()
+    {
+        var document = TestDefinition(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+
+        var back = ContentDocuments.Deserialize<TestDefinitionContentV1>(ContentDocuments.Serialize(document));
+
+        back.CourseVersionId.ShouldBe(document.CourseVersionId);
+        back.Questions.Count.ShouldBe(document.Questions.Count);
+        foreach (var (question, original) in back.Questions.Zip(document.Questions))
+        {
+            question.QuestionId.ShouldBe(original.QuestionId);
+            question.ChapterId.ShouldBe(original.ChapterId);
+            question.Type.ShouldBe(original.Type);
+            question.Text.ShouldBe(original.Text);
+            question.Options.ShouldBe(original.Options, ignoreOrder: false);
+        }
+    }
+
+    /// <summary>#547: the same test definition serializes to the same bytes and hash twice, so a republish finds the same blob name.</summary>
+    [Fact]
+    public void ContentDocuments_gives_identical_bytes_and_hash_twice_for_a_test_definition()
+    {
+        var version = Guid.CreateVersion7();
+        var question = Guid.CreateVersion7();
+        var chapter = Guid.CreateVersion7();
+        var right = Guid.CreateVersion7();
+        var wrong = Guid.CreateVersion7();
+
+        var first = ContentDocuments.Serialize(TestDefinition(version, question, chapter, right, wrong));
+        var second = ContentDocuments.Serialize(TestDefinition(version, question, chapter, right, wrong));
+        var hash = ContentDocuments.Sha256Of(first);
+
+        second.ShouldBe(first);
+        ContentDocuments.Sha256Of(second).ShouldBe(hash);
+        hash.ShouldBe(Convert.ToHexStringLower(SHA256.HashData(first)));
+        Regex.IsMatch(hash, "^[0-9a-f]{64}$").ShouldBeTrue(hash);
+        Encoding.UTF8.GetString(first).ShouldContain("\"isCorrect\":true", Case.Sensitive);
+    }
+
+    /// <summary>A test definition with one single choice question in German, one option right and one wrong.</summary>
+    private static TestDefinitionContentV1 TestDefinition(Guid version, Guid question, Guid chapter, Guid right, Guid wrong) =>
+        new(
+            version,
+            [
+                new TestQuestionV1(
+                    question,
+                    chapter,
+                    QuestionTypeV1.SingleChoice,
+                    "Wie lange wäscht man die Hände, „gründlich“?",
+                    [
+                        new AnswerOptionV1(right, "30 Sekunden", true),
+                        new AnswerOptionV1(wrong, "3 Sekunden", false),
+                    ]),
+            ]);
+
     /// <summary>A version's content with a text, a PDF and a video chapter, the text in German.</summary>
     private static CourseVersionContentV1 Content(Guid version, Guid text, Guid pdf, Guid video) =>
         new(

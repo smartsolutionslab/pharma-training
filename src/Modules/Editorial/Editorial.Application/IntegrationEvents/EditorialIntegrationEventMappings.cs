@@ -100,6 +100,21 @@ public static class EditorialIntegrationEventMappings
                     option.Correctness == Correctness.Correct))]))]);
     }
 
+    /// <summary>The version's questions, with their solutions, as the test definition document its claim check points at (#547, docs/adr/0054). Stub.</summary>
+    public static TestDefinitionContentV1 ToTestDefinitionContentV1(this CourseVersion version)
+    {
+        Ensure.That(version).IsNotNull();
+        throw new NotImplementedException("#547 T10: map the version to its test definition document.");
+    }
+
+    /// <summary>Test definition V1's fields without the questions, and the claim check on the test definition document (#547, docs/adr/0054). Stub.</summary>
+    public static TestDefinitionPublishedV2 ToTestDefinitionPublishedV2(this CourseVersion version, ContentReleaseV1 questions)
+    {
+        Ensure.That(version).IsNotNull();
+        Ensure.That(questions).IsNotNull();
+        throw new NotImplementedException("#547 T10: map the version to test definition V2.");
+    }
+
     public static CourseVersionRetiredV1 ToCourseVersionRetiredV1(this CourseVersion version)
     {
         Ensure.That(version).IsNotNull();

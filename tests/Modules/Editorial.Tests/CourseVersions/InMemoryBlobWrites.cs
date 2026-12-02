@@ -13,6 +13,14 @@ internal sealed class InMemoryBlobWrites : IBlobWrites
 
     public List<(BlobName Name, byte[] Content, string ContentType, BlobWriteOutcome Outcome)> Writes { get; } = [];
 
+    /// <summary>The writes of a published content document (#547).</summary>
+    public List<(BlobName Name, byte[] Content, string ContentType, BlobWriteOutcome Outcome)> ContentWrites =>
+        [.. Writes.Where(write => write.Name.Value.Contains("/published/content-", StringComparison.Ordinal))];
+
+    /// <summary>The writes of a published test definition document (#547).</summary>
+    public List<(BlobName Name, byte[] Content, string ContentType, BlobWriteOutcome Outcome)> TestDefinitionWrites =>
+        [.. Writes.Where(write => write.Name.Value.Contains("/published/test-definition-", StringComparison.Ordinal))];
+
     public Task<BlobWriteOutcome> CreateAsync(BlobName name, BinaryData content, string contentType, CancellationToken cancellationToken)
     {
         var bytes = content.ToArray();
