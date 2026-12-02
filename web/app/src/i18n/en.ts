@@ -1176,6 +1176,8 @@ export const en: MessageSchema = {
         'Your email address has not been verified yet. Verify it with the link in the verification email, then try again.',
       'erasure-account-exists':
         'The account of the person being erased still exists. Remove it first, then record the step again.',
+      'erasure-confirmation-pending':
+        "This erasure's confirmation has not been handled yet. Record the step once it has been.",
       'erasure-not-found': 'This erasure does not exist.',
       'erasure-pending':
         'The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete.',

@@ -39,6 +39,7 @@
   - it asks Keycloak for the erasure's person (`IAccounts.FindAsync`), and only when Keycloak has no account for them does it record the step `keycloak` at Organisation's clock, which forgets the person's id;
   - while the account still exists it answers 409 `organisation.erasure-account-exists` and changes nothing, so the step can never be recorded for an account that can still sign in;
   - a step already recorded, by the consumer or an earlier call, answers 200 and asks Keycloak nothing;
+  - an erasure whose confirmation is not handled yet (Organisation's step not recorded) answers 409 `organisation.erasure-confirmation-pending` and asks Keycloak nothing: until that commit Organisation has not forgotten the person, and the erasure's hold on them is what answers a second request with the same erasure and refuses new invitations, so it is never let go early (#573's review);
   - an erasure that no longer knows its person (its confirmation was handled before #539) cannot be checked and answers 409 `organisation.erasure-person-unknown`; such a row holds no id, so nothing is left to forget;
   - an unknown erasure answers 404 `organisation.erasure-not-found`, a save that lost the race with the consumer the retryable 409 `organisation.concurrent-save`, and a failure of Keycloak a 500, as everywhere else, with nothing recorded.
 

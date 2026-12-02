@@ -13,6 +13,9 @@ public static class ErasureFailures
     /// <summary>Keycloak still has an account for the erased person, so the step <c>keycloak</c> is not recorded (#559).</summary>
     public static ApiError AccountExists() => new ErasureAccountExists();
 
+    /// <summary>The erasure's confirmation is not handled yet, so Organisation has not forgotten the person (#573's review).</summary>
+    public static ApiError ConfirmationPending() => new ErasureConfirmationPending();
+
     /// <summary>The erasure no longer knows its person, so the account's removal cannot be checked (#559).</summary>
     public static ApiError PersonUnknown() => new ErasurePersonUnknown();
 

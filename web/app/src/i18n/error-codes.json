@@ -630,6 +630,11 @@
     "message": "The account of the person being erased still exists. Remove it first, then record the step again."
   },
   {
+    "code": "organisation.erasure-confirmation-pending",
+    "status": 409,
+    "message": "This erasure's confirmation has not been handled yet. Record the step once it has been."
+  },
+  {
     "code": "organisation.erasure-not-found",
     "status": 404,
     "message": "This erasure does not exist."
