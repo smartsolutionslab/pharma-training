@@ -76,7 +76,8 @@ jobs:
         if: failure()
         run: |
           free -m
-          sudo dmesg --ctime | grep -iE 'out of memory|oom|killed process' | tail -n 20 || echo "No kill in the kernel's log."
+          # The echo sits inside the braces: the step runs without pipefail, so after the pipe only tail's status counts (#545).
+          { sudo dmesg --ctime | grep -iE 'out of memory|oom|killed process' || echo "No kill in the kernel's log."; } | tail -n 20
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-integration-${{ matrix.shard }}
