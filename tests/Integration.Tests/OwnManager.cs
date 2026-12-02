@@ -30,18 +30,29 @@ public sealed class OwnManager : IAsyncDisposable
         var keycloak = new KeycloakAdmin(aspire);
         var name = $"export-manager-{Guid.CreateVersion7():N}@example.com";
         var user = await keycloak.CreateUserAsync(name, emailVerified: true, cancellationToken);
+        HttpClient? client = null;
         try
         {
             await keycloak.SetPasswordAsync(user, name, cancellationToken);
             // A new user carries the realm's default required actions, which refuse the password grant it signs in with.
             await keycloak.RequireActionsAsync(user, [], cancellationToken);
-            var client = await aspire.CreateHostClientAsync(name);
+            client = await aspire.CreateHostClientAsync(name);
             var pharmacy = await CertificationIssuing.ManagedPharmacyAsync(aspire, client, cancellationToken);
             return new OwnManager(keycloak, user, client, pharmacy);
         }
-        catch
+        catch (Exception setUp)
         {
-            await keycloak.DeleteUserAsync(user, CancellationToken.None);
+            client?.Dispose();
+            try
+            {
+                await keycloak.DeleteUserAsync(user, CancellationToken.None);
+            }
+            catch (Exception cleanUp)
+            {
+                // The set-up's failure stays the first cause the test reports; the failed clean-up comes second.
+                throw new AggregateException(setUp, cleanUp);
+            }
+
             throw;
         }
     }
