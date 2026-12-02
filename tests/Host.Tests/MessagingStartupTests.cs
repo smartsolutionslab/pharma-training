@@ -1,45 +1,85 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
 
 /// <summary>
-/// The publisher section is checked before the host starts (docs/adr/0011, D5): a module the AppHost names no broker user
-/// for, or one user named for two modules, would leave a module's events refused as forged, or accepted from the wrong
-/// service, at run time. Either stops the host at start, naming what is wrong.
+/// What a service needs of messaging is checked before the host starts (docs/adr/0053): its subscription's name, which the
+/// AppHost gives as <c>Messaging:Subscription</c>, and, given the namespace's address without a key, its own managed
+/// identity. Without either the host stops at start, naming what is missing, rather than failing at the first message.
 /// </summary>
 public class MessagingStartupTests
 {
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void A_blank_publisher_stops_the_host_at_start(string blank)
+    private static readonly string Emulator = ServiceBusEmulator.ConnectionString();
+
+    [Fact]
+    public void A_service_without_its_subscription_stops_the_host_at_start()
     {
-        var configuration = ConfigurationWithEditorial(blank);
+        var configuration = Configuration(Emulator, subscription: null);
 
         Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
-            .Message.ShouldBe("Messaging:Publishers:editorial names no broker user; the AppHost names every module's.");
+            .Message.ShouldBe("Messaging:Subscription is missing; the AppHost names the service's subscription after its module.");
     }
 
     [Fact]
-    public void A_broker_user_named_for_two_modules_stops_the_host_at_start()
+    public void A_service_given_the_namespace_without_a_key_or_an_identity_stops_the_host_at_start()
     {
-        var configuration = ConfigurationWithEditorial("organisation");
+        var configuration = Configuration("https://pharma.servicebus.windows.net:443/", subscription: "compliance");
 
         Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
-            .Message.ShouldBe("The broker user 'organisation' is named for the modules editorial, organisation; each module needs a user of its own.");
+            .Message.ShouldContain("AZURE_CLIENT_ID names no managed identity");
     }
 
-    /// <summary>A service's messaging settings, with no password anywhere, and the given user for Editorial.</summary>
-    private static IConfiguration ConfigurationWithEditorial(string editorial) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
-            {
-                ["ConnectionStrings:database"] = "Host=localhost;Database=compliance",
-                ["ConnectionStrings:messaging"] = "amqp://compliance@localhost:5672",
-                ["Messaging:Queue"] = "compliance",
-                ["Messaging:Publishers:organisation"] = "organisation",
-                ["Messaging:Publishers:editorial"] = editorial,
-            })
-            .Build();
+    [Fact]
+    public void A_service_given_a_key_for_a_namespace_other_than_the_emulator_stops_the_host_at_start()
+    {
+        var configuration = Configuration("Endpoint=sb://pharma.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=placeholder", subscription: "compliance");
+
+        Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
+            .Message.ShouldContain("only the emulator's");
+    }
+
+    [Fact]
+    public void A_key_for_a_real_namespace_marked_as_the_emulator_stops_the_host_at_start()
+    {
+        var configuration = Configuration(ServiceBusEmulator.ConnectionString("sb://pharma.servicebus.windows.net"), subscription: "compliance");
+
+        Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
+            .Message.ShouldContain("only the emulator's");
+    }
+
+    [Theory]
+    [InlineData("sb://localhost")]
+    [InlineData("sb://localhost:5672")]
+    [InlineData("sb://127.0.0.1:5672")]
+    public void A_service_given_the_emulator_on_this_machine_starts(string endpoint)
+    {
+        var configuration = Configuration(ServiceBusEmulator.ConnectionString(endpoint), subscription: "compliance");
+
+        Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
+    }
+
+    [Fact]
+    public void A_service_given_the_emulators_connection_string_and_its_subscription_starts()
+    {
+        var configuration = Configuration(Emulator, subscription: "compliance");
+
+        Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
+    }
+
+    private static IConfiguration Configuration(string messaging, string? subscription)
+    {
+        var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["ConnectionStrings:database"] = "Host=localhost;Database=compliance",
+            ["ConnectionStrings:messaging"] = messaging,
+        };
+        if (subscription is not null)
+        {
+            settings["Messaging:Subscription"] = subscription;
+        }
+
+        return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    }
 }

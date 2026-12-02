@@ -6,6 +6,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 issue="$1"
 
 state="$(board_issue "$issue")"
+# A closed issue is done: unassigning it gives nothing back to the agents, whatever labels it still has.
+if [ "$(jq -r .state <<< "$state")" != open ]; then
+  echo "#$issue is closed; it stays off the board."
+  exit 0
+fi
 if [ "$(jq '.assignees | length' <<< "$state")" -gt 0 ]; then
   echo "#$issue still has an assignee; it stays with them."
   exit 0

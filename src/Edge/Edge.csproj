@@ -24,7 +24,7 @@
     <PackageReference Include="WolverineFx" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="WolverineFx.Postgresql" />
-    <PackageReference Include="WolverineFx.RabbitMQ" />
+    <PackageReference Include="WolverineFx.AzureServiceBus" />
 
   </ItemGroup>
 

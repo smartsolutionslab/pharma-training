@@ -39,7 +39,7 @@ internal static class WolverineStorageRows
         await using var command = new NpgsqlCommand(
             """
             INSERT INTO wolverine.wolverine_dead_letters (id, execution_time, body, message_type, received_at, source, exception_type, exception_message, sent_at, replayable)
-            VALUES (@id, NULL, @body, @type, 'rabbitmq://queue/' || @service, 'rabbitmq://exchange/' || @type, 'System.Exception', 'planted by WolverineStorageRows', now(), false)
+            VALUES (@id, NULL, @body, @type, 'asb://topic/' || lower(@type) || '/' || @service, lower(@type), 'System.Exception', 'planted by WolverineStorageRows', now(), false)
             """,
             connection);
         command.Parameters.AddWithValue("id", id);
@@ -57,7 +57,7 @@ internal static class WolverineStorageRows
         await using var command = new NpgsqlCommand(
             """
             INSERT INTO wolverine.wolverine_incoming_envelopes (id, status, owner_id, execution_time, attempts, body, message_type, received_at, keep_until)
-            VALUES (@id, @status, 0, now() + interval '1 day', 0, @body, @type, 'rabbitmq://queue/' || @service, now() + interval '1 day')
+            VALUES (@id, @status, 0, now() + interval '1 day', 0, @body, @type, 'asb://topic/' || lower(@type) || '/' || @service, now() + interval '1 day')
             """,
             connection);
         command.Parameters.AddWithValue("id", id);
@@ -75,7 +75,7 @@ internal static class WolverineStorageRows
         await using var command = new NpgsqlCommand(
             """
             INSERT INTO wolverine.wolverine_outgoing_envelopes (id, owner_id, destination, deliver_by, body, attempts, message_type)
-            VALUES (@id, 2147483000, 'rabbitmq://exchange/purge-probe', now() + interval '1 day', @body, 0, @type)
+            VALUES (@id, 2147483000, 'asb://topic/purge-probe', now() + interval '1 day', @body, 0, @type)
             """,
             connection);
         command.Parameters.AddWithValue("id", id);

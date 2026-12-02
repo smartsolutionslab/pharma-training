@@ -46,9 +46,10 @@ var storage = builder.AddBlobStorage();
 // endpoints in it alone, with no public endpoint of their own; the services reach the blobs through one too, while the
 // account's public endpoint stays for the browsers' signed URLs (Wiring/PrivateNetwork.cs, docs/adr/0038).
 builder.AddPrivateNetwork(secrets, postgres, storage);
-// The broker, with a user of its own for every service, who may use its own queue, publish its own module's events and
-// bind to the events it consumes alone (Wiring/Messaging.cs, docs/adr/0011).
-var messaging = builder.AddMessaging(secrets);
+// Messaging on Azure Service Bus: the emulator in run mode, a namespace without keys once published, with a topic per
+// integration event and a subscription per consuming module; published, each service may send to its own events' topics
+// and receive from its own subscriptions alone (Wiring/Messaging.cs, docs/adr/0053).
+var messaging = builder.AddMessaging();
 // Models deployed in your own Azure OpenAI resource in an EU region, through its OpenAI v1 endpoint; nothing is
 // provisioned (docs/adr/0001). Set the endpoint (https://<resource>.openai.azure.com) and the key with dotnet user-secrets
 // (Parameters:azure-openai-endpoint, Parameters:azure-openai-api-key) or the deployment's secret store. Both are optional:
@@ -134,7 +135,7 @@ foreach (var (module, project) in builder.ServiceHosts())
         // sign in.
         .WithReference(keycloak.GetEndpoint("http"))
         .WithEnvironment("Authentication__Authority", authority)
-        .WithMessaging(messaging, secrets, module)
+        .WithMessaging(messaging, module)
         .WithBlobContainer(blobs, "blobs")
         .WithEnvironment("AzureOpenAI__Endpoint", azureOpenAIEndpoint)
         .WithEnvironment("AzureOpenAI__Deployment", azureOpenAIDeployment)

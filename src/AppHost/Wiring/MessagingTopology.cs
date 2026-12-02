@@ -7,10 +7,10 @@ using System.Runtime.InteropServices;
 namespace Aspire.Hosting;
 
 /// <summary>
-/// What each module puts on the broker and takes from it, derived from its code without a list of modules (docs/adr/0011):
-/// the exchanges of the integration events its <c>*Consumer</c> classes handle (a handler of anything else grants nothing), and of the integration events declared in
-/// its own contract namespace (<c>src/Contracts/&lt;Module&gt;/</c>). Wolverine names an event's exchange after the event's
-/// full CLR name. An event a module both publishes and consumes is local to its host and never on the broker
+/// What each module puts on Service Bus and takes from it, derived from its code without a list of modules (docs/adr/0053):
+/// the integration events its <c>*Consumer</c> classes handle (a handler of anything else grants nothing), and those declared in
+/// its own contract namespace (<c>src/Contracts/&lt;Module&gt;/</c>), each by the event's full CLR name, whose lower case is
+/// its topic. An event a module both publishes and consumes is local to its host and never on Service Bus
 /// (docs/adr/0004), so it is in neither list; that is the rule the host's own messaging follows
 /// (<c>src/Host/Wiring/Messaging.cs</c>). The assemblies are read as metadata alone, from the paths AppHost.csproj records
 /// when it builds every module's Application and the contracts: the AppHost loads no module code.
@@ -28,8 +28,8 @@ public static class MessagingTopology
     private static readonly HashSet<string> HandlerMethodNames = new(["Handle", "HandleAsync", "Consume", "ConsumeAsync"], StringComparer.Ordinal);
 
     /// <summary>
-    /// The exchanges the module's service binds its queue to (<c>Consumed</c>) and those it publishes to
-    /// (<c>Published</c>), each sorted ordinally. The module is matched ignoring case.
+    /// The events whose topics the module's service subscribes to (<c>Consumed</c>) and those it publishes to
+    /// (<c>Published</c>), each by full name and sorted ordinally. The module is matched ignoring case.
     /// </summary>
     public static (IReadOnlyList<string> Consumed, IReadOnlyList<string> Published) Of(string module) =>
         Of(module, [.. typeof(MessagingTopology).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -70,7 +70,7 @@ public static class MessagingTopology
             .Where(type => string.Equals(type.Namespace, own, StringComparison.OrdinalIgnoreCase))
             .Select(type => type.FullName!)
             .ToHashSet(StringComparer.Ordinal);
-        // Only an integration event is ever an exchange: a helper named like a handler, or a typo in one, grants nothing.
+        // Only an integration event ever has a topic: a helper named like a handler, or a typo in one, grants nothing.
         var integrationEvents = events.Select(type => type.FullName!).ToHashSet(StringComparer.Ordinal);
         var consumed = application.GetExportedTypes()
             .Where(type => type.Name.EndsWith("Consumer", StringComparison.Ordinal) && type is { IsClass: true, IsAbstract: false })
@@ -82,8 +82,8 @@ public static class MessagingTopology
             .ToHashSet(StringComparer.Ordinal);
 
         return (
-            [.. consumed.Where(exchange => !owned.Contains(exchange)).Order(StringComparer.Ordinal)],
-            [.. owned.Where(exchange => !consumed.Contains(exchange)).Order(StringComparer.Ordinal)]);
+            [.. consumed.Where(@event => !owned.Contains(@event)).Order(StringComparer.Ordinal)],
+            [.. owned.Where(@event => !consumed.Contains(@event)).Order(StringComparer.Ordinal)]);
     }
 
     /// <summary>

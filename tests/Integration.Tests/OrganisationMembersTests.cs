@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using RabbitMQ.Client;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -474,7 +473,7 @@ public class OrganisationMembersTests(AspireFixture aspire)
     /// Binds a queue to MembershipEndedV1 before a race. The listener's pharmacy of its own ends one membership first,
     /// so Wolverine has declared the exchange, and later one more, whose announcement marks the end of the race's.
     /// </summary>
-    private async Task<EndedMembershipListener> ListenForEndedMembershipsAsync(HttpClient owner, IConnection connection, IChannel channel, CancellationToken cancellationToken)
+    private async Task<EndedMembershipListener> ListenForEndedMembershipsAsync(HttpClient owner, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
     {
         var marker = await RegisterAsync(owner, cancellationToken);
         using var warmedUp = await owner.DeleteAsync(MemberUri(marker, await database.SeedMemberAsync(marker, "employee-a", "Employee", "Pta", cancellationToken)), cancellationToken);
@@ -488,7 +487,7 @@ public class OrganisationMembersTests(AspireFixture aspire)
     /// the loser's announcement must not reach the broker. Organisation sends its announcements of one event type in
     /// the order it commits them, so the marker, ended after the race, comes after any the race sent.
     /// </summary>
-    private async Task ShouldAnnounceEachEndedMembershipOnceAsync(HttpClient owner, IChannel channel, EndedMembershipListener listener, IReadOnlyList<Guid> memberships, CancellationToken cancellationToken)
+    private async Task ShouldAnnounceEachEndedMembershipOnceAsync(HttpClient owner, BrokerChannel channel, EndedMembershipListener listener, IReadOnlyList<Guid> memberships, CancellationToken cancellationToken)
     {
         var marker = await database.SeedMemberAsync(listener.Pharmacy, "employee-b", "Employee", "Pta", cancellationToken);
         using var markerEnded = await owner.DeleteAsync(MemberUri(listener.Pharmacy, marker), cancellationToken);

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './signIn';
+import { chooseInSubmenu } from './submenu';
 
 // No route is mocked: the host registers the pharmacy and answers the developer's memberships. Each run adds one, so
 // the developer may already be a member of none, one or several pharmacies; the test finds its own by a unique name.
@@ -59,7 +60,7 @@ test('a name with a direction override is refused by its code, in German and the
 
   await page.getByRole('banner').getByRole('button', { name: 'Angemeldet als developer' }).click();
   await page.getByRole('menuitem', { name: 'Sprache: Deutsch' }).click();
-  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await chooseInSubmenu(page, page.getByRole('menuitemradio', { name: 'English' }));
   await expect(page.getByRole('heading', { name: 'Register a pharmacy', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Register pharmacy', exact: true }).click();
 

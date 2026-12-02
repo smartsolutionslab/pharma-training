@@ -6,7 +6,6 @@ using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using Azure.Storage.Blobs;
 using Npgsql;
-using RabbitMQ.Client;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
 
@@ -191,7 +190,7 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     /// Binds a queue to V3 and one to the test definition's V2. A version of the listener's own is published first, so
     /// Editorial has sent a test definition V2 and Wolverine has declared its exchange, which no consumer may declare yet.
     /// </summary>
-    private static async Task<Listener> ListenAsync(HttpClient editor, HttpClient publisher, IConnection connection, IChannel channel, CancellationToken cancellationToken)
+    private static async Task<Listener> ListenAsync(HttpClient editor, HttpClient publisher, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
     {
         await PublishedAsync(editor, publisher, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV3Exchange, cancellationToken);
@@ -265,16 +264,16 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     }
 
     /// <summary>The raw body of the first message on the queue for the version, as it travelled; the ones before it are taken off the queue.</summary>
-    private static async Task<byte[]> ReceiveBodyAsync(IChannel channel, string queue, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReceiveBodyAsync(BrokerChannel channel, string queue, Guid courseVersionId, CancellationToken cancellationToken)
     {
+        var receiver = channel.ReceiverOf(queue);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            var delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+            var delivery = await receiver.ReceiveMessageAsync(PollInterval, cancellationToken);
             if (delivery is null)
             {
                 TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(WaitTimeout, $"No message for {courseVersionId} reached {queue}.");
-                await Task.Delay(PollInterval, cancellationToken);
                 continue;
             }
 
@@ -343,10 +342,10 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
     }
 
     /// <summary>
-    /// A queue bound to every exchange Editorial may publish to, as the AppHost derives them (docs/adr/0011), that exists:
-    /// Wolverine declares a publisher's exchange when it first sends to it, so one that does not exist was never sent to.
+    /// A subscription of the test's own to every topic Editorial may publish to, as the AppHost derives them from
+    /// <see cref="MessagingTopology"/> and declares them (docs/adr/0053).
     /// </summary>
-    private static async Task<IReadOnlyList<(string Exchange, string Queue)>> ListenToEveryEditorialExchangeAsync(IConnection connection, IChannel channel, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<(string Exchange, string Queue)>> ListenToEveryEditorialExchangeAsync(BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
     {
         List<(string Exchange, string Queue)> queues = [];
         foreach (var exchange in MessagingTopology.Of("editorial").Published)
@@ -360,23 +359,29 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         return queues;
     }
 
-    /// <summary>Asks for the exchange without declaring it, on a channel of its own, which a missing exchange closes.</summary>
-    private static async Task<bool> ExistsAsync(IConnection connection, string exchange, CancellationToken cancellationToken)
+    /// <summary>Whether the event's topic exists; the AppHost declares one for every event a module publishes (docs/adr/0053).</summary>
+    private static async Task<bool> ExistsAsync(BrokerConnection connection, string exchange, CancellationToken cancellationToken) =>
+        (await connection.Administration.TopicExistsAsync(Broker.Topic(exchange), cancellationToken)).Value;
+
+    /// <summary>Whether a body is JSON about the version; other tests send bodies that are not JSON through the same topics on purpose.</summary>
+    private static bool IsAbout(byte[] body, Guid courseVersionId)
     {
-        await using var probe = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
         try
         {
-            await probe.ExchangeDeclarePassiveAsync(exchange, cancellationToken);
-            return true;
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("courseVersionId", out var version)
+                && version.TryGetGuid(out var id)
+                && id == courseVersionId;
         }
-        catch (RabbitMQ.Client.Exceptions.OperationInterruptedException)
+        catch (JsonException)
         {
             return false;
         }
     }
 
     /// <summary>Every message about the version that reaches one of the queues within <see cref="Settle"/>, with its exchange and its size as it travelled.</summary>
-    private static async Task<IReadOnlyList<(string Exchange, int Bytes)>> DrainAsync(IChannel channel, IReadOnlyList<(string Exchange, string Queue)> queues, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<(string Exchange, int Bytes)>> DrainAsync(BrokerChannel channel, IReadOnlyList<(string Exchange, string Queue)> queues, Guid courseVersionId, CancellationToken cancellationToken)
     {
         List<(string Exchange, int Bytes)> sent = [];
         var started = TimeProvider.System.GetTimestamp();
@@ -384,16 +389,17 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
         {
             foreach (var (exchange, queue) in queues)
             {
-                var delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+                var receiver = channel.ReceiverOf(queue);
+                var delivery = await receiver.ReceiveMessageAsync(TimeSpan.FromMilliseconds(100), cancellationToken);
                 while (delivery is not null)
                 {
-                    using var document = JsonDocument.Parse(delivery.Body);
-                    if (document.RootElement.TryGetProperty("courseVersionId", out var version) && version.GetGuid() == courseVersionId)
+                    var body = delivery.Body.ToArray();
+                    if (IsAbout(body, courseVersionId))
                     {
-                        sent.Add((exchange, delivery.Body.Length));
+                        sent.Add((exchange, body.Length));
                     }
 
-                    delivery = await channel.BasicGetAsync(queue, autoAck: true, cancellationToken);
+                    delivery = await receiver.ReceiveMessageAsync(TimeSpan.FromMilliseconds(100), cancellationToken);
                 }
             }
 

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using RabbitMQ.Client;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningDatabase;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningSessions;
 
@@ -141,7 +140,7 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
     /// Binds a queue of the test's own to Learning's <c>ContentCompletedV1</c>, once a session of the listener's own has
     /// completed, so Learning has sent the event and Wolverine has declared its exchange.
     /// </summary>
-    private async Task<string> ListenToCompletionsAsync(HttpClient client, IConnection connection, IChannel channel, CancellationToken cancellationToken)
+    private async Task<string> ListenToCompletionsAsync(HttpClient client, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
     {
         await CompletedSessionAsync(client, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CompletedExchange, cancellationToken);

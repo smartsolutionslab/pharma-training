@@ -17,7 +17,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 /// <c>WolverineRuntime.cs</c>, <c>SendingAgent.cs</c>, <c>DurableSendingAgent.cs</c>, <c>InlineSendingAgent.cs</c>,
 /// <c>BufferedSendingAgent.cs</c>, <c>ISendingAgent.cs</c>, <c>DurableLocalQueue.cs</c>, <c>BufferedLocalQueue.cs</c>,
 /// <c>RabbitMqSender.cs</c>, <c>RabbitMqChannelAgent.cs</c>, <c>MessageDatabase.Outgoing.cs</c> and
-/// <c>PostgresqlMessageStore.cs</c>. <c>MessageContext.cs</c> differs only in <c>ReScheduleAsync</c> (6.66.0): once
+/// <c>PostgresqlMessageStore.cs</c>. (Since #532 the transport's sender is Azure Service Bus's, not RabbitMQ's; it is reached
+/// only through the durable sending agent once the outbox is committed, and was not part of that comparison: the next
+/// version's check reads <c>AzureServiceBusSender</c> in place of the RabbitMQ files.) <c>MessageContext.cs</c> differs only in <c>ReScheduleAsync</c> (6.66.0): once
 /// a retry is saved to the durable inbox, an inline listener's delivery is acknowledged. That is a consumer's retry,
 /// not the flush after a commit, so <c>TryCommitAsync</c> needed no change; and the host's listeners all use the durable
 /// inbox (<c>UseDurableInboxOnAllListeners</c>), whose receiver settles a delivery itself, so it does not apply to them.

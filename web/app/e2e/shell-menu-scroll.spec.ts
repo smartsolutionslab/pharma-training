@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './signIn';
+import { chooseInSubmenu } from './submenu';
 
 // The header's menus are fixed to the window, not carried by the page (#501). reka-ui focuses a menu's content and its
 // items, some of them without preventScroll; were the menu part of the page, the browser would scroll the page to show
@@ -31,6 +32,6 @@ test('bringing an open menu item into view leaves the page and the menu where th
 
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await english.boundingBox()).toEqual(before);
-  await english.click();
+  await chooseInSubmenu(page, english);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
 });

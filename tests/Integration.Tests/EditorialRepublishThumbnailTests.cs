@@ -41,11 +41,18 @@ public class EditorialRepublishThumbnailTests(AspireFixture aspire)
         counts.ThumbnailReleases.ShouldBeLessThanOrEqualTo(counts.CourseVersions);
         var announced = await Broker.ReceiveAsync<JsonElement>(channel, announcements, received => VersionOf(received) == published.Id, cancellationToken);
         announced.GetProperty("description").GetString().ShouldBe("Lagerung von Arzneimitteln.");
-        var released = await Broker.ReceiveAsync<JsonElement>(channel, releases, received => VersionOf(received) == published.Id, cancellationToken);
+        // The version's own release, from its publish, may still reach the subscription after it is made: the outbox sends it
+        // after the publish answers. The republish's is the one whose URL was signed after the republish went out.
+        var signedFrom = republishedFrom.AddMinutes(15).AddSeconds(-1);
+        var released = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            releases,
+            received => VersionOf(received) == published.Id && received.GetProperty("expiresAt").GetDateTimeOffset() >= signedFrom,
+            cancellationToken);
         released.GetProperty("type").GetString().ShouldBe("Png");
         var readUrl = new Uri(released.GetProperty("readUrl").GetString().ShouldNotBeNull());
         HttpUtility.ParseQueryString(readUrl.Query)["rscd"].ShouldBe("attachment");
-        released.GetProperty("expiresAt").GetDateTimeOffset().ShouldBeGreaterThanOrEqualTo(republishedFrom.AddMinutes(15).AddSeconds(-1));
+        released.GetProperty("expiresAt").GetDateTimeOffset().ShouldBeGreaterThanOrEqualTo(signedFrom);
         using var fetched = await Storage.GetAsync(readUrl, cancellationToken);
         fetched.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await fetched.Content.ReadAsByteArrayAsync(cancellationToken)).ShouldBe(SmallPng);

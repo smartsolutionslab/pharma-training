@@ -54,4 +54,7 @@ issue waits for them too.
   for filtering only.
 - `agent:ready`: agents may take it once its dependencies are closed.
 - `agent:claimed`, `agent:blocked`, `needs:human`, `needs:decision`: the board protocol's states (AGENTS.md).
+- Closing an issue takes its `agent:*` and `needs:*` labels off (`.github/workflows/board-closed.yml`, running
+  `.github/scripts/board/closed.sh`); its `lane:` and `context:` labels stay. An issue reopened before that runs keeps
+  them, and one reopened after it has none: label it again as a new issue.
 - An issue with a human assignee belongs to that human.

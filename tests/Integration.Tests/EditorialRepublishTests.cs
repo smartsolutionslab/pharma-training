@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
-using RabbitMQ.Client;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
@@ -430,7 +429,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
     }
 
     /// <summary>Every message on the queue up to the one that completes both versions, whichever of the two comes first.</summary>
-    private static Task<IReadOnlyList<JsonElement>> ReceiveBothAsync(IChannel channel, string queue, Guid first, Guid second, CancellationToken cancellationToken)
+    private static Task<IReadOnlyList<JsonElement>> ReceiveBothAsync(BrokerChannel channel, string queue, Guid first, Guid second, CancellationToken cancellationToken)
     {
         HashSet<Guid> seen = [];
         return Broker.ReceiveUntilAsync<JsonElement>(

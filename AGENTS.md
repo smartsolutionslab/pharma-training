@@ -93,11 +93,13 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - A service host's own endpoints outside its module (an MCP server, an AG-UI endpoint) go under its module's route name, `ServiceModule.Name` (`src/Host/Wiring`), which reads the `ModuleName` metadata the host's project writes from `<ModuleName>`. Never hard-code a module's name or read it from configuration; `EveryServiceHostKnowsItsModule` fails the build for a host whose assembly lost it.
 - What the application has once (`/me`, a hub, `POST /agents/{name}`) is mapped on the edge through the `edge.*` slots, never in a service host; `SingletonsLiveOnTheEdge` fails the build otherwise, and for an MCP server at a service's root, `/mcp`: each service's own is at `/<module>/mcp`, as its AG-UI endpoint is at `/<module>/agents/{name}`.
 
-## Message transport: RabbitMQ
+## Message transport: Azure Service Bus
 
-- The broker comes from Aspire; never hard-code an AMQP address. The connection string is `messaging`.
-- Do not declare exchanges or queues by hand; the messaging library's conventions create them.
-- Each service listens on a queue of its own, named after its module and bound to the exchange of every event it consumes, which the AppHost passes as `Messaging:Queue`; never give two services one queue name, or each event reaches only one of them.
+- Deployed messaging is Azure Service Bus Standard, and Aspire runs its emulator in development and in the integration tests (docs/adr/0053). Never hard-code a namespace or a connection string. The connection string is `messaging`: the emulator's in run mode, the namespace's address alone once published, where each service connects under its own managed identity. Local (SAS) authentication is off; there is no messaging key or password anywhere.
+- Every integration event has a topic, its full name in lower case, and every module that consumes it a subscription of its own, named after the module, which the AppHost passes as `Messaging:Subscription`. Never give two services one subscription name, or each event reaches only one of them.
+- The AppHost declares every topic and subscription from `MessagingTopology` (`src/AppHost/Wiring/Messaging.cs`). Never create one by hand, in the emulator's configuration, in Azure or from a service: no service holds the Manage right, none is given a management address, and Wolverine's provisioning stays off.
+- Published, a service may send to the topics of its own module's events and receive from its own subscriptions, nothing else (role assignments per topic and subscription). An event that does not arrive through its own topic is dead-lettered at once (`EventTopics`).
+- The emulator holds at most 50 queues and topics together; do not add queues of your own. `fabric.yaml` still records `rabbitmq`: a `fabric upgrade` merges these parts by hand (docs/adr/0053).
 
 ## Messaging library: Wolverine
 
