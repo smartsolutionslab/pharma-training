@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
 namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 
 /// <summary>
@@ -6,9 +9,15 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 /// </summary>
 public static class ContentDocuments
 {
-    public static byte[] Serialize<T>(T document) => throw new NotImplementedException();
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    public static T Deserialize<T>(ReadOnlySpan<byte> bytes) => throw new NotImplementedException();
+    /// <summary>The document's UTF-8 JSON: camelCase names, enums by their own converters, no indentation.</summary>
+    public static byte[] Serialize<T>(T document) => JsonSerializer.SerializeToUtf8Bytes(document, Options);
 
-    public static string Sha256Of(ReadOnlySpan<byte> bytes) => throw new NotImplementedException();
+    /// <summary>The document <see cref="Serialize{T}"/> wrote; JSON that holds none (<c>null</c>) throws a <see cref="JsonException"/>.</summary>
+    public static T Deserialize<T>(ReadOnlySpan<byte> bytes) =>
+        JsonSerializer.Deserialize<T>(bytes, Options) ?? throw new JsonException($"The content document holds no {typeof(T).Name}.");
+
+    /// <summary>The SHA-256 of the bytes, 64 lower-case hex characters.</summary>
+    public static string Sha256Of(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 }
