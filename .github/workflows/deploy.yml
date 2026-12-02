@@ -67,6 +67,12 @@ jobs:
             exit 1
           fi
           echo "Deploying to $RESOURCE_GROUP in $LOCATION."
+      # A provider the subscription has not registered would fail the deploy minutes in, after some apps were redeployed
+      # (#576); this fails first, naming each one.
+      - name: The resource providers are registered
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: bash .github/scripts/check-resource-providers.sh
       - name: Deploy staging
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -153,6 +159,12 @@ jobs:
             exit 1
           fi
           echo "Deploying to $RESOURCE_GROUP in $LOCATION."
+      # A provider the subscription has not registered would fail the deploy minutes in, after some apps were redeployed
+      # (#576); this fails first, naming each one.
+      - name: The resource providers are registered
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: bash .github/scripts/check-resource-providers.sh
       - name: Deploy production
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
