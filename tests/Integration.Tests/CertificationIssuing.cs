@@ -12,7 +12,7 @@ internal static class CertificationIssuing
     public const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     public const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
     public const string ChangedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipChangedV1";
-    public const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV1";
+    public const string PublishedType = CourseVersionClaimChecks.PublishedType;
     public const string PassedType = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.TestPassedV1";
 
     /// <summary>A person of their own starts a membership and passes a course version of its own, published with the validity; answers the certificate issued.</summary>
@@ -31,7 +31,7 @@ internal static class CertificationIssuing
         var published = Published(validityMonths);
         var passed = Passed(started, published, passedAt);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         await CertificationDatabase.DeliverAsync(aspire, PassedType, passed, cancellationToken);
         return (await CertificatesAsync(aspire, passed.AttemptId, cancellationToken)).ShouldHaveSingleItem();
     }
@@ -78,6 +78,20 @@ internal static class CertificationIssuing
 
     public static PassedEvent Passed(StartedEvent started, PublishedEvent published, DateTimeOffset passedAt) =>
         new(Guid.CreateVersion7(), Guid.CreateVersion7(), started.PersonId, published.CourseId, published.CourseVersionId, 90, passedAt, NewMetadata());
+
+    /// <summary>
+    /// Sends the version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check,
+    /// which Certification never reads but Catalog and Learning, bound to the same exchange, do. Waits until
+    /// Certification's inbox has handled it.
+    /// </summary>
+    public static async Task DeliverPublishedAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken)
+    {
+        Ensure.That(published).IsNotNull();
+
+        var announced = await CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+        await CertificationDatabase.DeliverAsync(aspire, PublishedType, announced, cancellationToken);
+    }
 
     public static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 

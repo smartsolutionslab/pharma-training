@@ -5,7 +5,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
 /// Assessment's local copy of Editorial's published test definitions through the running application: the definition
-/// reaches Assessment through the broker and is stored in its own tables with its questions, options and correctness,
+/// reaches Assessment through the broker as <c>TestDefinitionPublishedV2</c>, its questions copied from Editorial's
+/// container through the claim check (#547), and is stored in its own tables with its questions, options and correctness,
 /// once, however often it arrives.
 /// </summary>
 public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
@@ -16,7 +17,7 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var published = Definition(Guid.CreateVersion7());
 
-        await DeliverAsync(aspire, DefinitionType, published, cancellationToken);
+        await DeliverAsync(aspire, published, cancellationToken);
 
         (await DefinitionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem()
             .ShouldBe(new DefinitionRow(published.CourseId, published.PassingScorePercent, published.MaxAttempts));
@@ -32,12 +33,12 @@ public class AssessmentTestDefinitionCopiesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var published = Definition(Guid.CreateVersion7());
-        await DeliverAsync(aspire, DefinitionType, published, cancellationToken);
+        await DeliverAsync(aspire, published, cancellationToken);
 
-        // The same version republished: a new event identifier, another envelope id and other content. The first copy wins.
+        // The same version republished: a new event identifier, another envelope id and other content behind another claim
+        // check. The first copy wins.
         await DeliverAsync(
             aspire,
-            DefinitionType,
             published with
             {
                 PassingScorePercent = 50,

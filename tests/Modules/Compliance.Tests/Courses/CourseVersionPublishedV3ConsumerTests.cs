@@ -5,11 +5,11 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Courses;
 
 /// <summary>
-/// #509: Compliance takes a published version from <see cref="CourseVersionPublishedV2"/>, with V1's guards and its
-/// (course, number) conflict check, and the course's description beside it: stored once, as it first arrived
-/// (ADR 0019, ADR 0051).
+/// #547: Compliance takes a published version from <see cref="CourseVersionPublishedV3"/>, with V2's guards, its
+/// (course, number) conflict check and the course's description, and never reads the content, which travels by claim
+/// check (docs/adr/0054): stored once, as it first arrived (ADR 0019, ADR 0051).
 /// </summary>
-public class CourseVersionPublishedV2ConsumerTests
+public class CourseVersionPublishedV3ConsumerTests
 {
     [Fact]
     public async Task A_published_version_is_stored_once_the_unit_of_work_commits()
@@ -18,7 +18,7 @@ public class CourseVersionPublishedV2ConsumerTests
         var courseId = Guid.CreateVersion7();
         var courseVersionId = Guid.CreateVersion7();
 
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(courseId, courseVersionId, 3, "Kühlkette in der Apotheke", 12), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV3(courseId, courseVersionId, 3, "Kühlkette in der Apotheke", 12), TestContext.Current.CancellationToken);
 
         var version = store.Versions.ShouldHaveSingleItem();
         version.Id.ShouldBe(CourseVersionId.From(courseVersionId));
@@ -36,8 +36,8 @@ public class CourseVersionPublishedV2ConsumerTests
         var store = new InMemoryCourseVersionStore();
         const string description = " Hygiene in der Apotheke:\nHände, Flächen, Geräte. ";
 
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
-            CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", description),
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", description),
             TestContext.Current.CancellationToken);
 
         store.Versions.ShouldHaveSingleItem().Description.ShouldBe(CourseDescription.From(description));
@@ -48,8 +48,8 @@ public class CourseVersionPublishedV2ConsumerTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
-            CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene"),
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene"),
             TestContext.Current.CancellationToken);
 
         store.Versions.ShouldHaveSingleItem().Description.ShouldBeNull();
@@ -61,8 +61,8 @@ public class CourseVersionPublishedV2ConsumerTests
         var store = new InMemoryCourseVersionStore();
         var description = new string('a', 500);
 
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
-            CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", description),
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(
+            CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", description),
             TestContext.Current.CancellationToken);
 
         store.Versions.ShouldHaveSingleItem().Description.ShouldBe(CourseDescription.From(description));
@@ -85,15 +85,15 @@ public class CourseVersionPublishedV2ConsumerTests
             _ => throw new InvalidOperationException($"{what} is no description this test knows."),
         };
 
-        await RefusedAsync(store, CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", description), nameof(CourseVersionPublishedV2.Description));
+        await RefusedAsync(store, CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", description), nameof(CourseVersionPublishedV3.Description));
     }
 
     [Fact]
     public async Task A_second_delivery_with_another_description_changes_nothing()
     {
         var store = new InMemoryCourseVersionStore();
-        var consumer = new CourseVersionPublishedV2Consumer(store, store);
-        var first = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", "Erste Beschreibung");
+        var consumer = new CourseVersionPublishedV3Consumer(store, store);
+        var first = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", "Erste Beschreibung");
 
         await consumer.HandleAsync(first, TestContext.Current.CancellationToken);
         await consumer.HandleAsync(first with { Description = "Zweite Beschreibung" }, TestContext.Current.CancellationToken);
@@ -107,11 +107,11 @@ public class CourseVersionPublishedV2ConsumerTests
     public async Task A_version_delivered_twice_is_stored_once_as_it_first_arrived_and_nothing_more_is_committed()
     {
         var store = new InMemoryCourseVersionStore();
-        var consumer = new CourseVersionPublishedV2Consumer(store, store);
-        var first = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Erste Fassung");
+        var consumer = new CourseVersionPublishedV3Consumer(store, store);
+        var first = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Erste Fassung");
 
         await consumer.HandleAsync(first, TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(CourseVersionEvents.PublishedV2(first.CourseId, first.CourseVersionId, 1, "Zweite Fassung", 36), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(CourseVersionEvents.PublishedV3(first.CourseId, first.CourseVersionId, 1, "Zweite Fassung", 36), TestContext.Current.CancellationToken);
 
         var version = store.Versions.ShouldHaveSingleItem();
         version.Title.ShouldBe(CourseTitle.From("Erste Fassung"));
@@ -123,12 +123,12 @@ public class CourseVersionPublishedV2ConsumerTests
     public async Task Two_versions_of_one_course_arriving_newer_first_are_both_stored_and_the_newer_is_current()
     {
         var store = new InMemoryCourseVersionStore();
-        var consumer = new CourseVersionPublishedV2Consumer(store, store);
+        var consumer = new CourseVersionPublishedV3Consumer(store, store);
         var courseId = Guid.CreateVersion7();
         var newer = Guid.CreateVersion7();
 
-        await consumer.HandleAsync(CourseVersionEvents.PublishedV2(courseId, newer, 2, "Hygiene 2"), TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(CourseVersionEvents.PublishedV2(courseId, Guid.CreateVersion7(), 1, "Hygiene 1"), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(CourseVersionEvents.PublishedV3(courseId, newer, 2, "Hygiene 2"), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(CourseVersionEvents.PublishedV3(courseId, Guid.CreateVersion7(), 1, "Hygiene 1"), TestContext.Current.CancellationToken);
 
         store.Versions.Select(version => version.Number.Value).Order().ShouldBe([1, 2]);
         var course = (await store.FindCourseAsync(CourseId.From(courseId), TestContext.Current.CancellationToken)).Value;
@@ -140,11 +140,11 @@ public class CourseVersionPublishedV2ConsumerTests
     public async Task Another_version_with_a_number_its_course_already_has_is_refused_naming_the_stored_version_and_nothing_more_stored()
     {
         var store = new InMemoryCourseVersionStore();
-        var consumer = new CourseVersionPublishedV2Consumer(store, store);
+        var consumer = new CourseVersionPublishedV3Consumer(store, store);
         var courseId = Guid.CreateVersion7();
-        var stored = CourseVersionEvents.PublishedV2(courseId, Guid.CreateVersion7(), 2, "Hygiene 2");
+        var stored = CourseVersionEvents.PublishedV3(courseId, Guid.CreateVersion7(), 2, "Hygiene 2");
         await consumer.HandleAsync(stored, TestContext.Current.CancellationToken);
-        var conflicting = CourseVersionEvents.PublishedV2(courseId, Guid.CreateVersion7(), 2, "Hygiene 2, noch einmal", "Andere Beschreibung");
+        var conflicting = CourseVersionEvents.PublishedV3(courseId, Guid.CreateVersion7(), 2, "Hygiene 2, noch einmal", "Andere Beschreibung");
 
         var refused = await Should.ThrowAsync<InvalidOperationException>(() => consumer.HandleAsync(conflicting, TestContext.Current.CancellationToken));
 
@@ -156,25 +156,37 @@ public class CourseVersionPublishedV2ConsumerTests
     }
 
     [Fact]
-    public async Task A_version_without_chapters_is_stored_since_compliance_keeps_none()
+    public async Task A_version_whose_claim_check_has_long_expired_is_stored_since_compliance_never_reads_the_content()
     {
         var store = new InMemoryCourseVersionStore();
-        var published = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene") with { Chapters = null! };
+        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene");
 
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken);
+
+        store.Versions.ShouldHaveSingleItem();
+        store.Commits.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_version_without_a_claim_check_is_stored_since_compliance_keeps_no_chapter()
+    {
+        var store = new InMemoryCourseVersionStore();
+        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene") with { Content = null! };
+
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken);
 
         store.Versions.ShouldHaveSingleItem();
     }
 
     [Theory]
-    [InlineData(nameof(CourseVersionPublishedV2.CourseId))]
-    [InlineData(nameof(CourseVersionPublishedV2.CourseVersionId))]
+    [InlineData(nameof(CourseVersionPublishedV3.CourseId))]
+    [InlineData(nameof(CourseVersionPublishedV3.CourseVersionId))]
     public async Task An_empty_id_is_refused_by_its_name_and_nothing_stored(string field)
     {
         var store = new InMemoryCourseVersionStore();
-        var published = CourseVersionEvents.PublishedV2(
-            field == nameof(CourseVersionPublishedV2.CourseId) ? Guid.Empty : Guid.CreateVersion7(),
-            field == nameof(CourseVersionPublishedV2.CourseVersionId) ? Guid.Empty : Guid.CreateVersion7(),
+        var published = CourseVersionEvents.PublishedV3(
+            field == nameof(CourseVersionPublishedV3.CourseId) ? Guid.Empty : Guid.CreateVersion7(),
+            field == nameof(CourseVersionPublishedV3.CourseVersionId) ? Guid.Empty : Guid.CreateVersion7(),
             1,
             "Hygiene");
 
@@ -189,9 +201,9 @@ public class CourseVersionPublishedV2ConsumerTests
     public async Task A_missing_or_blank_title_or_one_holding_a_nul_character_is_refused_by_its_name_and_nothing_stored(string? title)
     {
         var store = new InMemoryCourseVersionStore();
-        var published = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, title!);
+        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, title!);
 
-        await RefusedAsync(store, published, nameof(CourseVersionPublishedV2.Title));
+        await RefusedAsync(store, published, nameof(CourseVersionPublishedV3.Title));
     }
 
     [Fact]
@@ -200,7 +212,7 @@ public class CourseVersionPublishedV2ConsumerTests
         var store = new InMemoryCourseVersionStore();
         var title = new string('a', 150);
 
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, title), TestContext.Current.CancellationToken);
+        await new CourseVersionPublishedV3Consumer(store, store).HandleAsync(CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, title), TestContext.Current.CancellationToken);
 
         store.Versions.ShouldHaveSingleItem().Title.ShouldBe(CourseTitle.From(title));
     }
@@ -209,27 +221,27 @@ public class CourseVersionPublishedV2ConsumerTests
     public async Task A_title_longer_than_editorial_allows_is_refused_by_its_name_and_nothing_stored()
     {
         var store = new InMemoryCourseVersionStore();
-        var published = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, new string('a', 151));
+        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, new string('a', 151));
 
-        await RefusedAsync(store, published, nameof(CourseVersionPublishedV2.Title));
+        await RefusedAsync(store, published, nameof(CourseVersionPublishedV3.Title));
     }
 
     [Fact]
     public async Task A_version_number_below_one_is_refused_by_its_name_and_nothing_stored()
     {
         var store = new InMemoryCourseVersionStore();
-        var published = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 0, "Hygiene");
+        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 0, "Hygiene");
 
-        await RefusedAsync(store, published, nameof(CourseVersionPublishedV2.VersionNumber));
+        await RefusedAsync(store, published, nameof(CourseVersionPublishedV3.VersionNumber));
     }
 
     [Fact]
     public async Task A_validity_below_one_month_is_refused_by_its_name_and_nothing_stored()
     {
         var store = new InMemoryCourseVersionStore();
-        var published = CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", 0);
+        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", 0);
 
-        await RefusedAsync(store, published, nameof(CourseVersionPublishedV2.ValidityMonths));
+        await RefusedAsync(store, published, nameof(CourseVersionPublishedV3.ValidityMonths));
     }
 
     [Fact]
@@ -237,15 +249,15 @@ public class CourseVersionPublishedV2ConsumerTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        await Should.ThrowAsync<GuardException>(() => new CourseVersionPublishedV2Consumer(store, store).HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new CourseVersionPublishedV3Consumer(store, store).HandleAsync(null!, TestContext.Current.CancellationToken));
 
         store.Versions.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
 
-    private static async Task RefusedAsync(InMemoryCourseVersionStore store, CourseVersionPublishedV2 published, string field)
+    private static async Task RefusedAsync(InMemoryCourseVersionStore store, CourseVersionPublishedV3 published, string field)
     {
-        var refused = await Should.ThrowAsync<GuardException>(() => new CourseVersionPublishedV2Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new CourseVersionPublishedV3Consumer(store, store).HandleAsync(published, TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         store.Versions.ShouldBeEmpty();

@@ -28,9 +28,13 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
 
     private const string CourseVersionPublishedV2 = Contracts + "Editorial.CourseVersionPublishedV2";
 
+    private const string CourseVersionPublishedV3 = Contracts + "Editorial.CourseVersionPublishedV3";
+
     private const string CourseVersionRetired = Contracts + "Editorial.CourseVersionRetiredV1";
 
     private const string TestDefinitionPublished = Contracts + "Editorial.TestDefinitionPublishedV1";
+
+    private const string TestDefinitionPublishedV2 = Contracts + "Editorial.TestDefinitionPublishedV2";
 
     private const string AttemptsExhausted = Contracts + "Assessment.AttemptsExhaustedV1";
 
@@ -56,35 +60,50 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
 
     private const string LearningErasureCompleted = Contracts + "Learning.LearningErasureCompletedV1";
 
+    private const string CatalogContentRequested = Contracts + "Catalog.CatalogCourseVersionContentRequestedV1";
+
+    private const string LearningContentRequested = Contracts + "Learning.LearningCourseVersionContentRequestedV1";
+
+    private const string AssessmentTestDefinitionRequested = Contracts + "Assessment.AssessmentTestDefinitionRequestedV1";
+
+    private const string TestFailed = Contracts + "Assessment.TestFailedV1";
+
     /// <summary>The default exchange's name in RabbitMQ's permissions.</summary>
     private const string DefaultExchange = "amq.default";
 
-    /// <summary>The grants D1 of #183 works out for five modules: configure, write and read.</summary>
+    /// <summary>The grants D1 of #183 works out for six modules: configure, write and read.</summary>
     public static TheoryData<string, string[], string[], string[]> Grants { get; } = new()
     {
         {
+            // #547: Assessment reads test definition V2, no longer V1, and asks Editorial for its test definition again.
+            "assessment",
+            ["assessment", AssessmentTestDefinitionRequested, AttemptsExhausted, TestFailed, TestPassed, ContentCompleted, TestDefinitionPublishedV2],
+            ["assessment", AssessmentTestDefinitionRequested, AttemptsExhausted, TestFailed, TestPassed],
+            ["assessment", ContentCompleted, TestDefinitionPublishedV2]
+        },
+        {
             "catalog",
-            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired],
-            ["catalog"],
-            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired]
+            ["catalog", CatalogContentRequested, CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired],
+            ["catalog", CatalogContentRequested],
+            ["catalog", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired]
         },
         {
             "compliance",
-            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
+            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
             ["compliance", Contracts + "Compliance.AssignmentCompletedV1", ComplianceErasureCompleted, Contracts + "Compliance.CourseAssignedV1"],
-            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV2, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
+            ["compliance", Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Certification.CertificateIssuedV1", CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Learning.ContentCompletedV1", Contracts + "Learning.LearningSessionStartedV1", MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
         },
         {
             "editorial",
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, PersonErasureRequested],
-            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished],
-            ["editorial", PersonErasureRequested]
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2, AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
+            ["editorial", ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2],
+            ["editorial", AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested]
         },
         {
             "learning",
-            ["learning", ContentCompleted, LearningErasureCompleted, LearningSessionStarted, AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublished, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
-            ["learning", ContentCompleted, LearningErasureCompleted, LearningSessionStarted],
-            ["learning", AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublished, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
+            ["learning", ContentCompleted, LearningErasureCompleted, LearningContentRequested, LearningSessionStarted, AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublishedV3, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested],
+            ["learning", ContentCompleted, LearningErasureCompleted, LearningContentRequested, LearningSessionStarted],
+            ["learning", AttemptsExhausted, TestPassed, ChapterFilesReleased, CourseVersionPublishedV3, CourseVersionRetired, MembershipChanged, MembershipEnded, MembershipStarted, PersonErasureRequested]
         },
         {
             "organisation",
@@ -285,6 +304,7 @@ public class AppHostBrokerUsersTests(AspireFixture aspire)
             if (module != "assessment")
             {
                 Matches(permissions.Read, TestDefinitionPublished).ShouldBeFalse($"{module} may bind a queue to the test definition, which carries every solution: {permissions.Read}");
+                Matches(permissions.Read, TestDefinitionPublishedV2).ShouldBeFalse($"{module} may bind a queue to test definition V2, which carries a URL to every solution: {permissions.Read}");
             }
         }
     }

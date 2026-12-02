@@ -40,6 +40,7 @@ public class RepublishCourseVersionsTests
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeBlobUrls publishUrls;
     private readonly FakeBlobUrls urls;
+    private readonly InMemoryBlobWrites writes = new();
 
     public RepublishCourseVersionsTests()
     {
@@ -60,8 +61,9 @@ public class RepublishCourseVersionsTests
         var events = store.Published.Skip(before).ToList();
         events.OfType<CourseVersionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<TestDefinitionPublishedV1>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
+        events.OfType<TestDefinitionPublishedV2>().Select(announced => announced.CourseVersionId).ShouldBe([hygiene.Id.Value, storage.Id.Value], ignoreOrder: true);
         events.OfType<CourseVersionRetiredV1>().ShouldBeEmpty();
-        events.Count.ShouldBe(6, "V1, V2 (#503) and the test definition of each");
+        events.Count.ShouldBe(10, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547) of each");
     }
 
     [Fact]
@@ -93,7 +95,9 @@ public class RepublishCourseVersionsTests
         [
             (nameof(CourseVersionPublishedV1), version.Id.Value),
             (nameof(CourseVersionPublishedV2), version.Id.Value),
+            (nameof(CourseVersionPublishedV3), version.Id.Value),
             (nameof(TestDefinitionPublishedV1), version.Id.Value),
+            (nameof(TestDefinitionPublishedV2), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
         ]);
     }
@@ -132,7 +136,9 @@ public class RepublishCourseVersionsTests
         {
             expected.Add((nameof(CourseVersionPublishedV1), version.Id.Value));
             expected.Add((nameof(CourseVersionPublishedV2), version.Id.Value));
+            expected.Add((nameof(CourseVersionPublishedV3), version.Id.Value));
             expected.Add((nameof(TestDefinitionPublishedV1), version.Id.Value));
+            expected.Add((nameof(TestDefinitionPublishedV2), version.Id.Value));
             if (version.Status == CourseVersionStatus.Retired)
             {
                 expected.Add((nameof(CourseVersionRetiredV1), version.Id.Value));
@@ -230,7 +236,7 @@ public class RepublishCourseVersionsTests
 
         await RepublishAsync();
 
-        urls.Reads.ShouldBe(
+        urls.ReadsBesideContent.ShouldBe(
         [
             (pdfFile, lifetime, BlobReadHeaders.Inline("application/pdf")),
             (videoFile, lifetime, BlobReadHeaders.Inline("video/mp4")),
@@ -263,11 +269,72 @@ public class RepublishCourseVersionsTests
         [
             (nameof(CourseVersionPublishedV1), version.Id.Value),
             (nameof(CourseVersionPublishedV2), version.Id.Value),
+            (nameof(CourseVersionPublishedV3), version.Id.Value),
             (nameof(TestDefinitionPublishedV1), version.Id.Value),
+            (nameof(TestDefinitionPublishedV2), version.Id.Value),
             (nameof(ChapterFilesReleasedV1), version.Id.Value),
             (nameof(CourseVersionRetiredV1), version.Id.Value),
         ]);
         (store.Commits - commitsBefore).ShouldBe(1);
+    }
+
+    /// <summary>
+    /// #547: the republish releases each published version's content again, the way the publish did: the same document
+    /// under the same hash name, which the create-only write finds already there, with a read URL signed when it runs.
+    /// </summary>
+    [Fact]
+    public async Task A_published_version_has_its_content_released_again_under_the_same_hash_with_a_url_signed_when_it_is_republished()
+    {
+        var version = await PublishedAsync("Hygiene 2027");
+        var original = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        time.Advance(TimeSpan.FromHours(2));
+        var before = store.Published.Count;
+        var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
+
+        var republished = await RepublishAsync();
+
+        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        var contentWrites = writes.ContentWrites;
+        contentWrites.Count.ShouldBe(2, "one write at the publish, one at the republish");
+        contentWrites[0].Name.ShouldBe(contentWrites[1].Name);
+        contentWrites[1].Outcome.ShouldBe(BlobWriteOutcome.AlreadyThere);
+        var name = contentWrites[1].Name;
+        name.Value.ShouldBe($"course-versions/{version.Id.Value:D}/published/content-{original.Content.Sha256}.json");
+        urls.ContentReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
+        var released = store.Published.Skip(before).OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        released.CourseVersionId.ShouldBe(version.Id.Value);
+        released.Content.ShouldBe(new ContentReleaseV1(original.Content.Sha256, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)));
+        original.Content.ExpiresAt.ShouldBe(Start.AddMinutes(15));
+    }
+
+    /// <summary>
+    /// #547: the republish releases each published version's test definition again, the way the publish did: the same
+    /// document under the same hash name, which the create-only write finds already there, with a read URL signed when it
+    /// runs, as test definition V2 right after test definition V1.
+    /// </summary>
+    [Fact]
+    public async Task A_published_version_has_its_test_definition_released_again_under_the_same_hash_with_a_url_signed_when_it_is_republished()
+    {
+        var version = await PublishedAsync("Hygiene 2027");
+        var original = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
+        time.Advance(TimeSpan.FromHours(2));
+        var before = store.Published.Count;
+        var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
+
+        var republished = await RepublishAsync();
+
+        republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        var testWrites = writes.TestDefinitionWrites;
+        testWrites.Count.ShouldBe(2, "one write at the publish, one at the republish");
+        testWrites[0].Name.ShouldBe(testWrites[1].Name);
+        testWrites[1].Outcome.ShouldBe(BlobWriteOutcome.AlreadyThere);
+        var name = testWrites[1].Name;
+        name.Value.ShouldBe($"course-versions/{version.Id.Value:D}/published/test-definition-{original.Questions.Sha256}.json");
+        urls.TestDefinitionReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
+        var released = store.Published.Skip(before).OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
+        released.CourseVersionId.ShouldBe(version.Id.Value);
+        released.Questions.ShouldBe(new ContentReleaseV1(original.Questions.Sha256, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(2).AddMinutes(15)));
+        original.Questions.ExpiresAt.ShouldBe(Start.AddMinutes(15));
     }
 
     /// <summary>A text-only version released no files when it was published, so its republish signs and releases none either.</summary>
@@ -279,7 +346,7 @@ public class RepublishCourseVersionsTests
 
         var republished = await RepublishAsync();
 
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
         republished.Value.FileReleases.ShouldBe(0);
     }
@@ -335,8 +402,10 @@ public class RepublishCourseVersionsTests
         {
             CourseVersionPublishedV1 published => (nameof(CourseVersionPublishedV1), published.CourseVersionId),
             CourseVersionPublishedV2 published => (nameof(CourseVersionPublishedV2), published.CourseVersionId),
+            CourseVersionPublishedV3 published => (nameof(CourseVersionPublishedV3), published.CourseVersionId),
             CourseThumbnailReleasedV1 released => (nameof(CourseThumbnailReleasedV1), released.CourseVersionId),
             TestDefinitionPublishedV1 test => (nameof(TestDefinitionPublishedV1), test.CourseVersionId),
+            TestDefinitionPublishedV2 test => (nameof(TestDefinitionPublishedV2), test.CourseVersionId),
             CourseVersionRetiredV1 retired => (nameof(CourseVersionRetiredV1), retired.CourseVersionId),
             ChapterFilesReleasedV1 released => (nameof(ChapterFilesReleasedV1), released.CourseVersionId),
             _ => throw new InvalidOperationException($"Editorial announced an unexpected {announced.GetType().Name}."),
@@ -381,7 +450,7 @@ public class RepublishCourseVersionsTests
     }
 
     private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
-        new RepublishCourseVersionsHandler(store, store, urls, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
+        new RepublishCourseVersionsHandler(store, store, urls, writes, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
             .HandleAsync(new RepublishCourseVersions(Author), TestContext.Current.CancellationToken);
 
     /// <summary>A new course's first version, published through the handler by the reviewer.</summary>
@@ -407,7 +476,7 @@ public class RepublishCourseVersionsTests
 
     private async Task PublishAsync(CourseVersion version)
     {
-        var published = await new PublishCourseVersionHandler(store, store, publishUrls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, store, publishUrls, writes, ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);

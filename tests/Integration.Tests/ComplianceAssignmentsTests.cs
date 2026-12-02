@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class ComplianceAssignmentsTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const string RetiredType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
     private const string SessionStartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.LearningSessionStartedV1";
     private const string ContentCompletedType = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.ContentCompletedV1";
@@ -330,8 +330,8 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
         var course = Guid.CreateVersion7();
         var second = Published(course, 2);
         var first = Published(course, 1);
-        await DeliverAsync(PublishedType, second, cancellationToken);
-        await DeliverAsync(PublishedType, first, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(second, cancellationToken), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(first, cancellationToken), cancellationToken);
         await DeliverAsync(RetiredType, Retired(second), cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
 
@@ -357,13 +357,13 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
             await ShouldBeRefusedAsync(beforeAnyVersion, HttpStatusCode.NotFound, "compliance.course-not-found", cancellationToken);
         }
 
-        await DeliverAsync(PublishedType, first, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(first, cancellationToken), cancellationToken);
         using (var onTheFirstVersion = await AssignAsync(manager, setting.Pharmacy, Request(course, [setting.EmployeeA]), cancellationToken))
         {
             (await AnswerOfAsync(onTheFirstVersion, cancellationToken)).Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(setting.EmployeeA);
         }
 
-        await DeliverAsync(PublishedType, second, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(second, cancellationToken), cancellationToken);
         using var onceTheRetiredVersionArrived = await AssignAsync(manager, setting.Pharmacy, Request(course, [setting.EmployeeB]), cancellationToken);
         await ShouldBeRefusedAsync(onceTheRetiredVersionArrived, HttpStatusCode.Conflict, "compliance.course-retired", cancellationToken);
     }
@@ -377,8 +377,8 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
         var first = Published(course, 1);
         var second = Published(course, 2);
         await DeliverAsync(RetiredType, Retired(first), cancellationToken);
-        await DeliverAsync(PublishedType, second, cancellationToken);
-        await DeliverAsync(PublishedType, first, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(second, cancellationToken), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(first, cancellationToken), cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
 
         using var response = await AssignAsync(manager, setting.Pharmacy, Request(course, [setting.EmployeeA]), cancellationToken);
@@ -400,7 +400,7 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
         await DeliverAsync(StartedType, Started(developerMembership, developerPerson, pharmacy, await organisation.NameOfAsync("developer"), "Pharmacist", "Manager"), cancellationToken);
         await DeliverAsync(StartedType, Started(Guid.CreateVersion7(), employee, pharmacy, await organisation.NameOfAsync("employee-a"), "Pta", "Employee"), cancellationToken);
         var course = Published(Guid.CreateVersion7(), 1);
-        await DeliverAsync(PublishedType, course, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
         await WaitUntilAsync(
             async () => await CountAsync("select count(*) from compliance.members where pharmacy_id = @id", pharmacy, cancellationToken) == 3,
             $"Compliance holds the owner's membership of pharmacy {pharmacy}, which Organisation announced when it was registered",
@@ -417,7 +417,7 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
             $"Compliance stores version 2 of membership {developerMembership}",
             cancellationToken);
         var otherCourse = Published(Guid.CreateVersion7(), 1);
-        await DeliverAsync(PublishedType, otherCourse, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(otherCourse, cancellationToken), cancellationToken);
 
         using var refused = await AssignAsync(developer, pharmacy, Request(otherCourse.CourseId, [employee]), cancellationToken);
         await ShouldBeRefusedAsync(refused, HttpStatusCode.Forbidden, "compliance.capability-missing", cancellationToken);
@@ -616,7 +616,7 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
     {
         var setting = await PharmacyAsync(cancellationToken);
         var course = Published(Guid.CreateVersion7(), 1);
-        await DeliverAsync(PublishedType, course, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(course, cancellationToken), cancellationToken);
         return setting with { Course = course.CourseId };
     }
 
@@ -693,6 +693,11 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
 
         return rows;
     }
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
 
     private sealed record Setting(Guid Pharmacy, Guid Course, Guid Manager, Guid EmployeeA, Guid EmployeeB);
 

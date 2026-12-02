@@ -1,6 +1,6 @@
 # 0019: Editorial's course-version events may be republished; consumers deduplicate on the version id
 
-**Status:** Accepted (#189); amended for #264: the republish releases a published version's chapter files again, with read URLs signed when it runs; amended for #503 (ADR 0051): it sends `CourseVersionPublishedV2` beside V1, releases the thumbnail again, and counts the thumbnail releases.
+**Status:** Accepted (#189); amended for #264: the republish releases a published version's chapter files again, with read URLs signed when it runs; amended for #503 (ADR 0051): it sends `CourseVersionPublishedV2` beside V1, releases the thumbnail again, and counts the thumbnail releases; amended for #547 (ADR 0054): it also sends `CourseVersionPublishedV3` after V2 and `TestDefinitionPublishedV2` after test definition V1, each with its content released again under the same hash and a read URL signed when it runs.
 
 ## Context
 

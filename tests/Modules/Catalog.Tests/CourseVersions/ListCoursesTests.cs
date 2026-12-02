@@ -1,5 +1,4 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
-using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.ListCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions;
@@ -27,12 +26,11 @@ public class ListCoursesTests
     [Fact]
     public async Task Courses_are_listed_by_title_a_page_at_a_time_as_their_current_version_with_how_many_there_are()
     {
-        var consumer = new CourseVersionPublishedV2Consumer(store, store);
         var cleo = Guid.CreateVersion7();
         var cleoVersion = Guid.CreateVersion7();
-        await consumer.HandleAsync(CourseVersionEvents.PublishedV2(cleo, cleoVersion, 4, "Cleo", "Was Cleo lehrt."), TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Ada"), TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Bea"), TestContext.Current.CancellationToken);
+        await PublishedVersions.PublishAsync(store, cleo, cleoVersion, 4, "Cleo", "Was Cleo lehrt.");
+        await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Ada");
+        await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Bea");
 
         var page = await Handler().HandleAsync(new ListCourses(PageOf(2), PageSizeOf(2)), TestContext.Current.CancellationToken);
 
@@ -145,9 +143,7 @@ public class ListCoursesTests
     private async Task<Guid> PublishedAsync(string title, string? description = null)
     {
         var version = Guid.CreateVersion7();
-        await new CourseVersionPublishedV2Consumer(store, store).HandleAsync(
-            CourseVersionEvents.PublishedV2(Guid.CreateVersion7(), version, 1, title, description),
-            TestContext.Current.CancellationToken);
+        await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), version, 1, title, description);
         return version;
     }
 
