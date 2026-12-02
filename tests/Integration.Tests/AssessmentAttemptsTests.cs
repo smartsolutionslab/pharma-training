@@ -21,7 +21,7 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("employee-a");
         var definition = Definition(Guid.CreateVersion7());
-        await DeliverAsync(aspire, DefinitionType, definition, cancellationToken);
+        await DeliverAsync(aspire, definition, cancellationToken);
         var completed = Completed(definition.CourseVersionId, LearningSessions.SubjectOf(client));
         await DeliverAsync(aspire, CompletedType, completed, cancellationToken);
 

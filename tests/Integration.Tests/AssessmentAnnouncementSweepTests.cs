@@ -23,7 +23,7 @@ public class AssessmentAnnouncementSweepTests(AspireFixture aspire)
         await DeliverToLearningAndCertificationAsync(
             LearningDatabase.StartedType, LearningDatabase.Started(Guid.CreateVersion7(), learner, Guid.CreateVersion7()), cancellationToken);
         var published = LearningDatabase.Published(Guid.CreateVersion7(), LearningDatabase.ShortVideoSeconds);
-        await DeliverToLearningAndCertificationAsync(LearningDatabase.PublishedType, published, cancellationToken);
+        await DeliverToLearningAndCertificationAsync(LearningDatabase.PublishedType, await LearningDatabase.AnnouncedAsync(aspire, published, cancellationToken), cancellationToken);
         var session = await StartedAsync(client, published, cancellationToken);
 
         // Learning's completion of that session, as Learning announces it, opens the examination.

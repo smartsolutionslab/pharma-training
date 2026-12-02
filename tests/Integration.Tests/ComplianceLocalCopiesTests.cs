@@ -13,11 +13,8 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
     private const string ChangedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipChangedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const string RetiredType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionRetiredV1";
-
-    /// <summary>#509: what Compliance consumes in V1's place, V1's payload with the course's description after it.</summary>
-    private const string PublishedV2Type = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
     private const string EndingsById = "select count(*) from compliance.membership_endings where id = @id";
     private const string MembersByPerson = "select count(*) from compliance.members where person_id = @id";
     private const string RetirementsById = "select count(*) from compliance.course_version_retirements where id = @id";
@@ -128,14 +125,14 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
 
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
 
         (await CourseVersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem()
             .ShouldBe(new CourseVersionRow(published.CourseId, 1, published.Title, 24));
         (await CountAsync(RetirementsById, published.CourseVersionId, cancellationToken)).ShouldBe(0);
     }
 
-    /// <summary>#509: the description arrives with V2 and is stored beside the version, as it was sent.</summary>
+    /// <summary>#509: the description arrives with the version (V3 since #547) and is stored beside the version, as it was sent.</summary>
     [Fact]
     public async Task A_version_published_with_a_description_is_stored_with_it()
     {
@@ -143,7 +140,7 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
         var described = new PublishedV2Event(published.CourseId, published.CourseVersionId, 1, published.Title, 24, published.Chapters, " Kühlkette:\nvom Wareneingang bis zur Abgabe. ", published.Metadata);
 
-        await DeliverAsync(PublishedV2Type, described, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(described, cancellationToken), cancellationToken);
 
         (await CourseVersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem()
             .ShouldBe(new CourseVersionRow(published.CourseId, 1, published.Title, 24));
@@ -155,9 +152,9 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
 
-        await DeliverAsync(PublishedType, published with { Title = $"Changed {published.Title}" }, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published with { Title = $"Changed {published.Title}" }, cancellationToken), cancellationToken);
 
         (await CourseVersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem().Title.ShouldBe(published.Title);
     }
@@ -169,7 +166,7 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         var published = Published(Guid.CreateVersion7(), Guid.CreateVersion7(), 1);
 
         await DeliverAsync(RetiredType, new RetiredEvent(published.CourseId, published.CourseVersionId, NewMetadata()), cancellationToken);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
 
         (await CourseVersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem();
         (await CountAsync(RetirementsById, published.CourseVersionId, cancellationToken)).ShouldBe(1);
@@ -183,8 +180,8 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         var older = Published(courseId, Guid.CreateVersion7(), 1);
         var newer = Published(courseId, Guid.CreateVersion7(), 2);
 
-        await DeliverAsync(PublishedType, newer, cancellationToken);
-        await DeliverAsync(PublishedType, older, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(newer, cancellationToken), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(older, cancellationToken), cancellationToken);
 
         (await CourseVersionsAsync(newer.CourseVersionId, cancellationToken)).ShouldHaveSingleItem().VersionNumber.ShouldBe(2);
         (await CourseVersionsAsync(older.CourseVersionId, cancellationToken)).ShouldHaveSingleItem().VersionNumber.ShouldBe(1);
@@ -197,11 +194,11 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var courseId = Guid.CreateVersion7();
         var stored = Published(courseId, Guid.CreateVersion7(), 1);
-        await DeliverAsync(PublishedType, stored, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(stored, cancellationToken), cancellationToken);
         var conflicting = Published(courseId, Guid.CreateVersion7(), 1);
         var messageId = Guid.CreateVersion7();
 
-        await SendAsync(PublishedType, conflicting, messageId, cancellationToken);
+        await SendAsync(PublishedType, await AnnouncedAsync(conflicting, cancellationToken), messageId, cancellationToken);
 
         var reason = await DeadLetteredAsync(messageId, cancellationToken);
         reason.ShouldContain(conflicting.CourseVersionId.ToString());
@@ -305,6 +302,16 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
 
     private Task<long> CountAsync(string query, Guid id, CancellationToken cancellationToken) =>
         ComplianceDatabase.CountAsync(aspire, query, id, cancellationToken);
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedV2Event published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, published.Description, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
 
     private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
 

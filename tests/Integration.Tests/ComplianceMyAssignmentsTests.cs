@@ -17,12 +17,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
     private const string SessionStartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.LearningSessionStartedV1";
     private const string IssuedType = "SmartSolutionsLab.PharmaTraining.Contracts.Certification.CertificateIssuedV1";
-
-    /// <summary>#509: what Compliance consumes in V1's place, V1's payload with the course's description after it.</summary>
-    private const string PublishedV2Type = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
 
     private static readonly Lazy<TimeZoneInfo> GermanTime = new(() => TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
 
@@ -206,8 +203,8 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
         var setting = await PharmacyAsync(cancellationToken);
         var courseId = Guid.CreateVersion7();
         var title = $"Hygiene {Guid.CreateVersion7()}";
-        await DeliverAsync(PublishedV2Type, PublishedV2(courseId, 1, title, "Text A"), cancellationToken);
-        await DeliverAsync(PublishedV2Type, PublishedV2(courseId, 2, title, "Text B"), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(PublishedV2(courseId, 1, title, "Text A"), cancellationToken), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(PublishedV2(courseId, 2, title, "Text B"), cancellationToken), cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
         await AssignAsync(manager, setting.Pharmacy, courseId, setting.EmployeeA.PersonId, DayInGermany(TimeProvider.System.GetUtcNow()).AddDays(30), cancellationToken);
         using var anna = await aspire.CreateHostClientAsync("employee-a");
@@ -317,7 +314,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     private async Task<Course> CourseAsync(string name, CancellationToken cancellationToken)
     {
         var published = Published(Guid.CreateVersion7(), 1, $"{name} {Guid.CreateVersion7()}");
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
         return new Course(published.CourseId, published.CourseVersionId, published.Title);
     }
 
@@ -325,7 +322,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     private async Task<Guid> PublishVersionAsync(Course course, int number, CancellationToken cancellationToken)
     {
         var published = Published(course.Id, number, course.Title);
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
         return published.CourseVersionId;
     }
 
@@ -341,6 +338,16 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
 
     private Task DeliverAsync<T>(string type, T message, CancellationToken cancellationToken) =>
         ComplianceDatabase.DeliverAsync(aspire, type, message, cancellationToken);
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedV2Event published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, published.Description, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
 
     private sealed record Setting(Guid Pharmacy, MembershipEvent Manager, MembershipEvent EmployeeA, MembershipEvent EmployeeB);
 

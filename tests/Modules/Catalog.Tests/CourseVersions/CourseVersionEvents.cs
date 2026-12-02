@@ -23,6 +23,17 @@ internal static class CourseVersionEvents
     public static CourseVersionPublishedV2 PublishedV2(Guid courseId, Guid courseVersionId, int versionNumber, string title, IReadOnlyList<CourseChapterV1> chapters, string? description = null) =>
         new(courseId, courseVersionId, versionNumber, title, 24, chapters, description) { Metadata = NewMetadata() };
 
+    /// <summary>
+    /// #547: the version as Catalog takes it since V3, its chapters by claim check: <paramref name="content"/> names the
+    /// document, which the test serves itself.
+    /// </summary>
+    public static CourseVersionPublishedV3 PublishedV3(Guid courseId, Guid courseVersionId, int versionNumber, string title, ContentReleaseV1 content, string? description = null) =>
+        new(courseId, courseVersionId, versionNumber, title, 24, description, content) { Metadata = NewMetadata() };
+
+    /// <summary>#547: a claim check on <paramref name="document"/>'s bytes, with a read URL of its own that expires at <paramref name="expiresAt"/>.</summary>
+    public static ContentReleaseV1 Release(byte[] document, DateTimeOffset expiresAt) =>
+        new(ContentDocuments.Sha256Of(document), new Uri($"https://storage.example/editorial-blobs/content-{Guid.CreateVersion7():N}.json?sig=signed"), expiresAt);
+
     public static CourseVersionRetiredV1 Retired(Guid courseId, Guid courseVersionId) =>
         new(courseId, courseVersionId) { Metadata = NewMetadata() };
 

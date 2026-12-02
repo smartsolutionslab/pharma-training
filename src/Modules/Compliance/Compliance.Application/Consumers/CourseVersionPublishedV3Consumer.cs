@@ -4,15 +4,16 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers;
 
 /// <summary>
-/// Stores a course version Editorial published, once, with the course's description (V2, docs/adr/0051) and without its
+/// Stores a course version Editorial published (#547: from V3, whose content travels by claim check and is never read
+/// here), once, with the course's description (docs/adr/0051) and without its
 /// chapters, which Compliance does not keep. A version is published once, so a version already stored means its event
 /// was handled, whatever the event's identifier or payload: a second delivery, or a republish with another description,
 /// changes nothing, and the first one wins (docs/adr/0019).
 /// It deduplicates on the version id, not on <c>Metadata.EventIdentifier</c>: for a fact only ever inserted that is stronger, since it also absorbs a re-publish under a new identifier.
 /// </summary>
-public sealed class CourseVersionPublishedV2Consumer(ICourseVersionStore versions, IComplianceUnitOfWork unitOfWork)
+public sealed class CourseVersionPublishedV3Consumer(ICourseVersionStore versions, IComplianceUnitOfWork unitOfWork)
 {
-    public async Task HandleAsync(CourseVersionPublishedV2 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(CourseVersionPublishedV3 message, CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
