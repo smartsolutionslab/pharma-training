@@ -346,7 +346,7 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
-        store.Published.Count.ShouldBe(5, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547)");
+        store.Published.Count.ShouldBe(2, "V3 and test definition V2 (#547); V1, V2 and test definition V1 no longer go out (#553)");
     }
 
     /// <summary>
@@ -375,7 +375,7 @@ public class PublishCourseVersionTests
 
         published.IsSuccess.ShouldBeTrue();
         calls.ShouldBe(
-            ["sign", "sign", "sign", "sign", "publish", "publish", "publish", "publish", "publish", "publish"],
+            ["sign", "sign", "sign", "sign", "publish", "publish", "publish"],
             "the two files', the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, and the files");
     }
 
@@ -450,7 +450,7 @@ public class PublishCourseVersionTests
 
         published.IsSuccess.ShouldBeTrue();
         calls.ShouldBe(
-            ["write", "write", "publish", "publish", "publish", "publish", "publish"],
+            ["write", "write", "publish", "publish"],
             "the content and the test definition, then V1, V2, V3 and the test as V1 and V2");
         var (name, content) = written.Where(write => write.Name.Value.Contains("/published/content-", StringComparison.Ordinal)).ShouldHaveSingleItem();
         name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/content-{ContentDocuments.Sha256Of(content)}.json"));
