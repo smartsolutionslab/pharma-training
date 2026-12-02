@@ -320,6 +320,40 @@ public class PublishCourseVersionTests
         store.Commits.ShouldBe(1);
     }
 
+    /// <summary>
+    /// #554: one release carries at most twenty files, so a version with many PDF or video chapters releases them across
+    /// several, in chapter order, each chapter once, all in the publish's one commit; one message never grows with the
+    /// version past Service Bus Standard's 256 KB.
+    /// </summary>
+    [Fact]
+    public async Task A_version_with_more_files_than_one_release_holds_releases_them_in_order_across_several_in_one_commit()
+    {
+        var version = InReviewWithPdfs(45, out var pdfs);
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var releases = store.Published.OfType<ChapterFilesReleasedV1>().ToList();
+        releases.Select(release => release.Files.Count).ShouldBe([20, 20, 5]);
+        releases.ShouldAllBe(release => release.CourseVersionId == version.Id.Value);
+        releases.SelectMany(release => release.Files).Select(file => file.ChapterId).ShouldBe(pdfs.Select(pdf => pdf.Value));
+        store.Commits.ShouldBe(1);
+    }
+
+    /// <summary>#554: exactly twenty files still go out as one release.</summary>
+    [Fact]
+    public async Task A_version_with_exactly_twenty_files_releases_them_in_one()
+    {
+        var version = InReviewWithPdfs(20, out var pdfs);
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        store.Published.OfType<ChapterFilesReleasedV1>().ShouldHaveSingleItem().Files.Select(file => file.ChapterId).ShouldBe(pdfs.Select(pdf => pdf.Value));
+    }
+
     [Fact]
     public async Task Publishing_a_text_only_version_releases_no_files()
     {
@@ -610,6 +644,26 @@ public class PublishCourseVersionTests
         video = ChapterId.New();
         version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From("Merkblatt"), BlobReference.From(PdfFile(version)), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
         version.AddChapter(Chapter.OfVideo(video, ChapterTitle.From("Praxis"), BlobReference.From(VideoFile(version)), VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
+        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        return version;
+    }
+
+    /// <summary>A version with a text chapter, then the given number of PDF chapters, and one approved question, submitted by the author.</summary>
+    private static CourseVersion InReviewWithPdfs(int count, out List<ChapterId> pdfs)
+    {
+        var version = DraftWithChapter(out var text);
+        pdfs = [];
+        for (var index = 0; index < count; index++)
+        {
+            var pdf = ChapterId.New();
+            pdfs.Add(pdf);
+            version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From($"Merkblatt {index + 1}"), BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+        }
+
         version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
