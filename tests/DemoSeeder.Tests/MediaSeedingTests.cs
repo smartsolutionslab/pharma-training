@@ -175,6 +175,25 @@ public class MediaSeedingTests
         harness.App.Api.ChaptersOf(Plans.VideoCourse, 1).ShouldNotContain(chapter => chapter.Kind == "Video");
     }
 
+    /// <summary>
+    /// Review of #574: a server that sends its headers and then stalls must not hold the run forever. The download, body
+    /// included, has a deadline on the seeder's clock; past it the run stops naming the item.
+    /// </summary>
+    [Fact]
+    public async Task A_download_whose_body_stalls_stops_the_run_naming_the_item_once_its_deadline_passes()
+    {
+        var harness = Harness();
+        harness.App.Media.Stall(new Uri(Plans.VideoDownload), "video/mp4");
+
+        var exitCode = await harness.RunAsync(Plans.WithMedia());
+
+        var output = harness.Output.ToString();
+        exitCode.ShouldBe(1, $"A stalled download should stop the run. Output:\n{output}");
+        output.ShouldContain(Plans.Video.Id, Case.Sensitive);
+        output.ShouldContain("timed out", Case.Sensitive);
+        NamesNoUrl(output, Plans.VideoDownload);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Found)]
     [InlineData(HttpStatusCode.Forbidden)]

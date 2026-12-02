@@ -14,6 +14,9 @@ public sealed class FakeMediaHost
     /// <summary>Answers the bytes at the URL, with the content type, to every GET.</summary>
     public void Serve(Uri url, IReadOnlyList<byte> content, string contentType) => served[url.AbsoluteUri] = new Served(HttpStatusCode.OK, [.. content], contentType);
 
+    /// <summary>Answers 200 at the URL with the content type's headers, then a body that never comes (review of #574).</summary>
+    public void Stall(Uri url, string contentType) => served[url.AbsoluteUri] = new Served(HttpStatusCode.OK, [], contentType, Stalls: true);
+
     /// <summary>Answers the status at the URL, with no content.</summary>
     public void Answer(Uri url, HttpStatusCode status) => served[url.AbsoluteUri] = new Served(status, [], "text/plain");
 
@@ -28,10 +31,11 @@ public sealed class FakeMediaHost
             return new HttpResponseMessage(request.Method == HttpMethod.Get ? HttpStatusCode.NotFound : HttpStatusCode.MethodNotAllowed);
         }
 
-        var response = new HttpResponseMessage(answer.Status) { Content = new ByteArrayContent(answer.Content) };
+        HttpContent content = answer.Stalls ? new StreamContent(new StallingStream()) : new ByteArrayContent(answer.Content);
+        var response = new HttpResponseMessage(answer.Status) { Content = content };
         response.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(answer.ContentType);
         return response;
     }
 
-    private sealed record Served(HttpStatusCode Status, byte[] Content, string ContentType);
+    private sealed record Served(HttpStatusCode Status, byte[] Content, string ContentType, bool Stalls = false);
 }
