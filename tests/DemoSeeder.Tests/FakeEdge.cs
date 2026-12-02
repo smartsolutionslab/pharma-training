@@ -7,12 +7,20 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 /// <summary>
 /// The edge under <c>/api</c>, with the module behaviour the seeder relies on, each rule as the real module keeps it where
 /// it matters to the seed: Organisation (pharmacies, invitations mailed with a token, accepting), Editorial (drafts,
-/// four eyes: approver, submitter and publisher are three people), the catalog, Compliance (members, assignments refused
-/// when due before today in Germany), Learning, Assessment (shuffled options, three attempts) and Certification. Every
-/// change it makes counts in <see cref="Changes"/>. A path it has no route for answers 501.
+/// four eyes: approver, submitter and publisher are three people; video chapters and thumbnails from uploads to the blob
+/// storage, docs/adr/0002 and 0051), the catalog, Compliance (members, assignments refused when due before today in
+/// Germany), Learning (a video chapter reported no faster than 0.8 of its duration since the session's last activity,
+/// docs/adr/0024), Assessment (shuffled options, three attempts) and Certification. Every change it makes counts in
+/// <see cref="Changes"/>. A path it has no route for answers 501.
 /// </summary>
-public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimeProvider time)
+public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeStorage storage, FakeTimeProvider time)
 {
+    /// <summary>The most a thumbnail may hold (ThumbnailUploads.MaxBytes, 2 MiB).</summary>
+    public const long ThumbnailMaxBytes = 2_097_152;
+
+    /// <summary>The most a chapter's video may hold, as Editorial issues its upload.</summary>
+    public const long VideoMaxBytes = 2_147_483_648;
+
     public const int MaxAttempts = 3;
 
     private static readonly TimeZoneInfo Germany = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
@@ -53,6 +61,18 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
     /// <summary>How many more session starts Learning refuses with 403 learning.membership-missing, its copy of a just accepted membership still missing.</summary>
     public int MembershipMissing { get; set; }
 
+    /// <summary>How many video progress reports Learning refused with 422 learning.progress-too-fast.</summary>
+    public int ProgressTooFast { get; private set; }
+
+    /// <summary>Whether Learning refuses every progress report on a video chapter as too fast, however long the learner waited.</summary>
+    public bool RefuseVideoProgress { get; set; }
+
+    /// <summary>
+    /// How long Learning takes to answer a progress report on a text chapter: the fake clock moves on by this much after the
+    /// report is recorded and before it is answered. Zero by default.
+    /// </summary>
+    public TimeSpan TextProgressTakes { get; set; }
+
     /// <summary>Today in Germany by the fake clock: the day Compliance compares a due date with.</summary>
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Germany).DateTime);
 
@@ -73,6 +93,13 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         var version = versions.Single(each => each.Title == title && each.Number == number);
         return ([.. version.Chapters.Select(chapter => chapter.Title)], [.. version.Questions.Select(question => question.Text)]);
     }
+
+    /// <summary>A version's chapters in order: id, title, kind (Text or Video), the blob a video chapter plays and its duration.</summary>
+    public IReadOnlyList<(string Id, string Title, string Kind, string? File, int? DurationSeconds)> ChaptersOf(string title, int number) =>
+        [.. versions.Single(each => each.Title == title && each.Number == number).Chapters.Select(chapter => (chapter.Id, chapter.Title, chapter.Kind, chapter.File, chapter.DurationSeconds))];
+
+    /// <summary>The blob a version names as its thumbnail, or null.</summary>
+    public string? ThumbnailOf(string title, int number) => versions.Single(each => each.Title == title && each.Number == number).Thumbnail;
 
     /// <summary>Every assignment as learner, course title, due date and recurrence.</summary>
     public IReadOnlyList<(string User, string Course, DateOnly Due, int? RecurrenceMonths)> Assignments =>
@@ -200,6 +227,9 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         ("GET", "/editorial/course-versions", ListVersions),
         ("GET", "/editorial/course-versions/{id}", GetVersion),
         ("POST", "/editorial/course-versions/{id}/chapters", AddChapter),
+        ("POST", "/editorial/course-versions/{id}/uploads", IssueUpload),
+        ("POST", "/editorial/course-versions/{id}/thumbnail-uploads", IssueThumbnailUpload),
+        ("PUT", "/editorial/course-versions/{id}/thumbnail", SetThumbnail),
         ("PUT", "/editorial/course-versions/{id}/description", Describe),
         ("PUT", "/editorial/course-versions/{id}/blueprint", SetBlueprint),
         ("POST", "/editorial/course-versions/{id}/questions", AddQuestion),
@@ -346,7 +376,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             number = version.Number,
             title = version.Title,
             status = version.Status,
-            chapters = version.Chapters.Select((chapter, index) => new { id = chapter.Id, position = index + 1, title = chapter.Title, kind = "Text", text = chapter.Text, file = (string?)null, durationSeconds = (int?)null, pdfText = (string?)null }),
+            chapters = version.Chapters.Select((chapter, index) => new { id = chapter.Id, position = index + 1, title = chapter.Title, kind = chapter.Kind, text = chapter.Text, file = chapter.File, durationSeconds = chapter.DurationSeconds, pdfText = (string?)null }),
             questions = version.Questions.Select((question, index) => new
             {
                 id = question.Id,
@@ -365,6 +395,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             }),
             blueprint = new { questions = version.Blueprint?.Questions ?? 0, passingScorePercent = version.Blueprint?.PassingScorePercent ?? 0, validityMonths = version.Blueprint?.ValidityMonths ?? 0 },
             description = version.Description,
+            thumbnailUrl = version.Thumbnail is null ? null : storage.ReadUrl(version.Thumbnail),
         });
     }
 
@@ -383,9 +414,77 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
 
     private HttpResponseMessage AddChapter(Call call) => InDraft(call, version =>
     {
-        var chapter = new Chapter(Id(), call.Body["title"]?.GetValue<string>() ?? string.Empty, call.Body["text"]?.GetValue<string>() ?? string.Empty);
+        var title = call.Body["title"]?.GetValue<string>() ?? string.Empty;
+        var kind = call.Body["kind"]?.GetValue<string>() ?? "Text";
+        Chapter chapter;
+        if (kind == "Video")
+        {
+            // Editorial checks the upload: issued for this version's chapters, uploaded, and a duration it accepts.
+            var file = call.Body["file"]?.GetValue<string>();
+            var duration = call.Body["durationSeconds"]?.GetValue<int?>();
+            if (file is null || !version.Uploads.Contains(file) || !storage.Holds(file, "video/mp4") || duration is not (>= 1 and <= 14_400))
+            {
+                return FakeResponses.Problem(HttpStatusCode.UnprocessableEntity, "editorial.invalid-chapter-file");
+            }
+
+            chapter = new Chapter(Id(), title, "Video", null, file, duration);
+        }
+        else if (kind == "Text")
+        {
+            chapter = new Chapter(Id(), title, "Text", call.Body["text"]?.GetValue<string>() ?? string.Empty, null, null);
+        }
+        else
+        {
+            return FakeResponses.Problem(HttpStatusCode.BadRequest, "editorial.invalid-chapter-kind");
+        }
+
         version.Chapters.Add(chapter);
         return Changed(FakeResponses.Created(chapter.Id, $"/editorial/course-versions/{version.Id}/chapters/{chapter.Id}"));
+    });
+
+    private HttpResponseMessage IssueUpload(Call call) => InDraft(call, version =>
+    {
+        if (call.Body["kind"]?.GetValue<string>() != "Video")
+        {
+            return FakeResponses.Problem(HttpStatusCode.BadRequest, "editorial.invalid-upload-kind");
+        }
+
+        var blobName = $"course-versions/{version.Id}/videos/{Id()}";
+        version.Uploads.Add(blobName);
+        var uploadUrl = storage.Issue(blobName, "video/mp4", VideoMaxBytes);
+        return FakeResponses.Ok(new { blobName, uploadUrl, expiresAt = time.GetUtcNow().AddMinutes(15), contentType = "video/mp4", maxBytes = VideoMaxBytes });
+    });
+
+    private HttpResponseMessage IssueThumbnailUpload(Call call) => InDraft(call, version =>
+    {
+        var contentType = call.Body["type"]?.GetValue<string>() switch
+        {
+            "Png" => "image/png",
+            "Jpeg" => "image/jpeg",
+            "Webp" => "image/webp",
+            _ => null,
+        };
+        if (contentType is null)
+        {
+            return FakeResponses.Problem(HttpStatusCode.BadRequest, "editorial.invalid-thumbnail-type");
+        }
+
+        var blobName = $"course-versions/{version.Id}/thumbnails/{Id()}";
+        version.ThumbnailUploads[blobName] = contentType;
+        var uploadUrl = storage.Issue(blobName, contentType, ThumbnailMaxBytes);
+        return FakeResponses.Ok(new { blobName, uploadUrl, expiresAt = time.GetUtcNow().AddMinutes(15), contentType, maxBytes = ThumbnailMaxBytes });
+    });
+
+    private HttpResponseMessage SetThumbnail(Call call) => InDraft(call, version =>
+    {
+        var file = call.Body["file"]?.GetValue<string>();
+        if (file is null || !version.ThumbnailUploads.TryGetValue(file, out var contentType) || !storage.Holds(file, contentType))
+        {
+            return FakeResponses.Problem(HttpStatusCode.UnprocessableEntity, "editorial.invalid-thumbnail-file");
+        }
+
+        version.Thumbnail = file;
+        return Changed(FakeResponses.NoContent());
     });
 
     private HttpResponseMessage Describe(Call call) => InDraft(call, version =>
@@ -525,11 +624,11 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             return FakeResponses.Problem(HttpStatusCode.Conflict, "editorial.next-version-refused");
         }
 
-        var next = new CourseVersion(Id(), version.CourseId, version.Number + 1, version.Title, call.User) { Blueprint = version.Blueprint, Description = version.Description };
+        var next = new CourseVersion(Id(), version.CourseId, version.Number + 1, version.Title, call.User) { Blueprint = version.Blueprint, Description = version.Description, Thumbnail = version.Thumbnail };
         var chapters = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var chapter in version.Chapters)
         {
-            var copy = new Chapter(Id(), chapter.Title, chapter.Text);
+            var copy = chapter with { Id = Id() };
             chapters[chapter.Id] = copy.Id;
             next.Chapters.Add(copy);
         }
@@ -670,7 +769,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
             courseId = session.CourseId,
             courseVersionId = session.VersionId,
             status = version.Chapters.All(chapter => session.Completed.Contains(chapter.Id)) ? "ContentCompleted" : "InProgress",
-            chapters = version.Chapters.Select((chapter, index) => new { chapterId = chapter.Id, position = index + 1, kind = "Text", progressPercent = session.Completed.Contains(chapter.Id) ? 100 : 0, completed = session.Completed.Contains(chapter.Id) }),
+            chapters = version.Chapters.Select((chapter, index) => new { chapterId = chapter.Id, position = index + 1, kind = chapter.Kind, progressPercent = session.Completed.Contains(chapter.Id) ? 100 : 0, completed = session.Completed.Contains(chapter.Id) }),
         };
     }
 
@@ -692,10 +791,11 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         var existing = sessions.SingleOrDefault(session => session.User == call.User && session.VersionId == version.Id);
         if (existing is not null)
         {
+            existing.LastActivity = time.GetUtcNow();
             return FakeResponses.Ok(SessionDto(existing));
         }
 
-        var started = new Session(Id(), call.User, version.CourseId, version.Id);
+        var started = new Session(Id(), call.User, version.CourseId, version.Id) { LastActivity = time.GetUtcNow() };
         sessions.Add(started);
         examinations.Add(new Examination(Id(), started.Id, call.User, version.CourseId, version.Id));
         return Changed(FakeResponses.Json(HttpStatusCode.Created, SessionDto(started)));
@@ -710,13 +810,32 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
         }
 
         var chapterId = call.Body["chapterId"]?.GetValue<string>() ?? string.Empty;
-        if (call.Body["percent"]?.GetValue<int>() == 100 && session.Completed.Add(chapterId))
+        var version = versions.Single(each => each.Id == session.VersionId);
+        var chapter = version.Chapters.SingleOrDefault(each => each.Id == chapterId);
+        var percent = call.Body["percent"]?.GetValue<int>() ?? 0;
+        if (chapter?.Kind == "Video" && !session.Completed.Contains(chapterId))
+        {
+            // docs/adr/0024: (r - p) x d x 0.8 <= e, e since the session's last activity on one clock.
+            var needed = TimeSpan.FromSeconds(percent / 100.0 * (chapter.DurationSeconds ?? 0) * 0.8);
+            if (RefuseVideoProgress || time.GetUtcNow() - session.LastActivity < needed)
+            {
+                ProgressTooFast++;
+                return FakeResponses.Problem(HttpStatusCode.UnprocessableEntity, "learning.progress-too-fast");
+            }
+        }
+
+        session.LastActivity = time.GetUtcNow();
+        if (percent == 100 && session.Completed.Add(chapterId))
         {
             Changes++;
         }
 
+        if (chapter?.Kind == "Text" && TextProgressTakes > TimeSpan.Zero)
+        {
+            time.Advance(TextProgressTakes);
+        }
+
         var exam = examinations.Single(each => each.SessionId == session.Id);
-        var version = versions.Single(each => each.Id == session.VersionId);
         if (exam.Status == "Locked" && version.Chapters.All(chapter => session.Completed.Contains(chapter.Id)))
         {
             exam.Status = "Unlocked";
@@ -896,6 +1015,14 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
 
         public string? Description { get; set; }
 
+        public string? Thumbnail { get; set; }
+
+        /// <summary>The blob names issued for this version's chapter uploads.</summary>
+        public HashSet<string> Uploads { get; } = [with(StringComparer.Ordinal)];
+
+        /// <summary>The blob names issued for this version's thumbnail, each to its content type.</summary>
+        public Dictionary<string, string> ThumbnailUploads { get; } = [with(StringComparer.Ordinal)];
+
         public bool BlueprintChangedAfterApproval { get; set; }
 
         public List<Chapter> Chapters { get; } = [];
@@ -905,7 +1032,7 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
 
     private sealed record Blueprint(int Questions, int PassingScorePercent, int ValidityMonths);
 
-    private sealed record Chapter(string Id, string Title, string Text);
+    private sealed record Chapter(string Id, string Title, string Kind, string? Text, string? File, int? DurationSeconds);
 
     private sealed record Option(string Id, string Text, bool Correct);
 
@@ -918,6 +1045,9 @@ public sealed class FakeEdge(FakeKeycloak identity, FakeMailpit mail, FakeTimePr
 
     private sealed record Session(string Id, string User, string CourseId, string VersionId)
     {
+        /// <summary>When Learning last heard of the session: its start (or resumption) or its last accepted progress.</summary>
+        public DateTimeOffset LastActivity { get; set; }
+
         public HashSet<string> Completed { get; } = [with(StringComparer.Ordinal)];
     }
 

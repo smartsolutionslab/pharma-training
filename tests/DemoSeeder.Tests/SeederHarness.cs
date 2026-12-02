@@ -44,6 +44,23 @@ internal sealed class SeederHarness
         return await run;
     }
 
+    /// <summary>
+    /// One run to its end on a clock that never moves: a run that waits on its <see cref="TimeProvider"/> never ends, and is
+    /// stopped after <paramref name="limit"/> of the wall clock. Answers the exit code.
+    /// </summary>
+    public async Task<int> RunOnAStoppedClockAsync(SeedPlan plan, TimeSpan limit)
+    {
+        var run = SeederRun.RunAsync(LocalSettings.Build(), plan, App, Time, Output, TestContext.Current.CancellationToken);
+        try
+        {
+            return await run.WaitAsync(limit, TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException($"The run waited on its clock: it did not end within {limit} of the wall clock while the clock stood still. Output:\n{Output}\nRequests:\n{string.Join('\n', App.Requests)}");
+        }
+    }
+
     /// <summary>One run that must succeed; fails the test with its output otherwise.</summary>
     public async Task SeedAsync(SeedPlan plan)
     {

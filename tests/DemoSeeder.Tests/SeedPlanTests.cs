@@ -25,7 +25,8 @@ public class SeedPlanTests
         plan.Pharmacies.Select(pharmacy => (pharmacy.Name, pharmacy.Manager, pharmacy.Employees.Count)).ShouldBe(
             [(Markt, "demo-markt-leitung", 4), (Rosen, "demo-rosen-leitung", 3), (Loewen, "demo-loewen-leitung", 22)],
             ignoreOrder: true);
-        plan.Courses.Select(course => (course.Title, course.Chapters.Count, course.Chapters.Sum(chapter => chapter.Questions.Count), course.Blueprint)).ShouldBe(
+        // The four courses of #457: the catalog courses of #505 name a topic, these do not.
+        plan.Courses.Where(course => course.Topic == null).Select(course => (course.Title, course.Chapters.Count, course.Chapters.Sum(chapter => chapter.Questions.Count), course.Blueprint)).ShouldBe(
             [
                 (Hygiene, 3, 4, new DemoBlueprint(4, 80, 12)),
                 (Btm, 3, 4, new DemoBlueprint(4, 80, 12)),

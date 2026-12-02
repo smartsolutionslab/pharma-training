@@ -8,6 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// assignment, due a number of days after today in Germany; then each learner does what the scenario says. What the API
 /// shows decides what is left: a certificate is done; an assignment InProgress is done for a learner who starts or fails
 /// once, Locked for one who exhausts the examination. A learner who acted is waited for until Compliance shows the outcome.
+/// A video chapter is reported only once its declared duration has passed on the <see cref="TimeProvider"/> since the
+/// session's last answer, so Learning's playback check (docs/adr/0024, 0056) holds without a refusal to poll on.
 /// </summary>
 internal sealed class ScenarioSeeding(
     SeedPlan plan,
@@ -22,6 +24,8 @@ internal sealed class ScenarioSeeding(
     private static readonly TimeZoneInfo Germany = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
     private readonly Dictionary<string, DemoUser> users = plan.Users.ToDictionary(user => user.Username, StringComparer.Ordinal);
+
+    private readonly Dictionary<string, DemoMedia> media = plan.Media.ToDictionary(item => item.Id, StringComparer.Ordinal);
 
     public async Task DriveAsync(DemoScenario scenario, CancellationToken cancellationToken)
     {
@@ -58,7 +62,7 @@ internal sealed class ScenarioSeeding(
 
         foreach (var (learner, state) in states)
         {
-            await LearnAsync(learner, scenario.Outcome, state, pharmacyId, version, course, cancellationToken);
+            await LearnAsync(learner, scenario.Outcome, state, pharmacyId, version, course, scenario.CourseVersion, cancellationToken);
         }
     }
 
@@ -105,7 +109,7 @@ internal sealed class ScenarioSeeding(
             return Polled<Dictionary<string, string>>.Done(persons);
         }, cancellationToken);
 
-    private async Task LearnAsync(string learner, DemoOutcome outcome, string state, string pharmacyId, SeededVersion version, DemoCourse course, CancellationToken cancellationToken)
+    private async Task LearnAsync(string learner, DemoOutcome outcome, string state, string pharmacyId, SeededVersion version, DemoCourse course, int number, CancellationToken cancellationToken)
     {
         var done = outcome switch
         {
@@ -121,6 +125,7 @@ internal sealed class ScenarioSeeding(
         }
 
         var start = await edge.CallAsync(learner, HttpMethod.Post, "/learning/sessions", new JsonObject { ["courseVersionId"] = version.Id }, cancellationToken, "learning.membership-missing", "learning.course-version-not-found");
+        var answered = time.GetUtcNow();
         var sessionId = Json.Required(start.Body, "id", "Starting a session");
         if (start.Status == System.Net.HttpStatusCode.Created)
         {
@@ -140,8 +145,20 @@ internal sealed class ScenarioSeeding(
         var chapters = Json.Items(start.Body, "chapters").OrderBy(chapter => Json.Int(chapter, "position")).ToList();
         foreach (var chapter in (outcome == DemoOutcome.Started ? chapters.Take(1) : chapters).Where(chapter => !Json.Bool(chapter, "completed")))
         {
+            if (Json.Text(chapter, "kind") == "Video")
+            {
+                // Watched at playback pace: the full declared duration since the last answer, which Learning's 0.8 of it
+                // since the session's last activity is met by, with a margin (docs/adr/0024).
+                var wait = DurationOf(course, number, Json.Int(chapter, "position")) - (time.GetUtcNow() - answered);
+                if (wait > TimeSpan.Zero)
+                {
+                    await Task.Delay(wait, time, cancellationToken);
+                }
+            }
+
             var progress = new JsonObject { ["chapterId"] = Json.Required(chapter, "chapterId", "The session"), ["percent"] = 100 };
             await edge.CallAsync(learner, HttpMethod.Post, $"/learning/sessions/{sessionId}/progress", progress, cancellationToken);
+            answered = time.GetUtcNow();
         }
 
         if (outcome != DemoOutcome.Started)
@@ -150,6 +167,16 @@ internal sealed class ScenarioSeeding(
         }
 
         await SettleAsync(learner, outcome, pharmacyId, version, course, cancellationToken);
+    }
+
+    /// <summary>The declared duration of the video the plan puts at the position (from 1) of the course's version.</summary>
+    private TimeSpan DurationOf(DemoCourse course, int number, int position)
+    {
+        var chapters = number == 1 ? course.Chapters : [.. course.Chapters, .. course.SecondVersionChapters];
+        var video = position >= 1 && position <= chapters.Count ? chapters[position - 1].Video : null;
+        return video is not null && media.TryGetValue(video, out var item) && item.DurationSeconds is { } seconds
+            ? TimeSpan.FromSeconds(seconds)
+            : throw new SeedingException($"The session of {course.Title} shows a video at position {position}, where the plan has none.");
     }
 
     /// <summary>Takes attempts until the outcome is reached: passed, one attempt failed, or every attempt failed.</summary>
