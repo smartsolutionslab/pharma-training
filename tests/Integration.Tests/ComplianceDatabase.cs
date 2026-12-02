@@ -12,7 +12,7 @@ internal static class ComplianceDatabase
     /// <summary>The exception a message the publisher check refuses is dead-lettered with.</summary>
     private const string Forged = "SmartSolutionsLab.PharmaTraining.Host.Messaging.ForgedPublisherException";
 
-    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WaitTimeout = Broker.DeliveryTimeout;
 
     // Seven attempts, the waits doubling from 1 to 32 seconds, take about a minute before the dead letter.
     private static readonly TimeSpan DeadLetterTimeout = TimeSpan.FromMinutes(3);
