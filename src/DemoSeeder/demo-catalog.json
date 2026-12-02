@@ -4,6 +4,7 @@
       "title": "Demo: Händehygiene im Apothekenalltag",
       "topic": "Hygiene",
       "description": "Der Kurs erklärt, warum die Hände der wichtigste Übertragungsweg für Krankheitserreger sind, wann in der Apotheke Händewaschen und wann Händedesinfektion angebracht ist und wie eine hygienische Händedesinfektion korrekt durchgeführt wird. Außerdem geht es um Schmuck, Fingernägel und die Pflege der Haut als Teil guter Händehygiene.",
+      "thumbnail": "pexels-image-30085060",
       "validityMonths": 12,
       "chapters": [
         {
@@ -19,6 +20,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände werden unter fließendem Wasser gewaschen",
+          "video": "pexels-video-30085060"
         },
         {
           "title": "Im Überblick",
@@ -53,6 +58,7 @@
       "title": "Demo: Reinigung und Desinfektion des HV-Bereichs",
       "topic": "Hygiene",
       "description": "Der Kurs zeigt, welche Flächen im Handverkauf besonders häufig berührt werden, wie Reinigung und Desinfektion sich unterscheiden und wie ein Reinigungsplan den Ablauf regelt. Die Lernenden erfahren, welche Mittel und Hilfsmittel geeignet sind und wie die Durchführung dokumentiert wird.",
+      "thumbnail": "pixabay-image-34730",
       "validityMonths": 12,
       "chapters": [
         {
@@ -68,6 +74,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Händewaschen mit Seife, zwanzig Sekunden lang",
+          "video": "pixabay-video-34730"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -94,6 +104,7 @@
       "title": "Demo: Hygiene bei der Blutzuckermessung und anderen Messungen",
       "topic": "Hygiene",
       "description": "Der Kurs behandelt die hygienischen Anforderungen an Messungen in der Apotheke, bei denen Kapillarblut gewonnen wird. Die Lernenden erfahren, wie der Arbeitsplatz vorbereitet wird, warum Einmalhandschuhe und Einmalstechhilfen verwendet werden, wie gebrauchte Lanzetten sicher entsorgt werden und was nach einer Stichverletzung zu tun ist.",
+      "thumbnail": "pexels-image-30085060",
       "validityMonths": 12,
       "chapters": [
         {
@@ -117,6 +128,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände werden unter fließendem Wasser gewaschen",
+          "video": "pexels-video-30085060"
         },
         {
           "title": "Sicher messen",
@@ -143,6 +158,7 @@
       "title": "Demo: Hygiene im Rezepturlabor",
       "topic": "Hygiene",
       "description": "Der Kurs vermittelt die hygienischen Grundlagen für die Herstellung von Rezepturarzneimitteln. Behandelt werden Arbeitskleidung, Händedesinfektion, die Vorbereitung von Arbeitsplatz und Geräten sowie die Reinigung nach der Herstellung. Ziel ist, mikrobielle Verunreinigungen und Kreuzkontaminationen zu vermeiden.",
+      "thumbnail": "pixabay-image-34730",
       "validityMonths": 12,
       "chapters": [
         {
@@ -158,6 +174,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Händewaschen mit Seife, zwanzig Sekunden lang",
+          "video": "pixabay-video-34730"
         },
         {
           "title": "Sauber herstellen",
@@ -192,6 +212,7 @@
       "title": "Demo: Hygiene im Botendienst",
       "topic": "Hygiene",
       "description": "Der Kurs zeigt, wie Arzneimittel im Botendienst hygienisch einwandfrei transportiert und übergeben werden. Die Lernenden erfahren, wie Transportbehälter und Fahrzeug sauber gehalten werden, welche Rolle Temperatur und Verpackung spielen und wie bei der Übergabe an der Haustür Hygiene und Diskretion zusammenkommen.",
+      "thumbnail": "pexels-image-30085060",
       "validityMonths": 12,
       "chapters": [
         {
@@ -207,6 +228,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände werden unter fließendem Wasser gewaschen",
+          "video": "pexels-video-30085060"
         },
         {
           "title": "Unterwegs sauber bleiben",
@@ -241,6 +266,7 @@
       "title": "Demo: Der Hygieneplan der Apotheke",
       "topic": "Hygiene",
       "description": "Der Kurs erklärt, warum jede Apotheke einen Hygieneplan führt, welche Bereiche er abdeckt und wie er im Alltag genutzt wird. Die Lernenden erfahren, wer für die Aktualisierung verantwortlich ist, wie Mitarbeitende unterwiesen werden und wie die Einhaltung durch Dokumentation nachvollziehbar wird.",
+      "thumbnail": "pixabay-image-34730",
       "validityMonths": 12,
       "chapters": [
         {
@@ -256,6 +282,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Händewaschen mit Seife, zwanzig Sekunden lang",
+          "video": "pixabay-video-34730"
         },
         {
           "title": "Der Plan auf einen Blick",
@@ -290,6 +320,7 @@
       "title": "Demo: Abfallentsorgung in der Apotheke",
       "topic": "Hygiene",
       "description": "Der Kurs gibt einen Überblick über die Abfälle, die in einer Apotheke entstehen, und wie sie hygienisch und sicher entsorgt werden. Behandelt werden spitze und scharfe Gegenstände, Abfälle aus Kundenmessungen, Rezepturabfälle, Altarzneimittel und Gefahrstoffreste sowie die Trennung nach örtlichen Vorgaben.",
+      "thumbnail": "pexels-image-30085060",
       "validityMonths": 12,
       "chapters": [
         {
@@ -305,6 +336,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände werden unter fließendem Wasser gewaschen",
+          "video": "pexels-video-30085060"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -339,6 +374,7 @@
       "title": "Demo: Infektionsschutz am HV-Tisch in der Erkältungszeit",
       "topic": "Hygiene",
       "description": "Der Kurs zeigt, wie sich Mitarbeitende und Kundschaft in Zeiten gehäufter Atemwegsinfektionen in der Apotheke schützen. Die Lernenden erfahren, wie Atemwegserreger übertragen werden, welche Rolle Husten- und Niesetikette, Lüften und Abstand spielen und wie man sich verhält, wenn man selbst erkrankt ist.",
+      "thumbnail": "pixabay-image-34730",
       "validityMonths": 12,
       "chapters": [
         {
@@ -354,6 +390,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Händewaschen mit Seife, zwanzig Sekunden lang",
+          "video": "pixabay-video-34730"
         },
         {
           "title": "Gesund durch die Saison",
@@ -388,6 +428,7 @@
       "title": "Demo: Grundlagen des Betäubungsmittelrechts",
       "topic": "BtM",
       "description": "Der Kurs führt in die rechtlichen Grundlagen des Umgangs mit Betäubungsmitteln in der Apotheke ein. Die Lernenden erfahren, welche Aufgaben das Betäubungsmittelgesetz und die Betäubungsmittel-Verschreibungsverordnung haben, wie die Anlagen des BtMG Stoffe einteilen und warum für verkehrs- und verschreibungsfähige Betäubungsmittel besondere Sorgfaltspflichten gelten.",
+      "thumbnail": "pixabay-image-55712",
       "validityMonths": 12,
       "chapters": [
         {
@@ -411,6 +452,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Tabletten und Kapseln in Nahaufnahme",
+          "video": "pixabay-video-55712"
         },
         {
           "title": "Im Überblick",
@@ -437,6 +482,7 @@
       "title": "Demo: Das Betäubungsmittelrezept prüfen",
       "topic": "BtM",
       "description": "Der Kurs zeigt, wie ein Betäubungsmittelrezept in der Apotheke vor der Abgabe geprüft wird. Die Lernenden lernen die Besonderheiten des amtlichen Formblatts kennen, erfahren, welche Pflichtangaben die BtMVV verlangt und wie mit fehlenden oder fehlerhaften Angaben umgegangen wird.",
+      "thumbnail": "pixabay-image-54756",
       "validityMonths": 12,
       "chapters": [
         {
@@ -452,6 +498,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Tabletten auf einem Tisch",
+          "video": "pixabay-video-54756"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -486,6 +536,7 @@
       "title": "Demo: Sichere Lagerung von Betäubungsmitteln",
       "topic": "BtM",
       "description": "Der Kurs erklärt, wie Betäubungsmittel in der Apotheke gegen unbefugte Entnahme gesichert werden. Behandelt werden die Aufbewahrung in einem geeigneten Wertschutzschrank, die Trennung vom übrigen Warenlager, der Umgang mit Schlüsseln und Zugangsberechtigungen sowie das Vorgehen bei einem Verlust.",
+      "thumbnail": "pixabay-image-55712",
       "validityMonths": 12,
       "chapters": [
         {
@@ -501,6 +552,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Tabletten und Kapseln in Nahaufnahme",
+          "video": "pixabay-video-55712"
         },
         {
           "title": "Sicher verwahrt",
@@ -535,6 +590,7 @@
       "title": "Demo: Bezug von Betäubungsmitteln",
       "topic": "BtM",
       "description": "Der Kurs beschreibt, wie eine Apotheke Betäubungsmittel bezieht und den Eingang korrekt bearbeitet. Die Lernenden erfahren, wie das Abgabebelegverfahren funktioniert, welche Teile des Belegs in der Apotheke verbleiben und zurückgeschickt werden und was bei der Warenannahme zu prüfen ist.",
+      "thumbnail": "pixabay-image-54756",
       "validityMonths": 12,
       "chapters": [
         {
@@ -550,6 +606,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Tabletten auf einem Tisch",
+          "video": "pixabay-video-54756"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -584,6 +644,7 @@
       "title": "Demo: Betäubungsmitteldokumentation und Bestandsprüfung",
       "topic": "BtM",
       "description": "Der Kurs zeigt, wie Zugänge, Abgänge und Bestände von Betäubungsmitteln in der Apotheke lückenlos nachgewiesen werden. Die Lernenden erfahren, welche Angaben die Dokumentation enthält, wie die regelmäßige Bestandsprüfung abläuft, wer sie bestätigt und wie mit Differenzen umgegangen wird.",
+      "thumbnail": "pixabay-image-55712",
       "validityMonths": 12,
       "chapters": [
         {
@@ -599,6 +660,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Tabletten und Kapseln in Nahaufnahme",
+          "video": "pixabay-video-55712"
         },
         {
           "title": "Im Überblick",
@@ -633,6 +698,7 @@
       "title": "Demo: Vernichtung von Betäubungsmitteln",
       "topic": "BtM",
       "description": "Der Kurs erklärt, wie nicht mehr verwendbare Betäubungsmittel in der Apotheke vorschriftsmäßig vernichtet werden. Behandelt werden die Gründe für eine Vernichtung, die Anforderungen des BtMG an das Verfahren, die Rolle der Zeugen, die Niederschrift und der Umgang mit Betäubungsmitteln, die Kundinnen und Kunden zurückbringen.",
+      "thumbnail": "pixabay-image-54756",
       "validityMonths": 12,
       "chapters": [
         {
@@ -656,6 +722,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Tabletten auf einem Tisch",
+          "video": "pixabay-video-54756"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -682,6 +752,7 @@
       "title": "Demo: Gefälschte Betäubungsmittelrezepte erkennen",
       "topic": "BtM",
       "description": "Der Kurs sensibilisiert dafür, dass Betäubungsmittelrezepte gefälscht oder verfälscht werden, um an Betäubungsmittel zu gelangen. Die Lernenden erfahren, welche Auffälligkeiten auf eine Fälschung hindeuten können, wie sie Zweifel prüfen und wie sie sich im Verdachtsfall ruhig und sicher verhalten.",
+      "thumbnail": "pixabay-image-55712",
       "validityMonths": 12,
       "chapters": [
         {
@@ -697,6 +768,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Tabletten und Kapseln in Nahaufnahme",
+          "video": "pixabay-video-55712"
         },
         {
           "title": "Wachsam bleiben",
@@ -731,6 +806,7 @@
       "title": "Demo: Substitutionsmittel in der Apotheke",
       "topic": "BtM",
       "description": "Der Kurs gibt einen Überblick über die Rolle der Apotheke in der Substitutionstherapie opioidabhängiger Menschen. Die Lernenden erfahren, welche Besonderheiten Verschreibungen von Substitutionsmitteln nach der BtMVV haben, wie der Sichtbezug in der Apotheke abläuft und wie ein respektvoller, diskreter Umgang mit Patientinnen und Patienten gelingt.",
+      "thumbnail": "pixabay-image-54756",
       "validityMonths": 12,
       "chapters": [
         {
@@ -746,6 +822,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Tabletten auf einem Tisch",
+          "video": "pixabay-video-54756"
         },
         {
           "title": "Im Überblick",
@@ -780,6 +860,7 @@
       "title": "Demo: Grundsätze der DSGVO für Apothekenteams",
       "topic": "Datenschutz",
       "description": "Der Kurs erklärt die Grundsätze, nach denen die Datenschutz-Grundverordnung die Verarbeitung personenbezogener Daten erlaubt. Die Lernenden erfahren, was personenbezogene Daten sind, welche Grundsätze wie Zweckbindung und Datenminimierung im Apothekenalltag bedeuten und wer in der Apotheke für den Datenschutz verantwortlich ist.",
+      "thumbnail": "pixabay-image-10822",
       "validityMonths": 24,
       "chapters": [
         {
@@ -803,6 +884,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände tippen auf einer Laptop-Tastatur",
+          "video": "pixabay-video-10822"
         },
         {
           "title": "Im Überblick",
@@ -829,6 +914,7 @@
       "title": "Demo: Diskretion am HV-Tisch",
       "topic": "Datenschutz",
       "description": "Der Kurs zeigt, wie Gespräche über Gesundheit und Arzneimittel am HV-Tisch vertraulich geführt werden. Die Lernenden erfahren, welche räumlichen und organisatorischen Maßnahmen Diskretion ermöglichen, wie sie Gespräche führen, ohne dass Umstehende mithören, und wann ein Beratungsgespräch an einem ruhigeren Ort sinnvoll ist.",
+      "thumbnail": "pixabay-image-22704",
       "validityMonths": 24,
       "chapters": [
         {
@@ -844,6 +930,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arbeit mit Patientendaten auf einem Tablet",
+          "video": "pixabay-video-22704"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -878,6 +968,7 @@
       "title": "Demo: Gesundheitsdaten als besondere Kategorie",
       "topic": "Datenschutz",
       "description": "Der Kurs erklärt, warum Gesundheitsdaten nach der DSGVO besonders geschützt sind und was daraus für die Apotheke folgt. Die Lernenden erfahren, wann Gesundheitsdaten verarbeitet werden dürfen, welche Rolle die berufliche Schweigepflicht spielt und welche technischen und organisatorischen Maßnahmen diese Daten schützen.",
+      "thumbnail": "pixabay-image-10822",
       "validityMonths": 24,
       "chapters": [
         {
@@ -893,6 +984,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände tippen auf einer Laptop-Tastatur",
+          "video": "pixabay-video-10822"
         },
         {
           "title": "Im Überblick",
@@ -927,6 +1022,7 @@
       "title": "Demo: Betroffenenrechte von Kundinnen und Kunden",
       "topic": "Datenschutz",
       "description": "Der Kurs stellt die Rechte vor, die Kundinnen und Kunden nach der DSGVO gegenüber der Apotheke haben, insbesondere Auskunft, Berichtigung, Löschung und Widerspruch. Die Lernenden erfahren, wie sie eine Anfrage annehmen, an wen sie sie weiterleiten und warum die Identität der anfragenden Person geprüft wird.",
+      "thumbnail": "pixabay-image-22704",
       "validityMonths": 24,
       "chapters": [
         {
@@ -950,6 +1046,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arbeit mit Patientendaten auf einem Tablet",
+          "video": "pixabay-video-22704"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -976,6 +1076,7 @@
       "title": "Demo: Datenpannen erkennen und melden",
       "topic": "Datenschutz",
       "description": "Der Kurs erklärt, was eine Datenschutzverletzung ist, woran man sie im Apothekenalltag erkennt und wie schnell gehandelt werden muss. Die Lernenden erfahren, welche Meldefristen die DSGVO vorsieht, wer meldet und warum es wichtig ist, eigene Fehler sofort intern weiterzugeben.",
+      "thumbnail": "pixabay-image-10822",
       "validityMonths": 24,
       "chapters": [
         {
@@ -991,6 +1092,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände tippen auf einer Laptop-Tastatur",
+          "video": "pixabay-video-10822"
         },
         {
           "title": "Schnell handeln",
@@ -1025,6 +1130,7 @@
       "title": "Demo: Datenschutz am Telefon und per E-Mail",
       "topic": "Datenschutz",
       "description": "Der Kurs zeigt, wie Mitarbeitende am Telefon und bei elektronischer Kommunikation mit personenbezogenen Daten umgehen. Die Lernenden erfahren, wem sie Auskunft geben dürfen, wie sie die Identität von Anrufenden einschätzen, warum unverschlüsselte E-Mails für Gesundheitsdaten problematisch sind und wie Bestellungen sicher abgesprochen werden.",
+      "thumbnail": "pixabay-image-22704",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1040,6 +1146,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arbeit mit Patientendaten auf einem Tablet",
+          "video": "pixabay-video-22704"
         },
         {
           "title": "Im Überblick",
@@ -1074,6 +1184,7 @@
       "title": "Demo: Kundenkarte, Einwilligung und Werbung",
       "topic": "Datenschutz",
       "description": "Der Kurs behandelt den Datenschutz bei Kundenkonten, Kundenkarten und Werbemaßnahmen der Apotheke. Die Lernenden erfahren, welche Anforderungen an eine wirksame Einwilligung gestellt werden, wie sie Kundinnen und Kunden neutral informieren, wie ein Widerruf umgesetzt wird und warum Daten aus der Versorgung nicht einfach für Werbung genutzt werden dürfen.",
+      "thumbnail": "pixabay-image-10822",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1089,6 +1200,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Hände tippen auf einer Laptop-Tastatur",
+          "video": "pixabay-video-10822"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1123,6 +1238,7 @@
       "title": "Demo: Sicherer Umgang mit IT am Apothekenarbeitsplatz",
       "topic": "Datenschutz",
       "description": "Der Kurs vermittelt, wie Mitarbeitende im Apothekenalltag mit Computern, Kassensystem, Kartenlesern und mobilen Geräten so umgehen, dass Kundendaten geschützt bleiben. Behandelt werden Passwörter, Bildschirmsperre, Phishing-Mails, Wechseldatenträger sowie die Vernichtung von Papierunterlagen mit personenbezogenen Daten.",
+      "thumbnail": "pixabay-image-22704",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1146,6 +1262,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arbeit mit Patientendaten auf einem Tablet",
+          "video": "pixabay-video-22704"
         },
         {
           "title": "Im Überblick",
@@ -1180,6 +1300,7 @@
       "title": "Demo: Die Gefährdungsbeurteilung in der Apotheke",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs erklärt, was eine Gefährdungsbeurteilung nach dem Arbeitsschutzgesetz ist und welche Gefährdungen sie in der Apotheke typischerweise erfasst. Die Lernenden erfahren, wie Maßnahmen nach der Rangfolge technisch, organisatorisch und persönlich festgelegt werden und welchen Beitrag sie selbst leisten.",
+      "thumbnail": "pexels-image-4216667",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1195,6 +1316,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzhandschuhe werden angezogen",
+          "video": "pexels-video-4216667"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1229,6 +1354,7 @@
       "title": "Demo: GHS-Kennzeichnung und Gefahrenpiktogramme",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs erklärt das weltweit harmonisierte System zur Einstufung und Kennzeichnung von Chemikalien, wie es in der EU durch die CLP-Verordnung umgesetzt ist. Die Lernenden lernen die Gefahrenpiktogramme, Signalwörter sowie H- und P-Sätze kennen und erfahren, wie sie diese Angaben auf Standgefäßen und Etiketten in der Apotheke nutzen.",
+      "thumbnail": "pexels-image-8852586",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1252,6 +1378,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzbrille auf einem Labortisch",
+          "video": "pexels-video-8852586"
         },
         {
           "title": "Im Überblick",
@@ -1278,6 +1408,7 @@
       "title": "Demo: Das Sicherheitsdatenblatt richtig nutzen",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs zeigt, welche Informationen ein Sicherheitsdatenblatt enthält und wie es im Apothekenalltag genutzt wird. Die Lernenden erfahren, wie das Dokument aufgebaut ist, welche Abschnitte bei Tätigkeiten, Lagerung und Notfällen besonders wichtig sind und wo die Sicherheitsdatenblätter in der Apotheke zu finden sind.",
+      "thumbnail": "pexels-image-8852578",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1293,6 +1424,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzbrillen im Labor",
+          "video": "pexels-video-8852578"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1327,6 +1462,7 @@
       "title": "Demo: Betriebsanweisung und Unterweisung nach GefStoffV",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs erklärt, wie die Gefahrstoffverordnung den sicheren Umgang mit Gefahrstoffen in der Apotheke organisiert. Die Lernenden erfahren, was ein Gefahrstoffverzeichnis ist, wie eine Betriebsanweisung aufgebaut ist und warum Unterweisungen vor Aufnahme der Tätigkeit und danach regelmäßig stattfinden.",
+      "thumbnail": "pexels-image-4216667",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1342,6 +1478,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzhandschuhe werden angezogen",
+          "video": "pexels-video-4216667"
         },
         {
           "title": "Im Überblick",
@@ -1376,6 +1516,7 @@
       "title": "Demo: Hautschutz und Schutzhandschuhe",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs zeigt, warum die Haut von Apothekenmitarbeitenden besonders belastet ist und wie ein Hautschutzplan hilft, Hauterkrankungen vorzubeugen. Die Lernenden erfahren, was Feuchtarbeit ist, wie Hautschutz, Hautreinigung und Hautpflege zusammenwirken und wie Schutzhandschuhe richtig ausgewählt und getragen werden.",
+      "thumbnail": "pexels-image-8852586",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1399,6 +1540,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzbrille auf einem Labortisch",
+          "video": "pexels-video-8852586"
         },
         {
           "title": "Gesunde Hände",
@@ -1425,6 +1570,7 @@
       "title": "Demo: Gefahrstoffe sicher lagern",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs behandelt die sichere Lagerung von Gefahrstoffen und Chemikalien in der Apotheke. Die Lernenden erfahren, warum Behälter gekennzeichnet und verschlossen sein müssen, welche Stoffe nicht zusammen gelagert werden, wie mit entzündbaren Flüssigkeiten umgegangen wird und was bei verschütteten Stoffen zu tun ist.",
+      "thumbnail": "pexels-image-8852578",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1440,6 +1586,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzbrillen im Labor",
+          "video": "pexels-video-8852578"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1474,6 +1624,7 @@
       "title": "Demo: Abgabe von Chemikalien an Kundinnen und Kunden",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs erklärt, worauf bei der Abgabe gefährlicher Chemikalien an Kundinnen und Kunden zu achten ist. Die Lernenden erfahren, welche Anforderungen die Chemikalien-Verbotsverordnung an Abgabe und Information stellt, wie sie den Verwendungszweck erfragen und wie sie mit verdächtigen Anfragen umgehen.",
+      "thumbnail": "pexels-image-4216667",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1489,6 +1640,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzhandschuhe werden angezogen",
+          "video": "pexels-video-4216667"
         },
         {
           "title": "Im Überblick",
@@ -1523,6 +1678,7 @@
       "title": "Demo: Brandschutz und Verhalten im Brandfall",
       "topic": "Arbeitsschutz und Gefahrstoffe",
       "description": "Der Kurs vermittelt die Grundlagen des betrieblichen Brandschutzes in der Apotheke. Die Lernenden erfahren, wie Brände vorgebeugt wird, wo Feuerlöscher und Fluchtwege zu finden sind, welche Aufgaben Brandschutzhelferinnen und Brandschutzhelfer haben und wie sie sich im Brandfall richtig verhalten.",
+      "thumbnail": "pexels-image-8852586",
       "validityMonths": 12,
       "chapters": [
         {
@@ -1538,6 +1694,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Schutzbrille auf einem Labortisch",
+          "video": "pexels-video-8852586"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1572,6 +1732,7 @@
       "title": "Demo: Wechselwirkungen erkennen und bewerten",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Der Kurs erklärt, wie Wechselwirkungen zwischen Arzneimitteln entstehen und wie das Apothekenteam sie erkennt. Sie lernen pharmakokinetische und pharmakodynamische Mechanismen kennen, sehen typische Beispiele aus dem Alltag und erfahren, wie Sie einen Interaktionshinweis bewerten und wann eine Rücksprache mit der Arztpraxis nötig ist.",
+      "thumbnail": "pexels-image-7033928",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1595,6 +1756,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Kapseln in einer Blisterpackung",
+          "video": "pexels-video-7033928"
         },
         {
           "title": "Im Überblick",
@@ -1621,6 +1786,7 @@
       "title": "Demo: Medikationsanalyse in der Apotheke",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Sie lernen, was eine Medikationsanalyse ist, welche Informationsquellen dafür genutzt werden und wie arzneimittelbezogene Probleme systematisch erkannt werden. Der Kurs zeigt den Ablauf vom Erfassen der Gesamtmedikation über die Bewertung bis zum Gespräch mit Patientin oder Patient und der Abstimmung mit der Arztpraxis.",
+      "thumbnail": "pexels-image-5406014",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1644,6 +1810,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Blisterpackungen auf einem Schreibtisch",
+          "video": "pexels-video-5406014"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1670,6 +1840,7 @@
       "title": "Demo: Arzneimittel im Alter",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Der Kurs zeigt, warum ältere Menschen anders auf Arzneimittel reagieren können. Sie lernen altersbedingte Veränderungen der Pharmakokinetik kennen, erfahren, welche Wirkstoffgruppen als potenziell ungeeignet gelten, und üben, im Gespräch auf Sturzrisiko, Handhabung und Verträglichkeit zu achten.",
+      "thumbnail": "pexels-image-7033928",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1685,6 +1856,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Kapseln in einer Blisterpackung",
+          "video": "pexels-video-7033928"
         },
         {
           "title": "Im Überblick",
@@ -1719,6 +1894,7 @@
       "title": "Demo: Arzneimittel in Schwangerschaft und Stillzeit",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Sie lernen, warum Arzneimittel in Schwangerschaft und Stillzeit besonders sorgfältig ausgewählt werden müssen und wie Sie Schwangere und Stillende sicher beraten. Der Kurs behandelt sensible Phasen der Entwicklung, bewährte Grundsätze der Auswahl, zuverlässige Informationsquellen und die Grenzen der Selbstmedikation.",
+      "thumbnail": "pexels-image-5406014",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1742,6 +1918,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Blisterpackungen auf einem Schreibtisch",
+          "video": "pexels-video-5406014"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1768,6 +1948,7 @@
       "title": "Demo: Pharmakovigilanz und Meldung von Nebenwirkungen",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Der Kurs erklärt, warum die Beobachtung von Arzneimittelrisiken nach der Zulassung wichtig ist und welche Rolle die Apotheke dabei spielt. Sie lernen, Verdachtsfälle von Nebenwirkungen und Qualitätsmängeln zu erkennen, die nötigen Angaben zu erfassen und die Meldung an die zuständige Stelle zu veranlassen.",
+      "thumbnail": "pexels-image-7033928",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1791,6 +1972,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Kapseln in einer Blisterpackung",
+          "video": "pexels-video-7033928"
         },
         {
           "title": "Im Überblick",
@@ -1817,6 +2002,7 @@
       "title": "Demo: Doppelmedikation erkennen und vermeiden",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Sie lernen, wie Doppelmedikation entsteht, etwa durch mehrere verordnende Praxen, Austausch von Präparaten oder Kombinationsarzneimittel in der Selbstmedikation. Der Kurs zeigt, wie Sie Doppelungen bei der Abgabe aufdecken, Kundinnen und Kunden verständlich darauf hinweisen und das weitere Vorgehen abstimmen.",
+      "thumbnail": "pexels-image-5406014",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1840,6 +2026,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Blisterpackungen auf einem Schreibtisch",
+          "video": "pexels-video-5406014"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1866,6 +2056,7 @@
       "title": "Demo: Einnahmehinweise verständlich geben",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Der Kurs vermittelt, warum der richtige Einnahmezeitpunkt und die richtige Art der Einnahme für Wirkung und Verträglichkeit entscheidend sind. Sie lernen gängige Begriffe wie nüchtern oder zum Essen sicher zu erklären, kennen Hinweise zum Teilen von Tabletten und üben, Einnahmehinweise klar und überprüfbar zu formulieren.",
+      "thumbnail": "pexels-image-7033928",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1889,6 +2080,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Kapseln in einer Blisterpackung",
+          "video": "pexels-video-7033928"
         },
         {
           "title": "Im Überblick",
@@ -1923,6 +2118,7 @@
       "title": "Demo: Der Medikationsplan als Werkzeug der AMTS",
       "topic": "Arzneimittelsicherheit (AMTS)",
       "description": "Sie lernen Aufbau und Zweck des bundeseinheitlichen Medikationsplans kennen und erfahren, wer Anspruch darauf hat. Der Kurs zeigt, wie die Apotheke den Plan prüft und aktualisiert, warum Selbstmedikation hineingehört und wie Sie den Plan im Gespräch nutzen, damit er im Alltag wirklich hilft.",
+      "thumbnail": "pexels-image-5406014",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1938,6 +2134,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Blisterpackungen auf einem Schreibtisch",
+          "video": "pexels-video-5406014"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -1972,6 +2172,7 @@
       "title": "Demo: Beratung bei Erkältungsbeschwerden",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Der Kurs zeigt, wie Sie Kundinnen und Kunden mit Schnupfen, Halsschmerzen und Husten strukturiert beraten. Sie lernen den Verlauf einer typischen Erkältung kennen, erfahren, welche Maßnahmen die Beschwerden lindern, worauf bei abschwellenden Nasensprays zu achten ist und welche Warnsignale eine ärztliche Abklärung erfordern.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -1995,6 +2196,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Im Überblick",
@@ -2021,6 +2226,7 @@
       "title": "Demo: Kopfschmerzen in der Selbstmedikation",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Sie lernen häufige Kopfschmerzformen wie Spannungskopfschmerz und Migräne zu unterscheiden und Kundinnen und Kunden zur Selbstmedikation zu beraten. Der Kurs behandelt gängige Schmerzwirkstoffe, das Risiko von Kopfschmerzen durch zu häufige Schmerzmitteleinnahme und die Warnsignale, bei denen eine ärztliche Abklärung nötig ist.",
+      "thumbnail": "pexels-image-8657622",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2036,6 +2242,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Beratungsgespräch in einer klassischen Apotheke",
+          "video": "pexels-video-8657622"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2070,6 +2280,7 @@
       "title": "Demo: Sodbrennen und säurebedingte Magenbeschwerden",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Der Kurs vermittelt, wie Sie Kundinnen und Kunden mit Sodbrennen beraten. Sie lernen Ursachen und auslösende Faktoren kennen, erfahren, wie sich säurebindende und säurehemmende Arzneimittel unterscheiden, welche Lebensstilmaßnahmen helfen und welche Warnsignale eine ärztliche Abklärung erfordern.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2093,6 +2304,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Im Überblick",
@@ -2119,6 +2334,7 @@
       "title": "Demo: Akuter Durchfall in der Selbstmedikation",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Sie lernen, Kundinnen und Kunden mit akutem Durchfall sicher zu beraten. Der Kurs erklärt, warum der Ersatz von Flüssigkeit und Salzen an erster Stelle steht, wann ein Mittel gegen Durchfall sinnvoll ist und wann nicht, und welche Personengruppen und Warnsignale eine ärztliche Behandlung erfordern.",
+      "thumbnail": "pexels-image-8657622",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2142,6 +2358,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Beratungsgespräch in einer klassischen Apotheke",
+          "video": "pexels-video-8657622"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2168,6 +2388,7 @@
       "title": "Demo: Heuschnupfen und allergische Beschwerden",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Der Kurs zeigt, wie Sie Kundinnen und Kunden mit Heuschnupfen und anderen allergischen Beschwerden beraten. Sie lernen typische Symptome kennen, erfahren, welche Wirkstoffgruppen in der Selbstmedikation eingesetzt werden, welche Rolle das Meiden von Allergenen spielt und wann allergische Reaktionen ärztlich oder als Notfall behandelt werden müssen.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2191,6 +2412,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Im Überblick",
@@ -2217,6 +2442,7 @@
       "title": "Demo: Kleine Wunden und Hautprobleme",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Sie lernen, Kundinnen und Kunden bei kleinen Wunden, Insektenstichen und trockener, juckender Haut zu beraten. Der Kurs behandelt die Grundsätze der Wundversorgung, die Pflege empfindlicher Haut, den kurzzeitigen Einsatz entzündungshemmender Cremes und die Warnsignale, bei denen Hautprobleme ärztlich abgeklärt werden müssen.",
+      "thumbnail": "pexels-image-8657622",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2240,6 +2466,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Beratungsgespräch in einer klassischen Apotheke",
+          "video": "pexels-video-8657622"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2266,6 +2496,7 @@
       "title": "Demo: Verstopfung in der Selbstmedikation",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Der Kurs erklärt, wie Sie Kundinnen und Kunden mit Verstopfung beraten. Sie lernen, welche Rolle Ernährung, Flüssigkeit und Bewegung spielen, welche Gruppen von Abführmitteln es gibt und wie sie angewendet werden, welche Arzneimittel Verstopfung auslösen können und wann eine ärztliche Abklärung nötig ist.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2281,6 +2512,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Im Überblick",
@@ -2315,6 +2550,7 @@
       "title": "Demo: Grenzen der Selbstmedikation erkennen",
       "topic": "Beratung in der Selbstmedikation",
       "description": "Sie lernen, wann eine Selbstmedikation angemessen ist und wann an die Arztpraxis oder den Notdienst verwiesen werden muss. Der Kurs behandelt Risikogruppen, allgemeine Warnsignale, die Dauer einer sinnvollen Selbstbehandlung, Hinweise auf Missbrauch und den respektvollen Umgang, wenn Sie von einem Kauf abraten.",
+      "thumbnail": "pexels-image-8657622",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2338,6 +2574,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Beratungsgespräch in einer klassischen Apotheke",
+          "video": "pexels-video-8657622"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2364,6 +2604,7 @@
       "title": "Demo: Aktives Zuhören am HV-Tisch",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Der Kurs zeigt, wie aktives Zuhören die Beratung in der Apotheke verbessert. Sie lernen die Grundhaltung und die wichtigsten Techniken kennen, etwa Paraphrasieren, Nachfragen und Zusammenfassen, und erfahren, wie Sie typische Gesprächsfallen vermeiden, damit Kundinnen und Kunden sich verstanden fühlen.",
+      "thumbnail": "pexels-image-8657606",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2379,6 +2620,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Apotheker spricht mit einer Kundin",
+          "video": "pexels-video-8657606"
         },
         {
           "title": "Im Überblick",
@@ -2413,6 +2658,7 @@
       "title": "Demo: Fragetechniken in der Beratung",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Sie lernen, wie gezielte Fragen eine Beratung strukturieren und absichern. Der Kurs erklärt offene, geschlossene und Alternativfragen, zeigt, wie Sie in der Selbstmedikation systematisch die wichtigsten Informationen erfragen, und gibt Hinweise, wie Fragen freundlich und ohne Verhörcharakter gestellt werden.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2436,6 +2682,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2462,6 +2712,7 @@
       "title": "Demo: Schwierige Gespräche souverän führen",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Der Kurs vermittelt, wie Sie in belastenden Gesprächssituationen ruhig und professionell bleiben. Sie lernen, mit verärgerten, ängstlichen oder fordernden Menschen umzugehen, eine Ablehnung klar und respektvoll zu formulieren und zu erkennen, wann Sie Unterstützung im Team holen sollten.",
+      "thumbnail": "pexels-image-8657622",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2477,6 +2728,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Beratungsgespräch in einer klassischen Apotheke",
+          "video": "pexels-video-8657622"
         },
         {
           "title": "Im Überblick",
@@ -2511,6 +2766,7 @@
       "title": "Demo: Mit Beschwerden professionell umgehen",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Sie lernen, Beschwerden als Chance zu verstehen und sie strukturiert zu bearbeiten. Der Kurs zeigt einen bewährten Ablauf vom Zuhören über die Klärung des Anliegens bis zur Lösung, gibt Formulierungshilfen und erklärt, warum Dokumentation und Auswertung im Team die Qualität der Apotheke verbessern.",
+      "thumbnail": "pexels-image-8657606",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2526,6 +2782,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Apotheker spricht mit einer Kundin",
+          "video": "pexels-video-8657606"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2560,6 +2820,7 @@
       "title": "Demo: Diskretion im Beratungsgespräch",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Der Kurs zeigt, wie Sie die Privatsphäre von Kundinnen und Kunden in der Offizin schützen. Sie lernen, warum Diskretion zur Schweigepflicht gehört, wie Sie sensible Themen ansprechen, ohne dass andere mithören, und welche räumlichen und organisatorischen Mittel die Apotheke dafür nutzen kann.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2583,6 +2844,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Im Überblick",
@@ -2609,6 +2874,7 @@
       "title": "Demo: Beratung trotz Sprachbarrieren",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Sie lernen, wie Sie Menschen mit geringen Deutschkenntnissen sicher beraten. Der Kurs behandelt einfache Sprache, den Einsatz von Bildern und Zeigegesten, den Umgang mit Übersetzungshilfen und dolmetschenden Begleitpersonen sowie Wege, das Verständnis der wichtigsten Einnahmehinweise zu überprüfen.",
+      "thumbnail": "pexels-image-8657622",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2624,6 +2890,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Beratungsgespräch in einer klassischen Apotheke",
+          "video": "pexels-video-8657622"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2658,6 +2928,7 @@
       "title": "Demo: Körpersprache und Gesprächseinstieg",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Der Kurs zeigt, wie Begrüßung, Körpersprache und die ersten Sätze ein Beratungsgespräch prägen. Sie lernen, eine offene und zugewandte Haltung einzunehmen, nonverbale Signale Ihres Gegenübers wahrzunehmen und ein Gespräch freundlich zu eröffnen und zu einem klaren Abschluss zu führen.",
+      "thumbnail": "pexels-image-8657606",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2681,6 +2952,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Apotheker spricht mit einer Kundin",
+          "video": "pexels-video-8657606"
         },
         {
           "title": "Im Überblick",
@@ -2707,6 +2982,7 @@
       "title": "Demo: Beratung bei Hör- und Sehbeeinträchtigungen",
       "topic": "Kommunikation am HV-Tisch",
       "description": "Sie lernen, wie Sie Menschen mit eingeschränktem Hör- oder Sehvermögen am HV-Tisch gut erreichen. Der Kurs zeigt, wie Sie Umgebung, Sprechweise und schriftliche Hinweise anpassen, welche Hilfen die Handhabung von Arzneimitteln erleichtern und wie Sie das Verständnis wichtiger Einnahmehinweise sichern.",
+      "thumbnail": "pexels-image-8657653",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2730,6 +3006,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Apothekerin berät eine ältere Kundin",
+          "video": "pexels-video-8657653"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2756,6 +3036,7 @@
       "title": "Demo: Plausibilitätsprüfung in der Rezeptur",
       "topic": "Rezeptur und Defektur",
       "description": "Der Kurs zeigt, warum jede Rezepturverordnung vor der Herstellung auf Plausibilität geprüft wird. Sie lernen, welche Punkte dabei betrachtet werden, etwa Dosierung, Kompatibilität der Bestandteile, Stabilität und Anwendbarkeit, wer die Prüfung verantwortet und wie das Ergebnis dokumentiert und bei Bedenken mit der verordnenden Person geklärt wird.",
+      "thumbnail": "pexels-image-5480199",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2779,6 +3060,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Mörser und Pistill in Nahaufnahme",
+          "video": "pexels-video-5480199"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -2805,6 +3090,7 @@
       "title": "Demo: Herstellungsanweisung und Herstellungsprotokoll",
       "topic": "Rezeptur und Defektur",
       "description": "Sie lernen, wozu eine Herstellungsanweisung dient, welche Angaben sie enthält und wie sie vor der Herstellung freigegeben wird. Außerdem erfahren Sie, was im Herstellungsprotokoll festgehalten wird, warum es zeitnah während der Herstellung geführt wird und welche Rolle die Freigabe der fertigen Rezeptur durch eine Apothekerin oder einen Apotheker spielt.",
+      "thumbnail": "pixabay-image-54755",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2828,6 +3114,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Abmessen im Labor",
+          "video": "pixabay-video-54755"
         },
         {
           "title": "Im Überblick",
@@ -2854,6 +3144,7 @@
       "title": "Demo: Wägen und Messen in der Rezeptur",
       "topic": "Rezeptur und Defektur",
       "description": "Der Kurs vermittelt die Grundlagen des genauen Wägens und Messens in der Rezeptur. Sie lernen, wie eine geeignete Waage ausgewählt wird, was Mindestlast und Wägebereich bedeuten, wie richtig tariert wird und worauf beim Abmessen von Flüssigkeiten zu achten ist, damit die Zubereitung die verordnete Wirkstoffmenge enthält.",
+      "thumbnail": "pexels-image-5480199",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2869,6 +3160,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Mörser und Pistill in Nahaufnahme",
+          "video": "pexels-video-5480199"
         },
         {
           "title": "Genau gewogen",
@@ -2903,6 +3198,7 @@
       "title": "Demo: Halbfeste Zubereitungen: Salben und Cremes",
       "topic": "Rezeptur und Defektur",
       "description": "Sie lernen die Unterschiede zwischen Salben, Cremes und Gelen kennen und erfahren, wie eine Grundlage passend zum Wirkstoff und zur Anwendung gewählt wird. Der Kurs erklärt außerdem typische Herstellungsschritte, die Bedeutung einer gleichmäßigen Wirkstoffverteilung und wie mit Inprozesskontrollen die Qualität der Zubereitung gesichert wird.",
+      "thumbnail": "pixabay-image-54755",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2926,6 +3222,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Abmessen im Labor",
+          "video": "pixabay-video-54755"
         },
         {
           "title": "Salben, Cremes, Gele",
@@ -2952,6 +3252,7 @@
       "title": "Demo: Kapselherstellung in der Rezeptur",
       "topic": "Rezeptur und Defektur",
       "description": "Der Kurs erklärt, wann Kapseln individuell in der Apotheke hergestellt werden und wie das Vorgehen aufgebaut ist. Sie lernen, warum Füllmittel nötig sind, wie mit einem Kapselfüllgerät gearbeitet wird und welche Kontrollen sicherstellen, dass jede Kapsel die richtige Wirkstoffmenge enthält, etwa die Prüfung der Masse.",
+      "thumbnail": "pexels-image-5480199",
       "validityMonths": 24,
       "chapters": [
         {
@@ -2967,6 +3268,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Mörser und Pistill in Nahaufnahme",
+          "video": "pexels-video-5480199"
         },
         {
           "title": "Kapseln im Überblick",
@@ -2993,6 +3298,7 @@
       "title": "Demo: Prüfung der Ausgangsstoffe",
       "topic": "Rezeptur und Defektur",
       "description": "Sie lernen, warum Ausgangsstoffe für Rezeptur und Defektur vor der Verwendung geprüft werden und wie ihre Identität festgestellt wird. Der Kurs erklärt die Rolle von Prüfzertifikaten, die Dokumentation der Prüfung, die Kennzeichnung der Standgefäße und den Umgang mit Stoffen, deren Prüfung nicht bestanden ist oder deren Haltbarkeit abgelaufen ist.",
+      "thumbnail": "pixabay-image-54755",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3016,6 +3322,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Abmessen im Labor",
+          "video": "pixabay-video-54755"
         },
         {
           "title": "Ausgangsstoffe kurz gefasst",
@@ -3042,6 +3352,7 @@
       "title": "Demo: Defektur: Herstellung im Voraus",
       "topic": "Rezeptur und Defektur",
       "description": "Der Kurs erklärt, was die Defektur von der Rezeptur unterscheidet und unter welchen Bedingungen Arzneimittel in der Apotheke im Voraus hergestellt werden dürfen. Sie lernen, welche Dokumentation dafür nötig ist, warum Defekturarzneimittel geprüft werden und wie Chargenbezeichnung und Kennzeichnung die Rückverfolgbarkeit sichern.",
+      "thumbnail": "pexels-image-5480199",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3057,6 +3368,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Mörser und Pistill in Nahaufnahme",
+          "video": "pexels-video-5480199"
         },
         {
           "title": "Defektur im Überblick",
@@ -3091,6 +3406,7 @@
       "title": "Demo: Kennzeichnung von Rezepturarzneimitteln",
       "topic": "Rezeptur und Defektur",
       "description": "Sie lernen, welche Angaben auf das Etikett eines Rezepturarzneimittels gehören und warum sie für die sichere Anwendung wichtig sind. Der Kurs behandelt Bestandteile, Herstellungsdatum, Verwendbarkeitsfrist, Aufbewahrungs- und Anwendungshinweise sowie die Lesbarkeit des Etiketts und das Gespräch bei der Abgabe.",
+      "thumbnail": "pixabay-image-54755",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3114,6 +3430,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Abmessen im Labor",
+          "video": "pixabay-video-54755"
         },
         {
           "title": "Gut gekennzeichnet",
@@ -3140,6 +3460,7 @@
       "title": "Demo: Der Arzneimittelkühlschrank und die Temperaturkontrolle",
       "topic": "Kühlkette und Lagerung",
       "description": "Der Kurs erklärt, wie kühlpflichtige Arzneimittel in der Apotheke sicher gelagert werden. Sie lernen den typischen Temperaturbereich von 2 bis 8 °C kennen, worauf bei der Einrichtung und Bestückung des Kühlschranks zu achten ist und wie die Temperatur regelmäßig überwacht und dokumentiert wird.",
+      "thumbnail": "pexels-image-9894083",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3163,6 +3484,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Impfstoffampullen werden mit Handschuhen verpackt",
+          "video": "pexels-video-9894083"
         },
         {
           "title": "Kühlschrank im Blick",
@@ -3189,6 +3514,7 @@
       "title": "Demo: Temperaturabweichungen richtig bewerten",
       "topic": "Kühlkette und Lagerung",
       "description": "Sie lernen, was zu tun ist, wenn die Temperatur im Arzneimittelkühlschrank oder bei der Lieferung außerhalb des zulässigen Bereichs liegt. Der Kurs zeigt, wie betroffene Ware gesichert und gesperrt wird, welche Informationen für die Bewertung gebraucht werden und warum die Entscheidung über die weitere Verwendung dokumentiert wird.",
+      "thumbnail": "pexels-image-7581432",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3204,6 +3530,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel wird aus einer Durchstechflasche aufgezogen",
+          "video": "pexels-video-7581432"
         },
         {
           "title": "Abweichung, was nun?",
@@ -3238,6 +3568,7 @@
       "title": "Demo: Wareneingang kühlpflichtiger Arzneimittel",
       "topic": "Kühlkette und Lagerung",
       "description": "Der Kurs zeigt, wie kühlpflichtige Arzneimittel beim Wareneingang erkannt und ohne Verzögerung eingelagert werden. Sie lernen, worauf bei der Kontrolle der Transportbehälter und der Ware zu achten ist, welche Auffälligkeiten auf eine unterbrochene Kühlkette hinweisen und wie Wareneingang und Abweichungen dokumentiert werden.",
+      "thumbnail": "pexels-image-9894083",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3253,6 +3584,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Impfstoffampullen werden mit Handschuhen verpackt",
+          "video": "pexels-video-9894083"
         },
         {
           "title": "Kühlware annehmen",
@@ -3287,6 +3622,7 @@
       "title": "Demo: Botendienst mit kühlpflichtigen Arzneimitteln",
       "topic": "Kühlkette und Lagerung",
       "description": "Sie lernen, wie kühlpflichtige Arzneimittel im Botendienst der Apotheke so transportiert werden, dass die Kühlkette erhalten bleibt. Der Kurs behandelt geeignete Transportbehälter, die richtige Vorbereitung von Kühlelementen, die Übergabe an die Patientin oder den Patienten und die Hinweise zur Lagerung zu Hause.",
+      "thumbnail": "pexels-image-7581432",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3302,6 +3638,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel wird aus einer Durchstechflasche aufgezogen",
+          "video": "pexels-video-7581432"
         },
         {
           "title": "Kühl zugestellt",
@@ -3336,6 +3676,7 @@
       "title": "Demo: Lagerung bei Raumtemperatur",
       "topic": "Kühlkette und Lagerung",
       "description": "Der Kurs erklärt, was Lagerungshinweise wie „Nicht über 25 °C lagern“ bedeuten und wie die Apotheke auch Räume ohne Kühlung im Blick behält. Sie lernen, warum die Raumtemperatur in Offizin und Lager überwacht wird, welche Orte für die Lagerung ungeeignet sind und wie bei Überschreitungen vorgegangen wird.",
+      "thumbnail": "pexels-image-9894083",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3351,6 +3692,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Impfstoffampullen werden mit Handschuhen verpackt",
+          "video": "pexels-video-9894083"
         },
         {
           "title": "Nicht zu warm",
@@ -3377,6 +3722,7 @@
       "title": "Demo: Schutz vor Licht und Feuchtigkeit",
       "topic": "Kühlkette und Lagerung",
       "description": "Sie lernen, warum manche Arzneimittel vor Licht und Feuchtigkeit geschützt werden müssen und was die entsprechenden Lagerhinweise bedeuten. Der Kurs zeigt die Schutzfunktion von Umverpackung und Primärpackmittel, typische Fehler beim Umfüllen oder Auseinzeln und wie Patientinnen und Patienten zur Aufbewahrung zu Hause beraten werden.",
+      "thumbnail": "pexels-image-7581432",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3400,6 +3746,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel wird aus einer Durchstechflasche aufgezogen",
+          "video": "pexels-video-7581432"
         },
         {
           "title": "Geschützt gelagert",
@@ -3426,6 +3776,7 @@
       "title": "Demo: Haltbarkeit nach Anbruch",
       "topic": "Kühlkette und Lagerung",
       "description": "Der Kurs erklärt den Unterschied zwischen dem Verfalldatum einer ungeöffneten Packung und der Haltbarkeit nach dem ersten Öffnen. Sie lernen, für welche Arzneiformen Aufbrauchfristen besonders wichtig sind, wo die Angaben zu finden sind und wie Patientinnen und Patienten das Anbruchdatum notieren und beachten können.",
+      "thumbnail": "pexels-image-9894083",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3441,6 +3792,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Impfstoffampullen werden mit Handschuhen verpackt",
+          "video": "pexels-video-9894083"
         },
         {
           "title": "Nach dem Öffnen",
@@ -3475,6 +3830,7 @@
       "title": "Demo: Kühlpflichtige Arzneimittel bei der Abgabe",
       "topic": "Kühlkette und Lagerung",
       "description": "Sie lernen, wie kühlpflichtige Arzneimittel am HV-Tisch und bei vorbestellter Ware so abgegeben werden, dass die Kühlkette bis zur Übergabe erhalten bleibt. Der Kurs behandelt die Lagerung reservierter Kühlware, die Verpackung für den Heimweg und die Beratung zum Transport und zur Lagerung zu Hause.",
+      "thumbnail": "pexels-image-7581432",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3490,6 +3846,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel wird aus einer Durchstechflasche aufgezogen",
+          "video": "pexels-video-7581432"
         },
         {
           "title": "Kühl bis nach Hause",
@@ -3516,6 +3876,7 @@
       "title": "Demo: Wareneingang in der Apotheke",
       "topic": "Warenwirtschaft und Lager",
       "description": "Der Kurs erklärt die Schritte einer sorgfältigen Wareneingangskontrolle in der Apotheke. Sie lernen, wie die Lieferung mit Bestellung und Lieferschein abgeglichen wird, worauf bei Packungen und Verfalldaten zu achten ist, wie Abweichungen und Beschädigungen behandelt werden und warum die Ware erst danach in den verfügbaren Bestand übernommen wird.",
+      "thumbnail": "pexels-image-37208839",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3539,6 +3900,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Lager mit gestapelten Kartons",
+          "video": "pexels-video-37208839"
         },
         {
           "title": "Wareneingang Schritt für Schritt",
@@ -3565,6 +3930,7 @@
       "title": "Demo: Bestellwesen und Bestandsführung",
       "topic": "Warenwirtschaft und Lager",
       "description": "Sie lernen, wie die Apotheke ihren Warenbestand plant und nachbestellt. Der Kurs erklärt Begriffe wie Mindest- und Höchstbestand, den Unterschied zwischen regelmäßiger Lagerergänzung und Einzelbestellung für eine Kundin oder einen Kunden sowie den Umgang mit Lieferengpässen und warum ein korrekt geführter Bestand die Grundlage für alles ist.",
+      "thumbnail": "pexels-image-6169086",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3580,6 +3946,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Pakete in Regalen",
+          "video": "pexels-video-6169086"
         },
         {
           "title": "Bestellen mit Plan",
@@ -3614,6 +3984,7 @@
       "title": "Demo: Retouren und Reklamationen",
       "topic": "Warenwirtschaft und Lager",
       "description": "Der Kurs zeigt, wann Ware an den Lieferanten zurückgegeben wird und wie eine Retoure korrekt abgewickelt wird. Sie lernen die typischen Gründe für Retouren kennen, den Umgang mit Ware, die Kundinnen und Kunden zurückbringen, die nötige Dokumentation und warum die Bestandsbuchung dabei nicht vergessen werden darf.",
+      "thumbnail": "pexels-image-37208839",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3629,6 +4000,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Lager mit gestapelten Kartons",
+          "video": "pexels-video-37208839"
         },
         {
           "title": "Retouren kurz erklärt",
@@ -3663,6 +4038,7 @@
       "title": "Demo: Verfalldatenkontrolle",
       "topic": "Warenwirtschaft und Lager",
       "description": "Sie lernen, warum die Verfalldaten der Arzneimittel in der Apotheke regelmäßig kontrolliert werden und wie diese Kontrolle organisiert wird. Der Kurs erklärt das Prinzip, zuerst die Ware mit dem frühesten Verfalldatum abzugeben, den Umgang mit Packungen kurz vor Ablauf und die Aussonderung abgelaufener Ware.",
+      "thumbnail": "pexels-image-6169086",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3678,6 +4054,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Pakete in Regalen",
+          "video": "pexels-video-6169086"
         },
         {
           "title": "Verfall im Griff",
@@ -3712,6 +4092,7 @@
       "title": "Demo: Inventur in der Apotheke",
       "topic": "Warenwirtschaft und Lager",
       "description": "Der Kurs erklärt, wozu eine Inventur dient und wie sie in der Apotheke vorbereitet und durchgeführt wird. Sie lernen den Unterschied zwischen Stichtagsinventur und laufender Inventur kennen, wie gezählt und erfasst wird, wie Differenzen zwischen Soll- und Istbestand entstehen und wie sie geklärt werden.",
+      "thumbnail": "pexels-image-37208839",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3735,6 +4116,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Lager mit gestapelten Kartons",
+          "video": "pexels-video-37208839"
         },
         {
           "title": "Inventur im Überblick",
@@ -3761,6 +4146,7 @@
       "title": "Demo: Lagerordnung und Lagerorganisation",
       "topic": "Warenwirtschaft und Lager",
       "description": "Sie lernen, wie ein Apothekenlager so organisiert wird, dass Arzneimittel schnell gefunden, sicher gelagert und Verwechslungen vermieden werden. Der Kurs behandelt Ordnungssysteme, getrennte Bereiche für besondere Ware, den Umgang mit ähnlich klingenden oder ähnlich aussehenden Arzneimitteln sowie Sauberkeit und Zugangsregeln.",
+      "thumbnail": "pexels-image-6169086",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3776,6 +4162,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Pakete in Regalen",
+          "video": "pexels-video-6169086"
         },
         {
           "title": "Alles an seinem Platz",
@@ -3810,6 +4200,7 @@
       "title": "Demo: Arzneimittelrückrufe bearbeiten",
       "topic": "Warenwirtschaft und Lager",
       "description": "Der Kurs erklärt, wie die Apotheke von Rückrufen und Chargensperren erfährt und wie sie diese zuverlässig bearbeitet. Sie lernen, wie betroffene Packungen anhand der Chargenbezeichnung im Bestand gefunden, gesperrt und zurückgegeben werden, warum die Bearbeitung dokumentiert wird und wann Kundinnen und Kunden informiert werden.",
+      "thumbnail": "pexels-image-37208839",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3825,6 +4216,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Lager mit gestapelten Kartons",
+          "video": "pexels-video-37208839"
         },
         {
           "title": "Rückruf kurz erklärt",
@@ -3859,6 +4254,7 @@
       "title": "Demo: Fälschungsschutz bei Arzneimitteln",
       "topic": "Warenwirtschaft und Lager",
       "description": "Sie lernen die Grundidee der europäischen Regeln zum Schutz vor gefälschten Arzneimitteln kennen. Der Kurs erklärt das individuelle Erkennungsmerkmal und den Erstöffnungsschutz auf der Packung, wie die Echtheit vor der Abgabe überprüft und die Packung ausgebucht wird und was bei einer Warnmeldung oder einem beschädigten Verschluss zu tun ist.",
+      "thumbnail": "pexels-image-6169086",
       "validityMonths": 24,
       "chapters": [
         {
@@ -3874,6 +4270,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Pakete in Regalen",
+          "video": "pexels-video-6169086"
         },
         {
           "title": "Echt oder gefälscht?",
@@ -3909,6 +4309,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs zeigt, an welchen typischen und weniger typischen Anzeichen ein Herzinfarkt zu erkennen ist und wie das Apothekenteam bis zum Eintreffen des Rettungsdienstes hilft. Behandelt werden der Notruf 112, die Lagerung mit erhöhtem Oberkörper, die Betreuung der betroffenen Person und das Vorgehen, wenn sie bewusstlos wird und nicht normal atmet.",
+      "thumbnail": "pexels-image-6531400",
       "chapters": [
         {
           "title": "Warnzeichen eines Herzinfarkts",
@@ -3931,6 +4332,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Herz-Lungen-Wiederbelebung im Training",
+          "video": "pexels-video-6531400"
         },
         {
           "title": "Im Überblick",
@@ -3966,6 +4371,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs vermittelt, wie ein Schlaganfall mit dem FAST-Test schnell erkannt wird und warum es auf jede Minute ankommt. Die Lernenden erfahren, welche weiteren Anzeichen auftreten können, wie sie den Notruf 112 absetzen, die betroffene Person lagern und betreuen und warum der Zeitpunkt des Beschwerdebeginns für die Behandlung wichtig ist.",
+      "thumbnail": "pexels-image-32252416",
       "chapters": [
         {
           "title": "Die vier Schritte des FAST-Tests",
@@ -3988,6 +4394,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Wiederbelebung an einer Übungspuppe",
+          "video": "pexels-video-32252416"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -4023,6 +4433,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs erklärt, wie sich eine schwere allergische Reaktion an Haut, Atemwegen, Kreislauf und Verdauungstrakt zeigt und wie schnell sie lebensbedrohlich werden kann. Die Lernenden erfahren, wie sie den Notruf absetzen, die betroffene Person je nach Beschwerden lagern und sie bei der Anwendung ihres verordneten Adrenalin-Autoinjektors unterstützen.",
+      "thumbnail": "pexels-image-6531400",
       "chapters": [
         {
           "title": "Anzeichen einer Anaphylaxie",
@@ -4045,6 +4456,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Herz-Lungen-Wiederbelebung im Training",
+          "video": "pexels-video-6531400"
         },
         {
           "title": "Auf einen Blick",
@@ -4080,6 +4495,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs erläutert, wie eine Unterzuckerung entsteht, an welchen Anzeichen sie zu erkennen ist und wie Ersthelfende reagieren. Die Lernenden erfahren, wann schnell wirksame Kohlenhydrate helfen, warum einer bewusstlosen Person nichts in den Mund gegeben werden darf und wann der Notruf 112 nötig ist.",
+      "thumbnail": "pexels-image-32252416",
       "chapters": [
         {
           "title": "Ursachen und Anzeichen",
@@ -4102,6 +4518,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Wiederbelebung an einer Übungspuppe",
+          "video": "pexels-video-32252416"
         },
         {
           "title": "Das Wichtigste in Kürze",
@@ -4137,6 +4557,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs zeigt, wie ein Krampfanfall abläuft und wie Ersthelfende die betroffene Person vor Verletzungen schützen, ohne sie festzuhalten. Die Lernenden erfahren, was nach dem Anfall zu tun ist, wann die stabile Seitenlage angezeigt ist und in welchen Situationen der Notruf 112 gewählt werden muss.",
+      "thumbnail": "pexels-image-6531400",
       "chapters": [
         {
           "title": "Während des Anfalls",
@@ -4159,6 +4580,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Herz-Lungen-Wiederbelebung im Training",
+          "video": "pexels-video-6531400"
         },
         {
           "title": "Kurz und knapp",
@@ -4194,6 +4619,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs vermittelt, wie Verbrennungen und Verbrühungen eingeschätzt und in der Ersten Hilfe versorgt werden. Behandelt werden das richtige Kühlen kleiner Flächen, der Umgang mit Kleidung und Blasen, das keimfreie Abdecken und die Frage, wann eine ärztliche Versorgung oder der Notruf 112 nötig ist. Auch verbreitete Hausmittel und ihre Risiken kommen zur Sprache.",
+      "thumbnail": "pexels-image-32252416",
       "chapters": [
         {
           "title": "Erste Maßnahmen bei Hitzeschäden",
@@ -4216,6 +4642,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Wiederbelebung an einer Übungspuppe",
+          "video": "pexels-video-32252416"
         },
         {
           "title": "Im Überblick",
@@ -4251,6 +4681,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs erklärt, wie ein Kreislaufkollaps entsteht, an welchen Vorzeichen er sich ankündigt und wie das Apothekenteam reagiert. Die Lernenden üben gedanklich die Lagerung mit angehobenen Beinen, die Kontrolle von Bewusstsein und Atmung, die stabile Seitenlage und die Entscheidung, wann der Notruf 112 nötig ist.",
+      "thumbnail": "pexels-image-6531400",
       "chapters": [
         {
           "title": "Vorzeichen eines Kollapses",
@@ -4273,6 +4704,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Herz-Lungen-Wiederbelebung im Training",
+          "video": "pexels-video-6531400"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -4308,6 +4743,7 @@
       "topic": "Notfall und Erste Hilfe",
       "validityMonths": 24,
       "description": "Der Kurs führt durch die Wiederbelebung einer erwachsenen Person nach den gängigen Erste-Hilfe-Empfehlungen: Bewusstsein und Atmung prüfen, Notruf 112, Herzdruckmassage und Beatmung im Verhältnis 30 zu 2. Außerdem lernen die Teilnehmenden, wie ein automatisierter externer Defibrillator eingesetzt wird und warum er auch für Laien sicher zu bedienen ist.",
+      "thumbnail": "pexels-image-32252416",
       "chapters": [
         {
           "title": "Herz-Lungen-Wiederbelebung",
@@ -4330,6 +4766,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Wiederbelebung an einer Übungspuppe",
+          "video": "pexels-video-32252416"
         },
         {
           "title": "Im Überblick",
@@ -4365,6 +4805,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs zeigt, welche Angaben eine ärztliche Verschreibung nach der Arzneimittelverschreibungsverordnung enthalten muss und wie die formale Prüfung im Apothekenalltag abläuft. Die Lernenden erfahren, warum diese Prüfung für die Arzneimittelsicherheit und die Abrechnung wichtig ist und wie sie bei fehlenden oder unklaren Angaben vorgehen.",
+      "thumbnail": "pexels-image-15967945",
       "chapters": [
         {
           "title": "Pflichtangaben einer Verschreibung",
@@ -4387,6 +4828,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Rezept wird ausgestellt",
+          "video": "pexels-video-15967945"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -4422,6 +4867,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs erklärt die Grundlagen des elektronischen Rezepts: wie es in der Telematikinfrastruktur entsteht und gespeichert wird, was ein Token ist und auf welchen Wegen Versicherte ein E-Rezept in der Apotheke einlösen können. Außerdem geht es darum, wie das Team Kund:innen bei Fragen rund um das E-Rezept verständlich unterstützt.",
+      "thumbnail": "pixabay-image-49813",
       "chapters": [
         {
           "title": "Wie ein E-Rezept entsteht",
@@ -4444,6 +4890,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Ärztin schreibt eine Verordnung",
+          "video": "pixabay-video-49813"
         },
         {
           "title": "Im Überblick",
@@ -4479,6 +4929,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs erläutert, was die gesetzliche Zuzahlung bei Arzneimitteln ist, wer davon befreit ist und wie die Apotheke eine Befreiung berücksichtigt. Die Lernenden erfahren, welche Rolle die Belastungsgrenze und die Befreiungsbescheinigung der Krankenkasse spielen und wie sie Kund:innen das Thema sachlich und verständlich erklären.",
+      "thumbnail": "pexels-image-15967945",
       "chapters": [
         {
           "title": "Was die Zuzahlung ist",
@@ -4501,6 +4952,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Rezept wird ausgestellt",
+          "video": "pexels-video-15967945"
         },
         {
           "title": "Das Wichtigste in Kürze",
@@ -4536,6 +4991,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs erklärt das Konzept der Rabattverträge zwischen Krankenkassen und pharmazeutischen Unternehmen und welche Folgen sie für die Abgabe in der Apotheke haben. Die Lernenden erfahren, warum Patient:innen ein anderes Präparat als gewohnt erhalten können und wie sie Verunsicherung im Gespräch begegnen.",
+      "thumbnail": "pixabay-image-49813",
       "chapters": [
         {
           "title": "Das Prinzip der Rabattverträge",
@@ -4558,6 +5014,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Ärztin schreibt eine Verordnung",
+          "video": "pixabay-video-49813"
         },
         {
           "title": "Auf einen Blick",
@@ -4593,6 +5053,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs erläutert, was die Aut-idem-Regelung bedeutet, unter welchen Voraussetzungen die Apotheke ein verordnetes Arzneimittel gegen ein wirkstoffgleiches austauschen darf und wann ein Austausch ausgeschlossen ist. Behandelt werden das Aut-idem-Kreuz, die Substitutionsausschlussliste und pharmazeutische Bedenken.",
+      "thumbnail": "pexels-image-15967945",
       "chapters": [
         {
           "title": "Was aut idem bedeutet",
@@ -4615,6 +5076,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Rezept wird ausgestellt",
+          "video": "pexels-video-15967945"
         },
         {
           "title": "Kurz und knapp",
@@ -4650,6 +5115,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs erklärt, wofür ein Privatrezept ausgestellt wird, welche Angaben es enthalten muss und wie es in der Apotheke beliefert wird. Die Lernenden erfahren, wie sich Zahlung und Erstattung vom Kassenrezept unterscheiden und welche Hinweise sie privat Versicherten und Selbstzahlenden zur Erstattung geben können.",
+      "thumbnail": "pixabay-image-49813",
       "chapters": [
         {
           "title": "Wann ein Privatrezept ausgestellt wird",
@@ -4672,6 +5138,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Ärztin schreibt eine Verordnung",
+          "video": "pixabay-video-49813"
         },
         {
           "title": "Im Überblick",
@@ -4707,6 +5177,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs erklärt, was ein Grünes Rezept ist, warum Ärztinnen und Ärzte es für nicht verschreibungspflichtige Arzneimittel ausstellen und wie die Apotheke damit umgeht. Die Lernenden erfahren, warum es keine Verordnung zulasten der Krankenkasse ist und welche Bedeutung es für Erstattung und Beratung haben kann.",
+      "thumbnail": "pexels-image-15967945",
       "chapters": [
         {
           "title": "Was ein Grünes Rezept ist",
@@ -4729,6 +5200,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Rezept wird ausgestellt",
+          "video": "pexels-video-15967945"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -4764,6 +5239,7 @@
       "topic": "Rezeptprüfung, E-Rezept und Abrechnung",
       "validityMonths": 12,
       "description": "Der Kurs zeigt, welche Fehler auf Verschreibungen häufig vorkommen, welche Folgen sie für Patient:innen und Abrechnung haben können und wie das Apothekenteam sie in allgemeinen Schritten behebt. Behandelt werden Rücksprache mit der Praxis, Dokumentation von Änderungen und der Begriff der Retaxation, ohne auf Einzelregelungen einzugehen.",
+      "thumbnail": "pixabay-image-49813",
       "chapters": [
         {
           "title": "Typische Fehler auf Verschreibungen",
@@ -4786,6 +5262,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Eine Ärztin schreibt eine Verordnung",
+          "video": "pixabay-video-49813"
         },
         {
           "title": "Das Wichtigste in Kürze",
@@ -4821,6 +5301,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs vermittelt, wie eine Blutdruckmessung in der Apotheke korrekt vorbereitet und durchgeführt wird und wie das Ergebnis eingeordnet wird. Behandelt werden Ruhephase, Körperhaltung, Manschettengröße, typische Messfehler und die Grenze zwischen Messung und Diagnose, einschließlich der Empfehlung zur ärztlichen Abklärung.",
+      "thumbnail": "pexels-image-8460076",
       "chapters": [
         {
           "title": "Die Messung richtig vorbereiten",
@@ -4843,6 +5324,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Blutdruckmessgerät an der Wand",
+          "video": "pexels-video-8460076"
         },
         {
           "title": "Auf einen Blick",
@@ -4878,6 +5363,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs erklärt, wie Menschen mit Diabetes ihren Blutzucker selbst messen und worauf die Apotheke bei Beratung und Abgabe von Messgeräten, Teststreifen und Stechhilfen achtet. Die Lernenden erfahren, welche Anwendungsfehler häufig sind, wie Messwerte verfälscht werden können und wie die Genauigkeit eines Geräts überprüft wird.",
+      "thumbnail": "pexels-image-8088984",
       "chapters": [
         {
           "title": "Die Messung Schritt für Schritt",
@@ -4900,6 +5386,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Blutdruckmessgerät auf einem Tisch",
+          "video": "pexels-video-8088984"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -4935,6 +5425,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs erläutert, wozu Inhalationshilfen wie Vorschaltkammern bei Dosieraerosolen dienen, für wen sie besonders geeignet sind und wie sie richtig angewendet und gepflegt werden. Die Lernenden erfahren, welche Anwendungsfehler häufig sind und wie sie die Inhalationstechnik in der Apotheke gemeinsam mit den Patient:innen überprüfen.",
+      "thumbnail": "pexels-image-8460076",
       "chapters": [
         {
           "title": "Wozu eine Vorschaltkammer dient",
@@ -4957,6 +5448,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Blutdruckmessgerät an der Wand",
+          "video": "pexels-video-8460076"
         },
         {
           "title": "Im Überblick",
@@ -4992,6 +5487,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs vermittelt Grundlagen zu medizinischen Kompressionsstrümpfen: wie sie wirken, warum das Anmessen sorgfältig und zur richtigen Tageszeit erfolgen muss und wie Patient:innen sie richtig anziehen und pflegen. Die Lernenden erfahren auch, wie Anziehhilfen den Alltag erleichtern und wann eine Neuversorgung sinnvoll ist.",
+      "thumbnail": "pexels-image-8088984",
       "chapters": [
         {
           "title": "Wirkung und Anmessen",
@@ -5014,6 +5510,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Blutdruckmessgerät auf einem Tisch",
+          "video": "pexels-video-8088984"
         },
         {
           "title": "Kurz und knapp",
@@ -5049,6 +5549,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs gibt einen Überblick über aufsaugende Inkontinenzhilfen und zeigt, wie das Apothekenteam Betroffene und Angehörige diskret und respektvoll berät. Die Lernenden erfahren, nach welchen Kriterien ein passendes Produkt ausgewählt wird, welche Rolle die Hautpflege spielt und warum eine ärztliche Abklärung der Ursache wichtig ist.",
+      "thumbnail": "pexels-image-8460076",
       "chapters": [
         {
           "title": "Formen von Inkontinenzhilfen",
@@ -5071,6 +5572,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Blutdruckmessgerät an der Wand",
+          "video": "pexels-video-8460076"
         },
         {
           "title": "Auf einen Blick",
@@ -5106,6 +5611,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs gibt einen allgemeinen Überblick über das Medizinprodukterecht und seine Bedeutung für die Apotheke. Behandelt werden die europäische Medizinprodukte-Verordnung und das deutsche Medizinprodukterecht-Durchführungsgesetz, die Abgrenzung zum Arzneimittel, die CE-Kennzeichnung, Risikoklassen und die Meldung von Vorkommnissen.",
+      "thumbnail": "pexels-image-8088984",
       "chapters": [
         {
           "title": "Was ein Medizinprodukt ist",
@@ -5128,6 +5634,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Blutdruckmessgerät auf einem Tisch",
+          "video": "pexels-video-8088984"
         },
         {
           "title": "Kurz zusammengefasst",
@@ -5163,6 +5673,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 12,
       "description": "Der Kurs erklärt in allgemeinen Zügen, wie die Apotheke Hilfsmittel zulasten der gesetzlichen Krankenversicherung abgibt. Behandelt werden die Verordnung, die Rolle des Hilfsmittelverzeichnisses, Versorgungsverträge mit den Krankenkassen, mögliche Genehmigungen und die Aufklärung über Mehrkosten bei Produkten über das Notwendige hinaus.",
+      "thumbnail": "pexels-image-8460076",
       "chapters": [
         {
           "title": "Grundlagen der Hilfsmittelversorgung",
@@ -5185,6 +5696,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Ein Blutdruckmessgerät an der Wand",
+          "video": "pexels-video-8460076"
         },
         {
           "title": "Das Wichtigste in Kürze",
@@ -5220,6 +5735,7 @@
       "topic": "Medizinprodukte und Hilfsmittel",
       "validityMonths": 24,
       "description": "Der Kurs zeigt, wie das Apothekenteam Kund:innen strukturiert in Messgeräte für die Anwendung zu Hause einweist, etwa Blutdruckmessgeräte und Fieberthermometer. Die Lernenden erfahren, welche Inhalte eine gute Einweisung hat, wie sie das Verständnis überprüfen und welche Hinweise zu Pflege, Wartung und Dokumentation der Messwerte wichtig sind.",
+      "thumbnail": "pexels-image-8088984",
       "chapters": [
         {
           "title": "Aufbau einer guten Einweisung",
@@ -5242,6 +5758,10 @@
               ]
             }
           ]
+        },
+        {
+          "title": "Im Video: Arzneimittel und Blutdruckmessgerät auf einem Tisch",
+          "video": "pexels-video-8088984"
         },
         {
           "title": "Im Überblick",
