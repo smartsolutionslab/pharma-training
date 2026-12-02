@@ -31,6 +31,15 @@ public class MessagingStartupTests
     }
 
     [Fact]
+    public void A_service_given_a_key_for_a_namespace_other_than_the_emulator_stops_the_host_at_start()
+    {
+        var configuration = Configuration("Endpoint=sb://pharma.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=placeholder", subscription: "compliance");
+
+        Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
+            .Message.ShouldContain("only the emulator's");
+    }
+
+    [Fact]
     public void A_service_given_the_emulators_connection_string_and_its_subscription_starts()
     {
         var configuration = Configuration(Emulator, subscription: "compliance");
