@@ -22,7 +22,7 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
 
     private const string MembershipStarted = Contracts + "Organisation.MembershipStartedV1";
 
-    private const string CourseVersionPublished = Contracts + "Editorial.CourseVersionPublishedV2";
+    private const string CourseVersionPublished = Contracts + "Editorial.CourseVersionPublishedV3";
 
     private const string Forged = "SmartSolutionsLab.PharmaTraining.Host.Messaging.ForgedPublisherException";
 
@@ -39,7 +39,7 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
     public async Task A_course_version_sent_through_the_membership_topic_is_dead_lettered_at_once_and_never_stored()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var courseVersion = CourseVersion();
+        var courseVersion = await CourseVersionAsync(cancellationToken);
         var messageId = Guid.CreateVersion7();
 
         await PublishAsync(MembershipStarted, CourseVersionPublished, courseVersion, messageId, cancellationToken);
@@ -77,7 +77,7 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
     public async Task A_course_version_wrapped_in_a_scheduled_envelope_is_never_stored()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var courseVersion = CourseVersion();
+        var courseVersion = await CourseVersionAsync(cancellationToken);
         var inner = new Envelope
         {
             Id = Guid.CreateVersion7(),
@@ -229,20 +229,23 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         poisonedOutcome.ShouldNotBe(Outcome.Pending, $"The membership {poisonedId} with a NUL in {field} was neither handled nor dead-lettered.");
     }
 
-    private static PublishedEvent CourseVersion() =>
-        new(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            1,
-            $"Gefälschte Kühlkette {Guid.CreateVersion7()}",
-            24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
-            NewMetadata());
 
     private static StartedEvent MembershipStartedEvent() =>
         new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), $"Ada Lovelace {Guid.CreateVersion7()}", "Pta", "Employee", TimeProvider.System.GetUtcNow(), NewMetadata());
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
+
+    /// <summary>
+    /// A course version as Editorial announces it in V3 (#547), with its chapters released by claim check, so the only
+    /// thing that keeps Compliance from storing it is who sent it.
+    /// </summary>
+    private async Task<CourseVersionClaimChecks.Announcement> CourseVersionAsync(CancellationToken cancellationToken)
+    {
+        SentChapter[] chapters = [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)];
+        var metadata = NewMetadata();
+        return await CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, $"Gefälschte Kühlkette {Guid.CreateVersion7()}", 24, null, chapters, metadata.EventIdentifier, metadata.OccurredAt, cancellationToken);
+    }
 
     /// <summary>Sends the message through the topic of <paramref name="topicOf"/>, typed as given, as Wolverine would.</summary>
     private async Task PublishAsync<T>(string topicOf, string type, T message, Guid messageId, CancellationToken cancellationToken, Action<ServiceBusMessage>? configure = null)
@@ -341,6 +344,4 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
     private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
 
     private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
-
-    private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
 }

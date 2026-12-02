@@ -1,23 +1,28 @@
 using Aspire.Hosting.Testing;
 using JasperFx;
 using Marten;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// Assessment's side of the tests: Editorial's <c>TestDefinitionPublishedV1</c> and Learning's <c>ContentCompletedV1</c>
-/// sent as their Wolverine sends them, the barrier that Assessment's inbox handled them, and Assessment's own tables
-/// and event store read directly.
+/// Assessment's side of the tests: Editorial's <c>TestDefinitionPublishedV2</c> and Learning's <c>ContentCompletedV1</c>
+/// sent as their Wolverine sends them, the definition's questions written to Editorial's container as its
+/// <c>TestDefinitionContentV1</c> document behind a read URL, as Editorial releases them (#547), the barrier that
+/// Assessment's inbox handled them, and Assessment's own tables and event store read directly.
 /// </summary>
 internal static class AssessmentDatabase
 {
-    public const string DefinitionType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV1";
+    public const string DefinitionType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.TestDefinitionPublishedV2";
 
     public const string CompletedType = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.ContentCompletedV1";
 
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan ResourceTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>The test of a new course version: a single choice question, then a multiple choice one, in the order Editorial lists them.</summary>
     public static SentDefinition Definition(Guid courseVersionId) =>
@@ -56,6 +61,24 @@ internal static class AssessmentDatabase
         var messageId = Guid.CreateVersion7();
         await Broker.SendAsync(aspire, type, message, messageId, cancellationToken);
         await WaitUntilHandledAsync(aspire, messageId, cancellationToken);
+    }
+
+    /// <summary>
+    /// Releases the definition as Editorial does (#547): its questions as a <c>TestDefinitionContentV1</c> document written
+    /// to Editorial's container under its hash, a read URL signed on it for the longest lifetime, and
+    /// <c>TestDefinitionPublishedV2</c> carrying that claim check sent under a new envelope id; then waits until
+    /// Assessment's inbox has handled it.
+    /// </summary>
+    public static async Task DeliverAsync(AspireFixture aspire, SentDefinition definition, CancellationToken cancellationToken)
+    {
+        Ensure.That(definition).IsNotNull();
+
+        var questions = await ReleaseAsync(aspire, definition, cancellationToken);
+        await DeliverAsync(
+            aspire,
+            DefinitionType,
+            new SentDefinitionV2(definition.CourseId, definition.CourseVersionId, definition.PassingScorePercent, definition.MaxAttempts, questions, definition.Metadata),
+            cancellationToken);
     }
 
     /// <summary>
@@ -192,6 +215,48 @@ internal static class AssessmentDatabase
         return connection;
     }
 
+    /// <summary>Writes the definition's document to Editorial's container, as Editorial's publish does, and signs a read URL on it.</summary>
+    private static async Task<ContentReleaseV1> ReleaseAsync(AspireFixture aspire, SentDefinition definition, CancellationToken cancellationToken)
+    {
+        var document = new TestDefinitionContentV1(
+            definition.CourseVersionId,
+            [.. definition.Questions.Select(question => new TestQuestionV1(
+                question.QuestionId,
+                question.ChapterId,
+                Enum.Parse<QuestionTypeV1>(question.Type),
+                question.Text,
+                [.. question.Options.Select(option => new AnswerOptionV1(option.AnswerOptionId, option.Text, option.IsCorrect))]))]);
+        var bytes = ContentDocuments.Serialize(document);
+        var sha256 = ContentDocuments.Sha256Of(bytes);
+        var name = BlobName.From($"course-versions/{definition.CourseVersionId:D}/published/test-definition-{sha256}.json");
+
+        var editorial = await EditorialBlobsAsync(aspire, cancellationToken);
+        await new AzureBlobWrites(editorial).CreateAsync(name, BinaryData.FromBytes(bytes), "application/json", cancellationToken);
+        var readUrl = await new AzureBlobUrls(editorial, TimeProvider.System).CreateReadUrlAsync(
+            name,
+            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+            BlobReadHeaders.Attachment("application/json"),
+            cancellationToken);
+        return new ContentReleaseV1(sha256, readUrl.Url, readUrl.ExpiresAt);
+    }
+
+    /// <summary>Editorial's container, configured as its service is configured.</summary>
+    private static async Task<IConfiguration> EditorialBlobsAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    {
+        const string Container = "editorial-blobs";
+        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        {
+            timeout.CancelAfter(ResourceTimeout);
+            await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(Container, timeout.Token);
+        }
+
+        var connectionString = await aspire.App.GetConnectionStringAsync(Container, cancellationToken)
+            ?? throw new InvalidOperationException($"{Container} has no connection string.");
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = connectionString })
+            .Build();
+    }
+
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
@@ -200,7 +265,11 @@ internal static class AssessmentDatabase
 
     public sealed record SentQuestion(Guid QuestionId, Guid ChapterId, string Type, string Text, IReadOnlyList<SentOption> Options);
 
+    /// <summary>A definition as the tests describe it; <see cref="DeliverAsync(AspireFixture, SentDefinition, CancellationToken)"/> releases its questions by claim check.</summary>
     public sealed record SentDefinition(Guid CourseId, Guid CourseVersionId, int PassingScorePercent, int MaxAttempts, IReadOnlyList<SentQuestion> Questions, EventMetadata Metadata);
+
+    /// <summary><c>TestDefinitionPublishedV2</c> as Editorial's Wolverine sends it: the questions are the claim check of their document.</summary>
+    public sealed record SentDefinitionV2(Guid CourseId, Guid CourseVersionId, int PassingScorePercent, int MaxAttempts, ContentReleaseV1 Questions, EventMetadata Metadata);
 
     public sealed record SentCompletion(Guid SessionId, Guid PersonId, Guid CourseId, Guid CourseVersionId, EventMetadata Metadata);
 }

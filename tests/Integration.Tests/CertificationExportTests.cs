@@ -131,7 +131,7 @@ public class CertificationExportTests(AspireFixture aspire)
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         await CertificationDatabase.DeliverAsync(aspire, EndedType, EndedAt(member, new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero)), cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var before = await PassAsync(member, published, new DateTimeOffset(2025, 2, 15, 10, 0, 0, TimeSpan.Zero), cancellationToken);
         var during = await PassAsync(member, published, new DateTimeOffset(2025, 5, 10, 10, 0, 0, TimeSpan.Zero), cancellationToken);
         var after = await PassAsync(member, published, new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero), cancellationToken);
@@ -159,7 +159,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var firstDay = await PassAsync(member, published, new DateTimeOffset(2025, 4, 30, 22, 30, 0, TimeSpan.Zero), cancellationToken);
         var lastDay = await PassAsync(member, published, new DateTimeOffset(2025, 6, 30, 21, 30, 0, TimeSpan.Zero), cancellationToken);
         var outside = await PassAsync(member, published, new DateTimeOffset(2025, 7, 1, 12, 0, 0, TimeSpan.Zero), cancellationToken);
@@ -203,7 +203,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var namedElsewhere = StartedIn(endedOnly.PersonId, Guid.CreateVersion7(), "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, namedElsewhere, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var atStart = await PassAsync(first, published, firstStart, cancellationToken);
         var atEnd = await PassAsync(first, published, firstEnd, cancellationToken);
         var between = await PassAsync(first, published, new DateTimeOffset(2025, 6, 15, 10, 0, 0, TimeSpan.Zero), cancellationToken);
@@ -236,7 +236,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var certificate = await PassAsync(member, published, new DateTimeOffset(2025, 5, 10, 10, 0, 0, TimeSpan.Zero), cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 1, cancellationToken);
         await using (var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken))
@@ -267,7 +267,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var fiveYearsAgo = TimeProvider.System.GetUtcNow().AddYears(-5);
         var expired = await PassAsync(member, published, fiveYearsAgo.AddDays(-1), cancellationToken);
         var kept = await PassAsync(member, published, fiveYearsAgo.AddDays(1), cancellationToken);
@@ -296,7 +296,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var fiveYearsAgo = TimeProvider.System.GetUtcNow().AddYears(-5);
         var template = await PassAsync(member, published, fiveYearsAgo.AddDays(1), cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 1, cancellationToken);
@@ -326,7 +326,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var sixYearsAgo = TimeProvider.System.GetUtcNow().AddYears(-6);
         var certificate = await PassAsync(member, published, sixYearsAgo, cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, member.PersonId, 1, cancellationToken);
@@ -357,7 +357,7 @@ public class CertificationExportTests(AspireFixture aspire)
         var member = StartedIn(Guid.CreateVersion7(), pharmacy, "Employee", LongAgo);
         await CertificationDatabase.DeliverAsync(aspire, StartedType, member, cancellationToken);
         var published = Published();
-        await CertificationDatabase.DeliverAsync(aspire, PublishedType, published, cancellationToken);
+        await DeliverPublishedAsync(aspire, published, cancellationToken);
         var now = TimeProvider.System.GetUtcNow();
         var threeYearsOld = await PassAsync(member, published, now.AddYears(-3), cancellationToken);
         var oneYearOld = await PassAsync(member, published, now.AddYears(-1), cancellationToken);

@@ -15,7 +15,7 @@ public class AssessmentExaminationsTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var courseVersionId = Guid.CreateVersion7();
-        await DeliverAsync(aspire, DefinitionType, Definition(courseVersionId), cancellationToken);
+        await DeliverAsync(aspire, Definition(courseVersionId), cancellationToken);
         var completed = Completed(courseVersionId);
 
         await DeliverAsync(aspire, CompletedType, completed, cancellationToken);

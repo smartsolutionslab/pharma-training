@@ -14,6 +14,9 @@ internal sealed class InMemoryTestDefinitionCopies : ITestDefinitionCopies, IAss
 
     public int Commits { get; private set; }
 
+    /// <summary>The integration events published through the unit of work, in order.</summary>
+    public List<IntegrationEvent> Published { get; } = [];
+
     public Task<bool> ExistsAsync(CourseVersionId version, CancellationToken cancellationToken) =>
         Task.FromResult(Definitions.Any(stored => stored.CourseVersionId == version.Value));
 
@@ -37,7 +40,11 @@ internal sealed class InMemoryTestDefinitionCopies : ITestDefinitionCopies, IAss
 
     public void Add(TestDefinitionCopy definition) => added.Add(definition);
 
-    public Task PublishAsync(IntegrationEvent integrationEvent) => Task.CompletedTask;
+    public Task PublishAsync(IntegrationEvent integrationEvent)
+    {
+        Published.Add(integrationEvent);
+        return Task.CompletedTask;
+    }
 
     public Task CommitAsync(CancellationToken cancellationToken)
     {

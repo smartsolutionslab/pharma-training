@@ -24,6 +24,7 @@ public class RepublishCourseDetailsTests
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeBlobUrls publishUrls;
     private readonly FakeBlobUrls urls;
+    private readonly InMemoryBlobWrites writes = new();
 
     public RepublishCourseDetailsTests()
     {
@@ -47,13 +48,15 @@ public class RepublishCourseDetailsTests
         [
             typeof(CourseVersionPublishedV1),
             typeof(CourseVersionPublishedV2),
+            typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV1),
+            typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
         events.OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem().Description.ShouldBe(version.Description.ShouldNotBeNull().Value);
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
-        urls.Reads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
+        urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
         events.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
             new CourseThumbnailReleasedV1(version.Id.Value, ThumbnailTypeV1.Png, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(1).AddMinutes(15)),
             "the URL first released expired fifteen minutes after the publish; the republish signs its own");
@@ -107,17 +110,17 @@ public class RepublishCourseDetailsTests
         store.Published.Skip(before).OfType<CourseVersionPublishedV2>().ShouldHaveSingleItem().Description.ShouldBeNull();
         store.Published.Skip(before).OfType<CourseThumbnailReleasedV1>().ShouldBeEmpty();
         republished.Value.ThumbnailReleases.ShouldBe(0);
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
     }
 
     private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
-        new RepublishCourseVersionsHandler(store, store, urls, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
+        new RepublishCourseVersionsHandler(store, store, urls, writes, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
             .HandleAsync(new RepublishCourseVersions(Author), TestContext.Current.CancellationToken);
 
     private async Task PublishAsync(CourseVersion version)
     {
         store.Stored.Add(version);
-        var published = await new PublishCourseVersionHandler(store, store, publishUrls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, store, publishUrls, writes, ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
     }

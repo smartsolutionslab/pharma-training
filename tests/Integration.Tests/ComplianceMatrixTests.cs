@@ -19,7 +19,7 @@ public class ComplianceMatrixTests(AspireFixture aspire)
 {
     private const string StartedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipStartedV1";
     private const string EndedType = "SmartSolutionsLab.PharmaTraining.Contracts.Organisation.MembershipEndedV1";
-    private const string PublishedType = "SmartSolutionsLab.PharmaTraining.Contracts.Editorial.CourseVersionPublishedV2";
+    private const string PublishedType = CourseVersionClaimChecks.PublishedType;
 
     private static readonly Lazy<TimeZoneInfo> GermanTime = new(() => TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
 
@@ -123,8 +123,8 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var title = $"Hygiene {Guid.CreateVersion7()}";
         var first = Guid.CreateVersion7();
         SentChapter[] chapters = [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)];
-        await DeliverAsync(PublishedType, new PublishedEvent(courseId, first, 1, title, 24, chapters, NewMetadata()), cancellationToken);
-        await DeliverAsync(PublishedType, new PublishedEvent(courseId, Guid.CreateVersion7(), 2, title, 6, chapters, NewMetadata()), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(new PublishedEvent(courseId, first, 1, title, 24, chapters, NewMetadata()), cancellationToken), cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(new PublishedEvent(courseId, Guid.CreateVersion7(), 2, title, 6, chapters, NewMetadata()), cancellationToken), cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
         var now = TimeProvider.System.GetUtcNow();
         var inAMonth = DayInGermany(now).AddDays(30);
@@ -345,7 +345,7 @@ public class ComplianceMatrixTests(AspireFixture aspire)
             24,
             [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
             NewMetadata());
-        await DeliverAsync(PublishedType, published, cancellationToken);
+        await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
         return new Course(published.CourseId, published.Title);
     }
 
@@ -410,6 +410,11 @@ public class ComplianceMatrixTests(AspireFixture aspire)
 
     private Task DeliverAsync<T>(string type, T message, CancellationToken cancellationToken) =>
         ComplianceDatabase.DeliverAsync(aspire, type, message, cancellationToken);
+
+    /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+        CourseVersionClaimChecks.AnnouncedAsync(
+            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
 
     private sealed record Setting(Guid Pharmacy, StartedEvent Manager, StartedEvent EmployeeA, StartedEvent EmployeeB);
 

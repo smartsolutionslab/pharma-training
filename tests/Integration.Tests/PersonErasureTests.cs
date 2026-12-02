@@ -513,7 +513,7 @@ public class PersonErasureTests(AspireFixture aspire)
         var colleaguesMembership = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), colleague.Person, pharmacy, colleague.Name, "Pta", "Employee", now.AddYears(-12), CertificationIssuing.NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, colleaguesMembership, cancellationToken);
         var published = CertificationIssuing.Published();
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.PublishedType, published, cancellationToken);
+        await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
         var retained = await PassedAsync(membership, published, now.AddYears(-7), cancellationToken);
         var colleagues = await PassedAsync(colleaguesMembership, published, now.AddYears(-7), cancellationToken);
         await CertificationDatabase.WaitUntilCountAsync(aspire, StoredOfHolder, probe.Person, 1, cancellationToken);
@@ -583,7 +583,7 @@ public class PersonErasureTests(AspireFixture aspire)
         var started = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), probe.Person, Guid.CreateVersion7(), probe.Name, "Pta", "Employee", TimeProvider.System.GetUtcNow().AddYears(-1), CertificationIssuing.NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, started, cancellationToken);
         var published = CertificationIssuing.Published();
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.PublishedType, published, cancellationToken);
+        await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
@@ -951,7 +951,7 @@ public class PersonErasureTests(AspireFixture aspire)
         var membership = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), probe.Person, pharmacy, probe.Name, "Pta", "Employee", now.AddYears(-6), CertificationIssuing.NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, membership, cancellationToken);
         var published = CertificationIssuing.Published();
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.PublishedType, published, cancellationToken);
+        await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
         var retained = await PassedAsync(membership, published, now.AddYears(-1), cancellationToken);
         var old = await PassedAsync(membership, published, now.AddYears(-5).AddDays(-1), cancellationToken);
         var outside = await PassedAsync(membership, published, now.AddYears(-7), cancellationToken);

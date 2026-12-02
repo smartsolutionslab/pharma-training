@@ -490,6 +490,37 @@ public class BlobStorageTests(AspireFixture aspire)
         (await learning.ReadStartAsync(after.Value, content.Length, TestContext.Current.CancellationToken)).ToArray().ShouldBe(content);
     }
 
+    /// <summary>
+    /// #547 (docs/adr/0054): a consumer reads a document Editorial released by claim check by copying it from Editorial's
+    /// read URL into its own container and reading the copy, whose hash is the claim check's; once the copy is there, a
+    /// replay reads it although the URL has long expired.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_check_read_copies_from_another_containers_read_url_then_reads_the_copy_and_later_reads_it_without_the_url()
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var editorialWrites = await WritesAsync("editorial");
+        var editorial = await UrlsAsync("editorial", now);
+        var learning = await StoredBlobsAsync("learning");
+        var content = "{\"courseVersionId\":\"0193a1b2-0000-7000-8000-000000000001\",\"chapters\":[{\"title\":\"Hände waschen\"}]}"u8.ToArray();
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(content));
+        var source = BlobName.From($"course-versions/{Guid.CreateVersion7()}/published/content-{sha256}.json");
+        var copy = BlobName.From($"course-versions/{Guid.CreateVersion7()}/content-{sha256}.json");
+
+        var written = await editorialWrites.CreateAsync(source, BinaryData.FromBytes(content), "application/json", TestContext.Current.CancellationToken);
+        var readUrl = await editorial.CreateReadUrlAsync(source, FifteenMinutes, BlobReadHeaders.Attachment("application/json"), TestContext.Current.CancellationToken);
+        var first = await (await ClaimCheckReadsAsync("learning", now)).ReadAsync(readUrl, sha256, copy, TestContext.Current.CancellationToken);
+        var copied = await learning.FindAsync(copy, TestContext.Current.CancellationToken);
+        var replayed = await (await ClaimCheckReadsAsync("learning", now.AddDays(3))).ReadAsync(readUrl, sha256, copy, TestContext.Current.CancellationToken);
+
+        written.ShouldBe(BlobWriteOutcome.Created);
+        first.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
+        copied.HasValue.ShouldBeTrue("the copy lies in Learning's own container");
+        // No IsCopy check: IBlobCopies puts the copy with Put Blob From URL, which sets no x-ms-copy-* properties, in Azure as in
+        // Azurite; the content and its hash above show it came from Editorial's read URL.
+        replayed.Value.ShouldBeOfType<ClaimCheckContent>().Bytes.ToArray().ShouldBe(content);
+    }
+
     [Fact]
     public async Task A_write_creates_the_blob_in_the_own_container_with_its_content_type()
     {
@@ -603,6 +634,15 @@ public class BlobStorageTests(AspireFixture aspire)
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = await ConnectionStringAsync(module) })
             .Build();
         return new AzureBlobCopies(configuration);
+    }
+
+    /// <summary>Claim-check reads into a module's container, made as the service makes them, at the given instant.</summary>
+    private async Task<ClaimCheckReads> ClaimCheckReadsAsync(string module, DateTimeOffset now)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:blobs"] = await ConnectionStringAsync(module) })
+            .Build();
+        return new ClaimCheckReads(new AzureStoredBlobs(configuration), new AzureBlobReads(configuration), new AzureBlobCopies(configuration), new FakeTimeProvider(now));
     }
 
     /// <summary>Writes into a module's container, made as the service makes them.</summary>

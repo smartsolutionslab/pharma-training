@@ -22,6 +22,7 @@ public class PublishCourseVersionTests
     private readonly InMemoryCourseVersionStore store = new();
     private readonly FakeTimeProvider time;
     private readonly FakeBlobUrls urls;
+    private readonly InMemoryBlobWrites writes = new();
 
     public PublishCourseVersionTests()
     {
@@ -220,7 +221,7 @@ public class PublishCourseVersionTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var published = await new PublishCourseVersionHandler(store, lostRace, urls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, lostRace, urls, writes, ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
@@ -237,9 +238,10 @@ public class PublishCourseVersionTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        store.Published.Count.ShouldBe(3, "V1, V2 (#503) and the test definition");
+        store.Published.Count.ShouldBe(5, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547)");
         store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+        store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Commits.ShouldBe(1);
     }
 
@@ -258,6 +260,7 @@ public class PublishCourseVersionTests
         store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
         store.Published.OfType<CourseVersionPublishedV1>().ShouldNotContain(announced => announced.CourseVersionId == first.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV1>().ShouldNotContain(announced => announced.CourseVersionId == first.Id.Value);
+        store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
     }
 
     /// <summary>The events go to the unit of work, never around it, so a lost race saves and sends neither (ADR 0002).</summary>
@@ -269,12 +272,13 @@ public class PublishCourseVersionTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var published = await new PublishCourseVersionHandler(store, lostRace, urls, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, lostRace, urls, writes, ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV1>());
         await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV1>());
+        await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV2>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
         store.Published.ShouldBeEmpty();
     }
@@ -295,7 +299,7 @@ public class PublishCourseVersionTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        urls.Reads.ShouldBe(
+        urls.ReadsBesideContent.ShouldBe(
         [
             (pdfFile, lifetime, BlobReadHeaders.Inline("application/pdf")),
             (videoFile, lifetime, BlobReadHeaders.Inline("video/mp4")),
@@ -312,7 +316,7 @@ public class PublishCourseVersionTests
         ]);
         store.Published.OfType<CourseVersionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
-        store.Published.Count.ShouldBe(4, "V1, V2 (#503), the test definition and the file release");
+        store.Published.Count.ShouldBe(6, "V1, V2 (#503), V3 (#547), the test definition as V1 and V2 (#547) and the file release");
         store.Commits.ShouldBe(1);
     }
 
@@ -325,9 +329,9 @@ public class PublishCourseVersionTests
         var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        urls.Reads.ShouldBeEmpty();
+        urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
-        store.Published.Count.ShouldBe(3, "V1, V2 (#503) and the test definition");
+        store.Published.Count.ShouldBe(5, "V1, V2 (#503), V3 (#547) and the test definition as V1 and V2 (#547)");
     }
 
     /// <summary>
@@ -351,11 +355,13 @@ public class PublishCourseVersionTests
         unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
         unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
 
-        var published = await new PublishCourseVersionHandler(store, unitOfWork, signer, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(store, unitOfWork, signer, new InMemoryBlobWrites(), ReviewSettings.Default, time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        calls.ShouldBe(["sign", "sign", "publish", "publish", "publish", "publish"]);
+        calls.ShouldBe(
+            ["sign", "sign", "sign", "sign", "publish", "publish", "publish", "publish", "publish", "publish"],
+            "the two files', the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, and the files");
     }
 
     /// <summary>A read URL is a bearer credential: a publish that is refused signs none, and sends no file.</summary>
@@ -369,8 +375,227 @@ public class PublishCourseVersionTests
 
         published.Error.Code.ShouldBe("editorial.four-eyes");
         urls.Reads.ShouldBeEmpty();
+        writes.Writes.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
+    }
+
+    /// <summary>
+    /// #547: the chapters travel by claim check. The document Editorial writes holds every chapter of the version, in
+    /// order, with its text, kind, duration and file, as V1 and V2 carry them.
+    /// </summary>
+    [Fact]
+    public async Task The_content_document_holds_every_chapter_in_order_with_its_text()
+    {
+        var version = InReviewWithFiles(out var pdf, out var video);
+        var text = version.Chapters[0].Id;
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var written = writes.ContentWrites.ShouldHaveSingleItem("one content document per publish");
+        written.ContentType.ShouldBe("application/json");
+        var content = ContentDocuments.Deserialize<CourseVersionContentV1>(written.Content);
+        content.CourseVersionId.ShouldBe(version.Id.Value);
+        content.Chapters.Select(chapter => chapter.ChapterId).ShouldBe([text.Value, pdf.Value, video.Value]);
+        content.Chapters.Select(chapter => chapter.Position).ShouldBe([1, 2, 3]);
+        content.Chapters.Select(chapter => chapter.Title).ShouldBe(["Händehygiene", "Merkblatt", "Praxis"]);
+        content.Chapters.Select(chapter => chapter.Kind).ShouldBe([ChapterKindV1.Text, ChapterKindV1.Pdf, ChapterKindV1.Video]);
+        content.Chapters.Select(chapter => chapter.VideoDurationSeconds).ShouldBe([null, null, 754]);
+        content.Chapters.Select(chapter => chapter.Text).ShouldBe(["Hände vor und nach …", null, null]);
+        content.Chapters.Select(chapter => chapter.File).ShouldBe([null, PdfFile(version), VideoFile(version)]);
+    }
+
+    /// <summary>
+    /// #547, docs/adr/0054: the document lies under a name that holds its SHA-256, in the version's published folder, and is
+    /// written before the first publish opens the outbox's transaction.
+    /// </summary>
+    [Fact]
+    public async Task The_content_is_written_under_its_hash_before_the_first_event_is_published()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        List<string> calls = [];
+        List<(BlobName Name, byte[] Content)> written = [];
+        var blobs = Substitute.For<IBlobWrites>();
+        blobs.CreateAsync(Arg.Any<BlobName>(), Arg.Any<BinaryData>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                calls.Add("write");
+                written.Add((call.Arg<BlobName>(), call.Arg<BinaryData>().ToArray()));
+                return BlobWriteOutcome.Created;
+            });
+        var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
+        unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+
+        var published = await new PublishCourseVersionHandler(store, unitOfWork, urls, blobs, ReviewSettings.Default, time)
+            .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        calls.ShouldBe(
+            ["write", "write", "publish", "publish", "publish", "publish", "publish"],
+            "the content and the test definition, then V1, V2, V3 and the test as V1 and V2");
+        var (name, content) = written.Where(write => write.Name.Value.Contains("/published/content-", StringComparison.Ordinal)).ShouldHaveSingleItem();
+        name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/content-{ContentDocuments.Sha256Of(content)}.json"));
+    }
+
+    /// <summary>
+    /// #547: V3 carries V2's fields without the chapters, and the claim check: the hash of the bytes written and a read
+    /// URL Editorial signed on that blob for fifteen minutes, as an attachment of type application/json.
+    /// </summary>
+    [Fact]
+    public async Task V3_carries_the_hash_of_the_written_content_and_a_fifteen_minute_read_url_on_it()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var written = writes.ContentWrites.ShouldHaveSingleItem();
+        var hash = ContentDocuments.Sha256Of(written.Content);
+        urls.Reads.ShouldContain((written.Name, lifetime, BlobReadHeaders.Attachment("application/json")));
+        var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
+        announced.CourseId.ShouldBe(version.Course.Value);
+        announced.CourseVersionId.ShouldBe(version.Id.Value);
+        announced.VersionNumber.ShouldBe(1);
+        announced.Title.ShouldBe("Hygiene 2027");
+        announced.ValidityMonths.ShouldBe(version.Blueprint.Validity.Value);
+        announced.Description.ShouldBe(CourseVersionBuilder.DefaultDescription.Value);
+        announced.Content.ShouldBe(new ContentReleaseV1(hash, urls.UrlFor(written.Name, lifetime, "r").Url, Start.AddMinutes(15)));
+    }
+
+    /// <summary>docs/adr/0054: V1, V2, V3, the test definition as V1 then V2, then the file release, in one commit.</summary>
+    [Fact]
+    public async Task V3_is_published_right_after_v2_and_test_definition_v2_right_after_test_definition_v1()
+    {
+        var version = InReviewWithFiles(out _, out _);
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        store.PublishedPerCommit.ShouldHaveSingleItem().Select(announced => announced.GetType()).ShouldBe(
+        [
+            typeof(CourseVersionPublishedV1),
+            typeof(CourseVersionPublishedV2),
+            typeof(CourseVersionPublishedV3),
+            typeof(TestDefinitionPublishedV1),
+            typeof(TestDefinitionPublishedV2),
+            typeof(ChapterFilesReleasedV1),
+        ]);
+    }
+
+    /// <summary>
+    /// #547: the content is written before the commit, so a publish whose save lost its race may leave it written; V3
+    /// goes to the unit of work like every other event, and nothing is sent.
+    /// </summary>
+    [Fact]
+    public async Task A_publish_that_lost_a_race_leaves_the_content_written_and_sends_no_v3()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        var lostRace = Substitute.For<IEditorialUnitOfWork>();
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+
+        var published = await new PublishCourseVersionHandler(store, lostRace, urls, writes, ReviewSettings.Default, time)
+            .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        writes.ContentWrites.ShouldHaveSingleItem().Outcome.ShouldBe(BlobWriteOutcome.Created);
+        await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
+        await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+        store.Published.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// #547: the questions travel by claim check too. The test definition document Editorial writes holds every question
+    /// of the version with its options and solutions, exactly as test definition V1 carries them, and nothing else.
+    /// </summary>
+    [Fact]
+    public async Task The_test_definition_document_holds_every_question_with_its_options_and_solutions()
+    {
+        var version = InReviewWithFiles(out _, out _);
+        store.Stored.Add(version);
+        var question = version.Questions.ShouldHaveSingleItem();
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var written = writes.TestDefinitionWrites.ShouldHaveSingleItem("one test definition document per publish");
+        written.ContentType.ShouldBe("application/json");
+        var document = ContentDocuments.Deserialize<TestDefinitionContentV1>(written.Content);
+        document.CourseVersionId.ShouldBe(version.Id.Value);
+        var stored = document.Questions.ShouldHaveSingleItem();
+        stored.QuestionId.ShouldBe(question.Id.Value);
+        stored.Text.ShouldBe(question.Text.Value);
+        stored.Options.Select(option => option.AnswerOptionId).ShouldBe([.. question.Options.Select(option => option.Id.Value)]);
+        stored.Options.Select(option => option.IsCorrect).ShouldBe([.. question.Options.Select(option => option.Correctness == Correctness.Correct)]);
+        written.Content.ShouldBe(
+            ContentDocuments.Serialize(new TestDefinitionContentV1(version.Id.Value, store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem().Questions)),
+            "the document is test definition V1's questions, serialized by ContentDocuments");
+    }
+
+    /// <summary>
+    /// #547, docs/adr/0054: the test definition lies under a name that holds its SHA-256, in the version's published
+    /// folder beside the content, and is written before the first publish opens the outbox's transaction.
+    /// </summary>
+    [Fact]
+    public async Task The_test_definition_is_written_under_its_hash_before_the_first_event_is_published()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        List<string> calls = [];
+        var unitOfWork = Substitute.For<IEditorialUnitOfWork>();
+        unitOfWork.When(work => work.PublishAsync(Arg.Any<IntegrationEvent>())).Do(_ => calls.Add("publish"));
+        unitOfWork.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Success(Unit.Value));
+        var blobs = Substitute.For<IBlobWrites>();
+        blobs.CreateAsync(Arg.Any<BlobName>(), Arg.Any<BinaryData>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                calls.Add(call.Arg<BlobName>().Value.Contains("/published/test-definition-", StringComparison.Ordinal) ? "write test definition" : "write");
+                return writes.CreateAsync(call.Arg<BlobName>(), call.Arg<BinaryData>(), call.Arg<string>(), call.Arg<CancellationToken>());
+            });
+
+        var published = await new PublishCourseVersionHandler(store, unitOfWork, urls, blobs, ReviewSettings.Default, time)
+            .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        calls.IndexOf("write test definition").ShouldBeGreaterThanOrEqualTo(0, "the test definition was never written");
+        calls.IndexOf("write test definition").ShouldBeLessThan(calls.IndexOf("publish"), string.Join(", ", calls));
+        var written = writes.TestDefinitionWrites.ShouldHaveSingleItem();
+        written.Name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/test-definition-{ContentDocuments.Sha256Of(written.Content)}.json"));
+        written.ContentType.ShouldBe("application/json");
+    }
+
+    /// <summary>
+    /// #547: test definition V2 carries test definition V1's fields without the questions, and the claim check: the hash
+    /// of the bytes written and a read URL Editorial signed on that blob for fifteen minutes, as an attachment of type
+    /// application/json.
+    /// </summary>
+    [Fact]
+    public async Task Test_definition_v2_carries_the_hash_of_the_written_document_and_a_fifteen_minute_read_url_on_it()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var written = writes.TestDefinitionWrites.ShouldHaveSingleItem();
+        var hash = ContentDocuments.Sha256Of(written.Content);
+        urls.TestDefinitionReads.ShouldBe([(written.Name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
+        var first = store.Published.OfType<TestDefinitionPublishedV1>().ShouldHaveSingleItem();
+        var announced = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
+        announced.CourseId.ShouldBe(first.CourseId);
+        announced.CourseVersionId.ShouldBe(version.Id.Value);
+        announced.PassingScorePercent.ShouldBe(first.PassingScorePercent);
+        announced.MaxAttempts.ShouldBe(3);
+        announced.Questions.ShouldBe(new ContentReleaseV1(hash, urls.UrlFor(written.Name, lifetime, "r").Url, Start.AddMinutes(15)));
     }
 
     private static string PdfFile(CourseVersion version) => $"course-versions/{version.Id.Value:D}/0193a1b2-0000-7000-8000-000000000001.pdf";
@@ -393,5 +618,5 @@ public class PublishCourseVersionTests
         return version;
     }
 
-    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(store, store, urls, review, time);
+    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(store, store, urls, writes, review, time);
 }

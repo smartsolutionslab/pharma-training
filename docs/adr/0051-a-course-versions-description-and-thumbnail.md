@@ -1,6 +1,6 @@
 # 0051: A course version's description and thumbnail travel in CourseVersionPublishedV2 and CourseThumbnailReleasedV1
 
-**Status:** Accepted (#503). Amends ADR 0002 (thumbnails are uploaded, checked and released like a chapter's file, and served as attachment-signed images) and ADR 0019 (the republish sends V2 and the thumbnail release too). Catalog's and Compliance's consumers and their answers are #509.
+**Status:** Accepted (#503). Amends ADR 0002 (thumbnails are uploaded, checked and released like a chapter's file, and served as attachment-signed images) and ADR 0019 (the republish sends V2 and the thumbnail release too). Catalog's and Compliance's consumers and their answers are #509. Amended for #547 (ADR 0054): Catalog and Compliance now consume `CourseVersionPublishedV3`, sent right after V2, which carries the description and a claim check of the chapters instead of the chapters.
 
 ## Context
 
