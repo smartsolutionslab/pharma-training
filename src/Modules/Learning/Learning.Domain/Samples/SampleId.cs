@@ -3,9 +3,9 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples;
 
 /// <summary>
-/// A sample's identity and the id of its event stream, emitted by fabric add-module with the rest of the sample: rename
-/// it after your aggregate (<c>InvoiceId</c>) or delete it (AGENTS.md). A new one is a time-ordered Guid v7; an empty
-/// Guid is never one.
+/// A sample's identity and the id of its event stream, kept only so the stored <c>sample_created</c> events stay readable
+/// (docs/adr/0055): never delete it while such events may be stored. A new one is a time-ordered Guid v7; an empty Guid
+/// is never one.
 /// </summary>
 public sealed record SampleId : IValueObject<Guid>, IAggregateId
 {
