@@ -5,9 +5,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 
 /// <summary>
 /// The erasure log's entry for one request: who of the support staff asked and when, what became of the confirmation
-/// mail, and which modules have completed their part. It holds the erased person's id only while the erasure is pending
-/// (its confirmation not handled yet), so a second request for them finds it (#514); handling the confirmation forgets
-/// it. It never holds the person's name or address.
+/// mail, and which modules have completed their part. It holds the erased person's id while the erasure is pending, from
+/// the request until the step <c>keycloak</c> deletes their account: a second request for them finds it (#514), and the
+/// person may neither accept an invitation nor register a pharmacy while their account can still sign in (#539, owner
+/// decision (a)). Completing that step forgets it. It never holds the person's name or address.
 /// </summary>
 public sealed class Erasure : AggregateRoot<ErasureId>
 {
@@ -29,12 +30,12 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 
     public Timestamp? ConfirmationHandledAt { get; private set; }
 
-    /// <summary>The person whose erasure this is, while it is pending; none once its confirmation is handled.</summary>
+    /// <summary>The person whose erasure this is, while it is pending; none once the step <c>keycloak</c> is completed.</summary>
     public PersonId? Person { get; private set; }
 
     public IReadOnlyList<ErasureStep> Steps => steps;
 
-    /// <summary>Logs the person's erasure, pending until its confirmation is handled; it holds the person until then.</summary>
+    /// <summary>Logs the person's erasure, pending until the step <c>keycloak</c> completes; it holds the person until then.</summary>
     public static Erasure Request(ErasureId id, PersonId person, PersonId requestedBy, Timestamp now)
     {
         Ensure.That(id).IsNotNull();
@@ -45,7 +46,8 @@ public sealed class Erasure : AggregateRoot<ErasureId>
     }
 
     /// <summary>
-    /// Records what became of the confirmation mail and forgets the person; one that is handled already stays as it was.
+    /// Records what became of the confirmation mail; one that is handled already stays as it was. The person stays held
+    /// until the step <c>keycloak</c> (#539).
     /// </summary>
     public void ConfirmationHandled(ErasureConfirmation confirmation, Timestamp now)
     {
@@ -59,7 +61,6 @@ public sealed class Erasure : AggregateRoot<ErasureId>
 
         Confirmation = confirmation;
         ConfirmationHandledAt = now;
-        Person = null;
     }
 
     /// <summary>Whether the module's part is recorded as done.</summary>
@@ -69,7 +70,10 @@ public sealed class Erasure : AggregateRoot<ErasureId>
         return steps.Any(step => step.Module == module);
     }
 
-    /// <summary>Records the module's part as done; a step that is recorded already stays as it was.</summary>
+    /// <summary>
+    /// Records the module's part as done; a step that is recorded already stays as it was. The step <c>keycloak</c>, the
+    /// account's deletion and the erasure's last hold on the person, forgets the person (#539).
+    /// </summary>
     public void CompleteStep(ErasureModule module, Timestamp now)
     {
         Ensure.That(module).IsNotNull();
@@ -81,5 +85,9 @@ public sealed class Erasure : AggregateRoot<ErasureId>
         }
 
         steps.Add(ErasureStep.Completed(module, now));
+        if (module == ErasureModule.Keycloak)
+        {
+            Person = null;
+        }
     }
 }

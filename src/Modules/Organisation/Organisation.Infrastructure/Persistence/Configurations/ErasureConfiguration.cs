@@ -31,7 +31,7 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
         builder.Property(erasure => erasure.ConfirmationHandledAt).HasColumnName("confirmation_handled_at");
         // A redelivered confirmation and, later, the modules' completions race on this; the loser saves nothing and retries.
         builder.HasRowVersion();
-        // The person while the erasure is pending, NULL once its confirmation is handled; two requests for one person at the
+        // The person while the erasure is pending, NULL once its step keycloak is recorded (#539); two requests for one person at the
         // same instant both insert, and the index refuses the second (409 already-exists).
         builder.Property(erasure => erasure.Person).HasColumnName("person_id");
         builder.HasIndex(erasure => erasure.Person)
