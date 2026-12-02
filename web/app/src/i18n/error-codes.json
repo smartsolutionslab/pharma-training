@@ -625,6 +625,16 @@
     "message": "Your e-mail address has not been verified. Verify it, then try again."
   },
   {
+    "code": "organisation.erasure-account-exists",
+    "status": 409,
+    "message": "The account of the person being erased still exists. Remove it first, then record the step again."
+  },
+  {
+    "code": "organisation.erasure-confirmation-pending",
+    "status": 409,
+    "message": "This erasure's confirmation has not been handled yet. Record the step once it has been."
+  },
+  {
     "code": "organisation.erasure-not-found",
     "status": 404,
     "message": "This erasure does not exist."
@@ -633,6 +643,11 @@
     "code": "organisation.erasure-pending",
     "status": 409,
     "message": "The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete."
+  },
+  {
+    "code": "organisation.erasure-person-unknown",
+    "status": 409,
+    "message": "This erasure no longer knows whose it is, so the removal of the account cannot be checked."
   },
   {
     "code": "organisation.erasure-refused-last-manager",

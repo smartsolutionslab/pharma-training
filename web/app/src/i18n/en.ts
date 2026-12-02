@@ -1174,9 +1174,15 @@ export const en: MessageSchema = {
       'capability-missing': 'Your role in this pharmacy does not allow this.',
       'email-not-verified':
         'Your email address has not been verified yet. Verify it with the link in the verification email, then try again.',
+      'erasure-account-exists':
+        'The account of the person being erased still exists. Remove it first, then record the step again.',
+      'erasure-confirmation-pending':
+        "This erasure's confirmation has not been handled yet. Record the step once it has been.",
       'erasure-not-found': 'This erasure does not exist.',
       'erasure-pending':
         'The data of the person with this address or account is being erased. No invitation or membership can be started for them until the erasure is complete.',
+      'erasure-person-unknown':
+        'This erasure no longer knows whose it is, so the removal of the account cannot be checked.',
       'erasure-refused-last-manager':
         'The person is the last active manager of a pharmacy. Make another member manager there first.',
       'identity-incomplete': 'Your account gives no name or valid email address. Complete your profile.',
