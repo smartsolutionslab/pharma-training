@@ -148,10 +148,19 @@ public static class Messaging
     /// </summary>
     private static bool IsConnectionString(string broker) => broker.Contains("Endpoint=", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The emulator's connection string, which Aspire marks <c>UseDevelopmentEmulator=true</c>.</summary>
-    private static bool IsEmulator(string broker) =>
-        broker.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Any(part => string.Equals(part, "UseDevelopmentEmulator=true", StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// The emulator's connection string: marked <c>UseDevelopmentEmulator=true</c>, as Aspire marks it, and naming an endpoint
+    /// on this machine. The mark alone would let a real namespace's key through, and the SDK then talks to it without TLS.
+    /// </summary>
+    private static bool IsEmulator(string broker)
+    {
+        var parts = broker.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var marked = parts.Any(part => string.Equals(part, "UseDevelopmentEmulator=true", StringComparison.OrdinalIgnoreCase));
+        var endpoint = parts.FirstOrDefault(part => part.StartsWith("Endpoint=", StringComparison.OrdinalIgnoreCase))?["Endpoint=".Length..];
+        return marked
+            && Uri.TryCreate(endpoint, UriKind.Absolute, out var address)
+            && (address.IsLoopback || string.Equals(address.Host, "localhost", StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>The namespace's host, <c>&lt;name&gt;.servicebus.windows.net</c>, of the address Aspire publishes.</summary>
     private static string FullyQualifiedNamespace(string broker) =>
