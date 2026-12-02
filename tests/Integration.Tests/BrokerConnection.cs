@@ -5,7 +5,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
 /// The tests' own clients of the emulator the application runs on (<see cref="Broker"/>): one to send and receive, and one
-/// to manage the emulator, which the tests may do and the services never do (docs/adr/0053).
+/// to manage the emulator, which the tests may do and the services never do (docs/adr/0053). Every test shares both, so
+/// disposing a connection closes neither; a channel removes its own subscriptions and receivers.
 /// </summary>
 public sealed class BrokerConnection : IAsyncDisposable
 {
@@ -26,5 +27,5 @@ public sealed class BrokerConnection : IAsyncDisposable
         return Task.FromResult(new BrokerChannel(this));
     }
 
-    public ValueTask DisposeAsync() => Client.DisposeAsync();
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Aspire.Hosting.Testing;
 using Azure.Messaging.ServiceBus;
 using Azure.Messaging.ServiceBus.Administration;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -21,17 +22,38 @@ public static class Broker
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Clients of the test's own to the emulator the application runs on.</summary>
+    private static readonly SemaphoreSlim Opening = new(1, 1);
+
+    private static (string ConnectionString, ServiceBusClient Client, ServiceBusAdministrationClient Administration)? shared;
+
+    /// <summary>
+    /// Clients of the test's own to the emulator the application runs on. Every test shares one client, one AMQP connection:
+    /// the emulator holds a few connections per namespace, and the services take most of them, so a connection per test
+    /// running in parallel would exceed its quota (<c>ConnectionsQuotaExceeded</c>).
+    /// </summary>
     public static async Task<BrokerConnection> ConnectAsync(AspireFixture aspire, CancellationToken cancellationToken)
     {
         Ensure.That(aspire).IsNotNull();
 
         var connectionString = await aspire.App.GetConnectionStringAsync(Messaging, cancellationToken)
             ?? throw new InvalidOperationException("Messaging has no connection string.");
-        var management = aspire.App.GetEndpoint(Messaging, ManagementEndpoint);
-        var administration = new ServiceBusAdministrationClient(
-            $"Endpoint=sb://{management.Host}:{management.Port};SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;");
-        return new BrokerConnection(new ServiceBusClient(connectionString), administration);
+        await Opening.WaitAsync(cancellationToken);
+        try
+        {
+            if (shared is not { } current || !string.Equals(current.ConnectionString, connectionString, StringComparison.Ordinal))
+            {
+                var management = aspire.App.GetEndpoint(Messaging, ManagementEndpoint);
+                var administration = new ServiceBusAdministrationClient(ServiceBusEmulator.ConnectionString($"sb://{management.Host}:{management.Port}"));
+                current = (connectionString, new ServiceBusClient(connectionString), administration);
+                shared = current;
+            }
+
+            return new BrokerConnection(current.Client, current.Administration);
+        }
+        finally
+        {
+            Opening.Release();
+        }
     }
 
     /// <summary>Waits until the event's topic exists. The AppHost declares every topic, so it normally exists at once.</summary>
