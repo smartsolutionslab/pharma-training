@@ -1208,9 +1208,15 @@ export const de = {
       'capability-missing': 'Ihre Rolle in dieser Apotheke erlaubt das nicht.',
       'email-not-verified':
         'Ihre E-Mail-Adresse ist noch nicht bestätigt. Bestätigen Sie sie über den Link in der Bestätigungs-E-Mail und versuchen Sie es dann erneut.',
+      'erasure-account-exists':
+        'Das Konto der Person, deren Daten gelöscht werden, besteht noch. Entfernen Sie es zuerst und erfassen Sie den Schritt dann erneut.',
+      'erasure-confirmation-pending':
+        'Die Bestätigung dieser Löschung ist noch nicht erledigt. Erfassen Sie den Schritt, sobald sie es ist.',
       'erasure-not-found': 'Diese Löschung gibt es nicht.',
       'erasure-pending':
         'Die Daten der Person mit dieser Adresse oder diesem Konto werden gerade gelöscht. Bis die Löschung abgeschlossen ist, kann für sie keine Einladung und keine Mitgliedschaft begonnen werden.',
+      'erasure-person-unknown':
+        'Diese Löschung weiß nicht mehr, wessen Daten sie betrifft. Ob das Konto entfernt ist, lässt sich daher nicht prüfen.',
       'erasure-refused-last-manager':
         'Die Person ist die letzte aktive Leitung einer Apotheke. Ernennen Sie dort zuerst ein anderes Mitglied zur Leitung.',
       'identity-incomplete': 'Ihr Konto nennt keinen Namen oder keine gültige E-Mail-Adresse. Ergänzen Sie Ihr Profil.',

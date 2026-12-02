@@ -3,6 +3,8 @@ import type { ToasterProps } from 'vue-sonner';
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, XIcon } from '@lucide/vue';
 import { cn } from '@/lib/utils';
 import { Toaster as Sonner } from 'vue-sonner';
+// vue-sonner 2 no longer injects its styles: without them the toasts are a column beside the page, not above it.
+import 'vue-sonner/style.css';
 
 // shadcn-vue names the file in one word; lint wants a component's name in two.
 defineOptions({ name: 'UiSonner' });

@@ -298,7 +298,13 @@ The services and Keycloak are built from images whose bases come from `mcr.micro
    ./kcadm.sh get users/<person id>/role-mappings/clients/$(./kcadm.sh get clients -r pharma-training -q clientId=realm-management --fields id --format csv --noquotes)/composite -r pharma-training --fields name
    ```
 
-   A service account (`service-account-…`) is never removed this way: the erasure named the wrong id, so record that on the request and leave it. A staff member who really is to be erased loses their staff access with the account: confirm it with whoever runs that staff role, then `./kcadm.sh delete users/<person id> -r pharma-training`. Record the erasure's id and the removal on the request (the step `keycloak` is not recorded for an account removed by hand), `clear` the terminal and remove `~/.keycloak/kcadm.config`.
+   A service account (`service-account-…`) is never removed this way: the erasure named the wrong id, so record that on the request and leave it. A staff member who really is to be erased loses their staff access with the account: confirm it with whoever runs that staff role, then `./kcadm.sh delete users/<person id> -r pharma-training`. `clear` the terminal and remove `~/.keycloak/kcadm.config`. Then, as support, record the step `keycloak` (#559), which forgets the person's id in the erasure log:
+
+   ```bash
+   curl -X POST https://host.<domain>/organisation/erasures/<erasure id>/steps/keycloak -H "Authorization: Bearer <support's token>"
+   ```
+
+   It answers the erasure, with the step `keycloak`, once Keycloak has no account for the person; 409 `organisation.erasure-account-exists` means the account still exists, so check the removal again. Record the erasure's id and the removal on the request.
 
 ### What to check after the first deploy
 
