@@ -2,9 +2,11 @@ using System.Security.Claims;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RecordErasureAccountDeleted;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Commands.RequestErasure;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.GetErasure;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,6 +31,25 @@ public sealed class ErasureEndpoints : IEndpoint
         endpoints.MapGet("/erasures/{id:guid}", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult())
             .RequireAuthorization(OrganisationPolicyNames.ErasePersons);
+
+        // #559: once an administrator has removed the account by hand, support records the step keycloak; 200 with the
+        // erasure, 409 while the account still exists.
+        endpoints.MapPost("/erasures/{id:guid}/steps/keycloak", RecordAccountDeletedAsync).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
+    }
+
+    private static async Task<Results<Ok<OrganisationErasureDto>, ProblemHttpResult>> RecordAccountDeletedAsync(
+        Guid id,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
+    {
+        // The empty Guid is no erasure's: ErasureId.From refuses it, which the host answers with 400 invalid-argument.
+        var recorded = await dispatcher.SendAsync(new RecordErasureAccountDeleted(ErasureId.From(id)), cancellationToken);
+        if (recorded.IsFailure)
+        {
+            return Result<OrganisationErasureDto, ApiError>.Failure(recorded.Error).ToHttpResult();
+        }
+
+        return (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult();
     }
 
     private static async Task<Results<Created<OrganisationErasureDto>, Ok<OrganisationErasureDto>, ProblemHttpResult>> RequestAsync(

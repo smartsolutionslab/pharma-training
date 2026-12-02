@@ -10,6 +10,12 @@ public static class ErasureFailures
 
     public static ApiError NotFound(Guid id) => new ErasureNotFound(id);
 
+    /// <summary>Keycloak still has an account for the erased person, so the step <c>keycloak</c> is not recorded (#559).</summary>
+    public static ApiError AccountExists() => new ErasureAccountExists();
+
+    /// <summary>The erasure no longer knows its person, so the account's removal cannot be checked (#559).</summary>
+    public static ApiError PersonUnknown() => new ErasurePersonUnknown();
+
     /// <summary>The person with the address or account has a pending erasure, so nothing new starts for them (#513).</summary>
     public static ApiError Pending() => new ErasurePending();
 
