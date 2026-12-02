@@ -955,23 +955,6 @@ export const en: MessageSchema = {
       passedNext: 'Your certificate is being issued.',
     },
   },
-  samples: {
-    manage: 'Manage',
-    permissionsFailed: 'Permissions for {module} could not be loaded.',
-    title: 'Samples',
-    loadFailed: 'The samples could not be loaded.',
-    empty: 'No samples yet.',
-    createFirst: 'Create a sample',
-    form: {
-      label: 'New sample',
-      name: 'Name',
-      submit: 'Create sample',
-      nameRequired: 'Give the sample a name.',
-      nameTooLong: "A sample's name is at most 100 characters.",
-    },
-    created: 'The sample {name} was created.',
-    createFailed: 'The sample {name} could not be created.',
-  },
   shell: {
     home: 'Home',
     navigation: {
@@ -1050,18 +1033,14 @@ export const en: MessageSchema = {
       'examination-not-found': 'This test does not exist for you.',
       'examination-not-unlocked': 'The test is not unlocked at the moment. Reload the page to see where you stand.',
       'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'no-open-attempt': 'No test attempt is running at the moment. Reload the page to see where you stand.',
       'option-not-in-question': 'This answer option does not belong to the question. Reload the page and choose again.',
       'question-not-in-attempt': 'This question does not belong to your current test attempt. Reload the page.',
-      'sample-not-found': 'This sample does not exist.',
       'single-choice-takes-one-option': 'This question takes exactly one answer option: choose one.',
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
     },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
-      'sample-not-found': 'This sample does not exist.',
     },
     certification: {
       'capability-missing': 'Your role in this pharmacy does not allow this.',
@@ -1074,9 +1053,7 @@ export const en: MessageSchema = {
       'invalid-export-period':
         'Choose a start and an end date; the end may not be before the start and at most five years after it.',
       'invalid-retention-period': 'The retention period is a whole number of years from {min} to {max}.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'pharmacy-not-found': 'You are not a member of this pharmacy, or it does not exist.',
-      'sample-not-found': 'This sample does not exist.',
       'verification-limit-reached': 'Too many checks are being requested right now. Try again in a minute.',
     },
     compliance: {
@@ -1099,13 +1076,11 @@ export const en: MessageSchema = {
       'invalid-job-function': 'This job function does not exist.',
       'invalid-person': 'One of the chosen people is not valid. Reload the page.',
       'invalid-recurrence': 'The recurrence is between {min} and {max} months.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'learner-not-a-member': 'A chosen person is no longer a member of this pharmacy.',
       'no-learners': 'Choose at least one person.',
       'own-assignment': 'Only another pharmacy manager can change or withdraw your own assignment.',
       'pharmacy-missing': 'Choose a pharmacy.',
       'pharmacy-not-found': 'You are no longer a member of this pharmacy.',
-      'sample-not-found': 'This sample does not exist.',
       'too-many-learners': 'Assign at most {max} people at a time.',
     },
     editorial: {
@@ -1137,7 +1112,6 @@ export const en: MessageSchema = {
       'invalid-question-type': 'A question is single choice or multiple choice.',
       'invalid-return-reason':
         'The reason contains control or formatting characters that are not allowed, or is too long.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'invalid-status': 'This status does not exist.',
       'invalid-thumbnail-file': 'The thumbnail is invalid. Upload it again.',
       'invalid-thumbnail-type': 'A thumbnail is a PNG, JPEG or WebP image.',
@@ -1165,7 +1139,6 @@ export const en: MessageSchema = {
       'question-not-found': 'This question no longer exists in the version.',
       'republish-running': 'A republish is already running. Wait until it has finished.',
       'reviewer-name-missing': 'Your account gives no name that can be shown. Complete your profile and sign in again.',
-      'sample-not-found': 'This sample does not exist.',
       'single-choice-one-correct': 'A single-choice question has exactly one correct answer.',
       'test-incomplete': 'The test does not have the number of questions its blueprint asks for.',
       'thumbnail-not-accepted': 'The file is not a PNG, JPEG or WebP image of at most 2 MiB.',
@@ -1184,13 +1157,11 @@ export const en: MessageSchema = {
       'course-version-not-found': 'This course is not available yet. Try again shortly.',
       'course-version-retired': 'This course version was retired; you cannot start it anew.',
       'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'media-not-ready': 'The file is not ready yet. Try again shortly.',
       'membership-missing':
         'You are not an active member of any pharmacy. A membership that just started may take a moment.',
       'no-session-on-version': 'You have not started this course.',
       'progress-too-fast': 'The progress grows faster than the video can play.',
-      'sample-not-found': 'This sample does not exist.',
       'session-changed': 'Your learning session changed in the meantime. Try again.',
       'concurrent-save':
         'Another change to your learning session was saved at the same moment; nothing was saved. Try again.',
@@ -1216,7 +1187,6 @@ export const en: MessageSchema = {
       'invalid-membership-role': 'The role is missing or unknown.',
       'invalid-pharmacy-name':
         "A pharmacy's name has 1 to {max} characters and contains no control or direction characters.",
-      'invalid-sample-name': "A sample's name has 1 to {max} characters and must not be blank.",
       'invitation-changed': 'The invitation was changed at the same time. Try again.',
       'invitation-expired': 'The invitation has expired. Ask your pharmacy manager to send it again.',
       'invitation-for-another-address': "The invitation is for an email address other than your account's.",
@@ -1232,7 +1202,6 @@ export const en: MessageSchema = {
       'pharmacy-not-found': 'You are no longer a member of this pharmacy.',
       'recipient-mailed-recently':
         'An invitation was only just sent to this address. You can invite it again after a short wait.',
-      'sample-not-found': 'This sample does not exist.',
       'too-many-invitations-sent-today':
         'You have sent as many invitation emails today as you may. Try again tomorrow.',
       'too-many-invitations-today':

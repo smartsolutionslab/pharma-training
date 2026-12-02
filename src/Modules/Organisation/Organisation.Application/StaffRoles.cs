@@ -14,7 +14,10 @@ public static class StaffRoles
     /// <summary>The Redaktion: writes and publishes the training content.</summary>
     public const string Editor = "editor";
 
-    /// <summary>The managers; each module's policy <c>&lt;module&gt;.manage</c> requires it.</summary>
+    /// <summary>
+    /// Platform managers: no policy of the application requires it; an erasure leaves an account holding it alone
+    /// (ADR 0041).
+    /// </summary>
     public const string Manager = "manager";
 
     // A string set compares ordinally by default: Keycloak role names are case-sensitive.

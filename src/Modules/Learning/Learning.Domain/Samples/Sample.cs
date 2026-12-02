@@ -4,9 +4,9 @@ using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples.Events;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples;
 
 /// <summary>
-/// The module's sample aggregate, emitted by fabric add-module: a record with a name, the sum of its events, that the
-/// sample's endpoints create, list and read back. Rename it after the module's first aggregate (<c>Invoice</c>) or
-/// delete it with everything named Sample (AGENTS.md).
+/// The sample aggregate fabric add-module generated, kept only so the <c>sample_created</c> events already stored stay
+/// readable (#507's review): the module is event-sourced, and a stored event is never removed (AGENTS.md). Nothing
+/// creates, lists or reads a sample any more: no endpoint, handler, store, projection or table is left (docs/adr/0055).
 /// </summary>
 public sealed class Sample : EventSourcedAggregate<SampleId>
 {

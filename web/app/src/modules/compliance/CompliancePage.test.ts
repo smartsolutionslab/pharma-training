@@ -83,16 +83,6 @@ test('the page is headed Team-Matrix and says whose team it shows', async () => 
   expect(intro()).toBe('Wer in Apotheke am Markt welche Schulung bis wann abschließen muss.');
 });
 
-test('the page shows the sample no more', async () => {
-  await renderMatrixPage();
-
-  await screen.findByText(intro());
-  expect(screen.queryByRole('heading', { name: t('samples.title') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: t('samples.manage') })).not.toBeInTheDocument();
-  expect(readsOf(fetch, '/api/compliance/samples')).toEqual([]);
-  expect(readsOf(fetch, '/api/compliance/permissions/manage')).toEqual([]);
-});
-
 test('a manager who may assign courses is offered the way to assign one', async () => {
   await renderMatrixPage();
 

@@ -101,17 +101,11 @@ async function renderAt(path = '/certification') {
 /** The row of the course in the table. */
 const rowOf = async (course: string) => (await screen.findByRole('cell', { name: course })).closest('tr');
 
-test('the page is headed Meine Teilnahmebestätigungen and shows no samples and no Manage section', async () => {
+test('the page is headed Meine Teilnahmebestätigungen', async () => {
   await renderAt();
 
   expect(screen.getByRole('heading', { level: 1, name: 'Meine Teilnahmebestätigungen' })).toBeInTheDocument();
   await rowOf(hygiene.courseTitle);
-  expect(screen.queryByRole('heading', { name: t('samples.title') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: t('samples.manage') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('form', { name: t('samples.form.label') })).not.toBeInTheDocument();
-  expect(host.mock.calls.map(([input]) => String(input))).not.toContainEqual(
-    expect.stringContaining('/certification/samples'),
-  );
 });
 
 test("it asks the host for the signed-in user's certificates, the first page at the default size", async () => {

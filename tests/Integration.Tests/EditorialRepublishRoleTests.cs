@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>
 /// Republishing Editorial's course-version events (#189) requires editorial.edit, the policy of every other
 /// course-version route: an editor is answered the counts of what went out again, and a user who holds only the
-/// sample role manager, which editorial.manage requires, is forbidden. The pharmacy owner and the anonymous caller are
+/// realm role manager, which grants no editorial operation, is forbidden. The pharmacy owner and the anonymous caller are
 /// rows of <see cref="EditorialCourseVersionRoleTests"/>.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
@@ -31,9 +31,9 @@ public class EditorialRepublishRoleTests(AspireFixture aspire)
         counts.TestDefinitions.ShouldBe(counts.CourseVersions);
     }
 
-    /// <summary>editorial.manage is the module's sample policy; the role it asks for grants no editorial operation.</summary>
+    /// <summary>The realm role manager grants no editorial operation; no editorial policy requires it.</summary>
     [Fact]
-    public async Task A_developer_holding_only_the_sample_manager_role_is_forbidden()
+    public async Task A_developer_holding_only_the_manager_role_is_forbidden()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("developer");

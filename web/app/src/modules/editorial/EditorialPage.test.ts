@@ -108,23 +108,6 @@ test('the page is headed by the module, names its inbox and offers the three sta
   expect(screen.getByRole('button', { name: t('editorial.course.new') })).toBeInTheDocument();
 });
 
-// The generated web sample is dropped from the editorial module (spec 2.2): no samples, no form for them and no Manage
-// probe, whose manager role an editor does not hold.
-test('the page shows no samples and no Manage section', async () => {
-  await renderAt();
-
-  await screen.findByRole('tablist', { name: t('editorial.inbox.statuses') });
-  expect(screen.queryByRole('heading', { name: t('samples.title') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: t('samples.manage') })).not.toBeInTheDocument();
-  expect(screen.queryByRole('form', { name: t('samples.form.label') })).not.toBeInTheDocument();
-  expect(host.mock.calls.map(([input]) => String(input))).not.toContainEqual(
-    expect.stringContaining('/editorial/samples'),
-  );
-  expect(host.mock.calls.map(([input]) => String(input))).not.toContainEqual(
-    expect.stringContaining('/editorial/permissions'),
-  );
-});
-
 test('the drafts tab lists the versions by title, each a link to its page, with its number and status', async () => {
   await renderAt();
 
