@@ -69,8 +69,10 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
 
         // No service asks another for a reply over Service Bus. A reply-uri a sender sets is parsed when the envelope is
         // stored, and one Wolverine cannot read would fail there, where it could not be dead-lettered and would be tried
-        // again without end; so the header is removed and the message refused.
-        if (envelope.Headers.Remove(ReplyUriHeader))
+        // again without end; so the header is removed and the message refused. Judged by what the mapping read as well,
+        // wherever it read it from, so a reply address it takes from another property is refused too.
+        var repliedTo = envelope.Headers.Remove(ReplyUriHeader);
+        if (repliedTo || envelope.ReplyUri is not null)
         {
             envelope.ReplyUri = null;
             Refuse(envelope, incoming, "a reply over Service Bus, which no service asks for");
