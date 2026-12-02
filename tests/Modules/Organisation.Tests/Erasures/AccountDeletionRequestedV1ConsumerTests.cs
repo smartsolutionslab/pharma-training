@@ -45,6 +45,20 @@ public class AccountDeletionRequestedV1ConsumerTests
         store.Published.ShouldBeEmpty();
     }
 
+    /// <summary>#539, owner decision (a): the commit that records the account's step forgets the person, and only it.</summary>
+    [Fact]
+    public async Task Recording_the_keycloak_step_forgets_the_person()
+    {
+        var erasure = Forgotten();
+        erasure.Person.ShouldBe(person, "the erasure holds its person until the account's step completes");
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount()));
+
+        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+
+        erasure.Person.ShouldBeNull();
+        store.Commits.ShouldBe(1);
+    }
+
     [Fact]
     public async Task A_missing_account_records_the_step_without_deleting()
     {
@@ -100,6 +114,7 @@ public class AccountDeletionRequestedV1ConsumerTests
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse("an administrator removes a staff account by hand; until then the erasure is unfinished");
         erasure.Steps.Select(step => step.Module).ShouldBe([ErasureModule.Organisation], "the rest of the erasure stays as it was");
+        erasure.Person.ShouldBe(person, "while the account's step is open the person may not accept or register (#539)");
         store.Commits.ShouldBe(0);
         var logged = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         logged.Level.ShouldBe(LogLevel.Error);
@@ -183,10 +198,14 @@ public class AccountDeletionRequestedV1ConsumerTests
 
     private AccountDeletionRequestedV1Consumer Consumer() => new(store, accounts, store, time, logger);
 
-    /// <summary>The erasure as the mail consumer leaves it: logged, with Organisation's step done.</summary>
+    /// <summary>
+    /// The erasure as the mail consumer leaves it: logged, its confirmation handled and Organisation's step done, still
+    /// holding its person until the account's step completes (#539).
+    /// </summary>
     private Erasure Forgotten()
     {
-        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(ErasureId.New(), person, Support, Timestamp.From(Start));
+        erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start));
         store.StoredErasures.Add(erasure);
         return erasure;
