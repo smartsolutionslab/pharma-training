@@ -1,5 +1,5 @@
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Text.RegularExpressions;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Catalog;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
@@ -25,9 +25,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
     private readonly IClaimCheckReads claimChecks = claimChecks;
 
     // Reading the claim check may copy the released document in one request and read the copy in another, each up to
-
     // the copy's network timeout (10 minutes), so the message gets 30 minutes instead of Wolverine's 60 seconds (#547).
-
     [ConsumerTimeout(30)]
 
     public async Task HandleAsync(CourseVersionPublishedV3 message, CancellationToken cancellationToken)
