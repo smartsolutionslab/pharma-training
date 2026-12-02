@@ -57,6 +57,12 @@ public sealed partial class AspireFixture : IAsyncLifetime
 
     public DistributedApplication App => app ?? throw new InvalidOperationException("The application has not started.");
 
+    /// <summary>
+    /// Where a service host that crashes natively writes its mini dump (#580): one directory per machine, which CI uploads
+    /// when a shard fails. A host ended by SIGKILL writes none.
+    /// </summary>
+    public static readonly string DumpDirectory = Path.Combine(Path.GetTempPath(), "pharma-training-dumps");
+
     /// <summary>The service hosts the fixture waits for and watches: every project resource no other waits to finish.</summary>
     public IReadOnlyList<string> Services { get; private set; } = [];
 
@@ -70,6 +76,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
     private readonly CancellationTokenSource stopWatching = new();
 
     private Task watching = Task.CompletedTask;
+
+    // The edge's address once the app has started; until then the guard has nothing to compare (#580).
+    private Uri? edge;
 
     public async ValueTask InitializeAsync()
     {
@@ -180,6 +189,20 @@ public sealed partial class AspireFixture : IAsyncLifetime
             .ToHashSet(StringComparer.Ordinal);
         Services = [.. builder.Resources.OfType<DotnetProjectResource>().Select(resource => resource.Name).Where(name => !completing.Contains(name)).Order(StringComparer.Ordinal)];
 
+        // A host that crashes natively logs nothing; the runtime then writes a small dump of it, named after the
+        // executable, its pid and the time, which CI keeps when a shard fails (#580).
+        Directory.CreateDirectory(DumpDirectory);
+        foreach (var service in Services)
+        {
+            builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == service))
+                .WithEnvironment("DOTNET_DbgEnableMiniDump", "1")
+                .WithEnvironment("DOTNET_DbgMiniDumpType", "1")
+                .WithEnvironment("DOTNET_DbgMiniDumpName", Path.Combine(DumpDirectory, "%e.%p.%t.dmp"));
+        }
+
+        // Every client the tests take from the app refuses at once a request to a service whose host has stopped (#580).
+        builder.Services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(() => new StoppedServiceGuard(StopOf)));
+
         app = await builder.BuildAsync(timeout.Token);
         logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<AspireFixture>();
 
@@ -188,6 +211,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
         watching = WatchServicesAsync(app, stopWatching.Token);
         await app.StartAsync(timeout.Token);
         await WaitUntilEveryServiceIsHealthyAsync(app, timeout.Token);
+        edge = app.GetEndpoint("host", "http");
 
         // In the run's log, so a slow start shows how close it came to the limit before it ever reaches it.
         startedIn = TimeProvider.System.GetElapsedTime(started);
@@ -229,9 +253,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
                 serviceStates[service] = state;
                 if (KnownResourceStates.TerminalStates.Contains(state) && previous != state)
                 {
-                    var stop = new ServiceStop(service, state, change.Snapshot.ExitCode, TimeProvider.System.GetUtcNow());
+                    var stop = new ServiceStop(service, state, change.Snapshot.ExitCode, TimeProvider.System.GetUtcNow(), MemorySnapshot.Take());
                     serviceStops.Enqueue(stop);
-                    LogServiceStopped(logger!, stop.Service, stop.State, stop.ExitCode, stop.At);
+                    LogServiceStopped(logger!, stop.Service, stop.State, stop.ExitCode, stop.At, stop.Memory);
                 }
             }
         }
@@ -242,6 +266,35 @@ public sealed partial class AspireFixture : IAsyncLifetime
     }
 
     public HttpClient CreateHostClient() => App.CreateHttpClient("host");
+
+    /// <summary>
+    /// The last stop of the service a request to the edge names by its first path segment, while that service's host is
+    /// stopped; nothing for a request elsewhere (the app's own health checks among them), before the start, or once the
+    /// host runs again (#580).
+    /// </summary>
+    private ServiceStop? StopOf(Uri request)
+    {
+        if (edge is null || !request.IsAbsoluteUri)
+        {
+            return null;
+        }
+
+        if (Uri.Compare(request, edge, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0)
+        {
+            return null;
+        }
+
+        var service = request.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        if (service is null
+            || !Services.Contains(service, StringComparer.Ordinal)
+            || !serviceStates.TryGetValue(service, out var state)
+            || !KnownResourceStates.TerminalStates.Contains(state))
+        {
+            return null;
+        }
+
+        return serviceStops.LastOrDefault(stop => stop.Service == service);
+    }
 
     /// <summary>A client calling the host as a realm user; local users' passwords equal their names.</summary>
     public async Task<HttpClient> CreateHostClientAsync(string user)
@@ -281,7 +334,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
                 LogStarted(logger, startedIn, StartupTimeout);
                 foreach (var stop in serviceStops)
                 {
-                    LogServiceStopped(logger, stop.Service, stop.State, stop.ExitCode, stop.At);
+                    LogServiceStopped(logger, stop.Service, stop.State, stop.ExitCode, stop.At, stop.Memory);
                 }
             }
 
@@ -295,8 +348,8 @@ public sealed partial class AspireFixture : IAsyncLifetime
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Service host {Service} stopped: {State}, exit code {ExitCode}, at {At:O}. A test may stop one on purpose (ComplianceRestart); any other stop leaves its service's tests to time out (#543).")]
-    private static partial void LogServiceStopped(ILogger logger, string service, string state, int? exitCode, DateTimeOffset at);
+        Message = "Service host {Service} stopped: {State}, exit code {ExitCode}, at {At:O}. Memory then: {Memory}. A test may stop one on purpose (ComplianceRestart); any other stop fails its service's requests through the edge at once (#543, #580).")]
+    private static partial void LogServiceStopped(ILogger logger, string service, string state, int? exitCode, DateTimeOffset at, MemorySnapshot? memory);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The application started in {Elapsed} (limit {StartupTimeout})")]
     private static partial void LogStarted(ILogger logger, TimeSpan elapsed, TimeSpan startupTimeout);
