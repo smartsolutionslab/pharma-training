@@ -18,7 +18,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consum
 /// finds the row. A claim check that expired before Assessment copied the document asks Editorial for a new release with
 /// <see cref="AssessmentTestDefinitionRequestedV1"/> and stores nothing. The document carries the solutions and is never logged.
 /// </summary>
-public sealed partial class TestDefinitionPublishedV2Consumer(ITestDefinitionCopies definitions, IAssessmentUnitOfWork unitOfWork, IClaimCheckReads claimChecks)
+public sealed partial class TestDefinitionPublishedV2Consumer(
+    ITestDefinitionCopies definitions,
+    IAssessmentUnitOfWork unitOfWork,
+    IClaimCheckReads claimChecks)
 {
     private readonly ITestDefinitionCopies definitions = definitions;
     private readonly IAssessmentUnitOfWork unitOfWork = unitOfWork;

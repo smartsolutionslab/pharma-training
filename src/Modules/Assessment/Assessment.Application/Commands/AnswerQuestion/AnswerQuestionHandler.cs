@@ -10,7 +10,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// only then are the options checked against the version's copy, which the aggregate does not know. A refused answer
 /// stores nothing, and one that lost the append race answers assessment.examination-changed.
 /// </summary>
-public sealed class AnswerQuestionHandler(IAssessmentAggregateStore store, ITestDefinitionCopies copies, TimeProvider time)
+public sealed class AnswerQuestionHandler(
+    IAssessmentAggregateStore store,
+    ITestDefinitionCopies copies,
+    TimeProvider time)
     : ICommandHandler<AnswerQuestion, Result<Unit, ApiError>>
 {
     public async Task<Result<Unit, ApiError>> HandleAsync(AnswerQuestion command, CancellationToken cancellationToken)

@@ -30,7 +30,9 @@ public sealed class ReannounceTestPassesHandler(
 {
     private const string EventType = nameof(Domain.Examinations.Events.ExaminationPassed);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(ReannounceTestPasses command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ReannounceTestPasses command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 

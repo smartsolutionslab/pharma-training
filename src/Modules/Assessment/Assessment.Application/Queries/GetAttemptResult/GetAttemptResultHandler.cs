@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 public sealed class GetAttemptResultHandler(IAssessmentAggregateStore store, ITestDefinitionCopies copies)
     : IQueryHandler<GetAttemptResult, Result<AssessmentAttemptResultDto, ApiError>>
 {
-    public async Task<Result<AssessmentAttemptResultDto, ApiError>> HandleAsync(GetAttemptResult query, CancellationToken cancellationToken)
+    public async Task<Result<AssessmentAttemptResultDto, ApiError>> HandleAsync(
+        GetAttemptResult query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
