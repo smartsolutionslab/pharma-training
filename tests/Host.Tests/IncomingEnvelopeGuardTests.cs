@@ -83,6 +83,26 @@ public class IncomingEnvelopeGuardTests
     }
 
     [Fact]
+    public void A_reply_address_the_mapping_read_from_anywhere_else_is_refused_and_cleared()
+    {
+        var inner = Substitute.For<IAzureServiceBusEnvelopeMapper>();
+        inner.When(mapper => mapper.MapIncomingToEnvelope(Arg.Any<Envelope>(), Arg.Any<ServiceBusReceivedMessage>()))
+            .Do(call =>
+            {
+                var envelope = call.Arg<Envelope>();
+                envelope.MessageType = MembershipStarted;
+                envelope.ContentType = "application/json";
+                envelope.ReplyUri = new Uri("asb://topic/someone-elses-topic");
+            });
+        var mapped = new Envelope();
+
+        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(mapped, Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
+
+        mapped.MessageType.ShouldBe(IncomingEnvelopeGuard.RefusedMessageType);
+        mapped.ReplyUri.ShouldBeNull();
+    }
+
+    [Fact]
     public void A_control_character_in_the_publishers_source_is_escaped()
     {
         var inner = Substitute.For<IAzureServiceBusEnvelopeMapper>();
