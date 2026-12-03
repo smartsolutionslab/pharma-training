@@ -69,6 +69,12 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// <summary>The edge's resource, which every client of the tests calls.</summary>
     private const string EdgeResource = "host";
 
+    /// <summary>
+    /// The receive log's category (<c>ReceivedEnvelopeLog</c> in <c>src/Host</c>), which the fixture alone raises to
+    /// <c>Debug</c> on every service host, so each envelope a host takes from Service Bus is in the run's log (#590).
+    /// </summary>
+    private const string ReceiveLogCategory = "SmartSolutionsLab.PharmaTraining.Host.Messaging.ReceivedEnvelopeLog";
+
     /// <summary>Each time a service stopped during the run, as the fixture saw it.</summary>
     public IReadOnlyCollection<ServiceStop> ServiceStops => [.. serviceStops];
 
@@ -79,6 +85,11 @@ public sealed partial class AspireFixture : IAsyncLifetime
     private readonly CancellationTokenSource stopWatching = new();
 
     private Task watching = Task.CompletedTask;
+
+    private ServiceLogs? serviceLogs;
+
+    /// <summary>What every service host has logged this run: its last line and each envelope it received from Service Bus (#590).</summary>
+    public ServiceLogs ServiceLogs => serviceLogs ?? throw new InvalidOperationException("The application has not been built.");
 
     // The edge's address once the app has started; until then the guard has nothing to compare (#580).
     private Uri? edge;
@@ -200,7 +211,10 @@ public sealed partial class AspireFixture : IAsyncLifetime
             builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == service))
                 .WithEnvironment("DOTNET_DbgEnableMiniDump", "1")
                 .WithEnvironment("DOTNET_DbgMiniDumpType", "1")
-                .WithEnvironment("DOTNET_DbgMiniDumpName", Path.Combine(DumpDirectory, "%e.%p.%t.dmp"));
+                .WithEnvironment("DOTNET_DbgMiniDumpName", Path.Combine(DumpDirectory, "%e.%p.%t.dmp"))
+                // Every envelope the host takes from Service Bus, logged before its inbox stores it, so an inbox wait that
+                // times out can say whether the envelope was ever received (#590). This run only; no committed setting does.
+                .WithEnvironment($"Logging__LogLevel__{ReceiveLogCategory}", "Debug");
         }
 
         // Every client the tests take from the app refuses at once a request to a service whose host has stopped (#580).
@@ -212,6 +226,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
         // Watched from before the start to the end of the run, so a service that ends, at start-up or later, is named in
         // the run's log with its state and exit code; a host that ends without a word leaves nothing else to go on (#543).
         watching = WatchServicesAsync(app, stopWatching.Token);
+        serviceLogs = ServiceLogs.Watch(app, Services, stopWatching.Token);
         await app.StartAsync(timeout.Token);
         await WaitUntilEveryServiceIsHealthyAsync(app, timeout.Token);
         edge = app.GetEndpoint(EdgeResource, "http");
@@ -320,6 +335,11 @@ public sealed partial class AspireFixture : IAsyncLifetime
 
             await stopWatching.CancelAsync();
             await watching;
+            if (serviceLogs is not null)
+            {
+                await serviceLogs.DisposeAsync();
+            }
+
             await app.DisposeAsync();
         }
 
