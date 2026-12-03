@@ -207,9 +207,9 @@ public static class ModuleDatabaseRole
     /// </summary>
     public static async Task EnsureAsync(string administrator, string application, ILogger logger, CancellationToken cancellationToken)
     {
-        Ensure.That(logger, nameof(logger)).IsNotNull();
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
-        Ensure.That(application, nameof(application)).IsNotNullOrWhiteSpace();
+        Ensure.That(logger).IsNotNull();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
+        Ensure.That(application).IsNotNullOrWhiteSpace();
 
         var server = new NpgsqlConnectionStringBuilder(administrator);
         var role = new NpgsqlConnectionStringBuilder(application);

@@ -25,7 +25,7 @@ public static class RabbitMqOutboxCutover
     /// <summary>Retargets every outgoing envelope for a RabbitMQ exchange to its event's topic; answers how many.</summary>
     public static async Task<int> RetargetAsync(string administrator, CancellationToken cancellationToken)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
 
         await using var connection = new NpgsqlConnection(AdministratorSession.Pinned(administrator));
         await connection.OpenAsync(cancellationToken);

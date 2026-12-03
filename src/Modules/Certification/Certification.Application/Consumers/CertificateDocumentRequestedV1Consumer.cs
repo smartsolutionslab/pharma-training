@@ -36,7 +36,7 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
     {
         // Refused here by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CertificateId, nameof(message.CertificateId)).IsNotEmpty();
+        Ensure.That(message.CertificateId).IsNotEmpty();
 
         var id = CertificateId.From(message.CertificateId);
         var found = await certificates.LoadAsync(id, cancellationToken);

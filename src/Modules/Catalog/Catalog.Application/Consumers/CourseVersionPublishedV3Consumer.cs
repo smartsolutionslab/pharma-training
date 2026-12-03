@@ -32,21 +32,21 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
     {
         // Refused here, each by its name, rather than by the database: a poison message then dead-letters with a message that says why.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.Title, nameof(message.Title)).IsNotNull();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.Title).IsNotNull();
         EnsureNoNul(message.Title, nameof(message.Title));
         if (message.Description is not null)
         {
-            Ensure.That(message.Description, nameof(message.Description))
+            Ensure.That(message.Description)
                 .IsNotNullOrWhiteSpace()
                 .HasMaxLength(CourseVersion.DescriptionMaxLength);
             EnsureNoNul(message.Description, nameof(message.Description));
         }
 
-        Ensure.That(message.Content, nameof(message.Content)).IsNotNull();
-        Ensure.That(message.Content.ReadUrl, nameof(message.Content.ReadUrl)).IsNotNull();
-        Ensure.That(message.Content.Sha256, nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(message.Content).IsNotNull();
+        Ensure.That(message.Content.ReadUrl).IsNotNull();
+        Ensure.That(message.Content.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
         if (await versions.ExistsAsync(message.CourseVersionId, cancellationToken))
         {
@@ -80,7 +80,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(ICourseVersionStore
     {
         Ensure.That(document.CourseVersionId.ToString(), nameof(document.CourseVersionId))
             .Satisfies(_ => document.CourseVersionId == message.CourseVersionId, $"must be the published version's, {message.CourseVersionId:D}.");
-        Ensure.That(document.Chapters, nameof(document.Chapters)).IsNotNull();
+        Ensure.That(document.Chapters).IsNotNull();
         HashSet<Guid> chapterIds = [];
         foreach (var chapter in document.Chapters)
         {
