@@ -16,6 +16,10 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// property is marked) goes up only to the first principal with a row version, updates that one and stops there, so it
 /// races only with changes to that entity and not with every change to its root (docs/adr/0037).
 /// </para>
+/// <para>
+/// A change to an entity type marked <c>RacesOnlyOnItsOwnKey</c> updates no row version at all: it races only on its
+/// own key (#587). Its owner's row is still checked when the same save changes the owner's own columns.
+/// </para>
 /// </summary>
 public sealed class RowVersionBump : SaveChangesInterceptor
 {
@@ -44,7 +48,10 @@ public sealed class RowVersionBump : SaveChangesInterceptor
         context.ChangeTracker.DetectChanges();
 
         var tracked = context.ChangeTracker.Entries().ToList();
-        var changed = tracked.Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        var changed = tracked
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Where(entry => !entry.Metadata.RacesOnlyOnItsOwnKey())
+            .ToList();
         foreach (var entry in changed.Where(ChangesOnlyItsOwnersRowVersion))
         {
             BumpNearest(entry, tracked);
