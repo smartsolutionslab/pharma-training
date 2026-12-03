@@ -14,9 +14,9 @@ public sealed class MembershipEndedV1Consumer(IMembershipStore memberships, ICer
     public async Task HandleAsync(MembershipEndedV1 message, CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.MembershipId, nameof(message.MembershipId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
+        Ensure.That(message.MembershipId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.PharmacyId).IsNotEmpty();
 
         var membership = MembershipId.From(message.MembershipId);
         if (await memberships.IsEndedAsync(membership, cancellationToken))

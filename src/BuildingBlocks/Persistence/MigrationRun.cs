@@ -38,8 +38,8 @@ public static class MigrationRun
     /// </summary>
     public static async Task<bool> RunOwnedSchemaModeAsync(IConfiguration configuration, ILogger logger, CancellationToken cancellationToken)
     {
-        Ensure.That(configuration, nameof(configuration)).IsNotNull();
-        Ensure.That(logger, nameof(logger)).IsNotNull();
+        Ensure.That(configuration).IsNotNull();
+        Ensure.That(logger).IsNotNull();
 
         if (!string.IsNullOrWhiteSpace(configuration[ModuleSetting]))
         {

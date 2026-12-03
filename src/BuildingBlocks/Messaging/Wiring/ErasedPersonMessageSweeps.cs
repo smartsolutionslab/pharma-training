@@ -22,8 +22,8 @@ public static class ErasedPersonMessageSweeps
         IReadOnlyCollection<Type> types)
     {
         Ensure.That(services).IsNotNull();
-        Ensure.That(module, nameof(module)).IsNotNullOrWhiteSpace();
-        Ensure.That(erasedPersonsSchema, nameof(erasedPersonsSchema))
+        Ensure.That(module).IsNotNullOrWhiteSpace();
+        Ensure.That(erasedPersonsSchema)
             .IsNotNullOrWhiteSpace()
             .Matches(PersonalMessagePurge.PlainSchema(), "must be a plain lowercase identifier.");
         Ensure.That(types).IsNotNull();

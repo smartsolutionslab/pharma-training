@@ -21,13 +21,13 @@ public sealed partial class MembershipChangedV1Consumer(IMemberStore members, IE
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.MembershipId, nameof(message.MembershipId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
+        Ensure.That(message.MembershipId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.PharmacyId).IsNotEmpty();
         ConsumerGuards.IsText(message.DisplayName, nameof(message.DisplayName), MemberName.MaxLength);
         Ensure.That((int)message.JobFunction, nameof(message.JobFunction)).Satisfies(value => Enum.IsDefined((JobFunctionV1)value), "is no job function Compliance knows.");
         Ensure.That((int)message.Role, nameof(message.Role)).Satisfies(value => Enum.IsDefined((MembershipRoleV1)value), "is no role Compliance knows.");
-        Ensure.That(message.Version, nameof(message.Version)).AtLeast(2);
+        Ensure.That(message.Version).AtLeast(2);
 
         // A person erased (#115) stays erased: a redelivery or a replayed dead letter must not write the name back. The
         // person is held first, so an erasure running at the same time cannot commit its tombstone between this check
