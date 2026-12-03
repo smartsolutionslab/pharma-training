@@ -64,6 +64,23 @@ public class AppHostDemoSeederTests
         environment.Keys.ShouldNotContain("DemoSeeder__MediaMirror", "The AppHost never points the seeder at a media mirror.");
     }
 
+    /// <summary>
+    /// <c>DemoSeeder:CatalogCourses</c> (#595) is a setting for the integration test alone: run locally, the seeder seeds
+    /// the whole catalog of #505.
+    /// </summary>
+    [Fact]
+    public async Task The_AppHost_never_limits_the_demo_catalog()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(ModelTimeout);
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(timeout.Token);
+        var seeder = builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == Seeder);
+
+        var environment = await EnvironmentAsync(builder, seeder);
+
+        environment.Keys.ShouldNotContain("DemoSeeder__CatalogCourses", "A local run seeds the whole catalog.");
+    }
+
     [Fact]
     public async Task The_seeder_is_a_resource_of_run_mode_alone()
     {

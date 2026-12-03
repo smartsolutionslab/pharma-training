@@ -13,6 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The demo seeder (#457) run twice against the whole application, as the AppHost runs it locally (target Local, the
 /// master realm's administrator, Mailpit): the first run seeds what the plan says, the second finds it all and creates
 /// nothing. The fixture runs with four eyes on and its own limits; the seeder's plan keeps within the defaults anyway.
+/// The catalog is limited to its first three courses (<c>DemoSeeder:CatalogCourses</c>, a setting for tests alone): the
+/// full 104 courses back up the Service Bus emulator the whole shard shares, and every republish later in the run sends
+/// each of their versions again (#595). Staging and a local run still seed them all.
 /// It drafts course versions, chapters and questions, so it runs in <see cref="EditorialDrafts"/>: run beside the classes
 /// that gate those tables, its requests queue behind their gates and add to the backends they count.
 /// </summary>
@@ -47,6 +50,9 @@ public class DemoSeederTests(AspireFixture aspire)
         var settings = await SettingsAsync(cancellationToken);
         // Both runs take the media from the loopback mirror, never from Pexels or Pixabay (docs/adr/0056).
         settings["DemoSeeder:MediaMirror"] = mirror.Address;
+        // Three catalog courses, not 104: the full catalog's events back up the shard's one Service Bus emulator, and every
+        // republish in the same run sends each of its versions again (#595).
+        settings["DemoSeeder:CatalogCourses"] = "3";
 
         var first = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
