@@ -336,6 +336,20 @@ ADR 0005 lists what is first observed in Azure, each with its fix in the AppHost
 
     The last command answers `"loginTheme" : "pharma-training"` and `"displayNameHtml" : "Pharma Training"`. The update changes nothing else of the realm and can be run again; an environment whose realm is imported after #502 needs none of it. Then run `E2E_BASE_URL=<FRONTEND_URL> pnpm exec playwright test e2e/login-theme.spec.ts` from `web/app` and add its light and dark screenshots to #502.
 
+16. **The environment's address changed (#588).** Recreating the Container Apps environment gives it a new default domain (`az containerapp env show -g <resource group> -n aca --query properties.defaultDomain`). The PostgreSQL server, and with it Keycloak's database, stays. The workflows and the realm then still name the old domain, and `x1-staging` and `demo-seed-staging` fail with a name that does not resolve.
+    - Set the environment's `FRONTEND_URL` to the edge's new address, `https://host.<domain>` (unless it is a domain of your own), and on staging also `X1_KEYCLOAK_URL` (`https://auth.<domain>`) and `X1_MAILPIT_URL` (`https://mailpit.<domain>`). Then run `deploy.yml` again, since the deploy reads `FRONTEND_URL`.
+    - Keycloak imports the realm once, so the web client `pharma-training-web` keeps the redirect URIs and web origin of the address it was imported with, and refuses a sign-in from the new one with `Invalid parameter: redirect_uri`. Point it at the address the browser uses, in Keycloak's container, as the administrator:
+
+    ```bash
+    cd /opt/keycloak/bin
+    ./kcadm-otp.sh login <your name>
+    id=$(./kcadm.sh get clients -r pharma-training -q clientId=pharma-training-web --fields id --format csv --noquotes)
+    ./kcadm.sh get clients/$id -r pharma-training --fields redirectUris,webOrigins
+    ./kcadm.sh update clients/$id -r pharma-training -s 'redirectUris=["https://host.<domain>","https://host.<domain>/"]' -s 'webOrigins=["https://host.<domain>"]'
+    ```
+
+    - The second command shows the old address; after the update, the same command answers the new one. `clear` the terminal and remove `~/.keycloak/kcadm.config`. Sign in at `FRONTEND_URL`, then start `x1-staging` and `demo-seed-staging` by hand (Actions, Run workflow), since the runs that followed the deploy used the old address.
+
 Nothing in this repository has run against Azure before #129; record what you observed on #129 and in ADR 0005.
 
 ### Deploy a release that adds a marker
