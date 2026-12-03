@@ -33,4 +33,14 @@ public class InboxWaitTests(AspireFixture aspire)
         timeout.Message.ShouldContain(" dead-lettered in ", Case.Sensitive);
         timeout.Message.ShouldContain("the envelope is in none of them.", Case.Sensitive);
     }
+
+    [Fact]
+    public async Task A_timed_out_wait_says_whether_the_service_logged_service_bus_throttling()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(aspire, "learning", Guid.CreateVersion7(), ShortWait, cancellationToken));
+
+        timeout.Message.ShouldContain("learning's Service Bus throttling: ", Case.Sensitive);
+    }
 }
