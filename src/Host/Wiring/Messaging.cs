@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Npgsql;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
@@ -32,6 +33,11 @@ public static class Messaging
         // (docs/adr/0053).
         var subscription = configuration["Messaging:Subscription"]
             ?? throw new InvalidOperationException("Messaging:Subscription is missing; the AppHost names the service's subscription after its module.");
+
+        // How long a listener waits on Service Bus for a message before it asks again (#590). Optional: without it Wolverine's
+        // own five seconds stand. The integration tests set it, so the run's many subscriptions poll the emulator less, which
+        // throttles a namespace that is asked too often (error 50002, ServiceBusy).
+        var receiveWait = ReceiveWait(configuration["Messaging:ReceiveWait"]);
 
         // Keyless everywhere but the emulator (docs/adr/0053): a key for a real namespace would work for as long as its local
         // authentication is on, so the host refuses it rather than relying on the namespace to.
@@ -103,16 +109,23 @@ public static class Messaging
                     .TopicNameForListener(EventTopics.Of)
                     .SubscriptionNameForListener(_ => subscription)
                     .ExcludeTypes(local.Contains)
-                    .ConfigureListeners((listener, _) => listener
-                        .TopicIsExternallyOwned()
-                        // The mapping is the one point every message from Service Bus passes before the inbox stores it, so
-                        // the receive log wraps it there: at Debug, which only the integration tests turn on, it names each
-                        // envelope a listener takes (#590).
-                        .UseInterop((runtime, endpoint) => new ReceivedEnvelopeLog(
-                            new IncomingEnvelopeGuard(new Wolverine.AzureServiceBus.Internal.AzureServiceBusEnvelopeMapper(endpoint, runtime)),
-                            endpoint.Uri,
-                            runtime.LoggerFactory.CreateLogger<ReceivedEnvelopeLog>(),
-                            runtime.Services.GetRequiredService<TimeProvider>()))));
+                    .ConfigureListeners((listener, _) =>
+                    {
+                        listener
+                            .TopicIsExternallyOwned()
+                            // The mapping is the one point every message from Service Bus passes before the inbox stores it,
+                            // so the receive log wraps it there: at Debug, which only the integration tests turn on, it names
+                            // each envelope a listener takes (#590).
+                            .UseInterop((runtime, endpoint) => new ReceivedEnvelopeLog(
+                                new IncomingEnvelopeGuard(new Wolverine.AzureServiceBus.Internal.AzureServiceBusEnvelopeMapper(endpoint, runtime)),
+                                endpoint.Uri,
+                                runtime.LoggerFactory.CreateLogger<ReceivedEnvelopeLog>(),
+                                runtime.Services.GetRequiredService<TimeProvider>()));
+                        if (receiveWait is { } wait)
+                        {
+                            listener.MaximumWaitTime(wait);
+                        }
+                    }));
 
             options.Discovery.DisableConventionalDiscovery();
             options.Discovery.CustomizeHandlerDiscovery(query => query.Includes.WithNameSuffix("Consumer"));
@@ -153,6 +166,25 @@ public static class Messaging
     /// A connection string with a key, the emulator's in run mode, as opposed to the namespace's address alone, which a
     /// published service is given and reaches under its own identity.
     /// </summary>
+    /// <summary>
+    /// The listeners' wait on Service Bus, <c>Messaging:ReceiveWait</c>, from one second to one minute; <c>null</c> where it
+    /// is not set. Any other value stops the host at start rather than polling at a rate nobody chose.
+    /// </summary>
+    private static TimeSpan? ReceiveWait(string? setting)
+    {
+        if (setting is null)
+        {
+            return null;
+        }
+
+        if (TimeSpan.TryParse(setting, CultureInfo.InvariantCulture, out var wait) && wait >= TimeSpan.FromSeconds(1) && wait <= TimeSpan.FromMinutes(1))
+        {
+            return wait;
+        }
+
+        throw new InvalidOperationException($"Messaging:ReceiveWait is {setting}; it must be a time from 00:00:01 to 00:01:00, how long a listener waits on Service Bus for a message before it asks again.");
+    }
+
     private static bool IsConnectionString(string broker) => broker.Contains("Endpoint=", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
