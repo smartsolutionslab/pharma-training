@@ -44,51 +44,59 @@ public sealed class WorkflowEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/course-versions/{id:guid}/submit", (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(
-                id,
-                user,
-                editor => dispatcher.SendAsync(
-                    new SubmitForReview(CourseVersionId.From(id), editor),
-                    cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/submit",
+            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => dispatcher.SendAsync(
+                        new SubmitForReview(CourseVersionId.From(id), editor),
+                        cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         // The body is read here rather than bound, so that a missing or unreadable reason is refused with the module's
         // code like a blank one, and only after authorization, the caller's person and the caller's name. Accepts metadata would make
         // routing answer 415 to another content type before either, so the document's required body comes from an
         // operation transformer instead.
-        endpoints.MapPost("/course-versions/{id:guid}/return", (Guid id, HttpRequest http, ClaimsPrincipal user, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(
-                id,
-                user,
-                editor => ReturnAsync(
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/return",
+            (Guid id, HttpRequest http, ClaimsPrincipal user, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
                     id,
-                    http,
-                    json.Value.SerializerOptions,
                     user,
-                    editor,
-                    dispatcher,
-                    cancellationToken)))
+                    editor => ReturnAsync(
+                        id,
+                        http,
+                        json.Value.SerializerOptions,
+                        user,
+                        editor,
+                        dispatcher,
+                        cancellationToken)))
             .AddOpenApiOperationTransformer(DescribeReturnBodyAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(ReturnRequestLimit))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
-        endpoints.MapPost("/course-versions/{id:guid}/publish", (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(
-                id,
-                user,
-                editor => dispatcher.SendAsync(
-                    new PublishCourseVersion(CourseVersionId.From(id), editor),
-                    cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/publish",
+            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => dispatcher.SendAsync(
+                        new PublishCourseVersion(CourseVersionId.From(id), editor),
+                        cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
-        endpoints.MapPost("/course-versions/{id:guid}/retire", (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(
-                id,
-                user,
-                editor => dispatcher.SendAsync(
-                    new RetireCourseVersion(CourseVersionId.From(id), editor),
-                    cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/retire",
+            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => dispatcher.SendAsync(
+                        new RetireCourseVersion(CourseVersionId.From(id), editor),
+                        cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 

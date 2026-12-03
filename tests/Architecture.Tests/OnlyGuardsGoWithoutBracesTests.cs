@@ -66,7 +66,7 @@ public class OnlyGuardsGoWithoutBracesTests
     }
 
     [Fact]
-    public void Guards_braced_bodies_else_if_chains_and_using_declarations_pass_the_rule()
+    public void Guards_braced_bodies_else_if_chains_stacked_usings_and_using_declarations_pass_the_rule()
     {
         const string source = """
             namespace Probe;
@@ -78,6 +78,12 @@ public class OnlyGuardsGoWithoutBracesTests
                     if (missing) return 0;
                     if (numbers.Length == 0) throw new InvalidOperationException("No numbers.");
                     using var scope = Open();
+                    using (var first = Open())
+                    using (var second = Open())
+                    {
+                        Save();
+                    }
+
                     foreach (var number in numbers)
                     {
                         if (number < 0) continue;

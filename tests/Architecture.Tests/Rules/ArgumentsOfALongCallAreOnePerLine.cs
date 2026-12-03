@@ -5,11 +5,12 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
-/// A call or object creation whose two or more arguments sit on one line longer than
-/// <see cref="MaximumLineLength"/> characters puts each argument on a line of its own, the first on the line after the
-/// opening parenthesis. A call that fits stays on its line, and so does one of a single argument; attributes and calls
-/// inside an interpolated string are not checked. Sources under <c>src/</c> and <c>tests/</c> are parsed; EF Core
-/// migrations are generated and exempt.
+/// A call or object creation that has two or more arguments on one line longer than <see cref="MaximumLineLength"/>
+/// characters puts each argument on a line of its own, the first on the line after the opening parenthesis. That holds
+/// wherever its parentheses are: a call broken only after its opening parenthesis, or whose closing parenthesis alone
+/// moved to the next line, is checked like one on a single line. A call that fits stays on its line, and so does one of
+/// a single argument; attributes and calls inside an interpolated string are not checked. Sources under <c>src/</c> and
+/// <c>tests/</c> are parsed; EF Core migrations are generated and exempt.
 /// </summary>
 public sealed class ArgumentsOfALongCallAreOnePerLine : IArchitectureRule
 {
@@ -43,12 +44,18 @@ public sealed class ArgumentsOfALongCallAreOnePerLine : IArchitectureRule
         {
             if (list.Arguments.Count < 2 || list.Ancestors().Any(ancestor => ancestor is InterpolationSyntax)) continue;
 
-            var line = text.Lines.GetLineFromPosition(list.OpenParenToken.SpanStart);
-            if (text.Lines.GetLineFromPosition(list.CloseParenToken.SpanStart).LineNumber != line.LineNumber) continue;
-
-            if (line.Span.Length > MaximumLineLength && reported.Add(line.LineNumber))
+            // Every line on which two or more of the list's arguments start, wherever its parentheses are: a list on one
+            // line, one broken only after its opening parenthesis, and one whose closing parenthesis alone moved down.
+            var crowded = list.Arguments
+                .GroupBy(argument => text.Lines.GetLineFromPosition(argument.SpanStart).LineNumber)
+                .Where(arguments => arguments.Count() >= 2);
+            foreach (var arguments in crowded)
             {
-                yield return $"{path}:{line.LineNumber + 1}: the line is {line.Span.Length} characters long and passes {list.Arguments.Count} arguments on it. Break after the opening parenthesis and after every comma.";
+                var line = text.Lines[arguments.Key];
+                if (line.Span.Length > MaximumLineLength && reported.Add(line.LineNumber))
+                {
+                    yield return $"{path}:{line.LineNumber + 1}: the line is {line.Span.Length} characters long and passes {arguments.Count()} arguments on it. Break after the opening parenthesis and after every comma.";
+                }
             }
         }
     }

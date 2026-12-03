@@ -97,11 +97,17 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         };
         var messageId = Guid.CreateVersion7();
 
-        await PublishAsync(MembershipStarted, "scheduled-envelope", courseVersion, messageId, cancellationToken, outgoing =>
-        {
-            outgoing.Body = new BinaryData(EnvelopeSerializer.Serialize(inner));
-            outgoing.ContentType = "binary/envelope";
-        });
+        await PublishAsync(
+            MembershipStarted,
+            "scheduled-envelope",
+            courseVersion,
+            messageId,
+            cancellationToken,
+            outgoing =>
+            {
+                outgoing.Body = new BinaryData(EnvelopeSerializer.Serialize(inner));
+                outgoing.ContentType = "binary/envelope";
+            });
 
         var outcome = await OutcomeAsync(messageId, cancellationToken);
         outcome.State.ShouldStartWith(

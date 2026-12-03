@@ -257,11 +257,14 @@ public sealed class FakeKeycloak
         tokenRequests.Add(form);
         if (form.GetValueOrDefault("grant_type") == "client_credentials")
         {
-            return new FakeAnswer("token", null, form.GetValueOrDefault("client_id") == SeederClientId && form.GetValueOrDefault("client_secret") == SeederClientSecret
-                ? FakeResponses.Ok(new JsonObject { ["access_token"] = SeederClientToken, ["token_type"] = "Bearer", ["expires_in"] = 300 })
-                : FakeResponses.Json(
-                    HttpStatusCode.Unauthorized,
-                    new { error = "unauthorized_client", error_description = "Invalid client or Invalid client credentials" }));
+            return new FakeAnswer(
+                "token",
+                null,
+                form.GetValueOrDefault("client_id") == SeederClientId && form.GetValueOrDefault("client_secret") == SeederClientSecret
+                    ? FakeResponses.Ok(new JsonObject { ["access_token"] = SeederClientToken, ["token_type"] = "Bearer", ["expires_in"] = 300 })
+                    : FakeResponses.Json(
+                        HttpStatusCode.Unauthorized,
+                        new { error = "unauthorized_client", error_description = "Invalid client or Invalid client credentials" }));
         }
 
         if (form.GetValueOrDefault("grant_type") != "authorization_code")

@@ -28,8 +28,10 @@ public sealed class ErasureEndpoints : IEndpoint
         // 201 with the erasure's location when this call logged it, 200 with the person's erasure still pending (#514).
         endpoints.MapPost("/erasures", RequestAsync).RequireAuthorization(OrganisationPolicyNames.ErasePersons);
 
-        endpoints.MapGet("/erasures/{id:guid}", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult())
+        endpoints.MapGet(
+            "/erasures/{id:guid}",
+            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult())
             .RequireAuthorization(OrganisationPolicyNames.ErasePersons);
 
         // #559: once an administrator has removed the account by hand, support records the step keycloak; 200 with the

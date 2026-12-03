@@ -20,21 +20,23 @@ public sealed class DescriptionEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPut("/course-versions/{id:guid}/description", async (Guid id, EditorialDescriptionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            if (id == Guid.Empty)
+        endpoints.MapPut(
+            "/course-versions/{id:guid}/description",
+            async (Guid id, EditorialDescriptionRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
-            }
+                if (id == Guid.Empty)
+                {
+                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
+                }
 
-            if (!CourseDescription.TryFrom(request?.Description, out var description))
-            {
-                return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidDescription()).ToNoContentHttpResult();
-            }
+                if (!CourseDescription.TryFrom(request?.Description, out var description))
+                {
+                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidDescription()).ToNoContentHttpResult();
+                }
 
-            return (await dispatcher.SendAsync(
-                new SetCourseDescription(CourseVersionId.From(id), description),
-                cancellationToken)).ToNoContentHttpResult();
-        }).RequireAuthorization(EditorialPolicyNames.Edit);
+                return (await dispatcher.SendAsync(
+                    new SetCourseDescription(CourseVersionId.From(id), description),
+                    cancellationToken)).ToNoContentHttpResult();
+            }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

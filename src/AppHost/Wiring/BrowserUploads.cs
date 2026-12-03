@@ -45,12 +45,14 @@ public static class BrowserUploads
             var endpoint = web.GetEndpoint("http");
             // Anything waiting for storage (the web app, a test waiting for it to be healthy) goes on only once the ready
             // event's subscribers, this one among them, have finished.
-            storage.ApplicationBuilder.Eventing.Subscribe<ResourceReadyEvent>(storage.Resource, async (_, cancellationToken) =>
-                await AllowAsync(
-                    await BlobService(storage).ConnectionStringExpression.GetValueAsync(cancellationToken)
-                        ?? throw new InvalidOperationException($"{storage.Resource.Name} has no blob connection string."),
-                    await OriginsAsync(endpoint, cancellationToken),
-                    cancellationToken));
+            storage.ApplicationBuilder.Eventing.Subscribe<ResourceReadyEvent>(
+                storage.Resource,
+                async (_, cancellationToken) =>
+                    await AllowAsync(
+                        await BlobService(storage).ConnectionStringExpression.GetValueAsync(cancellationToken)
+                            ?? throw new InvalidOperationException($"{storage.Resource.Name} has no blob connection string."),
+                        await OriginsAsync(endpoint, cancellationToken),
+                        cancellationToken));
             web.WaitFor(storage);
             return storage;
         }

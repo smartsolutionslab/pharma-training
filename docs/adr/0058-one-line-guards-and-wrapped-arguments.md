@@ -27,11 +27,19 @@ the same.
   One that does not fit keeps its braces; so does every other `if`. The architecture rule
   `GuardClausesStandOnOneLine` fails a braced guard that would fit. `csharp_prefer_braces = when_multiline` keeps
   IDE0011 failing a brace-less statement that spans lines, so a guard never wraps without braces.
+- **Every other body keeps its braces, however short.** `when_multiline` alone would let IDE0011 accept any body that
+  fits on one line (`if (ready) Save();`, `foreach (var item in items) Process(item);`), which the braces rule never
+  allowed. The architecture rule `OnlyGuardsGoWithoutBraces` fails the body of an `if`, `else`, `for`, `foreach`,
+  `while`, `do`, `using`, `lock` or `fixed` that is not a block, unless it is a guard as defined above. An `else if`
+  and stacked `using` statements over one block stay as written, as IDE0011 leaves them. (Added after the PR's review.)
 - **A call whose two or more arguments sit on a line longer than 120 characters puts each on a line of its own**:
   invocations, `new` and target-typed `new()`, constructor initializers. The longest argument list on the line is
   wrapped first (in `Ensure.That(a, b).Satisfies(predicate, "message")` that is `Satisfies`'s), then each new line is
-  checked again. Attributes (`[InlineData(...)]`) and calls inside an interpolated string are left alone. The
-  architecture rule `ArgumentsOfALongCallAreOnePerLine` checks it.
+  checked again. What counts is a line on which two or more of the list's arguments start, wherever the parentheses
+  are: a call broken only after `(`, or one whose `)` alone moved to the next line, is checked like one on a single
+  line (added after the PR's review; it wrapped 63 more calls, most of them a route and its handler on `MapPost(...)`'s
+  line). Attributes (`[InlineData(...)]`) and calls inside an interpolated string are left alone. The architecture rule
+  `ArgumentsOfALongCallAreOnePerLine` checks it.
 - Unlike ADR 0057's parameters, both rules are measured against a line length: a two-argument call or a guard is short
   far more often than not, and wrapping every one would bury the code it is part of. The 120 characters are what the
   refactoring kept to; both rules name the number once, as `MaximumLineLength`.

@@ -21,26 +21,28 @@ public sealed class BlueprintEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPut("/course-versions/{id:guid}/blueprint", async (Guid id, EditorialBlueprintRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            if (id == Guid.Empty)
+        endpoints.MapPut(
+            "/course-versions/{id:guid}/blueprint",
+            async (Guid id, EditorialBlueprintRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-            }
+                if (id == Guid.Empty)
+                {
+                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
+                }
 
-            var editor = EditorialCaller.PersonOf(user);
-            if (!editor.HasValue)
-            {
-                return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
-            }
+                var editor = EditorialCaller.PersonOf(user);
+                if (!editor.HasValue)
+                {
+                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+                }
 
-            var blueprint = Blueprint(request);
-            if (blueprint.IsFailure) return Result<Unit, ApiError>.Failure(blueprint.Error).ToHttpResult();
+                var blueprint = Blueprint(request);
+                if (blueprint.IsFailure) return Result<Unit, ApiError>.Failure(blueprint.Error).ToHttpResult();
 
-            return (await dispatcher.SendAsync(
-                new SetTestBlueprint(CourseVersionId.From(id), blueprint.Value, editor.Value),
-                cancellationToken)).ToHttpResult();
-        }).RequireAuthorization(EditorialPolicyNames.Edit);
+                return (await dispatcher.SendAsync(
+                    new SetTestBlueprint(CourseVersionId.From(id), blueprint.Value, editor.Value),
+                    cancellationToken)).ToHttpResult();
+            }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
     /// <summary>The blueprint the caller sent, as values, or the first of its values out of range or missing, or what the blueprint refuses.</summary>

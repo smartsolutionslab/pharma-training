@@ -325,12 +325,14 @@ public sealed class FakeEdge(
         return Changed(FakeResponses.Created(pharmacy.Id, $"/organisation/pharmacies/{pharmacy.Id}"));
     }
 
-    private HttpResponseMessage MyPharmacies(Call call) => Paged(call.Query, [.. memberships.Where(membership => membership.User == call.User).Select(membership =>
-    {
-        var pharmacy = pharmacies.Single(each => each.Id == membership.PharmacyId);
-        var manager = membership.Role == "Manager";
-        return new { id = pharmacy.Id, name = pharmacy.Name, membershipId = membership.Id, role = membership.Role, jobFunction = membership.JobFunction, canManageMembers = manager, canAssignCourses = manager };
-    })]);
+    private HttpResponseMessage MyPharmacies(Call call) => Paged(
+        call.Query,
+        [.. memberships.Where(membership => membership.User == call.User).Select(membership =>
+        {
+            var pharmacy = pharmacies.Single(each => each.Id == membership.PharmacyId);
+            var manager = membership.Role == "Manager";
+            return new { id = pharmacy.Id, name = pharmacy.Name, membershipId = membership.Id, role = membership.Role, jobFunction = membership.JobFunction, canManageMembers = manager, canAssignCourses = manager };
+        })]);
 
     private HttpResponseMessage Invite(Call call)
     {
@@ -362,14 +364,16 @@ public sealed class FakeEdge(
 
     private HttpResponseMessage ListInvitations(Call call) => !Manages(call.User, call.Route["id"])
         ? FakeResponses.Problem(HttpStatusCode.Forbidden, "organisation.not-a-manager")
-        : Paged(call.Query, [.. invitations.Where(invitation => invitation.Open && invitation.PharmacyId == call.Route["id"]).Select(invitation => new
-        {
-            membershipId = invitation.MembershipId,
-            email = invitation.Email,
-            jobFunction = invitation.JobFunction,
-            role = "Employee",
-            expiresAt = time.GetUtcNow().AddDays(7),
-        })]);
+        : Paged(
+            call.Query,
+            [.. invitations.Where(invitation => invitation.Open && invitation.PharmacyId == call.Route["id"]).Select(invitation => new
+            {
+                membershipId = invitation.MembershipId,
+                email = invitation.Email,
+                jobFunction = invitation.JobFunction,
+                role = "Employee",
+                expiresAt = time.GetUtcNow().AddDays(7),
+            })]);
 
     private HttpResponseMessage Accept(Call call)
     {
@@ -733,8 +737,10 @@ public sealed class FakeEdge(
         return Changed(FakeResponses.Created(next.Id, $"/editorial/course-versions/{next.Id}"));
     }
 
-    private HttpResponseMessage Catalog(Call call) => Paged(call.Query, [.. versions.Select(version => version.CourseId).Distinct().Select(Published).OfType<CourseVersion>()
-        .Select(version => new { courseId = version.CourseId, courseVersionId = version.Id, versionNumber = version.Number, title = version.Title, validityMonths = version.Blueprint?.ValidityMonths ?? 12 })]);
+    private HttpResponseMessage Catalog(Call call) => Paged(
+        call.Query,
+        [.. versions.Select(version => version.CourseId).Distinct().Select(Published).OfType<CourseVersion>()
+            .Select(version => new { courseId = version.CourseId, courseVersionId = version.Id, versionNumber = version.Number, title = version.Title, validityMonths = version.Blueprint?.ValidityMonths ?? 12 })]);
 
     private HttpResponseMessage ComplianceMembers(Call call) => !Manages(call.User, call.Route["id"])
         ? FakeResponses.Problem(HttpStatusCode.Forbidden, "compliance.not-a-manager")
@@ -1061,17 +1067,19 @@ public sealed class FakeEdge(
         }));
     }
 
-    private HttpResponseMessage MyCertificates(Call call) => Paged(call.Query, [.. certificates.Where(certificate => certificate.User == call.User).Select(certificate => new
-    {
-        certificateId = certificate.Id,
-        courseTitle = certificate.Title,
-        issuedOn = certificate.IssuedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-        validUntil = certificate.IssuedOn.AddMonths(12).ToString(
-            "yyyy-MM-dd",
-            System.Globalization.CultureInfo.InvariantCulture),
-        validity = "Valid",
-        documentReady = true,
-    })]);
+    private HttpResponseMessage MyCertificates(Call call) => Paged(
+        call.Query,
+        [.. certificates.Where(certificate => certificate.User == call.User).Select(certificate => new
+        {
+            certificateId = certificate.Id,
+            courseTitle = certificate.Title,
+            issuedOn = certificate.IssuedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            validUntil = certificate.IssuedOn.AddMonths(12).ToString(
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture),
+            validity = "Valid",
+            documentReady = true,
+        })]);
 
     private sealed record Call(
         string User,

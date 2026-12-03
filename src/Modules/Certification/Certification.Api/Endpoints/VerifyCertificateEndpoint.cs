@@ -22,8 +22,10 @@ public sealed class VerifyCertificateEndpoint : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/verify/{code}", async (string code, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new VerifyCertificate(code), cancellationToken)).ToHttpResult())
+        endpoints.MapGet(
+            "/verify/{code}",
+            async (string code, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new VerifyCertificate(code), cancellationToken)).ToHttpResult())
             .AllowAnonymous()
             // The code is a credential: telemetry records the route's template, never the path (#311, docs/adr/0035).
             .WithMetadata(new RedactedRoute())

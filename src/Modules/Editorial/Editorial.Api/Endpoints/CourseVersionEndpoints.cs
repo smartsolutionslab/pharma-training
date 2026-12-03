@@ -21,29 +21,38 @@ public sealed class CourseVersionEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapGet("/course-versions", async (EditorialCourseVersionStatus? status, HttpRequest request, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            // The enum's converter also reads numbers, so an undefined one is the caller's mistake too, not a bug; and binding
-            // ORs a comma-separated list into one value, which may be another status, so a list is refused as well.
-            if ((status is { } given && !Enum.IsDefined(given)) || request.Query["status"].ToString().Contains(
-                ',',
-                StringComparison.Ordinal))
+        endpoints.MapGet(
+            "/course-versions",
+            async (EditorialCourseVersionStatus? status, HttpRequest request, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>.Failure(CourseVersionFailures.InvalidCourseVersionStatus()).ToHttpResult();
-            }
+                // The enum's converter also reads numbers, so an undefined one is the caller's mistake too, not a bug; and binding
+                // ORs a comma-separated list into one value, which may be another status, so a list is refused as well.
+                if ((status is { } given && !Enum.IsDefined(given)) || request.Query["status"].ToString().Contains(
+                    ',',
+                    StringComparison.Ordinal))
+                {
+                    return Result<PagedResult<EditorialCourseVersionSummaryDto>, ApiError>.Failure(CourseVersionFailures.InvalidCourseVersionStatus()).ToHttpResult();
+                }
 
-            var query = new ListCourseVersions(status?.ToDomain(), page ?? Page.First, pageSize ?? PageSize.Default);
-            return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
-        }).RequireAuthorization(EditorialPolicyNames.Edit);
+                var query = new ListCourseVersions(
+                    status?.ToDomain(),
+                    page ?? Page.First,
+                    pageSize ?? PageSize.Default);
+                return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
+            }).RequireAuthorization(EditorialPolicyNames.Edit);
 
-        endpoints.MapGet("/course-versions/{id:guid}", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new GetCourseVersion(id), cancellationToken)).ToHttpResult())
+        endpoints.MapGet(
+            "/course-versions/{id:guid}",
+            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new GetCourseVersion(id), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
-        endpoints.MapGet("/course-versions/{id:guid}/returns", async (Guid id, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(
-                new ListCourseVersionReturns(id, page ?? Page.First, pageSize ?? PageSize.Default),
-                cancellationToken)).ToHttpResult())
+        endpoints.MapGet(
+            "/course-versions/{id:guid}/returns",
+            async (Guid id, Page? page, PageSize? pageSize, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(
+                    new ListCourseVersionReturns(id, page ?? Page.First, pageSize ?? PageSize.Default),
+                    cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
