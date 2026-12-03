@@ -19,6 +19,8 @@ public sealed class ServiceLogs : IAsyncDisposable
 
     private readonly ConcurrentDictionary<(string Service, Guid EnvelopeId), Receipt> receipts = new();
 
+    private readonly ConcurrentDictionary<string, Task> instances = new(StringComparer.Ordinal);
+
     private Task watching = Task.CompletedTask;
 
     private ServiceLogs()
@@ -32,9 +34,8 @@ public sealed class ServiceLogs : IAsyncDisposable
         Ensure.That(services).IsNotNull();
 
         var logs = app.Services.GetRequiredService<ResourceLoggerService>();
-        var model = app.Services.GetRequiredService<DistributedApplicationModel>();
         var watched = new ServiceLogs();
-        watched.watching = Task.WhenAll(services.Select(service => watched.WatchAsync(logs, model.Resources.Single(resource => resource.Name == service), stop)));
+        watched.watching = watched.FollowAsync(app.ResourceNotifications, logs, services.ToHashSet(StringComparer.Ordinal), stop);
         return watched;
     }
 
@@ -44,19 +45,49 @@ public sealed class ServiceLogs : IAsyncDisposable
     /// <summary>The last line the service logged, or <c>null</c> where it has logged nothing this run.</summary>
     public LastLine? LastLineOf(string service) => last.GetValueOrDefault(service);
 
-    public async ValueTask DisposeAsync() => await watching;
+    public async ValueTask DisposeAsync()
+    {
+        await watching;
+        await Task.WhenAll(instances.Values);
+    }
 
-    private Task WatchAsync(ResourceLoggerService logs, IResource resource, CancellationToken stop) => Task.Run(
+    /// <summary>
+    /// Watches each service's log under the name its instance runs as. A host's lines are kept under that name, with a
+    /// suffix the orchestrator gives it as the app starts, not under the model's name: watched by the model's resource
+    /// before the start, a log stays empty. The notifications name each instance as soon as it exists, and the log
+    /// service replays what an instance logged before it is watched.
+    /// </summary>
+    private Task FollowAsync(ResourceNotificationService notifications, ResourceLoggerService logs, HashSet<string> services, CancellationToken stop) => Task.Run(
         async () =>
         {
             try
             {
-                await foreach (var batch in logs.WatchAsync(resource).WithCancellation(stop))
+                await foreach (var change in notifications.WatchAsync(stop))
+                {
+                    if (services.Contains(change.Resource.Name) && !instances.ContainsKey(change.ResourceId))
+                    {
+                        instances[change.ResourceId] = WatchAsync(logs, change.Resource.Name, change.ResourceId, stop);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                // The run is over.
+            }
+        },
+        CancellationToken.None);
+
+    private Task WatchAsync(ResourceLoggerService logs, string service, string instance, CancellationToken stop) => Task.Run(
+        async () =>
+        {
+            try
+            {
+                await foreach (var batch in logs.WatchAsync(instance).WithCancellation(stop))
                 {
                     var seen = TimeProvider.System.GetUtcNow();
                     foreach (var line in batch)
                     {
-                        Record(resource.Name, line.Content, seen);
+                        Record(service, line.Content, seen);
                     }
                 }
             }
