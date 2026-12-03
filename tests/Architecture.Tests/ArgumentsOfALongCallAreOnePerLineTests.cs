@@ -74,4 +74,71 @@ public class ArgumentsOfALongCallAreOnePerLineTests
 
         ArgumentsOfALongCallAreOnePerLine.Violations("src/Probe/Calls.cs", source).ShouldBeEmpty();
     }
+
+    [Fact]
+    public void A_partly_wrapped_call_whose_arguments_still_share_a_long_line_fails_the_rule()
+    {
+        const string source = """
+            namespace Probe;
+
+            public static class Calls
+            {
+                public static async Task RunAsync()
+                {
+                    var access = await ComplianceAccess.RequireAsync(
+                        members, command.By, command.Pharmacy, Capability.AssignCourses, cancellationToken, anotherArgument, yetAnotherArgument);
+                }
+            }
+            """;
+
+        var violation = ArgumentsOfALongCallAreOnePerLine.Violations(
+            "src/Probe/Calls.cs",
+            source).ShouldHaveSingleItem();
+
+        violation.ShouldContain("src/Probe/Calls.cs:8");
+    }
+
+    [Fact]
+    public void A_long_call_whose_closing_parenthesis_alone_moves_to_the_next_line_fails_the_rule()
+    {
+        const string source = """
+            namespace Probe;
+
+            public static class Calls
+            {
+                public static async Task RunAsync()
+                {
+                    var access = await ComplianceAccess.RequireAsync(members, command.By, command.Pharmacy, Capability.AssignCourses, cancellationToken
+                    );
+                }
+            }
+            """;
+
+        var violation = ArgumentsOfALongCallAreOnePerLine.Violations(
+            "src/Probe/Calls.cs",
+            source).ShouldHaveSingleItem();
+
+        violation.ShouldContain("src/Probe/Calls.cs:7");
+    }
+
+    [Fact]
+    public void A_multi_line_argument_followed_by_another_on_a_short_line_passes_the_rule()
+    {
+        const string source = """
+            namespace Probe;
+
+            public static class Calls
+            {
+                public static void Run()
+                {
+                    builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
+                    {
+                        options.RecordException = true;
+                    }, name);
+                }
+            }
+            """;
+
+        ArgumentsOfALongCallAreOnePerLine.Violations("src/Probe/Calls.cs", source).ShouldBeEmpty();
+    }
 }
