@@ -50,7 +50,7 @@ public sealed class FakeKeycloak
 
     private readonly List<IReadOnlyDictionary<string, string>> tokenRequests = [];
 
-    /// <summary>The web client's redirect URI: the web app's origin with a slash, which the realm allows (http://localhost:5173/*).</summary>
+    /// <summary>The web client's redirect URI: the web app's origin with a slash, which the realm allows exactly, as the published realm does (#601).</summary>
     public static string RedirectUri => FakeApplication.WebOrigin.ToString();
 
     /// <summary>Staging's redirect URI: the edge's origin, which serves the web app there.</summary>
