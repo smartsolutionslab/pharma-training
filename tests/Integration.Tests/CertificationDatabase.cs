@@ -9,8 +9,6 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 internal static class CertificationDatabase
 {
-    private static readonly TimeSpan WaitTimeout = Broker.DeliveryTimeout;
-
     // Seven attempts, the waits doubling from 1 to 32 seconds, take about a minute before the dead letter.
     private static readonly TimeSpan DeadLetterTimeout = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
@@ -46,30 +44,11 @@ internal static class CertificationDatabase
     /// The barrier: Certification's durable inbox marks the envelope handled once its consumer is done with it. A later
     /// message is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    public static async Task WaitUntilHandledAsync(
+    public static Task WaitUntilHandledAsync(
         AspireFixture aspire,
         Guid messageId,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(aspire, cancellationToken);
-        var started = TimeProvider.System.GetTimestamp();
-        while (true)
-        {
-            await using var command = new NpgsqlCommand(
-                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
-                connection);
-            command.Parameters.AddWithValue("id", messageId);
-            var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled") return;
-
-            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
-            {
-                throw new TimeoutException($"Certification's inbox held envelope {messageId} as {status ?? "nothing"}, not Handled, after {WaitTimeout.TotalSeconds} s.");
-            }
-
-            await Task.Delay(PollInterval, cancellationToken);
-        }
-    }
+        CancellationToken cancellationToken) =>
+        InboxWait.WaitUntilHandledAsync(aspire, "certification", messageId, cancellationToken);
 
     /// <summary>
     /// Waits until Certification has given up on the envelope, after its retries (about a minute), and answers the reason

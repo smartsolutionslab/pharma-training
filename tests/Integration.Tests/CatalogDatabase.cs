@@ -6,37 +6,15 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>Catalog's side of the tests: the barrier that Catalog's inbox handled an envelope, and its tables read directly.</summary>
 internal static class CatalogDatabase
 {
-    private static readonly TimeSpan WaitTimeout = Broker.DeliveryTimeout;
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
-
     /// <summary>
     /// The barrier: Catalog's durable inbox marks the envelope handled once its consumer is done with it. A later message
     /// is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    public static async Task WaitUntilHandledAsync(
+    public static Task WaitUntilHandledAsync(
         AspireFixture aspire,
         Guid messageId,
-        CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(aspire, cancellationToken);
-        var started = TimeProvider.System.GetTimestamp();
-        while (true)
-        {
-            await using var command = new NpgsqlCommand(
-                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
-                connection);
-            command.Parameters.AddWithValue("id", messageId);
-            var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled") return;
-
-            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
-            {
-                throw new TimeoutException($"Catalog's inbox held envelope {messageId} as {status ?? "nothing"}, not Handled, after {WaitTimeout.TotalSeconds} s.");
-            }
-
-            await Task.Delay(PollInterval, cancellationToken);
-        }
-    }
+        CancellationToken cancellationToken) =>
+        InboxWait.WaitUntilHandledAsync(aspire, "catalog", messageId, cancellationToken);
 
     /// <summary>The rows a counting query finds for the id.</summary>
     public static async Task<long> CountAsync(

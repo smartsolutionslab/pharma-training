@@ -1,8 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Aspire.Hosting.Testing;
-using Npgsql;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -661,32 +659,10 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     /// Barrier (b): Catalog's durable inbox marks the envelope handled once its consumer is done with it. A later message
     /// is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    private async Task WaitUntilHandledAsync(
+    private Task WaitUntilHandledAsync(
         Guid messageId,
-        CancellationToken cancellationToken)
-    {
-        var connectionString = await aspire.App.GetConnectionStringAsync("catalog-database", cancellationToken)
-            ?? throw new InvalidOperationException("Catalog's database has no connection string.");
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(cancellationToken);
-        var started = TimeProvider.System.GetTimestamp();
-        while (true)
-        {
-            await using var command = new NpgsqlCommand(
-                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
-                connection);
-            command.Parameters.AddWithValue("id", messageId);
-            var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled") return;
-
-            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
-            {
-                throw new TimeoutException($"Catalog's inbox held envelope {messageId} as {status ?? "nothing"}, not Handled, after {WaitTimeout.TotalSeconds} s.");
-            }
-
-            await Task.Delay(PollInterval, cancellationToken);
-        }
-    }
+        CancellationToken cancellationToken) =>
+        CatalogDatabase.WaitUntilHandledAsync(aspire, messageId, cancellationToken);
 
     /// <summary>Barrier (c): every entry of the course in the list, read a page at a time until the pages run out.</summary>
     private static async Task<List<ListedCourse>> ListedAsync(

@@ -219,6 +219,38 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         Directory.Exists(AspireFixture.DumpDirectory).ShouldBeTrue("The fixture creates the dump directory before the hosts start.");
     }
 
+    /// <summary>
+    /// #590: every service host logs at Debug each message it takes from Service Bus, in the test run only: the fixture
+    /// raises that one category on every host, and no committed setting does.
+    /// </summary>
+    [Fact]
+    public async Task Every_service_host_logs_what_it_takes_from_service_bus_in_the_test_run()
+    {
+        const string ReceiveLogLevel = "Logging__LogLevel__SmartSolutionsLab.PharmaTraining.Host.Messaging.ReceivedEnvelopeLog";
+        var model = aspire.App.Services.GetRequiredService<DistributedApplicationModel>();
+        var execution = aspire.App.Services.GetRequiredService<DistributedApplicationExecutionContext>();
+
+        foreach (var service in aspire.Services)
+        {
+            var resource = model.Resources.OfType<DotnetProjectResource>().Single(each => each.Name == service);
+            var context = new EnvironmentCallbackContext(
+                execution,
+                resource,
+                cancellationToken: TestContext.Current.CancellationToken);
+            foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
+            {
+                await callback.Callback(context);
+            }
+
+            context.EnvironmentVariables.ShouldContainKey(
+                ReceiveLogLevel,
+                $"{service} does not log what it takes from Service Bus.");
+            context.EnvironmentVariables[ReceiveLogLevel].ShouldBe(
+                "Debug",
+                $"{service} logs what it takes from Service Bus at another level.");
+        }
+    }
+
     /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
     private Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken) => StopAsync(
         ComplianceResource,

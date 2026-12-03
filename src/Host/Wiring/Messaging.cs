@@ -113,9 +113,16 @@ public static class Messaging
                         .ExcludeTypes(local.Contains)
                         .ConfigureListeners((listener, _) => listener
                             .TopicIsExternallyOwned()
-                            .UseInterop((runtime, endpoint) => new IncomingEnvelopeGuard(new Wolverine.AzureServiceBus.Internal.AzureServiceBusEnvelopeMapper(
-                                endpoint,
-                                runtime)))));
+                            // The mapping is the one point every message from Service Bus passes before the inbox stores it, so
+                            // the receive log wraps it there: at Debug, which only the integration tests turn on, it names each
+                            // envelope a listener takes (#590).
+                            .UseInterop((runtime, endpoint) => new ReceivedEnvelopeLog(
+                                new IncomingEnvelopeGuard(new Wolverine.AzureServiceBus.Internal.AzureServiceBusEnvelopeMapper(
+                                    endpoint,
+                                    runtime)),
+                                endpoint.Uri,
+                                runtime.LoggerFactory.CreateLogger<ReceivedEnvelopeLog>(),
+                                runtime.Services.GetRequiredService<TimeProvider>()))));
 
                 options.Discovery.DisableConventionalDiscovery();
                 options.Discovery.CustomizeHandlerDiscovery(query => query.Includes.WithNameSuffix("Consumer"));
