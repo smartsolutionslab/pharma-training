@@ -13,8 +13,12 @@ public static class ServiceBusTrace
     /// <summary>The variable, read from the test process, that names the directory to trace into.</summary>
     public const string Variable = "PHARMA_SERVICE_BUS_TRACE";
 
-    /// <summary>The directory to trace into, or <c>null</c> where the variable is unset or blank.</summary>
-    public static string? Directory(string? variable) => string.IsNullOrWhiteSpace(variable) ? null : variable;
+    /// <summary>
+    /// The directory to trace into, made absolute against the test process's working directory, or <c>null</c> where the
+    /// variable is unset or blank. Each host resolves a relative path against its own working directory, so a relative one
+    /// would scatter the traces.
+    /// </summary>
+    public static string? Directory(string? variable) => string.IsNullOrWhiteSpace(variable) ? null : Path.GetFullPath(variable);
 
     /// <summary>The environment a service host is given to trace its receive links into <paramref name="directory"/>.</summary>
     public static IReadOnlyDictionary<string, string> EnvironmentFor(string service, string directory)
