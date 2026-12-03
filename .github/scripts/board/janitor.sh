@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Returns lapsed claims to Todo (board protocol, docs/adr). Run on a schedule.
 # A claim lapses when its agent/ branch has no open pull request and no commit (the claim is one) within the lease.
+# A claim whose branch is gone (deleted after a merge, or by hand) holds nothing, and its label comes off too.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 now="$(board_now)"
@@ -94,3 +95,52 @@ board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { 
   fi
 done
 
+# An open issue labelled agent:claimed without an agent/ branch: the lock is gone, but the label keeps next.sh away,
+# and the loop above, which starts from the branches, never sees it. A claim pushes its branch before it labels the
+# issue, so a label without a branch is one whose branch was deleted, typically by a merge that left the issue open.
+# Deleting a branch closes its pull request, so no open one can still hold the claim. Unknown is not "none": an issue
+# or the branches that cannot be read leave the issue alone.
+if ! claimed="$(board_issues "labels=$(board_uri agent:claimed)")"; then
+  echo "The claimed issues could not be listed (above); claims without a branch wait for the next run." >&2
+  claimed="[]"
+fi
+jq -r '.[].number' <<< "$claimed" | while read -r issue; do
+  [ -n "$issue" ] || continue
+  branch="$(board_branch_for "$issue")" || continue
+  [ -z "$branch" ] || continue
+  # The list is a snapshot: read the issue again, so one closed, unclaimed or released meanwhile is left as it is.
+  issue_state="$(board_issue "$issue")" || continue
+  [ "$(jq -r .state <<< "$issue_state")" = open ] || continue
+  jq -e 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state" > /dev/null || continue
+  escalated=false
+  if jq -e 'any(.labels[]; .name == "agent:blocked" or (.name | startswith("needs:")))' <<< "$issue_state" > /dev/null; then
+    escalated=true
+  fi
+  assigned=false
+  if jq -e '(.assignees | length) > 0' <<< "$issue_state" > /dev/null; then
+    assigned=true
+  fi
+
+  board_unclaim "$issue" || continue
+  # A claim that pushed the branch meanwhile holds the issue: its label goes back on, and the fields are its own. A
+  # branch that cannot be read is treated the same way, so the next run looks again rather than a claim losing its label.
+  if ! branch="$(board_branch_for "$issue")" || { [ -n "$branch" ] && ! { head="$(board_fetch "$branch")" && board_parked "$head"; }; }; then
+    board_add_label "$issue" agent:claimed
+    continue
+  fi
+
+  # An escalation keeps its executor for the developer and shows Blocked; an issue with a human assignee is theirs, and
+  # its fields stay; anything else is back in Todo.
+  read_items || continue
+  status="$(status_of "$issue")" || continue
+  if [ "$escalated" = true ]; then
+    if [ "$status" = Claimed ]; then
+      board_status "$issue" Blocked
+    fi
+  elif [ "$assigned" = false ]; then
+    board_status "$issue" Todo
+    board_executor "$issue" ""
+  fi
+  board_comment "$issue" "The claim on #$issue held nothing: its \`agent/$issue\` branch is gone and no pull request is open from it, so \`agent:claimed\` came off. A merge that leaves the issue open deletes the branch; if work remains, the next claim starts a new branch."
+  echo "Took agent:claimed off #$issue: its branch is gone."
+done

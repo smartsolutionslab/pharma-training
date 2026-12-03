@@ -1,6 +1,6 @@
 name: board-janitor
 
-# Returns lapsed claims to Todo (board protocol, docs/adr).
+# Returns lapsed claims to Todo, and takes agent:claimed off issues whose branch is gone (board protocol, docs/adr).
 on:
   schedule:
     - cron: "17 * * * *"
