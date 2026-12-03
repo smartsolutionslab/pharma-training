@@ -40,8 +40,10 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    # Measured (#519): about 10 minutes per shard, the build and the application's start included; twice that.
-    timeout-minutes: 20
+    # Measured (#519): about 10 minutes per shard, the build and the application's start included. The test step stops at
+    # 18 (#580); the job's limit leaves room around it for checkout, setup and the build (about two minutes) and for the
+    # diagnostics and the dump upload after a failure, so those still run when the tests run long.
+    timeout-minutes: 25
     strategy:
       # Every shard runs to the end, so one failing shard does not hide another's failures.
       fail-fast: false
@@ -68,16 +70,31 @@ jobs:
         with:
           node-version: 26
       - name: Test
+        # Well below the job's limit, so a shard that runs long fails this step instead of having the job cancelled, and
+        # the steps below still run and show what happened (#580).
+        timeout-minutes: 18
         run: bash .github/scripts/integration-shard.sh run ${{ matrix.shard }} 3 coverage
-      # A service host that ends without a word (#543) may have been killed by the kernel, which only the kernel's log
-      # tells; on a failure the job shows its kills and the runner's memory. The fixture names any stopped service with
-      # its exit code in the test log ("Service host … stopped").
+      # A service host that ends without a word (#543, #580) may have been killed by the kernel or by systemd-oomd, or
+      # crashed natively, which only the kernel's log and the journal tell; on a failure or a cancelled run the job shows
+      # them and the runner's memory. The fixture names any stopped service in the test log ("Service host … stopped"),
+      # with the memory the machine had at that moment.
       - name: Kernel kills and memory
-        if: failure()
+        if: failure() || cancelled()
         run: |
           free -m
+          cat /proc/pressure/memory || true
           # The echo sits inside the braces: the step runs without pipefail, so after the pipe only tail's status counts (#545).
-          { sudo dmesg --ctime | grep -iE 'out of memory|oom|killed process' || echo "No kill in the kernel's log."; } | tail -n 20
+          { sudo dmesg --ctime | grep -iE 'out of memory|oom|killed process|segfault|traps:|general protection' || echo "No kill or crash in the kernel's log."; } | tail -n 20
+          { sudo journalctl --no-pager -u systemd-oomd 2> /dev/null | grep -iE 'kill' || echo "No kill by systemd-oomd."; } | tail -n 20
+          ls -l /tmp/pharma-training-dumps 2> /dev/null || echo "No dump: no service host crashed natively."
+      # The mini dumps of service hosts that crashed natively (AspireFixture.DumpDirectory, #580); none for a SIGKILL.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() || cancelled()
+        with:
+          name: dumps-integration-${{ matrix.shard }}
+          path: /tmp/pharma-training-dumps/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-integration-${{ matrix.shard }}

@@ -12,7 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// password, never a password-based administrator, at an https Keycloak and an https Mailpit behind its basic auth. Once
 /// the edge's <c>/api/config.json</c> is read, <see cref="TryAccept"/> checks what it reports before any credential is sent:
 /// with the target Staging the deployment must be staging, and the realm users sign in at must be https on Keycloak's
-/// host; with Local, loopback. A refusal names the key, never its value.
+/// host; with Local, loopback. <c>MediaMirror</c>, a setting for tests alone (docs/adr/0056), is accepted only with the
+/// target Local and a loopback http(s) URL. A refusal names the key, never its value.
 /// </summary>
 internal sealed record SeederSettings(
     bool Staging,
@@ -26,7 +27,8 @@ internal sealed record SeederSettings(
     string? ClientId,
     string? ClientSecret,
     string? UserPassword,
-    TimeSpan PollTimeout)
+    TimeSpan PollTimeout,
+    Uri? MediaMirror)
 {
     private const string Section = "DemoSeeder";
 
@@ -38,10 +40,7 @@ internal sealed record SeederSettings(
     /// <summary>The password a demo user signs in with: the staging secret, or locally their username.</summary>
     public string PasswordOf(string username) => UserPassword ?? username;
 
-    public static bool TryRead(
-        IConfiguration configuration,
-        [NotNullWhen(true)] out SeederSettings? settings,
-        [NotNullWhen(false)] out string? refusal)
+    public static bool TryRead(IConfiguration configuration, [NotNullWhen(true)] out SeederSettings? settings, [NotNullWhen(false)] out string? refusal)
     {
         settings = null;
         var target = Value(configuration, "Target");
@@ -59,7 +58,10 @@ internal sealed record SeederSettings(
             return false;
         }
 
-        if (!TryUri(configuration, "KeycloakAdminUrl", out var keycloakAdminUrl, out refusal)) return false;
+        if (!TryUri(configuration, "KeycloakAdminUrl", out var keycloakAdminUrl, out refusal))
+        {
+            return false;
+        }
 
         // Every address the run sends a credential to: the edge (users' tokens), Keycloak (the administrator's password
         // or the client's secret) and Mailpit (its basic auth on staging).
@@ -89,9 +91,7 @@ internal sealed record SeederSettings(
         {
             if (adminUser is not null || adminPassword is not null)
             {
-                refusal = Refused(
-                    adminPassword is not null ? "AdminPassword" : "AdminUser",
-                    "is not accepted with the target Staging, which administers users with its client alone");
+                refusal = Refused(adminPassword is not null ? "AdminPassword" : "AdminUser", "is not accepted with the target Staging, which administers users with its client alone");
                 return false;
             }
 
@@ -114,28 +114,29 @@ internal sealed record SeederSettings(
 
         var pollTimeout = DefaultPollTimeout;
         var poll = Value(configuration, "PollTimeout");
-        if (poll is not null && (!TimeSpan.TryParse(
-            poll,
-            CultureInfo.InvariantCulture,
-            out pollTimeout) || pollTimeout <= TimeSpan.Zero))
+        if (poll is not null && (!TimeSpan.TryParse(poll, CultureInfo.InvariantCulture, out pollTimeout) || pollTimeout <= TimeSpan.Zero))
         {
             refusal = Refused("PollTimeout", "must be a positive time span, such as 00:10:00");
             return false;
         }
 
-        settings = new SeederSettings(
-            staging,
-            edgeUrl,
-            webOrigin,
-            mailpitUrl,
-            mailpitAuth,
-            keycloakAdminUrl,
-            adminUser,
-            adminPassword,
-            clientId,
-            clientSecret,
-            userPassword,
-            pollTimeout);
+        Uri? mediaMirror = null;
+        if (Value(configuration, "MediaMirror") is not null)
+        {
+            if (!TryUri(configuration, "MediaMirror", out mediaMirror, out refusal))
+            {
+                return false;
+            }
+
+            // The mirror serves a test's synthetic bytes, which are not checked against the manifest: never on staging.
+            if (staging || !mediaMirror.IsLoopback)
+            {
+                refusal = Refused("MediaMirror", "is a setting for tests alone: it must name a loopback host, with the target Local");
+                return false;
+            }
+        }
+
+        settings = new SeederSettings(staging, edgeUrl, webOrigin, mailpitUrl, mailpitAuth, keycloakAdminUrl, adminUser, adminPassword, clientId, clientSecret, userPassword, pollTimeout, mediaMirror);
         refusal = null;
         return true;
     }
@@ -145,17 +146,12 @@ internal sealed record SeederSettings(
     /// deployment staging (production's edge is https too) and a realm that is https on Keycloak's host; with Local, a
     /// loopback realm. Answers the realm users sign in at and its web client.
     /// </summary>
-    public bool TryAccept(
-        JsonNode configuration,
-        [NotNullWhen(true)] out EdgeRealm? realm,
-        [NotNullWhen(false)] out string? refusal)
+    public bool TryAccept(JsonNode configuration, [NotNullWhen(true)] out EdgeRealm? realm, [NotNullWhen(false)] out string? refusal)
     {
         realm = null;
         if (Staging && Json.Text(configuration, "environment") != StagingEnvironment)
         {
-            refusal = Reported(
-                "environment",
-                $"must be {StagingEnvironment} with the target Staging; the seeder seeds no other deployment");
+            refusal = Reported("environment", $"must be {StagingEnvironment} with the target Staging; the seeder seeds no other deployment");
             return false;
         }
 
@@ -171,14 +167,9 @@ internal sealed record SeederSettings(
             return false;
         }
 
-        if (Staging && (authority.Scheme != Uri.UriSchemeHttps || !string.Equals(
-            authority.Host,
-            KeycloakAdminUrl.Host,
-            StringComparison.OrdinalIgnoreCase)))
+        if (Staging && (authority.Scheme != Uri.UriSchemeHttps || !string.Equals(authority.Host, KeycloakAdminUrl.Host, StringComparison.OrdinalIgnoreCase)))
         {
-            refusal = Reported(
-                "oidcAuthority",
-                $"must be https on the host of {Section}:KeycloakAdminUrl with the target Staging");
+            refusal = Reported("oidcAuthority", $"must be https on the host of {Section}:KeycloakAdminUrl with the target Staging");
             return false;
         }
 
@@ -193,24 +184,15 @@ internal sealed record SeederSettings(
         return true;
     }
 
-    private static string? Value(
-        IConfiguration configuration,
-        string key)
+    private static string? Value(IConfiguration configuration, string key)
     {
         var value = configuration[$"{Section}:{key}"];
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
-    private static bool TryUri(
-        IConfiguration configuration,
-        string key,
-        [NotNullWhen(true)] out Uri? uri,
-        [NotNullWhen(false)] out string? refusal)
+    private static bool TryUri(IConfiguration configuration, string key, [NotNullWhen(true)] out Uri? uri, [NotNullWhen(false)] out string? refusal)
     {
-        if (Uri.TryCreate(
-            Value(configuration, key),
-            UriKind.Absolute,
-            out uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        if (Uri.TryCreate(Value(configuration, key), UriKind.Absolute, out uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
         {
             refusal = null;
             return true;
@@ -221,11 +203,7 @@ internal sealed record SeederSettings(
         return false;
     }
 
-    private static string Refused(
-        string key,
-        string reason) => $"Demo data: the settings were refused: {Section}:{key} {reason}.";
+    private static string Refused(string key, string reason) => $"Demo data: the settings were refused: {Section}:{key} {reason}.";
 
-    private static string Reported(
-        string field,
-        string reason) => $"Demo data: the edge was refused: /api/config.json's {field} {reason}.";
+    private static string Reported(string field, string reason) => $"Demo data: the edge was refused: /api/config.json's {field} {reason}.";
 }

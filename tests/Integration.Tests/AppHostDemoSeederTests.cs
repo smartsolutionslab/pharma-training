@@ -58,6 +58,23 @@ public class AppHostDemoSeederTests
             "DemoSeeder:Enabled=false switches the seeder off.");
     }
 
+    /// <summary>
+    /// <c>DemoSeeder:MediaMirror</c> (#505) is a setting for the integration test alone: run locally, the seeder downloads
+    /// the stock media from their CDNs and checks every byte against the manifest.
+    /// </summary>
+    [Fact]
+    public async Task The_AppHost_never_sets_the_media_mirror()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(ModelTimeout);
+        await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(timeout.Token);
+        var seeder = builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == Seeder);
+
+        var environment = await EnvironmentAsync(builder, seeder);
+
+        environment.Keys.ShouldNotContain("DemoSeeder__MediaMirror", "The AppHost never points the seeder at a media mirror.");
+    }
+
     [Fact]
     public async Task The_seeder_is_a_resource_of_run_mode_alone()
     {

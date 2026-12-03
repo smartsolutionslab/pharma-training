@@ -20,7 +20,7 @@ internal static class AssessmentDatabase
 
     public const string CompletedType = "SmartSolutionsLab.PharmaTraining.Contracts.Learning.ContentCompletedV1";
 
-    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WaitTimeout = Broker.DeliveryTimeout;
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan ResourceTimeout = TimeSpan.FromMinutes(2);
 

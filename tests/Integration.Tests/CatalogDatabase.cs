@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>Catalog's side of the tests: the barrier that Catalog's inbox handled an envelope, and its tables read directly.</summary>
 internal static class CatalogDatabase
 {
-    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WaitTimeout = Broker.DeliveryTimeout;
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     /// <summary>

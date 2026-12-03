@@ -5,7 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 
 /// <summary>
 /// The application as the seeder sees it, behind one <see cref="HttpMessageHandler"/>: the edge (every module under
-/// <c>/api</c>), Keycloak (sign-in and the admin API) and Mailpit, each at its own loopback origin. Every request is
+/// <c>/api</c>), Keycloak (sign-in and the admin API) and Mailpit, each at its own loopback origin, the blob storage
+/// Editorial's upload URLs point at (<see cref="Storage"/>) and the stock CDNs a test serves media at (<see cref="Media"/>),
+/// recorded as <c>blob</c> and <c>media</c>. Every request is
 /// recorded with the fake clock's time; a request no part has a route for answers 501, so the test names it.
 /// </summary>
 public sealed class FakeApplication : HttpMessageHandler
@@ -42,7 +44,9 @@ public sealed class FakeApplication : HttpMessageHandler
         this.time = time;
         Identity = new FakeKeycloak();
         Mail = new FakeMailpit(time);
-        Api = new FakeEdge(Identity, Mail, time);
+        Storage = new FakeStorage();
+        Media = new FakeMediaHost();
+        Api = new FakeEdge(Identity, Mail, Storage, time);
     }
 
     public FakeKeycloak Identity { get; }
@@ -50,6 +54,10 @@ public sealed class FakeApplication : HttpMessageHandler
     public FakeMailpit Mail { get; }
 
     public FakeEdge Api { get; }
+
+    public FakeStorage Storage { get; }
+
+    public FakeMediaHost Media { get; }
 
     public IReadOnlyList<RecordedRequest> Requests
     {
@@ -65,6 +73,12 @@ public sealed class FakeApplication : HttpMessageHandler
     /// <summary>The requests to the edge, in order.</summary>
     public IReadOnlyList<RecordedRequest> EdgeRequests => [.. Requests.Where(request => request.Origin == "edge")];
 
+    /// <summary>The requests to the blob storage, in order.</summary>
+    public IReadOnlyList<RecordedRequest> BlobRequests => [.. Requests.Where(request => request.Origin == "blob")];
+
+    /// <summary>The requests to the media hosts (the stock CDNs or a mirror), in order.</summary>
+    public IReadOnlyList<RecordedRequest> MediaRequests => [.. Requests.Where(request => request.Origin == "media")];
+
     /// <summary>Forgets the requests recorded so far; the application's state stays.</summary>
     public void Forget()
     {
@@ -79,10 +93,7 @@ public sealed class FakeApplication : HttpMessageHandler
     /// <paramref name="after"/> such requests have been answered as usual, answers 500 once and changes nothing: a run
     /// that stops there.
     /// </summary>
-    public void FailOnce(
-        HttpMethod method,
-        string template,
-        int after = 0)
+    public void FailOnce(HttpMethod method, string template, int after = 0)
     {
         lock (gate)
         {
@@ -95,10 +106,7 @@ public sealed class FakeApplication : HttpMessageHandler
     /// <paramref name="exception"/> from the handler, once, and changes nothing: a timeout (HttpClient's
     /// <see cref="TaskCanceledException"/>) or another exception the run did not expect at that step.
     /// </summary>
-    public void ThrowOnce(
-        HttpMethod method,
-        string template,
-        Exception exception)
+    public void ThrowOnce(HttpMethod method, string template, Exception exception)
     {
         lock (gate)
         {
@@ -106,58 +114,41 @@ public sealed class FakeApplication : HttpMessageHandler
         }
     }
 
-    protected override async Task<HttpResponseMessage> SendAsync(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        ReadOnlyMemory<byte> content = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+        var body = System.Text.Encoding.UTF8.GetString(content.Span);
         var uri = request.RequestUri ?? throw new InvalidOperationException("A request without a URI.");
         var origin = new Uri(uri.GetLeftPart(UriPartial.Authority));
-        var cookie = request.Headers.TryGetValues(
-            "Cookie",
-            out var cookies) ? string.Join("; ", cookies) : string.Empty;
+        var cookie = request.Headers.TryGetValues("Cookie", out var cookies) ? string.Join("; ", cookies) : string.Empty;
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (header, values) in request.Headers.Concat(request.Content?.Headers ?? Enumerable.Empty<KeyValuePair<string, IEnumerable<string>>>()))
+        {
+            headers[header] = string.Join(", ", values);
+        }
         lock (gate)
         {
             var name = origin == EdgeUrl || origin == StagingEdgeUrl ? "edge"
                 : origin == KeycloakUrl || origin == StagingKeycloakUrl ? "keycloak"
                 : origin == MailpitUrl || origin == StagingMailpitUrl ? "mailpit"
+                : origin == new Uri(Storage.Origin.GetLeftPart(UriPartial.Authority)) ? "blob"
+                : Media.Serves(origin) ? "media"
                 : origin.ToString();
-            var path = name == "edge" && uri.AbsolutePath.StartsWith(
-                "/api/",
-                StringComparison.Ordinal) ? uri.AbsolutePath[4..] : uri.AbsolutePath;
-            var throwing = thrown.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(
-                each.Template,
-                path,
-                out _));
+            var path = name == "edge" && uri.AbsolutePath.StartsWith("/api/", StringComparison.Ordinal) ? uri.AbsolutePath[4..] : uri.AbsolutePath;
+            var throwing = thrown.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(each.Template, path, out _));
             if (throwing is not null)
             {
                 thrown.Remove(throwing);
-                requests.Add(new RecordedRequest(
-                    name,
-                    request.Method.Method,
-                    path,
-                    uri.Query,
-                    throwing.Template,
-                    null,
-                    body,
-                    cookie,
-                    time.GetUtcNow(),
-                    0));
+                requests.Add(new RecordedRequest(name, request.Method.Method, path, uri.Query, throwing.Template, null, body, cookie, time.GetUtcNow(), 0) { Address = uri, Headers = headers, Content = content });
                 throw throwing.Exception;
             }
 
-            var failure = failures.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(
-                each.Template,
-                path,
-                out _));
+            var failure = failures.FirstOrDefault(each => each.Method == request.Method.Method && FakeRoute.TryMatch(each.Template, path, out _));
             FakeAnswer answer;
             if (failure is not null && failure.After == 0)
             {
                 failures.Remove(failure);
-                answer = new FakeAnswer(
-                    failure.Template,
-                    null,
-                    new HttpResponseMessage(HttpStatusCode.InternalServerError));
+                answer = new FakeAnswer(failure.Template, null, new HttpResponseMessage(HttpStatusCode.InternalServerError));
             }
             else
             {
@@ -171,29 +162,18 @@ public sealed class FakeApplication : HttpMessageHandler
                     "edge" => Api.Handle(request, body),
                     "keycloak" => Identity.Handle(request, body, cookie),
                     "mailpit" => Mail.Handle(request),
+                    "blob" => new FakeAnswer(string.Empty, null, Storage.Handle(request, content)),
+                    "media" => new FakeAnswer(string.Empty, null, Media.Handle(request)),
                     _ => new FakeAnswer(string.Empty, null, FakeResponses.Unscripted(request)),
                 };
             }
 
-            requests.Add(new RecordedRequest(
-                name,
-                request.Method.Method,
-                path,
-                uri.Query,
-                answer.Route,
-                answer.User,
-                body,
-                cookie,
-                time.GetUtcNow(),
-                (int)answer.Response.StatusCode));
+            requests.Add(new RecordedRequest(name, request.Method.Method, path, uri.Query, answer.Route, answer.User, body, cookie, time.GetUtcNow(), (int)answer.Response.StatusCode) { Address = uri, Headers = headers, Content = content });
             return answer.Response;
         }
     }
 
-    private sealed class Failure(
-        string method,
-        string template,
-        int after)
+    private sealed class Failure(string method, string template, int after)
     {
         public string Method { get; } = method;
 
@@ -202,8 +182,5 @@ public sealed class FakeApplication : HttpMessageHandler
         public int After { get; set; } = after;
     }
 
-    private sealed record Thrown(
-        string Method,
-        string Template,
-        Exception Exception);
+    private sealed record Thrown(string Method, string Template, Exception Exception);
 }

@@ -18,7 +18,15 @@ public static class Broker
 
     private const string ManagementEndpoint = "emulatorhealth";
 
-    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// How long a test waits for a delivery through Service Bus to arrive. The emulator can hold a message for about one
+    /// lock period, the subscriptions' default of a minute, before it delivers it: in run 46941825430 an envelope reached
+    /// Compliance's and Catalog's subscriptions at the same moment, 60 s after it was sent, with nothing delivered on that
+    /// topic in between (#581). The 30 s the tests had under RabbitMQ is shorter than that.
+    /// </summary>
+    public static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(90);
+
+    private static readonly TimeSpan WaitTimeout = DeliveryTimeout;
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
