@@ -15,6 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class AspireFixtureServicesTests(AspireFixture aspire)
 {
     private const string ComplianceResource = "compliance";
+    private const string EdgeResource = "host";
 
     [Fact]
     public void Every_service_host_is_watched_and_no_one_shot_runner_is()
@@ -100,9 +101,11 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             var clock = System.Diagnostics.Stopwatch.StartNew();
 
             var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken));
+            var prefixed = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/api/compliance/me/assignments", UriKind.Relative), cancellationToken));
 
-            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "The request fails at once, without retries.");
+            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "Both requests fail at once, without retries.");
             thrown.Message.ShouldContain("Service host compliance stopped", Case.Sensitive);
+            prefixed.Message.ShouldContain("Service host compliance stopped", Case.Sensitive, "a request behind the edge's /api prefix names the stop too (#584)");
         }
         finally
         {
@@ -113,6 +116,34 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         // answer, not the edge's that no destination is up.
         using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
         ((int)again.StatusCode).ShouldBeLessThan(500, $"Compliance answered {(int)again.StatusCode} after its restart.");
+    }
+
+    /// <summary>
+    /// #584: while the edge (the resource <c>host</c>) is stopped, every request through it fails at once, naming the
+    /// edge's stop, whichever service it names; once the edge runs again, requests pass as before.
+    /// </summary>
+    [Fact]
+    public async Task A_request_through_a_stopped_edge_fails_at_once_naming_the_edges_stop()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("developer");
+        try
+        {
+            await StopAsync(EdgeResource, cancellationToken);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+
+            var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken));
+
+            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "The request fails at once, without retries.");
+            thrown.Message.ShouldContain("Service host host stopped", Case.Sensitive);
+        }
+        finally
+        {
+            await StartAsync(EdgeResource);
+        }
+
+        using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
+        ((int)again.StatusCode).ShouldBeLessThan(500, $"The edge answered {(int)again.StatusCode} after its restart.");
     }
 
     /// <summary>
@@ -144,28 +175,34 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
     }
 
     /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
-    private async Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken)
+    private Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken) => StopAsync(ComplianceResource, cancellationToken);
+
+    /// <summary>Starts Compliance again, whatever happened, and waits at most two minutes until it is healthy.</summary>
+    private Task StartComplianceAsync() => StartAsync(ComplianceResource);
+
+    /// <summary>Stops the resource and waits until the fixture has recorded the stop; answers that stop.</summary>
+    private async Task<ServiceStop> StopAsync(string resource, CancellationToken cancellationToken)
     {
-        var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource);
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StopCommand, cancellationToken);
-        stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
+        var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == resource);
+        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(resource, KnownResourceCommands.StopCommand, cancellationToken);
+        stopped.Success.ShouldBeTrue($"{resource} did not stop: {stopped.Message}");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        while (aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource) == stopsBefore)
+        while (aspire.ServiceStops.Count(stop => stop.Service == resource) == stopsBefore)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(200), timeout.Token);
         }
 
-        return aspire.ServiceStops.Last(stop => stop.Service == ComplianceResource);
+        return aspire.ServiceStops.Last(stop => stop.Service == resource);
     }
 
-    /// <summary>Starts Compliance again, whatever happened, and waits at most two minutes until it is healthy.</summary>
-    private async Task StartComplianceAsync()
+    /// <summary>Starts the resource again, whatever happened, and waits at most two minutes until it is healthy.</summary>
+    private async Task StartAsync(string resource)
     {
-        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StartCommand, CancellationToken.None);
-        started.Success.ShouldBeTrue($"Compliance did not start: {started.Message}");
+        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(resource, KnownResourceCommands.StartCommand, CancellationToken.None);
+        started.Success.ShouldBeTrue($"{resource} did not start: {started.Message}");
         using var healthy = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(ComplianceResource, healthy.Token);
+        await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(resource, healthy.Token);
     }
 }
