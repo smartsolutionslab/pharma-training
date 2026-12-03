@@ -51,21 +51,22 @@ public class DemoSeederTests(AspireFixture aspire)
         var first = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
         first.ExitCode.ShouldBe(0, $"The first run failed:\n{first.Output}");
+        first.Output.ShouldContain("Demo data: seeding 3 of the 104 catalog courses");
         Regex.IsMatch(first.Output, @"Demo data: [1-9]\d* created", RegexOptions.None, MatchTimeout).ShouldBeTrue($"The first run's summary line reports what it created:\n{first.Output}");
         var seeded = await CountAsync(cancellationToken);
         seeded.ShouldSatisfyAllConditions(
             counts => counts.Pharmacies.ShouldBe($"{Rosen}, {Markt}, {Loewen}"),
             counts => counts.Members.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23"),
-            counts => counts.Versions.ShouldBe(109, "Four first versions, the Hygiene's second and the 104 catalog courses of #505."),
+            counts => counts.Versions.ShouldBe(8, "Four first versions, the Hygiene's second and the first three catalog courses of #505."),
             counts => counts.Hygiene.ShouldBe("1=Superseded, 2=Published"),
-            counts => counts.CatalogTitles.ShouldBe(108, "The four courses of #457 and the 104 catalog courses of #505."),
+            counts => counts.CatalogTitles.ShouldBe(7, "The four courses of #457 and the first three catalog courses of #505."),
             counts => counts.MatrixRows.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23", "The Löwen matrix has two pages at the default size 20."),
             counts => counts.MatrixStates.ShouldContain($"{Rosen}: Completed=1, InProgress=1, Locked=1, Open=3"),
             counts => counts.MatrixStates.ShouldContain($"{Loewen}: Completed=6, InProgress=4, Open=34"),
             counts => counts.Certificates.ShouldBe(10, "Ten certificates, each with its PDF rendered."),
             counts => counts.InvitationMails.ShouldBe(29, "One invitation to each employee's address."));
 
-        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(52, "The first run took each of the manifest's 26 videos and 26 images from the mirror.");
+        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(4, "The first run took the two videos and two images the three catalog courses use from the mirror, each once.");
 
         var second = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
