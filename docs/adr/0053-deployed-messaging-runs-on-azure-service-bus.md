@@ -168,3 +168,12 @@ secrets have nothing left to test or set, so leaving them for later pull request
   - A message the inbox cannot store is redelivered up to 20 times, then dead-lettered natively; the edge stays closed
     after the deploy until every service runs its new revision (two-phase deploy). Both recorded on #537:
     https://github.com/smartsolutionslab/pharma-training/pull/537#issuecomment-7349602461.
+
+## Amendment (#596): listeners prefetch one receive batch
+
+- **What.** Every Service Bus listener prefetches 20 messages, Wolverine's receive batch (`serviceBus.PrefetchCount(20)` in `src/Host/Wiring/Messaging.cs`; pinned by `MessagingStartupTests.A_service_prefetches_one_receive_batch_on_every_listener`).
+- **Why.** With prefetch 0, each receive grants the link credit for 20 messages, and a partial batch leaves the rest open. A message the broker sends onto that credit arrives while no receive call waits, and the SDK releases it at once. The emulator gave most of those back at once, but held some for their whole lock, a minute, and delivered them again as delivery 2. A traced run showed it message by message: six messages released 42 ms after a batch of 14 came back as delivery 2 exactly 60 s later. The same run with the prefetch released nothing and had no such delivery (39 before, 0 after).
+- **The cost.**
+  - Up to 20 messages per subscription sit locked in a replica's cache until the next receive takes them. Each service runs one replica today, so no other replica waits for them.
+  - A stopping listener releases its cache when it closes its link.
+- **Not changed.** A receive cancelled mid-batch (a host stop or a listener pause) still leaves the messages it took locked for a lock period on any broker. How long that may be is the owner's decision on #598.

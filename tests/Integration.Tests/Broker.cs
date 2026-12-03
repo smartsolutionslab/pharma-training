@@ -23,6 +23,11 @@ public static class Broker
     /// lock period, the subscriptions' default of a minute, before it delivers it: in run 46941825430 an envelope reached
     /// Compliance's and Catalog's subscriptions at the same moment, 60 s after it was sent, with nothing delivered on that
     /// topic in between (#581). The 30 s the tests had under RabbitMQ is shorter than that.
+    /// The mechanism, found on #596: with prefetch 0, a message the emulator sent onto the credit a partial batch left open
+    /// arrived while no receive call waited and was released; the emulator held some of those for their lock before it
+    /// delivered them again. The listeners now prefetch one batch, so that no longer happens. <c>ServiceBusReceiveLinkTests</c>
+    /// pins how the emulator treats a release and a lapsed lock. 90 s still covers one lock period plus the redelivery,
+    /// which a message cut off by a stopping or pausing listener needs on any broker (#598).
     /// </summary>
     public static readonly TimeSpan DeliveryTimeout = TimeSpan.FromSeconds(90);
 

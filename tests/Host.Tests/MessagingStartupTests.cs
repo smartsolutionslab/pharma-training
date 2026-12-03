@@ -1,3 +1,5 @@
+using Wolverine.AzureServiceBus;
+using Wolverine;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
@@ -70,6 +72,25 @@ public class MessagingStartupTests
         var configuration = Configuration(Emulator, subscription: "compliance");
 
         Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
+    }
+
+    /// <summary>
+    /// #596: every Service Bus listener prefetches one receive batch. With prefetch 0, a message the broker sends onto the
+    /// credit a partial batch left open arrives while no receive call waits; the SDK releases it, and the emulator held
+    /// some of those for their whole lock (60 s) before delivering them again. With a prefetch, the link keeps them for the
+    /// next receive.
+    /// </summary>
+    [Fact]
+    public async Task A_service_prefetches_one_receive_batch_on_every_listener()
+    {
+        var configuration = Configuration(Emulator, subscription: "compliance");
+        await using var provider = new ServiceCollection().AddLogging().AddMessaging(
+            configuration,
+            []).BuildServiceProvider();
+
+        var options = provider.GetRequiredService<WolverineOptions>();
+
+        options.Transports.GetOrCreate<AzureServiceBusTransport>().PrefetchCount.ShouldBe(20);
     }
 
     private static IConfiguration Configuration(
