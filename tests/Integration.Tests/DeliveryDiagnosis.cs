@@ -66,11 +66,27 @@ internal static class DeliveryDiagnosis
             return await CountedByManagementAsync(connection, service, subscription, topics, refused, cancellationToken);
         }
 
+        return $"{Summary(service, counts.Count, Total(counts.Select(count => count.Active)), Total(counts.Select(count => count.DeadLettered)))}{Detail(counts.Select(count => (count.Topic, count.Active.ToString(), count.DeadLettered.ToString(), count.Active.Messages + count.DeadLettered.Messages > 0)))}; {Position(counts)}";
+    }
+
+    /// <summary>Where the envelope sits in the peeked queues, as the diagnosis says it.</summary>
+    internal static string Position(IReadOnlyList<SubscriptionCount> counts)
+    {
         var where = counts.Where(count => count.Active.HoldsEnvelope).Select(count => $"active in {count.Topic}")
             .Concat(counts.Where(count => count.DeadLettered.HoldsEnvelope).Select(count => $"dead-lettered in {count.Topic}"))
             .ToList();
-        var position = where.Count == 0 ? "the envelope is in none of them." : $"the envelope is {string.Join(", ", where)}.";
-        return $"{Summary(service, counts.Count, Total(counts.Select(count => count.Active)), Total(counts.Select(count => count.DeadLettered)))}{Detail(counts.Select(count => (count.Topic, count.Active.ToString(), count.DeadLettered.ToString(), count.Active.Messages + count.DeadLettered.Messages > 0)))}; {position}";
+        if (where.Count > 0)
+        {
+            return $"the envelope is {string.Join(", ", where)}.";
+        }
+
+        // A peek that stopped at its limit has not seen every message: the envelope may be among those after it.
+        var capped = counts.Where(count => count.Active.Capped).Select(count => $"active in {count.Topic}")
+            .Concat(counts.Where(count => count.DeadLettered.Capped).Select(count => $"dead-lettered in {count.Topic}"))
+            .ToList();
+        return capped.Count == 0
+            ? "the envelope is in none of them."
+            : $"the envelope is not among the messages peeked, but {string.Join(", ", capped)} was peeked only to its limit, so where it is is unknown.";
     }
 
     /// <summary>Counts one queue of the subscription by peeking a page at a time, up to <see cref="PeekLimit"/> messages.</summary>
