@@ -21,4 +21,16 @@ public class InboxWaitTests(AspireFixture aspire)
         timeout.Message.ShouldContain("Received by learning: never", Case.Sensitive);
         timeout.Message.ShouldContain("learning's last log line, at ", Case.Sensitive);
     }
+
+    [Fact]
+    public async Task A_wait_for_an_envelope_never_sent_counts_the_modules_subscriptions_and_finds_it_in_none()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(aspire, "learning", Guid.CreateVersion7(), ShortWait, cancellationToken));
+
+        timeout.Message.ShouldContain("learning's subscriptions: ", Case.Sensitive);
+        timeout.Message.ShouldContain(" dead-lettered in ", Case.Sensitive);
+        timeout.Message.ShouldContain("the envelope is in none of them.", Case.Sensitive);
+    }
 }
