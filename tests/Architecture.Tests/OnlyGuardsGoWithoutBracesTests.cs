@@ -153,7 +153,9 @@ public class OnlyGuardsGoWithoutBracesTests
             }
             """;
 
-        OnlyGuardsGoWithoutBraces.Violations("src/Probe/Bodies.cs", source).ShouldHaveSingleItem().ShouldContain("src/Probe/Bodies.cs:7");
+        OnlyGuardsGoWithoutBraces.Violations(
+            "src/Probe/Bodies.cs",
+            source).ShouldHaveSingleItem().ShouldContain("src/Probe/Bodies.cs:7");
     }
 
     [Fact]

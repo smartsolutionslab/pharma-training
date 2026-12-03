@@ -39,7 +39,10 @@ public sealed class QuestionEndpoints : IEndpoint
                 }
 
                 var drafted = Drafted(id, request);
-                if (drafted.IsFailure) return Result<Guid, ApiError>.Failure(drafted.Error).ToCreatedHttpResult(Location);
+                if (drafted.IsFailure)
+                {
+                    return Result<Guid, ApiError>.Failure(drafted.Error).ToCreatedHttpResult(Location);
+                }
 
                 return (await dispatcher.SendAsync(
                     new AddQuestion(CourseVersionId.From(id), drafted.Value),

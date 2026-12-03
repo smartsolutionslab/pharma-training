@@ -7,7 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <summary>
 /// Every body of an <c>if</c>, <c>else</c>, <c>for</c>, <c>foreach</c>, <c>while</c>, <c>do</c>, <c>using</c>,
 /// <c>lock</c> or <c>fixed</c> is a block in braces, except a guard: an <c>if</c> without an <c>else</c>, and not itself
-/// under an <c>else</c>, whose body is a single <c>return</c>, <c>throw</c>, <c>continue</c> or <c>break</c> (ADR 0058).
+/// under an <c>else</c>, whose body is a single <c>return</c>, <c>throw</c>, <c>continue</c> or <c>break</c> and that stands on
+/// one line of at most 120 characters (ADR 0058); a longer or wrapped guard keeps its braces.
 /// <c>csharp_prefer_braces = when_multiline</c> lets IDE0011 accept any body that fits on one line, so this rule refuses
 /// <c>if (ready) Save();</c> and its kind, which neither IDE0011 nor <see cref="GuardClausesStandOnOneLine"/> report. An
 /// <c>else if</c> chain and stacked <c>using</c> statements over one block stay as written, as IDE0011 leaves them. Sources under <c>src/</c> and <c>tests/</c> are parsed; EF Core migrations are
@@ -50,10 +51,26 @@ public sealed class OnlyGuardsGoWithoutBraces : IArchitectureRule
                 FixedStatementSyntax statement => (statement.FixedKeyword, statement.Statement),
                 _ => (default(SyntaxToken), (StatementSyntax?)null),
             };
+            if (node is IfStatementSyntax guard && guard.Statement is not BlockSyntax && IsGuard(guard) && !FitsOnOneLine(guard))
+            {
+                var guardLine = guard.IfKeyword.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+                yield return $"{path}:{guardLine}: this guard has no braces but does not stand on one line of at most {GuardClausesStandOnOneLine.MaximumLineLength} characters. Give it braces.";
+                continue;
+            }
+
             if (body is null or BlockSyntax) continue;
             var line = keyword.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
             yield return $"{path}:{line}: the body of this {keyword.ValueText} has no braces, and only a guard (an if without an else whose body is a return, throw, continue or break) may go without them. Put the body in a block.";
         }
+    }
+
+    /// <summary>Whether the guard, indentation included, stands on one line that fits (ADR 0058): one that does not keeps its braces.</summary>
+    private static bool FitsOnOneLine(IfStatementSyntax guard)
+    {
+        var text = guard.ToString();
+        var column = guard.GetLocation().GetLineSpan().StartLinePosition.Character;
+        var oneLine = !text.Contains('\n', StringComparison.Ordinal);
+        return oneLine && column + text.Length <= GuardClausesStandOnOneLine.MaximumLineLength;
     }
 
     private static bool IsGuard(IfStatementSyntax statement) =>

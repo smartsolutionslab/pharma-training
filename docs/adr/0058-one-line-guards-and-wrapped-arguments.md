@@ -32,6 +32,11 @@ the same.
   allowed. The architecture rule `OnlyGuardsGoWithoutBraces` fails the body of an `if`, `else`, `for`, `foreach`,
   `while`, `do`, `using`, `lock` or `fixed` that is not a block, unless it is a guard as defined above. An `else if`
   and stacked `using` statements over one block stay as written, as IDE0011 leaves them. (Added after the PR's review.)
+- **A guard written without braces must fit too.** `GuardClausesStandOnOneLine` only sees braced guards, so a guard
+  already without braces on a line longer than 120 characters, or wrapped onto two, passed every check.
+  `OnlyGuardsGoWithoutBraces` fails it, and it keeps its braces like any guard that does not fit. Moving code a level
+  deeper is how one appears: the wrapped endpoint lambdas left one 122-character guard in `QuestionEndpoints`, which
+  got its braces back. (Added after the PR's third review.)
 - **A call whose two or more arguments sit on a line longer than 120 characters puts each on a line of its own**:
   invocations, `new` and target-typed `new()`, constructor initializers. The longest argument list on the line is
   wrapped first (in `Ensure.That(a, b).Satisfies(predicate, "message")` that is `Satisfies`'s), then each new line is
