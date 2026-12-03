@@ -19,6 +19,11 @@ export interface Auth {
   activeNavigator: ComputedRef<'signinRedirect' | 'signoutRedirect' | null>;
   signinRedirect: () => Promise<void>;
   signoutRedirect: () => Promise<void>;
+  /**
+   * The page a sign-in that has just completed left, to be shown now: a path of this app, or null. SignedIn has the
+   * router show it; without a router the address already names it. Optional for fakes that start signed in.
+   */
+  returnPath?: ComputedRef<string | null>;
 }
 
 export const authKey: InjectionKey<Auth> = Symbol('auth');
@@ -27,6 +32,22 @@ export const authKey: InjectionKey<Auth> = Symbol('auth');
 function hasAuthParams(): boolean {
   const parameters = new URLSearchParams(window.location.search);
   return (parameters.has('code') || parameters.has('error')) && parameters.has('state');
+}
+
+/**
+ * The page to come back to, as the sign-in request's state carried it there and back. It returns through the address,
+ * so only a path of this app counts: never another host's (`//host`, a backslash, an absolute URL) or a non-path.
+ */
+export function returnPathOf(state: unknown): string | null {
+  if (typeof state !== 'string' || !state.startsWith('/') || state.startsWith('//') || state.includes('\\')) {
+    return null;
+  }
+  try {
+    const url = new URL(state, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname : null;
+  } catch {
+    return null;
+  }
 }
 
 const asError = (failure: unknown) => (failure instanceof Error ? failure : new Error(String(failure)));
@@ -41,6 +62,7 @@ export function createAuth(client: AuthClient): Auth {
   const isLoading = shallowRef(true);
   const error = shallowRef<Error | null>(null);
   const activeNavigator = shallowRef<'signinRedirect' | 'signoutRedirect' | null>(null);
+  const returnPath = shallowRef<string | null>(null);
 
   client.events.addUserLoaded((loaded) => {
     user.value = loaded;
@@ -58,14 +80,14 @@ export function createAuth(client: AuthClient): Auth {
 
   // A redirect that cannot start (the identity provider unreachable, say) is shown, never left to reject unseen. While
   // one is under way no other starts: signing out unloads the user before it leaves, which must not start a sign-in.
-  // A sign-in comes back to the page it left, without its query and fragment: those never travel to the identity
-  // provider (an invitation link's token is in the fragment). oidc-client-ts keeps that redirect_uri with the request's
-  // state and exchanges the code with it.
+  // A sign-in comes back to the app's origin, the one address the published realm accepts (#601), and the page it left
+  // travels in the request's state (url_state), without its query and fragment: those never travel to the identity
+  // provider (an invitation link's token is in the fragment).
   const redirect = async (navigator: 'signinRedirect' | 'signoutRedirect') => {
     activeNavigator.value = navigator;
     try {
       if (navigator === 'signinRedirect') {
-        await client.signinRedirect({ redirect_uri: window.location.origin + window.location.pathname });
+        await client.signinRedirect({ redirect_uri: window.location.origin, url_state: window.location.pathname });
       } else {
         await client.signoutRedirect();
       }
@@ -78,10 +100,14 @@ export function createAuth(client: AuthClient): Auth {
   const load = async () => {
     try {
       if (hasAuthParams()) {
-        user.value = (await client.signinCallback()) ?? null;
-        // Drop ?code=...&state=... from the address once the sign-in has completed. The address is absolute and of this
-        // origin: a path starting with `//` would otherwise be read as another host's, which replaceState refuses.
-        window.history.replaceState({}, document.title, window.location.origin + window.location.pathname);
+        const signedIn = (await client.signinCallback()) ?? null;
+        // Drop ?code=...&state=... from the address once the sign-in has completed, and name the page it left. The
+        // address is absolute and of this origin: a path starting with `//` would otherwise be read as another host's,
+        // which replaceState refuses.
+        const page = returnPathOf(signedIn?.url_state);
+        window.history.replaceState({}, document.title, window.location.origin + (page ?? window.location.pathname));
+        returnPath.value = page;
+        user.value = signedIn;
       } else {
         user.value = await client.getUser();
       }
@@ -99,6 +125,7 @@ export function createAuth(client: AuthClient): Auth {
     isLoading: computed(() => isLoading.value),
     error: computed(() => error.value),
     activeNavigator: computed(() => activeNavigator.value),
+    returnPath: computed(() => returnPath.value),
     signinRedirect: () => redirect('signinRedirect'),
     signoutRedirect: () => redirect('signoutRedirect'),
   };

@@ -13,7 +13,7 @@ import { isPublicAddress } from '@/shell/audience';
  * verification page, #54), which renders for anyone, signed in or not, without a sign-in. Without a router it signs in
  * at once.
  */
-const { isAuthenticated, isLoading, error, activeNavigator, signinRedirect } = useAuth();
+const { isAuthenticated, isLoading, error, activeNavigator, signinRedirect, returnPath } = useAuth();
 const { t } = useI18n();
 
 const router = inject(routerKey, null);
@@ -27,6 +27,22 @@ if (router !== null && !routerReady.value) {
       routerReady.value = true;
     });
 }
+
+// A sign-in that has just completed came back to the app's origin; the router then shows the page it left (#601), and
+// nothing renders until it does. A navigation that fails leaves the router where it is.
+const returned = shallowRef(false);
+const returning = computed(() => router !== null && (returnPath?.value ?? null) !== null && !returned.value);
+watchEffect(() => {
+  const page = returnPath?.value ?? null;
+  if (router !== null && routerReady.value && page !== null && !returned.value) {
+    void router
+      .replace(page)
+      .catch(() => undefined)
+      .then(() => {
+        returned.value = true;
+      });
+  }
+});
 
 // Read again on every navigation: leaving a public page for a page of the app (typed by hand, Back) signs in.
 const isPublic = computed(
@@ -52,7 +68,7 @@ watchEffect(() => {
     <slot v-if="isPublic" />
     <p v-else-if="error" role="alert">{{ t('auth.signInFailed', { message: error.message }) }}</p>
     <p v-else-if="activeNavigator === 'signoutRedirect'">{{ t('auth.signingOut') }}</p>
-    <p v-else-if="!isAuthenticated">{{ t('auth.signingIn') }}</p>
+    <p v-else-if="!isAuthenticated || returning">{{ t('auth.signingIn') }}</p>
     <slot v-else />
   </template>
 </template>
