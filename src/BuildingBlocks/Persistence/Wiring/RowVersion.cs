@@ -57,6 +57,31 @@ public static class RowVersion
         return builder;
     }
 
+    /// <summary>The annotation that leaves every row version alone (<see cref="RacesOnlyOnItsOwnKey{TOwner, TDependent}"/>).</summary>
+    public const string OwnKeyOnlyAnnotation = "PharmaTraining:RacesOnlyOnItsOwnKey";
+
+    /// <summary>
+    /// Leaves every row version alone when these owned entities are added or removed: two saves that add different ones
+    /// to the same owner both succeed, and two that add the same one race on its key, the second failing as a duplicate.
+    /// For a child whose rows nothing above it decides on, such as an erasure's completed steps (#587); a change it
+    /// makes to its owner's own columns still moves the owner's row version (docs/adr/0037).
+    /// </summary>
+    public static OwnedNavigationBuilder<TOwner, TDependent> RacesOnlyOnItsOwnKey<TOwner, TDependent>(this OwnedNavigationBuilder<TOwner, TDependent> builder)
+        where TOwner : class
+        where TDependent : class
+    {
+        Ensure.That(builder).IsNotNull();
+        builder.HasAnnotation(OwnKeyOnlyAnnotation, true);
+        return builder;
+    }
+
+    /// <summary>Whether a change to entities of this type leaves every row version alone.</summary>
+    public static bool RacesOnlyOnItsOwnKey(this IReadOnlyAnnotatable annotatable)
+    {
+        Ensure.That(annotatable).IsNotNull();
+        return annotatable.FindAnnotation(OwnKeyOnlyAnnotation)?.Value is true;
+    }
+
     /// <summary>Whether a change to this property or entity type stops at its nearest row version.</summary>
     public static bool ChangesOnlyItsOwnersRowVersion(this IReadOnlyAnnotatable annotatable)
     {

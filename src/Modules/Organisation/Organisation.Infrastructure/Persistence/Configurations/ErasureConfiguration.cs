@@ -29,7 +29,8 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
         builder.Property(erasure => erasure.RequestedBy).HasColumnName("requested_by").IsRequired();
         builder.Property(erasure => erasure.Confirmation).HasColumnName("confirmation").HasConversion<string>().HasMaxLength(EnumLength).IsRequired();
         builder.Property(erasure => erasure.ConfirmationHandledAt).HasColumnName("confirmation_handled_at");
-        // A redelivered confirmation and, later, the modules' completions race on this; the loser saves nothing and retries.
+        // A redelivered confirmation and the step keycloak, which releases the person, race on this; the loser saves nothing
+        // and retries. The other modules' steps do not: each is a row of its own (below).
         builder.HasRowVersion();
         // The person while the erasure is pending, NULL once its step keycloak is recorded (#539); two requests for one person at the
         // same instant both insert, and the index refuses the second (409 already-exists).
@@ -41,9 +42,12 @@ public sealed class ErasureConfiguration : IEntityTypeConfiguration<Erasure>
         builder.HasIndex(erasure => new { erasure.RequestedBy, erasure.RequestedAt })
             .HasDatabaseName("ix_erasures_requested_by_requested_at");
 
-        // The completed steps, one row each, owned by the erasure; a module completes its step once.
+        // The completed steps, one row each, owned by the erasure; a module completes its step once. The modules complete
+        // theirs at about the same time, and nothing about the erasure depends on which came first, so a step races only
+        // on its key, (erasure_id, module), and leaves the erasure's row version alone (#587).
         builder.OwnsMany(erasure => erasure.Steps, steps =>
         {
+            steps.RacesOnlyOnItsOwnKey();
             steps.ToTable("erasure_steps");
             steps.WithOwner().HasForeignKey(ErasureId);
             steps.Property<ErasureId>(ErasureId).HasColumnName("erasure_id");
