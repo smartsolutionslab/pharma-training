@@ -102,10 +102,12 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
 
             var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken));
             var prefixed = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/api/compliance/me/assignments", UriKind.Relative), cancellationToken));
+            var mixedCase = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/API/Compliance/me/assignments", UriKind.Relative), cancellationToken));
 
-            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "Both requests fail at once, without retries.");
+            clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "Every request fails at once, without retries.");
             thrown.Message.ShouldContain("Service host compliance stopped", Case.Sensitive);
             prefixed.Message.ShouldContain("Service host compliance stopped", Case.Sensitive, "a request behind the edge's /api prefix names the stop too (#584)");
+            mixedCase.Message.ShouldContain("Service host compliance stopped", Case.Sensitive, "the edge matches its prefix and a module's route in any letter case, and so does the guard");
         }
         finally
         {
@@ -116,6 +118,11 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         // answer, not the edge's that no destination is up.
         using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
         ((int)again.StatusCode).ShouldBeLessThan(500, $"Compliance answered {(int)again.StatusCode} after its restart.");
+
+        // The edge routes a mixed-case prefix and module name to Compliance as well, which is why the guard matches them.
+        using var mixed = await client.GetAsync(new Uri("/API/Compliance/me/assignments", UriKind.Relative), cancellationToken);
+        mixed.StatusCode.ShouldBe(again.StatusCode);
+        mixed.Content.Headers.ContentType?.MediaType.ShouldBe(again.Content.Headers.ContentType?.MediaType);
     }
 
     /// <summary>
