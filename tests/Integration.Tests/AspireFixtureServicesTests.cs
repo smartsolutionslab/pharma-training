@@ -206,6 +206,29 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         }
     }
 
+    /// <summary>
+    /// #590: every service host's listeners wait 30 seconds on Service Bus before they ask again, in the test run only, so
+    /// the emulator is polled a sixth as often by the run's many subscriptions and throttles (error 50002) less.
+    /// </summary>
+    [Fact]
+    public async Task Every_service_host_waits_thirty_seconds_on_service_bus_in_the_test_run()
+    {
+        var model = aspire.App.Services.GetRequiredService<DistributedApplicationModel>();
+        var execution = aspire.App.Services.GetRequiredService<DistributedApplicationExecutionContext>();
+
+        foreach (var service in aspire.Services)
+        {
+            var resource = model.Resources.OfType<DotnetProjectResource>().Single(each => each.Name == service);
+            var context = new EnvironmentCallbackContext(execution, resource, cancellationToken: TestContext.Current.CancellationToken);
+            foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
+            {
+                await callback.Callback(context);
+            }
+
+            context.EnvironmentVariables.ShouldContainKeyAndValue("Messaging__ReceiveWait", "00:00:30", $"{service} polls Service Bus at Wolverine's default.");
+        }
+    }
+
     /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
     private Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken) => StopAsync(ComplianceResource, cancellationToken);
 
