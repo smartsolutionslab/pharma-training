@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Returns lapsed claims to Todo (board protocol, docs/adr). Run on a schedule.
 # A claim lapses when its agent/ branch has no open pull request and no commit (the claim is one) within the lease.
+# A second pass frees agent:claimed where the claim's branch is gone, which the first, starting from branches, never sees.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 now="$(board_now)"
@@ -94,3 +95,49 @@ board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { 
   fi
 done
 
+# A claim whose branch is gone: an issue labelled agent:claimed with neither agent/<issue> nor agent/<issue>-<slug> on the
+# remote, nor an open pull request from such a branch. The branch is the lock, so the label holds nothing, yet next.sh
+# skips the issue for good, and the loop above, which starts from the branches, never sees it. GitHub deletes a branch
+# once its pull request merges, and an issue that merge did not close ("Part of #130") stays open with the label.
+# A pull request from a branch of another name holds no claim, as it holds none for the lease: the lock is the name. One
+# from agent/<issue> in any repository, a fork's included, is the claim's work under review and keeps it.
+# Unknown is not "none": a lookup that fails leaves the issue as it is until the next run.
+if ! claimed="$(board_pages "repos/$repo/issues?state=open&labels=$(board_uri agent:claimed)")" ||
+  ! open_pulls="$(board_pages "repos/$repo/pulls?state=open")"; then
+  echo "Listing the claimed issues or the open pull requests failed (above); claims without a branch were not checked." >&2
+  exit 1
+fi
+for issue in $(jq -r 'map(select(has("pull_request") | not)) | .[].number' <<< "$claimed"); do
+  branch="$(board_branch_for "$issue")" || continue
+  [ -z "$branch" ] || continue
+  held="$(jq --arg issue "$issue" 'any(.[]; .head.ref | test("^agent/" + $issue + "(-.*)?$"))' <<< "$open_pulls")" || continue
+  [ "$held" = false ] || continue
+
+  issue_state="$(board_issue "$issue")" || continue
+  escalated=false
+  if jq -e 'any(.labels[]; .name == "agent:blocked" or (.name | startswith("needs:")))' <<< "$issue_state" > /dev/null; then
+    escalated=true
+  fi
+  read_items || continue
+  status="$(status_of "$issue")" || continue
+  # The label goes first and the fields after it, as for a lapse: a claim that pushes the branch meanwhile writes its
+  # own label and fields after the branch, and the label goes back on here.
+  board_unclaim "$issue" || continue
+  # A branch that appeared meanwhile is a claim; one that cannot be looked up may be: either way the label stays.
+  if ! branch="$(board_branch_for "$issue")" || [ -n "$branch" ]; then
+    board_add_label "$issue" agent:claimed
+    continue
+  fi
+  # An escalation keeps its executor for the developer and shows Blocked, as a parked branch's does above.
+  if [ "$escalated" = false ]; then
+    board_status "$issue" Todo
+    board_executor "$issue" ""
+    board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended. Back to Todo."
+  else
+    if [ "$status" = Claimed ]; then
+      board_status "$issue" Blocked
+    fi
+    board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended; the issue stays escalated."
+  fi
+  echo "Freed #$issue: its branch is gone."
+done
