@@ -152,4 +152,32 @@ public class IdempotencyTests
         harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "Published")]);
         harness.App.Api.IsDescribed(Plans.Course, 1).ShouldBeTrue();
     }
+
+    /// <summary>
+    /// #595: the seeder finds a course by reading Editorial's versions a page of 100 at a time, so a second run over 101
+    /// courses finds the last one on page 2 and creates nothing. The integration test no longer seeds enough courses to
+    /// show it.
+    /// </summary>
+    [Fact]
+    public async Task A_second_run_finds_courses_past_the_first_page_of_versions_and_creates_nothing()
+    {
+        var plan = Plans.OnePharmacyOneCourse() with
+        {
+            Courses = [.. Enumerable.Range(1, 101).Select(number => new DemoCourse($"Demo: Kurs {number:000}", "Beschreibung der Schulung.", [Plans.Chapter(1)], new DemoBlueprint(1, 80, 12), []))],
+        };
+        var harness = new SeederHarness();
+        await harness.SeedAsync(plan);
+        harness.App.Api.Versions.Count.ShouldBe(101, "The first run seeds every course, past the first page of versions.");
+        var changes = harness.App.Api.Changes;
+        harness.App.Forget();
+        harness.Output.GetStringBuilder().Clear();
+
+        var exitCode = await harness.RunAsync(plan);
+
+        exitCode.ShouldBe(0, $"The second run failed. Output:\n{harness.Output}");
+        harness.App.EdgeRequests.Where(request => request.IsWrite).Select(request => request.ToString())
+            .ShouldBeEmpty("A second run finds every course, the 101st on page 2, and issues only GETs to the edge.");
+        harness.App.Api.Changes.ShouldBe(changes, "The edge stored nothing on the second run.");
+        harness.Output.ToString().ShouldContain("Demo data: 0 created");
+    }
 }
