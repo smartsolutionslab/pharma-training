@@ -22,8 +22,8 @@ public sealed partial class ErasureAlertMailRequestedV1Consumer(ErasureAlertSett
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.ErasureId, nameof(message.ErasureId)).IsNotEmpty();
-        Ensure.That(message.RequestedBy, nameof(message.RequestedBy)).IsNotEmpty();
+        Ensure.That(message.ErasureId).IsNotEmpty();
+        Ensure.That(message.RequestedBy).IsNotEmpty();
 
         BurstOfErasures(logger, message.RequestedBy, message.Count, message.Window, message.ErasureId);
 

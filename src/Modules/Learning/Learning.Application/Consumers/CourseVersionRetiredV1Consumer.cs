@@ -16,8 +16,8 @@ public sealed class CourseVersionRetiredV1Consumer(ICourseVersionCopies versions
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         if (await versions.IsRetiredAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken))
         {

@@ -29,10 +29,10 @@ public static class ScramSha256Verifier
     public static string Of(string password, byte[] salt)
     {
         // SASLprep of printable ASCII is the identity; anything else PostgreSQL would normalize first, which this does not.
-        Ensure.That(password, nameof(password))
+        Ensure.That(password)
             .IsNotNullOrWhiteSpace()
             .Satisfies(value => value.All(character => character is >= ' ' and <= '~'), "The password must be printable ASCII.");
-        Ensure.That(salt, nameof(salt)).IsNotNull();
+        Ensure.That(salt).IsNotNull();
         Ensure.That(salt.Length, nameof(salt)).AtLeast(1);
 
         var salted = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, Iterations, HashAlgorithmName.SHA256, KeyLength);

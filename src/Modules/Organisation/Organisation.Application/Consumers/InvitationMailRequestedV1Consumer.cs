@@ -45,8 +45,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.MembershipId, nameof(message.MembershipId)).IsNotEmpty();
-        Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
+        Ensure.That(message.MembershipId).IsNotEmpty();
+        Ensure.That(message.PharmacyId).IsNotEmpty();
 
         var found = await pharmacies.LoadAsync(PharmacyId.From(message.PharmacyId), cancellationToken);
         if (!found.HasValue)

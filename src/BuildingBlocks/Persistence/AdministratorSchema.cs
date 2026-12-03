@@ -35,7 +35,7 @@ public static class AdministratorSchema
     /// <summary>Creates the schema named after <paramref name="administrator"/>'s user in its database, unless it owns it already.</summary>
     public static async Task ClaimAsync(string administrator, CancellationToken cancellationToken)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
 
         await using var connection = new NpgsqlConnection(AdministratorSession.Pinned(administrator));
         await connection.OpenAsync(cancellationToken);

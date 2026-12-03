@@ -12,7 +12,7 @@ public sealed class ConsumerTimeoutAttribute : Attribute
 {
     public ConsumerTimeoutAttribute(int minutes)
     {
-        Ensure.That(minutes, nameof(minutes)).AtLeast(1);
+        Ensure.That(minutes).AtLeast(1);
         Minutes = minutes;
     }
 

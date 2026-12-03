@@ -45,7 +45,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
 
     public async Task PurgeAsync(Guid personId, IReadOnlyCollection<Type> types, CancellationToken cancellationToken)
     {
-        Ensure.That(personId, nameof(personId)).IsNotEmpty();
+        Ensure.That(personId).IsNotEmpty();
         Ensure.That(types).IsNotNull();
 
         var names = Names(types);
@@ -70,7 +70,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
 
     public async Task<Option<int>> PurgeErasedAsync(string erasedPersonsSchema, IReadOnlyCollection<Type> types, CancellationToken cancellationToken)
     {
-        Ensure.That(erasedPersonsSchema, nameof(erasedPersonsSchema))
+        Ensure.That(erasedPersonsSchema)
             .IsNotNullOrWhiteSpace()
             .Matches(PlainSchema(), "must be a plain lowercase identifier.");
         Ensure.That(types).IsNotNull();
