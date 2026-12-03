@@ -68,36 +68,7 @@ public class MessagingStartupTests
         Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
     }
 
-    /// <summary>
-    /// #590: how long a listener waits on Service Bus for a message before it asks again, <c>Messaging:ReceiveWait</c>, is
-    /// optional; without it Wolverine's own five seconds stand. The integration tests set it to spare the emulator the polls
-    /// of every subscription. A wait Service Bus would not honour stops the host at start.
-    /// </summary>
-    [Theory]
-    [InlineData("00:00:00")]
-    [InlineData("00:00:00.5")]
-    [InlineData("00:01:01")]
-    [InlineData("soon")]
-    public void A_receive_wait_outside_one_to_sixty_seconds_stops_the_host_at_start(string wait)
-    {
-        var configuration = Configuration(Emulator, subscription: "compliance", receiveWait: wait);
-
-        Should.Throw<InvalidOperationException>(() => new ServiceCollection().AddMessaging(configuration, []))
-            .Message.ShouldStartWith($"Messaging:ReceiveWait is {wait}; ", Case.Sensitive);
-    }
-
-    [Theory]
-    [InlineData("00:00:01")]
-    [InlineData("00:00:30")]
-    [InlineData("00:01:00")]
-    public void A_service_given_a_receive_wait_of_one_to_sixty_seconds_starts(string wait)
-    {
-        var configuration = Configuration(Emulator, subscription: "compliance", receiveWait: wait);
-
-        Should.NotThrow(() => new ServiceCollection().AddMessaging(configuration, []));
-    }
-
-    private static IConfiguration Configuration(string messaging, string? subscription, string? receiveWait = null)
+    private static IConfiguration Configuration(string messaging, string? subscription)
     {
         var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
@@ -107,11 +78,6 @@ public class MessagingStartupTests
         if (subscription is not null)
         {
             settings["Messaging:Subscription"] = subscription;
-        }
-
-        if (receiveWait is not null)
-        {
-            settings["Messaging:ReceiveWait"] = receiveWait;
         }
 
         return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();

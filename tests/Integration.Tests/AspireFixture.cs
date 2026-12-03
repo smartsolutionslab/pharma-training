@@ -214,10 +214,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
                 .WithEnvironment("DOTNET_DbgMiniDumpName", Path.Combine(DumpDirectory, "%e.%p.%t.dmp"))
                 // Every envelope the host takes from Service Bus, logged before its inbox stores it, so an inbox wait that
                 // times out can say whether the envelope was ever received (#590). This run only; no committed setting does.
-                .WithEnvironment($"Logging__LogLevel__{ReceiveLogCategory}", "Debug")
-                // Each listener waits 30 s on Service Bus before it asks again, not Wolverine's 5 s: the run's many
-                // subscriptions then poll the emulator a sixth as often, and it throttles less (error 50002, #590).
-                .WithEnvironment("Messaging__ReceiveWait", "00:00:30");
+                .WithEnvironment($"Logging__LogLevel__{ReceiveLogCategory}", "Debug");
         }
 
         // Every client the tests take from the app refuses at once a request to a service whose host has stopped (#580).
