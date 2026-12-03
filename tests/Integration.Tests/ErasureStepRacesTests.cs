@@ -1,5 +1,6 @@
 using Aspire.Hosting.Testing;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -11,7 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The modules complete an erasure's steps at about the same time (#587). Each save loads the erasure first, and every
 /// save here loads it before any of them saves, the shape of the race on CI: all of them are recorded at once, since a
 /// step races only on its own key. The erasure's own row (the person the step keycloak releases, the confirmation) is
-/// still guarded by its row version, so of two saves that change it the second loses.
+/// still guarded by its row version, so of two saves that change it the second loses. The same module's step saved twice
+/// at once is refused by the key (erasure_id, module), and recorded once.
 /// </summary>
 public class ErasureStepRacesTests(AspireFixture aspire)
 {
@@ -72,6 +74,35 @@ public class ErasureStepRacesTests(AspireFixture aspire)
         await keycloak.SaveChangesAsync(cancellationToken);
 
         await Should.ThrowAsync<DbUpdateConcurrencyException>(() => confirmation.SaveChangesAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task The_same_modules_step_saved_twice_at_once_is_refused_by_its_key_and_recorded_once()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var connectionString = await ConnectionStringAsync(cancellationToken);
+        var id = await RequestAsync(connectionString, cancellationToken);
+        var now = Timestamp.From(TimeProvider.System.GetUtcNow());
+        var editorial = ErasureModule.From("editorial");
+
+        await using var first = Context(connectionString);
+        await using var second = Context(connectionString);
+        var once = await first.Set<Erasure>().SingleAsync(erasure => erasure.Id == id, cancellationToken);
+        var twice = await second.Set<Erasure>().SingleAsync(erasure => erasure.Id == id, cancellationToken);
+
+        once.CompleteStep(editorial, now);
+        twice.CompleteStep(editorial, now);
+        await first.SaveChangesAsync(cancellationToken);
+
+        // The key (erasure_id, module) refuses the second: the save inserts the step before anything else, so this holds
+        // whether or not a step moves the erasure's row version, and the consumer's retry then finds the step recorded.
+        var refused = await Should.ThrowAsync<DbUpdateException>(() => second.SaveChangesAsync(cancellationToken));
+        refused.ShouldNotBeOfType<DbUpdateConcurrencyException>();
+        refused.InnerException.ShouldBeOfType<PostgresException>().SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+
+        await using var reader = Context(connectionString);
+        var read = await reader.Set<Erasure>().AsNoTracking().SingleAsync(erasure => erasure.Id == id, cancellationToken);
+        read.Steps.ShouldHaveSingleItem().Module.ShouldBe(editorial);
     }
 
     private static OrganisationDbContext Context(string connectionString)
