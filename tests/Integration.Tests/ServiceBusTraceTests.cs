@@ -21,6 +21,12 @@ public class ServiceBusTraceTests
     }
 
     [Fact]
+    public void A_relative_directory_is_made_absolute_so_every_host_writes_to_the_same_place()
+    {
+        ServiceBusTrace.Directory("traces").ShouldBe(Path.GetFullPath("traces"));
+    }
+
+    [Fact]
     public void With_the_variable_the_trace_goes_to_the_directory_it_names()
     {
         ServiceBusTrace.Directory(TraceDirectory).ShouldBe(TraceDirectory);
