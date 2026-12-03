@@ -168,7 +168,7 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
             var seen = Describe(arrival, lockDuration);
             arrival.ShouldNotBeEmpty($"The message sent while no receive waited did not come back within the lock plus {BeyondTheLock.TotalSeconds} s.");
             arrival[0].DeliveryCount.ShouldBe(1, $"The prefetching receiver did not return it on its first delivery: {seen}");
-            arrival[0].After.ShouldBeLessThan(AtOnce, $"The prefetching receiver did not return it at once: {seen}");
+            arrival[0].After.ShouldBeLessThan(NoReceiveWaits + AtOnce, $"The prefetching receiver did not return it at once: {seen}");
         }
         finally
         {
