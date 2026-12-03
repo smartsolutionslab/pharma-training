@@ -173,6 +173,15 @@ or before it**.
 
 ## 3. Hypotheses, ranked
 
+**Amended after Task 2 (`6e5d21ea`) and Task 1.**
+- **H1 is refuted on the emulator (2.0.1).** A delivery released by its receiver comes back at once, as delivery 1 (E1a, after 0.0–1.1 s). A message sent while no receive call waits is returned by the next receive as delivery 1 (E1b). A release never costs a lock period there and never raises the delivery count.
+- **H2 is ruled out for the measured runs (Task 1).** None of the four kept logs (#594's shard 3 twice, the pair before #595, shard 3 after #595) has a listener marked too busy, paused, stopped or restarted, a receive error, or a discarded duplicate.
+- **What remains:** all 346 late deliveries in them are delivery 2 after 55 s or more, none had a delivery 1, and none came back early. A late delivery was therefore transferred and then neither settled nor released (H3), or counted without being transferred (H4).
+- **H3 is the remaining SDK-side candidate**, but it weighs less than §3.2 says. A detach that the SDK does not retry within `ReceiveMessagesAsync` would leave Wolverine's `Error while trying to retrieve messages`, and there is none.
+- **Task 4's trace decides between H3 and H4.** Task 5 and Task 6 (the prefetch) are dropped, since they rest on H1.
+
+The original ranking follows, as written before the experiments.
+
 1. **H1: a delivery released because no receive call was waiting for it** (§2.4). The broker transfers a message onto
    credit our receiver left outstanding, while no `ReceiveMessagesAsync` call is waiting. Microsoft.Azure.Amqp releases
    it. The emulator holds the released message until its lock lapses and counts the delivery, so the message comes
@@ -306,6 +315,8 @@ The PR quotes:
 ## 5. Fixes, by cause
 
 ### 5.1 H1 confirmed: listeners prefetch one batch (our configuration; Task 5)
+
+**Dropped after Task 2: H1 is refuted on the emulator (§3).**
 
 Set a transport-wide prefetch equal to the receive size, `serviceBus.PrefetchCount(20)` in `AddMessaging`, beside
 `SystemQueuesAreEnabled(false)`. The comment says why, in short:
