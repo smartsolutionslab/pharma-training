@@ -29,11 +29,11 @@ public sealed partial class MembershipChangedV1Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.MembershipId, nameof(message.MembershipId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
+        Ensure.That(message.MembershipId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.PharmacyId).IsNotEmpty();
         OrganisationRoles.Guard(message.Role, nameof(message.Role));
-        Ensure.That(message.Version, nameof(message.Version)).AtLeast(2);
+        Ensure.That(message.Version).AtLeast(2);
 
         // Held and checked as MembershipStartedV1Consumer does (#115): an erased person's change is dropped, and an
         // erasure running at the same time either commits first (and this finds the tombstone) or waits.

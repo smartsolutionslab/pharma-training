@@ -20,7 +20,7 @@ public sealed class LearningCourseVersionContentRequestedV1Consumer(IDispatcher 
     {
         // Refused here, by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var released = await dispatcher.SendAsync(
             new ReleaseCourseVersionContent(CourseVersionId.From(message.CourseVersionId)),

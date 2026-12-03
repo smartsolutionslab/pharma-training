@@ -48,7 +48,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         IReadOnlyCollection<Type> types,
         CancellationToken cancellationToken)
     {
-        Ensure.That(personId, nameof(personId)).IsNotEmpty();
+        Ensure.That(personId).IsNotEmpty();
         Ensure.That(types).IsNotNull();
 
         var names = Names(types);
@@ -73,7 +73,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         IReadOnlyCollection<Type> types,
         CancellationToken cancellationToken)
     {
-        Ensure.That(erasedPersonsSchema, nameof(erasedPersonsSchema))
+        Ensure.That(erasedPersonsSchema)
             .IsNotNullOrWhiteSpace()
             .Matches(PlainSchema(), "must be a plain lowercase identifier.");
         Ensure.That(types).IsNotNull();

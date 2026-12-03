@@ -22,10 +22,10 @@ public sealed class ContentCompletedV1Consumer(
         CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.SessionId, nameof(message.SessionId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
+        Ensure.That(message.SessionId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var active = await assignments.ActiveOfLearnerAsync(
             PersonId.From(message.PersonId),

@@ -37,15 +37,13 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.PassingScorePercent, nameof(message.PassingScorePercent)).InRange(0, 100);
-        Ensure.That(message.MaxAttempts, nameof(message.MaxAttempts)).AtLeast(1);
-        Ensure.That(message.Questions, nameof(message.Questions)).IsNotNull();
-        Ensure.That(message.Questions.ReadUrl, nameof(message.Questions.ReadUrl)).IsNotNull();
-        Ensure.That(
-            message.Questions.Sha256,
-            nameof(message.Questions.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.PassingScorePercent).InRange(0, 100);
+        Ensure.That(message.MaxAttempts).AtLeast(1);
+        Ensure.That(message.Questions).IsNotNull();
+        Ensure.That(message.Questions.ReadUrl).IsNotNull();
+        Ensure.That(message.Questions.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
         if (await definitions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
 
@@ -85,7 +83,7 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
             .Satisfies(
                 _ => document.CourseVersionId == message.CourseVersionId,
                 $"must be the published version's, {message.CourseVersionId:D}.");
-        Ensure.That(document.Questions, nameof(document.Questions)).IsNotNull();
+        Ensure.That(document.Questions).IsNotNull();
         Ensure.That(document.Questions.Count, nameof(document.Questions)).AtLeast(1);
 
         HashSet<Guid> questionIds = [];
@@ -100,34 +98,42 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         TestQuestionV1 question,
         HashSet<Guid> questionIds)
     {
-        Ensure.That(question.QuestionId, nameof(question.QuestionId)).IsNotEmpty();
-        Ensure.That(question.QuestionId.ToString(), nameof(question.QuestionId)).Satisfies(
+        Ensure.That(question.QuestionId).IsNotEmpty();
+        Ensure.That(
+            question.QuestionId.ToString(),
+            nameof(question.QuestionId)).Satisfies(
             _ => questionIds.Add(question.QuestionId),
             "A question id may appear once in a test definition.");
-        Ensure.That(question.ChapterId, nameof(question.ChapterId)).IsNotEmpty();
-        Ensure.That(question.Text, nameof(question.Text)).IsNotNullOrWhiteSpace();
+        Ensure.That(question.ChapterId).IsNotEmpty();
+        Ensure.That(question.Text).IsNotNullOrWhiteSpace();
         // A number the converter accepts but the enum does not name would pass the count below as multiple choice.
-        Ensure.That(question.Type.ToString(), nameof(question.Type)).Satisfies(
+        Ensure.That(
+            question.Type.ToString(),
+            nameof(question.Type)).Satisfies(
             _ => Enum.IsDefined(question.Type),
             "A question type is SingleChoice or MultipleChoice.");
-        Ensure.That(question.Options, nameof(question.Options)).IsNotNull();
+        Ensure.That(question.Options).IsNotNull();
         Ensure.That(question.Options.Count, nameof(question.Options)).AtLeast(1);
 
         HashSet<Guid> optionIds = [];
         foreach (var option in question.Options)
         {
             Ensure.That(option, nameof(question.Options)).IsNotNull();
-            Ensure.That(option.AnswerOptionId, nameof(option.AnswerOptionId)).IsNotEmpty();
-            Ensure.That(option.AnswerOptionId.ToString(), nameof(option.AnswerOptionId)).Satisfies(
+            Ensure.That(option.AnswerOptionId).IsNotEmpty();
+            Ensure.That(
+                option.AnswerOptionId.ToString(),
+                nameof(option.AnswerOptionId)).Satisfies(
                 _ => optionIds.Add(option.AnswerOptionId),
                 "An option id may appear once in its question.");
-            Ensure.That(option.Text, nameof(option.Text)).IsNotNullOrWhiteSpace();
+            Ensure.That(option.Text).IsNotNullOrWhiteSpace();
         }
 
         var correct = question.Options.Count(option => option.IsCorrect);
         if (question.Type == QuestionTypeV1.SingleChoice)
         {
-            Ensure.That(correct, nameof(AnswerOptionV1.IsCorrect)).Satisfies(
+            Ensure.That(
+                correct,
+                nameof(AnswerOptionV1.IsCorrect)).Satisfies(
                 count => count == 1,
                 "A single choice question has exactly one correct option.");
         }

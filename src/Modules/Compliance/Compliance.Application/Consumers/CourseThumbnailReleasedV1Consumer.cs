@@ -27,11 +27,13 @@ public sealed class CourseThumbnailReleasedV1Consumer(
     {
         // Refused here, each by its name, before anything is copied; the URL is a bearer credential and never in a message.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That((int)message.Type, nameof(message.Type)).Satisfies(
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(
+            (int)message.Type,
+            nameof(message.Type)).Satisfies(
             _ => Enum.IsDefined(message.Type),
             "must be Png, Jpeg or Webp.");
-        Ensure.That(message.ReadUrl, nameof(message.ReadUrl)).IsNotNull();
+        Ensure.That(message.ReadUrl).IsNotNull();
 
         var version = CourseVersionId.From(message.CourseVersionId);
         if (await versions.HasThumbnailAsync(version, cancellationToken)) return;

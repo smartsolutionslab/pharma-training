@@ -21,11 +21,11 @@ public sealed class CourseVersionPublishedV3Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
         ConsumerGuards.IsText(message.Title, nameof(message.Title), CourseTitle.MaxLength);
-        Ensure.That(message.VersionNumber, nameof(message.VersionNumber)).AtLeast(1);
-        Ensure.That(message.ValidityMonths, nameof(message.ValidityMonths)).AtLeast(1);
+        Ensure.That(message.VersionNumber).AtLeast(1);
+        Ensure.That(message.ValidityMonths).AtLeast(1);
         if (message.Description is not null)
         {
             ConsumerGuards.IsText(message.Description, nameof(message.Description), CourseDescription.MaxLength);

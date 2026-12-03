@@ -31,7 +31,7 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.AssignmentId, nameof(message.AssignmentId)).IsNotEmpty();
+        Ensure.That(message.AssignmentId).IsNotEmpty();
 
         var id = AssignmentId.From(message.AssignmentId);
         var found = await assignments.ReadAsync(id, cancellationToken);

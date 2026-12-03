@@ -38,10 +38,10 @@ public sealed partial class MembershipChangedV1Consumer(
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field. Name,
         // job function and role are not kept, so not checked either.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.MembershipId, nameof(message.MembershipId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
-        Ensure.That(message.Version, nameof(message.Version)).AtLeast(2);
+        Ensure.That(message.MembershipId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.PharmacyId).IsNotEmpty();
+        Ensure.That(message.Version).AtLeast(2);
 
         var person = PersonId.From(message.PersonId);
         await erased.HoldAsync(person, cancellationToken);

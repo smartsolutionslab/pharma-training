@@ -39,13 +39,11 @@ public sealed partial class CourseVersionPublishedV3Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.Content, nameof(message.Content)).IsNotNull();
-        Ensure.That(message.Content.ReadUrl, nameof(message.Content.ReadUrl)).IsNotNull();
-        Ensure.That(
-            message.Content.Sha256,
-            nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.Content).IsNotNull();
+        Ensure.That(message.Content.ReadUrl).IsNotNull();
+        Ensure.That(message.Content.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
         if (await versions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
 
@@ -80,17 +78,19 @@ public sealed partial class CourseVersionPublishedV3Consumer(
             .Satisfies(
                 _ => document.CourseVersionId == message.CourseVersionId,
                 $"must be the published version's, {message.CourseVersionId:D}.");
-        Ensure.That(document.Chapters, nameof(document.Chapters)).IsNotNull();
+        Ensure.That(document.Chapters).IsNotNull();
         Ensure.That(document.Chapters.Count, nameof(document.Chapters)).AtLeast(1);
         HashSet<Guid> chapterIds = [];
         foreach (var chapter in document.Chapters)
         {
             Ensure.That(chapter, nameof(document.Chapters)).IsNotNull();
-            Ensure.That(chapter.ChapterId, nameof(chapter.ChapterId)).IsNotEmpty();
-            Ensure.That(chapter.ChapterId.ToString(), nameof(chapter.ChapterId)).Satisfies(
+            Ensure.That(chapter.ChapterId).IsNotEmpty();
+            Ensure.That(
+                chapter.ChapterId.ToString(),
+                nameof(chapter.ChapterId)).Satisfies(
                 _ => chapterIds.Add(chapter.ChapterId),
                 "A chapter id may appear once in a version.");
-            Ensure.That(chapter.Position, nameof(chapter.Position)).AtLeast(1);
+            Ensure.That(chapter.Position).AtLeast(1);
             if (chapter.Kind == ChapterKindV1.Video)
             {
                 Ensure.That(chapter.VideoDurationSeconds.GetValueOrDefault(), nameof(chapter.VideoDurationSeconds))

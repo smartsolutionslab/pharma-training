@@ -66,6 +66,36 @@ public partial class EnsureTests
     }
 
     [Fact]
+    public void A_string_guard_names_the_argument_it_was_given()
+    {
+        string number = null!;
+
+        Should.Throw<GuardException>(() => Ensure.That(number).IsNotNull()).ParamName.ShouldBe("number");
+    }
+
+    [Fact]
+    public void A_guard_on_a_member_of_an_argument_names_the_member_as_nameof_would()
+    {
+        var invoice = new { Number = " ", Identifier = Guid.Empty, Lines = 0, Customer = new { Email = (string)null! } };
+
+        Should.Throw<GuardException>(() => Ensure.That(invoice.Number).IsNotNullOrWhiteSpace()).ParamName.ShouldBe("Number");
+        Should.Throw<GuardException>(() => Ensure.That(invoice.Identifier).IsNotEmpty()).ParamName.ShouldBe("Identifier");
+        Should.Throw<GuardException>(() => Ensure.That(invoice.Lines).AtLeast(1)).Message.ShouldStartWith("Lines must be >= 1; got 0.");
+        Should.Throw<GuardException>(() => Ensure.That(invoice.Customer.Email).IsNotNull()).ParamName.ShouldBe("Email");
+    }
+
+    [Fact]
+    public void A_guard_on_anything_but_a_member_of_an_argument_names_the_whole_expression()
+    {
+        string number = null!;
+
+        Should.Throw<GuardException>(() => Ensure.That(number ?? string.Empty).IsNotNullOrWhiteSpace())
+            .ParamName.ShouldBe("number ?? string.Empty");
+        Should.Throw<GuardException>(() => Ensure.That(string.Empty).IsNotNullOrWhiteSpace())
+            .ParamName.ShouldBe("string.Empty");
+    }
+
+    [Fact]
     public void An_empty_guid_fails_with_the_default_or_the_given_message()
     {
         Should.Throw<GuardException>(() => Ensure.That(Guid.Empty).IsNotEmpty())

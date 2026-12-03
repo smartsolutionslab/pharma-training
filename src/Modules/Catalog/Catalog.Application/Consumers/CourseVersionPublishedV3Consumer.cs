@@ -37,23 +37,21 @@ public sealed partial class CourseVersionPublishedV3Consumer(
     {
         // Refused here, each by its name, rather than by the database: a poison message then dead-letters with a message that says why.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.Title, nameof(message.Title)).IsNotNull();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.Title).IsNotNull();
         EnsureNoNul(message.Title, nameof(message.Title));
         if (message.Description is not null)
         {
-            Ensure.That(message.Description, nameof(message.Description))
+            Ensure.That(message.Description)
                 .IsNotNullOrWhiteSpace()
                 .HasMaxLength(CourseVersion.DescriptionMaxLength);
             EnsureNoNul(message.Description, nameof(message.Description));
         }
 
-        Ensure.That(message.Content, nameof(message.Content)).IsNotNull();
-        Ensure.That(message.Content.ReadUrl, nameof(message.Content.ReadUrl)).IsNotNull();
-        Ensure.That(
-            message.Content.Sha256,
-            nameof(message.Content.Sha256)).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
+        Ensure.That(message.Content).IsNotNull();
+        Ensure.That(message.Content.ReadUrl).IsNotNull();
+        Ensure.That(message.Content.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
         if (await versions.ExistsAsync(message.CourseVersionId, cancellationToken)) return;
 
@@ -83,7 +81,9 @@ public sealed partial class CourseVersionPublishedV3Consumer(
     private static void EnsureNoNul(
         string? value,
         string name) =>
-        Ensure.That(value ?? string.Empty, name).Satisfies(
+        Ensure.That(
+            value ?? string.Empty,
+            name).Satisfies(
             text => !text.Contains('\0', StringComparison.Ordinal),
             NoNul);
 
@@ -95,14 +95,16 @@ public sealed partial class CourseVersionPublishedV3Consumer(
             .Satisfies(
                 _ => document.CourseVersionId == message.CourseVersionId,
                 $"must be the published version's, {message.CourseVersionId:D}.");
-        Ensure.That(document.Chapters, nameof(document.Chapters)).IsNotNull();
+        Ensure.That(document.Chapters).IsNotNull();
         HashSet<Guid> chapterIds = [];
         foreach (var chapter in document.Chapters)
         {
             Ensure.That(chapter, "Chapters[]").IsNotNull();
             var at = $"Chapters[{chapter.Position}]";
             Ensure.That(chapter.ChapterId, $"{at}.ChapterId").IsNotEmpty();
-            Ensure.That(chapter.ChapterId.ToString(), $"{at}.ChapterId").Satisfies(
+            Ensure.That(
+                chapter.ChapterId.ToString(),
+                $"{at}.ChapterId").Satisfies(
                 _ => chapterIds.Add(chapter.ChapterId),
                 "A chapter id may appear once in a version.");
             Ensure.That(chapter.Title, $"{at}.Title").IsNotNull();

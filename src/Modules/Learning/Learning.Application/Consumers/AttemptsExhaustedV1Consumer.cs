@@ -25,13 +25,13 @@ public sealed class AttemptsExhaustedV1Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.Metadata, nameof(message.Metadata)).IsNotNull();
-        Ensure.That(message.Metadata.EventIdentifier, nameof(EventMetadata.EventIdentifier)).IsNotEmpty();
-        Ensure.That(message.SessionId, nameof(message.SessionId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.FailedChapterIds, nameof(message.FailedChapterIds)).IsNotNull();
+        Ensure.That(message.Metadata).IsNotNull();
+        Ensure.That(message.Metadata.EventIdentifier).IsNotEmpty();
+        Ensure.That(message.SessionId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.FailedChapterIds).IsNotNull();
         Ensure.That(message.FailedChapterIds.Count, nameof(message.FailedChapterIds)).AtLeast(1);
         foreach (var chapter in message.FailedChapterIds)
         {

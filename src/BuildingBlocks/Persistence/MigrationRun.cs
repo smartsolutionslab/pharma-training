@@ -43,8 +43,8 @@ public static class MigrationRun
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        Ensure.That(configuration, nameof(configuration)).IsNotNull();
-        Ensure.That(logger, nameof(logger)).IsNotNull();
+        Ensure.That(configuration).IsNotNull();
+        Ensure.That(logger).IsNotNull();
 
         if (!string.IsNullOrWhiteSpace(configuration[ModuleSetting])) return false;
 

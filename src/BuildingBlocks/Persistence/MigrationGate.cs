@@ -64,9 +64,9 @@ public sealed partial class MigrationGate : IAsyncDisposable
         TimeProvider time,
         CancellationToken cancellationToken)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
-        Ensure.That(logger, nameof(logger)).IsNotNull();
-        Ensure.That(time, nameof(time)).IsNotNull();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
+        Ensure.That(logger).IsNotNull();
+        Ensure.That(time).IsNotNull();
 
         // Unpooled: the lock belongs to the session, which must end with the gate.
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(AdministratorSession.Pinned(administrator)) { Pooling = false }.ConnectionString);

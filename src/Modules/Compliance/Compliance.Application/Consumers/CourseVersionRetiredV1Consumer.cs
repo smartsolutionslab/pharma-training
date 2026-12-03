@@ -17,8 +17,8 @@ public sealed class CourseVersionRetiredV1Consumer(
         CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var version = CourseVersionId.From(message.CourseVersionId);
         if (await versions.IsRetiredAsync(version, cancellationToken)) return;

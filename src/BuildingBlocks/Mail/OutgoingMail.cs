@@ -11,9 +11,9 @@ public sealed record OutgoingMail
         string subject,
         string text)
     {
-        Ensure.That(to, nameof(to)).IsNotNullOrWhiteSpace().HasMaxLength(MaxAddressLength);
-        Ensure.That(subject, nameof(subject)).IsNotNullOrWhiteSpace();
-        Ensure.That(text, nameof(text)).IsNotNullOrWhiteSpace();
+        Ensure.That(to).IsNotNullOrWhiteSpace().HasMaxLength(MaxAddressLength);
+        Ensure.That(subject).IsNotNullOrWhiteSpace();
+        Ensure.That(text).IsNotNullOrWhiteSpace();
         To = to;
         Subject = subject;
         Text = text;

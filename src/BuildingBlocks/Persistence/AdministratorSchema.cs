@@ -37,7 +37,7 @@ public static class AdministratorSchema
         string administrator,
         CancellationToken cancellationToken)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
 
         await using var connection = new NpgsqlConnection(AdministratorSession.Pinned(administrator));
         await connection.OpenAsync(cancellationToken);

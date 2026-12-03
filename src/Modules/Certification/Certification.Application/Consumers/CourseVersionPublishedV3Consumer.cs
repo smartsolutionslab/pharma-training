@@ -21,13 +21,11 @@ public sealed class CourseVersionPublishedV3Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseId, nameof(message.CourseId)).IsNotEmpty();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.VersionNumber, nameof(message.VersionNumber)).AtLeast(CourseVersionNumber.Minimum);
+        Ensure.That(message.CourseId).IsNotEmpty();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.VersionNumber).AtLeast(CourseVersionNumber.Minimum);
         ConsumerGuards.IsText(message.Title, nameof(message.Title), CourseTitle.MaxLength);
-        Ensure.That(message.ValidityMonths, nameof(message.ValidityMonths)).InRange(
-            RecurrenceInterval.MinimumMonths,
-            RecurrenceInterval.MaximumMonths);
+        Ensure.That(message.ValidityMonths).InRange(RecurrenceInterval.MinimumMonths, RecurrenceInterval.MaximumMonths);
 
         var version = CourseVersionId.From(message.CourseVersionId);
         if (await versions.ExistsAsync(version, cancellationToken)) return;

@@ -145,7 +145,7 @@ public static class ModuleMessageStorage
         string administrator,
         CancellationToken cancellationToken)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
 
         var pinned = AdministratorSession.Pinned(administrator);
         await CheckOwnershipAsync(pinned, cancellationToken);

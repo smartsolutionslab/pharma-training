@@ -31,8 +31,8 @@ public sealed partial class ErasedPersonMessageSweep : BackgroundService
         TimeProvider time,
         ILogger<ErasedPersonMessageSweep> logger)
     {
-        Ensure.That(module, nameof(module)).IsNotNullOrWhiteSpace();
-        Ensure.That(erasedPersonsSchema, nameof(erasedPersonsSchema)).IsNotNullOrWhiteSpace();
+        Ensure.That(module).IsNotNullOrWhiteSpace();
+        Ensure.That(erasedPersonsSchema).IsNotNullOrWhiteSpace();
         Ensure.That(types).IsNotNull();
         Ensure.That(settings).IsNotNull();
         Ensure.That(purge).IsNotNull();

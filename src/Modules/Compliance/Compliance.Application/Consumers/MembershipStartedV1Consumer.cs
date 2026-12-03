@@ -23,9 +23,9 @@ public sealed partial class MembershipStartedV1Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.MembershipId, nameof(message.MembershipId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
-        Ensure.That(message.PharmacyId, nameof(message.PharmacyId)).IsNotEmpty();
+        Ensure.That(message.MembershipId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
+        Ensure.That(message.PharmacyId).IsNotEmpty();
         ConsumerGuards.IsText(message.DisplayName, nameof(message.DisplayName), MemberName.MaxLength);
         Ensure.That((int)message.JobFunction, nameof(message.JobFunction)).Satisfies(
             value => Enum.IsDefined((JobFunctionV1)value),
