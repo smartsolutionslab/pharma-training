@@ -134,6 +134,33 @@ internal static class Plans
         };
 
     /// <summary>
+    /// A plan with a catalog (#595): <see cref="Course"/>, text alone and without a topic, followed by
+    /// <paramref name="catalogCourses"/> catalog courses <c>Demo: Katalogkurs 1</c>, <c>2</c> and so on, each with the topic
+    /// <c>Testthema</c>, a video chapter of <see cref="Video"/> and <see cref="Image"/> as its thumbnail.
+    /// </summary>
+    public static SeedPlan WithCatalog(int catalogCourses) =>
+        WithMedia() with
+        {
+            Courses =
+            [
+                new DemoCourse(
+                    Course,
+                    "Beschreibung der Schulung.",
+                    [Chapter(1), Chapter(2)],
+                    new DemoBlueprint(2, 80, 12),
+                    []),
+                .. Enumerable.Range(
+                    1,
+                    catalogCourses).Select(number => VideoCourseOf(
+                    CatalogCourse(number),
+                    thumbnail: true) with { Topic = "Testthema" }),
+            ],
+        };
+
+    /// <summary>The title of catalog course <paramref name="number"/> of <see cref="WithCatalog"/>.</summary>
+    public static string CatalogCourse(int number) => $"Demo: Katalogkurs {number}";
+
+    /// <summary>
     /// <see cref="VideoCourse"/> as text alone, without its video chapter or thumbnail: as a course published before #505
     /// holds it.
     /// </summary>

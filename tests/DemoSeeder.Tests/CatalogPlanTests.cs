@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 
 /// <summary>
@@ -205,6 +207,34 @@ public class CatalogPlanTests
         media.Count(item => item.Kind == DemoMediaKind.Image).ShouldBe(26);
         media.Select(item => item.Id).Where(id => !used.Contains(id)).ShouldBeEmpty("Every pinned item is used by a catalog course.");
         new DemoMediaManifest(media).Validate(DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime)).ShouldBeEmpty("The committed manifest has no problem.");
+    }
+
+    /// <summary>
+    /// #595: <c>DemoSeeder:CatalogCourses</c> limits the demo plan to the four courses of #457 and the first catalog courses
+    /// of <c>demo-catalog.json</c>, in its order; the manifest and the scenarios, which all name the four, stay as they are.
+    /// </summary>
+    [Fact]
+    public void The_demo_plan_limited_to_three_catalog_courses_keeps_the_four_and_the_first_three_of_the_catalog()
+    {
+        var plan = SeedPlan.Demo;
+        List<string> theFour = [.. plan.Courses.Where(course => course.Topic == null).Select(course => course.Title)];
+        theFour.ShouldBe(TheFour, ignoreOrder: true);
+
+        var limited = plan.WithCatalogCourses(3);
+
+        limited.Courses.Select(course => course.Title).ShouldBe(
+            [.. theFour, .. FirstCatalogTitles(3)],
+            "The four in their order, then demo-catalog.json's first three.");
+        limited.Media.ShouldBe(plan.Media, "The whole manifest is still validated.");
+        limited.Scenarios.ShouldBe(plan.Scenarios, "Every scenario names one of the four.");
+    }
+
+    /// <summary>The titles of the first <paramref name="count"/> courses of the embedded <c>demo-catalog.json</c>, in its order.</summary>
+    private static List<string> FirstCatalogTitles(int count)
+    {
+        using var stream = typeof(SeedPlan).Assembly.GetManifestResourceStream("demo-catalog.json").ShouldNotBeNull();
+        var catalog = JsonNode.Parse(stream).ShouldNotBeNull();
+        return [.. catalog["courses"].ShouldNotBeNull().AsArray().Take(count).Select(course => course?["title"]?.GetValue<string>() ?? string.Empty)];
     }
 
     /// <summary>The plan's catalog courses: every course but the four of #457. A plan without any fails the test.</summary>

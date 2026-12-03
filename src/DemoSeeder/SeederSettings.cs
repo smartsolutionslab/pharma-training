@@ -13,7 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// the edge's <c>/api/config.json</c> is read, <see cref="TryAccept"/> checks what it reports before any credential is sent:
 /// with the target Staging the deployment must be staging, and the realm users sign in at must be https on Keycloak's
 /// host; with Local, loopback. <c>MediaMirror</c>, a setting for tests alone (docs/adr/0056), is accepted only with the
-/// target Local and a loopback http(s) URL. A refusal names the key, never its value.
+/// target Local and a loopback http(s) URL; <c>CatalogCourses</c>, a setting for tests alone too (#595), only with the
+/// target Local and as a whole number of at least 1. A refusal names the key, never its value.
 /// </summary>
 internal sealed record SeederSettings(
     bool Staging,
@@ -28,7 +29,8 @@ internal sealed record SeederSettings(
     string? ClientSecret,
     string? UserPassword,
     TimeSpan PollTimeout,
-    Uri? MediaMirror)
+    Uri? MediaMirror,
+    int? CatalogCourses)
 {
     private const string Section = "DemoSeeder";
 
@@ -140,6 +142,27 @@ internal sealed record SeederSettings(
             }
         }
 
+        int? catalogCourses = null;
+        if (Value(configuration, "CatalogCourses") is { } catalog)
+        {
+            // Checked before the value is parsed, so a staging run never learns whether it would have parsed.
+            if (staging)
+            {
+                refusal = Refused(
+                    "CatalogCourses",
+                    "is a setting for tests alone: it is accepted with the target Local only");
+                return false;
+            }
+
+            if (!int.TryParse(catalog, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count < 1)
+            {
+                refusal = Refused("CatalogCourses", "must be a whole number of at least 1");
+                return false;
+            }
+
+            catalogCourses = count;
+        }
+
         settings = new SeederSettings(
             staging,
             edgeUrl,
@@ -153,7 +176,8 @@ internal sealed record SeederSettings(
             clientSecret,
             userPassword,
             pollTimeout,
-            mediaMirror);
+            mediaMirror,
+            catalogCourses);
         refusal = null;
         return true;
     }
