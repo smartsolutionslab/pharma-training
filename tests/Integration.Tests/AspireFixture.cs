@@ -66,6 +66,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// <summary>The service hosts the fixture waits for and watches: every project resource no other waits to finish.</summary>
     public IReadOnlyList<string> Services { get; private set; } = [];
 
+    /// <summary>The edge's resource, which every client of the tests calls.</summary>
+    private const string EdgeResource = "host";
+
     /// <summary>Each time a service stopped during the run, as the fixture saw it.</summary>
     public IReadOnlyCollection<ServiceStop> ServiceStops => [.. serviceStops];
 
@@ -211,7 +214,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
         watching = WatchServicesAsync(app, stopWatching.Token);
         await app.StartAsync(timeout.Token);
         await WaitUntilEveryServiceIsHealthyAsync(app, timeout.Token);
-        edge = app.GetEndpoint("host", "http");
+        edge = app.GetEndpoint(EdgeResource, "http");
 
         // In the run's log, so a slow start shows how close it came to the limit before it ever reaches it.
         startedIn = TimeProvider.System.GetElapsedTime(started);
@@ -265,36 +268,13 @@ public sealed partial class AspireFixture : IAsyncLifetime
         }
     }
 
-    public HttpClient CreateHostClient() => App.CreateHttpClient("host");
+    public HttpClient CreateHostClient() => App.CreateHttpClient(EdgeResource);
 
     /// <summary>
-    /// The last stop of the service a request to the edge names by its first path segment, while that service's host is
-    /// stopped; nothing for a request elsewhere (the app's own health checks among them), before the start, or once the
-    /// host runs again (#580).
+    /// The stop that refuses the request (#580, #584): the edge's while it is stopped, else that of the service the request
+    /// names behind the edge, with or without its <c>/api</c> prefix, while that host is stopped (<see cref="StoppedServiceLookup"/>).
     /// </summary>
-    private ServiceStop? StopOf(Uri request)
-    {
-        if (edge is null || !request.IsAbsoluteUri)
-        {
-            return null;
-        }
-
-        if (Uri.Compare(request, edge, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0)
-        {
-            return null;
-        }
-
-        var service = request.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        if (service is null
-            || !Services.Contains(service, StringComparer.Ordinal)
-            || !serviceStates.TryGetValue(service, out var state)
-            || !KnownResourceStates.TerminalStates.Contains(state))
-        {
-            return null;
-        }
-
-        return serviceStops.LastOrDefault(stop => stop.Service == service);
-    }
+    private ServiceStop? StopOf(Uri request) => StoppedServiceLookup.StopFor(request, edge, EdgeResource, Services, serviceStates, serviceStops);
 
     /// <summary>A client calling the host as a realm user; local users' passwords equal their names.</summary>
     public async Task<HttpClient> CreateHostClientAsync(string user)
