@@ -33,6 +33,8 @@ public static class Extensions
         builder.ConfigureOpenTelemetry();
         builder.AddDefaultHealthChecks();
         builder.Services.TryAddSingleton(TimeProvider.System);
+        // Which process each host is, for a run's log to tie a kill reported by pid to a service (#584).
+        builder.Services.AddHostedService<ProcessStartedLog>();
         builder.Services.AddServiceDiscovery();
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
