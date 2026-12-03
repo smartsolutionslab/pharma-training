@@ -111,4 +111,70 @@ public class OnlyGuardsGoWithoutBracesTests
 
         OnlyGuardsGoWithoutBraces.Violations("src/Probe/Bodies.cs", source).ShouldBeEmpty();
     }
+
+    [Fact]
+    public void A_guard_without_braces_on_a_line_longer_than_120_characters_fails_the_rule()
+    {
+        const string source = """
+            namespace Probe;
+
+            public static class Bodies
+            {
+                public static string Run(bool missing)
+                {
+                    if (missing) return "A message long enough to carry this guard's line past one hundred and twenty characters, and on.";
+
+                    return "found";
+                }
+            }
+            """;
+
+        var violation = OnlyGuardsGoWithoutBraces.Violations("src/Probe/Bodies.cs", source).ShouldHaveSingleItem();
+
+        violation.ShouldContain("src/Probe/Bodies.cs:7");
+        violation.ShouldContain("120");
+    }
+
+    [Fact]
+    public void A_guard_without_braces_that_spans_two_lines_fails_the_rule()
+    {
+        const string source = """
+            namespace Probe;
+
+            public static class Bodies
+            {
+                public static string Run(bool missing)
+                {
+                    if (missing)
+                        return "missing";
+
+                    return "found";
+                }
+            }
+            """;
+
+        OnlyGuardsGoWithoutBraces.Violations("src/Probe/Bodies.cs", source).ShouldHaveSingleItem().ShouldContain("src/Probe/Bodies.cs:7");
+    }
+
+    [Fact]
+    public void A_guard_without_braces_of_exactly_120_characters_passes_the_rule()
+    {
+        var guard = "if (missing) return \"" + new string('x', 120 - 8 - "if (missing) return \"\";".Length) + "\";";
+        var source = $$"""
+            namespace Probe;
+
+            public static class Bodies
+            {
+                public static string Run(bool missing)
+                {
+                    {{guard}}
+
+                    return "found";
+                }
+            }
+            """;
+
+        (8 + guard.Length).ShouldBe(120);
+        OnlyGuardsGoWithoutBraces.Violations("src/Probe/Bodies.cs", source).ShouldBeEmpty();
+    }
 }
