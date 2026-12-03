@@ -19,6 +19,8 @@ public sealed class ServiceLogs : IAsyncDisposable
 
     private readonly ConcurrentDictionary<(string Service, Guid EnvelopeId), Receipt> receipts = new();
 
+    private readonly ConcurrentDictionary<string, Throttling> throttling = new(StringComparer.Ordinal);
+
     private readonly ConcurrentDictionary<string, Task> instances = new(StringComparer.Ordinal);
 
     private Task watching = Task.CompletedTask;
@@ -39,11 +41,17 @@ public sealed class ServiceLogs : IAsyncDisposable
         return watched;
     }
 
+    /// <summary>An index that watches no app, filled only through <see cref="Record"/>; for testing the index itself.</summary>
+    internal static ServiceLogs Unwatched() => new();
+
     /// <summary>The receipt of the envelope in the service's log, or <c>null</c> where it never logged one.</summary>
     public Receipt? ReceiptOf(string service, Guid envelopeId) => receipts.GetValueOrDefault((service, envelopeId));
 
     /// <summary>The last line the service logged, or <c>null</c> where it has logged nothing this run.</summary>
     public LastLine? LastLineOf(string service) => last.GetValueOrDefault(service);
+
+    /// <summary>The service's lines naming Service Bus throttling (error 50002, <c>ServiceBusy</c>), or <c>null</c> where it logged none this run.</summary>
+    public Throttling? ThrottlingOf(string service) => throttling.GetValueOrDefault(service);
 
     public async ValueTask DisposeAsync()
     {
@@ -98,9 +106,18 @@ public sealed class ServiceLogs : IAsyncDisposable
         },
         CancellationToken.None);
 
-    private void Record(string service, string content, DateTimeOffset seen)
+    /// <summary>Indexes one line the service logged, seen at <paramref name="seen"/>.</summary>
+    internal void Record(string service, string content, DateTimeOffset seen)
     {
         last[service] = new LastLine(content, seen);
+        if (NamesThrottling(content))
+        {
+            throttling.AddOrUpdate(
+                service,
+                _ => new Throttling(1, seen, seen),
+                (_, earlier) => earlier with { Lines = earlier.Lines + 1, LastSeenAt = seen });
+        }
+
         var at = content.IndexOf(ReceiptPrefix, StringComparison.Ordinal);
         if (at < 0)
         {
@@ -119,4 +136,13 @@ public sealed class ServiceLogs : IAsyncDisposable
             _ => new Receipt(seen, content, 1),
             (_, earlier) => earlier with { Line = content, Times = earlier.Times + 1 });
     }
+
+    /// <summary>
+    /// Whether a line names Service Bus throttling: the emulator's message ("the entity is being throttled", error code
+    /// 50002) or the client's reason <c>ServiceBusy</c>. The bare number is not enough; an id may hold it.
+    /// </summary>
+    private static bool NamesThrottling(string content) =>
+        content.Contains("being throttled", StringComparison.OrdinalIgnoreCase)
+        || content.Contains("ServiceBusy", StringComparison.Ordinal)
+        || content.Contains("Error code : 50002", StringComparison.Ordinal);
 }

@@ -30,6 +30,7 @@ internal static class DeliveryDiagnosis
         [
             await PartAsync("Receipt", _ => Task.FromResult(Received(aspire, service, messageId)), cancellationToken),
             await PartAsync("Subscriptions", bounded => SubscriptionsAsync(aspire, service, messageId, bounded), cancellationToken),
+            await PartAsync("Throttling", _ => Task.FromResult(Throttled(aspire, service)), cancellationToken),
             await PartAsync("Last line", _ => Task.FromResult(LastLine(aspire, service)), cancellationToken),
         ];
         return string.Join(' ', parts);
@@ -129,6 +130,12 @@ internal static class DeliveryDiagnosis
         var all = queues.ToList();
         return new PeekedQueue(all.Sum(queue => queue.Messages), all.Exists(queue => queue.Capped), false).ToString();
     }
+
+    /// <summary>Whether the service's log named Service Bus throttling this run, which holds deliveries back, and when.</summary>
+    private static string Throttled(AspireFixture aspire, string service) =>
+        aspire.ServiceLogs.ThrottlingOf(service) is { } throttled
+            ? string.Create(CultureInfo.InvariantCulture, $"{service}'s Service Bus throttling: {throttled.Lines} line(s), first at {throttled.FirstSeenAt:O}, last at {throttled.LastSeenAt:O}.")
+            : $"{service}'s Service Bus throttling: none in its log this run.";
 
     /// <summary>The service's last log line and when the fixture saw it; long before the timeout, the host stopped logging.</summary>
     private static string LastLine(AspireFixture aspire, string service) =>
