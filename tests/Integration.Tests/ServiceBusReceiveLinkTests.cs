@@ -41,10 +41,11 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, cancellationToken);
+        var sent = Ids(1);
+        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, sent, cancellationToken);
         try
         {
-            string[] sent = [.. await SendAsync(1, cancellationToken)];
+            await SendAsync(sent, cancellationToken);
             await using var receiver = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock });
             var first = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(5), cancellationToken);
             var locked = TimeProvider.System.GetTimestamp();
@@ -76,10 +77,11 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, cancellationToken);
+        var sent = Ids(3);
+        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, sent, cancellationToken);
         try
         {
-            string[] sent = [.. await SendAsync(3, cancellationToken)];
+            await SendAsync(sent, cancellationToken);
             long locked;
             string taken;
             await using (var prefetching = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 5, ReceiveMode = ServiceBusReceiveMode.PeekLock }))
@@ -131,10 +133,11 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, cancellationToken);
+        var sent = Ids(1);
+        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, sent, cancellationToken);
         try
         {
-            var arrival = await SendWhileNoReceiveWaitsAsync(connection, topic, subscription, prefetchCount: 0, lockDuration, cancellationToken);
+            var arrival = await SendWhileNoReceiveWaitsAsync(connection, topic, subscription, sent, prefetchCount: 0, lockDuration, cancellationToken);
 
             var seen = Describe(arrival, lockDuration);
             arrival.ShouldNotBeEmpty($"The message sent while no receive waited did not come back within the lock plus {BeyondTheLock.TotalSeconds} s.");
@@ -156,10 +159,11 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
-        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, cancellationToken);
+        var sent = Ids(1);
+        var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, sent, cancellationToken);
         try
         {
-            var arrival = await SendWhileNoReceiveWaitsAsync(connection, topic, subscription, prefetchCount: 20, lockDuration, cancellationToken);
+            var arrival = await SendWhileNoReceiveWaitsAsync(connection, topic, subscription, sent, prefetchCount: 20, lockDuration, cancellationToken);
 
             var seen = Describe(arrival, lockDuration);
             arrival.ShouldNotBeEmpty($"The message sent while no receive waited did not come back within the lock plus {BeyondTheLock.TotalSeconds} s.");
@@ -176,13 +180,13 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     /// E1b and E1c: an empty receive, a message sent, 2 s without a receive call, then receives until it comes back or the
     /// lock plus 20 s have passed, timed from the send.
     /// </summary>
-    private async Task<IReadOnlyList<Arrival>> SendWhileNoReceiveWaitsAsync(BrokerConnection connection, string topic, string subscription, int prefetchCount, TimeSpan lockDuration, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Arrival>> SendWhileNoReceiveWaitsAsync(BrokerConnection connection, string topic, string subscription, string[] sent, int prefetchCount, TimeSpan lockDuration, CancellationToken cancellationToken)
     {
         await using var receiver = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = prefetchCount, ReceiveMode = ServiceBusReceiveMode.PeekLock });
         var empty = await receiver.ReceiveMessagesAsync(20, ReceiveWait, cancellationToken);
         empty.ShouldBeEmpty("The test's own subscription held a message before the experiment sent one.");
 
-        string[] sent = [.. await SendAsync(1, cancellationToken)];
+        await SendAsync(sent, cancellationToken);
         var sentAt = TimeProvider.System.GetTimestamp();
         await Task.Delay(NoReceiveWaits, cancellationToken);
 
@@ -191,30 +195,31 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
 
     /// <summary>
     /// A subscription of the test's own, as <see cref="Broker.BindQueueAsync"/> makes one, asking for a short lock; answers
-    /// the lock the emulator reports for it.
+    /// the lock the emulator reports for it. Its one rule lets in the experiment's own messages alone: other tests publish
+    /// on the same topic while it runs (Organisation's pharmacy registrations), and a message of theirs would be taken for
+    /// the experiment's.
     /// </summary>
-    private static async Task<(string Topic, string Subscription, TimeSpan LockDuration)> CreateSubscriptionAsync(BrokerConnection connection, CancellationToken cancellationToken)
+    private static async Task<(string Topic, string Subscription, TimeSpan LockDuration)> CreateSubscriptionAsync(BrokerConnection connection, string[] messageIds, CancellationToken cancellationToken)
     {
         await Broker.WaitForExchangeAsync(connection, PharmacyRegistered, cancellationToken);
         var topic = Broker.Topic(PharmacyRegistered);
         var subscription = $"test-{Guid.CreateVersion7():N}"[..30];
-        await connection.Administration.CreateSubscriptionAsync(new CreateSubscriptionOptions(topic, subscription) { LockDuration = RequestedLock }, cancellationToken);
+        var onlyTheseMessages = new CreateRuleOptions("experiment", new SqlRuleFilter($"sys.MessageId IN ({string.Join(", ", messageIds.Select(id => $"'{id}'"))})"));
+        await connection.Administration.CreateSubscriptionAsync(new CreateSubscriptionOptions(topic, subscription) { LockDuration = RequestedLock }, onlyTheseMessages, cancellationToken);
         var created = await connection.Administration.GetSubscriptionAsync(topic, subscription, cancellationToken);
         TestContext.Current.TestOutputHelper?.WriteLine($"Subscription {topic}/{subscription}: lock {created.Value.LockDuration.TotalSeconds} s (asked for {RequestedLock.TotalSeconds} s).");
         return (topic, subscription, created.Value.LockDuration);
     }
 
-    private async Task<IEnumerable<string>> SendAsync(int count, CancellationToken cancellationToken)
-    {
-        List<string> sent = [];
-        for (var index = 0; index < count; index++)
-        {
-            var id = Guid.CreateVersion7();
-            await Broker.SendAsync(aspire, PharmacyRegistered, new Registered(Guid.CreateVersion7(), $"Apotheke {id}"), id, cancellationToken);
-            sent.Add(id.ToString());
-        }
+    /// <summary>The ids of the messages an experiment sends, known before its subscription's rule is made.</summary>
+    private static string[] Ids(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7().ToString())];
 
-        return sent;
+    private async Task SendAsync(string[] messageIds, CancellationToken cancellationToken)
+    {
+        foreach (var id in messageIds)
+        {
+            await Broker.SendAsync(aspire, PharmacyRegistered, new Registered(Guid.CreateVersion7(), $"Apotheke {id}"), Guid.Parse(id), cancellationToken);
+        }
     }
 
     /// <summary>
