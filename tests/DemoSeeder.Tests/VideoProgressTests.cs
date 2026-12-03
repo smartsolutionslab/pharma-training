@@ -32,7 +32,9 @@ public class VideoProgressTests
         var video = ReportOn(harness, learning, Plans.VideoChapter);
         learning[video].Status.ShouldBe(200, "Learning accepted the video's progress.");
         var before = learning[..video].Last(request => request.Status < 400);
-        (learning[video].At - before.At).ShouldBeGreaterThanOrEqualTo(Duration, $"The video's 100 is reported {Duration} after the answer before it ({before}), not sooner.");
+        (learning[video].At - before.At).ShouldBeGreaterThanOrEqualTo(
+            Duration,
+            $"The video's 100 is reported {Duration} after the answer before it ({before}), not sooner.");
         harness.App.Api.ProgressTooFast.ShouldBe(0, "No progress report was refused as too fast.");
         harness.App.Api.Certificates.ShouldBe([(learner, Plans.VideoCourse)]);
     }
@@ -52,7 +54,9 @@ public class VideoProgressTests
         var text = ReportOn(harness, learning, "Kapitel 1");
         var video = ReportOn(harness, learning, Plans.VideoChapter);
         video.ShouldBeGreaterThan(text);
-        (learning[video].At - learning[text].At).ShouldBeGreaterThanOrEqualTo(Duration, "The wait starts when the text chapter's progress is answered.");
+        (learning[video].At - learning[text].At).ShouldBeGreaterThanOrEqualTo(
+            Duration,
+            "The wait starts when the text chapter's progress is answered.");
         harness.App.Api.ProgressTooFast.ShouldBe(0);
     }
 
@@ -69,8 +73,12 @@ public class VideoProgressTests
         var first = ReportOn(harness, learning, "Kapitel 1");
         var video = ReportOn(harness, learning, Plans.VideoChapter);
         var last = ReportOn(harness, learning, "Kapitel 3");
-        (learning[first].At - learning[start].At).ShouldBeLessThan(NoWait, "The first text chapter is reported as soon as the session starts.");
-        (learning[last].At - learning[video].At).ShouldBeLessThan(NoWait, "The text chapter after the video is reported as soon as the video's progress is answered.");
+        (learning[first].At - learning[start].At).ShouldBeLessThan(
+            NoWait,
+            "The first text chapter is reported as soon as the session starts.");
+        (learning[last].At - learning[video].At).ShouldBeLessThan(
+            NoWait,
+            "The text chapter after the video is reported as soon as the video's progress is answered.");
     }
 
     [Fact]
@@ -79,7 +87,9 @@ public class VideoProgressTests
         var harness = Harness();
         var learner = Plans.Employees[3];
 
-        var exitCode = await harness.RunOnAStoppedClockAsync(Plans.WithMedia(Plans.VideoScenario(learner, DemoOutcome.Started)), TimeSpan.FromSeconds(30));
+        var exitCode = await harness.RunOnAStoppedClockAsync(
+            Plans.WithMedia(Plans.VideoScenario(learner, DemoOutcome.Started)),
+            TimeSpan.FromSeconds(30));
 
         exitCode.ShouldBe(0, $"The run failed. Output:\n{harness.Output}");
         var learning = Learning(harness, learner);
@@ -101,7 +111,9 @@ public class VideoProgressTests
         exitCode.ShouldBe(1, $"A refusal the seeder does not poll on stops the run. Output:\n{output}");
         output.ShouldContain("learning.progress-too-fast", Case.Sensitive, "The failure names the code.");
         var learning = Learning(harness, learner);
-        learning.Count(request => request.Route == Progress && request.Status == 422).ShouldBe(1, "A refused progress report is never sent again.");
+        learning.Count(request => request.Route == Progress && request.Status == 422).ShouldBe(
+            1,
+            "A refused progress report is never sent again.");
         harness.App.Api.ProgressTooFast.ShouldBe(1);
         harness.App.Api.Certificates.ShouldBeEmpty();
     }
@@ -114,14 +126,21 @@ public class VideoProgressTests
     }
 
     /// <summary>The learner's session starts and progress reports, in order.</summary>
-    private static List<RecordedRequest> Learning(SeederHarness harness, string learner) =>
+    private static List<RecordedRequest> Learning(
+        SeederHarness harness,
+        string learner) =>
         [.. harness.App.EdgeRequests.Where(request => request.User == learner && request.Method == "POST" && request.Route is Sessions or Progress)];
 
     /// <summary>The index in <paramref name="learning"/> of the one progress report on the chapter with the title.</summary>
-    private static int ReportOn(SeederHarness harness, List<RecordedRequest> learning, string chapter)
+    private static int ReportOn(
+        SeederHarness harness,
+        List<RecordedRequest> learning,
+        string chapter)
     {
         var chapters = harness.App.Api.ChaptersOf(Plans.VideoCourse, 1);
-        chapters.Single(each => each.Title == Plans.VideoChapter).Kind.ShouldBe("Video", "The course's second chapter is a video chapter.");
+        chapters.Single(each => each.Title == Plans.VideoChapter).Kind.ShouldBe(
+            "Video",
+            "The course's second chapter is a video chapter.");
         var id = chapters.Single(each => each.Title == chapter).Id;
         var reports = learning.Select((request, index) => (request, index))
             .Where(each => each.request.Route == Progress && JsonNode.Parse(each.request.Body)?["chapterId"]?.GetValue<string>() == id)

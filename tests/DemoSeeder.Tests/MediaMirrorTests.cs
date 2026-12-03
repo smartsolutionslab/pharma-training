@@ -22,8 +22,13 @@ public class MediaMirrorTests
 
         var exitCode = await harness.RunAsync(Plans.WithMedia(), LocalSettings.Build(values => values[Key] = mirror));
 
-        exitCode.ShouldBe(0, $"A loopback mirror is accepted locally. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
-        harness.App.MediaRequests.Select(request => request.Address?.AbsoluteUri).ShouldBe([$"{mirror}/{Plans.Video.Id}", $"{mirror}/{Plans.Image.Id}"], ignoreOrder: true, "The media come from the mirror.");
+        exitCode.ShouldBe(
+            0,
+            $"A loopback mirror is accepted locally. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        harness.App.MediaRequests.Select(request => request.Address?.AbsoluteUri).ShouldBe(
+            [$"{mirror}/{Plans.Video.Id}", $"{mirror}/{Plans.Image.Id}"],
+            ignoreOrder: true,
+            "The media come from the mirror.");
         harness.App.Api.ChaptersOf(Plans.VideoCourse, 1).ShouldContain(chapter => chapter.Kind == "Video");
         harness.App.Api.Versions.ShouldBe([(Plans.VideoCourse, 1, "Published")]);
     }
@@ -73,13 +78,22 @@ public class MediaMirrorTests
     {
         var harness = Mirrored(Mirror);
 
-        var exitCode = await harness.RunAsync(Plans.WithMedia(courses: 2, thumbnail: true), LocalSettings.Build(values => values[Key] = Mirror));
+        var exitCode = await harness.RunAsync(
+            Plans.WithMedia(courses: 2, thumbnail: true),
+            LocalSettings.Build(values => values[Key] = Mirror));
 
-        exitCode.ShouldBe(0, $"The run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            0,
+            $"The run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.MediaRequests.Select(request => request.Address?.AbsoluteUri)
-            .ShouldBe([$"{Mirror}/{Plans.Video.Id}", $"{Mirror}/{Plans.Image.Id}"], ignoreOrder: true, "Each item is fetched from the mirror by its id, once.");
+            .ShouldBe(
+                [$"{Mirror}/{Plans.Video.Id}", $"{Mirror}/{Plans.Image.Id}"],
+                ignoreOrder: true,
+                "Each item is fetched from the mirror by its id, once.");
         harness.App.Requests.ShouldNotContain(
-            request => request.Address != null && (request.Address.Host.EndsWith("pexels.com", StringComparison.Ordinal) || request.Address.Host.EndsWith("pixabay.com", StringComparison.Ordinal)),
+            request => request.Address != null && (request.Address.Host.EndsWith(
+                "pexels.com",
+                StringComparison.Ordinal) || request.Address.Host.EndsWith("pixabay.com", StringComparison.Ordinal)),
             "With a mirror nothing is fetched from a stock CDN.");
         harness.App.Storage.Blobs.Values.Count(blob => blob.ContentType == "video/mp4").ShouldBe(2);
     }
@@ -95,8 +109,12 @@ public class MediaMirrorTests
 
         var exitCode = await harness.RunAsync(Plans.WithMedia(), LocalSettings.Build(values => values[Key] = Mirror));
 
-        exitCode.ShouldBe(0, $"A mirror's synthetic bytes are not checked against the manifest. Output:\n{harness.Output}");
-        var file = harness.App.Api.ChaptersOf(Plans.VideoCourse, 1).Single(chapter => chapter.Kind == "Video").File.ShouldNotBeNull();
+        exitCode.ShouldBe(
+            0,
+            $"A mirror's synthetic bytes are not checked against the manifest. Output:\n{harness.Output}");
+        var file = harness.App.Api.ChaptersOf(
+            Plans.VideoCourse,
+            1).Single(chapter => chapter.Kind == "Video").File.ShouldNotBeNull();
         harness.App.Storage.Blobs[file].Content.ShouldBe(video, "The mirror's bytes are uploaded as they are.");
         var thumbnail = harness.App.Api.ThumbnailOf(Plans.VideoCourse, 1).ShouldNotBeNull();
         harness.App.Storage.Blobs[thumbnail].Content.ShouldBe(image);
@@ -112,7 +130,10 @@ public class MediaMirrorTests
     {
         var harness = new SeederHarness();
         harness.App.Media.Serve(new Uri($"{Mirror}/{Plans.Video.Id}"), Plans.VideoBytes, "video/mp4");
-        harness.App.Media.Serve(new Uri($"{Mirror}/{Plans.Image.Id}"), new byte[DemoMediaManifest.MostImageBytes + 1], "image/jpeg");
+        harness.App.Media.Serve(
+            new Uri($"{Mirror}/{Plans.Image.Id}"),
+            new byte[DemoMediaManifest.MostImageBytes + 1],
+            "image/jpeg");
 
         var exitCode = await harness.RunAsync(Plans.WithMedia(), LocalSettings.Build(values => values[Key] = Mirror));
 
@@ -130,16 +151,23 @@ public class MediaMirrorTests
         return harness;
     }
 
-    private static void Serve(SeederHarness harness, string mirror)
+    private static void Serve(
+        SeederHarness harness,
+        string mirror)
     {
         harness.App.Media.Serve(new Uri($"{mirror}/{Plans.Video.Id}"), Plans.VideoBytes, "video/mp4");
         harness.App.Media.Serve(new Uri($"{mirror}/{Plans.Image.Id}"), Plans.ImageBytes, "image/jpeg");
     }
 
-    private static void Refused(SeederHarness harness, int exitCode, string? value)
+    private static void Refused(
+        SeederHarness harness,
+        int exitCode,
+        string? value)
     {
         var output = harness.Output.ToString();
-        exitCode.ShouldBe(2, $"{Key} should be refused. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            2,
+            $"{Key} should be refused. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Requests.ShouldBeEmpty("Refused settings make no call at all.");
         output.ShouldContain(Key, Case.Sensitive, "The refusal names the key.");
         if (value is not null)

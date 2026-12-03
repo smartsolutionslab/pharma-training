@@ -36,7 +36,7 @@ dotnet_diagnostic.IDE0305.severity = none
 
 # File-scoped namespaces (IDE0161), braces on every block that spans lines (IDE0011), namespaces that match the folder
 # (IDE0130). A guard, an if whose only statement is a return, throw, continue or break, stands on one line without
-# braces when it fits in 120 characters; the architecture rule GuardClausesStandOnOneLine asks for that (ADR 0057).
+# braces when it fits in 120 characters; the architecture rule GuardClausesStandOnOneLine asks for that (ADR 0058).
 csharp_style_namespace_declarations = file_scoped:warning
 dotnet_diagnostic.IDE0161.severity = warning
 csharp_prefer_braces = when_multiline:warning

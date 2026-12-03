@@ -35,10 +35,14 @@ internal static class Plans
     public static readonly string[] Employees = ["demo-test-1", "demo-test-2", "demo-test-3", "demo-test-4", "demo-test-5"];
 
     /// <summary>An MP4's leading box, <c>ftyp</c> with the major brand <c>isom</c>, padded to 300 bytes.</summary>
-    public static readonly IReadOnlyList<byte> VideoBytes = Padded([0x00, 0x00, 0x00, 0x18, .. "ftypisom"u8, 0x00, 0x00, 0x02, 0x00, .. "isomiso2"u8], 300);
+    public static readonly IReadOnlyList<byte> VideoBytes = Padded(
+        [0x00, 0x00, 0x00, 0x18, .. "ftypisom"u8, 0x00, 0x00, 0x02, 0x00, .. "isomiso2"u8],
+        300);
 
     /// <summary>A JPEG's signature, padded to 200 bytes.</summary>
-    public static readonly IReadOnlyList<byte> ImageBytes = Padded([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, .. "JFIF"u8, 0x00], 200);
+    public static readonly IReadOnlyList<byte> ImageBytes = Padded(
+        [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, .. "JFIF"u8, 0x00],
+        200);
 
     /// <summary>A 20-second clip on Pexels' video CDN.</summary>
     public static readonly DemoMedia Video = new(
@@ -80,31 +84,52 @@ internal static class Plans
         Width: 640,
         Height: 427);
 
-    public static SeedPlan OnePharmacyOneCourse(params DemoScenario[] scenarios) => Plan(secondVersion: false, scenarios);
+    public static SeedPlan OnePharmacyOneCourse(params DemoScenario[] scenarios) => Plan(
+        secondVersion: false,
+        scenarios);
 
     public static SeedPlan WithSecondVersion(params DemoScenario[] scenarios) => Plan(secondVersion: true, scenarios);
 
     /// <summary>An employee's course, due in <paramref name="dueInDays"/> days, and what they do on its version.</summary>
-    public static DemoScenario Scenario(string learner, DemoOutcome outcome, int dueInDays = 30, int version = 1, int? recurrenceMonths = null) =>
+    public static DemoScenario Scenario(
+        string learner,
+        DemoOutcome outcome,
+        int dueInDays = 30,
+        int version = 1,
+        int? recurrenceMonths = null) =>
         new(Pharmacy, [learner], Course, version, dueInDays, recurrenceMonths, outcome);
 
     public static DemoChapter Chapter(int number) => new(
         Title: $"Kapitel {number}",
         Text: $"Text des Kapitels {number}.",
         Video: null,
-        Questions: [new DemoQuestion($"Frage zu Kapitel {number}?", [new DemoOption($"Richtig {number}", true), new DemoOption($"Falsch {number}a", false), new DemoOption($"Falsch {number}b", false)])]);
+        Questions: [new DemoQuestion(
+            $"Frage zu Kapitel {number}?",
+            [new DemoOption(
+                $"Richtig {number}",
+                true), new DemoOption($"Falsch {number}a", false), new DemoOption($"Falsch {number}b", false)])]);
 
     /// <summary>One video course, <see cref="VideoCourse"/>, with its thumbnail, and the scenarios a test names on it.</summary>
-    public static SeedPlan WithMedia(params DemoScenario[] scenarios) => WithMedia(courses: 1, thumbnail: true, scenarios);
+    public static SeedPlan WithMedia(params DemoScenario[] scenarios) => WithMedia(
+        courses: 1,
+        thumbnail: true,
+        scenarios);
 
     /// <summary>
     /// Video courses that all play <see cref="Video"/> and, with <paramref name="thumbnail"/>, show <see cref="Image"/>:
     /// one is <see cref="VideoCourse"/>, more are <c>Demo: Videokurs 1</c>, <c>2</c> and so on.
     /// </summary>
-    public static SeedPlan WithMedia(int courses, bool thumbnail, params DemoScenario[] scenarios) =>
+    public static SeedPlan WithMedia(
+        int courses,
+        bool thumbnail,
+        params DemoScenario[] scenarios) =>
         Plan(secondVersion: false, scenarios) with
         {
-            Courses = [.. Enumerable.Range(1, courses).Select(number => VideoCourseOf(courses == 1 ? VideoCourse : $"{VideoCourse} {number}", thumbnail))],
+            Courses = [.. Enumerable.Range(
+                1,
+                courses).Select(number => VideoCourseOf(
+                    courses == 1 ? VideoCourse : $"{VideoCourse} {number}",
+                    thumbnail))],
             Media = [Video, Image],
         };
 
@@ -115,11 +140,18 @@ internal static class Plans
     public static SeedPlan WithTextOnlyVideoCourse() =>
         Plan(secondVersion: false, []) with
         {
-            Courses = [new DemoCourse(VideoCourse, "Beschreibung des Videokurses.", [Chapter(1), Chapter(3)], new DemoBlueprint(2, 80, 12), [])],
+            Courses = [new DemoCourse(
+                VideoCourse,
+                "Beschreibung des Videokurses.",
+                [Chapter(1), Chapter(3)],
+                new DemoBlueprint(2, 80, 12),
+                [])],
         };
 
     /// <summary>An employee's <see cref="VideoCourse"/>, due in 30 days, and what they do on it.</summary>
-    public static DemoScenario VideoScenario(string learner, DemoOutcome outcome) => new(Pharmacy, [learner], VideoCourse, 1, 30, null, outcome);
+    public static DemoScenario VideoScenario(
+        string learner,
+        DemoOutcome outcome) => new(Pharmacy, [learner], VideoCourse, 1, 30, null, outcome);
 
     /// <summary>Makes the fake's CDNs answer <see cref="Video"/> and <see cref="Image"/> at their download URLs.</summary>
     public static void ServeMedia(FakeApplication app)
@@ -130,28 +162,47 @@ internal static class Plans
 
     public static string Sha256Of(IReadOnlyList<byte> content) => Convert.ToHexStringLower(SHA256.HashData([.. content]));
 
-    private static DemoCourse VideoCourseOf(string title, bool thumbnail) => new DemoCourse(
+    private static DemoCourse VideoCourseOf(
+        string title,
+        bool thumbnail) => new DemoCourse(
         title,
         "Beschreibung des Videokurses.",
         [Chapter(1), new DemoChapter(Title: VideoChapter, Text: null, Video: Video.Id, Questions: []), Chapter(3)],
         new DemoBlueprint(2, 80, 12),
         []) with
-    {
-        Thumbnail = thumbnail ? Image.Id : null,
-    };
+        {
+            Thumbnail = thumbnail ? Image.Id : null,
+        };
 
-    private static byte[] Padded(byte[] head, int length) => [.. head, .. Enumerable.Repeat((byte)0x20, length - head.Length)];
+    private static byte[] Padded(
+        byte[] head,
+        int length) => [.. head, .. Enumerable.Repeat((byte)0x20, length - head.Length)];
 
-    private static SeedPlan Plan(bool secondVersion, DemoScenario[] scenarios) => new(
+    private static SeedPlan Plan(
+        bool secondVersion,
+        DemoScenario[] scenarios) => new(
         new DemoEditors(Author, Approver, Publisher),
         [
             new DemoUser(Author, "Petra", "Autorin", $"{Author}@example.com", "editor"),
             new DemoUser(Approver, "Jonas", "Prüfer", $"{Approver}@example.com", "editor"),
             new DemoUser(Publisher, "Lena", "Freigabe", $"{Publisher}@example.com", "editor"),
             new DemoUser(Manager, "Andrea", "Brandt", $"{Manager}@example.com", null),
-            .. Employees.Select((employee, index) => new DemoUser(employee, "Person", $"Nummer {index + 1}", $"{employee}@example.com", null)),
+            .. Employees.Select((employee, index) => new DemoUser(
+                employee,
+                "Person",
+                $"Nummer {index + 1}",
+                $"{employee}@example.com",
+                null)),
         ],
-        [new DemoPharmacy(Pharmacy, Manager, [.. Employees.Select(employee => new DemoEmployee(employee, DemoJobFunction.Pta))])],
-        [new DemoCourse(Course, "Beschreibung der Schulung.", [Chapter(1), Chapter(2)], new DemoBlueprint(2, 80, 12), secondVersion ? [Chapter(3)] : [])],
+        [new DemoPharmacy(
+            Pharmacy,
+            Manager,
+            [.. Employees.Select(employee => new DemoEmployee(employee, DemoJobFunction.Pta))])],
+        [new DemoCourse(
+            Course,
+            "Beschreibung der Schulung.",
+            [Chapter(1), Chapter(2)],
+            new DemoBlueprint(2, 80, 12),
+            secondVersion ? [Chapter(3)] : [])],
         scenarios);
 }

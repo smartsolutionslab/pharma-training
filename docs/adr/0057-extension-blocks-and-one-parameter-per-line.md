@@ -1,4 +1,4 @@
-# 0056: Extension blocks, and one parameter per line
+# 0057: Extension blocks, and one parameter per line
 
 **Status:** Accepted. Adds two sentences to AGENTS.md ("Project structure (base)", code style) ahead of the generator,
 which is asked for the same rules in smartsolutionslab/software-fabric; once a `fabric upgrade` brings them, the

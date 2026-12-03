@@ -10,8 +10,14 @@ internal static class OpenApiDocument
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>Whether the document describes the method on the path (the edge's, without <c>/api</c>).</summary>
-    public static bool Describes(string method, string path) =>
-        Routes().Any(route => route.Method == method && Regex.IsMatch(path, route.Pattern, RegexOptions.None, MatchTimeout));
+    public static bool Describes(
+        string method,
+        string path) =>
+        Routes().Any(route => route.Method == method && Regex.IsMatch(
+            path,
+            route.Pattern,
+            RegexOptions.None,
+            MatchTimeout));
 
     private static List<(string Method, string Pattern)> Routes()
     {
@@ -21,12 +27,21 @@ internal static class OpenApiDocument
             root = root.Parent;
         }
 
-        var path = Path.Combine(root?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output."), "web", "app", "openapi.json");
+        var path = Path.Combine(
+            root?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output."),
+            "web",
+            "app",
+            "openapi.json");
         var document = JsonNode.Parse(File.ReadAllText(path)) ?? throw new JsonException($"{path} is empty.");
         List<(string Method, string Pattern)> routes = [];
         foreach (var (template, operations) in document["paths"]?.AsObject() ?? [])
         {
-            var pattern = "^" + Regex.Replace(Regex.Escape(template), @"\\\{\w+}", "[^/]+", RegexOptions.None, MatchTimeout) + "$";
+            var pattern = "^" + Regex.Replace(
+                Regex.Escape(template),
+                @"\\\{\w+}",
+                "[^/]+",
+                RegexOptions.None,
+                MatchTimeout) + "$";
             foreach (var (method, _) in operations?.AsObject() ?? [])
             {
                 routes.Add((method.ToUpperInvariant(), pattern));

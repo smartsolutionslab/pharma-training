@@ -72,7 +72,9 @@ public class AppHostDemoSeederTests
 
         var environment = await EnvironmentAsync(builder, seeder);
 
-        environment.Keys.ShouldNotContain("DemoSeeder__MediaMirror", "The AppHost never points the seeder at a media mirror.");
+        environment.Keys.ShouldNotContain(
+            "DemoSeeder__MediaMirror",
+            "The AppHost never points the seeder at a media mirror.");
     }
 
     [Fact]

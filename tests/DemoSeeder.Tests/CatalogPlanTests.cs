@@ -33,11 +33,19 @@ public class CatalogPlanTests
         var plan = SeedPlan.Demo;
         var catalog = Catalog();
 
-        typeof(SeedPlan).Assembly.GetManifestResourceNames().ShouldContain(name => name.EndsWith("demo-catalog.json", StringComparison.Ordinal), "The catalog is data, embedded in the seeder.");
-        catalog.Count.ShouldBeGreaterThanOrEqualTo(100, "The catalog shows at least 100 courses besides the four of #457.");
-        plan.Courses.Select(course => course.Title).ShouldBe([.. TheFour, .. catalog.Select(course => course.Title)], ignoreOrder: true);
+        typeof(SeedPlan).Assembly.GetManifestResourceNames().ShouldContain(
+            name => name.EndsWith("demo-catalog.json", StringComparison.Ordinal),
+            "The catalog is data, embedded in the seeder.");
+        catalog.Count.ShouldBeGreaterThanOrEqualTo(
+            100,
+            "The catalog shows at least 100 courses besides the four of #457.");
+        plan.Courses.Select(course => course.Title).ShouldBe(
+            [.. TheFour, .. catalog.Select(course => course.Title)],
+            ignoreOrder: true);
         catalog.ShouldAllBe(course => course.SecondVersionChapters.Count == 0, "Catalog courses have one version.");
-        plan.Courses.Where(course => course.SecondVersionChapters.Count > 0).Select(course => course.Title).ShouldBe([TheFour[0]], "Hygiene keeps its second version.");
+        plan.Courses.Where(course => course.SecondVersionChapters.Count > 0).Select(course => course.Title).ShouldBe(
+            [TheFour[0]],
+            "Hygiene keeps its second version.");
     }
 
     [Fact]
@@ -47,7 +55,9 @@ public class CatalogPlanTests
         var titles = SeedPlan.Demo.Courses.Select(course => course.Title).ToList();
 
         titles.ShouldBeUnique("The seeder finds a course by its title.");
-        titles.Where(title => !title.StartsWith("Demo: ", StringComparison.Ordinal)).ShouldBeEmpty("Every title marks the course as demo data.");
+        titles.Where(title => !title.StartsWith(
+            "Demo: ",
+            StringComparison.Ordinal)).ShouldBeEmpty("Every title marks the course as demo data.");
         titles.Where(title => title.Length > TitleLimit).ShouldBeEmpty($"CourseTitle allows at most {TitleLimit} characters.");
         titles.Where(string.IsNullOrWhiteSpace).ShouldBeEmpty();
     }
@@ -60,7 +70,10 @@ public class CatalogPlanTests
         {
             var description = course.Description;
             description.ShouldNotBeNullOrWhiteSpace($"{course.Title} has no description; Editorial requires one to submit.");
-            description.Length.ShouldBeInRange(1, DescriptionLimit, $"{course.Title}'s description has {description.Length} characters; CourseDescription allows 1 to {DescriptionLimit}.");
+            description.Length.ShouldBeInRange(
+                1,
+                DescriptionLimit,
+                $"{course.Title}'s description has {description.Length} characters; CourseDescription allows 1 to {DescriptionLimit}.");
             MarkdownMarkers.Where(marker => description.Contains(marker, StringComparison.Ordinal))
                 .ShouldBeEmpty($"{course.Title}'s description is plain text, without Markdown: {description}");
             description.Where(character => char.IsControl(character) && character is not '\n' and not '\t')
@@ -104,9 +117,13 @@ public class CatalogPlanTests
                 question.Text.ShouldNotBeNullOrWhiteSpace();
                 question.Text.Length.ShouldBeLessThanOrEqualTo(QuestionLimit, $"{course.Title}: '{question.Text}'");
                 question.Options.Count.ShouldBe(3, $"{course.Title}: '{question.Text}'");
-                question.Options.Count(option => option.Correct).ShouldBe(1, $"{course.Title}: '{question.Text}' has one correct option.");
+                question.Options.Count(option => option.Correct).ShouldBe(
+                    1,
+                    $"{course.Title}: '{question.Text}' has one correct option.");
                 question.Options.Select(option => option.Text).ShouldBeUnique($"{course.Title}: '{question.Text}': the seeder matches options by text.");
-                question.Options.ShouldAllBe(option => !string.IsNullOrWhiteSpace(option.Text) && option.Text.Length <= OptionLimit, $"{course.Title}: '{question.Text}'");
+                question.Options.ShouldAllBe(
+                    option => !string.IsNullOrWhiteSpace(option.Text) && option.Text.Length <= OptionLimit,
+                    $"{course.Title}: '{question.Text}'");
             }
         }
     }
@@ -129,11 +146,22 @@ public class CatalogPlanTests
         var catalog = Catalog();
         catalog.Where(course => string.IsNullOrWhiteSpace(course.Topic)).Select(course => course.Title).ShouldBeEmpty("Every catalog course names its topic group.");
 
-        var groups = catalog.GroupBy(course => course.Topic, StringComparer.Ordinal).ToDictionary(group => group.Key ?? string.Empty, group => group.Count(), StringComparer.Ordinal);
+        var groups = catalog.GroupBy(
+            course => course.Topic,
+            StringComparer.Ordinal).ToDictionary(
+                group => group.Key ?? string.Empty,
+                group => group.Count(),
+                StringComparer.Ordinal);
 
-        groups.Count.ShouldBeGreaterThanOrEqualTo(10, $"Topic groups: {string.Join(", ", groups.Select(group => $"{group.Key}={group.Value}"))}");
+        groups.Count.ShouldBeGreaterThanOrEqualTo(
+            10,
+            $"Topic groups: {string.Join(", ", groups.Select(group => $"{group.Key}={group.Value}"))}");
         groups.Where(group => group.Value < 5).Select(group => $"{group.Key}={group.Value}").ShouldBeEmpty("No topic group has fewer than 5 courses.");
-        SeedPlan.Demo.Courses.Where(course => TheFour.Contains(course.Title, StringComparer.Ordinal)).ShouldAllBe(course => course.Topic == null, "The four courses of #457 are no catalog course.");
+        SeedPlan.Demo.Courses.Where(course => TheFour.Contains(
+            course.Title,
+            StringComparer.Ordinal)).ShouldAllBe(
+                course => course.Topic == null,
+                "The four courses of #457 are no catalog course.");
     }
 
     /// <summary>
@@ -148,8 +176,12 @@ public class CatalogPlanTests
         foreach (var course in Catalog())
         {
             course.Thumbnail.ShouldNotBeNull($"{course.Title} has no thumbnail.");
-            media.ShouldContainKey(course.Thumbnail, $"{course.Title}'s thumbnail {course.Thumbnail} is not in demo-media.json.");
-            media[course.Thumbnail].Kind.ShouldBe(DemoMediaKind.Image, $"{course.Title}'s thumbnail {course.Thumbnail} is not an image.");
+            media.ShouldContainKey(
+                course.Thumbnail,
+                $"{course.Title}'s thumbnail {course.Thumbnail} is not in demo-media.json.");
+            media[course.Thumbnail].Kind.ShouldBe(
+                DemoMediaKind.Image,
+                $"{course.Title}'s thumbnail {course.Thumbnail} is not an image.");
 
             List<string> videos = [.. course.Chapters.Select(chapter => chapter.Video).OfType<string>()];
             videos.ShouldNotBeEmpty($"{course.Title} has no video chapter.");
@@ -178,7 +210,9 @@ public class CatalogPlanTests
     /// <summary>The plan's catalog courses: every course but the four of #457. A plan without any fails the test.</summary>
     private static List<DemoCourse> Catalog()
     {
-        List<DemoCourse> catalog = [.. SeedPlan.Demo.Courses.Where(course => !TheFour.Contains(course.Title, StringComparer.Ordinal))];
+        List<DemoCourse> catalog = [.. SeedPlan.Demo.Courses.Where(course => !TheFour.Contains(
+            course.Title,
+            StringComparer.Ordinal))];
         catalog.ShouldNotBeEmpty("The plan has no catalog course besides the four of #457.");
         return catalog;
     }

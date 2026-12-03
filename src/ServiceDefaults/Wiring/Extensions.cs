@@ -27,102 +27,108 @@ public static class Extensions
     /// <summary>The name Microsoft.Extensions.AI's UseOpenTelemetry gives the model's traces and metrics by default.</summary>
     private const string ModelTelemetry = "Experimental.Microsoft.Extensions.AI";
 
-    public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
+    extension<TBuilder>(TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
-        builder.ConfigureOpenTelemetry();
-        builder.AddDefaultHealthChecks();
-        builder.Services.TryAddSingleton(TimeProvider.System);
-        // Which process each host is, for a run's log to tie a kill reported by pid to a service (#584).
-        builder.Services.AddHostedService<ProcessStartedLog>();
-        builder.Services.AddServiceDiscovery();
-        builder.Services.ConfigureHttpClientDefaults(http =>
+        public TBuilder AddServiceDefaults()
         {
-            http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
-            http.AddServiceDiscovery();
-        });
-
-        return builder;
-    }
-
-    public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder)
-        where TBuilder : IHostApplicationBuilder
-    {
-        builder.Logging.AddOpenTelemetry(logging =>
-        {
-            logging.IncludeFormattedMessage = true;
-            logging.IncludeScopes = true;
-        });
-
-        // A request's path may carry a credential (Certification's verification code, #311), and scopes are exported:
-        // hosting's request scope, which holds the path, is never opened (it is opened only while its category logs), and
-        // every request carries RequestLogScope instead, whose RequestPath is the route's template.
-        builder.Logging.AddFilter(HostingDiagnostics, LogLevel.None);
-        builder.Services.AddTransient<IStartupFilter, RequestLogScopeStartupFilter>();
-
-        // A route marked RedactedRoute records its template as url.path, never the path it was called with; a request no
-        // route took (no endpoint, or ASP.NET Core's 404 or 405, as for a HEAD to a marked route) records its first segment
-        // alone, as its path may still carry the credential (#311). The edge sets EnrichWithHttpRequest; anything that adds
-        // to either callback chains onto it rather than replacing it, or the redaction is lost.
-        builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
-            options.EnrichWithHttpResponse = (activity, response) =>
+            builder.ConfigureOpenTelemetry();
+            builder.AddDefaultHealthChecks();
+            builder.Services.TryAddSingleton(TimeProvider.System);
+            // Which process each host is, for a run's log to tie a kill reported by pid to a service (#584).
+            builder.Services.AddHostedService<ProcessStartedLog>();
+            builder.Services.AddServiceDiscovery();
+            builder.Services.ConfigureHttpClientDefaults(http =>
             {
-                var context = response.HttpContext;
-                var endpoint = context.GetEndpoint();
-                if (endpoint?.Metadata.GetMetadata<RedactedRoute>() is not null && RequestPaths.Template(context) is { } template)
-                {
-                    activity.SetTag("url.path", template);
-                }
-                else if (endpoint is not RouteEndpoint || response.StatusCode is StatusCodes.Status404NotFound or StatusCodes.Status405MethodNotAllowed)
-                {
-                    activity.SetTag("url.path", RequestPaths.FirstSegment(context.Request.Path.Value));
-                }
+                http.AddStandardResilienceHandler(IdempotentRetry.RetryIdempotentMethodsOnly);
+                http.AddServiceDiscovery();
             });
 
-        builder.Services.AddOpenTelemetry()
-            .WithMetrics(metrics => metrics
-                .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation()
-                .AddRuntimeInstrumentation()
-                .AddMeter(ModelTelemetry))
-            .WithTracing(tracing => tracing
-                .AddSource(builder.Environment.ApplicationName)
-                .AddSource(ModelTelemetry)
-                .AddAspNetCoreInstrumentation(options =>
-                    options.Filter = context =>
-                        !context.Request.Path.StartsWithSegments(HealthEndpointPath)
-                        && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath))
-                .AddHttpClientInstrumentation());
-
-        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
-        {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            return builder;
         }
 
-        return builder;
-    }
-
-    public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder)
-        where TBuilder : IHostApplicationBuilder
-    {
-        builder.Services.AddHealthChecks()
-            .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
-
-        return builder;
-    }
-
-    public static WebApplication MapDefaultEndpoints(this WebApplication app)
-    {
-        Ensure.That(app).IsNotNull();
-
-        // Health endpoints outside Development need a deliberate decision: https://aka.ms/aspire/healthchecks
-        if (app.Environment.IsDevelopment())
+        public TBuilder ConfigureOpenTelemetry()
         {
-            // Probed without a token, by Aspire and by orchestrators, so anonymous where they are mapped.
-            app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions { Predicate = check => check.Tags.Contains("live") }).AllowAnonymous();
+            builder.Logging.AddOpenTelemetry(logging =>
+            {
+                logging.IncludeFormattedMessage = true;
+                logging.IncludeScopes = true;
+            });
+
+            // A request's path may carry a credential (Certification's verification code, #311), and scopes are exported:
+            // hosting's request scope, which holds the path, is never opened (it is opened only while its category logs), and
+            // every request carries RequestLogScope instead, whose RequestPath is the route's template.
+            builder.Logging.AddFilter(HostingDiagnostics, LogLevel.None);
+            builder.Services.AddTransient<IStartupFilter, RequestLogScopeStartupFilter>();
+
+            // A route marked RedactedRoute records its template as url.path, never the path it was called with; a request no
+            // route took (no endpoint, or ASP.NET Core's 404 or 405, as for a HEAD to a marked route) records its first segment
+            // alone, as its path may still carry the credential (#311). The edge sets EnrichWithHttpRequest; anything that adds
+            // to either callback chains onto it rather than replacing it, or the redaction is lost.
+            builder.Services.Configure<AspNetCoreTraceInstrumentationOptions>(options =>
+                options.EnrichWithHttpResponse = (activity, response) =>
+                {
+                    var context = response.HttpContext;
+                    var endpoint = context.GetEndpoint();
+                    if (endpoint?.Metadata.GetMetadata<RedactedRoute>() is not null && RequestPaths.Template(context) is { } template)
+                    {
+                        activity.SetTag("url.path", template);
+                    }
+                    else if (endpoint is not RouteEndpoint || response.StatusCode is StatusCodes.Status404NotFound or StatusCodes.Status405MethodNotAllowed)
+                    {
+                        activity.SetTag("url.path", RequestPaths.FirstSegment(context.Request.Path.Value));
+                    }
+                });
+
+            builder.Services.AddOpenTelemetry()
+                .WithMetrics(metrics => metrics
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation()
+                    .AddMeter(ModelTelemetry))
+                .WithTracing(tracing => tracing
+                    .AddSource(builder.Environment.ApplicationName)
+                    .AddSource(ModelTelemetry)
+                    .AddAspNetCoreInstrumentation(options =>
+                        options.Filter = context =>
+                            !context.Request.Path.StartsWithSegments(HealthEndpointPath)
+                            && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath))
+                    .AddHttpClientInstrumentation());
+
+            if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+            {
+                builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            }
+
+            return builder;
         }
 
-        return app;
+        public TBuilder AddDefaultHealthChecks()
+        {
+            builder.Services.AddHealthChecks()
+                .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
+
+            return builder;
+        }
+    }
+
+    extension(WebApplication app)
+    {
+        public WebApplication MapDefaultEndpoints()
+        {
+            Ensure.That(app).IsNotNull();
+
+            // Health endpoints outside Development need a deliberate decision: https://aka.ms/aspire/healthchecks
+            if (app.Environment.IsDevelopment())
+            {
+                // Probed without a token, by Aspire and by orchestrators, so anonymous where they are mapped.
+                app.MapHealthChecks(HealthEndpointPath).AllowAnonymous();
+                app.MapHealthChecks(
+                    AlivenessEndpointPath,
+                    new HealthCheckOptions { Predicate = check => check.Tags.Contains("live") }).AllowAnonymous();
+            }
+
+            return app;
+        }
     }
 }

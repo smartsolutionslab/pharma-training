@@ -22,7 +22,9 @@ public class ProcessStartedLogTests
         await host.StartAsync(TestContext.Current.CancellationToken);
         await host.StopAsync(TestContext.Current.CancellationToken);
 
-        var started = capture.Logs.Where(log => log.Message.Contains($"process {Environment.ProcessId}", StringComparison.Ordinal)).ToList();
+        var started = capture.Logs.Where(log => log.Message.Contains(
+            $"process {Environment.ProcessId}",
+            StringComparison.Ordinal)).ToList();
         started.ShouldHaveSingleItem($"no single line names the process: {string.Join(" | ", capture.Logs.Select(log => log.Message))}")
             .Message.ShouldContain("compliance-host", Case.Sensitive);
     }

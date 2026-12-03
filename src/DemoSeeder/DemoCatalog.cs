@@ -27,7 +27,10 @@ internal static class DemoCatalog
     {
         var title = Required(node, "title", "A catalog course");
         List<DemoChapter> chapters = [.. Json.Items(node, "chapters").Select(chapter => Chapter(chapter, title))];
-        var blueprint = new DemoBlueprint(chapters.Sum(chapter => chapter.Questions.Count), PassingScorePercent, Json.Int(node, "validityMonths"));
+        var blueprint = new DemoBlueprint(
+            chapters.Sum(chapter => chapter.Questions.Count),
+            PassingScorePercent,
+            Json.Int(node, "validityMonths"));
         return new DemoCourse(title, Required(node, "description", title), chapters, blueprint, [])
         {
             Topic = Required(node, "topic", title),
@@ -35,19 +38,26 @@ internal static class DemoCatalog
         };
     }
 
-    private static DemoChapter Chapter(JsonNode node, string course) => new(
+    private static DemoChapter Chapter(
+        JsonNode node,
+        string course) => new(
         Required(node, "title", course),
         Json.Text(node, "text"),
         Json.Text(node, "video"),
         [.. Json.Items(node, "questions").Select(question => Question(question, course))]);
 
-    private static DemoQuestion Question(JsonNode node, string course) => new(
+    private static DemoQuestion Question(
+        JsonNode node,
+        string course) => new(
         Required(node, "text", course),
         [
             new DemoOption(Required(node, "correct", course), true),
             .. Json.Items(node, "wrong").Select(wrong => new DemoOption(wrong.GetValue<string>(), false)),
         ]);
 
-    private static string Required(JsonNode node, string name, string where) =>
+    private static string Required(
+        JsonNode node,
+        string name,
+        string where) =>
         Json.Text(node, name) ?? throw new JsonException($"{where} in {ResourceName} has no {name}.");
 }

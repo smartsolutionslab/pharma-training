@@ -1,21 +1,21 @@
-# 0057: One-line guards, and the arguments of a long call one per line
+# 0058: One-line guards, and the arguments of a long call one per line
 
 **Status:** Accepted. Changes one sentence of AGENTS.md ("Project structure (base)", code style: braces) and adds
 another, and relaxes `csharp_prefer_braces` in `.editorconfig` from `true` to `when_multiline`. That overrides
 "braces on every block (IDE0011)" in `docs/adr/fabric/base-core.md` for this project, ahead of the generator, as ADR
-0056 does for its two rules; `fabric upgrade` conflicts on `.editorconfig` and AGENTS.md until the generator adopts
+0057 does for its two rules; `fabric upgrade` conflicts on `.editorconfig` and AGENTS.md until the generator adopts
 the same.
 
 ## Context
 
 - A second manual refactoring, of Compliance's `AssignCourseHandler` and Assessment's handlers and consumers, went
-  past ADR 0056's two rules. It showed two more habits:
+  past ADR 0057's two rules. It showed two more habits:
   - A guard, an `if` whose only statement leaves (`return Failure(...)`, `return`, `continue`), was written on one
     line without braces: `if (learners.Count == 0) return Failure(AssignmentFailures.NoLearners());`. Guards whose
     single line would have been longer than 120 characters kept their braces, and so did every `if` with more than
     one statement.
   - A call whose line ran past 120 characters (`ComplianceAccess.RequireAsync(...)` at 136, `Assignment.Assign(...)`
-    at 165) was broken one argument per line, the way ADR 0056 breaks parameters. Calls that fit, two-argument ones
+    at 165) was broken one argument per line, the way ADR 0057 breaks parameters. Calls that fit, two-argument ones
     included, stayed on their line.
 - The project asked for the opposite of the first habit (braces on every `if`, IDE0011 at `true`) and for nothing
   about the second. Again the refactoring was partial: a 129-character `ActiveLearnersAsync(...)` stayed on one line.
@@ -32,7 +32,7 @@ the same.
   wrapped first (in `Ensure.That(a, b).Satisfies(predicate, "message")` that is `Satisfies`'s), then each new line is
   checked again. Attributes (`[InlineData(...)]`) and calls inside an interpolated string are left alone. The
   architecture rule `ArgumentsOfALongCallAreOnePerLine` checks it.
-- Unlike ADR 0056's parameters, both rules are measured against a line length: a two-argument call or a guard is short
+- Unlike ADR 0057's parameters, both rules are measured against a line length: a two-argument call or a guard is short
   far more often than not, and wrapping every one would bury the code it is part of. The 120 characters are what the
   refactoring kept to; both rules name the number once, as `MaximumLineLength`.
 - Both rules parse `src/` and `tests/` with Roslyn and exempt EF Core migrations. The whole code base was converted at

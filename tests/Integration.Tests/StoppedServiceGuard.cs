@@ -8,7 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 internal sealed class StoppedServiceGuard(Func<Uri, ServiceStop?> stopOf) : DelegatingHandler
 {
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         if (request.RequestUri is { } uri && stopOf(uri) is { } stop)
         {

@@ -13,7 +13,14 @@ internal static class Seeder
 {
     private static readonly TimeZoneInfo Germany = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
-    public static async Task<int> SeedAsync(SeedPlan plan, SeederSettings settings, EdgeRealm realm, HttpClient http, TimeProvider time, TextWriter output, CancellationToken cancellationToken)
+    public static async Task<int> SeedAsync(
+        SeedPlan plan,
+        SeederSettings settings,
+        EdgeRealm realm,
+        HttpClient http,
+        TimeProvider time,
+        TextWriter output,
+        CancellationToken cancellationToken)
     {
         CheckMedia(plan, time);
         var (authority, clientId) = realm;
@@ -30,16 +37,31 @@ internal static class Seeder
         }
 
         var signIn = new KeycloakSignIn(http, authority, clientId, settings.WebOrigin);
-        var edge = new EdgeClient(http, settings.EdgeUrl, (user, token) => signIn.SignInAsync(user, settings.PasswordOf(user), token), poller);
+        var edge = new EdgeClient(
+            http,
+            settings.EdgeUrl,
+            (user, token) => signIn.SignInAsync(user, settings.PasswordOf(user), token),
+            poller);
         var users = plan.Users.ToDictionary(user => user.Username, StringComparer.Ordinal);
 
-        var pharmacies = new PharmacySeeding(edge, new Mailbox(http, settings.MailpitUrl, settings.MailpitAuth, poller), users, count, output);
+        var pharmacies = new PharmacySeeding(
+            edge,
+            new Mailbox(http, settings.MailpitUrl, settings.MailpitAuth, poller),
+            users,
+            count,
+            output);
         foreach (var pharmacy in plan.Pharmacies)
         {
             await pharmacies.EnsureAsync(pharmacy, cancellationToken);
         }
 
-        var uploads = new MediaUploads(edge, http, new MediaLibrary(http, settings.MediaMirror, time), plan.Media, plan.Editors.Author, settings.Staging);
+        var uploads = new MediaUploads(
+            edge,
+            http,
+            new MediaLibrary(http, settings.MediaMirror, time),
+            plan.Media,
+            plan.Editors.Author,
+            settings.Staging);
         var courses = new CourseSeeding(plan.Editors, edge, uploads, count, output);
         var scenarios = new ScenarioSeeding(plan, edge, poller, pharmacies, courses, time, count, output);
         var catalog = plan.Courses.Where(course => course.Topic is not null).Select(course => course.Title).ToHashSet(StringComparer.Ordinal);
@@ -75,7 +97,9 @@ internal static class Seeder
     /// The media manifest is valid on the day of the run, and every video and thumbnail the plan names is in it with its
     /// kind; otherwise the run stops before it calls anything.
     /// </summary>
-    private static void CheckMedia(SeedPlan plan, TimeProvider time)
+    private static void CheckMedia(
+        SeedPlan plan,
+        TimeProvider time)
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Germany).DateTime);
         var problems = new DemoMediaManifest(plan.Media).Validate(today);
@@ -91,7 +115,9 @@ internal static class Seeder
         var missing = named.Where(each => !kinds.TryGetValue(each.Id, out var kind) || kind != each.Kind).ToList();
         if (missing.Count > 0)
         {
-            throw new SeedingException(string.Create(CultureInfo.InvariantCulture, $"The plan names media the manifest does not hold: {string.Join(", ", missing.Select(each => $"{each.Title}: {each.Kind} {each.Id}"))}."));
+            throw new SeedingException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"The plan names media the manifest does not hold: {string.Join(", ", missing.Select(each => $"{each.Title}: {each.Kind} {each.Id}"))}."));
         }
     }
 }
