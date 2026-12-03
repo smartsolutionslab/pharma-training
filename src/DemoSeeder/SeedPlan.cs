@@ -34,6 +34,19 @@ public sealed record SeedPlan(
     /// <summary>The stock videos and images the plan's courses name, from the media manifest.</summary>
     public IReadOnlyList<DemoMedia> Media { get; init; } = [];
 
+    /// <summary>The plan with the first <paramref name="count"/> catalog courses alone (#595, tests only): the courses without a topic, every one of them, and the scenarios on the courses it keeps.</summary>
+    public SeedPlan WithCatalogCourses(int count)
+    {
+        Ensure.That(count).AtLeast(1);
+        List<DemoCourse> courses = [.. Courses.Where(course => course.Topic is null), .. Courses.Where(course => course.Topic is not null).Take(count)];
+        var titles = courses.Select(course => course.Title).ToHashSet(StringComparer.Ordinal);
+        return this with
+        {
+            Courses = courses,
+            Scenarios = [.. Scenarios.Where(scenario => titles.Contains(scenario.Course))],
+        };
+    }
+
     private static SeedPlan CreateDemo()
     {
         var editors = new DemoEditors("demo-autorin", "demo-pruefer", "demo-freigabe");

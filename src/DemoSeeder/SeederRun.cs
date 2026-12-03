@@ -48,6 +48,14 @@ public static class SeederRun
                 return SettingsRefused;
             }
 
+            if (settings.CatalogCourses is { } catalogCourses)
+            {
+                var total = plan.Courses.Count(course => course.Topic is not null);
+                plan = plan.WithCatalogCourses(catalogCourses);
+                var kept = plan.Courses.Count(course => course.Topic is not null);
+                output.WriteLine($"Demo data: seeding {kept} of the {total} catalog courses (DemoSeeder:CatalogCourses).");
+            }
+
             var created = await Seeder.SeedAsync(plan, settings, realm, http, time, output, cancellationToken);
             output.WriteLine($"Demo data: {created} created");
             return Seeded;
