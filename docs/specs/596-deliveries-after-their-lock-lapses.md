@@ -179,6 +179,7 @@ or before it**.
 - **What remains:** all 346 late deliveries in them are delivery 2 after 55 s or more, none had a delivery 1, and none came back early. A late delivery was therefore transferred and then neither settled nor released (H3), or counted without being transferred (H4).
 - **H3 is the remaining SDK-side candidate**, but it weighs less than §3.2 says. A detach that the SDK does not retry within `ReceiveMessagesAsync` would leave Wolverine's `Error while trying to retrieve messages`, and there is none.
 - **Task 4's trace decides between H3 and H4.** Task 5 and Task 6 (the prefetch) are dropped, since they rest on H1.
+- **After Task 4:** the trace showed H1 after all, in a variant E1b missed (§5.1). There was no detach during the run (H3), and every late delivery had a release on its link 60 s before it. Tasks 5 and 6 are back.
 
 The original ranking follows, as written before the experiments.
 
@@ -316,7 +317,7 @@ The PR quotes:
 
 ### 5.1 H1 confirmed: listeners prefetch one batch (our configuration; Task 5)
 
-**Dropped after Task 2: H1 is refuted on the emulator (§3).**
+**Dropped after Task 2, reinstated after Task 4.** E1b tested a release after an empty receive. The traced reproduction showed the variant E1b missed: the credit a *partial* batch leaves open. Six messages sent onto it 42 ms after a batch of 14 were released, and came back as delivery 2 exactly 60 s later. In all, the run had about 900 releases and 39 late deliveries. The emulator gives most releases back at once (E1a), but holds some for the lock. With this prefetch the same run had 0 releases and 0 late deliveries.
 
 Set a transport-wide prefetch equal to the receive size, `serviceBus.PrefetchCount(20)` in `AddMessaging`, beside
 `SystemQueuesAreEnabled(false)`. The comment says why, in short:
