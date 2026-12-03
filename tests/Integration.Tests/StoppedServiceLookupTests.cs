@@ -2,7 +2,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
 /// Which stop, if any, refuses a request before it is sent (#580, #584): the stop of the service the request's path names
-/// through the edge, also behind the edge's <c>/api</c> prefix; and, while the edge itself is stopped, the edge's stop for
+/// through the edge, also behind the edge's <c>/api</c> prefix, in any letter case as the edge matches both; and, while the edge itself is stopped, the edge's stop for
 /// any request through it. Nothing for a request elsewhere, or for a service that runs again.
 /// </summary>
 public class StoppedServiceLookupTests
@@ -15,7 +15,10 @@ public class StoppedServiceLookupTests
     [Theory]
     [InlineData("/compliance/me/assignments")]
     [InlineData("/api/compliance/me/assignments")]
-    public void A_request_to_a_stopped_service_finds_its_stop_with_or_without_the_api_prefix(string path)
+    [InlineData("/API/compliance/me/assignments")]
+    [InlineData("/Api/Compliance/me/assignments")]
+    [InlineData("/COMPLIANCE/me/assignments")]
+    public void A_request_to_a_stopped_service_finds_its_stop_with_or_without_the_api_prefix_in_any_case(string path)
     {
         var stop = new ServiceStop("compliance", "Finished", -1, At);
 
