@@ -36,6 +36,9 @@ public static class RowVersion
     /// <summary>The annotation that keeps a change to its nearest row version (<c>ChangesOnlyItsOwnersRowVersion()</c> on a property or on owned entities).</summary>
     public const string OwnersOnlyAnnotation = "PharmaTraining:ChangesOnlyItsOwnersRowVersion";
 
+    /// <summary>The annotation that leaves every row version alone (<c>RacesOnlyOnItsOwnKey()</c> on owned entities).</summary>
+    public const string OwnKeyOnlyAnnotation = "PharmaTraining:RacesOnlyOnItsOwnKey";
+
     extension<TProperty>(PropertyBuilder<TProperty> builder)
     {
         /// <summary>
@@ -64,6 +67,19 @@ public static class RowVersion
             builder.HasAnnotation(OwnersOnlyAnnotation, true);
             return builder;
         }
+
+        /// <summary>
+        /// Leaves every row version alone when these owned entities are added or removed: two saves that add different ones
+        /// to the same owner both succeed, and two that add the same one race on its key, the second failing as a duplicate.
+        /// For a child whose rows nothing above it decides on, such as an erasure's completed steps (#587); a change it
+        /// makes to its owner's own columns still moves the owner's row version (docs/adr/0037).
+        /// </summary>
+        public OwnedNavigationBuilder<TOwner, TDependent> RacesOnlyOnItsOwnKey()
+        {
+            Ensure.That(builder).IsNotNull();
+            builder.HasAnnotation(OwnKeyOnlyAnnotation, true);
+            return builder;
+        }
     }
 
     extension(IReadOnlyAnnotatable annotatable)
@@ -73,6 +89,13 @@ public static class RowVersion
         {
             Ensure.That(annotatable).IsNotNull();
             return annotatable.FindAnnotation(OwnersOnlyAnnotation)?.Value is true;
+        }
+
+        /// <summary>Whether a change to entities of this type leaves every row version alone.</summary>
+        public bool RacesOnlyOnItsOwnKey()
+        {
+            Ensure.That(annotatable).IsNotNull();
+            return annotatable.FindAnnotation(OwnKeyOnlyAnnotation)?.Value is true;
         }
     }
 

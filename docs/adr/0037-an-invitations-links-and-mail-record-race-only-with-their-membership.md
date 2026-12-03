@@ -27,3 +27,10 @@
 - Within a single invitation, the consumer and a renewal, accept or revoke race on the membership's row instead of the pharmacy's. Whichever loses fails as before: the consumer's lost commit throws and Wolverine retries it, and the use case answers 409.
 - Two consumers of different invitations in one pharmacy no longer race each other at all.
 - The migration `GuardInvitationsByTheirMembership` only records `xmin` in the model. It is a system column, so no column is added.
+
+## Addendum: a child that races only on its own key (#587)
+
+- An erasure's completed steps go further. Each module's `*ErasureCompletedV1` reaches Organisation at about the same time, and every step moved the erasure's row, so all but one save lost. They were retried on the same backoff and could lose again, so a completion could take longer than 30 s.
+- Nothing about an erasure depends on which module came first: a step's only check is that its module has none yet, and its key, `(erasure_id, module)`, already holds that in the database. So `RowVersion.RacesOnlyOnItsOwnKey`, on an owned type, makes `RowVersionBump` leave every row version alone when such an entity is added or removed. Two different steps both save; the same step twice fails on its key, and the consumer's retry then finds it recorded.
+- What the same save changes on the owner's own columns still moves the owner's row as before. The step `keycloak` releases the person (`person_id`), so it still races with the confirmation on the erasure's row version.
+- `ErasureStepRowVersionTests` show which row each change updates, without a database. `ErasureStepRacesTests` (integration) save five modules' steps at once against PostgreSQL, all recorded, and show that the step `keycloak` and a confirmation saved at once still race. The migration `MarkErasureStepsRacingOnTheirKey` only records the annotation in the model.
