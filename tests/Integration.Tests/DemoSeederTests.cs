@@ -13,6 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// The demo seeder (#457) run twice against the whole application, as the AppHost runs it locally (target Local, the
 /// master realm's administrator, Mailpit): the first run seeds what the plan says, the second finds it all and creates
 /// nothing. The fixture runs with four eyes on and its own limits; the seeder's plan keeps within the defaults anyway.
+/// The catalog is limited to its first three courses (<c>DemoSeeder:CatalogCourses</c>, a setting for tests alone): the
+/// full 104 courses back up the Service Bus emulator the whole shard shares, and every republish later in the run sends
+/// each of their versions again (#595). Staging and a local run still seed them all.
 /// It drafts course versions, chapters and questions, so it runs in <see cref="EditorialDrafts"/>: run beside the classes
 /// that gate those tables, its requests queue behind their gates and add to the backends they count.
 /// </summary>
@@ -28,6 +31,11 @@ public class DemoSeederTests(AspireFixture aspire)
     private const string Hygiene = "Demo: Hygiene in der Apotheke";
 
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>The four courses of #457 and the first three catalog courses of #505.</summary>
+    private const int ExpectedCatalogTitles = 7;
+
+    private static readonly TimeSpan CatalogPoll = TimeSpan.FromMilliseconds(250);
 
     private static readonly (string Pharmacy, string Manager)[] Managers =
         [(Markt, "demo-markt-leitung"), (Rosen, "demo-rosen-leitung"), (Loewen, "demo-loewen-leitung")];
@@ -47,25 +55,29 @@ public class DemoSeederTests(AspireFixture aspire)
         var settings = await SettingsAsync(cancellationToken);
         // Both runs take the media from the loopback mirror, never from Pexels or Pixabay (docs/adr/0056).
         settings["DemoSeeder:MediaMirror"] = mirror.Address;
+        // Three catalog courses, not 104: the full catalog's events back up the shard's one Service Bus emulator, and every
+        // republish in the same run sends each of its versions again (#595).
+        settings["DemoSeeder:CatalogCourses"] = "3";
 
         var first = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
         first.ExitCode.ShouldBe(0, $"The first run failed:\n{first.Output}");
+        first.Output.ShouldContain("Demo data: seeding 3 of the 104 catalog courses");
         Regex.IsMatch(first.Output, @"Demo data: [1-9]\d* created", RegexOptions.None, MatchTimeout).ShouldBeTrue($"The first run's summary line reports what it created:\n{first.Output}");
         var seeded = await CountAsync(cancellationToken);
         seeded.ShouldSatisfyAllConditions(
             counts => counts.Pharmacies.ShouldBe($"{Rosen}, {Markt}, {Loewen}"),
             counts => counts.Members.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23"),
-            counts => counts.Versions.ShouldBe(109, "Four first versions, the Hygiene's second and the 104 catalog courses of #505."),
+            counts => counts.Versions.ShouldBe(8, "Four first versions, the Hygiene's second and the first three catalog courses of #505."),
             counts => counts.Hygiene.ShouldBe("1=Superseded, 2=Published"),
-            counts => counts.CatalogTitles.ShouldBe(108, "The four courses of #457 and the 104 catalog courses of #505."),
+            counts => counts.CatalogTitles.ShouldBe(ExpectedCatalogTitles, "The four courses of #457 and the first three catalog courses of #505."),
             counts => counts.MatrixRows.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23", "The Löwen matrix has two pages at the default size 20."),
             counts => counts.MatrixStates.ShouldContain($"{Rosen}: Completed=1, InProgress=1, Locked=1, Open=3"),
             counts => counts.MatrixStates.ShouldContain($"{Loewen}: Completed=6, InProgress=4, Open=34"),
             counts => counts.Certificates.ShouldBe(10, "Ten certificates, each with its PDF rendered."),
             counts => counts.InvitationMails.ShouldBe(29, "One invitation to each employee's address."));
 
-        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(52, "The first run took each of the manifest's 26 videos and 26 images from the mirror.");
+        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(4, "The first run took the two videos and two images the three catalog courses use from the mirror, each once.");
 
         var second = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
@@ -132,8 +144,16 @@ public class DemoSeederTests(AspireFixture aspire)
             .OrderBy(version => version?["number"]?.GetValue<int>())
             .Select(version => $"{version?["number"]}={version?["status"]}");
 
+        // Catalog learns each published version from Editorial's event a moment after the seeder has published it, and the
+        // seeder waits for Catalog nowhere: read its list again until every demo course is in it, as long as a delivery may
+        // take (#608). A list still short after that is the assertion's to name.
         using var reader = await aspire.CreateHostClientAsync("demo-markt-leitung");
-        var catalog = await AllAsync(reader, "/catalog/courses", cancellationToken);
+        var catalog = await Eventually.UntilAsync(
+            token => AllAsync(reader, "/catalog/courses", token),
+            courses => DemoTitles(courses) >= ExpectedCatalogTitles,
+            Broker.DeliveryTimeout,
+            CatalogPoll,
+            cancellationToken);
 
         var certificates = 0;
         var mails = 0;
@@ -150,12 +170,15 @@ public class DemoSeederTests(AspireFixture aspire)
             string.Join(", ", members.Order(StringComparer.Ordinal)),
             demoVersions.Count,
             string.Join(", ", hygiene),
-            catalog.Count(course => course?["title"]?.GetValue<string>().StartsWith("Demo: ", StringComparison.Ordinal) == true),
+            DemoTitles(catalog),
             string.Join(", ", rows.Order(StringComparer.Ordinal)),
             string.Join("; ", states.Order(StringComparer.Ordinal)),
             certificates,
             mails);
     }
+
+    private static int DemoTitles(List<JsonNode?> courses) =>
+        courses.Count(course => course?["title"]?.GetValue<string>().StartsWith("Demo: ", StringComparison.Ordinal) == true);
 
     private static async Task<JsonNode> GetAsync(HttpClient client, string path, CancellationToken cancellationToken)
     {

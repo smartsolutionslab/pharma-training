@@ -160,8 +160,9 @@ test('the sign-in texts are German by default and English once chosen', async ()
   expect(await screen.findByText('Signing in…')).toBeInTheDocument();
 });
 
-// A deep link survives the sign-in: the identity provider sends the user back to the page they opened. Its query and
-// fragment stay behind: an invitation link's token is in the fragment and must never travel to the identity provider.
+// A deep link survives the sign-in: the identity provider sends the user back to the app's origin, the one address the
+// published realm accepts (#601), and the page they opened travels in the request's state. Its query and fragment stay
+// behind: an invitation link's token is in the fragment and must never travel to the identity provider.
 test('an anonymous visitor on a page is sent to the identity provider to come back to that page', async () => {
   window.history.replaceState({}, '', '/learning?tab=open#section');
   const fake = client();
@@ -169,8 +170,64 @@ test('an anonymous visitor on a page is sent to the identity provider to come ba
   renderSignedIn(fake);
 
   await vi.waitFor(() => expect(fake.signinRedirect).toHaveBeenCalledOnce());
-  expect(fake.signinRedirect).toHaveBeenCalledWith({ redirect_uri: 'http://localhost:3000/learning' });
+  expect(fake.signinRedirect).toHaveBeenCalledWith({ redirect_uri: 'http://localhost:3000', url_state: '/learning' });
 });
+
+/** The developer, signed in by a request whose state carried this page to come back to. */
+const developerReturningTo = (page: string) =>
+  new User({
+    access_token: developer.access_token,
+    token_type: developer.token_type,
+    profile: developer.profile,
+    expires_at: developer.expires_at,
+    url_state: page,
+  });
+
+test('coming back from the identity provider shows the page the sign-in left', async () => {
+  window.history.replaceState({}, '', '/?code=the-code&state=the-state');
+  const fake = client({
+    signinCallback: vi.fn<AuthClient['signinCallback']>(() => Promise.resolve(developerReturningTo('/learning'))),
+  });
+
+  renderSignedIn(fake);
+
+  expect(await screen.findByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
+  expect(window.location.href).toBe('http://localhost:3000/learning');
+});
+
+test("coming back from the identity provider, the app's router shows the page the sign-in left", async () => {
+  window.history.replaceState({}, '', '/?code=the-code&state=the-state');
+  const fake = client({
+    signinCallback: vi.fn<AuthClient['signinCallback']>(() => Promise.resolve(developerReturningTo('/certification'))),
+  });
+  const router = createAppRouter(createMemoryHistory());
+  await router.push('/');
+
+  renderSignedInAt(fake, router);
+
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/certification'));
+  expect(fake.signinRedirect).not.toHaveBeenCalled();
+});
+
+// The state comes back through the address, so it is checked like any input: only a path of this app is followed, never
+// another host's (`//evil.example`, `/\evil.example`, an absolute URL) or anything that is not a path.
+test.each(['//evil.example/x', '/\\evil.example/x', 'https://evil.example/x', 'javascript:alert(1)', 'learning'])(
+  'a page to come back to that is not a path of the app (%s) is not followed',
+  async (page) => {
+    window.history.replaceState({}, '', '/?code=the-code&state=the-state');
+    const fake = client({
+      signinCallback: vi.fn<AuthClient['signinCallback']>(() => Promise.resolve(developerReturningTo(page))),
+    });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push('/');
+
+    renderSignedInAt(fake, router);
+
+    expect(await screen.findByRole('heading', { name: 'pharma-training' })).toBeInTheDocument();
+    expect(router.currentRoute.value.path).toBe('/');
+    expect(window.location.href).toBe('http://localhost:3000/');
+  },
+);
 
 // The router's first navigation runs the guards that take an invitation link's token out of the address; the browser
 // must not leave for the identity provider before they have.

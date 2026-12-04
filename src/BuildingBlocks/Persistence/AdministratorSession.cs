@@ -21,7 +21,7 @@ public static class AdministratorSession
     /// <summary><paramref name="administrator"/> with its search_path pinned to <see cref="SearchPath"/>.</summary>
     public static string Pinned(string administrator)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
 
         return new NpgsqlConnectionStringBuilder(administrator) { SearchPath = SearchPath }.ConnectionString;
     }

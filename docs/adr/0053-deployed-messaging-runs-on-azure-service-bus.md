@@ -168,3 +168,23 @@ secrets have nothing left to test or set, so leaving them for later pull request
   - A message the inbox cannot store is redelivered up to 20 times, then dead-lettered natively; the edge stays closed
     after the deploy until every service runs its new revision (two-phase deploy). Both recorded on #537:
     https://github.com/smartsolutionslab/pharma-training/pull/537#issuecomment-7349602461.
+
+## Amendment (#596): listeners prefetch one receive batch
+
+- **What.** Every Service Bus listener prefetches 20 messages, Wolverine's receive batch (`serviceBus.PrefetchCount(20)` in `src/Host/Wiring/Messaging.cs`; pinned by `MessagingStartupTests.A_service_prefetches_one_receive_batch_on_every_listener`).
+- **Why.** With prefetch 0, each receive grants the link credit for 20 messages, and a partial batch leaves the rest open. A message the broker sends onto that credit arrives while no receive call waits, and the SDK releases it at once. The emulator gave most of those back at once, but held some for their whole lock, a minute, and delivered them again as delivery 2. A traced run showed it message by message: six messages released 42 ms after a batch of 14 came back as delivery 2 exactly 60 s later. The same run with the prefetch released nothing and had no such delivery (39 before, 0 after).
+- **The cost.**
+  - Up to 20 messages per subscription sit locked in a replica's cache until the next receive takes them. Each service runs one replica today, so no other replica waits for them.
+  - A stopping listener releases its cache when it closes its link.
+- **Not changed.** A receive cancelled mid-batch (a host stop or a listener pause) still leaves the messages it took locked for a lock period on any broker. How long that may be is decided on #598, in the amendment below.
+
+## Amendment (#598): a message in flight at a stop may wait one lock period
+
+- **Owner decision (2026-12-04, on #598): accepted as it is.** A message a service host had already received when it stopped or paused may reach it up to one lock period late. The lock period is Service Bus's default of 60 s, since `MessagingTopology` (`src/AppHost/Wiring/Messaging.cs`) sets no `LockDuration`. Nothing is shortened.
+- **When it happens.**
+  - Wolverine cancels a listener's receive when its host stops (a deploy, a restart, a scale-in) or when the listener pauses (back pressure above 1000 queued envelopes, an inbox outage).
+  - A receive cancelled while it is collecting a batch drops the messages it has already been given without settling them (Azure.Messaging.ServiceBus 7.20.1 with Microsoft.Azure.Amqp 2.7.0, `ReceiveAsyncResult`). The broker keeps them locked until the lock lapses and then delivers them again.
+  - This happens on any broker, a Standard namespace as on the emulator.
+- **What it costs.** Only those few messages are late, by at most a minute, about once per deploy or restart. Each service runs one replica, and events between services are asynchronous, so no caller waits on them. Nothing is lost: the redelivery goes through the durable inbox like any other and counts as one of the subscription's deliveries.
+- **The alternative, not taken.** A 30 s `LockDuration` would halve the delay. But any message whose inbox write, or whose wait in the listener's prefetch cache (#596), took longer than the lock would then be delivered again. The inbox discards such a delivery as a duplicate, yet it uses one of the message's deliveries, and the extra work comes at the busiest moments.
+- **For tests.** `Broker.DeliveryTimeout` (90 s) already covers one lock period plus the redelivery.

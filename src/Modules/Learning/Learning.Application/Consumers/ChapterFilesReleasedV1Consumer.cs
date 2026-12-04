@@ -25,17 +25,17 @@ public sealed class ChapterFilesReleasedV1Consumer(IBlobCopies copies)
     {
         // Refused here, each by its name, before anything is copied, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.CourseVersionId, nameof(message.CourseVersionId)).IsNotEmpty();
-        Ensure.That(message.Files, nameof(message.Files)).IsNotNull();
+        Ensure.That(message.CourseVersionId).IsNotEmpty();
+        Ensure.That(message.Files).IsNotNull();
         Ensure.That(message.Files.Count, nameof(message.Files)).AtLeast(1);
         HashSet<Guid> chapterIds = [];
         foreach (var file in message.Files)
         {
             Ensure.That(file, nameof(message.Files)).IsNotNull();
-            Ensure.That(file.ChapterId, nameof(file.ChapterId)).IsNotEmpty();
+            Ensure.That(file.ChapterId).IsNotEmpty();
             Ensure.That(file.ChapterId.ToString(), nameof(file.ChapterId)).Satisfies(_ => chapterIds.Add(file.ChapterId), "A chapter id may appear once in a release.");
             Ensure.That((int)file.Kind, nameof(file.Kind)).Satisfies(_ => file.Kind is ChapterKindV1.Pdf or ChapterKindV1.Video, "Only a PDF or video chapter has a file.");
-            Ensure.That(file.ReadUrl, nameof(file.ReadUrl)).IsNotNull();
+            Ensure.That(file.ReadUrl).IsNotNull();
         }
 
         var version = CourseVersionId.From(message.CourseVersionId);

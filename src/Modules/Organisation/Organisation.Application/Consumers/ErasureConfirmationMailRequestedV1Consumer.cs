@@ -53,8 +53,8 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.ErasureId, nameof(message.ErasureId)).IsNotEmpty();
-        Ensure.That(message.PersonId, nameof(message.PersonId)).IsNotEmpty();
+        Ensure.That(message.ErasureId).IsNotEmpty();
+        Ensure.That(message.PersonId).IsNotEmpty();
 
         var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
         if (!found.HasValue)

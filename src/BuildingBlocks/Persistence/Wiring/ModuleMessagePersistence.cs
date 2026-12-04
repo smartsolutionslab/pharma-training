@@ -17,7 +17,7 @@ public static class ModuleMessagePersistence
     public static WolverineOptions PersistModuleMessages(this WolverineOptions options, string connectionString)
     {
         Ensure.That(options).IsNotNull();
-        Ensure.That(connectionString, nameof(connectionString)).IsNotNullOrWhiteSpace();
+        Ensure.That(connectionString).IsNotNullOrWhiteSpace();
 
         options.PersistMessagesWithPostgresql(connectionString, ModuleMessageStorage.Schema);
         return options;

@@ -36,28 +36,8 @@ internal static class ComplianceDatabase
     /// The barrier: Compliance's durable inbox marks the envelope handled once its consumer is done with it. A later
     /// message is no barrier, since a listener handles its messages in parallel.
     /// </summary>
-    public static async Task WaitUntilHandledAsync(AspireFixture aspire, Guid messageId, CancellationToken cancellationToken)
-    {
-        await using var connection = await OpenAsync(aspire, cancellationToken);
-        var started = TimeProvider.System.GetTimestamp();
-        while (true)
-        {
-            await using var command = new NpgsqlCommand("select status from wolverine.wolverine_incoming_envelopes where id = @id", connection);
-            command.Parameters.AddWithValue("id", messageId);
-            var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled")
-            {
-                return;
-            }
-
-            if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
-            {
-                throw new TimeoutException($"Compliance's inbox held envelope {messageId} as {status ?? "nothing"}, not Handled, after {WaitTimeout.TotalSeconds} s.");
-            }
-
-            await Task.Delay(PollInterval, cancellationToken);
-        }
-    }
+    public static Task WaitUntilHandledAsync(AspireFixture aspire, Guid messageId, CancellationToken cancellationToken) =>
+        InboxWait.WaitUntilHandledAsync(aspire, "compliance", messageId, cancellationToken);
 
     /// <summary>
     /// Waits until Compliance has given up on the envelope, after its retries (about a minute), and answers the reason

@@ -196,10 +196,10 @@ public static partial class OwnedSchemaRole
     /// </summary>
     public static async Task EnsureAsync(string administrator, string application, string schema, ILogger logger, CancellationToken cancellationToken)
     {
-        Ensure.That(administrator, nameof(administrator)).IsNotNullOrWhiteSpace();
-        Ensure.That(application, nameof(application)).IsNotNullOrWhiteSpace();
-        Ensure.That(schema, nameof(schema)).IsNotNullOrWhiteSpace().Matches(SchemaName(), "The schema must be a lower-case identifier of at most 63 characters, not starting with pg_.");
-        Ensure.That(logger, nameof(logger)).IsNotNull();
+        Ensure.That(administrator).IsNotNullOrWhiteSpace();
+        Ensure.That(application).IsNotNullOrWhiteSpace();
+        Ensure.That(schema).IsNotNullOrWhiteSpace().Matches(SchemaName(), "The schema must be a lower-case identifier of at most 63 characters, not starting with pg_.");
+        Ensure.That(logger).IsNotNull();
 
         var server = new NpgsqlConnectionStringBuilder(administrator);
         var role = new NpgsqlConnectionStringBuilder(application);

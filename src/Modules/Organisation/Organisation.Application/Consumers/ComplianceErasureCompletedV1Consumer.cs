@@ -26,7 +26,7 @@ public sealed partial class ComplianceErasureCompletedV1Consumer(
     {
         // Refused here, by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
-        Ensure.That(message.ErasureId, nameof(message.ErasureId)).IsNotEmpty();
+        Ensure.That(message.ErasureId).IsNotEmpty();
 
         var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
         if (!found.HasValue)

@@ -97,6 +97,12 @@ public static class Messaging
                 : options.UseAzureServiceBus(
                     FullyQualifiedNamespace(broker),
                     ServiceIdentity.Credential(configuration, $"Connection string 'messaging' names the namespace {broker} without a key, and AZURE_CLIENT_ID names no managed identity to reach it with. Published, the AppHost gives every service the client id of its own identity (docs/adr/0053)."));
+            // Each listener prefetches one receive batch, Wolverine's 20 (#596). With prefetch 0, a message the broker sends
+            // onto the credit a partial batch left open arrives while no receive call waits, and the SDK releases it; the
+            // emulator held some of those for their whole lock (60 s) before delivering them again. With a prefetch the link
+            // keeps them for the next receive. Up to 20 messages per subscription then sit locked in a replica's cache, and
+            // a stopping listener releases them when it closes its link.
+            serviceBus.PrefetchCount(20);
             serviceBus.SystemQueuesAreEnabled(false)
                 .UseTopicAndSubscriptionConventionalRouting(convention => convention
                     .TopicNameForSender(EventTopics.Of)
@@ -105,7 +111,14 @@ public static class Messaging
                     .ExcludeTypes(local.Contains)
                     .ConfigureListeners((listener, _) => listener
                         .TopicIsExternallyOwned()
-                        .UseInterop((runtime, endpoint) => new IncomingEnvelopeGuard(new Wolverine.AzureServiceBus.Internal.AzureServiceBusEnvelopeMapper(endpoint, runtime)))));
+                        // The mapping is the one point every message from Service Bus passes before the inbox stores it, so
+                        // the receive log wraps it there: at Debug, which only the integration tests turn on, it names each
+                        // envelope a listener takes (#590).
+                        .UseInterop((runtime, endpoint) => new ReceivedEnvelopeLog(
+                            new IncomingEnvelopeGuard(new Wolverine.AzureServiceBus.Internal.AzureServiceBusEnvelopeMapper(endpoint, runtime)),
+                            endpoint.Uri,
+                            runtime.LoggerFactory.CreateLogger<ReceivedEnvelopeLog>(),
+                            runtime.Services.GetRequiredService<TimeProvider>()))));
 
             options.Discovery.DisableConventionalDiscovery();
             options.Discovery.CustomizeHandlerDiscovery(query => query.Includes.WithNameSuffix("Consumer"));
