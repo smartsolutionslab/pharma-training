@@ -18,7 +18,7 @@ const signInWait = 60_000;
  * avatar alone.
  *
  * Each wait is bounded by `wait`. A sign-in that does not finish within it fails with where the browser is
- * (`whereIs`: the address without its query or fragment, the heading and the alert), never the password: the staging
+ * (`whereIs`: the address without its query or fragment, the heading and the alert), never the password, not even in a cause: the staging
  * run keeps no trace, so that message is all its log shows (#130).
  */
 export async function submitSignIn(page: Page, user: string, password = user, wait = signInWait) {
@@ -40,7 +40,13 @@ export async function submitSignIn(page: Page, user: string, password = user, wa
     ).toBeVisible({ timeout: wait });
     return answer.request().headers()['authorization'] ?? '';
   } catch (error) {
-    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    // Playwright's error quotes what a fill typed in its call log, the password among it, and the reporter prints a
+    // cause after the message (review of #607): the password is taken out of its message and stack before it is one.
+    if (error instanceof Error) {
+      error.message = error.message.replaceAll(password, '…');
+      error.stack = error.stack?.replaceAll(password, '…');
+    }
+    const reason = error instanceof Error ? (error.message.split('\n')[0] ?? '') : '';
     throw new Error(`Signing in as ${user} did not finish: ${await whereIs(page)}. ${reason}`, { cause: error });
   }
 }
