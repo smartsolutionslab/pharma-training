@@ -4,6 +4,7 @@ import { pdfText, qrLinkIn } from './certificatePdf';
 import { courseTitle, daysAhead, germanDate, germanLongDate, pharmacyName } from './compliance';
 import { acceptOn, invitationLink, mailText, recordAcceptances } from './invitations';
 import { signIn, submitSignIn } from './signIn';
+import { whereIs } from './whereIs';
 import { fullName, x1Cast, type X1Cast } from './x1Users';
 
 // MVP 1 end to end (#55, X1), with no route mocked, in three browsers of their own, locally against the AppHost and on
@@ -213,15 +214,28 @@ test('MVP 1: an owner registers and invites, an editor publishes, the employee p
     });
 
     await test.step('the employee accepts the invitation from the mail', async () => {
-      const link = invitationLink(await mailText(page.request, employeeAddress, pharmacy));
+      // One step each, so a failure on staging, which keeps no trace, names the part it got stuck in (#130).
+      const link = await test.step('her invitation mail arrives', async () =>
+        invitationLink(await mailText(page.request, employeeAddress, pharmacy)));
       const accepted = recordAcceptances(learner.page);
-      await learner.page.goto(link);
-      await submitSignIn(learner.page, cast.employee.username, cast.employee.password);
-      await acceptOn(learner.page, pharmacy, link.slice(link.indexOf('#token=') + '#token='.length), accepted);
-      await expect(toast(learner.page, `Sie sind jetzt Mitglied der Apotheke ${pharmacy}.`)).toBeVisible({
-        timeout: 15_000,
+      await test.step('she opens the link', async () => {
+        // Its own message: page.goto's would quote the link, token and all.
+        await learner.page.goto(link, { timeout: 60_000 }).catch(async (error: unknown) => {
+          const reason =
+            error instanceof Error ? (error.message.split('\n')[0] ?? '').replace(/#token=[^\s"']*/g, '#token=…') : '';
+          throw new Error(`Opening the invitation link did not finish: ${await whereIs(learner.page)}. ${reason}`);
+        });
       });
-      await expect(learner.page.getByRole('heading', { name: 'Meine Schulungen', level: 1 })).toBeVisible();
+      await test.step('she signs in on Keycloak', async () => {
+        await submitSignIn(learner.page, cast.employee.username, cast.employee.password);
+      });
+      await test.step('she accepts on the invitation page', async () => {
+        await acceptOn(learner.page, pharmacy, link.slice(link.indexOf('#token=') + '#token='.length), accepted);
+        await expect(toast(learner.page, `Sie sind jetzt Mitglied der Apotheke ${pharmacy}.`)).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(learner.page.getByRole('heading', { name: 'Meine Schulungen', level: 1 })).toBeVisible();
+      });
 
       await page.reload();
       await expect(
