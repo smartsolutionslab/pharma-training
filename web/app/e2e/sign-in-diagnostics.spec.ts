@@ -65,3 +65,51 @@ test('a sign-in stuck at the password names the page and never the password, not
   expect(reported.join('\n')).toContain(address);
   expect(reported.join('\n')).not.toContain('password-that-must-not-show');
 });
+
+/**
+ * The same when Sign In is clicked and the way back to the app answers but sends the browser on to a page that never
+ * does: Playwright's call log for the click names the navigation (`navigated to "…?code=…"`), so no address in the
+ * reported error chain keeps its query or fragment (review of #607).
+ */
+test('a sign-in stuck on the way back names no code or state anywhere in its error chain', async ({ page }) => {
+  const address = 'https://auth.sign-in-diagnostics.test/realms/pharma-training/protocol/openid-connect/auth';
+  const callback = 'https://host.sign-in-diagnostics.test/';
+  const onward = 'https://onward.sign-in-diagnostics.test/';
+  await page.route(`${address}*`, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body:
+        '<!doctype html><title>x</title><h1>Anmelden</h1><form onsubmit="event.preventDefault(); location.href = ' +
+        `'${callback}?code=code-that-must-not-show&state=state-that-must-not-show#iss=fragment-that-must-not-show'">` +
+        '<label>Username or email <input name="username"></label>' +
+        '<label>Password <input name="password" type="password"></label>' +
+        '<button type="submit">Sign In</button></form>',
+    }),
+  );
+  await page.route(`${callback}*`, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<script>location.href = '${onward}?session_state=session-that-must-not-show'</script>`,
+    }),
+  );
+  // The page after it never answers, so the click's navigation never finishes.
+  await page.route(`${onward}*`, () => undefined);
+  await page.goto(address);
+
+  const failure = await submitSignIn(page, 'x1-employee', 'password-that-must-not-show', 2_000).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+  expect(failure, 'the sign-in did not fail').toBeInstanceOf(Error);
+  const reported: string[] = [];
+  for (let error: unknown = failure; error instanceof Error; error = error.cause) {
+    reported.push(error.message, error.stack ?? '');
+  }
+  const chain = reported.join('\n');
+  expect(chain).not.toContain('code-that-must-not-show');
+  expect(chain).not.toContain('state-that-must-not-show');
+  expect(chain).not.toContain('fragment-that-must-not-show');
+  expect(chain).not.toContain('session-that-must-not-show');
+  expect(chain).not.toContain('password-that-must-not-show');
+});
