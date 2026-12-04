@@ -12,7 +12,7 @@ test('a sign-in stuck on a page without the form fails in time and names the pag
   const address = 'https://auth.sign-in-diagnostics.test/realms/pharma-training/protocol/openid-connect/auth';
   await page.route(`${address}*`, (route) =>
     route.fulfill({
-      contentType: 'text/html',
+      contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><title>x</title><h1>Wir bitten um Entschuldigung …</h1><p role="alert">Ungültiger Parameter: redirect_uri</p>',
     }),
   );
