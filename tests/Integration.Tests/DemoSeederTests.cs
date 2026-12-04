@@ -32,6 +32,11 @@ public class DemoSeederTests(AspireFixture aspire)
 
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
+    /// <summary>The four courses of #457 and the first three catalog courses of #505.</summary>
+    private const int ExpectedCatalogTitles = 7;
+
+    private static readonly TimeSpan CatalogPoll = TimeSpan.FromMilliseconds(250);
+
     private static readonly (string Pharmacy, string Manager)[] Managers =
         [(Markt, "demo-markt-leitung"), (Rosen, "demo-rosen-leitung"), (Loewen, "demo-loewen-leitung")];
 
@@ -65,7 +70,7 @@ public class DemoSeederTests(AspireFixture aspire)
             counts => counts.Members.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23"),
             counts => counts.Versions.ShouldBe(8, "Four first versions, the Hygiene's second and the first three catalog courses of #505."),
             counts => counts.Hygiene.ShouldBe("1=Superseded, 2=Published"),
-            counts => counts.CatalogTitles.ShouldBe(7, "The four courses of #457 and the first three catalog courses of #505."),
+            counts => counts.CatalogTitles.ShouldBe(ExpectedCatalogTitles, "The four courses of #457 and the first three catalog courses of #505."),
             counts => counts.MatrixRows.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23", "The Löwen matrix has two pages at the default size 20."),
             counts => counts.MatrixStates.ShouldContain($"{Rosen}: Completed=1, InProgress=1, Locked=1, Open=3"),
             counts => counts.MatrixStates.ShouldContain($"{Loewen}: Completed=6, InProgress=4, Open=34"),
@@ -139,8 +144,16 @@ public class DemoSeederTests(AspireFixture aspire)
             .OrderBy(version => version?["number"]?.GetValue<int>())
             .Select(version => $"{version?["number"]}={version?["status"]}");
 
+        // Catalog learns each published version from Editorial's event a moment after the seeder has published it, and the
+        // seeder waits for Catalog nowhere: read its list again until every demo course is in it, as long as a delivery may
+        // take (#608). A list still short after that is the assertion's to name.
         using var reader = await aspire.CreateHostClientAsync("demo-markt-leitung");
-        var catalog = await AllAsync(reader, "/catalog/courses", cancellationToken);
+        var catalog = await Eventually.UntilAsync(
+            token => AllAsync(reader, "/catalog/courses", token),
+            courses => DemoTitles(courses) >= ExpectedCatalogTitles,
+            Broker.DeliveryTimeout,
+            CatalogPoll,
+            cancellationToken);
 
         var certificates = 0;
         var mails = 0;
@@ -157,12 +170,15 @@ public class DemoSeederTests(AspireFixture aspire)
             string.Join(", ", members.Order(StringComparer.Ordinal)),
             demoVersions.Count,
             string.Join(", ", hygiene),
-            catalog.Count(course => course?["title"]?.GetValue<string>().StartsWith("Demo: ", StringComparison.Ordinal) == true),
+            DemoTitles(catalog),
             string.Join(", ", rows.Order(StringComparer.Ordinal)),
             string.Join("; ", states.Order(StringComparer.Ordinal)),
             certificates,
             mails);
     }
+
+    private static int DemoTitles(List<JsonNode?> courses) =>
+        courses.Count(course => course?["title"]?.GetValue<string>().StartsWith("Demo: ", StringComparison.Ordinal) == true);
 
     private static async Task<JsonNode> GetAsync(HttpClient client, string path, CancellationToken cancellationToken)
     {
