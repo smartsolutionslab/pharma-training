@@ -113,3 +113,59 @@ test('a sign-in stuck on the way back names no code or state anywhere in its err
   expect(chain).not.toContain('session-that-must-not-show');
   expect(chain).not.toContain('password-that-must-not-show');
 });
+
+/**
+ * The page's own text is quoted too, and a page can show an address or what was typed: Keycloak's error page shows the
+ * request it refused. Neither reaches the message, whose heading and alert lose an address's query and fragment and the
+ * password (review of #607).
+ */
+test('a sign-in stuck on a page that shows a callback address and the password quotes neither', async ({ page }) => {
+  const address = 'https://auth.sign-in-diagnostics.test/realms/pharma-training/protocol/openid-connect/auth';
+  await page.route(`${address}*`, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body:
+        '<!doctype html><title>x</title><h1>Not signed in as password-that-must-not-show</h1>' +
+        '<p role="alert">Back to https://host.sign-in-diagnostics.test/?code=code-that-must-not-show#state=state-that-must-not-show refused</p>',
+    }),
+  );
+  await page.goto(address);
+
+  const failure = await submitSignIn(page, 'x1-employee', 'password-that-must-not-show', 2_000).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+  expect(failure, 'the sign-in did not fail').toBeInstanceOf(Error);
+  const message = failure instanceof Error ? failure.message : '';
+  expect(message).toContain('https://host.sign-in-diagnostics.test/');
+  expect(message).not.toContain('code-that-must-not-show');
+  expect(message).not.toContain('state-that-must-not-show');
+  expect(message).not.toContain('password-that-must-not-show');
+});
+
+/**
+ * A sign-in late in a test still reports where it is, rather than being ended by the test's own timeout without a
+ * word: it is bounded as a whole, and the test is given that bound and the time to report on top of what it has left
+ * (review of #607).
+ */
+test('a sign-in that starts late in its test still fails with where the browser is', async ({ page }) => {
+  test.setTimeout(10_000);
+  const address = 'https://auth.sign-in-diagnostics.test/realms/pharma-training/protocol/openid-connect/auth';
+  await page.route(`${address}*`, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>x</title><h1>Leer</h1>' }),
+  );
+  await page.goto(address);
+  // Most of the test's time is gone before the sign-in starts.
+  await expect(page.getByRole('heading', { name: 'Nie da' }))
+    .toBeVisible({ timeout: 6_000 })
+    .catch(() => undefined);
+
+  // A budget longer than the four seconds the test has left, as the default is for a test that starts it late.
+  const failure = await submitSignIn(page, 'x1-employee', 'password-that-must-not-show', 8_000).then(
+    () => undefined,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+
+  expect(failure).toContain(`the page was ${address}`);
+});
