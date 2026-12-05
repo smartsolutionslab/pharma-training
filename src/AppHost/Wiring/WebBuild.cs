@@ -18,6 +18,12 @@ public static class WebBuild
 
     private const string WebRoot = "./wwwroot";
 
+    /// <summary>
+    /// The build the app runs (#612): the commit and the UTC time of the deploy, which deploy.yml sets as environment
+    /// variables. Each one set becomes web/Dockerfile's build argument of the same name; the app's footer shows them.
+    /// </summary>
+    private static readonly string[] BuildValues = ["WEB_BUILD_COMMIT", "WEB_BUILD_TIME"];
+
     extension(IResourceBuilder<DotnetProjectResource> edge)
     {
         public IResourceBuilder<DotnetProjectResource> PublishWithTheWebBuild()
@@ -32,6 +38,13 @@ public static class WebBuild
             {
                 // web/Dockerfile ends in a stage that holds the build output alone; there is nothing to start.
                 build.HasEntrypoint = false;
+                foreach (var name in BuildValues)
+                {
+                    var value = builder.Configuration[name];
+                    if (string.IsNullOrWhiteSpace(value)) continue;
+
+                    build.BuildArguments[name] = value.Trim();
+                }
             }
 
             return edge.PublishWithContainerFiles(web, WebRoot);

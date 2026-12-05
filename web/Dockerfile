@@ -9,6 +9,10 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY app/package.json app/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY app/ app/
+# The build the app runs (#612): the commit and the UTC time of the deploy, which the AppHost passes on a deploy. Without
+# them (CI's image build) they stay empty and the app's footer says dev. A RUN sees an ARG as an environment variable.
+ARG WEB_BUILD_COMMIT=""
+ARG WEB_BUILD_TIME=""
 RUN pnpm --filter app build
 
 FROM scratch
