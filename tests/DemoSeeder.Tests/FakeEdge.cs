@@ -65,6 +65,12 @@ public sealed class FakeEdge(
     /// <summary>How many more session starts Learning refuses with 403 learning.membership-missing, its copy of a just accepted membership still missing.</summary>
     public int MembershipMissing { get; set; }
 
+    /// <summary>
+    /// How many more accepts Organisation refuses with 409 organisation.invitation-changed, saving nothing: the invitation
+    /// mail's consumer recorded the mail on the membership while the accept ran. The token stays valid.
+    /// </summary>
+    public int InvitationChanged { get; set; }
+
     /// <summary>How many video progress reports Learning refused with 422 learning.progress-too-fast.</summary>
     public int ProgressTooFast { get; private set; }
 
@@ -382,6 +388,12 @@ public sealed class FakeEdge(
         if (invitation is null)
         {
             return FakeResponses.Problem(HttpStatusCode.NotFound, "organisation.invitation-not-found");
+        }
+
+        if (InvitationChanged > 0)
+        {
+            InvitationChanged--;
+            return FakeResponses.Problem(HttpStatusCode.Conflict, "organisation.invitation-changed");
         }
 
         invitation.Open = false;
