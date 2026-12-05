@@ -7,7 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Queries;
 /// <summary>
 /// The compliance rate (#34, as the owner decided on PR #254): the share of the matrix's cells that are compliant today.
 /// An open, in-progress or locked cell is compliant, an overdue one is not, and a completed one (late or not) is compliant
-/// while today is on or before its valid-until day; without a cell there is no rate.
+/// while today is on or before its valid-until day; without a cell there is no rate. A cell is open until it is completed
+/// (#614): open, in progress, locked or overdue, as a learner's active assignments are.
 /// </summary>
 public class AssignmentTallyTests
 {
@@ -60,6 +61,24 @@ public class AssignmentTallyTests
     }
 
     [Fact]
+    public void Every_cell_not_yet_completed_is_open_an_overdue_one_included()
+    {
+        var tally = AssignmentTally.Of(
+            [
+                Cell(AssignmentState.Open),
+                Cell(AssignmentState.InProgress),
+                Cell(AssignmentState.Locked),
+                Cell(AssignmentState.Overdue),
+                Cell(AssignmentState.Completed, validUntil: new DateOnly(2027, 11, 10)),
+                Cell(AssignmentState.CompletedLate, validUntil: new DateOnly(2026, 11, 22)),
+            ],
+            Today);
+
+        tally.Open.ShouldBe(4);
+        tally.Overdue.ShouldBe(1);
+    }
+
+    [Fact]
     public void No_cells_leave_no_rate()
     {
         var tally = AssignmentTally.Of([], Today);
@@ -67,6 +86,7 @@ public class AssignmentTallyTests
         tally.Assignments.ShouldBe(0);
         tally.Compliant.ShouldBe(0);
         tally.Overdue.ShouldBe(0);
+        tally.Open.ShouldBe(0);
         tally.ComplianceRate.ShouldBeNull();
     }
 
