@@ -57,8 +57,9 @@ export async function submitSignIn(page: Page, user: string, password = user, bu
     ).toBeVisible({ timeout: left() });
     // The app went back to the page the sign-in left (#601), a navigation after the first and so a view transition,
     // begun before the menu rendered. Until its cross-fade ends, <html> takes every pointer event: a click is retried,
-    // and Playwright's fourth try scrolls the target's top to the window's (#623).
-    await page.evaluate(() => document.activeViewTransition?.finished);
+    // and Playwright's fourth try scrolls the target's top to the window's (#623). Bounded by the sign-in's budget like
+    // every step before it (review of #626): a transition that never ends fails here, through the catch below.
+    await page.waitForFunction(() => !document.activeViewTransition, undefined, { timeout: left() });
     return answer.request().headers()['authorization'] ?? '';
   } catch (error) {
     // Playwright's error quotes in its call log what a fill typed, the password among it, and where a click navigated,
