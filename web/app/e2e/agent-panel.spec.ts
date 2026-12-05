@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './signIn';
 
 /** Sends a message from the panel and returns the AG-UI events the host streamed back for it. */
 async function say(page: Page, message: string) {
@@ -22,11 +23,7 @@ async function say(page: Page, message: string) {
 test('the assistant answers in the panel, streaming its text after its tool ran through the dispatcher, turn after turn', async ({
   page,
 }) => {
-  await page.goto('/');
-  await page.getByLabel('Username or email').fill('developer');
-  await page.getByLabel('Password', { exact: true }).fill('developer');
-  await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page.getByText('Signed in as developer')).toBeVisible();
+  await signIn(page);
 
   await page.getByRole('link', { name: 'Assistent' }).click();
   await expect(page.getByRole('heading', { name: 'Assistent' })).toBeVisible();
