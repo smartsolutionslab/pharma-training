@@ -12,8 +12,8 @@ public static class AgentUiRegistration
         /// <summary>
         /// The agents the modules registered by name, for <c>POST /agents/{name}</c>; a name two queries share, or one that
         /// is not lower kebab-case, stops the host, naming them. In Development, with <c>Agents:ModelStandIn</c> true (the
-        /// AppHost's <c>model-stand-in</c> parameter, which only the tests set), the project's model is
-        /// <see cref="StandInChatClient"/> instead of the provider's.
+        /// AppHost's <c>model-stand-in</c> parameter, which only the tests set), the project's model of a host that runs
+        /// agents is <see cref="StandInChatClient"/> instead of the provider's.
         /// </summary>
         public IServiceCollection AddAgentUi(
             IConfiguration configuration,
@@ -35,7 +35,9 @@ public static class AgentUiRegistration
             }
 
             services.AddSingleton(conversations);
-            if (environment.IsDevelopment() && configuration.GetValue<bool>("Agents:ModelStandIn"))
+            // Only a host that runs agents answers through the stand-in: the others keep their model, so a test of their
+            // own model use cases sees what it would see without the switch (docs/adr/0059).
+            if (environment.IsDevelopment() && configuration.GetValue<bool>("Agents:ModelStandIn") && registered.Count > 0)
             {
                 services.RemoveAll<IChatClient>();
                 services.AddModelChatClient(_ => new StandInChatClient());
