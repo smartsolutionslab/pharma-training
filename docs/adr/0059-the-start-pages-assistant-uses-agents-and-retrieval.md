@@ -70,9 +70,12 @@ as they do to chat.
   - The integration tests keep running every service without a model, so their model endpoints still answer
     `503 model-not-configured` (ADR 0001).
   - The assistant alone gets the fixture's local embeddings and chat stand-in as its endpoint, so it can index and
-    search.
-  - The AppHost parameter `model-stand-in`, which only the integration tests and `.github/scripts/e2e.sh` set, makes
-    a host in Development answer every agent with `StandInChatClient`. Published it is always `false`.
+    search, and `Agents:ModelStandIn`, so its agents answer through `StandInChatClient`.
+  - The AppHost parameter `model-stand-in` passes the same switch to every host; only `.github/scripts/e2e.sh` sets it,
+    and published it is always `false`.
+  - The stand-in replaces the model in Development of a host that runs agents alone. As generated it replaced every
+    host's, which would have taken the other services' 503 away in the end-to-end tests. A host without agents keeps
+    its model.
 - **No use case beyond what the packs generate.** The module `assistant` has the packs' sample agent and its tools;
   the assistant's own use cases (general answers, answers from the course content, acting in the modules for the
   user) are their own issues.

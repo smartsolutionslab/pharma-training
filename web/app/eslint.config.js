@@ -49,12 +49,12 @@ const libraryBans = [
       'naive-ui',
       '@headlessui/vue',
       'radix-vue',
-            {
-              group: ['@copilotkit/*'],
-              message: 'Talk to the agents through the AgentPanel in src/agents, on @ag-ui/client (docs/adr).',
-            },
     ],
     message: 'Use the shadcn-vue components in src/components/ui (docs/adr).',
+  },
+  {
+    group: ['@copilotkit/*'],
+    message: 'Talk to the agents through the AgentPanel in src/agents, on @ag-ui/client (docs/adr).',
   },
   {
     group: ['@formkit/*', '@tanstack/vue-form', '@vee-validate/zod'],
@@ -133,7 +133,13 @@ export default defineConfigWithVueTs(
     // the host written by hand (docs/adr). Everywhere else a call goes through src/api, which sets the token. Lint bans
     // the names a call is made with, not the shapes of calls.
     files: ['src/**/*.{ts,vue}'],
-    ignores: ['src/api/baseApi.ts', 'src/agents/connectAgent.ts', '**/*.test.*'],
+    // uploadToStorage PUTs a chapter's file to the signed storage URL the host issued, not to the host (ADR 0002).
+    ignores: [
+      'src/api/baseApi.ts',
+      'src/agents/connectAgent.ts',
+      'src/modules/editorial/uploadToStorage.ts',
+      '**/*.test.*',
+    ],
     rules: {
       'no-restricted-globals': [
         'error',

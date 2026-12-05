@@ -2,7 +2,6 @@ import { render, screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { oidcConfig } from '@/auth/oidcConfig';
 import AgentPanel from './AgentPanel.vue';
 
 // The host's side of a run, as POST /agents/{name} streams it: AG-UI events, one server-sent event each. The test sends
@@ -40,18 +39,16 @@ const text = (messageId: string, ...deltas: string[]) => [
 
 const fetchMock = vi.fn<typeof fetch>();
 
+// The signed-in user's token, as src/auth/accessToken reads it for every call to the host.
+vi.mock('@/auth/accessToken', () => ({ accessToken: () => 'token-of-developer' }));
+
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  sessionStorage.setItem(
-    `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
-    JSON.stringify({ access_token: 'token-of-developer', token_type: 'Bearer', profile: { sub: 'developer' } }),
-  );
 });
 
 afterEach(() => {
   fetchMock.mockReset();
   vi.unstubAllGlobals();
-  sessionStorage.clear();
 });
 
 /** The JSON body of the n-th request the panel sent. */
@@ -61,8 +58,8 @@ function sent(call: number): { messages: { role: string; content?: unknown }[] }
 }
 
 async function say(message: string) {
-  await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), message);
-  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Nachricht' }), message);
+  await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
 }
 
 // The file's first test also pays for warming up jsdom and Vue, which under parallel load approaches the
@@ -79,12 +76,12 @@ test('the answer appears while it streams, after the tool call the agent made an
     ...text('answer-1', 'The ', 'tool ').slice(0, 3),
   );
 
-  const messages = screen.getByRole('list', { name: 'Messages' });
+  const messages = screen.getByRole('list', { name: 'Nachrichten' });
   expect(await within(messages).findByText('The tool')).toBeInTheDocument();
   expect(within(messages).getByText('one two three')).toBeInTheDocument();
-  expect(within(messages).getByText('count_words').closest('li')).toHaveTextContent('Result: 3');
-  expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-  expect(screen.getByRole('status')).toHaveTextContent('Answering');
+  expect(within(messages).getByText('count_words').closest('li')).toHaveTextContent('Ergebnis: 3');
+  expect(screen.getByRole('button', { name: 'Senden' })).toBeDisabled();
+  expect(screen.getByRole('status')).toHaveTextContent('Antwortet');
 
   run.send(
     { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer-1', delta: 'said: ' },
@@ -94,9 +91,9 @@ test('the answer appears while it streams, after the tool call the agent made an
   run.close();
 
   expect(await within(messages).findByText('The tool said: 3')).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
   expect(screen.getByRole('status')).toHaveTextContent('');
-  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveValue('');
 }, 20_000);
 
 test("the run goes to the agent through /api with the signed-in user's token", async () => {
@@ -131,7 +128,7 @@ test('a second message goes with the whole conversation, and its answer follows 
   );
   first.close();
   expect(await screen.findByText('The tool said: 3')).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 
   await say('four five');
   second.send(
@@ -147,13 +144,13 @@ test('a second message goes with the whole conversation, and its answer follows 
   expect(conversation[0]).toEqual(expect.objectContaining({ role: 'user', content: 'one two three' }));
   expect(conversation).toContainEqual(expect.objectContaining({ role: 'tool', content: '3' }));
   expect(conversation.at(-1)).toEqual(expect.objectContaining({ role: 'user', content: 'four five' }));
-  const items = within(screen.getByRole('list', { name: 'Messages' })).getAllByRole('listitem');
+  const items = within(screen.getByRole('list', { name: 'Nachrichten' })).getAllByRole('listitem');
   expect(items.map((item) => item.textContent)).toEqual([
     expect.stringContaining('one two three'),
-    expect.stringContaining('Result: 3'),
+    expect.stringContaining('Ergebnis: 3'),
     expect.stringContaining('The tool said: 3'),
     expect.stringContaining('four five'),
-    expect.stringContaining('Result: 2'),
+    expect.stringContaining('Ergebnis: 2'),
     expect.stringContaining('The tool said: 2'),
   ]);
 });
@@ -165,7 +162,7 @@ test('a run the host refuses is shown as an alert, and the panel can send again'
   await say('hello');
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/.+/);
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
 test('a run the host ends with an error event is shown as an alert, and the panel can send again', async () => {
@@ -178,7 +175,7 @@ test('a run the host ends with an error event is shown as an alert, and the pane
   run.close();
 
   expect(await screen.findByRole('alert')).toHaveTextContent('The model is unavailable.');
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
 test('a panel given another agent starts a new conversation with it', async () => {
@@ -189,7 +186,7 @@ test('a panel given another agent starts a new conversation with it', async () =
   run.send(started('run-1'), ...text('answer-1', 'Hello'), finished('run-1'));
   run.close();
   expect(await screen.findByText('Hello')).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 
   await rerender({ agent: 'planner' });
   await say('four five');
@@ -203,9 +200,9 @@ test('a panel given another agent starts a new conversation with it', async () =
 test('an empty message is not sent', async () => {
   render(AgentPanel, { props: { agent: 'assistant' } });
 
-  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Write a message first.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Schreiben Sie zuerst eine Nachricht.');
   expect(fetchMock).not.toHaveBeenCalled();
 });
 

@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 /** Sends a message from the panel and returns the AG-UI events the host streamed back for it. */
 async function say(page: Page, message: string) {
   const answered = page.waitForResponse((response) => response.url().endsWith('/api/agents/assistant'));
-  await page.getByRole('textbox', { name: 'Message' }).fill(message);
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('textbox', { name: 'Nachricht' }).fill(message);
+  await page.getByRole('button', { name: 'Senden' }).click();
   const response = await answered;
 
   expect(response.status()).toBe(200);
@@ -28,16 +28,16 @@ test('the assistant answers in the panel, streaming its text after its tool ran 
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByText('Signed in as developer')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Assistant' }).click();
-  await expect(page.getByRole('heading', { name: 'Assistant' })).toBeVisible();
-  const messages = page.getByRole('list', { name: 'Messages' });
+  await page.getByRole('link', { name: 'Assistent' }).click();
+  await expect(page.getByRole('heading', { name: 'Assistent' })).toBeVisible();
+  const messages = page.getByRole('list', { name: 'Nachrichten' });
   const toolCalls = messages.getByRole('listitem').filter({ hasText: 'count_words' });
 
   const first = await say(page, 'one two three');
 
   expect(first.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
   expect(first).toContain('TOOL_CALL_RESULT');
-  await expect(toolCalls.first()).toContainText('Result: 3');
+  await expect(toolCalls.first()).toContainText('Ergebnis: 3');
   await expect(messages).toContainText('The tool said: 3');
 
   // A second turn is a new question: the tool runs again for it rather than the first answer coming back.
@@ -45,6 +45,6 @@ test('the assistant answers in the panel, streaming its text after its tool ran 
 
   expect(second.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
   await expect(toolCalls).toHaveCount(2);
-  await expect(toolCalls.nth(1)).toContainText('Result: 2');
+  await expect(toolCalls.nth(1)).toContainText('Ergebnis: 2');
   await expect(messages).toContainText('The tool said: 2');
 });

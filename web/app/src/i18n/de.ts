@@ -111,6 +111,7 @@ export const de = {
         assign: { title: 'Schulung zuweisen' },
       },
     },
+    assistant: { title: 'Assistent' },
     catalog: { title: 'Schulungskatalog' },
     organisation: {
       title: 'Mitglieder',
@@ -128,6 +129,23 @@ export const de = {
         test: { title: 'Test' },
       },
     },
+  },
+  agents: {
+    conversation: 'Gespräch mit {agent}',
+    messages: 'Nachrichten',
+    you: 'Sie',
+    toolCall: 'Werkzeugaufruf',
+    running: 'Läuft …',
+    result: 'Ergebnis: {result}',
+    answering: 'Antwortet …',
+    failed: 'Der Assistent konnte nicht antworten: {failure}',
+    message: 'Nachricht',
+    messageRequired: 'Schreiben Sie zuerst eine Nachricht.',
+    send: 'Senden',
+  },
+  assistant: {
+    manage: 'Verwalten',
+    permissionsFailed: 'Die Berechtigungen für den Assistenten konnten nicht geladen werden.',
   },
   catalog: {
     courses: {

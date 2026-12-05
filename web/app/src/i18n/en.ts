@@ -100,6 +100,7 @@ export const en: MessageSchema = {
         assign: { title: 'Assign a course' },
       },
     },
+    assistant: { title: 'Assistant' },
     catalog: { title: 'Course catalogue' },
     organisation: {
       title: 'Members',
@@ -117,6 +118,23 @@ export const en: MessageSchema = {
         test: { title: 'Test' },
       },
     },
+  },
+  agents: {
+    conversation: 'Conversation with {agent}',
+    messages: 'Messages',
+    you: 'You',
+    toolCall: 'Tool call',
+    running: 'Running…',
+    result: 'Result: {result}',
+    answering: 'Answering…',
+    failed: 'The agent could not answer: {failure}',
+    message: 'Message',
+    messageRequired: 'Write a message first.',
+    send: 'Send',
+  },
+  assistant: {
+    manage: 'Manage',
+    permissionsFailed: 'The permissions for the assistant could not be loaded.',
   },
   catalog: {
     courses: {

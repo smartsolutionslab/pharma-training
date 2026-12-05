@@ -22,22 +22,25 @@ test('the Assistant page offers Manage when the probe answers 200', () => {
   probe.permission = 'granted';
   render(AssistantPage);
 
-  expect(screen.getByRole('heading', { name: 'Manage' })).toBeInTheDocument();
-  expect(screen.queryByText('Permissions for assistant could not be loaded.')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Verwalten' })).toBeInTheDocument();
+  expect(screen.queryByText('Die Berechtigungen für den Assistenten konnten nicht geladen werden.')).toBeNull();
 });
 
 test('the Assistant page offers no Manage when the probe refuses', () => {
   probe.permission = 'refused';
   render(AssistantPage);
 
-  expect(screen.queryByRole('heading', { name: 'Manage' })).toBeNull();
-  expect(screen.queryByText('Permissions for assistant could not be loaded.')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Verwalten' })).toBeNull();
+  expect(screen.queryByText('Die Berechtigungen für den Assistenten konnten nicht geladen werden.')).toBeNull();
 });
 
 test('the Assistant page shows that its probe failed, not a refusal', () => {
   probe.permission = 'failed';
   render(AssistantPage);
 
-  expect(screen.getByText('Permissions for assistant could not be loaded.')).toHaveAttribute('role', 'alert');
-  expect(screen.queryByRole('heading', { name: 'Manage' })).toBeNull();
+  expect(screen.getByText('Die Berechtigungen für den Assistenten konnten nicht geladen werden.')).toHaveAttribute(
+    'role',
+    'alert',
+  );
+  expect(screen.queryByRole('heading', { name: 'Verwalten' })).toBeNull();
 });

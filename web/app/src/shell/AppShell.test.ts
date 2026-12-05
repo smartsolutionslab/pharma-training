@@ -95,6 +95,8 @@ i18n.global.mergeLocaleMessage('en-GB', {
 /** The page titles the shell shows, in the language shown. */
 const titles = (keys: string[]) => keys.map((key) => t(key));
 const home = () => t('shell.home');
+// The assistant is every signed-in user's (docs/adr/0059), listed right after the start page.
+const assistant = () => t('modules.assistant.title');
 const organisation = () => t('modules.organisation.title');
 const learning = () => t('modules.learning.title');
 const editorial = () => t('modules.editorial.title');
@@ -236,7 +238,13 @@ const audiences = [
     who: 'an employee',
     roles: [],
     memberships: [dom],
-    pages: ['shell.home', 'modules.certification.title', 'modules.learning.title', 'modules.reports.title'],
+    pages: [
+      'shell.home',
+      'modules.assistant.title',
+      'modules.certification.title',
+      'modules.learning.title',
+      'modules.reports.title',
+    ],
     below: forEveryone,
   },
   {
@@ -245,6 +253,7 @@ const audiences = [
     memberships: [markt],
     pages: [
       'shell.home',
+      'modules.assistant.title',
       'modules.catalog.title',
       'modules.certification.title',
       'modules.compliance.title',
@@ -258,7 +267,7 @@ const audiences = [
     who: 'an editor of no pharmacy',
     roles: ['editor'],
     memberships: [],
-    pages: ['shell.home', 'modules.certification.title', 'modules.editorial.title'],
+    pages: ['shell.home', 'modules.assistant.title', 'modules.certification.title', 'modules.editorial.title'],
     below: forEditors,
   },
   {
@@ -267,6 +276,7 @@ const audiences = [
     memberships: [dom],
     pages: [
       'shell.home',
+      'modules.assistant.title',
       'modules.certification.title',
       'modules.editorial.title',
       'modules.learning.title',
@@ -279,7 +289,7 @@ const audiences = [
     who: 'a user of no pharmacy and no role',
     roles: [],
     memberships: [],
-    pages: ['shell.home', 'modules.certification.title'],
+    pages: ['shell.home', 'modules.assistant.title', 'modules.certification.title'],
     below: forEveryone,
   },
 ];
@@ -339,7 +349,7 @@ test('the start page is there for a user with no pharmacy and no role', async ()
 
   await renderAt('/', { roles: [] });
 
-  expect(sidebarLinks()).toEqual([home(), certification()]);
+  expect(sidebarLinks()).toEqual([home(), assistant(), certification()]);
   expect(screen.getByRole('heading', { name: t('app.name'), level: 1 })).toBeInTheDocument();
 });
 
@@ -404,7 +414,7 @@ test('an editor of no pharmacy reaches the editorial page', async () => {
 
   expect(await screen.findByRole('heading', { name: editorial(), level: 1 })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: t('shell.gate.notAvailable') })).not.toBeInTheDocument();
-  expect(sidebarLinks()).toEqual([home(), certification(), editorial()]);
+  expect(sidebarLinks()).toEqual([home(), assistant(), certification(), editorial()]);
 });
 
 test("switching from a pharmacy the user manages to one they work in closes the manager's page", async () => {
@@ -621,7 +631,7 @@ test('a page for every signed-in user is there for a user of no pharmacy and no 
 
   expect(await screen.findByRole('heading', { name: newReport(), level: 1 })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: t('shell.gate.notAvailable') })).not.toBeInTheDocument();
-  expect(sidebarLinks()).toEqual([home(), certification()]);
+  expect(sidebarLinks()).toEqual([home(), assistant(), certification()]);
 });
 
 test('the page to register a pharmacy is there for a user of no pharmacy and no role', async () => {
@@ -751,6 +761,7 @@ test('the sidebar and the breadcrumbs name the pages in German by default', asyn
       .map((link) => link.textContent.trim()),
   ).toEqual([
     'Startseite',
+    'Assistent',
     'Schulungskatalog',
     'Meine Teilnahmebestätigungen',
     'Team-Matrix',
@@ -777,6 +788,7 @@ test('switching the language renames the pages in the sidebar, the breadcrumbs a
   await vi.waitFor(() =>
     expect(sidebarLinks()).toEqual([
       'Home',
+      'Assistant',
       'Course catalogue',
       'My certificates',
       'Team matrix',
@@ -902,7 +914,7 @@ test("a course version's page is there for an editor and listed neither in the s
 
   expect(await screen.findByRole('heading', { name: courseVersion(), level: 1 })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: t('shell.gate.notAvailable') })).not.toBeInTheDocument();
-  expect(sidebarLinks()).toEqual([home(), certification(), editorial()]);
+  expect(sidebarLinks()).toEqual([home(), assistant(), certification(), editorial()]);
   const navigation = within(screen.getByRole('navigation', { name: t('shell.navigation.label') }));
   for (const link of navigation.getAllByRole('link')) {
     expect(link.getAttribute('href')).not.toMatch(/^\/editorial\/versions/);
@@ -914,7 +926,13 @@ test("a course version's page is there for an editor and listed neither in the s
     .getAllByRole('option')
     .map((option) => option.textContent.trim());
   expect(options).toEqual(
-    titles(['shell.home', 'modules.certification.title', 'modules.editorial.title', ...forEditors]),
+    titles([
+      'shell.home',
+      'modules.assistant.title',
+      'modules.certification.title',
+      'modules.editorial.title',
+      ...forEditors,
+    ]),
   );
   expect(options).not.toContain(courseVersion());
   expect(options).not.toContain(reportEntry());
