@@ -93,6 +93,8 @@ Keycloak imports the realm only when it does not exist yet, and keeps it in a da
 
 The realm's confidential client `pharma-training-erasure`, with which Organisation deletes an erased person's account (#115, [ADR 0041](docs/adr/0041-the-erased-persons-keycloak-account-is-deleted-by-organisations-service-account.md)), came with that change too: a volume whose realm was imported before it has no such client, and every erasure then stops short of the step `keycloak`, its message dead-lettered after the retries. Its secret is the AppHost's parameter `keycloak-erasure-client-secret`, generated once and kept in the AppHost's user secrets like Keycloak's administrator password; the import reads it once. Remove the volume as above whenever you clear the AppHost's user secrets, or the imported client keeps the old secret and Organisation's token request is refused.
 
+The realm's confidential client `pharma-training-edge`, with which the edge asks every service for its agents before it starts listening (#615, [ADR 0059](docs/adr/0059-the-start-pages-assistant-uses-agents-and-retrieval.md)), came the same way: a volume whose realm was imported before it has no such client, Keycloak refuses the edge's token request (`invalid_client`), and the edge stops at startup. Remove the volume as above. Its secret is the AppHost's parameter `keycloak-edge-client-secret`, generated once into the AppHost's user secrets like the erasure client's, and cleared user secrets need the volume removed for the same reason.
+
 The realm's login pages wear the app's look, the login theme `pharma-training` (`src/AppHost/keycloak/themes`, #502, [ADR 0050](docs/adr/0050-keycloaks-login-pages-wear-the-apps-theme.md)), which the AppHost mounts read-only into Keycloak and the realm names. A volume whose realm was imported before #502 keeps Keycloak's stock look. Remove the volume as above, or keep it and name the theme in its realm: with the AppHost running, `docker exec -it <keycloak container> /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin` (it asks for the password from `Parameters:keycloak-password` in the AppHost's user secrets, which run mode generates), then `docker exec <keycloak container> /opt/keycloak/bin/kcadm.sh update realms/pharma-training -s loginTheme=pharma-training -s 'displayNameHtml=Pharma Training'`. Run mode serves the theme uncached: an edit to its files shows when the page is reloaded.
 
 ### Demo data
@@ -236,6 +238,7 @@ Do this once per environment, `staging` and `production`, with `az` signed in as
    - `DATABASE_ROLES_KEY`: at least 32 random characters, its own per environment (`openssl rand -base64 48`); the AppHost refuses a shorter one;
    - `KEYCLOAK_ADMIN_PASSWORD`: Keycloak's administrator, `admin`;
    - `KEYCLOAK_ERASURE_CLIENT_SECRET`: the secret of the client `pharma-training-erasure`, with which Organisation deletes an erased person's Keycloak account ([ADR 0041](docs/adr/0041-the-erased-persons-keycloak-account-is-deleted-by-organisations-service-account.md)); `openssl rand -hex 32`, its own per environment. Keycloak's realm import reads it, so set it before the first deploy; an environment whose realm was imported before the client existed needs the runbook below;
+   - `KEYCLOAK_EDGE_CLIENT_SECRET`: the secret of the client `pharma-training-edge`, with which the edge asks every service for its agents at startup ([ADR 0059](docs/adr/0059-the-start-pages-assistant-uses-agents-and-retrieval.md)); 32 or more letters and digits (`openssl rand -hex 32`), its own per environment. Keycloak's realm import reads it, so set it before the first deploy; an environment whose realm was imported before the client existed needs the runbook below **before** it deploys #615, or the edge does not start;
    - `SMTP_USERNAME`, `SMTP_PASSWORD`, **production only**: the relay's, URI-safe;
    - `MAILPIT_UI_AUTH`, **staging only**: Mailpit's inbox's basic auth, `x1:<password>` (`echo "x1:$(openssl rand -hex 24)"`), which staging's Mailpit takes and the staging end-to-end run sends;
    - `X1_RUNNER_SECRET`, **staging only**, set after the first deploy (below): the secret of the client the staging end-to-end run creates its users with;
@@ -341,6 +344,23 @@ The services and Keycloak are built from images whose bases come from `mcr.micro
    ```
 
    It answers the erasure, with the step `keycloak`, once Keycloak has no account for the person; 409 `organisation.erasure-account-exists` means the account still exists, so check the removal again. Record the erasure's id and the removal on the request.
+
+9. **An environment whose realm was imported before the edge client existed** (#615, [ADR 0059](docs/adr/0059-the-start-pages-assistant-uses-agents-and-retrieval.md)). Do this **before** the first deploy of #615: the edge asks every service for its agents with a token of the client `pharma-training-edge` before it starts listening, and Keycloak imports `realm.json` once, so a realm imported earlier lacks the client, refuses the token (`invalid_client`), and the new edge never starts. Create the client in Keycloak's container, as the administrator, with the same settings as the realm file:
+
+   ```bash
+   cd /opt/keycloak/bin
+   ./kcadm-otp.sh login <your name>
+   ./kcadm.sh create clients -r pharma-training -s clientId=pharma-training-edge -s enabled=true -s publicClient=false \
+     -s clientAuthenticatorType=client-secret -s serviceAccountsEnabled=true -s standardFlowEnabled=false \
+     -s directAccessGrantsEnabled=false -s implicitFlowEnabled=false
+   EDGE=$(./kcadm.sh get clients -r pharma-training -q clientId=pharma-training-edge --fields id --format csv --noquotes)
+   ./kcadm.sh create clients/$EDGE/protocol-mappers/models -r pharma-training -s name=api-audience -s protocol=openid-connect \
+     -s protocolMapper=oidc-audience-mapper -s 'config."included.client.audience"=pharma-training-api' \
+     -s 'config."access.token.claim"=true' -s 'config."id.token.claim"=false'
+   ./kcadm.sh get clients/$EDGE/client-secret -r pharma-training
+   ```
+
+   The audience mapper puts `pharma-training-api` into the token, which every service requires; the service account holds no role, and asking for the agents' names needs none. Put the secret the last command shows into the environment's `KEYCLOAK_EDGE_CLIENT_SECRET` (`gh secret set KEYCLOAK_EDGE_CLIENT_SECRET --env <environment>`), `clear` the terminal, remove `~/.keycloak/kcadm.config`, and deploy. `./kcadm.sh get clients/$EDGE/client-secret` answers a secret of 32 letters and digits, which `deploy.yml`'s check accepts. To rotate it, `./kcadm.sh create clients/$EDGE/client-secret -r pharma-training`, set the new value and deploy; until the deploy, the running edge keeps working, since it asked only at startup.
 
 ### What to check after the first deploy
 

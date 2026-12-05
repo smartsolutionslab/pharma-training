@@ -87,6 +87,10 @@ as they do to chat.
     it `text-embedding-3-small`, or set the parameter `azure-openai-embedding-deployment` to its name.
   - The GitHub environment secret `KEYCLOAK_EDGE_CLIENT_SECRET`: 32 or more letters and digits
     (`openssl rand -hex 32`). `deploy.yml` refuses to deploy without it, as for the erasure client's.
+  - **The client `pharma-training-edge` in the environment's realm.** Keycloak imports a realm once, so a realm
+    imported before this change lacks it, refuses the edge's token and the edge does not start. Create it first with
+    the README's runbook (kcadm.sh, then the secret it shows set as `KEYCLOAK_EDGE_CLIENT_SECRET`), as ADR 0041 did
+    for the erasure client. Locally, remove the Keycloak volume.
   - Nothing for pgvector: publishing writes the allowlist into the server's Bicep.
 - **Two choices are experimental.** `rag` and `azure-openai` embeddings are not yet in the generator's test matrix.
   The project's own tests cover them: `tests/Rag.Tests` and `AssistantRoleTests`.
