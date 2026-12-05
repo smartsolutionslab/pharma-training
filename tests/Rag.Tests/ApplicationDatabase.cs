@@ -35,7 +35,8 @@ public sealed class ApplicationDatabase : IAsyncLifetime
 
         var postgres = builder.Resources.OfType<PostgresServerResource>().Single();
         builder.CreateResourceBuilder(postgres).AddDatabase("database");
-        var migrationRuns = builder.Resources.OfType<ProjectResource>()
+        // The AppHost adds each run with AddDotnetProject, so it is found by its name, <module>-migrations, not its type.
+        var migrationRuns = builder.Resources
             .Where(resource => resource.Name.EndsWith(MigrationRun, StringComparison.Ordinal))
             .Select(resource => resource.Name)
             .ToList();
@@ -51,17 +52,36 @@ public sealed class ApplicationDatabase : IAsyncLifetime
             database.Add(user);
         }
 
+        // And whatever the runs wait for, such as the build every project added with AddDotnetProject waits for.
+        var waitedFor = new Queue<IResource>(database);
+        while (waitedFor.TryDequeue(out var resource))
+        {
+            foreach (var wait in resource.Annotations.OfType<WaitAnnotation>())
+            {
+                if (database.Add(wait.Resource))
+                {
+                    waitedFor.Enqueue(wait.Resource);
+                }
+            }
+        }
+
         foreach (var resource in builder.Resources.Where(resource => !database.Contains(resource)).ToList())
         {
             builder.Resources.Remove(resource);
         }
 
-        // Tests start from an empty container: never a developer's data, never a password a volume remembers.
+        // Tests start from an empty container: never a developer's data, never a password a volume remembers. The container
+        // ends with the run, never a developer's persistent one, which run mode keeps between runs (ContainerLifetimes).
         foreach (var resource in builder.Resources)
         {
             foreach (var volume in resource.Annotations.OfType<ContainerMountAnnotation>().Where(mount => mount.Type == ContainerMountType.Volume).ToList())
             {
                 resource.Annotations.Remove(volume);
+            }
+
+            foreach (var lifetime in resource.Annotations.OfType<ContainerLifetimeAnnotation>().ToList())
+            {
+                resource.Annotations.Remove(lifetime);
             }
         }
 
