@@ -1,0 +1,21 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+
+namespace Microsoft.AspNetCore.Builder;
+
+public static class SendsConventions
+{
+    extension(RouteHandlerBuilder builder)
+    {
+        /// <summary>
+        /// Names the command or query this endpoint sends. An agent's tool for <typeparamref name="TRequest"/> then requires
+        /// of its caller what this endpoint requires (its policies, or sign-in alone): the policy is declared once, here.
+        /// </summary>
+        public RouteHandlerBuilder Sends<TRequest>()
+            where TRequest : class
+        {
+            Ensure.That(builder).IsNotNull();
+
+            return builder.WithMetadata(new SendsRequest(typeof(TRequest)));
+        }
+    }
+}

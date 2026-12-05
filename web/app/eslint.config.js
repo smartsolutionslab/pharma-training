@@ -49,6 +49,10 @@ const libraryBans = [
       'naive-ui',
       '@headlessui/vue',
       'radix-vue',
+            {
+              group: ['@copilotkit/*'],
+              message: 'Talk to the agents through the AgentPanel in src/agents, on @ag-ui/client (docs/adr).',
+            },
     ],
     message: 'Use the shadcn-vue components in src/components/ui (docs/adr).',
   },
@@ -120,6 +124,62 @@ export default defineConfigWithVueTs(
           message:
             'A settle may not immediately precede an assertion: it assumes the work finished in time. ' +
             'Wait for the condition: findBy* or waitFor.',
+        },
+      ],
+    },
+  },
+  {
+    // AG-UI's run is a server-sent event stream the generated client cannot make, so connectAgent is the one call to
+    // the host written by hand (docs/adr). Everywhere else a call goes through src/api, which sets the token. Lint bans
+    // the names a call is made with, not the shapes of calls.
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/api/baseApi.ts', 'src/agents/connectAgent.ts', '**/*.test.*'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['fetch', 'XMLHttpRequest', 'Headers', 'EventSource'].map((name) => ({
+          name,
+          message: 'Call the host through src/api; only src/agents/connectAgent.ts calls the host by hand.',
+        })),
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          ['fetch', 'XMLHttpRequest', 'Headers', 'HttpAgent', 'EventSource'].map((property) => ({
+            object,
+            property,
+            message: 'Call the host through src/api; only src/agents/connectAgent.ts calls the host by hand.',
+          })),
+        ),
+        {
+          property: 'HttpAgent',
+          message: 'Talk to an agent through connectAgent; only src/agents/connectAgent.ts calls the host by hand.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ImportSpecifier[imported.name='HttpAgent']",
+          message: 'Talk to an agent through connectAgent; only src/agents/connectAgent.ts calls the host by hand.',
+        },
+      ],
+    },
+  },
+  {
+    // eslint's own rules do not read a template, whose expressions reach what <script setup> exposes.
+    files: ['src/**/*.vue'],
+    rules: {
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'Identifier[name=/^(fetch|XMLHttpRequest|Headers|HttpAgent|EventSource)$/]' +
+            ':not(MemberExpression[computed=false] > .property, Property[shorthand=false] > .key), ' +
+            'MemberExpression[object.name=/^(window|globalThis|self)$/]' +
+            ':matches([property.name=/^(fetch|XMLHttpRequest|Headers|HttpAgent|EventSource)$/], ' +
+            '[property.value=/^(fetch|XMLHttpRequest|Headers|HttpAgent|EventSource)$/]), ' +
+            "MemberExpression[property.name='HttpAgent'], MemberExpression[property.value='HttpAgent']",
+          message: 'Call the host through src/api; only src/agents/connectAgent.ts calls the host by hand.',
         },
       ],
     },

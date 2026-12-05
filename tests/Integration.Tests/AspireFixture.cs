@@ -55,6 +55,14 @@ public sealed partial class AspireFixture : IAsyncLifetime
 
     private TimeSpan startedIn;
 
+    private readonly FakeEmbeddingsServer embeddings = new();
+
+    /// <summary>
+    /// The host's model, embeddings and chat on one endpoint: a stand-in on this machine, which a test can hold an
+    /// embeddings answer back from and give a chat answer.
+    /// </summary>
+    public FakeEmbeddingsServer Embeddings => embeddings;
+
     public DistributedApplication App => app ?? throw new InvalidOperationException("The application has not started.");
 
     /// <summary>
@@ -138,6 +146,8 @@ public sealed partial class AspireFixture : IAsyncLifetime
         // shows the application starting that way, and never uses a developer's own endpoint or key from user secrets.
         builder.Configuration["Parameters:azure-openai-endpoint"] = string.Empty;
         builder.Configuration["Parameters:azure-openai-api-key"] = string.Empty;
+        // The agents answer through the host's stand-in model (Development only): the integration tests never call a model.
+        builder.Configuration["Parameters:model-stand-in"] = "true";
 
         // The run sets every editorial model limit (docs/adr/0020) to EditorialModelLimit, a minute and a day alike, so
         // EditorialModelLimitsTests reaches it with editor-b, a user only they call the model as. Every other test shares
@@ -218,6 +228,14 @@ public sealed partial class AspireFixture : IAsyncLifetime
                     $"{module}__ErasedPersonMessageSweep__Interval",
                     ErasedPersonMessageSweepInterval.ToString("c", CultureInfo.InvariantCulture));
         }
+
+        // The assistant alone indexes and searches the project's records, so it alone gets a model endpoint: the fixture's
+        // embeddings stand-in, which ends in /v1 and is used as is, with a key-shaped value Azure does not accept. It answers
+        // embeddings, and a chat request with the FakeChatClient a test gave it, else a 404; every other service keeps the
+        // run's missing model, so their model endpoints still answer 503 model-not-configured (docs/adr/0059).
+        builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "assistant"))
+            .WithEnvironment("AzureOpenAI__Endpoint", embeddings.Endpoint)
+            .WithEnvironment("AzureOpenAI__ApiKey", "not-a-real-key");
 
         // A service host is every project resource no other resource waits to complete; the migration runners finish by
         // design and are waited on that way (#543).
@@ -416,6 +434,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
         }
 
         stopWatching.Dispose();
+        await embeddings.DisposeAsync();
     }
 
     [LoggerMessage(

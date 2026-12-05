@@ -31,6 +31,8 @@
     <PackageReference Include="WolverineFx.Postgresql" />
     <PackageReference Include="WolverineFx.AzureServiceBus" />
 
+    <PackageReference Include="AGUI.Formatting" />
+    <PackageReference Include="AGUI.Server" />
   </ItemGroup>
 
 </Project>

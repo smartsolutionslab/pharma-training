@@ -1039,6 +1039,9 @@ export const en: MessageSchema = {
       'single-choice-takes-one-option': 'This question takes exactly one answer option: choose one.',
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
     },
+    assistant: {
+      'nothing-to-count': 'There are no words to count.',
+    },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',
     },

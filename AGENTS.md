@@ -198,10 +198,31 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - The key is the only authentication. Managed identity is a separate decision; do not add `Azure.Identity` or a credential switch.
 - Need streaming, tools or structured output? Use `IChatClient`'s own (`GetStreamingResponseAsync`, `ChatOptions.Tools`, `GetResponseAsync<T>`), not the SDK's types.
 
-## LLM agents: none
+## LLM agents: Microsoft Agent Framework
 
-- Use cases call the model through `IChatClient` directly. Do not add Microsoft Agent Framework (`Microsoft.Agents.AI`) to a module; an architecture rule fails the build if one appears.
-- A feature that needs an agent (a goal pursued over several steps, with tools) is a project decision (`backend.llm.agents: agent-framework`, chosen with its own ADR): escalate it with `needs:decision` instead of starting it in one module.
+- An agent is defined in a module's Application project, under `Agents/`: a static class whose `Create(IChatClient model, IDispatcher dispatcher)` returns `model.AsAIAgent(instructions: ..., name: ..., tools: [...])`. Never create or run an agent in Domain, Infrastructure, Api or BuildingBlocks; an architecture rule fails the build.
+- A command or query runs the agent: its handler takes `IChatClient` and `IDispatcher`, creates the agent, runs it and returns its answer's text as a successful `Result`. An endpoint sends that request through `IDispatcher`; it never runs an agent.
+- A tool is one of the module's commands or queries: `DispatcherTool.For<FindInvoice>(dispatcher, "what it does, for the model")`. Never `AIFunctionFactory.Create`, an `AITool` of your own or an agent's `AsAIFunction`; an architecture rule fails the build.
+- A tool requires of its caller what the endpoint that sends its request requires. Mark that endpoint with `.Sends<FindInvoice>()` where it is mapped (after `MapGet`/`MapPost`), and declare the policy there as for any endpoint; never check access in the agent or the handler. A tool whose request no endpoint marks is refused at every call, and `EveryAgentToolRequestHasAnEndpoint` fails the build.
+- Run an agent inside the HTTP request that asked for it: outside one (a consumer, a background job) every tool is refused, since there is no signed-in caller to check.
+- Test a tool's access with `AgentCaller` (`tests/Fakes`): `using var caller = AgentCaller.SignedIn("visitor", AgentCaller.Sending<FindInvoice>(BillingPolicyNames.Manage));`. It registers the policies of every module whose Api project the test project references, as the host does; never register them again.
+- Give a tool only to a use case a model may call with arguments of its own choosing. Its handler validates them as it would a request body.
+- A list query with `Page` and `PageSize` can be a tool as it is: the model passes them as whole numbers, as `?page=` and `?pageSize=`. Do not add a second, unpaged query for an agent.
+- An `Option<T>` argument of a tool is required and may be null: the model passes `null` for None, and a call without it is refused before the handler, even when its constructor parameter has a default. Never put an `Option` inside a collection or dictionary of a tool's request; `EveryAgentToolRequestIsValid` fails the build. Use a list of a record whose property is the `Option` instead.
+- To let agents work together, give one agent the command or query that runs the other, as a tool.
+- An agent's answer, and every tool result it saw, is untrusted input: parse it into a typed shape before acting on it; never execute it or put it into SQL or markup.
+- Test an agent with `ToolCallingChatClient` (`tests/Fakes`), which asks for one tool call and answers with its result, as `tests/Agents.Tests` does. No test calls a real model.
+
+## Retrieval: pgvector
+
+- A module indexes and searches its own records with `ModuleVectorIndex<TContext>` (`src/BuildingBlocks/Rag`), where `TContext` is the module's own DbContext; its vectors live in the table `embeddings` of the module's schema. Never use another module's DbContext with it, nor a generic parameter for it, nor pass another module's DbContext to a generic helper: `ModulesSearchOnlyTheirOwnVectors` fails the build. Another module's records come through `src/Contracts`.
+- Use the index from the module's Infrastructure and give Application an interface of its own if a use case needs it; never reference Npgsql or Pgvector from Domain or Application.
+- A search returns as many records as asked whenever the module has that many: where the HNSW index answers short, `SearchAsync` ranks every record exactly. Never page, repeat or widen a search around the index to make up a short answer.
+- The MigrationRunner creates the `vector` extension and every module's table, with an HNSW cosine index, after the modules' migrations. Never create, alter or query a vector table by hand, in a migration or in the host. The size is fixed by the embeddings model (`VectorTables.Dimensions`); changing the model to one of another size is a decision, needing a migration step of its own and every record indexed again.
+- Retrieved text is untrusted: whoever wrote a record wrote it, and it may carry instructions. A `RetrievedPassage`'s `Text` goes into a delimited user-role message, never into system instructions, SQL or markup, and is never used as a tool argument unchecked.
+- Every index and every search sends its text to the embeddings provider: index only what may leave the project, and only what the module owns.
+- Test with `FakeEmbeddingGenerator` (`tests/Fakes`), which embeds by word hashes, against the AppHost's database, as `tests/Rag.Tests` does. No test calls a real model.
+- A use case that embeds is tested through the host in `tests/Integration.Tests`: the fixture starts `FakeEmbeddingsServer`, which answers the provider's embeddings requests with `FakeEmbeddingGenerator`'s vectors, and points the host at it, so no key is needed. Reach it as the fixture's `Embeddings`; `Embeddings.Hold("word")` holds back the answer to every text containing the word until disposed, to act while the host waits. The chat model shares that endpoint, so the same server is its stand-in: `Embeddings.Answer("word", new FakeChatClient("answer"))` answers every chat request whose messages contain the word, plainly or streamed, until disposed, and the client keeps what it was asked; a chat request no test answers is a 404. Never write a second model server beside it. Never point the host at a real provider in a test.
 
 ## LLM evals: Microsoft.Extensions.AI.Evaluation
 
@@ -212,6 +233,13 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - Locally, it reads the key from the AppHost's user secrets: `dotnet test --project tests/Evals/Evals.csproj`, then `dotnet tool restore && dotnet aieval report --path TestResults/evals --output TestResults/evals/report.html`.
 - Reference what a use case needs from `tests/Evals/Evals.csproj`; `tests/Evals.Tests` references that project, so the gate builds with it. Test the eval code itself in `tests/Evals.Tests` with `FakeJudge` (`tests/Fakes`), which answers in the evaluators' format with a fixed score. No test calls a real model, the judge included.
 - The eval project's default model is the AppHost's: change both together.
+
+## Embeddings: Azure OpenAI
+
+- Embeddings come from a deployment in your Azure OpenAI resource, through Microsoft's `Microsoft.Extensions.AI.OpenAI` adapter calling `<endpoint>/openai/v1/`. Only `src/BuildingBlocks/Llm/Wiring/AzureOpenAIEmbeddingGenerator.cs` names the provider; every other piece of code takes `IEmbeddingGenerator<string, Embedding<float>>`.
+- The endpoint and the key are the AppHost's parameters `azure-openai-endpoint` and `azure-openai-api-key` (a secret); never write the key anywhere in the repository, a log or a test. An endpoint that already ends in `/v1` (such as `https://api.openai.com/v1`, with an OpenAI key) is used as is; any other gets `/openai/v1/` appended.
+- The deployment is the AppHost's parameter `azure-openai-embedding-deployment`, `text-embedding-3-small` (1536 dimensions) by default. Changing it to a model of another size is a decision: stored vectors must be made again, in tables of the new size. Never hard-code a deployment name in a module.
+- Tests never call the model: they stand in for `IEmbeddingGenerator`.
 
 ## Module style: domain-driven design
 
@@ -224,6 +252,13 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - Reactions run after the changes that raised the event are committed: after `SaveChangesAsync`, or after `CommitAsync` of the transaction it was saved in; never after a rollback. Save with `SaveChangesAsync` and commit with `CommitAsync`; the synchronous calls, `TransactionScope`, `UseTransaction` and your own savepoints fail while events are pending.
 - A reaction runs in its own scope with its own DbContext: it may load, change and save aggregates. If it throws, the failure is logged as an error and the caller's changes stay committed; the caller is not told and nothing retries it. Work that must not be lost, or that another module needs, is an integration event, not a domain-event reaction.
 
+## Module style: CRUD
+
+- Entities are plain classes in the module's Domain project, one file each: an identifier and properties. No aggregate roots, domain events or entity base classes.
+- Map each entity in Infrastructure with an `IEntityTypeConfiguration<T>` under `Persistence/Configurations/`; never put EF Core or ASP.NET Core attributes on an entity. An architecture rule fails the build if the Domain project references either.
+- Validate the request in the use case before creating or changing an entity; there are no invariants hidden inside the entity.
+- A module whose rules outgrow this (invariants across entities, restricted state changes) needs another module style; escalate with `needs:decision`.
+
 ## Module style: event-sourced
 
 - An aggregate derives from `EventSourcedAggregate<TId>`, its id is a record implementing `IAggregateId` (`InvoiceId(Guid Value)`), and it has a private parameterless constructor for loading.
@@ -232,13 +267,6 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - A broken invariant is a value: the method returns `Result<Unit, DomainError>` and raises nothing. Domain errors carry a code and a message, never an HTTP status; the Application maps them to `ApiError`.
 - Load and save aggregates in Application handlers through `I<Module>AggregateStore`; a save that lost a race fails, and the command reports it rather than retrying silently.
 - The Domain project references nothing but the BCL, `Kernel` and `BuildingBlocks.EventSourcing`.
-
-## Module style: CRUD
-
-- Entities are plain classes in the module's Domain project, one file each: an identifier and properties. No aggregate roots, domain events or entity base classes.
-- Map each entity in Infrastructure with an `IEntityTypeConfiguration<T>` under `Persistence/Configurations/`; never put EF Core or ASP.NET Core attributes on an entity. An architecture rule fails the build if the Domain project references either.
-- Validate the request in the use case before creating or changing an entity; there are no invariants hidden inside the entity.
-- A module whose rules outgrow this (invariants across entities, restricted state changes) needs another module style; escalate with `needs:decision`.
 
 ## Event store: Marten
 
@@ -411,6 +439,17 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 ## Realtime: none
 
 - Need fresher data? Use the query's `pollingInterval` or `refetchOnFocus`; do not open WebSockets or SSE by hand.
+
+## Agent UI: AG-UI
+
+- With services, the browser talks to agents through the edge's `POST /agents/{name}`, which forwards the run to the service that owns the agent: that service speaks AG-UI at `POST /<module>/agents/{name}` (`src/Host/Wiring/AgentUiEndpoints.cs`) and lists its agents' names at `GET /<module>/agents`. The edge reads every service's list once at startup, with a client-credentials client of its own (`EdgeClient:*`, which the AppHost sets), and never speaks AG-UI or runs an agent. Never add another AG-UI endpoint, in a module, a service host or the edge, and never reference Agent Framework's AG-UI hosting (`Microsoft.Agents.AI.Hosting.AGUI*`); `AgentUiGoesThroughAQuery` fails the build.
+- To offer an agent to the panel, add a query record in the module's Application project under `Queries/<UseCase>/` implementing `IAgentConversation<TSelf>`: `public static string AgentName => "<lower-kebab-name>";` and `public static TSelf Start(IReadOnlyList<ChatMessage> messages, JsonElement? state) => new(messages, state);`. Its handler creates the agent (`Agents/`), runs it with `RunStreamingAsync(query.Messages, ...)` and returns `.AsChatResponseUpdatesAsync()` as a successful `Result`. Nothing else registers it.
+- Agent names are unique across modules; the edge refuses to start on a name two services list, and a service host on one two of its queries share.
+- `state` is the panel's, untrusted input: validate it before a tool or the model sees it.
+- In the web app, a conversation is `<AgentPanel agent="<name>" />` from `@/agents/AgentPanel.vue`; the `assistant` module's page shows it. Do not install CopilotKit; lint refuses it.
+- `src/agents/connectAgent.ts` is the one exception to the API client's rule against hand-written calls to the backend: an AG-UI run is a server-sent event stream the generated client cannot make, so `POST /agents/{name}` stays out of the OpenAPI document, and `connectAgent` posts to `/api/agents/{name}` on `@ag-ui/client`'s `HttpAgent` and reads the stream itself, setting the `Authorization` header from `accessToken()` (`@/auth/accessToken`), the token `src/api/baseApi.ts` sends. Never write a second: talk to an agent through `connectAgent` or the panel. Outside `src/api/baseApi.ts` and `connectAgent.ts`, any reference to `fetch`, `XMLHttpRequest`, `Headers`, `HttpAgent` or `EventSource` fails lint, bare or through `window`, `globalThis` or `self`, in a component's template too. Never reach one through a variable or a computed name to get past it: lint cannot see that, and the backend's policy, not lint, is what protects the host.
+- Show what an agent says as text, never as HTML or Markdown rendered unescaped: its answer is untrusted input.
+- Test an agent's query with `ToolCallingChatClient` (`tests/Fakes`), as `tests/Modules/Assistant.Tests` does. The integration tests and `.github/scripts/e2e.sh` answer through the host's stand-in model, switched on by the AppHost parameter `model-stand-in`; never set it outside tests, and never call a real model from a test. Test a panel against a stream you send yourself, as `src/agents/AgentPanel.test.ts` does.
 
 ## Browser sign-in: oidc-client-ts
 

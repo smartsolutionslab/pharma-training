@@ -46,6 +46,10 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <!-- Reads a PDF chapter's page text (#157, ADR 0008 D11); Apache-2.0. -->
     <PackageVersion Include="PdfPig" Version="0.1.16" />
+    <PackageVersion Include="Microsoft.Agents.AI" Version="1.28.0" />
+    <PackageVersion Include="Pgvector" Version="0.3.2" />
+    <PackageVersion Include="AGUI.Formatting" Version="1.0.1" />
+    <PackageVersion Include="AGUI.Server" Version="1.0.1" />
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.AI.Evaluation" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.AI.Evaluation.Quality" Version="11.0.1" />

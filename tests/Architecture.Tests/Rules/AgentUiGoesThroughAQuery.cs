@@ -1,0 +1,127 @@
+using System.Reflection;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
+
+/// <summary>
+/// The agent panel's one endpoint is the host's <c>POST /agents/{name}</c>, which sends the named agent's
+/// <c>IAgentConversation</c> query through the dispatcher; the query's handler, in a module's Application project, runs
+/// the agent. So only the host speaks AG-UI, the host runs no agent itself, and nothing maps an agent with Agent
+/// Framework's AG-UI hosting, whose endpoint runs the agent directly. The rule reads what the compiled assemblies
+/// reference: an endpoint streaming an agent anywhere else fails it, naming its assembly.
+/// With services (ADR-0017, amended) every service host is such a host, at <c>POST /&lt;module&gt;/agents/{name}</c>,
+/// and the edge, which forwards <c>POST /agents/{name}</c> to the owning service, runs no agent: it references no Agent
+/// Framework package and, started without its hosted services, registers no agent to speak AG-UI for. It compiles
+/// src/Host as every service host does, so the AG-UI SDK is among its references; what it registers is what counts.
+/// </summary>
+public sealed class AgentUiGoesThroughAQuery : IArchitectureRule
+{
+    private const string Sdk = "AGUI";
+
+    private const string AgentFramework = "Microsoft.Agents.AI";
+
+    private const string AgentFrameworkHosting = "Microsoft.Agents.AI.Hosting.AGUI";
+
+    private const string Endpoint = "POST /agents/{name}";
+
+    /// <summary>The edge's assembly, beside the tests (Architecture.Tests references src/Edge under an alias, so its Program hides no service host's).</summary>
+    private const string EdgeAssembly = "Host.dll";
+
+    private const string Conversations = "SmartSolutionsLab.PharmaTraining.Host.Agents.AgentConversations";
+
+    public string Description => "Only the host speaks AG-UI, and it runs no agent: POST /agents/{name} sends the agent's IAgentConversation query through the dispatcher.";
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        List<Assembly> hosts = [.. ServiceHostEntryPoints.All.Select(entryPoint => entryPoint.Assembly)];
+        List<Assembly> others = [.. model.ModuleAssemblies, typeof(IModule).Assembly];
+        foreach (var assembly in others)
+        {
+            foreach (var reference in References(assembly).Where(reference => Is(reference, Sdk)))
+            {
+                yield return $"{assembly.GetName().Name} references {reference}, but only the host speaks AG-UI: a module exposes its agent as an IAgentConversation query, which {Endpoint} sends through the dispatcher.";
+            }
+        }
+
+        foreach (var host in hosts)
+        {
+            foreach (var reference in References(host).Where(reference => Is(
+                reference,
+                AgentFramework) && !Is(
+                reference,
+                AgentFrameworkHosting)))
+            {
+                yield return $"{host.GetName().Name} references {reference}, but the host runs no agent: it sends the agent's IAgentConversation query through the dispatcher, and the query's handler runs the agent.";
+            }
+        }
+
+        var edge = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, EdgeAssembly));
+        foreach (var reference in References(edge).Where(reference => Is(
+            reference,
+            AgentFramework) && !Is(
+            reference,
+            AgentFrameworkHosting)))
+        {
+            yield return $"The edge (src/Edge) references {reference}, but it runs no agent: it forwards {Endpoint} to the service that owns the agent.";
+        }
+
+        if (RegistersAgents(edge))
+        {
+            yield return "The edge (src/Edge) registers the modules' agents (AgentConversations), but it never speaks AG-UI: it forwards POST /agents/{name} to the service that owns the agent, which speaks it at POST /<module>/agents/{name}.";
+        }
+
+        foreach (var assembly in others.Concat(hosts).Append(edge))
+        {
+            foreach (var reference in References(assembly).Where(reference => Is(reference, AgentFrameworkHosting)))
+            {
+                yield return $"{assembly.GetName().Name} references {reference}, Agent Framework's AG-UI hosting, whose endpoint runs an agent itself; the host's {Endpoint} sends the agent's query through the dispatcher instead.";
+            }
+        }
+    }
+
+    private static IEnumerable<string> References(Assembly assembly) =>
+        assembly.GetReferencedAssemblies().Select(reference => reference.Name!).Order(StringComparer.Ordinal);
+
+    private static bool Is(
+        string reference,
+        string package) =>
+        reference == package || reference.StartsWith(package + ".", StringComparison.Ordinal);
+
+    /// <summary>Whether the edge, built with every service it registers but none of its hosted services started, holds the modules' agents.</summary>
+    private static bool RegistersAgents(Assembly edge)
+    {
+        var entryPoint = edge.GetType("Program", throwOnError: true)!;
+        var conversations = edge.GetType(Conversations, throwOnError: true)!;
+        using var host = (IBuiltHost)Activator.CreateInstance(typeof(BuiltEdge<>).MakeGenericType(entryPoint))!;
+        return host.Services.GetService(conversations) is not null;
+    }
+
+    private interface IBuiltHost : IDisposable
+    {
+        IServiceProvider Services { get; }
+    }
+
+    /// <summary>
+    /// The edge with its services registered but nothing started: no hosted service runs, so it reads no service's
+    /// agents and the configuration Aspire would provide only has to be present, never reachable.
+    /// </summary>
+    private sealed class BuiltEdge<TEntryPoint> : WebApplicationFactory<TEntryPoint>, IBuiltHost
+        where TEntryPoint : class
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment(Environments.Development);
+            builder.UseSetting("ConnectionStrings:messaging", "amqp://localhost");
+            builder.UseSetting("Messaging:Queue", "unused");
+            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
+            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
+        }
+    }
+}

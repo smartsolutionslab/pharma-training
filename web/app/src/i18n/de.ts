@@ -1065,6 +1065,9 @@ export const de = {
       'test-definition-missing':
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',
     },
+    assistant: {
+      'nothing-to-count': 'Es gibt keine Wörter zum Zählen.',
+    },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',
     },

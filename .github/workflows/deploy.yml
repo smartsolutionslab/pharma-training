@@ -85,6 +85,8 @@ jobs:
           Parameters__database-roles-key: ${{ secrets.DATABASE_ROLES_KEY }}
           Parameters__keycloak-admin-password: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
+          # The edge's own client, with which it asks the services for their agents (docs/adr/0059).
+          Parameters__keycloak-edge-client-secret: ${{ secrets.KEYCLOAK_EDGE_CLIENT_SECRET }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
           # The owner's address for operational alerts, a burst of erasures among them (#514); it has no default.
           Parameters__owner-address: ${{ vars.OWNER_ADDRESS }}
@@ -107,6 +109,10 @@ jobs:
           # import or add keys to the client, so only letters and digits pass, 32 or more of them. Never print the value.
           if ! printenv 'Parameters__keycloak-erasure-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
             echo "::error::Parameters__keycloak-erasure-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
+            exit 1
+          fi
+          if ! printenv 'Parameters__keycloak-edge-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
+            echo "::error::Parameters__keycloak-edge-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
             exit 1
           fi
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e staging --non-interactive --nologo --clear-cache
@@ -177,6 +183,8 @@ jobs:
           Parameters__database-roles-key: ${{ secrets.DATABASE_ROLES_KEY }}
           Parameters__keycloak-admin-password: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
           Parameters__keycloak-erasure-client-secret: ${{ secrets.KEYCLOAK_ERASURE_CLIENT_SECRET }}
+          # The edge's own client, with which it asks the services for their agents (docs/adr/0059).
+          Parameters__keycloak-edge-client-secret: ${{ secrets.KEYCLOAK_EDGE_CLIENT_SECRET }}
           Parameters__smtp-host: ${{ vars.SMTP_HOST }}
           Parameters__smtp-from: ${{ vars.SMTP_FROM }}
           # The owner's address for operational alerts, a burst of erasures among them (#514); it has no default.
@@ -199,6 +207,10 @@ jobs:
           # import or add keys to the client, so only letters and digits pass, 32 or more of them. Never print the value.
           if ! printenv 'Parameters__keycloak-erasure-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
             echo "::error::Parameters__keycloak-erasure-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
+            exit 1
+          fi
+          if ! printenv 'Parameters__keycloak-edge-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
+            echo "::error::Parameters__keycloak-edge-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
             exit 1
           fi
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e production --non-interactive --nologo --clear-cache

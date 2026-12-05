@@ -55,6 +55,11 @@
     "message": "The test of this course version has not arrived yet; try again later."
   },
   {
+    "code": "assistant.nothing-to-count",
+    "status": 400,
+    "message": "There are no words to count."
+  },
+  {
     "code": "catalog.course-version-not-found",
     "status": 404,
     "message": "There is no such course version."

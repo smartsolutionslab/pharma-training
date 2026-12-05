@@ -20,6 +20,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <ProjectReference Include="../../src/Services/*/Host/Host.csproj" />
 
+    <ProjectReference Include="../../src/Edge/Edge.csproj" Aliases="Edge" />
   </ItemGroup>
 
   <ItemGroup>

@@ -25,7 +25,9 @@ The project's AI actions (in MVP 1, drafting a course's questions and checking i
 
    The deployment is optional: it defaults to `gpt-5-mini`, and whatever it is, it must name a deployment in that resource.
 
-In a deployment, set the same three parameters in the deployment's secret store; never in `appsettings*.json` or a commit.
+4. Deploy an embedding model in the same resource, with the same deployment type, for the assistant's retrieval over the course content ([ADR 0059](docs/adr/0059-the-start-pages-assistant-uses-agents-and-retrieval.md)). Course text is sent to it as to the chat model, so the same EU rules apply. Its deployment is the parameter `azure-openai-embedding-deployment`, `text-embedding-3-small` (1536 dimensions) by default; another size needs vector tables of that size. Against OpenAI's `https://api.openai.com/v1`, it names an OpenAI embedding model instead.
+
+In a deployment, set the same parameters in the deployment's secret store; never in `appsettings*.json` or a commit.
 
 Without an endpoint and key the application still starts, and everything but the AI actions works: a request that needs the model answers `503` problem details with the code `model-not-configured`. The tests never need them.
 
@@ -118,6 +120,40 @@ dotnet test --project tests/Architecture.Tests/Architecture.Tests.csproj
 ```
 
 `dotnet test --project` exists only on Microsoft.Testing.Platform, which `global.json`'s `"test": { "runner": "Microsoft.Testing.Platform" }` selects. Keep that section when a tool rewrites `global.json`: without it `dotnet test --project` fails with `MSB1001: Unknown switch`. `bash .github/scripts/check-test-runner.sh` names the file instead, and `.github/scripts/test.sh` runs it before the tests; the architecture rule `GlobalJsonSelectsTheTestingPlatform` does the same where the tests run without `dotnet test` (an IDE, or `dotnet run --project <test project>`).
+
+## Agents
+
+An agent lives in a module's Application project and a command or query runs it; its tools are the module's own commands and queries, sent through `IDispatcher`:
+
+```csharp
+public static class BillingAgent
+{
+    public static AIAgent Create(IChatClient model, IDispatcher dispatcher) =>
+        model.AsAIAgent(
+            instructions: "Answer questions about invoices. Look every invoice up; never guess.",
+            name: "billing",
+            tools: [DispatcherTool.For<FindInvoice>(dispatcher, "Finds an invoice by its number.")]);
+}
+```
+
+`tests/Agents.Tests` runs a sample agent through a query with a stand-in model that asks for a tool call. The web app talks to the agents through the agent panel (`web/app/src/agents`), over AG-UI at `POST /<module>/agents/{name}`.
+
+## Retrieval
+
+A module indexes its own records as vectors and finds the ones nearest to a question, to hand them to the model. Its index is `ModuleVectorIndex<TContext>` with the module's own DbContext, in Infrastructure:
+
+```csharp
+public sealed class InvoiceSearch(ModuleVectorIndex<BillingDbContext> invoices)
+{
+    public Task IndexAsync(Invoice invoice, CancellationToken cancellationToken) =>
+        invoices.IndexAsync(invoice.Number, invoice.Description, cancellationToken);
+
+    public Task<IReadOnlyList<RetrievedPassage>> FindAsync(string question, CancellationToken cancellationToken) =>
+        invoices.SearchAsync(question, 5, cancellationToken);
+}
+```
+
+The vectors live in PostgreSQL with pgvector (the `pgvector/pgvector` image locally; published, the Flexible Server with `vector` allowlisted), in the module's schema, in the table `embeddings`, which the MigrationRunner creates. `tests/Rag.Tests` indexes and searches against the AppHost's database with `FakeEmbeddingGenerator`.
 
 ## Evals
 

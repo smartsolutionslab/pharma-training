@@ -1,0 +1,57 @@
+using System.Reflection;
+using System.Text.Json;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+using Microsoft.Extensions.AI;
+
+namespace Microsoft.Extensions.DependencyInjection;
+
+public static class AgentConversationRegistration
+{
+    extension(IServiceCollection services)
+    {
+        /// <summary>
+        /// Registers every <see cref="IAgentConversation{TSelf}"/> in the module's Application project by its agent's name,
+        /// for the host's <c>POST /agents/{name}</c>. The host refuses to start on a name two queries share.
+        /// </summary>
+        public IServiceCollection AddModuleAgentConversations<TModule>()
+            where TModule : IModule
+        {
+            Ensure.That(services).IsNotNull();
+
+            var conversations = ModuleAssemblies.Of<TModule>("Application").GetTypes()
+                .Where(type => type is { IsClass: true, IsAbstract: false } && type.GetInterfaces().Any(contract => NamesItself(
+                    contract,
+                    type)))
+                .OrderBy(type => type.FullName, StringComparer.Ordinal);
+            foreach (var conversation in conversations)
+            {
+                var describe = typeof(AgentConversationRegistration).GetMethod(
+                    nameof(Describe),
+                    BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(conversation);
+                services.AddSingleton((AgentConversation)describe.Invoke(null, null)!);
+            }
+
+            return services;
+        }
+    }
+
+    /// <summary>Whether the interface is <see cref="IAgentConversation{TSelf}"/> of the type itself.</summary>
+    private static bool NamesItself(
+        Type contract,
+        Type type) =>
+        contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IAgentConversation<>) && contract.GetGenericArguments()[0] == type;
+
+    private static AgentConversation Describe<TConversation>()
+        where TConversation : IAgentConversation<TConversation> =>
+        new(TConversation.AgentName, typeof(TConversation), Start<TConversation>);
+
+    // A method, not a lambda: code coverage, which instruments the host when the integration tests run it in-process
+    // (testcontainers), rewrites a lambda calling a static abstract member into IL the runtime rejects
+    // (InvalidProgramException), and POST /agents/{name} answered 500.
+    private static IAgentConversation Start<TConversation>(
+        IReadOnlyList<ChatMessage> messages,
+        JsonElement? state)
+        where TConversation : IAgentConversation<TConversation> =>
+        TConversation.Start(messages, state);
+}

@@ -20,6 +20,7 @@ public static class ModuleInfrastructure
             services.AddModuleEventStore<TModule>(configuration);
             services.AddModuleDomainEventReactions<TModule>();
             services.AddModuleAdapters<TModule>();
+            services.AddModuleAgentConversations<TModule>();
             services.AddModulePolicies<TModule>();
             services.AddModuleBlobStorage(configuration);
             return services;

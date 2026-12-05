@@ -8,8 +8,8 @@ using Azure.Provisioning.PostgreSql;
 namespace Aspire.Hosting;
 
 /// <summary>
-/// The one PostgreSQL server every service gets a database of its own on. In run mode it is a container with a data
-/// volume, as it always was. Published, it is an Azure Flexible Server, <c>postgres</c>, with password authentication: the
+/// The one PostgreSQL server every service gets a database of its own on. In run mode it is pgvector's PostgreSQL 18
+/// container with a data volume. Published, it is an Azure Flexible Server, <c>postgres</c>, with password authentication: the
 /// deployment sets the administrator and the password, which the Key Vault keeps together with every database's connection
 /// string, so a service reads its own as a Key Vault reference. Its size and backups follow the environment
 /// (<see cref="DatabaseServerSize"/>), and it has a database for Keycloak beside the modules' (docs/adr/0005). Published, a
@@ -52,7 +52,13 @@ public static class Databases
                 // PostgreSQL's default of 100 connections is fewer than every service's pools (EF Core, Marten, Wolverine), Keycloak
                 // and the integration tests open at once (53300: too many clients). Run mode only: the published Flexible Server
                 // keeps the limit its size gives it.
-                return builder.AddPostgres(Name).WithDataVolume().WithArgs("-c", "max_connections=300");
+                // The pgvector image, PostgreSQL 18 like Aspire's own, for the modules' vector tables (docs/adr/0059). Aspire places the
+                // data volume by the major version in the image tag, which pgvector's tag does not carry; PostgreSQL 18 keeps its data
+                // under /var/lib/postgresql, where Aspire's 18.x image put the same volume.
+                var container = builder.AddPostgres(Name).WithImage("pgvector/pgvector", "0.8.7-pg18");
+                return container
+                    .WithVolume(VolumeNameGenerator.Generate(container, "data"), "/var/lib/postgresql")
+                    .WithArgs("-c", "max_connections=300");
             }
 
             var size = DatabaseServerSize.For(builder.Environment.EnvironmentName);
@@ -70,6 +76,15 @@ public static class Databases
                     size.ApplyTo(flexibleServer);
                     // Reached through its private endpoint alone (Wiring/PrivateNetwork.cs, #149).
                     PrivateNetwork.DenyPublicAccess(infrastructure, flexibleServer);
+                    // The modules' vector tables need pgvector, which a Flexible Server creates only once it is allowlisted; the
+                    // MigrationRunner creates the extension as the administrator (docs/adr/0059).
+                    infrastructure.Add(new PostgreSqlFlexibleServerConfiguration("vectorExtension")
+                    {
+                        Parent = flexibleServer,
+                        Name = "azure.extensions",
+                        Value = "VECTOR",
+                        Source = "user-override",
+                    });
                     WriteRoleConnectionStrings(infrastructure, flexibleServer);
                 });
             server.AddDatabase($"{KeycloakDatabase}-database", KeycloakDatabase);

@@ -61,6 +61,21 @@ var azureOpenAIDeployment = builder.AddParameter("azure-openai-deployment", "gpt
 var azureOpenAIApiKey = secrets.IsPublishing
     ? secrets.Secret("azure-openai-api-key")
     : builder.AddParameter("azure-openai-api-key", secret: true).AsOptional();
+// The embedding deployment must name one in the same resource: text-embedding-3-small (1536 dimensions) by default. A model
+// of another size needs vector tables of that size. Course text goes to it as chat text goes to the chat deployment, so
+// ADR 0001's and 0006's limits apply to it too (docs/adr/0059).
+var azureOpenAIEmbeddingDeployment = builder.AddParameter(
+    "azure-openai-embedding-deployment",
+    "text-embedding-3-small",
+    publishValueAsDefault: true);
+// The agents' stand-in model, for tests: only the integration tests and e2e.sh set it to true, and a host takes it in
+// Development only, answering every agent without the provider's model. Published, it is always false.
+var modelStandIn = builder.ExecutionContext.IsRunMode
+    ? ReferenceExpression.Create($"{builder.AddParameter("model-stand-in", () => builder.Configuration["Parameters:model-stand-in"] ?? "false")}")
+    : ReferenceExpression.Create($"false");
+// The edge's own client in the realm, pharma-training-edge, for what the edge asks the services itself: their agents, at
+// startup (Wiring/EdgeClient.cs).
+var edgeClientSecret = keycloak.WithEdgeClient(secrets);
 
 var host = builder.AddDotnetProject("host", "../Edge/Edge.csproj")
     // With the auth proxy, the one entry from outside once published; the services, Keycloak and the broker stay inside.
@@ -69,6 +84,8 @@ var host = builder.AddDotnetProject("host", "../Edge/Edge.csproj")
     .WithReference(keycloak.GetEndpoint("http"))
     .WaitFor(keycloak)
     .WithEnvironment("Authentication__Authority", authority)
+    // The edge asks every service for its agents at startup as its own client (Wiring/EdgeClient.cs).
+    .AsEdgeClient(keycloak, edgeClientSecret, secrets)
     // The deployment its /api/config.json reports, which the demo seeder checks before it sends a credential to staging:
     // published, the environment's name (aspire publish -e staging|production); in run mode, never one of those
     // (Wiring/DemoSeeding.cs, docs/adr/0042).
@@ -139,6 +156,8 @@ foreach (var (module, project) in builder.ServiceHosts())
         .WithBlobContainer(blobs, "blobs")
         .WithEnvironment("AzureOpenAI__Endpoint", azureOpenAIEndpoint)
         .WithEnvironment("AzureOpenAI__Deployment", azureOpenAIDeployment)
+        .WithEnvironment("AzureOpenAI__EmbeddingDeployment", azureOpenAIEmbeddingDeployment)
+        .WithEnvironment("Agents__ModelStandIn", modelStandIn)
         .WithSecret("AzureOpenAI__ApiKey", azureOpenAIApiKey, secrets);
 
     // Only a service whose project says <SendsMail>true</SendsMail> gets the mail server and the web app's address its
