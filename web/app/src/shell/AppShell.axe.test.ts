@@ -13,6 +13,9 @@ import { type Auth, authKey } from '@/auth/useAuth';
 import { createAppRouter } from '@/router';
 import { i18n, languages, setLanguage, t } from '@/i18n';
 
+// The start page's blocks (#614) ask the host through the query client; their answers never come here.
+vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
+
 // The user menu asks the host's /me for the name; here it answers at once.
 vi.mock('@/api/useCurrentUser', () => ({ useCurrentUser: () => computed(() => 'developer') }));
 
@@ -64,7 +67,11 @@ afterEach(() => {
 async function renderShell(path = '/') {
   const router = createAppRouter(createMemoryHistory());
   await router.push(path);
-  return render(App, { global: { plugins: [router, createPinia(), signedInAsDeveloper] } }).container;
+  return render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],
+    },
+  }).container;
 }
 
 const themes = [

@@ -64,11 +64,37 @@ export const en: MessageSchema = {
     dark: 'Dark',
     system: 'System',
   },
+  build: {
+    version: 'Version {version}',
+    development: 'dev',
+  },
   home: {
     choosePharmacy: 'Choose your pharmacy',
     noPharmacy: {
       title: 'No pharmacy yet',
       text: 'You are not a member of any pharmacy yet. Register your pharmacy, or ask its manager for an invitation.',
+    },
+    myCourses: {
+      title: 'My open courses',
+      count: 'No open course | One open course | {count} open courses',
+      empty: 'You have no open course in {pharmacy}.',
+      failed: 'Your courses could not be loaded.',
+    },
+    team: {
+      title: 'Your team',
+      intro: 'The mandatory courses in {pharmacy}, as the team matrix counts them.',
+      open: 'Open mandatory courses',
+      overdue: 'Of which overdue',
+      empty: 'No mandatory course is assigned to your team yet.',
+      failed: "Your team's state could not be loaded.",
+    },
+    editorial: {
+      title: 'In editing',
+      drafts: 'No draft | One draft | {count} drafts',
+      inReview: 'None awaiting review or release | One awaiting review or release | {count} awaiting review or release',
+      version: 'Version {number}',
+      empty: 'No course is being worked on right now.',
+      failed: 'The courses being worked on could not be loaded.',
     },
   },
   modules: {

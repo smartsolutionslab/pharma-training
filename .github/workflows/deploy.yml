@@ -96,6 +96,7 @@ jobs:
           Parameters__frontend-url: ${{ vars.FRONTEND_URL }}
           Parameters__azure-openai-endpoint: ${{ vars.AZURE_OPENAI_ENDPOINT }}
           Parameters__azure-openai-api-key: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          WEB_BUILD_COMMIT: ${{ github.sha }}
         run: |
           # A secret or variable the environment lacks arrives empty; name each one, never a value.
           missing="$(env | sed -n 's/^Parameters__\([^=]*\)=$/\1/p' | sort)"
@@ -115,6 +116,8 @@ jobs:
             echo "::error::Parameters__keycloak-edge-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
             exit 1
           fi
+          # The build the app runs, which its sidebar shows (#612): the AppHost passes both to web/Dockerfile.
+          export WEB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e staging --non-interactive --nologo --clear-cache
 
   # The MVP 1 flow (#130, x1-staging.yml) and the demo data (#457, demo-seed-staging.yml) run on their own once this run
@@ -194,6 +197,7 @@ jobs:
           Parameters__frontend-url: ${{ vars.FRONTEND_URL }}
           Parameters__azure-openai-endpoint: ${{ vars.AZURE_OPENAI_ENDPOINT }}
           Parameters__azure-openai-api-key: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          WEB_BUILD_COMMIT: ${{ github.sha }}
         run: |
           # A secret or variable the environment lacks arrives empty; name each one, never a value.
           missing="$(env | sed -n 's/^Parameters__\([^=]*\)=$/\1/p' | sort)"
@@ -213,4 +217,6 @@ jobs:
             echo "::error::Parameters__keycloak-edge-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
             exit 1
           fi
+          # The build the app runs, which its sidebar shows (#612): the AppHost passes both to web/Dockerfile.
+          export WEB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e production --non-interactive --nologo --clear-cache

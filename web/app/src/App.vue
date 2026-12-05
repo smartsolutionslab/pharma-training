@@ -21,6 +21,7 @@ import { isPublicAddress } from '@/shell/audience';
 import PharmacySwitcher from '@/shell/PharmacySwitcher.vue';
 import PublicLayout from '@/shell/PublicLayout.vue';
 import AppLogo from '@/shell/AppLogo.vue';
+import BuildVersion from '@/shell/BuildVersion.vue';
 import ShellNavigation from '@/shell/ShellNavigation.vue';
 import ThemeToggle from '@/theme/ThemeToggle.vue';
 import UserMenu from '@/auth/UserMenu.vue';
@@ -52,6 +53,7 @@ const isPublic = computed(() => isPublicAddress(router.currentRoute.value.path))
       </SidebarContent>
       <SidebarFooter>
         <ThemeToggle />
+        <BuildVersion />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -1,3 +1,4 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { cleanup, render, screen, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import type { User } from 'oidc-client-ts';
@@ -11,6 +12,9 @@ import { type Auth, authKey } from '@/auth/useAuth';
 import { moduleRoutes } from '@/modules';
 import { createAppRouter } from '@/router';
 import { i18n, setLanguage, t } from '@/i18n';
+
+// The start page's blocks (#614) ask the host through the query client; their answers never come here.
+vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
 
 // The user menu has its own test; here it stands in, so this test checks the shell around it.
 vi.mock('@/auth/UserMenu.vue', async () => {
@@ -185,7 +189,11 @@ async function renderAt(path: string, { roles = ['editor'] }: { roles?: string[]
 async function renderLoadingAt(path: string, roles: string[] = ['editor']) {
   const router = createAppRouter(createMemoryHistory());
   await router.push(path);
-  render(App, { global: { plugins: [router, createPinia(), signedInWith(roles)] } });
+  render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInWith(roles)],
+    },
+  });
   return { router };
 }
 

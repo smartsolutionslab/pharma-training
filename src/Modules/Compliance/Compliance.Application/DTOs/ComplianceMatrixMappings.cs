@@ -25,6 +25,7 @@ public static class ComplianceMatrixMappings
                 matrix.Tally.Assignments,
                 matrix.Tally.Compliant,
                 matrix.Tally.Overdue,
+                matrix.Tally.Open,
                 matrix.Tally.ComplianceRate);
         }
     }

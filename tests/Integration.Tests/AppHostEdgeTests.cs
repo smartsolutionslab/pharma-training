@@ -27,6 +27,14 @@ public partial class AppHostEdgeTests
         "..",
         ".."));
 
+    private static Dictionary<string, object?> WebBuildArguments(IDistributedApplicationTestingBuilder builder)
+    {
+        var web = builder.Resources.SingleOrDefault(resource => resource.Name == Web);
+        web.ShouldNotBeNull($"Published, there is no resource '{Web}'.");
+        var build = web.Annotations.OfType<DockerfileBuildAnnotation>().ShouldHaveSingleItem($"Published, '{Web}' should be built from one Dockerfile.");
+        return build.BuildArguments;
+    }
+
     [Theory]
     [InlineData(PublishedAppHost.Staging)]
     [InlineData(PublishedAppHost.Production)]
@@ -66,6 +74,58 @@ public partial class AppHostEdgeTests
         endpoint.ValueExpression.ShouldBe(
             storage.BlobEndpoint.ValueExpression,
             $"Published ({environment}), Edge__BlobEndpoint should be {storage.Name}'s blob endpoint.");
+    }
+
+    /// <summary>
+    /// #612: the app's sidebar names the build it runs, the commit and the time of the deploy, which deploy.yml sets as
+    /// WEB_BUILD_COMMIT and WEB_BUILD_TIME; published, the AppHost passes each to web/Dockerfile as a build argument.
+    /// </summary>
+    [Fact]
+    public async Task Published_web_is_built_with_the_deploys_commit_and_time()
+    {
+        var commit = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
+        var time = "2026-12-05T14:32:00Z";
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["WEB_BUILD_COMMIT"] = commit,
+                ["WEB_BUILD_TIME"] = time,
+            },
+            TestContext.Current.CancellationToken);
+
+        var arguments = WebBuildArguments(builder);
+
+        arguments.ShouldContainKeyAndValue(
+            "WEB_BUILD_COMMIT",
+            commit,
+            "Published, web/Dockerfile should be given the deploy's commit.");
+        arguments.ShouldContainKeyAndValue(
+            "WEB_BUILD_TIME",
+            time,
+            "Published, web/Dockerfile should be given the deploy's time.");
+    }
+
+    [Fact]
+    public async Task Published_without_a_commit_and_time_web_is_built_without_them()
+    {
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["WEB_BUILD_COMMIT"] = " ",
+                ["WEB_BUILD_TIME"] = string.Empty,
+            },
+            TestContext.Current.CancellationToken);
+
+        var arguments = WebBuildArguments(builder);
+
+        arguments.Keys.ShouldNotContain(
+            "WEB_BUILD_COMMIT",
+            "A blank commit should leave web/Dockerfile's default, none.");
+        arguments.Keys.ShouldNotContain(
+            "WEB_BUILD_TIME",
+            "A blank time should leave web/Dockerfile's default, none.");
     }
 
     [Fact]

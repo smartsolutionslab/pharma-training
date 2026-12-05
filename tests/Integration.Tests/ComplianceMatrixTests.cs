@@ -76,6 +76,7 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         matrix.Assignments.ShouldBe(5);
         matrix.CompliantAssignments.ShouldBe(4);
         matrix.OverdueAssignments.ShouldBe(1);
+        matrix.OpenAssignments.ShouldBe(3);
         matrix.ComplianceRate.ShouldBe(0.8);
     }
 
@@ -343,6 +344,7 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         paged.Courses.ShouldBe(whole.Courses);
         (paged.Assignments, paged.CompliantAssignments, paged.OverdueAssignments, paged.ComplianceRate).ShouldBe((whole.Assignments, whole.CompliantAssignments, whole.OverdueAssignments, whole.ComplianceRate));
         (paged.Assignments, paged.CompliantAssignments, paged.OverdueAssignments).ShouldBe((5, 4, 1));
+        paged.OpenAssignments.ShouldBe(whole.OpenAssignments);
     }
 
     [Fact]
@@ -696,6 +698,7 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         int Assignments,
         int CompliantAssignments,
         int OverdueAssignments,
+        int OpenAssignments,
         double? ComplianceRate);
 
     private sealed record MatrixCourse(

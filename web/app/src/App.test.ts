@@ -1,3 +1,4 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import userEvent from '@testing-library/user-event';
 import { cleanup, render, screen, waitFor } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -8,6 +9,9 @@ import { setLanguage, t } from '@/i18n';
 import { signedInAsDeveloper } from './auth/signedInAsDeveloper';
 import App from './App.vue';
 import { createAppRouter } from './router';
+
+// The start page's blocks (#614) ask the host through the query client; their answers never come here.
+vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
 
 // The user menu has its own test; here it stands in, so this test checks the start page.
 vi.mock('@/auth/UserMenu.vue', async () => {
@@ -48,7 +52,11 @@ test('the start page names the application', async () => {
   const router = createAppRouter(createMemoryHistory());
   await router.push('/');
 
-  render(App, { global: { plugins: [router, createPinia(), signedInAsDeveloper] } });
+  render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],
+    },
+  });
 
   expect(screen.getByRole('heading', { name: t('app.name') })).toBeInTheDocument();
 });
@@ -57,7 +65,11 @@ test('the start page names the application', async () => {
 async function renderAwayFromHome() {
   const router = createAppRouter(createMemoryHistory());
   await router.push('/?from=elsewhere');
-  render(App, { global: { plugins: [router, createPinia(), signedInAsDeveloper] } });
+  render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],
+    },
+  });
   return router;
 }
 
@@ -91,7 +103,11 @@ test('without the View Transitions API the Home link goes to the start page as b
 test('the toasts are named in the language shown', async () => {
   const router = createAppRouter(createMemoryHistory());
   await router.push('/');
-  render(App, { global: { plugins: [router, createPinia(), signedInAsDeveloper] } });
+  render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],
+    },
+  });
 
   // vue-sonner adds the hotkey that reaches the region to its name.
   expect(screen.getByRole('region', { name: `${t('toasts.region')} alt+T` })).toBeInTheDocument();
@@ -105,7 +121,11 @@ test('in English the toasts are named in English', async () => {
   setLanguage('en-GB', { remember: false });
   const router = createAppRouter(createMemoryHistory());
   await router.push('/');
-  render(App, { global: { plugins: [router, createPinia(), signedInAsDeveloper] } });
+  render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],
+    },
+  });
 
   expect(screen.getByRole('region', { name: 'Notifications alt+T' })).toBeInTheDocument();
   toast('Saved.', { closeButton: true });

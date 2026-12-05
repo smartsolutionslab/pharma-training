@@ -35,15 +35,28 @@ public static class PublishedAppHost
     };
 
     /// <summary>The publish-mode model for an environment, built and never started. Dispose it.</summary>
+    public static Task<IDistributedApplicationTestingBuilder> ModelAsync(
+        string environment,
+        CancellationToken cancellationToken) =>
+        ModelAsync(environment, new Dictionary<string, string>(StringComparer.Ordinal), cancellationToken);
+
+    /// <summary>
+    /// As <see cref="ModelAsync(string, CancellationToken)"/>, with the given settings, by key, as the deploy's environment
+    /// variables give them: the AppHost reads them while it builds the model, so they are its arguments.
+    /// </summary>
     public static async Task<IDistributedApplicationTestingBuilder> ModelAsync(
         string environment,
+        IReadOnlyDictionary<string, string> settings,
         CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ModelTimeout);
-        return await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
-            Arguments(environment, OutputDirectory()),
-            timeout.Token);
+        string[] arguments =
+        [
+            .. Arguments(environment, OutputDirectory()),
+            .. settings.Select(setting => $"{setting.Key}={setting.Value}"),
+        ];
+        return await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(arguments, timeout.Token);
     }
 
     /// <summary>

@@ -61,6 +61,10 @@ export default defineConfig({
     __VUE_I18N_FULL_INSTALL__: true,
     __VUE_I18N_LEGACY_API__: false,
     __INTLIFY_PROD_DEVTOOLS__: false,
+    // The build the app runs (#612), from web/Dockerfile's build arguments, which the AppHost passes on a deploy; null
+    // without them (the dev server, tests, CI's image build). src/shell/buildInfo.ts checks them.
+    __WEB_BUILD_COMMIT__: JSON.stringify(process.env.WEB_BUILD_COMMIT || null),
+    __WEB_BUILD_TIME__: JSON.stringify(process.env.WEB_BUILD_TIME || null),
   },
   plugins: [
     // Vue's first, then the chosen packs' in order.
