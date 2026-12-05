@@ -14,7 +14,8 @@ import HomeBlock from './HomeBlock.vue';
 import HomeLink from './HomeLink.vue';
 
 // The employee's block (#614): their open courses in the pharmacy, the first few in the host's order (overdue first,
-// then by due date), each with its deadline, and the way to all of them and to the tests.
+// then by due date), each with its deadline, and the way to all of them. Tests are opened from a course: Assessment has
+// no page of its own, so there is no link to it here.
 defineOptions({ name: 'HomeMyCourses' });
 
 const props = defineProps<{ pharmacy: MyPharmacyDto }>();
@@ -86,7 +87,6 @@ const dueLine = (assignment: ComplianceMyAssignmentDto) =>
     </template>
     <template #links>
       <HomeLink to="/learning">{{ t('modules.learning.title') }}</HomeLink>
-      <HomeLink to="/assessment">{{ t('modules.assessment.title') }}</HomeLink>
     </template>
   </HomeBlock>
 </template>

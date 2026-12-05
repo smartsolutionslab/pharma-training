@@ -283,7 +283,8 @@ test('employee-a sees their open courses, overdue first, each with its deadline,
   expect(items[2]).toHaveTextContent('Fällig am 10.01.2027');
   expect(block.getByText('3 offene Schulungen')).toBeInTheDocument();
   expect(block.getByRole('link', { name: 'Meine Schulungen' })).toHaveAttribute('href', '/learning');
-  expect(block.getByRole('link', { name: 'Tests' })).toHaveAttribute('href', '/assessment');
+  // Tests are opened from a course; Assessment has no page of its own, so the block offers no second way to the same page.
+  expect(block.queryByRole('link', { name: 'Tests' })).not.toBeInTheDocument();
 
   expect(teamBlock()).not.toBeInTheDocument();
   expect(editorialBlock()).not.toBeInTheDocument();
