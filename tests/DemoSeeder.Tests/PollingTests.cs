@@ -44,7 +44,9 @@ public class PollingTests
         var accepts = harness.App.EdgeRequests.Where(request => request.Route == "/organisation/invitations/accept").ToList();
         var first = accepts.Where(request => request.User == accepts[0].User).ToList();
         first.Select(request => request.Status).ShouldBe([409, 409, 200]);
-        first.Select(request => request.Body).Distinct().Count().ShouldBe(1, "The token stays valid, so it is sent again as it is.");
+        first.Select(request => request.Body).Distinct().Count().ShouldBe(
+            1,
+            "The token stays valid, so it is sent again as it is.");
         AreApart(first).ShouldBeTrue("Each retry of the accept waits on the TimeProvider: " + string.Join(
             ", ",
             first.Select(request => request.At)));
