@@ -4,7 +4,11 @@ import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 import type { OrganisationMembershipRole } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { useCanReach } from '@/shell/useCanReach';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
+import HomeEditorialWork from './HomeEditorialWork.vue';
+import HomeMyCourses from './HomeMyCourses.vue';
+import HomeTeamState from './HomeTeamState.vue';
 
 defineOptions({ name: 'HomePage' });
 
@@ -19,6 +23,12 @@ const asksForPharmacy = computed(
 );
 // With none at all, it leads the user to register their pharmacy, or to ask its manager for an invitation.
 const hasNoPharmacy = computed(() => status.value === 'ready' && memberships.value.length === 0);
+// The blocks by role (#614), each for the audience of the pages it leads to (src/modules/*/routes.ts), as the shell
+// decides who sees a page: a member of the chosen pharmacy, one who may manage it, and the realm role editor. Hiding is
+// a convenience: the host's policies decide what each block's request answers.
+const forEmployees = useCanReach('employee');
+const forManagers = useCanReach('manager');
+const forEditors = useCanReach('editor');
 const headingId = useId();
 const noPharmacyHeadingId = useId();
 const title = ref<HTMLHeadingElement | null>(null);
@@ -34,6 +44,8 @@ async function chooseAndFocus(id: string) {
 <template>
   <main class="flex flex-col gap-6">
     <h1 ref="title" tabindex="-1" class="text-title focus:outline-none">{{ t('app.name') }}</h1>
+    <!-- Kept for the AI assistant (#617), the page's main element once it comes; empty, it takes no room. -->
+    <div data-slot="assistant" class="empty:hidden"></div>
     <section v-if="asksForPharmacy" :aria-labelledby="headingId" class="flex flex-col gap-2">
       <h2 :id="headingId" class="text-body font-semibold">{{ t('home.choosePharmacy') }}</h2>
       <ul class="flex flex-col gap-2">
@@ -57,5 +69,10 @@ async function chooseAndFocus(id: string) {
         {{ t('shell.pharmacy.register') }}
       </RouterLink>
     </section>
+    <div class="grid items-start gap-6 lg:grid-cols-2">
+      <HomeMyCourses v-if="forEmployees && current !== undefined" :pharmacy="current" />
+      <HomeTeamState v-if="forManagers && current !== undefined" :pharmacy="current" />
+      <HomeEditorialWork v-if="forEditors" />
+    </div>
   </main>
 </template>

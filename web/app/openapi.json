@@ -3458,6 +3458,7 @@
           "assignments",
           "compliantAssignments",
           "overdueAssignments",
+          "openAssignments",
           "complianceRate"
         ],
         "type": "object",
@@ -3488,6 +3489,14 @@
             "format": "int32"
           },
           "overdueAssignments": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "openAssignments": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
