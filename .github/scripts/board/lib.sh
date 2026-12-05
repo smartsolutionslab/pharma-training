@@ -133,6 +133,22 @@ board_issue() {
   gh api "repos/$repo/issues/$1"
 }
 
+# Every page of a list endpoint ("repos/.../issues?state=open"), joined into one array, read page by page with
+# per_page=100 until a page comes back short: --paginate can stop after the first page without saying so. Fails when any
+# page cannot be read, so a partial list is never taken for the whole.
+# The pages go to jq on stdin: a page of pull requests is too long for an argument.
+board_pages() {
+  local page=1 answer pages="" count
+  while :; do
+    answer="$(gh api "$1&per_page=100&page=$page")" || return 1
+    count="$(jq length <<< "$answer")" || return 1
+    pages+="$answer"$'\n'
+    [ "$count" -eq 100 ] || break
+    page=$((page + 1))
+  done
+  jq -cs 'add // []' <<< "$pages"
+}
+
 # Work an agent may take in lane $lane: open, agent:ready, no assignee, neither blocked nor escalated (needs:*), as jq
 # over one issue. agent:claimed is the callers' to judge: the branch is the lock, and the label follows it.
 board_eligible_jq='.state == "open" and (.assignees | length) == 0

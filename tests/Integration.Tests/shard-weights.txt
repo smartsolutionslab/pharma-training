@@ -131,6 +131,7 @@
 1 OrganisationSequentialInvitationsTests
 1 PersonalMessagePurgeTests
 1 RealmUsersTests
+1 BoardJanitorTests
 1 RedFirstCheckTests
 1 ReviewerNamesTests
 1 ServiceHostSendsMailTests
