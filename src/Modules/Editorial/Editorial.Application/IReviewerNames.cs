@@ -9,5 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 public interface IReviewerNames
 {
     /// <summary>Forgets the person's name on every question they approved and every return they made.</summary>
-    Task ForgetAsync(PersonId person, CancellationToken cancellationToken);
+    Task ForgetAsync(
+        PersonId person,
+        CancellationToken cancellationToken);
 }

@@ -9,7 +9,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// <summary>A completed assignment is announced as AssignmentCompletedV1: its identities, the instant of the certificate, and whether that missed the due date.</summary>
 public class AssignmentCompletedMappingTests
 {
-    private static readonly Timestamp AssignedAt = Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
+    private static readonly Timestamp AssignedAt = Timestamp.From(new DateTimeOffset(
+        2027,
+        3,
+        1,
+        9,
+        0,
+        0,
+        TimeSpan.FromHours(1)));
     private static readonly DueDate Due = DueDate.From(new DateOnly(2027, 3, 31));
 
     [Fact]

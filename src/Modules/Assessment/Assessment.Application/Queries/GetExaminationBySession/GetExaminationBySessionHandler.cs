@@ -8,19 +8,22 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 /// Loads the examination of the learning session by the id derived from it (ADR 0012), read only, with the version's
 /// copy if it has arrived. Another person's examination, an unknown session and the empty Guid are not found.
 /// </summary>
-public sealed class GetExaminationBySessionHandler(IAssessmentAggregateStore store, ITestDefinitionCopies copies)
+public sealed class GetExaminationBySessionHandler(
+    IAssessmentAggregateStore store,
+    ITestDefinitionCopies copies)
     : IQueryHandler<GetExaminationBySession, Result<AssessmentExaminationDto, ApiError>>
 {
-    public async Task<Result<AssessmentExaminationDto, ApiError>> HandleAsync(GetExaminationBySession query, CancellationToken cancellationToken)
+    public async Task<Result<AssessmentExaminationDto, ApiError>> HandleAsync(
+        GetExaminationBySession query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.SessionId == Guid.Empty)
-        {
-            return Failure(ExaminationFailures.NotFound(query.SessionId));
-        }
+        if (query.SessionId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.SessionId));
 
-        var loaded = await store.LoadAsync<Examination>(ExaminationId.For(LearningSessionId.From(query.SessionId)), cancellationToken);
+        var loaded = await store.LoadAsync<Examination>(
+            ExaminationId.For(LearningSessionId.From(query.SessionId)),
+            cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
         {
             return Failure(ExaminationFailures.NotFound(query.SessionId));

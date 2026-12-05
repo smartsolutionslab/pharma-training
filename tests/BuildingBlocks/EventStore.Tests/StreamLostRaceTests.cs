@@ -45,7 +45,9 @@ public class StreamLostRaceTests
     [Fact]
     public async Task A_deadlock_beside_another_append_is_lost_to_the_deadlock()
     {
-        var store = StoreFailingWith(new AggregateException(new EventStreamUnexpectedMaxEventIdException("The stream moved on."), AsMartenThrows(Ended(PostgresErrorCodes.DeadlockDetected))));
+        var store = StoreFailingWith(new AggregateException(
+            new EventStreamUnexpectedMaxEventIdException("The stream moved on."),
+            AsMartenThrows(Ended(PostgresErrorCodes.DeadlockDetected))));
 
         ShouldHaveLostTo(Deadlock, await store.TrySaveAsync(Loaded(), TestContext.Current.CancellationToken));
     }
@@ -60,7 +62,9 @@ public class StreamLostRaceTests
         var ended = Ended(PostgresErrorCodes.DeadlockDetected);
 
         await StoreFailingWith(AsMartenThrows(ended)).TrySaveAsync(Loaded(), TestContext.Current.CancellationToken);
-        await StoreFailingWith(new EventStreamUnexpectedMaxEventIdException("The stream moved on.")).TrySaveAsync(Loaded(), TestContext.Current.CancellationToken);
+        await StoreFailingWith(new EventStreamUnexpectedMaxEventIdException("The stream moved on.")).TrySaveAsync(
+            Loaded(),
+            TestContext.Current.CancellationToken);
 
         var record = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Warning);
@@ -73,12 +77,16 @@ public class StreamLostRaceTests
     {
         var store = StoreFailingWith(Ended(PostgresErrorCodes.UniqueViolation));
 
-        var thrown = await Should.ThrowAsync<PostgresException>(() => store.TrySaveAsync(Loaded(), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<PostgresException>(() => store.TrySaveAsync(
+            Loaded(),
+            TestContext.Current.CancellationToken));
         thrown.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
     }
 
     /// <summary>Fails unless the save lost a race, and lost it to <paramref name="expected"/>.</summary>
-    private static void ShouldHaveLostTo(string expected, Result<Unit, LostRace> saved)
+    private static void ShouldHaveLostTo(
+        string expected,
+        Result<Unit, LostRace> saved)
     {
         saved.IsFailure.ShouldBeTrue("the save answered as stored");
         var lostTo = saved.Error switch

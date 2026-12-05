@@ -26,9 +26,13 @@ public class SmtpMailSenderTransportFailureTests
     {
         // ConnectAsync throws the SocketException unwrapped; it is no IOException.
         var port = ClosedPort();
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, $"smtp://127.0.0.1:{port}"), (FromKey, "noreply@example.com")));
+        var sender = new SmtpMailSender(Settings.Of(
+            (ServerKey, $"smtp://127.0.0.1:{port}"),
+            (FromKey, "noreply@example.com")));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         failed.Message.ShouldNotContain("127.0.0.1", Case.Insensitive);
         failed.Message.ShouldNotContain(port.ToString(CultureInfo.InvariantCulture), Case.Insensitive);
@@ -41,9 +45,13 @@ public class SmtpMailSenderTransportFailureTests
     {
         // 530 to MAIL FROM: MailKit throws ServiceNotAuthenticatedException with the server's text as its message.
         await using var server = new SmtpTestServer(refuse: ("MAIL", "530 5.7.0 " + ServerText + " <{0}>"));
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")));
+        var sender = new SmtpMailSender(Settings.Of(
+            (ServerKey, server.ConnectionString),
+            (FromKey, "noreply@example.com")));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }

@@ -11,23 +11,47 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// </summary>
 internal static class LearningEvents
 {
-    public static LearningSessionStartedV1 Started(Guid personId, Guid courseId, DateTimeOffset occurredAt) =>
+    public static LearningSessionStartedV1 Started(
+        Guid personId,
+        Guid courseId,
+        DateTimeOffset occurredAt) =>
         Started(personId, courseId, NewMetadata(occurredAt));
 
-    public static LearningSessionStartedV1 Started(Guid personId, Guid courseId, EventMetadata metadata) =>
+    public static LearningSessionStartedV1 Started(
+        Guid personId,
+        Guid courseId,
+        EventMetadata metadata) =>
         new(Guid.CreateVersion7(), personId, courseId, Guid.CreateVersion7()) { Metadata = metadata };
 
-    public static ContentCompletedV1 ContentCompleted(Guid personId, Guid courseId, DateTimeOffset occurredAt) =>
+    public static ContentCompletedV1 ContentCompleted(
+        Guid personId,
+        Guid courseId,
+        DateTimeOffset occurredAt) =>
         ContentCompleted(personId, courseId, NewMetadata(occurredAt));
 
-    public static ContentCompletedV1 ContentCompleted(Guid personId, Guid courseId, EventMetadata metadata) =>
+    public static ContentCompletedV1 ContentCompleted(
+        Guid personId,
+        Guid courseId,
+        EventMetadata metadata) =>
         new(Guid.CreateVersion7(), personId, courseId, Guid.CreateVersion7()) { Metadata = metadata };
 
-    public static AttemptsExhaustedV1 Exhausted(Guid personId, Guid courseId, DateTimeOffset occurredAt) =>
+    public static AttemptsExhaustedV1 Exhausted(
+        Guid personId,
+        Guid courseId,
+        DateTimeOffset occurredAt) =>
         Exhausted(personId, courseId, NewMetadata(occurredAt));
 
-    public static AttemptsExhaustedV1 Exhausted(Guid personId, Guid courseId, EventMetadata metadata) =>
-        new(Guid.CreateVersion7(), personId, courseId, Guid.CreateVersion7(), [Guid.CreateVersion7()]) { Metadata = metadata };
+    public static AttemptsExhaustedV1 Exhausted(
+        Guid personId,
+        Guid courseId,
+        EventMetadata metadata) =>
+        new(
+            Guid.CreateVersion7(),
+            personId,
+            courseId,
+            Guid.CreateVersion7(),
+            [Guid.CreateVersion7()])
+        { Metadata = metadata };
 
     private static EventMetadata NewMetadata(DateTimeOffset occurredAt) => new(Guid.CreateVersion7(), occurredAt);
 }

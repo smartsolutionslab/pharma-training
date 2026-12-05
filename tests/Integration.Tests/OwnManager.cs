@@ -11,7 +11,11 @@ public sealed class OwnManager : IAsyncDisposable
     private readonly KeycloakAdmin keycloak;
     private readonly Guid user;
 
-    private OwnManager(KeycloakAdmin keycloak, Guid user, HttpClient client, Guid pharmacy)
+    private OwnManager(
+        KeycloakAdmin keycloak,
+        Guid user,
+        HttpClient client,
+        Guid pharmacy)
     {
         this.keycloak = keycloak;
         this.user = user;
@@ -25,7 +29,9 @@ public sealed class OwnManager : IAsyncDisposable
     /// <summary>The fresh pharmacy the user manages from now on.</summary>
     public Guid Pharmacy { get; }
 
-    public static async Task<OwnManager> StartAsync(AspireFixture aspire, CancellationToken cancellationToken)
+    public static async Task<OwnManager> StartAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken)
     {
         var keycloak = new KeycloakAdmin(aspire);
         var name = $"export-manager-{Guid.CreateVersion7():N}@example.com";

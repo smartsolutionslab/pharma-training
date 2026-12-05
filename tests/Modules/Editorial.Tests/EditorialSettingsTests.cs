@@ -32,7 +32,9 @@ public class EditorialSettingsTests
     [InlineData("True", ReviewPolicy.FourEyes)]
     [InlineData("false", ReviewPolicy.SingleEditor)]
     [InlineData(" ", ReviewPolicy.SingleEditor)]
-    public void Four_eyes_follows_the_configured_value(string value, ReviewPolicy expected)
+    public void Four_eyes_follows_the_configured_value(
+        string value,
+        ReviewPolicy expected)
     {
         var review = EditorialSettings.ReviewFrom(Configured(value));
 
@@ -70,7 +72,9 @@ public class EditorialSettingsTests
     [Theory]
     [InlineData("1", 1)]
     [InlineData("16", 16)]
-    public void The_pdf_reader_limit_takes_a_whole_number_from_1_to_16(string value, int expected)
+    public void The_pdf_reader_limit_takes_a_whole_number_from_1_to_16(
+        string value,
+        int expected)
     {
         var limits = EditorialSettings.PdfTextFrom(Configured(new Dictionary<string, string?> { [MaxConcurrentParsesKey] = value }));
 
@@ -81,7 +85,9 @@ public class EditorialSettingsTests
     [Theory]
     [InlineData("1", 1)]
     [InlineData("300", 300)]
-    public void The_pdf_read_deadline_takes_a_whole_number_of_seconds_from_1_to_300(string value, int expectedSeconds)
+    public void The_pdf_read_deadline_takes_a_whole_number_of_seconds_from_1_to_300(
+        string value,
+        int expectedSeconds)
     {
         var limits = EditorialSettings.PdfTextFrom(Configured(new Dictionary<string, string?> { [TimeoutSecondsKey] = value }));
 
@@ -98,7 +104,9 @@ public class EditorialSettingsTests
     [InlineData(MaxConcurrentParsesKey, " 3")]
     [InlineData(TimeoutSecondsKey, "0")]
     [InlineData(TimeoutSecondsKey, "301")]
-    public void A_pdf_reader_setting_out_of_its_range_stops_the_host_naming_the_key_and_the_value(string key, string value)
+    public void A_pdf_reader_setting_out_of_its_range_stops_the_host_naming_the_key_and_the_value(
+        string key,
+        string value)
     {
         var read = () => EditorialSettings.PdfTextFrom(Configured(new Dictionary<string, string?> { [key] = value }));
 
@@ -112,7 +120,9 @@ public class EditorialSettingsTests
     [InlineData(17, 30)]
     [InlineData(2, 0)]
     [InlineData(2, 301)]
-    public void Pdf_text_limits_out_of_their_range_are_refused(int maxConcurrentParses, int timeoutSeconds)
+    public void Pdf_text_limits_out_of_their_range_are_refused(
+        int maxConcurrentParses,
+        int timeoutSeconds)
     {
         var of = () => PdfTextLimits.Of(maxConcurrentParses, TimeSpan.FromSeconds(timeoutSeconds));
 

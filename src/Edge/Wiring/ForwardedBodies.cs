@@ -18,22 +18,29 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// </summary>
 public static class ForwardedBodies
 {
-    public static IReverseProxyBuilder ForwardBodiesBehindContinue(this IReverseProxyBuilder proxy)
+    extension(IReverseProxyBuilder proxy)
     {
-        Ensure.That(proxy).IsNotNull();
+        public IReverseProxyBuilder ForwardBodiesBehindContinue()
+        {
+            Ensure.That(proxy).IsNotNull();
 
-        proxy.Services.AddOptions<BufferedBodyOptions>()
-            .BindConfiguration(BufferedBodyOptions.Section)
-            .Validate(limits => limits.MaxBufferedRequestBodyBytes > 0, "Edge:MaxBufferedRequestBodyBytes must be a positive number of bytes.")
-            .Validate<IOptions<KestrelServerOptions>, IConfiguration>(
-                (limits, kestrel, configuration) => limits.MaxBufferedRequestBodyBytes <= LargestLimit(kestrel.Value, configuration),
-                "Edge:MaxBufferedRequestBodyBytes must not exceed Kestrel's MaxRequestBodySize (30 000 000 bytes unless Kestrel:Limits:MaxRequestBodySize lowers it): Kestrel refuses a larger body first.")
-            .ValidateOnStart();
-        proxy.Services.TryAddSingleton<ContinueExpectingRequestTransform>();
-        proxy.Services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory, ContinueWaitingForwarderHttpClientFactory>());
-        proxy.AddTransforms(builder => builder.RequestTransforms.Add(builder.Services.GetRequiredService<ContinueExpectingRequestTransform>()));
+            proxy.Services.AddOptions<BufferedBodyOptions>()
+                .BindConfiguration(BufferedBodyOptions.Section)
+                .Validate(
+                    limits => limits.MaxBufferedRequestBodyBytes > 0,
+                    "Edge:MaxBufferedRequestBodyBytes must be a positive number of bytes.")
+                .Validate<IOptions<KestrelServerOptions>, IConfiguration>(
+                    (limits, kestrel, configuration) => limits.MaxBufferedRequestBodyBytes <= LargestLimit(
+                        kestrel.Value,
+                        configuration),
+                    "Edge:MaxBufferedRequestBodyBytes must not exceed Kestrel's MaxRequestBodySize (30 000 000 bytes unless Kestrel:Limits:MaxRequestBodySize lowers it): Kestrel refuses a larger body first.")
+                .ValidateOnStart();
+            proxy.Services.TryAddSingleton<ContinueExpectingRequestTransform>();
+            proxy.Services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory, ContinueWaitingForwarderHttpClientFactory>());
+            proxy.AddTransforms(builder => builder.RequestTransforms.Add(builder.Services.GetRequiredService<ContinueExpectingRequestTransform>()));
 
-        return proxy;
+            return proxy;
+        }
     }
 
     private const string ConfiguredKestrelLimit = "Kestrel:Limits:MaxRequestBodySize";
@@ -44,10 +51,16 @@ public static class ForwardedBodies
     // smaller of the two errs on the strict side, never the loose one: a configured empty value (no limit to Kestrel)
     // does not parse and leaves Kestrel's default, and code that raised the limit above the configured one is checked
     // against the configured one. Neither occurs today; at worst a valid edge limit is refused at start.
-    private static long LargestLimit(KestrelServerOptions kestrel, IConfiguration configuration)
+    private static long LargestLimit(
+        KestrelServerOptions kestrel,
+        IConfiguration configuration)
     {
         var largest = kestrel.Limits.MaxRequestBodySize ?? long.MaxValue - 1;
-        if (long.TryParse(configuration[ConfiguredKestrelLimit], NumberStyles.Integer, CultureInfo.InvariantCulture, out var configured))
+        if (long.TryParse(
+            configuration[ConfiguredKestrelLimit],
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var configured))
         {
             return Math.Min(largest, configured);
         }

@@ -48,7 +48,13 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         ]);
         matrix.Members.Items[0].Cells.ShouldBe(
         [
-            new MatrixCell(scenario.FirstAid.Id, scenario.AnnaFirstAid, "CompletedLate", scenario.Yesterday, scenario.CompletedOn, scenario.CompletedOn.AddMonths(24)),
+            new MatrixCell(
+                scenario.FirstAid.Id,
+                scenario.AnnaFirstAid,
+                "CompletedLate",
+                scenario.Yesterday,
+                scenario.CompletedOn,
+                scenario.CompletedOn.AddMonths(24)),
             new MatrixCell(scenario.Hygiene.Id, scenario.AnnaHygiene, "InProgress", scenario.InAMonth, null, null),
         ]);
         matrix.Members.Items[1].Cells.ShouldBe(
@@ -58,7 +64,13 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         ]);
         matrix.Members.Items[2].Cells.ShouldBe(
         [
-            new MatrixCell(scenario.Hygiene.Id, scenario.MaraHygiene, "Completed", scenario.InAMonth, scenario.CompletedOn, scenario.CompletedOn.AddMonths(24)),
+            new MatrixCell(
+                scenario.Hygiene.Id,
+                scenario.MaraHygiene,
+                "Completed",
+                scenario.InAMonth,
+                scenario.CompletedOn,
+                scenario.CompletedOn.AddMonths(24)),
         ]);
         matrix.Members.TotalCount.ShouldBe(3);
         matrix.Assignments.ShouldBe(5);
@@ -75,15 +87,39 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var course = await CourseAsync("Hygiene", cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
         var today = DayInGermany(TimeProvider.System.GetUtcNow());
-        var dueToday = await AssignAsync(manager, setting.Pharmacy, course.Id, setting.EmployeeA.PersonId, today, cancellationToken);
-        var dueYesterday = await AssignAsync(manager, setting.Pharmacy, course.Id, setting.EmployeeB.PersonId, today.AddDays(30), cancellationToken);
+        var dueToday = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            course.Id,
+            setting.EmployeeA.PersonId,
+            today,
+            cancellationToken);
+        var dueYesterday = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            course.Id,
+            setting.EmployeeB.PersonId,
+            today.AddDays(30),
+            cancellationToken);
         await SetAsync(dueYesterday, "due_date = @due", cancellationToken, ("due", today.AddDays(-1)));
 
         using var response = await manager.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
 
         var matrix = await MatrixOfAsync(response, cancellationToken);
-        RowOf(matrix, setting.EmployeeA.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(new MatrixCell(course.Id, dueToday, "Open", today, null, null));
-        RowOf(matrix, setting.EmployeeB.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(new MatrixCell(course.Id, dueYesterday, "Overdue", today.AddDays(-1), null, null));
+        RowOf(matrix, setting.EmployeeA.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(new MatrixCell(
+            course.Id,
+            dueToday,
+            "Open",
+            today,
+            null,
+            null));
+        RowOf(matrix, setting.EmployeeB.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(new MatrixCell(
+            course.Id,
+            dueYesterday,
+            "Overdue",
+            today.AddDays(-1),
+            null,
+            null));
     }
 
     [Fact]
@@ -95,10 +131,27 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         using var manager = await aspire.CreateHostClientAsync("developer");
         var now = TimeProvider.System.GetUtcNow();
         var inAMonth = DayInGermany(now).AddDays(30);
-        var expired = await AssignAsync(manager, setting.Pharmacy, course.Id, setting.EmployeeA.PersonId, inAMonth, cancellationToken);
+        var expired = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            course.Id,
+            setting.EmployeeA.PersonId,
+            inAMonth,
+            cancellationToken);
         var completedAt = now.AddMonths(-25);
-        await SetAsync(expired, "status = 'Completed', completed_at = @at, certificate_id = @certificate", cancellationToken, ("at", completedAt), ("certificate", Guid.CreateVersion7()));
-        await AssignAsync(manager, setting.Pharmacy, course.Id, setting.EmployeeB.PersonId, inAMonth, cancellationToken);
+        await SetAsync(
+            expired,
+            "status = 'Completed', completed_at = @at, certificate_id = @certificate",
+            cancellationToken,
+            ("at", completedAt),
+            ("certificate", Guid.CreateVersion7()));
+        await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            course.Id,
+            setting.EmployeeB.PersonId,
+            inAMonth,
+            cancellationToken);
 
         using var response = await manager.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
 
@@ -122,26 +175,69 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var courseId = Guid.CreateVersion7();
         var title = $"Hygiene {Guid.CreateVersion7()}";
         var first = Guid.CreateVersion7();
-        SentChapter[] chapters = [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)];
-        await DeliverAsync(PublishedType, await AnnouncedAsync(new PublishedEvent(courseId, first, 1, title, 24, chapters, NewMetadata()), cancellationToken), cancellationToken);
-        await DeliverAsync(PublishedType, await AnnouncedAsync(new PublishedEvent(courseId, Guid.CreateVersion7(), 2, title, 6, chapters, NewMetadata()), cancellationToken), cancellationToken);
+        SentChapter[] chapters = [new SentChapter(
+            Guid.CreateVersion7(),
+            1,
+            "Grundlagen",
+            "Text",
+            null,
+            "# Grundlagen",
+            null)];
+        await DeliverAsync(
+            PublishedType,
+            await AnnouncedAsync(
+                new PublishedEvent(courseId, first, 1, title, 24, chapters, NewMetadata()),
+                cancellationToken),
+            cancellationToken);
+        await DeliverAsync(
+            PublishedType,
+            await AnnouncedAsync(
+                new PublishedEvent(courseId, Guid.CreateVersion7(), 2, title, 6, chapters, NewMetadata()),
+                cancellationToken),
+            cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
         var now = TimeProvider.System.GetUtcNow();
         var inAMonth = DayInGermany(now).AddDays(30);
         var completedAt = now.AddMonths(-12);
         var completedOn = DayInGermany(completedAt);
-        var certified = await AssignAsync(manager, setting.Pharmacy, courseId, setting.EmployeeA.PersonId, inAMonth, cancellationToken);
+        var certified = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            courseId,
+            setting.EmployeeA.PersonId,
+            inAMonth,
+            cancellationToken);
         var certificate = Guid.CreateVersion7();
-        await SetAsync(certified, "status = 'Completed', completed_at = @at, certificate_id = @certificate", cancellationToken, ("at", completedAt), ("certificate", certificate));
+        await SetAsync(
+            certified,
+            "status = 'Completed', completed_at = @at, certificate_id = @certificate",
+            cancellationToken,
+            ("at", completedAt),
+            ("certificate", certificate));
         await CertifiedAsync(certificate, setting.EmployeeA.PersonId, courseId, first, completedAt, cancellationToken);
-        var uncopied = await AssignAsync(manager, setting.Pharmacy, courseId, setting.EmployeeB.PersonId, inAMonth, cancellationToken);
-        await SetAsync(uncopied, "status = 'Completed', completed_at = @at, certificate_id = @certificate", cancellationToken, ("at", completedAt), ("certificate", Guid.CreateVersion7()));
+        var uncopied = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            courseId,
+            setting.EmployeeB.PersonId,
+            inAMonth,
+            cancellationToken);
+        await SetAsync(
+            uncopied,
+            "status = 'Completed', completed_at = @at, certificate_id = @certificate",
+            cancellationToken,
+            ("at", completedAt),
+            ("certificate", Guid.CreateVersion7()));
 
         using var response = await manager.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
 
         var matrix = await MatrixOfAsync(response, cancellationToken);
-        RowOf(matrix, setting.EmployeeA.PersonId).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(completedOn.AddMonths(24));
-        RowOf(matrix, setting.EmployeeB.PersonId).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(completedOn.AddMonths(6));
+        RowOf(
+            matrix,
+            setting.EmployeeA.PersonId).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(completedOn.AddMonths(24));
+        RowOf(
+            matrix,
+            setting.EmployeeB.PersonId).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(completedOn.AddMonths(6));
         (matrix.Assignments, matrix.CompliantAssignments, matrix.OverdueAssignments, matrix.ComplianceRate).ShouldBe((2, 1, 0, 0.5));
     }
 
@@ -151,13 +247,22 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var setting = await PharmacyAsync(cancellationToken);
         var otherPharmacy = Guid.CreateVersion7();
-        await DeliverAsync(StartedType, Started(setting.Manager.PersonId, otherPharmacy, "Mara Manager", "Pharmacist", "Manager"), cancellationToken);
+        await DeliverAsync(
+            StartedType,
+            Started(setting.Manager.PersonId, otherPharmacy, "Mara Manager", "Pharmacist", "Manager"),
+            cancellationToken);
         var elsewhere = await CourseAsync("Andernorts", cancellationToken);
         var cancelledHere = await CourseAsync("Storniert", cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
         var inAMonth = DayInGermany(TimeProvider.System.GetUtcNow()).AddDays(30);
         await AssignAsync(manager, otherPharmacy, elsewhere.Id, setting.Manager.PersonId, inAMonth, cancellationToken);
-        var cancelled = await AssignAsync(manager, setting.Pharmacy, cancelledHere.Id, setting.EmployeeA.PersonId, inAMonth, cancellationToken);
+        var cancelled = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            cancelledHere.Id,
+            setting.EmployeeA.PersonId,
+            inAMonth,
+            cancellationToken);
         await SetAsync(cancelled, "status = 'Cancelled'", cancellationToken);
 
         using var response = await manager.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
@@ -181,7 +286,11 @@ public class ComplianceMatrixTests(AspireFixture aspire)
 
         using var response = await employee.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.Forbidden, "compliance.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "compliance.capability-missing",
+            cancellationToken);
     }
 
     [Fact]
@@ -193,7 +302,11 @@ public class ComplianceMatrixTests(AspireFixture aspire)
 
         using var response = await visitor.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
 
-        await ShouldBeRefusedAsync(response, HttpStatusCode.NotFound, "compliance.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "compliance.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -204,7 +317,9 @@ public class ComplianceMatrixTests(AspireFixture aspire)
 
         using var response = await anonymous.GetAsync(MatrixUri(Guid.CreateVersion7()), cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]
@@ -215,7 +330,9 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         using var manager = await aspire.CreateHostClientAsync("developer");
 
         using var wholeResponse = await manager.GetAsync(MatrixUri(scenario.Setting.Pharmacy), cancellationToken);
-        using var pagedResponse = await manager.GetAsync(MatrixUri(scenario.Setting.Pharmacy, "?page=2&pageSize=2"), cancellationToken);
+        using var pagedResponse = await manager.GetAsync(
+            MatrixUri(scenario.Setting.Pharmacy, "?page=2&pageSize=2"),
+            cancellationToken);
 
         var whole = await MatrixOfAsync(wholeResponse, cancellationToken);
         var paged = await MatrixOfAsync(pagedResponse, cancellationToken);
@@ -235,7 +352,9 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var scenario = await ScenarioAsync(cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await manager.GetAsync(MatrixUri(scenario.Setting.Pharmacy, "?jobFunction=Pta"), cancellationToken);
+        using var response = await manager.GetAsync(
+            MatrixUri(scenario.Setting.Pharmacy, "?jobFunction=Pta"),
+            cancellationToken);
 
         var matrix = await MatrixOfAsync(response, cancellationToken);
         matrix.Members.Items.ShouldHaveSingleItem().PersonId.ShouldBe(scenario.Setting.EmployeeA.PersonId);
@@ -277,35 +396,58 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         matrix.ComplianceRate.ShouldBe(1.0);
     }
 
-    private static Uri MatrixUri(Guid pharmacy, string query = "") => new($"/compliance/pharmacies/{pharmacy}/matrix{query}", UriKind.Relative);
+    private static Uri MatrixUri(
+        Guid pharmacy,
+        string query = "") => new($"/compliance/pharmacies/{pharmacy}/matrix{query}", UriKind.Relative);
 
-    private static Uri AssignmentsUri(Guid pharmacy) => new($"/compliance/pharmacies/{pharmacy}/assignments", UriKind.Relative);
+    private static Uri AssignmentsUri(Guid pharmacy) => new(
+        $"/compliance/pharmacies/{pharmacy}/assignments",
+        UriKind.Relative);
 
     /// <summary>The German calendar day of the instant, as Compliance reads due dates and completions.</summary>
     private static DateOnly DayInGermany(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, GermanTime.Value).DateTime);
 
-    private static MatrixRow RowOf(MatrixAnswer matrix, Guid person) => matrix.Members.Items.Single(row => row.PersonId == person);
+    private static MatrixRow RowOf(
+        MatrixAnswer matrix,
+        Guid person) => matrix.Members.Items.Single(row => row.PersonId == person);
 
-    private static async Task<MatrixAnswer> MatrixOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<MatrixAnswer> MatrixOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         return JsonSerializer.Deserialize<MatrixAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
     }
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
+        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web);
         (problem?.Code).ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
     }
 
     /// <summary>Assigns the course to the person through the edge and answers the assignment's id.</summary>
-    private static async Task<Guid> AssignAsync(HttpClient manager, Guid pharmacy, Guid course, Guid person, DateOnly dueDate, CancellationToken cancellationToken)
+    private static async Task<Guid> AssignAsync(
+        HttpClient manager,
+        Guid pharmacy,
+        Guid course,
+        Guid person,
+        DateOnly dueDate,
+        CancellationToken cancellationToken)
     {
-        using var response = await manager.PostAsJsonAsync(AssignmentsUri(pharmacy), new { courseId = course, personIds = new[] { person }, dueDate }, cancellationToken);
+        using var response = await manager.PostAsJsonAsync(
+            AssignmentsUri(pharmacy),
+            new { courseId = course, personIds = new[] { person }, dueDate },
+            cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         var answer = JsonSerializer.Deserialize<AssignmentAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
@@ -313,8 +455,21 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         return answer.Assigned.ShouldHaveSingleItem().AssignmentId;
     }
 
-    private static StartedEvent Started(Guid personId, Guid pharmacyId, string displayName, string jobFunction, string role) =>
-        new(Guid.CreateVersion7(), personId, pharmacyId, displayName, jobFunction, role, TimeProvider.System.GetUtcNow(), NewMetadata());
+    private static StartedEvent Started(
+        Guid personId,
+        Guid pharmacyId,
+        string displayName,
+        string jobFunction,
+        string role) =>
+        new(
+            Guid.CreateVersion7(),
+            personId,
+            pharmacyId,
+            displayName,
+            jobFunction,
+            role,
+            TimeProvider.System.GetUtcNow(),
+            NewMetadata());
 
     private static EndedEvent Ended(StartedEvent started) =>
         new(started.MembershipId, started.PersonId, started.PharmacyId, TimeProvider.System.GetUtcNow(), NewMetadata());
@@ -325,9 +480,24 @@ public class ComplianceMatrixTests(AspireFixture aspire)
     private async Task<Setting> PharmacyAsync(CancellationToken cancellationToken)
     {
         var pharmacy = Guid.CreateVersion7();
-        var manager = Started(await organisation.SubjectOfAsync("developer"), pharmacy, "Mara Manager", "Pharmacist", "Manager");
-        var employeeA = Started(await organisation.SubjectOfAsync("employee-a"), pharmacy, "Anna Arndt", "Pta", "Employee");
-        var employeeB = Started(await organisation.SubjectOfAsync("employee-b"), pharmacy, "Berta Braun", "Pka", "Employee");
+        var manager = Started(
+            await organisation.SubjectOfAsync("developer"),
+            pharmacy,
+            "Mara Manager",
+            "Pharmacist",
+            "Manager");
+        var employeeA = Started(
+            await organisation.SubjectOfAsync("employee-a"),
+            pharmacy,
+            "Anna Arndt",
+            "Pta",
+            "Employee");
+        var employeeB = Started(
+            await organisation.SubjectOfAsync("employee-b"),
+            pharmacy,
+            "Berta Braun",
+            "Pka",
+            "Employee");
         await DeliverAsync(StartedType, manager, cancellationToken);
         await DeliverAsync(StartedType, employeeA, cancellationToken);
         await DeliverAsync(StartedType, employeeB, cancellationToken);
@@ -335,7 +505,9 @@ public class ComplianceMatrixTests(AspireFixture aspire)
     }
 
     /// <summary>A course of its own at version 1, titled with the name and a Guid so no other test's course sorts between.</summary>
-    private async Task<Course> CourseAsync(string name, CancellationToken cancellationToken)
+    private async Task<Course> CourseAsync(
+        string name,
+        CancellationToken cancellationToken)
     {
         var published = new PublishedEvent(
             Guid.CreateVersion7(),
@@ -366,24 +538,82 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var inAMonth = today.AddDays(30);
         var yesterday = today.AddDays(-1);
 
-        var annaHygiene = await AssignAsync(manager, setting.Pharmacy, hygiene.Id, setting.EmployeeA.PersonId, inAMonth, cancellationToken);
+        var annaHygiene = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            hygiene.Id,
+            setting.EmployeeA.PersonId,
+            inAMonth,
+            cancellationToken);
         await SetAsync(annaHygiene, "status = 'InProgress', started_at = @at", cancellationToken, ("at", completedAt));
-        var bertaHygiene = await AssignAsync(manager, setting.Pharmacy, hygiene.Id, setting.EmployeeB.PersonId, inAMonth, cancellationToken);
+        var bertaHygiene = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            hygiene.Id,
+            setting.EmployeeB.PersonId,
+            inAMonth,
+            cancellationToken);
         await SetAsync(bertaHygiene, "due_date = @due", cancellationToken, ("due", yesterday));
-        var maraHygiene = await AssignAsync(manager, setting.Pharmacy, hygiene.Id, setting.Manager.PersonId, inAMonth, cancellationToken);
-        await SetAsync(maraHygiene, "status = 'Completed', completed_at = @at, certificate_id = @certificate", cancellationToken, ("at", completedAt), ("certificate", Guid.CreateVersion7()));
-        var annaFirstAid = await AssignAsync(manager, setting.Pharmacy, firstAid.Id, setting.EmployeeA.PersonId, inAMonth, cancellationToken);
-        await SetAsync(annaFirstAid, "due_date = @due, status = 'Completed', completed_at = @at, certificate_id = @certificate", cancellationToken, ("due", yesterday), ("at", completedAt), ("certificate", Guid.CreateVersion7()));
-        var bertaFirstAid = await AssignAsync(manager, setting.Pharmacy, firstAid.Id, setting.EmployeeB.PersonId, inAMonth, cancellationToken);
+        var maraHygiene = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            hygiene.Id,
+            setting.Manager.PersonId,
+            inAMonth,
+            cancellationToken);
+        await SetAsync(
+            maraHygiene,
+            "status = 'Completed', completed_at = @at, certificate_id = @certificate",
+            cancellationToken,
+            ("at", completedAt),
+            ("certificate", Guid.CreateVersion7()));
+        var annaFirstAid = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            firstAid.Id,
+            setting.EmployeeA.PersonId,
+            inAMonth,
+            cancellationToken);
+        await SetAsync(
+            annaFirstAid,
+            "due_date = @due, status = 'Completed', completed_at = @at, certificate_id = @certificate",
+            cancellationToken,
+            ("due", yesterday),
+            ("at", completedAt),
+            ("certificate", Guid.CreateVersion7()));
+        var bertaFirstAid = await AssignAsync(
+            manager,
+            setting.Pharmacy,
+            firstAid.Id,
+            setting.EmployeeB.PersonId,
+            inAMonth,
+            cancellationToken);
 
-        return new Scenario(setting, hygiene, firstAid, annaHygiene, bertaHygiene, maraHygiene, annaFirstAid, bertaFirstAid, inAMonth, yesterday, today);
+        return new Scenario(
+            setting,
+            hygiene,
+            firstAid,
+            annaHygiene,
+            bertaHygiene,
+            maraHygiene,
+            annaFirstAid,
+            bertaFirstAid,
+            inAMonth,
+            yesterday,
+            today);
     }
 
     /// <summary>Moves the assignment on in Compliance's table, as the events of other issues will.</summary>
-    private async Task SetAsync(Guid assignment, string set, CancellationToken cancellationToken, params (string Name, object Value)[] parameters)
+    private async Task SetAsync(
+        Guid assignment,
+        string set,
+        CancellationToken cancellationToken,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand($"update compliance.assignments set {set} where id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            $"update compliance.assignments set {set} where id = @id",
+            connection);
         command.Parameters.AddWithValue("id", assignment);
         foreach (var (name, value) in parameters)
         {
@@ -394,7 +624,13 @@ public class ComplianceMatrixTests(AspireFixture aspire)
     }
 
     /// <summary>Compliance's copy of a certificate, as its CertificateIssued consumer keeps it.</summary>
-    private async Task CertifiedAsync(Guid certificate, Guid learner, Guid course, Guid version, DateTimeOffset issuedAt, CancellationToken cancellationToken)
+    private async Task CertifiedAsync(
+        Guid certificate,
+        Guid learner,
+        Guid course,
+        Guid version,
+        DateTimeOffset issuedAt,
+        CancellationToken cancellationToken)
     {
         await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -408,17 +644,38 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
     }
 
-    private Task DeliverAsync<T>(string type, T message, CancellationToken cancellationToken) =>
+    private Task DeliverAsync<T>(
+        string type,
+        T message,
+        CancellationToken cancellationToken) =>
         ComplianceDatabase.DeliverAsync(aspire, type, message, cancellationToken);
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
-    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(PublishedEvent published, CancellationToken cancellationToken) =>
+    private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(
+        PublishedEvent published,
+        CancellationToken cancellationToken) =>
         CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
 
-    private sealed record Setting(Guid Pharmacy, StartedEvent Manager, StartedEvent EmployeeA, StartedEvent EmployeeB);
+    private sealed record Setting(
+        Guid Pharmacy,
+        StartedEvent Manager,
+        StartedEvent EmployeeA,
+        StartedEvent EmployeeB);
 
-    private sealed record Course(Guid Id, string Title);
+    private sealed record Course(
+        Guid Id,
+        string Title);
 
     private sealed record Scenario(
         Setting Setting,
@@ -433,31 +690,93 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         DateOnly Yesterday,
         DateOnly CompletedOn);
 
-    private sealed record MatrixAnswer(IReadOnlyList<MatrixCourse> Courses, MatrixPage Members, int Assignments, int CompliantAssignments, int OverdueAssignments, double? ComplianceRate);
+    private sealed record MatrixAnswer(
+        IReadOnlyList<MatrixCourse> Courses,
+        MatrixPage Members,
+        int Assignments,
+        int CompliantAssignments,
+        int OverdueAssignments,
+        double? ComplianceRate);
 
-    private sealed record MatrixCourse(Guid CourseId, string Title, int Assignments, int CompliantAssignments, int OverdueAssignments, double? ComplianceRate);
+    private sealed record MatrixCourse(
+        Guid CourseId,
+        string Title,
+        int Assignments,
+        int CompliantAssignments,
+        int OverdueAssignments,
+        double? ComplianceRate);
 
-    private sealed record MatrixPage(IReadOnlyList<MatrixRow> Items, int TotalCount, int Page, int PageSize);
+    private sealed record MatrixPage(
+        IReadOnlyList<MatrixRow> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
-    private sealed record MatrixRow(Guid PersonId, string Name, string JobFunction, IReadOnlyList<MatrixCell> Cells);
+    private sealed record MatrixRow(
+        Guid PersonId,
+        string Name,
+        string JobFunction,
+        IReadOnlyList<MatrixCell> Cells);
 
-    private sealed record MatrixCell(Guid CourseId, Guid AssignmentId, string State, DateOnly DueDate, DateOnly? LastCompletedOn, DateOnly? ValidUntil);
+    private sealed record MatrixCell(
+        Guid CourseId,
+        Guid AssignmentId,
+        string State,
+        DateOnly DueDate,
+        DateOnly? LastCompletedOn,
+        DateOnly? ValidUntil);
 
-    private sealed record AssignmentAnswer(IReadOnlyList<AssignedLearner> Assigned, IReadOnlyList<RefusedLearner> Refused);
+    private sealed record AssignmentAnswer(
+        IReadOnlyList<AssignedLearner> Assigned,
+        IReadOnlyList<RefusedLearner> Refused);
 
-    private sealed record AssignedLearner(Guid PersonId, Guid AssignmentId);
+    private sealed record AssignedLearner(
+        Guid PersonId,
+        Guid AssignmentId);
 
-    private sealed record RefusedLearner(Guid PersonId, string Code, string Message);
+    private sealed record RefusedLearner(
+        Guid PersonId,
+        string Code,
+        string Message);
 
     private sealed record Problem(string Code);
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    private sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    private sealed record EndedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, DateTimeOffset EndedAt, EventMetadata Metadata);
+    private sealed record EndedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        DateTimeOffset EndedAt,
+        EventMetadata Metadata);
 
-    private sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    private sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    private sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    private sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 }

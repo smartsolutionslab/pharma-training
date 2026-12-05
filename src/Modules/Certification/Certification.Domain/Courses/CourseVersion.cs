@@ -9,7 +9,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Courses;
 /// </summary>
 public sealed class CourseVersion : Entity<CourseVersionId>
 {
-    private CourseVersion(CourseVersionId id, CourseId course, CourseVersionNumber number, CourseTitle title, RecurrenceInterval validity)
+    private CourseVersion(
+        CourseVersionId id,
+        CourseId course,
+        CourseVersionNumber number,
+        CourseTitle title,
+        RecurrenceInterval validity)
         : base(id)
     {
         Course = course;
@@ -26,7 +31,12 @@ public sealed class CourseVersion : Entity<CourseVersionId>
 
     public RecurrenceInterval Validity { get; }
 
-    public static CourseVersion Published(CourseVersionId id, CourseId course, CourseVersionNumber number, CourseTitle title, RecurrenceInterval validity)
+    public static CourseVersion Published(
+        CourseVersionId id,
+        CourseId course,
+        CourseVersionNumber number,
+        CourseTitle title,
+        RecurrenceInterval validity)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(course).IsNotNull();

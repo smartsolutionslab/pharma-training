@@ -47,8 +47,12 @@ public class InvitationSenderTests
     public void A_sender_at_the_daily_cap_is_refused_until_the_next_utc_day()
     {
         var sender = InvitationSender.FirstMailed(Sina, At(Start));
-        sender.RequestMail(At(Start.AddHours(1)), CapOfThree).IsSuccess.ShouldBeTrue("the second mail of a day capped at three was refused");
-        sender.RequestMail(At(Start.AddHours(2)), CapOfThree).IsSuccess.ShouldBeTrue("the third mail of a day capped at three was refused");
+        sender.RequestMail(
+            At(Start.AddHours(1)),
+            CapOfThree).IsSuccess.ShouldBeTrue("the second mail of a day capped at three was refused");
+        sender.RequestMail(
+            At(Start.AddHours(2)),
+            CapOfThree).IsSuccess.ShouldBeTrue("the third mail of a day capped at three was refused");
 
         var refused = sender.RequestMail(At(Start.AddHours(3)), CapOfThree);
 

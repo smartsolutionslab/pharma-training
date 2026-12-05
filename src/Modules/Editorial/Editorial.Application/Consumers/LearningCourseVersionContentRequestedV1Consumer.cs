@@ -14,13 +14,17 @@ public sealed class LearningCourseVersionContentRequestedV1Consumer(IDispatcher 
 {
     private readonly IDispatcher dispatcher = dispatcher;
 
-    public async Task HandleAsync(LearningCourseVersionContentRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        LearningCourseVersionContentRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
-        var released = await dispatcher.SendAsync(new ReleaseCourseVersionContent(CourseVersionId.From(message.CourseVersionId)), cancellationToken);
+        var released = await dispatcher.SendAsync(
+            new ReleaseCourseVersionContent(CourseVersionId.From(message.CourseVersionId)),
+            cancellationToken);
         if (released is FailureOutcome<ApiError> failure)
         {
             // The release answers success for any version, published or not; a failure is a bug, retried and dead-lettered.

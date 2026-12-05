@@ -45,7 +45,9 @@ public sealed partial class RepublishCourseVersionsHandler(
     ILogger<RepublishCourseVersionsHandler> logger)
     : ICommandHandler<RepublishCourseVersions, Result<EditorialRepublishedEventsDto, ApiError>>
 {
-    public async Task<Result<EditorialRepublishedEventsDto, ApiError>> HandleAsync(RepublishCourseVersions command, CancellationToken cancellationToken)
+    public async Task<Result<EditorialRepublishedEventsDto, ApiError>> HandleAsync(
+        RepublishCourseVersions command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -69,10 +71,7 @@ public sealed partial class RepublishCourseVersionsHandler(
             foreach (var id in announced)
             {
                 var found = await versions.FindAsync(id, cancellationToken);
-                if (!found.HasValue)
-                {
-                    continue;
-                }
+                if (!found.HasValue) continue;
 
                 var version = found.Value;
                 var fileRelease = false;
@@ -81,7 +80,9 @@ public sealed partial class RepublishCourseVersionsHandler(
                 {
                     var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
                     var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
-                    var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
+                    var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(
+                        version,
+                        cancellationToken);
                     await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
                     await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
                     if (readUrls.Count > 0)
@@ -134,17 +135,28 @@ public sealed partial class RepublishCourseVersionsHandler(
         }
         finally
         {
-            Log(command.Editor, new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements, thumbnailReleases), completed);
+            Log(
+                command.Editor,
+                new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements, thumbnailReleases),
+                completed);
         }
 
-        return Success(new RepublishedEvents(courseVersions, testDefinitions, fileReleases, retirements, thumbnailReleases).ToDto());
+        return Success(new RepublishedEvents(
+            courseVersions,
+            testDefinitions,
+            fileReleases,
+            retirements,
+            thumbnailReleases).ToDto());
     }
 
     /// <summary>
     /// The run's log line, written however the run ends: the editor and every count of what was committed, as the record
     /// prints them; a warning when the run failed or was cancelled before its end.
     /// </summary>
-    private void Log(PersonId editor, RepublishedEvents sent, bool completed)
+    private void Log(
+        PersonId editor,
+        RepublishedEvents sent,
+        bool completed)
     {
         if (completed)
         {
@@ -156,11 +168,19 @@ public sealed partial class RepublishCourseVersionsHandler(
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Editor {Editor} republished Editorial's course-version events: {Sent}.")]
-    private static partial void Republished(ILogger logger, Guid editor, RepublishedEvents sent);
+    private static partial void Republished(
+        ILogger logger,
+        Guid editor,
+        RepublishedEvents sent);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Editor {Editor}'s republish of Editorial's course-version events ended before its end; committed and sent before: {Sent}.")]
-    private static partial void EndedEarly(ILogger logger, Guid editor, RepublishedEvents sent);
+    private static partial void EndedEarly(
+        ILogger logger,
+        Guid editor,
+        RepublishedEvents sent);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Editor {Editor} asked for a republish while another run was running; refused, nothing sent.")]
-    private static partial void Refused(ILogger logger, Guid editor);
+    private static partial void Refused(
+        ILogger logger,
+        Guid editor);
 }

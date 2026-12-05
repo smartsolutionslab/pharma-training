@@ -5,7 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacie
 /// <see cref="RenewCooldown"/>, and a pharmacy requests at most <see cref="DailyMailCap"/> mails per UTC day
 /// (docs/adr/0004). The host's configuration sets them; <see cref="Default"/> is 10 minutes and 50 mails.
 /// </summary>
-public sealed record InvitationMailLimits(RenewCooldown RenewCooldown, DailyMailCap DailyMailCap)
+public sealed record InvitationMailLimits(
+    RenewCooldown RenewCooldown,
+    DailyMailCap DailyMailCap)
 {
     public const int DefaultRenewCooldownMinutes = 10;
 

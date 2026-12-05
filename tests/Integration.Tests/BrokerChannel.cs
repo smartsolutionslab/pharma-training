@@ -17,7 +17,9 @@ public sealed class BrokerChannel : IAsyncDisposable
 
     internal BrokerConnection Connection { get; }
 
-    internal void Owns(string topic, string subscription) => subscriptions.Add((topic, subscription));
+    internal void Owns(
+        string topic,
+        string subscription) => subscriptions.Add((topic, subscription));
 
     /// <summary>The receiver of a subscription this channel made, named as <see cref="Broker.BindQueueAsync"/> answers it.</summary>
     internal ServiceBusReceiver ReceiverOf(string queue)
@@ -25,7 +27,10 @@ public sealed class BrokerChannel : IAsyncDisposable
         if (!receivers.TryGetValue(queue, out var receiver))
         {
             var (topic, subscription) = Broker.Split(queue);
-            receiver = Connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { ReceiveMode = ServiceBusReceiveMode.ReceiveAndDelete });
+            receiver = Connection.Client.CreateReceiver(
+                topic,
+                subscription,
+                new ServiceBusReceiverOptions { ReceiveMode = ServiceBusReceiveMode.ReceiveAndDelete });
             receivers.Add(queue, receiver);
         }
 

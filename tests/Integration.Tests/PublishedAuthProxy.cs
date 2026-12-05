@@ -24,7 +24,11 @@ internal static class PublishedAuthProxy
     /// The auth proxy as the environment publishes it, its cluster pointed at run mode's Keycloak; dispose it. Each request
     /// it forwards goes into <paramref name="forwarded"/>.
     /// </summary>
-    public static async Task<WebApplication> StartAsync(AspireFixture aspire, string environment, CancellationToken cancellationToken, ConcurrentQueue<string>? forwarded = null)
+    public static async Task<WebApplication> StartAsync(
+        AspireFixture aspire,
+        string environment,
+        CancellationToken cancellationToken,
+        ConcurrentQueue<string>? forwarded = null)
     {
         var keycloakAddress = $"{aspire.App.GetEndpoint("keycloak", "http")}".TrimEnd('/');
         Dictionary<string, string?> settings;
@@ -32,7 +36,10 @@ internal static class PublishedAuthProxy
         {
             var auth = model.Resources.SingleOrDefault(resource => resource.Name == Auth);
             auth.ShouldNotBeNull("Published, there is no auth proxy.");
-            var context = new EnvironmentCallbackContext(model.ExecutionContext, auth, cancellationToken: cancellationToken);
+            var context = new EnvironmentCallbackContext(
+                model.ExecutionContext,
+                auth,
+                cancellationToken: cancellationToken);
             foreach (var callback in auth.Annotations.OfType<EnvironmentCallbackAnnotation>())
             {
                 await callback.Callback(context);
@@ -70,19 +77,25 @@ internal static class PublishedAuthProxy
     }
 
     /// <summary>The proxy's address and the path exactly as written: no dot segment removed, no escape decoded.</summary>
-    public static Uri Raw(WebApplication proxy, string path) =>
-        new($"{proxy.Urls.First().TrimEnd('/')}{path}", new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
+    public static Uri Raw(
+        WebApplication proxy,
+        string path) =>
+        new(
+            $"{proxy.Urls.First().TrimEnd('/')}{path}",
+            new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
 
     /// <summary>A client that stops at every redirect; the caller disposes it.</summary>
-    public static HttpClient Client() => new(new SocketsHttpHandler { AllowAutoRedirect = false }, disposeHandler: true);
+    public static HttpClient Client() => new(
+        new SocketsHttpHandler { AllowAutoRedirect = false },
+        disposeHandler: true);
 
     /// <summary>A setting of the published proxy as it reads it; a destination's address becomes run mode's Keycloak.</summary>
-    private static string Setting(string name, object value, string keycloakAddress)
+    private static string Setting(
+        string name,
+        object value,
+        string keycloakAddress)
     {
-        if (name.EndsWith("__ADDRESS", StringComparison.Ordinal))
-        {
-            return keycloakAddress;
-        }
+        if (name.EndsWith("__ADDRESS", StringComparison.Ordinal)) return keycloakAddress;
 
         return value.ShouldBeOfType<string>($"The auth proxy's setting {name} is not a literal; this test cannot mirror it.");
     }

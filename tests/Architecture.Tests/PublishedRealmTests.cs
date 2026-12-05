@@ -113,7 +113,9 @@ public class PublishedRealmTests
         Value(account, "username").ShouldBe(ErasureServiceAccount);
         Value(account, "enabled").ShouldBe("true");
         Value(account, "serviceAccountClientId").ShouldBe(ErasureClient);
-        Value(account, "clientRoles").ShouldBe("""{"realm-management":["manage-users"]}""", $"{ErasureServiceAccount} must hold realm-management's manage-users alone.");
+        Value(account, "clientRoles").ShouldBe(
+            """{"realm-management":["manage-users"]}""",
+            $"{ErasureServiceAccount} must hold realm-management's manage-users alone.");
         account.ContainsKey("realmRoles").ShouldBeFalse($"{ErasureServiceAccount} must hold no realm role.");
         account.ContainsKey("credentials").ShouldBeFalse($"{ErasureServiceAccount} must have no credentials.");
     }
@@ -132,13 +134,17 @@ public class PublishedRealmTests
         var client = Client(realm, ErasureClient);
 
         client.ShouldNotBeNull($"{relativePath} has no client {ErasureClient}.");
-        Value(client, "fullScopeAllowed").ShouldBe("false", $"{relativePath}'s {ErasureClient} must not have the full scope.");
+        Value(client, "fullScopeAllowed").ShouldBe(
+            "false",
+            $"{relativePath}'s {ErasureClient} must not have the full scope.");
         var mappings = (realm["clientScopeMappings"]?["realm-management"] as JsonArray ?? [])
             .OfType<JsonObject>()
             .Where(mapping => (string?)mapping["client"] == ErasureClient)
             .ToList();
         var mapping = mappings.ShouldHaveSingleItem($"{relativePath} must have one clientScopeMappings entry of realm-management for {ErasureClient}.");
-        Value(mapping, "roles").ShouldBe("""["manage-users"]""", $"{relativePath} must map realm-management's manage-users alone into {ErasureClient}'s scope.");
+        Value(mapping, "roles").ShouldBe(
+            """["manage-users"]""",
+            $"{relativePath} must map realm-management's manage-users alone into {ErasureClient}'s scope.");
     }
 
     [Fact]
@@ -146,7 +152,9 @@ public class PublishedRealmTests
     {
         var realm = Published();
 
-        Value(realm, "registrationAllowed").ShouldBe("false", "The published realm must keep registrationAllowed false until #158 settles brute-force detection, bot protection and enumeration.");
+        Value(realm, "registrationAllowed").ShouldBe(
+            "false",
+            "The published realm must keep registrationAllowed false until #158 settles brute-force detection, bot protection and enumeration.");
         Value(realm, "verifyEmail").ShouldBe("true", "The published realm must have verifyEmail true.");
         Value(realm, "sslRequired").ShouldBe("external", "The published realm must have sslRequired \"external\".");
         Value(realm, "bruteForceProtected").ShouldBe("true", "The published realm must have bruteForceProtected true.");
@@ -154,7 +162,9 @@ public class PublishedRealmTests
             .SingleOrDefault(action => (string?)action?["alias"] == "VERIFY_EMAIL");
         verifyEmail.ShouldNotBeNull("The published realm has no required action VERIFY_EMAIL.");
         Value(verifyEmail, "enabled").ShouldBe("true", "VERIFY_EMAIL must be enabled in the published realm.");
-        Value(verifyEmail, "defaultAction").ShouldBe("true", "VERIFY_EMAIL must be a default action in the published realm.");
+        Value(verifyEmail, "defaultAction").ShouldBe(
+            "true",
+            "VERIFY_EMAIL must be a default action in the published realm.");
     }
 
     [Fact]
@@ -166,8 +176,12 @@ public class PublishedRealmTests
         Value(client, "redirectUris").ShouldBe(
             """["${WEB_ORIGIN}","${WEB_ORIGIN}/"]""",
             $"{WebClient} must redirect to the web app's origin exactly, ${{WEB_ORIGIN}} or ${{WEB_ORIGIN}}/, where oidc-client-ts returns (redirect_uri and post_logout_redirect_uri are window.location.origin); a path wildcard would let an open redirect on the edge's origin receive the code.");
-        Value(client, "webOrigins").ShouldBe("""["${WEB_ORIGIN}"]""", $"{WebClient} must accept ${{WEB_ORIGIN}} alone as a web origin.");
-        Value(client, "directAccessGrantsEnabled").ShouldBe("false", $"{WebClient} must not accept the password grant once published; it exists for local tests alone.");
+        Value(client, "webOrigins").ShouldBe(
+            """["${WEB_ORIGIN}"]""",
+            $"{WebClient} must accept ${{WEB_ORIGIN}} alone as a web origin.");
+        Value(client, "directAccessGrantsEnabled").ShouldBe(
+            "false",
+            $"{WebClient} must not accept the password grant once published; it exists for local tests alone.");
     }
 
     [Fact]
@@ -192,8 +206,12 @@ public class PublishedRealmTests
         var client = Client(Published(), AdminCli);
 
         client.ShouldNotBeNull($"The published realm does not declare {AdminCli}, so Keycloak creates its own on import: a public client that accepts the password grant, at /realms/pharma-training/protocol/openid-connect/token, which the auth proxy forwards from the internet. Declare it with directAccessGrantsEnabled false.");
-        Value(client, "publicClient").ShouldBe("true", $"{AdminCli} must stay a public client, as Keycloak creates it.");
-        Value(client, "directAccessGrantsEnabled").ShouldBe("false", $"{AdminCli} must not accept the password grant in the published realm.");
+        Value(client, "publicClient").ShouldBe(
+            "true",
+            $"{AdminCli} must stay a public client, as Keycloak creates it.");
+        Value(client, "directAccessGrantsEnabled").ShouldBe(
+            "false",
+            $"{AdminCli} must not accept the password grant in the published realm.");
     }
 
     [Fact]
@@ -201,13 +219,19 @@ public class PublishedRealmTests
     {
         var realm = Published();
 
-        Value(realm, "eventsEnabled").ShouldBe("true", "The published realm must record user events (eventsEnabled true), so failed logins can be traced.");
+        Value(realm, "eventsEnabled").ShouldBe(
+            "true",
+            "The published realm must record user events (eventsEnabled true), so failed logins can be traced.");
         if (realm["enabledEventTypes"] is JsonArray types)
         {
-            types.Select(type => (string?)type).ShouldContain("LOGIN_ERROR", $"The published realm records the event types {types.ToJsonString()}, without LOGIN_ERROR: a failed login leaves no trace.");
+            types.Select(type => (string?)type).ShouldContain(
+                "LOGIN_ERROR",
+                $"The published realm records the event types {types.ToJsonString()}, without LOGIN_ERROR: a failed login leaves no trace.");
         }
 
-        Value(realm, "adminEventsEnabled").ShouldBe("true", "The published realm must record admin events (adminEventsEnabled true), so a change to its users, roles or clients can be traced.");
+        Value(realm, "adminEventsEnabled").ShouldBe(
+            "true",
+            "The published realm must record admin events (adminEventsEnabled true), so a change to its users, roles or clients can be traced.");
     }
 
     [Theory]
@@ -219,7 +243,10 @@ public class PublishedRealmTests
 
         long.TryParse(expiration, System.Globalization.CultureInfo.InvariantCulture, out var seconds).ShouldBeTrue(
             $"{relativePath} sets no eventsExpiration: Keycloak then keeps login events forever, past an erased account (#448, docs/adr/0040).");
-        seconds.ShouldBeInRange(1, LongestEventsExpiration, $"{relativePath} keeps login events for {seconds} s; docs/adr/0040 allows at most {LongestEventsExpiration} s (30 days).");
+        seconds.ShouldBeInRange(
+            1,
+            LongestEventsExpiration,
+            $"{relativePath} keeps login events for {seconds} s; docs/adr/0040 allows at most {LongestEventsExpiration} s (30 days).");
     }
 
     // Keycloak keeps admin events under a realm attribute of their own, adminEventsExpiration, in seconds (#453).
@@ -229,11 +256,16 @@ public class PublishedRealmTests
     public void Admin_events_expire_within_the_period_the_adr_records(string relativePath)
     {
         var realm = Read(relativePath);
-        var expiration = realm["attributes"] is JsonObject attributes ? Value(attributes, "adminEventsExpiration") : "(missing)";
+        var expiration = realm["attributes"] is JsonObject attributes ? Value(
+            attributes,
+            "adminEventsExpiration") : "(missing)";
 
         long.TryParse(expiration, System.Globalization.CultureInfo.InvariantCulture, out var seconds).ShouldBeTrue(
             $"{relativePath} sets no attributes.adminEventsExpiration: Keycloak then keeps admin events forever, with the user representations they hold, past an erased account (#453, docs/adr/0040).");
-        seconds.ShouldBeInRange(1, LongestEventsExpiration, $"{relativePath} keeps admin events for {seconds} s; docs/adr/0040 allows at most {LongestEventsExpiration} s (30 days).");
+        seconds.ShouldBeInRange(
+            1,
+            LongestEventsExpiration,
+            $"{relativePath} keeps admin events for {seconds} s; docs/adr/0040 allows at most {LongestEventsExpiration} s (30 days).");
     }
 
     [Fact]
@@ -243,8 +275,14 @@ public class PublishedRealmTests
 
         Value(realm, "bruteForceProtected").ShouldBe("true", "The published realm must have bruteForceProtected true.");
         var failures = Value(realm, "failureFactor");
-        int.TryParse(failures, System.Globalization.CultureInfo.InvariantCulture, out var factor).ShouldBeTrue($"The published realm must state its failureFactor, at most {MostFailures}; Keycloak's default is 30. It is {failures}.");
-        factor.ShouldBeInRange(1, MostFailures, $"The published realm's failureFactor must be from 1 to {MostFailures}.");
+        int.TryParse(
+            failures,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var factor).ShouldBeTrue($"The published realm must state its failureFactor, at most {MostFailures}; Keycloak's default is 30. It is {failures}.");
+        factor.ShouldBeInRange(
+            1,
+            MostFailures,
+            $"The published realm's failureFactor must be from 1 to {MostFailures}.");
     }
 
     // The port, STARTTLS and authentication come from Keycloak's environment, which the AppHost sets per deployment:
@@ -281,7 +319,9 @@ public class PublishedRealmTests
     {
         var clients = Read(relativePath)["clients"] as JsonArray ?? [];
 
-        clients.OfType<JsonObject>().Select(client => (string?)client["clientId"]).ShouldNotContain("x1-runner", $"{relativePath} declares the client x1-runner.");
+        clients.OfType<JsonObject>().Select(client => (string?)client["clientId"]).ShouldNotContain(
+            "x1-runner",
+            $"{relativePath} declares the client x1-runner.");
     }
 
     [Fact]
@@ -344,11 +384,15 @@ public class PublishedRealmTests
         return copy;
     }
 
-    private static JsonObject? Client(JsonNode realm, string clientId) =>
+    private static JsonObject? Client(
+        JsonNode realm,
+        string clientId) =>
         (realm["clients"] as JsonArray ?? []).OfType<JsonObject>().SingleOrDefault(client => (string?)client["clientId"] == clientId);
 
     /// <summary>A property as JSON text, strings unquoted; "(missing)" where there is none.</summary>
-    private static string Value(JsonNode node, string property) =>
+    private static string Value(
+        JsonNode node,
+        string property) =>
         node[property] switch
         {
             null => "(missing)",
@@ -357,7 +401,11 @@ public class PublishedRealmTests
         };
 
     /// <summary>Every path at which two JSON values differ, with both values.</summary>
-    private static void Compare(string path, JsonNode? development, JsonNode? published, List<string> differences)
+    private static void Compare(
+        string path,
+        JsonNode? development,
+        JsonNode? published,
+        List<string> differences)
     {
         switch (development, published)
         {

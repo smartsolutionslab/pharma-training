@@ -14,7 +14,10 @@ public class LearningCallerTests
     [InlineData(null, null, false)]
     [InlineData("sub", "not-a-guid", false)]
     [InlineData("sub", "00000000-0000-0000-0000-000000000000", false)]
-    public void The_caller_is_the_subject_when_it_is_a_guid(string? type, string? subject, bool isPerson)
+    public void The_caller_is_the_subject_when_it_is_a_guid(
+        string? type,
+        string? subject,
+        bool isPerson)
     {
         List<Claim> claims = [new("name", "Erika Mustermann")];
         if (type is not null && subject is not null)
@@ -22,7 +25,9 @@ public class LearningCallerTests
             claims.Add(new Claim(type, subject));
         }
 
-        var person = LearningCaller.PersonOf(new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer")));
+        var person = LearningCaller.PersonOf(new ClaimsPrincipal(new ClaimsIdentity(
+            claims,
+            authenticationType: "Bearer")));
 
         person.HasValue.ShouldBe(isPerson);
         if (isPerson)

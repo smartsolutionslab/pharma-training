@@ -40,123 +40,130 @@ public static class Migrations
     // The connection string the service logs in with, whose role the runner creates and grants.
     private const string ApplicationVariable = "ConnectionStrings__application";
 
-    /// <summary>Published, the <c>migrations</c> job that carries the MigrationRunner's image; nothing in run mode.</summary>
-    public static IResourceBuilder<DotnetProjectResource>? AddMigrations(this IDistributedApplicationBuilder builder)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        if (!builder.ExecutionContext.IsPublishMode)
+        /// <summary>Published, the <c>migrations</c> job that carries the MigrationRunner's image; nothing in run mode.</summary>
+        public IResourceBuilder<DotnetProjectResource>? AddMigrations()
         {
-            return null;
-        }
+            ArgumentNullException.ThrowIfNull(builder);
 
-        // No reference and no environment of its own: no secret, no Key Vault reference and no identity besides the
-        // registry's, which pulls the image. Its only purpose is that the image is built and pushed.
-        return builder.AddDotnetProject(Name, ProjectPath)
-            .PublishAsAzureContainerAppJob((_, job) =>
+            if (!builder.ExecutionContext.IsPublishMode) return null;
+
+            // No reference and no environment of its own: no secret, no Key Vault reference and no identity besides the
+            // registry's, which pulls the image. Its only purpose is that the image is built and pushed.
+            return builder.AddDotnetProject(Name, ProjectPath)
+                .PublishAsAzureContainerAppJob((_, job) =>
+                {
+                    job.Configuration.TriggerType = ContainerAppJobTriggerType.Manual;
+                    job.Configuration.ManualTriggerConfig = new JobConfigurationManualTriggerConfig { Parallelism = 1, ReplicaCompletionCount = 1 };
+                    job.Configuration.ReplicaRetryLimit = 0;
+                    job.Configuration.ReplicaTimeout = 1800;
+                });
+        }
+    }
+
+    extension(IResourceBuilder<DotnetProjectResource> service)
+    {
+        /// <summary>
+        /// Runs <paramref name="module"/>'s migrations in <paramref name="database"/> before <paramref name="service"/>: in run
+        /// mode as a project the service waits for, published as the service's init container running
+        /// <paramref name="migrations"/>' image.
+        /// </summary>
+        public IResourceBuilder<DotnetProjectResource> RunsMigrationsFirst(
+            string module,
+            IResourceBuilder<IResourceWithConnectionString> database,
+            IResourceBuilder<DotnetProjectResource>? migrations,
+            DeploymentSecrets secrets)
+        {
+            ArgumentNullException.ThrowIfNull(service);
+            ArgumentException.ThrowIfNullOrWhiteSpace(module);
+            ArgumentNullException.ThrowIfNull(database);
+            ArgumentNullException.ThrowIfNull(secrets);
+
+            if (!service.ApplicationBuilder.ExecutionContext.IsPublishMode)
             {
-                job.Configuration.TriggerType = ContainerAppJobTriggerType.Manual;
-                job.Configuration.ManualTriggerConfig = new JobConfigurationManualTriggerConfig { Parallelism = 1, ReplicaCompletionCount = 1 };
-                job.Configuration.ReplicaRetryLimit = 0;
-                job.Configuration.ReplicaTimeout = 1800;
-            });
+                var runner = service.ApplicationBuilder.AddDotnetProject($"{module}-migrations", ProjectPath)
+                    .WithConnectionStringsOnly(secrets)
+                    .WithReference(database, "database")
+                    .WithEnvironment(ModuleVariable, module)
+                    .WaitFor(database);
+                return service.WaitForCompletion(runner);
+            }
+
+            if (migrations is null)
+            {
+                throw new InvalidOperationException($"Published, {service.Resource.Name}'s migrations run as its init container from the migrations job's image; pass the job AddMigrations returned.");
+            }
+
+            return service.RunsInitContainer(migrations, database, secrets, ModuleVariable, module);
+        }
     }
 
-    /// <summary>
-    /// Runs <paramref name="module"/>'s migrations in <paramref name="database"/> before <paramref name="service"/>: in run
-    /// mode as a project the service waits for, published as the service's init container running
-    /// <paramref name="migrations"/>' image.
-    /// </summary>
-    public static IResourceBuilder<DotnetProjectResource> RunsMigrationsFirst(
-        this IResourceBuilder<DotnetProjectResource> service,
-        string module,
-        IResourceBuilder<IResourceWithConnectionString> database,
-        IResourceBuilder<DotnetProjectResource>? migrations,
-        DeploymentSecrets secrets)
+    extension(IResourceBuilder<ContainerResource> app)
     {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentException.ThrowIfNullOrWhiteSpace(module);
-        ArgumentNullException.ThrowIfNull(database);
-        ArgumentNullException.ThrowIfNull(secrets);
-
-        if (!service.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        /// <summary>
+        /// Published, ensures the role <paramref name="app"/> logs in to <paramref name="database"/> as, and the schema it owns
+        /// there, <paramref name="schema"/>, before <paramref name="app"/> starts: <paramref name="migrations"/>' image as its
+        /// init container in the role-only mode. In run mode nothing: Keycloak keeps its data on its own volume.
+        /// </summary>
+        public IResourceBuilder<ContainerResource> EnsuresOwnedSchemaFirst(
+            string schema,
+            IResourceBuilder<IResourceWithConnectionString> database,
+            IResourceBuilder<DotnetProjectResource>? migrations,
+            DeploymentSecrets secrets)
         {
-            var runner = service.ApplicationBuilder.AddDotnetProject($"{module}-migrations", ProjectPath)
-                .WithConnectionStringsOnly(secrets)
-                .WithReference(database, "database")
-                .WithEnvironment(ModuleVariable, module)
-                .WaitFor(database);
-            return service.WaitForCompletion(runner);
-        }
+            ArgumentNullException.ThrowIfNull(app);
+            ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+            ArgumentNullException.ThrowIfNull(database);
+            ArgumentNullException.ThrowIfNull(secrets);
 
-        if (migrations is null)
-        {
-            throw new InvalidOperationException($"Published, {service.Resource.Name}'s migrations run as its init container from the migrations job's image; pass the job AddMigrations returned.");
-        }
+            if (!app.ApplicationBuilder.ExecutionContext.IsPublishMode) return app;
 
-        return service.RunsInitContainer(migrations, database, secrets, ModuleVariable, module);
+            if (migrations is null)
+            {
+                throw new InvalidOperationException($"Published, {app.Resource.Name}'s role is ensured by its init container from the migrations job's image; pass the job AddMigrations returned.");
+            }
+
+            return app.RunsInitContainer(migrations, database, secrets, OwnedSchemaVariable, schema);
+        }
     }
 
-    /// <summary>
-    /// Published, ensures the role <paramref name="app"/> logs in to <paramref name="database"/> as, and the schema it owns
-    /// there, <paramref name="schema"/>, before <paramref name="app"/> starts: <paramref name="migrations"/>' image as its
-    /// init container in the role-only mode. In run mode nothing: Keycloak keeps its data on its own volume.
-    /// </summary>
-    public static IResourceBuilder<ContainerResource> EnsuresOwnedSchemaFirst(
-        this IResourceBuilder<ContainerResource> app,
-        string schema,
-        IResourceBuilder<IResourceWithConnectionString> database,
-        IResourceBuilder<DotnetProjectResource>? migrations,
-        DeploymentSecrets secrets)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
-        ArgumentNullException.ThrowIfNull(database);
-        ArgumentNullException.ThrowIfNull(secrets);
-
-        if (!app.ApplicationBuilder.ExecutionContext.IsPublishMode)
-        {
-            return app;
-        }
-
-        if (migrations is null)
-        {
-            throw new InvalidOperationException($"Published, {app.Resource.Name}'s role is ensured by its init container from the migrations job's image; pass the job AddMigrations returned.");
-        }
-
-        return app.RunsInitContainer(migrations, database, secrets, OwnedSchemaVariable, schema);
-    }
-
-    /// <summary>
-    /// The init container <c>migrations</c> of a published app, a project or a container: <paramref name="migrations"/>'
-    /// image, with the database's administrator and role connection strings under the app's migrations identity and
-    /// <paramref name="mode"/> set to <paramref name="value"/>.
-    /// </summary>
-    private static IResourceBuilder<T> RunsInitContainer<T>(
-        this IResourceBuilder<T> app,
-        IResourceBuilder<DotnetProjectResource> migrations,
-        IResourceBuilder<IResourceWithConnectionString> database,
-        DeploymentSecrets secrets,
-        string mode,
-        string value)
+    extension<T>(IResourceBuilder<T> app)
         where T : IComputeResource, IResourceWithWaitSupport
     {
-        var own = app.IdentityOf();
-        var init = new InitContainerAnnotation(
-            Name,
-            migrations.Resource,
-            app.AdditionalIdentity(Name),
-            new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                [mode] = value,
-                [AdministratorVariable] = AdministratorSecret(database.Resource),
-                [ApplicationVariable] = Databases.RoleConnectionString(database, secrets),
-            });
-        // Container Apps ignores waits; the publish pipeline orders the app's deployment after the job's image is pushed.
-        // As PublishAsAzureContainerApp would, for a project or a container alike.
-        return app.WithAnnotation(init)
-            .WaitFor(migrations)
-            .WithAnnotation(new AzureContainerAppCustomizationAnnotation((infrastructure, containerApp) => AddInitContainer(infrastructure, containerApp, init, own)));
+        /// <summary>
+        /// The init container <c>migrations</c> of a published app, a project or a container: <paramref name="migrations"/>'
+        /// image, with the database's administrator and role connection strings under the app's migrations identity and
+        /// <paramref name="mode"/> set to <paramref name="value"/>.
+        /// </summary>
+        private IResourceBuilder<T> RunsInitContainer(
+            IResourceBuilder<DotnetProjectResource> migrations,
+            IResourceBuilder<IResourceWithConnectionString> database,
+            DeploymentSecrets secrets,
+            string mode,
+            string value)
+        {
+            var own = app.IdentityOf();
+            var init = new InitContainerAnnotation(
+                Name,
+                migrations.Resource,
+                app.AdditionalIdentity(Name),
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    [mode] = value,
+                    [AdministratorVariable] = AdministratorSecret(database.Resource),
+                    [ApplicationVariable] = Databases.RoleConnectionString(database, secrets),
+                });
+            // Container Apps ignores waits; the publish pipeline orders the app's deployment after the job's image is pushed.
+            // As PublishAsAzureContainerApp would, for a project or a container alike.
+            return app.WithAnnotation(init)
+                .WaitFor(migrations)
+                .WithAnnotation(new AzureContainerAppCustomizationAnnotation((infrastructure, containerApp) => AddInitContainer(
+                    infrastructure,
+                    containerApp,
+                    init,
+                    own)));
+        }
     }
 
     /// <summary>
@@ -172,12 +179,12 @@ public static class Migrations
             : throw new InvalidOperationException($"{database.Name}'s connection string should be one Key Vault secret once published; it holds {secrets.Count}.");
     }
 
-    private static void Collect(object? value, List<IAzureKeyVaultSecretReference> secrets, HashSet<object> seen)
+    private static void Collect(
+        object? value,
+        List<IAzureKeyVaultSecretReference> secrets,
+        HashSet<object> seen)
     {
-        if (value is null || !seen.Add(value))
-        {
-            return;
-        }
+        if (value is null || !seen.Add(value)) return;
 
         switch (value)
         {
@@ -205,9 +212,15 @@ public static class Migrations
     /// resolved by the init container's identity, and the identities' lifecycles. Its environment never reaches the main
     /// container, which <c>WithEnvironment</c> would give it.
     /// </summary>
-    private static void AddInitContainer(AzureResourceInfrastructure infrastructure, ContainerApp app, InitContainerAnnotation init, AzureUserAssignedIdentityResource own)
+    private static void AddInitContainer(
+        AzureResourceInfrastructure infrastructure,
+        ContainerApp app,
+        InitContainerAnnotation init,
+        AzureUserAssignedIdentityResource own)
     {
-        var image = new ContainerImageReference(init.Image).AsProvisioningParameter(infrastructure, $"{Infrastructure.NormalizeBicepIdentifier(init.Image.Name)}_containerimage");
+        var image = new ContainerImageReference(init.Image).AsProvisioningParameter(
+            infrastructure,
+            $"{Infrastructure.NormalizeBicepIdentifier(init.Image.Name)}_containerimage");
         BicepValue<string> identity = init.Identity.Id.AsProvisioningParameter(infrastructure);
         BicepValue<string> ownIdentity = own.Id.AsProvisioningParameter(infrastructure);
 

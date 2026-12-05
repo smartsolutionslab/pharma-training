@@ -21,18 +21,23 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
         Ensure.That(model).IsNotNull();
 
         var (deploy, problem) = Workflows.Load("deploy.yml");
-        if (deploy is null)
-        {
-            return [problem!];
-        }
+        if (deploy is null) return [problem!];
 
         List<string> violations = [];
-        foreach (var (id, job) in Workflows.Jobs(deploy).Where(job => Workflows.Scalar(job.Job, "environment") is not null))
+        foreach (var (id, job) in Workflows.Jobs(deploy).Where(job => Workflows.Scalar(
+            job.Job,
+            "environment") is not null))
         {
             var steps = Workflows.Steps(job).ToList();
-            var login = steps.FindIndex(step => Workflows.Scalar(step, "uses")?.StartsWith("azure/login@", StringComparison.Ordinal) == true);
-            var check = steps.FindIndex(step => Workflows.Scalar(step, "run")?.Contains($"bash {Script}", StringComparison.Ordinal) == true);
-            var deploys = steps.FindIndex(step => Workflows.Scalar(step, "run")?.Contains("aspire\" deploy", StringComparison.Ordinal) == true);
+            var login = steps.FindIndex(step => Workflows.Scalar(
+                step,
+                "uses")?.StartsWith("azure/login@", StringComparison.Ordinal) == true);
+            var check = steps.FindIndex(step => Workflows.Scalar(
+                step,
+                "run")?.Contains($"bash {Script}", StringComparison.Ordinal) == true);
+            var deploys = steps.FindIndex(step => Workflows.Scalar(
+                step,
+                "run")?.Contains("aspire\" deploy", StringComparison.Ordinal) == true);
             if (check < 0 || login < 0 || deploys < 0 || check < login || check > deploys)
             {
                 violations.Add($"deploy.yml job '{id}' does not run `bash {Script}` after azure/login and before its aspire deploy step.");
@@ -42,7 +47,9 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
         var root = RepositoryRoot();
         var scriptPath = Path.Combine(root, Script);
         var readme = File.ReadAllLines(Path.Combine(root, "README.md"));
-        var setup = readme.FirstOrDefault(line => line.StartsWith("1. **Resource providers**", StringComparison.Ordinal));
+        var setup = readme.FirstOrDefault(line => line.StartsWith(
+            "1. **Resource providers**",
+            StringComparison.Ordinal));
         if (setup is null)
         {
             violations.Add("README.md has no one-time setup step '1. **Resource providers**' listing the providers to register.");
@@ -68,7 +75,11 @@ public sealed partial class DeployChecksTheResourceProvidersFirst : IArchitectur
 
         violations.AddRange(readme
             .Select((line, index) => (line, number: index + 1))
-            .Where(entry => entry.line.Contains("az provider register", StringComparison.Ordinal) && !Register().Matches(entry.line).All(match => match.Value.Contains("--wait", StringComparison.Ordinal)))
+            .Where(entry => entry.line.Contains(
+                "az provider register",
+                StringComparison.Ordinal) && !Register().Matches(entry.line).All(match => match.Value.Contains(
+                    "--wait",
+                    StringComparison.Ordinal)))
             .Select(entry => $"README.md:{entry.number}: runs `az provider register` without --wait; the deploy checks the provider is registered, which takes minutes."));
 
         return violations;

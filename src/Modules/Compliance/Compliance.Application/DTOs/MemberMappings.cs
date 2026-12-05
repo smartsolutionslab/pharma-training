@@ -4,10 +4,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
 
 public static class MemberMappings
 {
-    public static ComplianceMemberDto ToDto(this CurrentMembership membership)
+    extension(CurrentMembership membership)
     {
-        Ensure.That(membership).IsNotNull();
+        public ComplianceMemberDto ToDto()
+        {
+            Ensure.That(membership).IsNotNull();
 
-        return new ComplianceMemberDto(membership.Person.Value, membership.Name?.Value ?? string.Empty, membership.JobFunction.ToDto());
+            return new ComplianceMemberDto(
+                membership.Person.Value,
+                membership.Name?.Value ?? string.Empty,
+                membership.JobFunction.ToDto());
+        }
     }
 }

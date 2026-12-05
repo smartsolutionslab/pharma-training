@@ -31,7 +31,9 @@ public class AssessmentResponsesCarryNoSolutionsTests
         var violations = AssessmentResponsesCarryNoSolutions.Violations([typeof(ProbeResponseWithDefinition)]).ToList();
 
         violations.ShouldContain(violation =>
-            violation.Contains($"{nameof(ProbeResponseWithDefinition)}.{nameof(ProbeResponseWithDefinition.Definition)}", StringComparison.Ordinal)
+            violation.Contains(
+                $"{nameof(ProbeResponseWithDefinition)}.{nameof(ProbeResponseWithDefinition.Definition)}",
+                StringComparison.Ordinal)
             && violation.Contains(nameof(TestDefinition), StringComparison.Ordinal));
     }
 
@@ -100,7 +102,9 @@ public class AssessmentResponsesCarryNoSolutionsTests
     public void The_rule_passes_on_the_assessment_module() =>
         new AssessmentResponsesCarryNoSolutions().Violations(ArchitectureModel.Load()).ShouldBeEmpty();
 
-    private static List<Type> TypesOf(ArchitectureModel model, string assembly) =>
+    private static List<Type> TypesOf(
+        ArchitectureModel model,
+        string assembly) =>
         model.ModuleAssemblies
             .Where(candidate => candidate.GetName().Name == assembly)
             .SelectMany(candidate => candidate.GetTypes())
@@ -112,5 +116,7 @@ public class AssessmentResponsesCarryNoSolutionsTests
         && !contract.ContainsGenericParameters
         && (contract.GetGenericTypeDefinition() == typeof(IQuery<>) || contract.GetGenericTypeDefinition() == typeof(ICommand<>));
 
-    private static bool IsCompilerGenerated(Type type) => type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
+    private static bool IsCompilerGenerated(Type type) => type.IsDefined(
+        typeof(CompilerGeneratedAttribute),
+        inherit: false);
 }

@@ -13,10 +13,7 @@ public sealed class UserRateLimits
     {
         Ensure.That(limit).IsNotNull();
 
-        if (limits.TryAdd(limit.Name, limit))
-        {
-            return Option<string>.None;
-        }
+        if (limits.TryAdd(limit.Name, limit)) return Option<string>.None;
 
         return Option<string>.Some($"The rate limit '{limit.Name}' is registered twice; a module registers each of its limits once, under a name of its own.");
     }
@@ -25,10 +22,7 @@ public sealed class UserRateLimits
     {
         Ensure.That(name).IsNotNull();
 
-        if (limits.TryGetValue(name, out var limit))
-        {
-            return Option<UserRateLimit>.Some(limit);
-        }
+        if (limits.TryGetValue(name, out var limit)) return Option<UserRateLimit>.Some(limit);
 
         return Option<UserRateLimit>.None;
     }

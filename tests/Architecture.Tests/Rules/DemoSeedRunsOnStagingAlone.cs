@@ -37,10 +37,7 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
         foreach (var name in Workflows.Names())
         {
             var (workflow, _) = Workflows.Load(name);
-            if (workflow is null)
-            {
-                continue;
-            }
+            if (workflow is null) continue;
 
             foreach (var (id, job) in Workflows.Jobs(workflow))
             {
@@ -92,13 +89,17 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
             yield return $"{Workflow} runs on [{string.Join(", ", triggers)}]; it runs on workflow_dispatch and workflow_run alone.";
         }
 
-        foreach (var trigger in Triggers.Where(trigger => Workflows.Value(Workflows.Value(on, trigger), "inputs") is not null))
+        foreach (var trigger in Triggers.Where(trigger => Workflows.Value(
+            Workflows.Value(on, trigger),
+            "inputs") is not null))
         {
             yield return $"{Workflow} takes inputs on {trigger}; no input may name an environment, so it takes none.";
         }
 
         var permissions = Workflows.Value(run, "permissions") as YamlMappingNode;
-        if (permissions is null || permissions.Children.Count != 1 || Workflows.Scalar(permissions, "contents") != "read")
+        if (permissions is null || permissions.Children.Count != 1 || Workflows.Scalar(
+            permissions,
+            "contents") != "read")
         {
             yield return $"{Workflow}'s permissions are not contents: read alone.";
         }
@@ -133,7 +134,10 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
 
             foreach (var (key, secret) in SeederSecrets)
             {
-                if (!env.Any(entry => entry.Name == key && entry.Value.Replace(" ", string.Empty, StringComparison.Ordinal) == $"${{{{secrets.{secret}}}}}"))
+                if (!env.Any(entry => entry.Name == key && entry.Value.Replace(
+                    " ",
+                    string.Empty,
+                    StringComparison.Ordinal) == $"${{{{secrets.{secret}}}}}"))
                 {
                     yield return $"{Workflow} job '{id}' does not set {key} from the staging secret {secret}.";
                 }

@@ -15,10 +15,7 @@ public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestion> Ques
     {
         Ensure.That(request).IsNotNull();
 
-        if (Questions.Count != request.Questions.Value)
-        {
-            return Malformed(TestDraftDefect.WrongCount);
-        }
+        if (Questions.Count != request.Questions.Value) return Malformed(TestDraftDefect.WrongCount);
 
         List<DraftedQuestion> drafted = [];
         foreach (var question in Questions)
@@ -44,10 +41,7 @@ public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestion> Ques
                 options.Add((answer, option.Correct ? Correctness.Correct : Correctness.Incorrect));
             }
 
-            if (options.Count > DraftedQuestion.MaxOptions)
-            {
-                return Malformed(TestDraftDefect.TooManyOptions);
-            }
+            if (options.Count > DraftedQuestion.MaxOptions) return Malformed(TestDraftDefect.TooManyOptions);
 
             var type = question.Type == TestDraftAnswerType.MultipleChoice ? QuestionType.MultipleChoice : QuestionType.SingleChoice;
             drafted.Add(new DraftedQuestion(text, type, request.Chapters[question.Chapter - 1].Id, options));

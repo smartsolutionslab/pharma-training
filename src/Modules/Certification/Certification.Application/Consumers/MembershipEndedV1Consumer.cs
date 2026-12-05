@@ -9,9 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Con
 /// membership is kept, and still names the holder of a certificate.
 /// It deduplicates on the membership id, not on <c>Metadata.EventIdentifier</c>: for a fact only ever inserted that is stronger, since it also absorbs a re-publish under a new identifier.
 /// </summary>
-public sealed class MembershipEndedV1Consumer(IMembershipStore memberships, ICertificationUnitOfWork unitOfWork)
+public sealed class MembershipEndedV1Consumer(
+    IMembershipStore memberships,
+    ICertificationUnitOfWork unitOfWork)
 {
-    public async Task HandleAsync(MembershipEndedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipEndedV1 message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.MembershipId).IsNotEmpty();
@@ -19,12 +23,13 @@ public sealed class MembershipEndedV1Consumer(IMembershipStore memberships, ICer
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
         var membership = MembershipId.From(message.MembershipId);
-        if (await memberships.IsEndedAsync(membership, cancellationToken))
-        {
-            return;
-        }
+        if (await memberships.IsEndedAsync(membership, cancellationToken)) return;
 
-        memberships.Add(MembershipEnding.Of(membership, PersonId.From(message.PersonId), PharmacyId.From(message.PharmacyId), Timestamp.From(message.EndedAt)));
+        memberships.Add(MembershipEnding.Of(
+            membership,
+            PersonId.From(message.PersonId),
+            PharmacyId.From(message.PharmacyId),
+            Timestamp.From(message.EndedAt)));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

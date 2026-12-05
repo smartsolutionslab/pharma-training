@@ -22,7 +22,9 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
     private const string SecretParameter = "keycloak-erasure-client-secret";
 
-    private static readonly Uri TokenEndpoint = new($"/realms/{KeycloakAdmin.Realm}/protocol/openid-connect/token", UriKind.Relative);
+    private static readonly Uri TokenEndpoint = new(
+        $"/realms/{KeycloakAdmin.Realm}/protocol/openid-connect/token",
+        UriKind.Relative);
 
     private readonly KeycloakAdmin keycloak = new(aspire);
 
@@ -32,7 +34,10 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var identity = keycloak.Identity();
 
-        using var response = await MintAsync(identity, await keycloak.ParameterAsync(SecretParameter, cancellationToken), cancellationToken);
+        using var response = await MintAsync(
+            identity,
+            await keycloak.ParameterAsync(SecretParameter, cancellationToken),
+            cancellationToken);
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
@@ -48,7 +53,9 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
         using var response = await MintAsync(identity, "not-the-secret", cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Unauthorized,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]
@@ -58,7 +65,9 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
         var address = $"erasure-client-{Guid.CreateVersion7():N}@example.com";
         var user = await keycloak.CreateUserAsync(address, emailVerified: true, cancellationToken);
         using var identity = keycloak.Identity();
-        identity.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await ClientTokenAsync(identity, cancellationToken));
+        identity.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await ClientTokenAsync(identity, cancellationToken));
         var path = new Uri($"/admin/realms/{KeycloakAdmin.Realm}/users/{user:D}", UriKind.Relative);
 
         using var read = await identity.GetAsync(path, cancellationToken);
@@ -68,7 +77,9 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
         account.EmailVerified.ShouldBeTrue();
 
         using var deleted = await identity.DeleteAsync(path, cancellationToken);
-        deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync(cancellationToken));
+        deleted.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await deleted.Content.ReadAsStringAsync(cancellationToken));
 
         using var gone = await identity.GetAsync(path, cancellationToken);
         gone.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -107,7 +118,10 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
     public async Task A_delegated_realm_administrator_is_marked_as_staff(bool delegated)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var user = await keycloak.CreateUserAsync($"erasure-delegated-{Guid.CreateVersion7():N}@example.com", emailVerified: true, cancellationToken);
+        var user = await keycloak.CreateUserAsync(
+            $"erasure-delegated-{Guid.CreateVersion7():N}@example.com",
+            emailVerified: true,
+            cancellationToken);
         try
         {
             if (delegated)
@@ -121,7 +135,9 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
             var found = await accounts.FindAsync(PersonId.From(user), cancellationToken);
 
             found.HasValue.ShouldBeTrue("the user exists in the realm");
-            found.Value.HoldsStaffRole.ShouldBe(delegated, "a realm-management client role, and only one, marks a delegated realm administrator");
+            found.Value.HoldsStaffRole.ShouldBe(
+                delegated,
+                "a realm-management client role, and only one, marks a delegated realm administrator");
             found.Value.IsServiceAccount.ShouldBeFalse();
         }
         finally
@@ -178,10 +194,16 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
                 realmRoles.EnumerateArray().Select(role => role.GetString()).ShouldBeEmpty("the erasure client's token must carry no realm role, even one its service account holds");
             }
 
-            root.TryGetProperty("resource_access", out var resourceAccess).ShouldBeTrue("the erasure client's token must carry realm-management's manage-users");
-            resourceAccess.EnumerateObject().Select(client => client.Name).ShouldBe(["realm-management"], "the erasure client's token must carry no role of another client");
+            root.TryGetProperty(
+                "resource_access",
+                out var resourceAccess).ShouldBeTrue("the erasure client's token must carry realm-management's manage-users");
+            resourceAccess.EnumerateObject().Select(client => client.Name).ShouldBe(
+                ["realm-management"],
+                "the erasure client's token must carry no role of another client");
             resourceAccess.GetProperty("realm-management").GetProperty("roles").EnumerateArray().Select(role => role.GetString())
-                .ShouldBe(["manage-users"], "the erasure client's token must carry realm-management's manage-users alone");
+                .ShouldBe(
+                    ["manage-users"],
+                    "the erasure client's token must carry realm-management's manage-users alone");
         }
         finally
         {
@@ -190,7 +212,9 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
     }
 
     /// <summary>Organisation's own reader over Keycloak's admin API, as the erasure client, at Keycloak's internal address.</summary>
-    private async Task<KeycloakAccounts> AccountsAsync(HttpClient http, CancellationToken cancellationToken) =>
+    private async Task<KeycloakAccounts> AccountsAsync(
+        HttpClient http,
+        CancellationToken cancellationToken) =>
         new(
             http,
             Options.Create(new KeycloakAccountsSettings
@@ -201,7 +225,10 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
                 ClientSecret = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
             }));
 
-    private static async Task<HttpResponseMessage> MintAsync(HttpClient identity, string secret, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> MintAsync(
+        HttpClient identity,
+        string secret,
+        CancellationToken cancellationToken)
     {
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -212,9 +239,14 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
         return await identity.PostAsync(TokenEndpoint, form, cancellationToken);
     }
 
-    private async Task<string> ClientTokenAsync(HttpClient identity, CancellationToken cancellationToken)
+    private async Task<string> ClientTokenAsync(
+        HttpClient identity,
+        CancellationToken cancellationToken)
     {
-        using var response = await MintAsync(identity, await keycloak.ParameterAsync(SecretParameter, cancellationToken), cancellationToken);
+        using var response = await MintAsync(
+            identity,
+            await keycloak.ParameterAsync(SecretParameter, cancellationToken),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
         var token = await response.Content.ReadFromJsonAsync<ClientToken>(cancellationToken);
         return token.ShouldNotBeNull().AccessToken;
@@ -237,5 +269,8 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
     private sealed record ClientToken([property: JsonPropertyName("access_token")] string AccessToken);
 
-    private sealed record RealmUser(string Id, string? Email, bool EmailVerified);
+    private sealed record RealmUser(
+        string Id,
+        string? Email,
+        bool EmailVerified);
 }

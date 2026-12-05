@@ -13,7 +13,9 @@ public class InvitationRecipientIdTests
     [Theory]
     [InlineData("anna@example.org", "fc1749a6-95e2-8b8c-b3ab-6896dff8d819")]
     [InlineData("sender@example.com", "7a04494b-ab30-8f69-a797-7813345d57f6")]
-    public void The_id_of_an_address_is_derived_and_never_changes(string address, string expected) =>
+    public void The_id_of_an_address_is_derived_and_never_changes(
+        string address,
+        string expected) =>
         InvitationRecipientId.For(EmailAddress.From(address)).Value.ShouldBe(Guid.Parse(expected));
 
     [Fact]

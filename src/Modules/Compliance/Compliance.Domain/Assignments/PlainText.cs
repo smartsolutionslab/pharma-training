@@ -15,12 +15,12 @@ internal static class PlainText
     private const int ZeroWidthNonJoiner = 0x200C;
     private const int ZeroWidthJoiner = 0x200D;
 
-    public static bool IsPlain(string text, bool allowLineBreaksAndTabs, bool allowJoiners = false)
+    public static bool IsPlain(
+        string text,
+        bool allowLineBreaksAndTabs,
+        bool allowJoiners = false)
     {
-        if (HasUnpairedSurrogate(text))
-        {
-            return false;
-        }
+        if (HasUnpairedSurrogate(text)) return false;
 
         var characters = text.EnumerateRunes().ToList();
         for (var index = 0; index < characters.Count; index++)
@@ -28,18 +28,12 @@ internal static class PlainText
             var character = characters[index];
             if (allowJoiners && IsJoiner(character))
             {
-                if (!JoinsTwoLetters(characters, index))
-                {
-                    return false;
-                }
+                if (!JoinsTwoLetters(characters, index)) return false;
 
                 continue;
             }
 
-            if (!IsShowable(character, allowLineBreaksAndTabs))
-            {
-                return false;
-            }
+            if (!IsShowable(character, allowLineBreaksAndTabs)) return false;
         }
 
         return true;
@@ -52,12 +46,11 @@ internal static class PlainText
     /// where it would show nothing. It may end a word only after a combining mark: a virama followed by a joiner is how
     /// Malayalam chillu letters and Bengali khanda-ta are typed, at the end of a word as often as inside one.
     /// </summary>
-    private static bool JoinsTwoLetters(List<Rune> characters, int index)
+    private static bool JoinsTwoLetters(
+        List<Rune> characters,
+        int index)
     {
-        if (index == 0 || !IsLetterOrMark(characters[index - 1]))
-        {
-            return false;
-        }
+        if (index == 0 || !IsLetterOrMark(characters[index - 1])) return false;
 
         var endsWord = index == characters.Count - 1 || !IsLetterOrMark(characters[index + 1]);
         return !endsWord || IsCombiningMark(characters[index - 1]);
@@ -87,7 +80,9 @@ internal static class PlainText
         return false;
     }
 
-    private static bool IsShowable(Rune character, bool allowLineBreaksAndTabs) =>
+    private static bool IsShowable(
+        Rune character,
+        bool allowLineBreaksAndTabs) =>
         (allowLineBreaksAndTabs && character.Value is '\n' or '\r' or '\t')
         || (!Rune.IsControl(character) && Rune.GetUnicodeCategory(character) is not (UnicodeCategory.Format
             or UnicodeCategory.LineSeparator

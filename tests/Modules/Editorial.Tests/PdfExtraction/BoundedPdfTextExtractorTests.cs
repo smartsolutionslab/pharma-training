@@ -218,7 +218,9 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         await ignoring.Started(1);
         ignoring.Finish(1, BlockingPdfTextParser.Answer);
 
-        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer, "the slot is free once the abandoned parse really ended");
+        (await next).Value.ShouldBe(
+            BlockingPdfTextParser.Answer,
+            "the slot is free once the abandoned parse really ended");
     }
 
     [Fact]
@@ -280,7 +282,10 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
     private static Exception Failure(bool outOfMemory) =>
         outOfMemory ? Activator.CreateInstance<OutOfMemoryException>() : new InvalidOperationException(DocumentContent);
 
-    private static void ShouldBeLoggedAsAbandonedFailure(FakeLogger<BoundedPdfTextExtractor> logger, Exception failure, bool outOfMemory)
+    private static void ShouldBeLoggedAsAbandonedFailure(
+        FakeLogger<BoundedPdfTextExtractor> logger,
+        Exception failure,
+        bool outOfMemory)
     {
         var type = failure.GetType().ToString();
         var records = logger.Collector.GetSnapshot();
@@ -288,15 +293,21 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         naming.Count.ShouldBe(1, $"the abandoned parse's {type} must leave a trace, not be dropped");
         naming[0].Level.ShouldBe(outOfMemory ? LogLevel.Error : LogLevel.Warning);
         naming[0].Exception.ShouldBeNull("a parser's exception message can quote the document, so only its type is logged");
-        records.ShouldNotContain(record => record.Message.Contains(DocumentContent, StringComparison.Ordinal), "the document's text is never logged");
-        records.ShouldNotContain(record => record.Level == LogLevel.Information, "a parse that failed did not end normally");
+        records.ShouldNotContain(
+            record => record.Message.Contains(DocumentContent, StringComparison.Ordinal),
+            "the document's text is never logged");
+        records.ShouldNotContain(
+            record => record.Level == LogLevel.Information,
+            "a parse that failed did not end normally");
     }
 
     /// <summary>
     /// Fails the abandoned parse 0 and waits until the next request gets its slot: the slot is freed after the parse's
     /// thread has logged, so its records are all in by then.
     /// </summary>
-    private async Task FailAndWaitForTheSlot(BoundedPdfTextExtractor extractor, Exception failure)
+    private async Task FailAndWaitForTheSlot(
+        BoundedPdfTextExtractor extractor,
+        Exception failure)
     {
         var next = extractor.ExtractAsync(Pdf, Cancellation);
         ignoring.Fail(0, failure);
@@ -305,9 +316,14 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         (await next).Value.ShouldBe(BlockingPdfTextParser.Answer);
     }
 
-    private BoundedPdfTextExtractor Bounded(IPdfTextParser parser, int maxConcurrentParses, ILogger<BoundedPdfTextExtractor> logger) =>
+    private BoundedPdfTextExtractor Bounded(
+        IPdfTextParser parser,
+        int maxConcurrentParses,
+        ILogger<BoundedPdfTextExtractor> logger) =>
         new(parser, PdfTextLimits.Of(maxConcurrentParses, Timeout), time, logger);
 
-    private BoundedPdfTextExtractor Bounded(IPdfTextParser parser, int maxConcurrentParses) =>
+    private BoundedPdfTextExtractor Bounded(
+        IPdfTextParser parser,
+        int maxConcurrentParses) =>
         new(parser, PdfTextLimits.Of(maxConcurrentParses, Timeout), time, NullLogger<BoundedPdfTextExtractor>.Instance);
 }

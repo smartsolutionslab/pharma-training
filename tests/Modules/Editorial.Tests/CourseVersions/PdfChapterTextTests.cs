@@ -17,7 +17,12 @@ public class PdfChapterTextTests
     [InlineData(PdfTextExtraction.Truncated)]
     public void A_pdf_chapter_with_text_keeps_its_extraction_and_its_text(PdfTextExtraction extraction)
     {
-        var chapter = Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Merkblatt"), BlobReference.From("course-versions/a/merkblatt.pdf"), extraction, Extracted);
+        var chapter = Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("course-versions/a/merkblatt.pdf"),
+            extraction,
+            Extracted);
 
         chapter.Kind.ShouldBe(ChapterKind.Pdf);
         chapter.Extraction.ShouldBe(extraction);
@@ -28,7 +33,12 @@ public class PdfChapterTextTests
     [Fact]
     public void A_pdf_chapter_without_text_keeps_no_text()
     {
-        var chapter = Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Scan"), BlobReference.From("course-versions/a/scan.pdf"), PdfTextExtraction.NoText, null);
+        var chapter = Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Scan"),
+            BlobReference.From("course-versions/a/scan.pdf"),
+            PdfTextExtraction.NoText,
+            null);
 
         chapter.Extraction.ShouldBe(PdfTextExtraction.NoText);
         chapter.ExtractedText.ShouldBeNull();
@@ -38,7 +48,12 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_without_text_given_a_text_is_a_bug()
     {
         Should.Throw<GuardException>(() =>
-            Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Scan"), BlobReference.From("course-versions/a/scan.pdf"), PdfTextExtraction.NoText, Extracted));
+            Chapter.OfPdf(
+                ChapterId.New(),
+                ChapterTitle.From("Scan"),
+                BlobReference.From("course-versions/a/scan.pdf"),
+                PdfTextExtraction.NoText,
+                Extracted));
     }
 
     [Theory]
@@ -47,14 +62,23 @@ public class PdfChapterTextTests
     public void A_pdf_chapter_with_text_given_none_is_a_bug(PdfTextExtraction extraction)
     {
         Should.Throw<GuardException>(() =>
-            Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Merkblatt"), BlobReference.From("course-versions/a/merkblatt.pdf"), extraction, null));
+            Chapter.OfPdf(
+                ChapterId.New(),
+                ChapterTitle.From("Merkblatt"),
+                BlobReference.From("course-versions/a/merkblatt.pdf"),
+                extraction,
+                null));
     }
 
     [Fact]
     public void Text_and_video_chapters_have_no_extraction()
     {
         var text = TextChapter(ChapterId.New());
-        var video = Chapter.OfVideo(ChapterId.New(), ChapterTitle.From("Vorführung"), BlobReference.From("course-versions/a/demo.mp4"), VideoDuration.From(90));
+        var video = Chapter.OfVideo(
+            ChapterId.New(),
+            ChapterTitle.From("Vorführung"),
+            BlobReference.From("course-versions/a/demo.mp4"),
+            VideoDuration.From(90));
 
         text.Extraction.ShouldBeNull();
         text.ExtractedText.ShouldBeNull();
@@ -71,7 +95,12 @@ public class PdfChapterTextTests
         var text = extraction == PdfTextExtraction.NoText ? null : Extracted;
         var published = PublishedWithPdf(extraction, text);
 
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         var copied = next.Chapters.Single(chapter => chapter.Kind == ChapterKind.Pdf);
         copied.Extraction.ShouldBe(extraction);
@@ -84,7 +113,12 @@ public class PdfChapterTextTests
     {
         var version = Draft();
         var chapter = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(chapter, ChapterTitle.From("Merkblatt"), BlobReference.From("course-versions/a/merkblatt.pdf"), PdfTextExtraction.Complete, Extracted)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            chapter,
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("course-versions/a/merkblatt.pdf"),
+            PdfTextExtraction.Complete,
+            Extracted)).IsSuccess.ShouldBeTrue();
 
         version.ReplaceChapter(TextChapter(chapter, "Merkblatt", "Jetzt als Text."), Author).IsSuccess.ShouldBeTrue();
 
@@ -100,9 +134,20 @@ public class PdfChapterTextTests
     {
         var version = Draft();
         var chapter = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(chapter, ChapterTitle.From("Merkblatt"), BlobReference.From("course-versions/a/merkblatt.pdf"), PdfTextExtraction.Truncated, Extracted)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            chapter,
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("course-versions/a/merkblatt.pdf"),
+            PdfTextExtraction.Truncated,
+            Extracted)).IsSuccess.ShouldBeTrue();
 
-        version.ReplaceChapter(Chapter.OfVideo(chapter, ChapterTitle.From("Vorführung"), BlobReference.From("course-versions/a/demo.mp4"), VideoDuration.From(90)), Author).IsSuccess.ShouldBeTrue();
+        version.ReplaceChapter(
+            Chapter.OfVideo(
+                chapter,
+                ChapterTitle.From("Vorführung"),
+                BlobReference.From("course-versions/a/demo.mp4"),
+                VideoDuration.From(90)),
+            Author).IsSuccess.ShouldBeTrue();
 
         var replaced = version.Chapters.ShouldHaveSingleItem();
         replaced.Extraction.ShouldBeNull();
@@ -114,20 +159,41 @@ public class PdfChapterTextTests
     {
         var version = Draft();
         var chapter = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(chapter, ChapterTitle.From("Merkblatt"), BlobReference.From("course-versions/a/merkblatt.pdf"), PdfTextExtraction.Complete, Extracted)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            chapter,
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("course-versions/a/merkblatt.pdf"),
+            PdfTextExtraction.Complete,
+            Extracted)).IsSuccess.ShouldBeTrue();
 
-        version.ReplaceChapter(Chapter.OfPdf(chapter, ChapterTitle.From("Scan"), BlobReference.From("course-versions/a/scan.pdf"), PdfTextExtraction.NoText, null), Author).IsSuccess.ShouldBeTrue();
+        version.ReplaceChapter(
+            Chapter.OfPdf(
+                chapter,
+                ChapterTitle.From("Scan"),
+                BlobReference.From("course-versions/a/scan.pdf"),
+                PdfTextExtraction.NoText,
+                null),
+            Author).IsSuccess.ShouldBeTrue();
 
         var replaced = version.Chapters.ShouldHaveSingleItem();
         replaced.Extraction.ShouldBe(PdfTextExtraction.NoText);
         replaced.ExtractedText.ShouldBeNull();
     }
 
-    private static CourseVersion PublishedWithPdf(PdfTextExtraction extraction, PdfText? text)
+    private static CourseVersion PublishedWithPdf(
+        PdfTextExtraction extraction,
+        PdfText? text)
     {
         var version = DraftWithChapter(out var chapter);
-        version.AddChapter(Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Merkblatt"), BlobReference.From("course-versions/a/merkblatt.pdf"), extraction, text)).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("course-versions/a/merkblatt.pdf"),
+            extraction,
+            text)).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();

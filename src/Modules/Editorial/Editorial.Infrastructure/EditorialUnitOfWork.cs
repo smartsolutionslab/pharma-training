@@ -24,10 +24,7 @@ public sealed class EditorialUnitOfWork : ModuleUnitOfWork<EditorialDbContext>, 
     {
         var context = services.GetRequiredService<EditorialDbContext>();
         var transaction = context.Database.CurrentTransaction;
-        if (transaction is null)
-        {
-            return;
-        }
+        if (transaction is null) return;
 
         try
         {

@@ -14,7 +14,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 /// <see cref="MultiFlushMode.OnlyOnce"/> it sends nothing and leaves them outstanding. The overload with a mode sets it
 /// for that call alone and restores it afterwards, as Wolverine's <c>DbContextOutbox&lt;T&gt;</c> does.
 /// </summary>
-public sealed class RecordingOutbox(IWolverineRuntime runtime, FlushDbContext dbContext) : MessageContext(runtime), IDbContextOutbox<FlushDbContext>
+public sealed class RecordingOutbox(
+    IWolverineRuntime runtime,
+    FlushDbContext dbContext) : MessageContext(runtime), IDbContextOutbox<FlushDbContext>
 {
     private readonly List<object> outstanding = [];
     private bool hasFlushed;
@@ -38,7 +40,9 @@ public sealed class RecordingOutbox(IWolverineRuntime runtime, FlushDbContext db
         return Task.CompletedTask;
     }
 
-    public async Task SaveChangesAndFlushMessagesAsync(MultiFlushMode multiFlushMode, CancellationToken token = default)
+    public async Task SaveChangesAndFlushMessagesAsync(
+        MultiFlushMode multiFlushMode,
+        CancellationToken token = default)
     {
         var previous = MultiFlushMode;
         MultiFlushMode = multiFlushMode;
@@ -52,7 +56,9 @@ public sealed class RecordingOutbox(IWolverineRuntime runtime, FlushDbContext db
         }
     }
 
-    ValueTask IMessageBus.PublishAsync<T>(T message, DeliveryOptions? options)
+    ValueTask IMessageBus.PublishAsync<T>(
+        T message,
+        DeliveryOptions? options)
     {
         if (message is not null)
         {

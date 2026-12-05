@@ -25,7 +25,11 @@ public sealed class ResourceLogFile : IAsyncDisposable
     }
 
     /// <summary>Starts writing the resource's log to <paramref name="path"/>; call it after the app is built and before it starts.</summary>
-    public static ResourceLogFile Write(DistributedApplication app, string resource, string path, CancellationToken stop)
+    public static ResourceLogFile Write(
+        DistributedApplication app,
+        string resource,
+        string path,
+        CancellationToken stop)
     {
         Ensure.That(app).IsNotNull();
         Ensure.That(resource).IsNotNullOrWhiteSpace();
@@ -51,17 +55,18 @@ public sealed class ResourceLogFile : IAsyncDisposable
         gate.Dispose();
     }
 
-    private Task FollowAsync(ResourceNotificationService notifications, ResourceLoggerService logs, string resource, CancellationToken stop) => Task.Run(
+    private Task FollowAsync(
+        ResourceNotificationService notifications,
+        ResourceLoggerService logs,
+        string resource,
+        CancellationToken stop) => Task.Run(
         async () =>
         {
             try
             {
                 await foreach (var change in notifications.WatchAsync(stop))
                 {
-                    if (!string.Equals(change.Resource.Name, resource, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
+                    if (!string.Equals(change.Resource.Name, resource, StringComparison.Ordinal)) continue;
 
                     lock (instances)
                     {
@@ -79,7 +84,10 @@ public sealed class ResourceLogFile : IAsyncDisposable
         },
         CancellationToken.None);
 
-    private Task WatchAsync(ResourceLoggerService logs, string instance, CancellationToken stop) => Task.Run(
+    private Task WatchAsync(
+        ResourceLoggerService logs,
+        string instance,
+        CancellationToken stop) => Task.Run(
         async () =>
         {
             try

@@ -13,5 +13,9 @@ public interface IBlobWrites
     /// (<see cref="BlobWriteOutcome.AlreadyThere"/>). A missing name or content, or a content type that is not one bare
     /// type, is refused with a <see cref="GuardException"/> before any request is made; any other failure is thrown.
     /// </summary>
-    Task<BlobWriteOutcome> CreateAsync(BlobName name, BinaryData content, string contentType, CancellationToken cancellationToken);
+    Task<BlobWriteOutcome> CreateAsync(
+        BlobName name,
+        BinaryData content,
+        string contentType,
+        CancellationToken cancellationToken);
 }

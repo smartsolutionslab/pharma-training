@@ -18,7 +18,9 @@ public class AppHostPostgresTests
     [Fact]
     public async Task The_published_model_has_one_flexible_server_with_password_authentication()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         var server = builder.Resources.OfType<AzurePostgresFlexibleServerResource>().ShouldHaveSingleItem();
 
@@ -30,7 +32,9 @@ public class AppHostPostgresTests
     [Fact]
     public async Task The_server_keeps_its_connection_strings_in_the_key_vault()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         var postgres = bicep.Module("postgres");
 
@@ -41,7 +45,9 @@ public class AppHostPostgresTests
     [Fact]
     public async Task There_is_a_database_per_module_and_one_for_keycloak()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var modules = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
 
         var server = builder.Resources.OfType<AzurePostgresFlexibleServerResource>().ShouldHaveSingleItem();
@@ -53,7 +59,9 @@ public class AppHostPostgresTests
     [Fact]
     public async Task Every_service_reads_its_own_database()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var services = PublishedAppHost.Services(builder);
         var databases = builder.Resources.OfType<AzurePostgresFlexibleServerDatabaseResource>().ToList();
 
@@ -63,7 +71,10 @@ public class AppHostPostgresTests
             var configuration = await ExecutionConfigurationBuilder.Create(service)
                 .WithEnvironmentVariablesConfig()
                 .BuildAsync(builder.ExecutionContext, NullLogger.Instance, TestContext.Current.CancellationToken);
-            var environment = configuration.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+            var environment = configuration.EnvironmentVariables.ToDictionary(
+                variable => variable.Key,
+                variable => variable.Value,
+                StringComparer.Ordinal);
             var database = databases.SingleOrDefault(candidate => candidate.Name == $"{service.Name}-database");
 
             database.ShouldNotBeNull($"{service.Name} has no database on the Flexible Server.").DatabaseName.ShouldBe(service.Name);
@@ -77,7 +88,11 @@ public class AppHostPostgresTests
     [Theory]
     [InlineData(PublishedAppHost.Staging, "Standard_B2s", "Burstable", 7)]
     [InlineData(PublishedAppHost.Production, "Standard_D2ds_v5", "GeneralPurpose", 35)]
-    public async Task The_server_is_sized_and_backed_up_for_its_environment(string environment, string sku, string tier, int retentionDays)
+    public async Task The_server_is_sized_and_backed_up_for_its_environment(
+        string environment,
+        string sku,
+        string tier,
+        int retentionDays)
     {
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
 
@@ -142,7 +157,9 @@ public class AppHostPostgresTests
     [Fact]
     public async Task An_unknown_environment_fails_publishing_naming_the_two_it_knows()
     {
-        var failure = await Should.ThrowAsync<Exception>(() => PublishedAppHost.PublishAsync("qa", TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<Exception>(() => PublishedAppHost.PublishAsync(
+            "qa",
+            TestContext.Current.CancellationToken));
 
         var messages = string.Join(" ", Messages(failure));
         messages.ShouldContain(PublishedAppHost.Staging);

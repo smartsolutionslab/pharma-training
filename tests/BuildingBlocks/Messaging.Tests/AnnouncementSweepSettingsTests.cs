@@ -17,7 +17,11 @@ public class AnnouncementSweepSettingsTests
     {
         var absent = AnnouncementSweepSettings.From(Settings(), "Learning");
         var blank = AnnouncementSweepSettings.From(
-            Settings(($"{Section}:Interval", string.Empty), ($"{Section}:GracePeriod", " "), ($"{Section}:Lookback", "  "), ($"{Section}:BatchSize", string.Empty)),
+            Settings(
+                ($"{Section}:Interval", string.Empty),
+                ($"{Section}:GracePeriod", " "),
+                ($"{Section}:Lookback", "  "),
+                ($"{Section}:BatchSize", string.Empty)),
             "Learning");
 
         foreach (var settings in new[] { absent, blank })
@@ -38,7 +42,9 @@ public class AnnouncementSweepSettingsTests
     [InlineData("Lookback", "90.00:00:00")]
     [InlineData("BatchSize", "1")]
     [InlineData("BatchSize", "1000")]
-    public void Settings_within_their_ranges_are_read(string key, string value)
+    public void Settings_within_their_ranges_are_read(
+        string key,
+        string value)
     {
         var settings = AnnouncementSweepSettings.From(Settings(($"{Section}:{key}", value)), "Learning");
 
@@ -69,9 +75,13 @@ public class AnnouncementSweepSettingsTests
     [InlineData("BatchSize", "-1")]
     [InlineData("BatchSize", "1.5")]
     [InlineData("BatchSize", "abc")]
-    public void A_setting_outside_its_range_or_unreadable_stops_the_host_naming_the_key(string key, string value)
+    public void A_setting_outside_its_range_or_unreadable_stops_the_host_naming_the_key(
+        string key,
+        string value)
     {
-        var refused = Should.Throw<InvalidOperationException>(() => AnnouncementSweepSettings.From(Settings(($"{Section}:{key}", value)), "Learning"));
+        var refused = Should.Throw<InvalidOperationException>(() => AnnouncementSweepSettings.From(
+            Settings(($"{Section}:{key}", value)),
+            "Learning"));
 
         refused.Message.ShouldContain($"{Section}:{key}", Case.Sensitive);
         refused.Message.ShouldContain($"'{value}'", Case.Sensitive);
@@ -82,7 +92,9 @@ public class AnnouncementSweepSettingsTests
     public void A_lookback_not_longer_than_the_grace_period_is_refused()
     {
         var refused = Should.Throw<InvalidOperationException>(() =>
-            AnnouncementSweepSettings.From(Settings(($"{Section}:Lookback", "01:00:00"), ($"{Section}:GracePeriod", "01:00:00")), "Learning"));
+            AnnouncementSweepSettings.From(
+                Settings(($"{Section}:Lookback", "01:00:00"), ($"{Section}:GracePeriod", "01:00:00")),
+                "Learning"));
 
         refused.Message.ShouldContain($"{Section}:Lookback", Case.Sensitive);
         refused.Message.ShouldContain($"{Section}:GracePeriod", Case.Sensitive);
@@ -119,7 +131,9 @@ public class AnnouncementSweepSettingsTests
             .Message.ShouldContain("Assessment:AnnouncementSweep:BatchSize", Case.Sensitive);
     }
 
-    private static object ValueOf(AnnouncementSweepSettings settings, string key) =>
+    private static object ValueOf(
+        AnnouncementSweepSettings settings,
+        string key) =>
         key switch
         {
             "Interval" => settings.Interval,
@@ -129,13 +143,17 @@ public class AnnouncementSweepSettingsTests
             _ => throw new InvalidOperationException($"The test names no setting {key}."),
         };
 
-    private static object Expected(string key, string value) =>
+    private static object Expected(
+        string key,
+        string value) =>
         key == "BatchSize"
             ? int.Parse(value, CultureInfo.InvariantCulture)
             : TimeSpan.Parse(value, CultureInfo.InvariantCulture);
 
     private static IConfiguration Settings(params (string Key, string? Value)[] settings) =>
         new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(setting.Key, setting.Value)))
+            .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(
+                setting.Key,
+                setting.Value)))
             .Build();
 }

@@ -94,16 +94,15 @@ internal sealed class WaitingSession : IAsyncDisposable
         var deadline = TimeProvider.System.GetUtcNow() + WaitBound;
         await using var observer = new NpgsqlConnection(connectionString);
         await observer.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = @pid AND NOT granted)", observer);
+        await using var command = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = @pid AND NOT granted)",
+            observer);
         command.Parameters.AddWithValue("pid", ProcessId);
 
         while (true)
         {
             waiting.IsCompleted.ShouldBeFalse($"the session {ProcessId} finished its statement without waiting: {waitingCommand.CommandText}");
-            if ((bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false))
-            {
-                return;
-            }
+            if ((bool)(await command.ExecuteScalarAsync(cancellationToken) ?? false)) return;
 
             (TimeProvider.System.GetUtcNow() < deadline).ShouldBeTrue($"the session {ProcessId} never waited for a lock: {waitingCommand.CommandText}");
             await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
@@ -148,7 +147,11 @@ internal sealed class WaitingSession : IAsyncDisposable
         cancel.Dispose();
     }
 
-    private static NpgsqlCommand Command(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyDictionary<string, object> parameters)
+    private static NpgsqlCommand Command(
+        string sql,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyDictionary<string, object> parameters)
     {
         var command = new NpgsqlCommand(sql, connection, transaction);
         foreach (var (name, value) in parameters)

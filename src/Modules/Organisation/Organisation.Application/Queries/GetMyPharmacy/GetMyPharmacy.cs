@@ -8,4 +8,6 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 /// One pharmacy as the person sees it. A pharmacy where they are no active member is not found, so its existence does
 /// not leak; the empty Guid is no pharmacy's.
 /// </summary>
-public sealed record GetMyPharmacy(Guid Id, PersonId Person) : IQuery<Result<MyPharmacyDto, ApiError>>;
+public sealed record GetMyPharmacy(
+    Guid Id,
+    PersonId Person) : IQuery<Result<MyPharmacyDto, ApiError>>;

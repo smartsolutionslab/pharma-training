@@ -43,68 +43,76 @@ public static class SpaHosting
     /// </summary>
     private static readonly string[] ImageAddresses = ["Edge:BlobEndpoint"];
 
-    public static WebApplication UseSpaHosting(this WebApplication app)
+    extension(WebApplication app)
     {
-        Ensure.That(app).IsNotNull();
-
-        var index = app.Environment.WebRootFileProvider.GetFileInfo(IndexFile);
-        if (!index.Exists)
+        public WebApplication UseSpaHosting()
         {
+            Ensure.That(app).IsNotNull();
+
+            var index = app.Environment.WebRootFileProvider.GetFileInfo(IndexFile);
+            if (!index.Exists) return app;
+
+            var policy = PolicyFor(index, app.Configuration);
+            app.UseWhen(
+                context => !context.Request.PathBase.HasValue,
+                files => files.UseStaticFiles(new StaticFileOptions
+                {
+                    OnPrepareResponse = file =>
+                    {
+                        if (file.Context.Request.Path.StartsWithSegments(AssetsPath))
+                        {
+                            file.Context.Response.Headers.CacheControl = AssetCaching;
+                        }
+
+                        // A page served as a file (/index.html) gets what the page fallback gives it: without the policy it could be
+                        // framed and run injected script, and without no-cache a new deployment's app would not be loaded.
+                        if (file.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+                        {
+                            file.Context.Response.Headers.CacheControl = "no-cache";
+                            file.Context.Response.Headers[HeaderNames.ContentSecurityPolicy] = policy;
+                        }
+                    },
+                }));
+
+            app.Use(async (context, next) =>
+            {
+                if (!IsPageLoad(context.Request) || !IsAPageOfTheApp(context))
+                {
+                    await next(context);
+                    return;
+                }
+
+                context.Response.StatusCode = StatusCodes.Status200OK;
+                context.Response.ContentType = "text/html; charset=utf-8";
+                context.Response.ContentLength = index.Length;
+                context.Response.Headers.CacheControl = "no-cache";
+                context.Response.Headers[HeaderNames.ContentSecurityPolicy] = policy;
+                if (HttpMethods.IsGet(context.Request.Method))
+                {
+                    await context.Response.SendFileAsync(index, context.RequestAborted);
+                }
+            });
+
             return app;
         }
-
-        var policy = PolicyFor(index, app.Configuration);
-        app.UseWhen(
-            context => !context.Request.PathBase.HasValue,
-            files => files.UseStaticFiles(new StaticFileOptions
-            {
-                OnPrepareResponse = file =>
-                {
-                    if (file.Context.Request.Path.StartsWithSegments(AssetsPath))
-                    {
-                        file.Context.Response.Headers.CacheControl = AssetCaching;
-                    }
-
-                    // A page served as a file (/index.html) gets what the page fallback gives it: without the policy it could be
-                    // framed and run injected script, and without no-cache a new deployment's app would not be loaded.
-                    if (file.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
-                    {
-                        file.Context.Response.Headers.CacheControl = "no-cache";
-                        file.Context.Response.Headers[HeaderNames.ContentSecurityPolicy] = policy;
-                    }
-                },
-            }));
-
-        app.Use(async (context, next) =>
-        {
-            if (!IsPageLoad(context.Request) || !IsAPageOfTheApp(context))
-            {
-                await next(context);
-                return;
-            }
-
-            context.Response.StatusCode = StatusCodes.Status200OK;
-            context.Response.ContentType = "text/html; charset=utf-8";
-            context.Response.ContentLength = index.Length;
-            context.Response.Headers.CacheControl = "no-cache";
-            context.Response.Headers[HeaderNames.ContentSecurityPolicy] = policy;
-            if (HttpMethods.IsGet(context.Request.Method))
-            {
-                await context.Response.SendFileAsync(index, context.RequestAborted);
-            }
-        });
-
-        return app;
     }
 
-    private static string PolicyFor(IFileInfo index, IConfiguration configuration)
+    private static string PolicyFor(
+        IFileInfo index,
+        IConfiguration configuration)
     {
         using var reader = new StreamReader(index.CreateReadStream(), System.Text.Encoding.UTF8);
         var page = reader.ReadToEnd();
-        return ContentSecurityPolicy.For(page, OriginsOf(ConnectAddresses, configuration), OriginsOf(MediaAddresses, configuration), OriginsOf(ImageAddresses, configuration));
+        return ContentSecurityPolicy.For(
+            page,
+            OriginsOf(ConnectAddresses, configuration),
+            OriginsOf(MediaAddresses, configuration),
+            OriginsOf(ImageAddresses, configuration));
     }
 
-    private static IEnumerable<string> OriginsOf(IEnumerable<string> keys, IConfiguration configuration) =>
+    private static IEnumerable<string> OriginsOf(
+        IEnumerable<string> keys,
+        IConfiguration configuration) =>
         keys
             .Select(key => configuration[key])
             .OfType<string>()
@@ -114,29 +122,22 @@ public static class SpaHosting
     /// <summary>What a browser sends when it loads a page; a fetch for data asks for JSON, a form post is no GET.</summary>
     private static bool IsPageLoad(HttpRequest request)
     {
-        if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method))
-        {
-            return false;
-        }
+        if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)) return false;
 
         return string.Equals(request.Headers["Sec-Fetch-Mode"], "navigate", StringComparison.OrdinalIgnoreCase)
-            || request.GetTypedHeaders().Accept.Any(type => type.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase));
+            || request.GetTypedHeaders().Accept.Any(type => type.MediaType.Equals(
+                "text/html",
+                StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>A path the edge maps nothing of its own to (a module's route aside), outside /api, and no file.</summary>
     private static bool IsAPageOfTheApp(HttpContext context)
     {
         var request = context.Request;
-        if (request.PathBase.HasValue || ProbePaths.Any(probe => request.Path.StartsWithSegments(probe)))
-        {
-            return false;
-        }
+        if (request.PathBase.HasValue || ProbePaths.Any(probe => request.Path.StartsWithSegments(probe))) return false;
 
         var path = request.Path.Value ?? string.Empty;
-        if (path[(path.LastIndexOf('/') + 1)..].Contains('.', StringComparison.Ordinal))
-        {
-            return false;
-        }
+        if (path[(path.LastIndexOf('/') + 1)..].Contains('.', StringComparison.Ordinal)) return false;
 
         var endpoint = context.GetEndpoint();
         return endpoint is null || endpoint.Metadata.GetMetadata<RouteModel>() is not null;

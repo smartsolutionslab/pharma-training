@@ -7,7 +7,13 @@ public sealed class Question : Entity<QuestionId>
 {
     private readonly List<AnswerOption> options = [];
 
-    private Question(QuestionId id, QuestionText text, QuestionType type, ChapterId chapter, Provenance provenance, QuestionOrigin origin)
+    private Question(
+        QuestionId id,
+        QuestionText text,
+        QuestionType type,
+        ChapterId chapter,
+        Provenance provenance,
+        QuestionOrigin origin)
         : base(id)
     {
         Text = text;
@@ -49,11 +55,17 @@ public sealed class Question : Entity<QuestionId>
     public ReviewerName? ReviewedByName { get; private set; }
 
     /// <summary>A question an editor writes: a person's, by hand.</summary>
-    internal static Question WrittenByHand(QuestionId id, DraftedQuestion draft, Func<AnswerOptionId> newOptionId) =>
+    internal static Question WrittenByHand(
+        QuestionId id,
+        DraftedQuestion draft,
+        Func<AnswerOptionId> newOptionId) =>
         From(id, draft, Provenance.Human, QuestionOrigin.HandWritten, newOptionId);
 
     /// <summary>A question the AI drafted: AI-drafted for good, and replaced by the next draft until an editor edits or approves it.</summary>
-    internal static Question DraftedByAi(QuestionId id, DraftedQuestion draft, Func<AnswerOptionId> newOptionId) =>
+    internal static Question DraftedByAi(
+        QuestionId id,
+        DraftedQuestion draft,
+        Func<AnswerOptionId> newOptionId) =>
         From(id, draft, Provenance.AiDrafted, QuestionOrigin.AiDraft, newOptionId);
 
     /// <summary>
@@ -68,7 +80,9 @@ public sealed class Question : Entity<QuestionId>
         && ApprovalHistory == ApprovalHistory.NeverApproved
         && Review == ReviewState.Unreviewed;
 
-    internal void Edit(DraftedQuestion draft, Func<AnswerOptionId> newOptionId)
+    internal void Edit(
+        DraftedQuestion draft,
+        Func<AnswerOptionId> newOptionId)
     {
         Text = draft.Text;
         Type = draft.Type;
@@ -78,7 +92,10 @@ public sealed class Question : Entity<QuestionId>
         MarkUnreviewed();
     }
 
-    internal void Approve(PersonId editor, ReviewerName? name, Timestamp now)
+    internal void Approve(
+        PersonId editor,
+        ReviewerName? name,
+        Timestamp now)
     {
         Review = ReviewState.Approved;
         ReviewedBy = editor;
@@ -122,7 +139,11 @@ public sealed class Question : Entity<QuestionId>
     /// The question in the next version: copied, whatever its origin here, with its provenance, its approval and its edit
     /// and approval history. The approver's name is left out when they are one of <paramref name="erasedReviewers"/> (#115).
     /// </summary>
-    internal Question CopyFor(QuestionId id, ChapterId chapter, Func<AnswerOptionId> newOptionId, IReadOnlySet<PersonId> erasedReviewers)
+    internal Question CopyFor(
+        QuestionId id,
+        ChapterId chapter,
+        Func<AnswerOptionId> newOptionId,
+        IReadOnlySet<PersonId> erasedReviewers)
     {
         var copy = new Question(id, Text, Type, chapter, Provenance, QuestionOrigin.Copied)
         {
@@ -137,14 +158,21 @@ public sealed class Question : Entity<QuestionId>
         return copy;
     }
 
-    private static Question From(QuestionId id, DraftedQuestion draft, Provenance provenance, QuestionOrigin origin, Func<AnswerOptionId> newOptionId)
+    private static Question From(
+        QuestionId id,
+        DraftedQuestion draft,
+        Provenance provenance,
+        QuestionOrigin origin,
+        Func<AnswerOptionId> newOptionId)
     {
         var question = new Question(id, draft.Text, draft.Type, draft.Chapter, provenance, origin);
         question.ReplaceOptions(draft.Options, newOptionId);
         return question;
     }
 
-    private void ReplaceOptions(IReadOnlyList<(AnswerText Text, Correctness Correctness)> drafted, Func<AnswerOptionId> newOptionId)
+    private void ReplaceOptions(
+        IReadOnlyList<(AnswerText Text, Correctness Correctness)> drafted,
+        Func<AnswerOptionId> newOptionId)
     {
         options.Clear();
         options.AddRange(drafted.Select(option => new AnswerOption(newOptionId(), option.Text, option.Correctness)));

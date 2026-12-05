@@ -31,7 +31,9 @@ public class ExaminationFailuresTests
     [Fact]
     public void A_question_outside_the_attempt_answers_404_with_its_code()
     {
-        var mapped = ExaminationFailures.From(new QuestionNotInAttempt(Examination, QuestionVersionId.From(Guid.CreateVersion7())));
+        var mapped = ExaminationFailures.From(new QuestionNotInAttempt(
+            Examination,
+            QuestionVersionId.From(Guid.CreateVersion7())));
 
         mapped.Code.ShouldBe("assessment.question-not-in-attempt");
         mapped.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -42,7 +44,9 @@ public class ExaminationFailuresTests
     public void A_definition_of_another_version_is_a_bug_and_throws()
     {
         Should.Throw<InvalidOperationException>(() =>
-            ExaminationFailures.From(new DefinitionOfAnotherVersion(Examination, CourseVersionId.From(Guid.CreateVersion7()))));
+            ExaminationFailures.From(new DefinitionOfAnotherVersion(
+                Examination,
+                CourseVersionId.From(Guid.CreateVersion7()))));
     }
 
     [Fact]
@@ -77,6 +81,8 @@ public class ExaminationFailuresTests
     [Fact]
     public void A_stream_that_moved_on_is_still_an_examination_that_changed()
     {
-        ExaminationFailures.LostRace(LostRaces.VersionMovedOn(), Guid.CreateVersion7()).Code.ShouldBe("assessment.examination-changed");
+        ExaminationFailures.LostRace(
+            LostRaces.VersionMovedOn(),
+            Guid.CreateVersion7()).Code.ShouldBe("assessment.examination-changed");
     }
 }

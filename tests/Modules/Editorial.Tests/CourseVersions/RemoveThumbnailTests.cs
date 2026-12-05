@@ -19,7 +19,9 @@ public class RemoveThumbnailTests
         version.SetThumbnail(CourseVersionThumbnailTests.ThumbnailOf(version, ".png")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var removed = await Handler().HandleAsync(new RemoveThumbnail(version.Id), TestContext.Current.CancellationToken);
+        var removed = await Handler().HandleAsync(
+            new RemoveThumbnail(version.Id),
+            TestContext.Current.CancellationToken);
 
         removed.IsSuccess.ShouldBeTrue(removed.IsFailure ? removed.Error.Code : string.Empty);
         version.Thumbnail.ShouldBeNull();
@@ -33,7 +35,9 @@ public class RemoveThumbnailTests
         store.Stored.Add(version);
 
         var first = await Handler().HandleAsync(new RemoveThumbnail(version.Id), TestContext.Current.CancellationToken);
-        var second = await Handler().HandleAsync(new RemoveThumbnail(version.Id), TestContext.Current.CancellationToken);
+        var second = await Handler().HandleAsync(
+            new RemoveThumbnail(version.Id),
+            TestContext.Current.CancellationToken);
 
         first.IsSuccess.ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
         second.IsSuccess.ShouldBeTrue(second.IsFailure ? second.Error.Code : string.Empty);
@@ -43,9 +47,14 @@ public class RemoveThumbnailTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var removed = await Handler().HandleAsync(new RemoveThumbnail(CourseVersionId.New()), TestContext.Current.CancellationToken);
+        var removed = await Handler().HandleAsync(
+            new RemoveThumbnail(CourseVersionId.New()),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(removed.IsFailure ? removed.Error : null, "editorial.course-version-not-found", HttpStatusCode.NotFound);
+        AddFileChapterTests.ShouldBeRefused(
+            removed.IsFailure ? removed.Error : null,
+            "editorial.course-version-not-found",
+            HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -55,9 +64,14 @@ public class RemoveThumbnailTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var removed = await Handler().HandleAsync(new RemoveThumbnail(version.Id), TestContext.Current.CancellationToken);
+        var removed = await Handler().HandleAsync(
+            new RemoveThumbnail(version.Id),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(removed.IsFailure ? removed.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        AddFileChapterTests.ShouldBeRefused(
+            removed.IsFailure ? removed.Error : null,
+            "editorial.not-a-draft",
+            HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
     }
 
@@ -70,9 +84,14 @@ public class RemoveThumbnailTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var removed = await new RemoveThumbnailHandler(store, lostRace).HandleAsync(new RemoveThumbnail(version.Id), TestContext.Current.CancellationToken);
+        var removed = await new RemoveThumbnailHandler(store, lostRace).HandleAsync(
+            new RemoveThumbnail(version.Id),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(removed.IsFailure ? removed.Error : null, "editorial.course-version-changed", HttpStatusCode.Conflict);
+        AddFileChapterTests.ShouldBeRefused(
+            removed.IsFailure ? removed.Error : null,
+            "editorial.course-version-changed",
+            HttpStatusCode.Conflict);
     }
 
     private RemoveThumbnailHandler Handler() => new(store, store);

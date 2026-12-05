@@ -12,7 +12,9 @@ internal sealed class StepTracker(HttpMessageHandler handler) : HttpMessageHandl
     /// <summary>The last request sent, such as <c>POST /api/organisation/pharmacies</c>.</summary>
     public string Current { get; private set; } = "the start";
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         Current = $"{request.Method} {request.RequestUri?.AbsolutePath}";
         return invoker.SendAsync(request, cancellationToken);

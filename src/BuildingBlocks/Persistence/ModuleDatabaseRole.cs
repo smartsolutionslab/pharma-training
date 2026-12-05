@@ -197,7 +197,10 @@ public static class ModuleDatabaseRole
     /// Creates or updates the role <paramref name="application"/> logs in as, in its database, logged in as
     /// <paramref name="administrator"/>; both name the same database.
     /// </summary>
-    public static Task EnsureAsync(string administrator, string application, CancellationToken cancellationToken) =>
+    public static Task EnsureAsync(
+        string administrator,
+        string application,
+        CancellationToken cancellationToken) =>
         EnsureAsync(administrator, application, NullLogger.Instance, cancellationToken);
 
     /// <summary>
@@ -205,7 +208,11 @@ public static class ModuleDatabaseRole
     /// <paramref name="administrator"/>; both name the same database. What it could not close, it logs to
     /// <paramref name="logger"/>.
     /// </summary>
-    public static async Task EnsureAsync(string administrator, string application, ILogger logger, CancellationToken cancellationToken)
+    public static async Task EnsureAsync(
+        string administrator,
+        string application,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         Ensure.That(logger).IsNotNull();
         Ensure.That(administrator).IsNotNullOrWhiteSpace();
@@ -216,9 +223,13 @@ public static class ModuleDatabaseRole
         Ensure.That(role.Username ?? string.Empty, nameof(application)).IsNotNullOrWhiteSpace();
         Ensure.That(role.Password ?? string.Empty, nameof(application)).IsNotNullOrWhiteSpace();
         Ensure.That(role.Database ?? string.Empty, nameof(application))
-            .Satisfies(database => string.Equals(database, server.Database, StringComparison.Ordinal), "The application connection string names another database than the administrator's.");
+            .Satisfies(
+                database => string.Equals(database, server.Database, StringComparison.Ordinal),
+                "The application connection string names another database than the administrator's.");
         Ensure.That(role.Username!, nameof(application))
-            .Satisfies(name => !string.Equals(name, server.Username, StringComparison.Ordinal), "The application connection string logs in as the administrator.");
+            .Satisfies(
+                name => !string.Equals(name, server.Username, StringComparison.Ordinal),
+                "The application connection string logs in as the administrator.");
 
         // A new salt each run, so pg_authid changes on every run while what the role may do does not.
         var verifier = ScramSha256Verifier.Of(role.Password!);

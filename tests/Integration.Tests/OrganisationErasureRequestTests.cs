@@ -26,7 +26,10 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var person = Guid.CreateVersion7();
-        var pending = await database.InsertPendingErasureAsync(person, await database.SubjectOfAsync("support"), cancellationToken);
+        var pending = await database.InsertPendingErasureAsync(
+            person,
+            await database.SubjectOfAsync("support"),
+            cancellationToken);
         using var support = await aspire.CreateHostClientAsync("support");
 
         using var response = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken);
@@ -50,7 +53,12 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
         var person = Guid.CreateVersion7();
         using var support = await aspire.CreateHostClientAsync("support");
         var first = await CreatedAsync(support, person, cancellationToken);
-        await WaitUntilAsync(support, first, read => read.Steps.Any(step => step.Module == "keycloak"), "its step keycloak recorded", cancellationToken);
+        await WaitUntilAsync(
+            support,
+            first,
+            read => read.Steps.Any(step => step.Module == "keycloak"),
+            "its step keycloak recorded",
+            cancellationToken);
 
         using var response = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken);
 
@@ -69,7 +77,10 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
         var support = await database.SubjectOfAsync("support");
         await database.InsertPendingErasureAsync(person, support, cancellationToken);
 
-        var refused = await Should.ThrowAsync<PostgresException>(() => database.InsertPendingErasureAsync(person, support, cancellationToken));
+        var refused = await Should.ThrowAsync<PostgresException>(() => database.InsertPendingErasureAsync(
+            person,
+            support,
+            cancellationToken));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation, refused.MessageText);
     }
@@ -86,7 +97,10 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
             latest = await CreatedAsync(support, person, cancellationToken);
         }
 
-        var alert = await new Mailpit(aspire, TimeSpan.FromSeconds(60)).MessageToContainingAsync(OwnerAddress, latest.ToString(), cancellationToken);
+        var alert = await new Mailpit(aspire, TimeSpan.FromSeconds(60)).MessageToContainingAsync(
+            OwnerAddress,
+            latest.ToString(),
+            cancellationToken);
 
         alert.Subject.ShouldBe("PharmaTraining: ungewöhnlich viele Löschungen durch ein Support-Konto");
         alert.Text.ShouldContain((await database.SubjectOfAsync("support")).ToString());
@@ -123,8 +137,13 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
                 CreatedAsync(first, Guid.CreateVersion7(), cancellationToken),
                 CreatedAsync(second, Guid.CreateVersion7(), cancellationToken));
 
-            var alert = await new Mailpit(aspire, TimeSpan.FromSeconds(60)).MessageToContainingAsync(OwnerAddress, actor.ToString(), cancellationToken);
-            both.ShouldContain(erasure => alert.Text.Contains(erasure.ToString(), StringComparison.Ordinal), "the alert names neither of the two erasures");
+            var alert = await new Mailpit(aspire, TimeSpan.FromSeconds(60)).MessageToContainingAsync(
+                OwnerAddress,
+                actor.ToString(),
+                cancellationToken);
+            both.ShouldContain(
+                erasure => alert.Text.Contains(erasure.ToString(), StringComparison.Ordinal),
+                "the alert names neither of the two erasures");
         }
         finally
         {
@@ -140,7 +159,10 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
     }
 
     /// <summary>Requests the person's erasure and answers its id, read from the Location the 201 carries.</summary>
-    private static async Task<Guid> CreatedAsync(HttpClient support, Guid person, CancellationToken cancellationToken)
+    private static async Task<Guid> CreatedAsync(
+        HttpClient support,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         using var created = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
@@ -148,19 +170,23 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
     }
 
     /// <summary>Reads the erasure until its confirmation is handled, for at most <see cref="HandledTimeout"/>; fails naming the last read.</summary>
-    private static async Task WaitUntilAsync(HttpClient support, Guid erasure, Func<ErasureRead, bool> reached, string what, CancellationToken cancellationToken)
+    private static async Task WaitUntilAsync(
+        HttpClient support,
+        Guid erasure,
+        Func<ErasureRead, bool> reached,
+        string what,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            using var response = await support.GetAsync(new Uri($"/organisation/erasures/{erasure}", UriKind.Relative), cancellationToken);
+            using var response = await support.GetAsync(
+                new Uri($"/organisation/erasures/{erasure}", UriKind.Relative),
+                cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
             response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
             var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
-            if (read is not null && reached(read))
-            {
-                return;
-            }
+            if (read is not null && reached(read)) return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= HandledTimeout)
             {
@@ -171,7 +197,10 @@ public class OrganisationErasureRequestTests(AspireFixture aspire)
         }
     }
 
-    private sealed record ErasureRead(Guid Id, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+    private sealed record ErasureRead(
+        Guid Id,
+        DateTimeOffset? ConfirmationHandledAt,
+        IReadOnlyList<ErasureStepRead> Steps);
 
     private sealed record ErasureStepRead(string Module);
 }

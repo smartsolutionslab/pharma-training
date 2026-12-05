@@ -49,7 +49,9 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
     private readonly TimeProvider time = time;
     private readonly ILogger<ErasureConfirmationMailRequestedV1Consumer> logger = logger;
 
-    public async Task HandleAsync(ErasureConfirmationMailRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        ErasureConfirmationMailRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -72,7 +74,10 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
 
         var person = PersonId.From(message.PersonId);
         var addresses = await pharmacies.AddressesOfAsync(person, cancellationToken);
-        var confirmTo = addresses.Count > 0 ? addresses : await AccountAddressAsync(erasure.Id, person, cancellationToken);
+        var confirmTo = addresses.Count > 0 ? addresses : await AccountAddressAsync(
+            erasure.Id,
+            person,
+            cancellationToken);
 
         // Every mail is out before anything is forgotten: once the address is gone, nothing could mail it.
         // An address the server refuses for good is given up: no retry could reach it, and the erasure must go on.
@@ -123,7 +128,10 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
     /// read Keycloak fails, with an error answer or no connection at all, reads as no address: it is logged by the
     /// erasure's id alone and the erasure goes on, since the account's deletion retries Keycloak on its own.
     /// </summary>
-    private async Task<IReadOnlyList<EmailAddress>> AccountAddressAsync(ErasureId erasure, PersonId person, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<EmailAddress>> AccountAddressAsync(
+        ErasureId erasure,
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Option<Account> account;
         try
@@ -136,42 +144,46 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
             return [];
         }
 
-        if (account.HasValue && account.Value.VerifiedAddress.HasValue)
-        {
-            return [account.Value.VerifiedAddress.Value];
-        }
+        if (account.HasValue && account.Value.VerifiedAddress.HasValue) return [account.Value.VerifiedAddress.Value];
 
         return [];
     }
 
     /// <summary>No address when none was held; refused when every address was refused for good (#512); mailed otherwise.</summary>
-    private static ErasureConfirmation Confirmation(int addresses, int mailed)
+    private static ErasureConfirmation Confirmation(
+        int addresses,
+        int mailed)
     {
-        if (addresses == 0)
-        {
-            return ErasureConfirmation.NoAddress;
-        }
+        if (addresses == 0) return ErasureConfirmation.NoAddress;
 
-        if (mailed == 0)
-        {
-            return ErasureConfirmation.Refused;
-        }
+        if (mailed == 0) return ErasureConfirmation.Refused;
 
         return ErasureConfirmation.Mailed;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No erasure {Erasure} is logged; its confirmation mail is dropped.")]
-    private static partial void ErasureGone(ILogger logger, Guid erasure);
+    private static partial void ErasureGone(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The mail server refused one address of erasure {Erasure} for good; its confirmation is given up for that address.")]
-    private static partial void AddressRefused(ILogger logger, Guid erasure);
+    private static partial void AddressRefused(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Keycloak could not be read for the account of erasure {Erasure}; its confirmation is not mailed, and the erasure goes on.")]
-    private static partial void AccountUnread(ILogger logger, Guid erasure);
+    private static partial void AccountUnread(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The confirmation of erasure {Erasure} is handled already; it is not mailed again.")]
-    private static partial void AlreadyHandled(ILogger logger, Guid erasure);
+    private static partial void AlreadyHandled(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Erasure {Erasure} skipped membership {Membership}, which is invited or active again; its name and address are kept.")]
-    private static partial void StillOpen(ILogger logger, Guid erasure, Guid membership);
+    private static partial void StillOpen(
+        ILogger logger,
+        Guid erasure,
+        Guid membership);
 }

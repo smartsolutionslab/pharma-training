@@ -7,4 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 /// was stored. The stream is the event's session unless <see cref="Stream"/> names another, as the event store would if
 /// the two ever differed.
 /// </summary>
-internal sealed record StoredContentCompletion(ContentCompleted Completed, long StreamVersion, DateTimeOffset StoredAt, Guid? Stream = null);
+internal sealed record StoredContentCompletion(
+    ContentCompleted Completed,
+    long StreamVersion,
+    DateTimeOffset StoredAt,
+    Guid? Stream = null);

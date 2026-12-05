@@ -21,7 +21,9 @@ public sealed record QuestionCount : IValueObject<int>
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would.</summary>
-    public static bool TryFrom(int value, [NotNullWhen(true)] out QuestionCount? result)
+    public static bool TryFrom(
+        int value,
+        [NotNullWhen(true)] out QuestionCount? result)
     {
         result = value is >= Minimum and <= Maximum ? new QuestionCount(value) : null;
         return result is not null;

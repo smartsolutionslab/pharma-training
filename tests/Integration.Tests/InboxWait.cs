@@ -13,11 +13,20 @@ internal static class InboxWait
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Waits up to <see cref="Broker.DeliveryTimeout"/> until the service's inbox holds the envelope as handled.</summary>
-    public static Task WaitUntilHandledAsync(AspireFixture aspire, string service, Guid messageId, CancellationToken cancellationToken) =>
+    public static Task WaitUntilHandledAsync(
+        AspireFixture aspire,
+        string service,
+        Guid messageId,
+        CancellationToken cancellationToken) =>
         WaitUntilHandledAsync(aspire, service, messageId, Broker.DeliveryTimeout, cancellationToken);
 
     /// <summary>Waits up to <paramref name="timeout"/> until the service's inbox holds the envelope as handled.</summary>
-    public static async Task WaitUntilHandledAsync(AspireFixture aspire, string service, Guid messageId, TimeSpan timeout, CancellationToken cancellationToken)
+    public static async Task WaitUntilHandledAsync(
+        AspireFixture aspire,
+        string service,
+        Guid messageId,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
         Ensure.That(aspire).IsNotNull();
         Ensure.That(service).IsNotNullOrWhiteSpace();
@@ -26,13 +35,12 @@ internal static class InboxWait
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new NpgsqlCommand("select status from wolverine.wolverine_incoming_envelopes where id = @id", connection);
+            await using var command = new NpgsqlCommand(
+                "select status from wolverine.wolverine_incoming_envelopes where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", messageId);
             var status = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (status == "Handled")
-            {
-                return;
-            }
+            if (status == "Handled") return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= timeout)
             {

@@ -40,7 +40,9 @@ public partial class AppHostServiceBusTests
 
         messaging.Name.ShouldBe(Messaging);
         messaging.IsEmulator.ShouldBeTrue("In run mode messaging is Aspire's Service Bus emulator (docs/adr/0053).");
-        builder.Resources.ShouldNotContain(resource => resource.GetType().Name.Contains("RabbitMQ", StringComparison.Ordinal), "RabbitMQ is still in the run-mode model.");
+        builder.Resources.ShouldNotContain(
+            resource => resource.GetType().Name.Contains("RabbitMQ", StringComparison.Ordinal),
+            "RabbitMQ is still in the run-mode model.");
     }
 
     [Theory]
@@ -53,8 +55,12 @@ public partial class AppHostServiceBusTests
 
         messaging.Name.ShouldBe(Messaging);
         messaging.IsEmulator.ShouldBeFalse("Published, messaging is a Service Bus namespace, not the emulator.");
-        builder.Resources.OfType<ContainerResource>().Select(resource => resource.Name).ShouldNotContain(Messaging, "Published, a broker container still runs.");
-        builder.Resources.ShouldNotContain(resource => resource.GetType().Name.Contains("RabbitMQ", StringComparison.Ordinal), $"RabbitMQ is still in the {environment} model.");
+        builder.Resources.OfType<ContainerResource>().Select(resource => resource.Name).ShouldNotContain(
+            Messaging,
+            "Published, a broker container still runs.");
+        builder.Resources.ShouldNotContain(
+            resource => resource.GetType().Name.Contains("RabbitMQ", StringComparison.Ordinal),
+            $"RabbitMQ is still in the {environment} model.");
     }
 
     [Theory]
@@ -82,8 +88,12 @@ public partial class AppHostServiceBusTests
 
         expectedTopics.ShouldNotBeEmpty();
         expectedSubscriptions.ShouldNotBeEmpty();
-        topics.ShouldBe(expectedTopics, $"Every event a module publishes needs its topic, and no other topic may exist. Topics: {string.Join(", ", topics)}");
-        subscriptions.ShouldBe(expectedSubscriptions, $"Every module needs a subscription of its own to each event it consumes, and no other. Subscriptions: {string.Join(", ", subscriptions)}");
+        topics.ShouldBe(
+            expectedTopics,
+            $"Every event a module publishes needs its topic, and no other topic may exist. Topics: {string.Join(", ", topics)}");
+        subscriptions.ShouldBe(
+            expectedSubscriptions,
+            $"Every module needs a subscription of its own to each event it consumes, and no other. Subscriptions: {string.Join(", ", subscriptions)}");
     }
 
     /// <summary>
@@ -129,7 +139,9 @@ public partial class AppHostServiceBusTests
     {
         await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(TestContext.Current.CancellationToken);
 
-        builder.Resources.OfType<AzureServiceBusTopicResource>().Count().ShouldBeLessThanOrEqualTo(50, "The Service Bus emulator holds at most 50 queues and topics.");
+        builder.Resources.OfType<AzureServiceBusTopicResource>().Count().ShouldBeLessThanOrEqualTo(
+            50,
+            "The Service Bus emulator holds at most 50 queues and topics.");
     }
 
     [Theory]
@@ -143,14 +155,24 @@ public partial class AppHostServiceBusTests
             var variables = await EnvironmentAsync(builder, service);
 
             variables.ShouldContainKey("Messaging__Subscription", $"{service.Name} is not told its subscription.");
-            Text(variables["Messaging__Subscription"]).ShouldBe(service.Name, $"{service.Name}'s subscription is not named after its module.");
-            variables.ShouldContainKey($"ConnectionStrings__{Messaging}", $"{service.Name} is not given messaging's connection string.");
+            Text(variables["Messaging__Subscription"]).ShouldBe(
+                service.Name,
+                $"{service.Name}'s subscription is not named after its module.");
+            variables.ShouldContainKey(
+                $"ConnectionStrings__{Messaging}",
+                $"{service.Name} is not given messaging's connection string.");
             variables[$"ConnectionStrings__{Messaging}"].ShouldNotBeAssignableTo<IAzureKeyVaultSecretReference>($"{service.Name} reads messaging from the Key Vault; with Entra ID alone there is no secret to keep.");
-            variables.Keys.ShouldNotContain(key => key.StartsWith("Messaging__Queue", StringComparison.Ordinal) || key.StartsWith("Messaging__Publishers", StringComparison.Ordinal), $"{service.Name} is still told RabbitMQ's queue or publishers.");
+            variables.Keys.ShouldNotContain(
+                key => key.StartsWith("Messaging__Queue", StringComparison.Ordinal) || key.StartsWith(
+                    "Messaging__Publishers",
+                    StringComparison.Ordinal),
+                $"{service.Name} is still told RabbitMQ's queue or publishers.");
         }
 
         builder.Resources.OfType<ParameterResource>().Select(parameter => parameter.Name)
-            .ShouldNotContain(name => name.StartsWith($"{Messaging}-", StringComparison.Ordinal), "A messaging user, password or key is still a parameter.");
+            .ShouldNotContain(
+                name => name.StartsWith($"{Messaging}-", StringComparison.Ordinal),
+                "A messaging user, password or key is still a parameter.");
     }
 
     // No service creates or checks an entity, so none is given a management address, not even the emulator's: a management
@@ -166,7 +188,9 @@ public partial class AppHostServiceBusTests
         {
             var variables = await EnvironmentAsync(builder, service);
 
-            variables.ShouldNotContainKey($"ConnectionStrings__{Messaging}-management", $"{service.Name} is given a management address; no service may manage entities.");
+            variables.ShouldNotContainKey(
+                $"ConnectionStrings__{Messaging}-management",
+                $"{service.Name} is given a management address; no service may manage entities.");
         }
     }
 
@@ -180,9 +204,15 @@ public partial class AppHostServiceBusTests
         file.ShouldNotBeNull($"No module {Messaging}/{Messaging}.bicep: {string.Join(", ", bicep.Files.Keys)}");
         var text = bicep.Files[file];
         text.ShouldContain("Microsoft.ServiceBus/namespaces", Case.Sensitive);
-        text.ShouldMatch(@"param sku string = 'Standard'", $"The {environment} namespace's sku is not Standard by default:\n{text}");
-        text.ShouldMatch(@"sku:\s*\{\s*name:\s*sku", $"The {environment} namespace does not take its sku from that parameter:\n{text}");
-        bicep.Files["main.bicep"].ShouldNotMatch(@"module messaging [^{]*\{[^}]*params:\s*\{[^}]*\bsku:", $"main.bicep gives the {environment} namespace a sku of its own.");
+        text.ShouldMatch(
+            @"param sku string = 'Standard'",
+            $"The {environment} namespace's sku is not Standard by default:\n{text}");
+        text.ShouldMatch(
+            @"sku:\s*\{\s*name:\s*sku",
+            $"The {environment} namespace does not take its sku from that parameter:\n{text}");
+        bicep.Files["main.bicep"].ShouldNotMatch(
+            @"module messaging [^{]*\{[^}]*params:\s*\{[^}]*\bsku:",
+            $"main.bicep gives the {environment} namespace a sku of its own.");
         text.ShouldMatch(@"disableLocalAuth:\s*true", $"The {environment} namespace takes keys (SAS):\n{text}");
     }
 
@@ -199,18 +229,24 @@ public partial class AppHostServiceBusTests
 
         var bicep = await PublishedAppHost.PublishAsync(environment, cancellationToken);
 
-        bicep.Files.Values.ShouldNotContain(text => text.Contains(DataOwner, StringComparison.OrdinalIgnoreCase), "Some identity holds Azure Service Bus Data Owner, which manages and reads everything in the namespace.");
+        bicep.Files.Values.ShouldNotContain(
+            text => text.Contains(DataOwner, StringComparison.OrdinalIgnoreCase),
+            "Some identity holds Azure Service Bus Data Owner, which manages and reads everything in the namespace.");
         foreach (var module in modules)
         {
             var (consumed, published) = MessagingTopology.Of(module);
             var path = $"{module}-roles-{Messaging}/{module}-roles-{Messaging}.bicep";
             if (consumed.Count == 0 && published.Count == 0)
             {
-                bicep.Files.ShouldNotContainKey(path, $"{module} neither sends nor receives, yet holds messaging roles.");
+                bicep.Files.ShouldNotContainKey(
+                    path,
+                    $"{module} neither sends nor receives, yet holds messaging roles.");
                 continue;
             }
 
-            bicep.Files.ShouldContainKey(path, $"{module} has no messaging roles module: {string.Join(", ", bicep.Files.Keys.Where(key => key.Contains("roles", StringComparison.Ordinal)))}");
+            bicep.Files.ShouldContainKey(
+                path,
+                $"{module} has no messaging roles module: {string.Join(", ", bicep.Files.Keys.Where(key => key.Contains("roles", StringComparison.Ordinal)))}");
             var roles = bicep.Files[path];
             var expected = published.Select(@event => $"{DataSender} on topic {Topic(@event)}")
                 .Concat(consumed.Select(@event => $"{DataReceiver} on subscription {Topic(@event)}/{module.ToLowerInvariant()}"))
@@ -219,7 +255,10 @@ public partial class AppHostServiceBusTests
 
             // Every assignment, by its role and the one entity it is scoped to: a role at the namespace, another role, or a
             // subscription not the module's own shows up here, the emulator checks none of it (docs/adr/0053).
-            Assignments(roles).ShouldBe(expected, ignoreOrder: false, $"{module} should send to its own events' topics and receive from its own subscriptions, and hold nothing else:\n{roles}");
+            Assignments(roles).ShouldBe(
+                expected,
+                ignoreOrder: false,
+                $"{module} should send to its own events' topics and receive from its own subscriptions, and hold nothing else:\n{roles}");
         }
     }
 
@@ -243,7 +282,9 @@ public partial class AppHostServiceBusTests
             {
                 assignments.Add($"{role} on {scope}");
             }
-            else if (entity.Kind == "topics/subscriptions" && entities.TryGetValue(entity.Parent, out var topic) && topic.Kind == "topics")
+            else if (entity.Kind == "topics/subscriptions" && entities.TryGetValue(
+                entity.Parent,
+                out var topic) && topic.Kind == "topics")
             {
                 assignments.Add($"{role} on subscription {topic.Name}/{entity.Name}");
             }
@@ -258,7 +299,9 @@ public partial class AppHostServiceBusTests
             }
         }
 
-        RoleDefinitionPattern().Count(roles).ShouldBe(assignments.Count, $"A role is named outside the module's role assignments:\n{roles}");
+        RoleDefinitionPattern().Count(roles).ShouldBe(
+            assignments.Count,
+            $"A role is named outside the module's role assignments:\n{roles}");
         return [.. assignments.Order(StringComparer.Ordinal)];
     }
 
@@ -291,14 +334,22 @@ public partial class AppHostServiceBusTests
     };
 
     /// <summary>The resource's environment as the model sets it, values unresolved.</summary>
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(IDistributedApplicationTestingBuilder builder, Aspire.Hosting.Dotnet.DotnetProjectResource resource)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        IDistributedApplicationTestingBuilder builder,
+        Aspire.Hosting.Dotnet.DotnetProjectResource resource)
     {
-        var context = new EnvironmentCallbackContext(builder.ExecutionContext, resource, cancellationToken: TestContext.Current.CancellationToken);
+        var context = new EnvironmentCallbackContext(
+            builder.ExecutionContext,
+            resource,
+            cancellationToken: TestContext.Current.CancellationToken);
         foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await callback.Callback(context);
         }
 
-        return context.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+        return context.EnvironmentVariables.ToDictionary(
+            variable => variable.Key,
+            variable => variable.Value,
+            StringComparer.Ordinal);
     }
 }

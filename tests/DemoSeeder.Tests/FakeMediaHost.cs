@@ -12,13 +12,20 @@ public sealed class FakeMediaHost
     private readonly Dictionary<string, Served> served = [with(StringComparer.Ordinal)];
 
     /// <summary>Answers the bytes at the URL, with the content type, to every GET.</summary>
-    public void Serve(Uri url, IReadOnlyList<byte> content, string contentType) => served[url.AbsoluteUri] = new Served(HttpStatusCode.OK, [.. content], contentType);
+    public void Serve(
+        Uri url,
+        IReadOnlyList<byte> content,
+        string contentType) => served[url.AbsoluteUri] = new Served(HttpStatusCode.OK, [.. content], contentType);
 
     /// <summary>Answers 200 at the URL with the content type's headers, then a body that never comes (review of #574).</summary>
-    public void Stall(Uri url, string contentType) => served[url.AbsoluteUri] = new Served(HttpStatusCode.OK, [], contentType, Stalls: true);
+    public void Stall(
+        Uri url,
+        string contentType) => served[url.AbsoluteUri] = new Served(HttpStatusCode.OK, [], contentType, Stalls: true);
 
     /// <summary>Answers the status at the URL, with no content.</summary>
-    public void Answer(Uri url, HttpStatusCode status) => served[url.AbsoluteUri] = new Served(status, [], "text/plain");
+    public void Answer(
+        Uri url,
+        HttpStatusCode status) => served[url.AbsoluteUri] = new Served(status, [], "text/plain");
 
     /// <summary>Whether the origin (scheme, host and port) is one this fake serves.</summary>
     public bool Serves(Uri origin) => served.Keys.Any(url => new Uri(url).GetLeftPart(UriPartial.Authority) == origin.GetLeftPart(UriPartial.Authority));
@@ -37,5 +44,9 @@ public sealed class FakeMediaHost
         return response;
     }
 
-    private sealed record Served(HttpStatusCode Status, byte[] Content, string ContentType, bool Stalls = false);
+    private sealed record Served(
+        HttpStatusCode Status,
+        byte[] Content,
+        string ContentType,
+        bool Stalls = false);
 }

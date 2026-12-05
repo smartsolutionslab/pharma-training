@@ -15,12 +15,15 @@ public static class IngressForwarding
 {
     private const string Variable = "ASPNETCORE_FORWARDEDHEADERS_ENABLED";
 
-    public static IResourceBuilder<DotnetProjectResource> TrustsTheIngressHop(this IResourceBuilder<DotnetProjectResource> project)
+    extension(IResourceBuilder<DotnetProjectResource> project)
     {
-        ArgumentNullException.ThrowIfNull(project);
+        public IResourceBuilder<DotnetProjectResource> TrustsTheIngressHop()
+        {
+            ArgumentNullException.ThrowIfNull(project);
 
-        return project.ApplicationBuilder.ExecutionContext.IsPublishMode
-            ? project.WithEnvironment(Variable, "true")
-            : project;
+            return project.ApplicationBuilder.ExecutionContext.IsPublishMode
+                ? project.WithEnvironment(Variable, "true")
+                : project;
+        }
     }
 }

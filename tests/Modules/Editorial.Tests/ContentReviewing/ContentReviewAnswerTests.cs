@@ -16,7 +16,10 @@ public class ContentReviewAnswerTests
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene");
         version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfText(ChapterId.New(), ChapterTitle.From("Flächen"), MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfText(
+            ChapterId.New(),
+            ChapterTitle.From("Flächen"),
+            MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
         var chapters = ContentReviewVersions.TextChapterIds(version);
         var request = ContentReviewRequest.For(version).Value;
         var answer = Answer(
@@ -29,7 +32,10 @@ public class ContentReviewAnswerTests
         review.Hints.ShouldBe(
         [
             new ContentHint(chapters[0], ContentHintKind.Gap, "Schritt 3 fehlt."),
-            new ContentHint(chapters[1], ContentHintKind.Contradiction, "„täglich“ widerspricht Kapitel „Händehygiene“."),
+            new ContentHint(
+                chapters[1],
+                ContentHintKind.Contradiction,
+                "„täglich“ widerspricht Kapitel „Händehygiene“."),
             new ContentHint(chapters[1], ContentHintKind.Readability, "Der Satz ist zu lang."),
         ]);
     }
@@ -58,7 +64,10 @@ public class ContentReviewAnswerTests
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene");
         version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfText(ChapterId.New(), ChapterTitle.From("Flächen"), MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfText(
+            ChapterId.New(),
+            ChapterTitle.From("Flächen"),
+            MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
         version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")).IsSuccess.ShouldBeTrue();
         var request = ContentReviewRequest.For(version).Value;
 
@@ -90,7 +99,9 @@ public class ContentReviewAnswerTests
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
         version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
         var request = ContentReviewRequest.For(version).Value;
-        var answer = Answer(Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."), Hint(chapter, ContentReviewAnswerKind.Gap, "Schritt 4 fehlt."));
+        var answer = Answer(
+            Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."),
+            Hint(chapter, ContentReviewAnswerKind.Gap, "Schritt 4 fehlt."));
 
         Malformed(answer.ToReview(request), ContentReviewDefect.UnknownChapter);
     }
@@ -103,7 +114,9 @@ public class ContentReviewAnswerTests
     public void A_blank_nul_or_overlong_hint_text_is_malformed_as_invalid_hint_text(string kind)
     {
         var request = Request("Händehygiene");
-        var answer = Answer(Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."), Hint(1, ContentReviewAnswerKind.Readability, Bad(kind)));
+        var answer = Answer(
+            Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."),
+            Hint(1, ContentReviewAnswerKind.Readability, Bad(kind)));
 
         Malformed(answer.ToReview(request), ContentReviewDefect.InvalidHintText);
     }
@@ -124,7 +137,9 @@ public class ContentReviewAnswerTests
     public void A_hint_text_with_a_control_bidi_separator_private_or_unassigned_character_is_malformed_as_invalid_hint_text(string text)
     {
         var request = Request("Händehygiene");
-        var answer = Answer(Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."), Hint(1, ContentReviewAnswerKind.Readability, text));
+        var answer = Answer(
+            Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."),
+            Hint(1, ContentReviewAnswerKind.Readability, text));
 
         Malformed(answer.ToReview(request), ContentReviewDefect.InvalidHintText);
     }
@@ -158,9 +173,17 @@ public class ContentReviewAnswerTests
         var request = Request("Händehygiene", "Flächen");
         ContentReviewAnswer.MaxHintsPerChapter.ShouldBe(5);
 
-        Malformed(Answer(Hints(1, ContentReviewAnswer.MaxHintsPerChapter + 1)).ToReview(request), ContentReviewDefect.TooManyHints);
-        Answer(Hints(1, ContentReviewAnswer.MaxHintsPerChapter)).ToReview(request).Value.Hints.Count.ShouldBe(ContentReviewAnswer.MaxHintsPerChapter);
-        Answer([.. Hints(1, ContentReviewAnswer.MaxHintsPerChapter), .. Hints(2, ContentReviewAnswer.MaxHintsPerChapter)]).ToReview(request).Value.Hints.Count
+        Malformed(
+            Answer(Hints(1, ContentReviewAnswer.MaxHintsPerChapter + 1)).ToReview(request),
+            ContentReviewDefect.TooManyHints);
+        Answer(Hints(
+            1,
+            ContentReviewAnswer.MaxHintsPerChapter)).ToReview(request).Value.Hints.Count.ShouldBe(ContentReviewAnswer.MaxHintsPerChapter);
+        Answer([.. Hints(
+            1,
+            ContentReviewAnswer.MaxHintsPerChapter), .. Hints(
+                2,
+                ContentReviewAnswer.MaxHintsPerChapter)]).ToReview(request).Value.Hints.Count
             .ShouldBe(2 * ContentReviewAnswer.MaxHintsPerChapter, "the limit is per chapter, not per answer");
     }
 
@@ -189,10 +212,18 @@ public class ContentReviewAnswerTests
 
     internal static ContentReviewAnswer Answer(params ContentReviewAnswerHint[] hints) => new(hints);
 
-    internal static ContentReviewAnswerHint Hint(int chapter, ContentReviewAnswerKind kind, string text) => new(chapter, kind, text);
+    internal static ContentReviewAnswerHint Hint(
+        int chapter,
+        ContentReviewAnswerKind kind,
+        string text) => new(chapter, kind, text);
 
-    private static ContentReviewAnswerHint[] Hints(int chapter, int count) =>
-        [.. Enumerable.Range(1, count).Select(index => Hint(chapter, ContentReviewAnswerKind.Readability, $"Satz {index} ist zu lang."))];
+    private static ContentReviewAnswerHint[] Hints(
+        int chapter,
+        int count) =>
+        [.. Enumerable.Range(1, count).Select(index => Hint(
+            chapter,
+            ContentReviewAnswerKind.Readability,
+            $"Satz {index} ist zu lang."))];
 
     private static ContentReviewRequest Request(params string[] chapters) =>
         ContentReviewRequest.For(ContentReviewVersions.WithTextChapters(chapters)).Value;

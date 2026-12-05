@@ -13,7 +13,9 @@ public class BlueprintValueObjectTests
     [InlineData(51, false)]
     [InlineData(int.MinValue, false)]
     [InlineData(int.MaxValue, false)]
-    public void A_question_count_is_accepted_exactly_in_its_range(int value, bool accepted)
+    public void A_question_count_is_accepted_exactly_in_its_range(
+        int value,
+        bool accepted)
     {
         QuestionCount.TryFrom(value, out var result).ShouldBe(accepted);
 
@@ -33,7 +35,9 @@ public class BlueprintValueObjectTests
     [InlineData(80, true)]
     [InlineData(100, true)]
     [InlineData(101, false)]
-    public void A_score_percent_is_accepted_exactly_in_its_range(int value, bool accepted)
+    public void A_score_percent_is_accepted_exactly_in_its_range(
+        int value,
+        bool accepted)
     {
         ScorePercent.TryFrom(value, out var result).ShouldBe(accepted);
 
@@ -53,7 +57,9 @@ public class BlueprintValueObjectTests
     [InlineData(12, true)]
     [InlineData(60, true)]
     [InlineData(61, false)]
-    public void A_recurrence_interval_is_accepted_exactly_in_its_range(int value, bool accepted)
+    public void A_recurrence_interval_is_accepted_exactly_in_its_range(
+        int value,
+        bool accepted)
     {
         RecurrenceInterval.TryFrom(value, out var result).ShouldBe(accepted);
 

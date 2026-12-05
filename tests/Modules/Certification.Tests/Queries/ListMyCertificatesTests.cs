@@ -57,7 +57,10 @@ public class ListMyCertificatesTests
             Stored(caller, $"Course {month}", new DateTimeOffset(2027, month, 1, 9, 0, 0, TimeSpan.Zero));
         }
 
-        Stored(PersonId.From(Guid.CreateVersion7()), "Someone else's", new DateTimeOffset(2027, 2, 15, 9, 0, 0, TimeSpan.Zero));
+        Stored(
+            PersonId.From(Guid.CreateVersion7()),
+            "Someone else's",
+            new DateTimeOffset(2027, 2, 15, 9, 0, 0, TimeSpan.Zero));
 
         var listed = await ListAsync(caller.Value, PageOf(2), PageSizeOf(2));
 
@@ -163,17 +166,31 @@ public class ListMyCertificatesTests
     [Fact]
     public async Task No_query_is_refused()
     {
-        await Should.ThrowAsync<GuardException>(() => new ListMyCertificatesHandler(certificates, time).HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new ListMyCertificatesHandler(certificates, time).HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
     }
 
-    private static Page PageOf(int value) => Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"No page {value}.");
+    private static Page PageOf(int value) => Page.TryFrom(
+        value,
+        out var page) ? page : throw new InvalidOperationException($"No page {value}.");
 
-    private static PageSize PageSizeOf(int value) => PageSize.TryFrom(value, out var pageSize) ? pageSize : throw new InvalidOperationException($"No page size {value}.");
+    private static PageSize PageSizeOf(int value) => PageSize.TryFrom(
+        value,
+        out var pageSize) ? pageSize : throw new InvalidOperationException($"No page size {value}.");
 
-    private Task<Result<PagedResult<HeldCertificateDto>, ApiError>> ListAsync(Guid person, Page page, PageSize pageSize) =>
-        new ListMyCertificatesHandler(certificates, time).HandleAsync(new ListMyCertificates(person, page, pageSize), TestContext.Current.CancellationToken);
+    private Task<Result<PagedResult<HeldCertificateDto>, ApiError>> ListAsync(
+        Guid person,
+        Page page,
+        PageSize pageSize) =>
+        new ListMyCertificatesHandler(certificates, time).HandleAsync(
+            new ListMyCertificates(person, page, pageSize),
+            TestContext.Current.CancellationToken);
 
-    private Certificate Stored(PersonId holder, string courseTitle, DateTimeOffset passedAt)
+    private Certificate Stored(
+        PersonId holder,
+        string courseTitle,
+        DateTimeOffset passedAt)
     {
         var certificate = TestCertificates.Issued(holder, courseTitle, passedAt);
         certificates.Stored.Add(certificate);

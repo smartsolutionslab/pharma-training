@@ -33,7 +33,9 @@ public sealed partial class SmtpMailSender : IMailSender
 
     /// <param name="configuration">Where the server and the sender address are read at each send.</param>
     /// <param name="time">The clock the whole send's bound is measured on.</param>
-    public SmtpMailSender(IConfiguration configuration, TimeProvider time)
+    public SmtpMailSender(
+        IConfiguration configuration,
+        TimeProvider time)
         : this(configuration, time, NullLogger<SmtpMailSender>.Instance)
     {
     }
@@ -41,7 +43,10 @@ public sealed partial class SmtpMailSender : IMailSender
     /// <param name="configuration">Where the server and the sender address are read at each send.</param>
     /// <param name="time">The clock the whole send's bound is measured on.</param>
     /// <param name="logger">Where a failure after the mail was sent is written, since it fails nothing.</param>
-    public SmtpMailSender(IConfiguration configuration, TimeProvider time, ILogger<SmtpMailSender> logger)
+    public SmtpMailSender(
+        IConfiguration configuration,
+        TimeProvider time,
+        ILogger<SmtpMailSender> logger)
         : this(configuration, time, () => new SmtpClient(), logger)
     {
     }
@@ -49,7 +54,10 @@ public sealed partial class SmtpMailSender : IMailSender
     /// <param name="configuration">Where the server and the sender address are read at each send.</param>
     /// <param name="time">The clock the whole send's bound is measured on.</param>
     /// <param name="clients">Makes the client of one send; a test gives one whose failures it chooses.</param>
-    internal SmtpMailSender(IConfiguration configuration, TimeProvider time, Func<ISmtpClient> clients)
+    internal SmtpMailSender(
+        IConfiguration configuration,
+        TimeProvider time,
+        Func<ISmtpClient> clients)
         : this(configuration, time, clients, NullLogger<SmtpMailSender>.Instance)
     {
     }
@@ -58,7 +66,11 @@ public sealed partial class SmtpMailSender : IMailSender
     /// <param name="time">The clock the whole send's bound is measured on.</param>
     /// <param name="clients">Makes the client of one send; a test gives one whose failures it chooses.</param>
     /// <param name="logger">Where a failure after the mail was sent is written, since it fails nothing.</param>
-    internal SmtpMailSender(IConfiguration configuration, TimeProvider time, Func<ISmtpClient> clients, ILogger<SmtpMailSender> logger)
+    internal SmtpMailSender(
+        IConfiguration configuration,
+        TimeProvider time,
+        Func<ISmtpClient> clients,
+        ILogger<SmtpMailSender> logger)
     {
         Ensure.That(configuration).IsNotNull();
         Ensure.That(time).IsNotNull();
@@ -80,7 +92,9 @@ public sealed partial class SmtpMailSender : IMailSender
     /// client's send has returned, the server has taken the mail: a failure while disconnecting afterwards, the bound
     /// firing included, is logged and the mail counts as sent, so nothing retries a mail the recipient already has.
     /// </summary>
-    public async Task SendAsync(OutgoingMail mail, CancellationToken cancellationToken)
+    public async Task SendAsync(
+        OutgoingMail mail,
+        CancellationToken cancellationToken)
     {
         Ensure.That(mail).IsNotNull();
 
@@ -145,11 +159,15 @@ public sealed partial class SmtpMailSender : IMailSender
     /// The message, its headers set only through MimeKit, so no subject or address can add a header. The recipient is
     /// the mail's address exactly as it is: one that would parse to another mailbox (a display name, a comment) is refused.
     /// </summary>
-    internal static MimeMessage Compose(OutgoingMail mail, MailboxAddress from)
+    internal static MimeMessage Compose(
+        OutgoingMail mail,
+        MailboxAddress from)
     {
         Ensure.That(mail).IsNotNull();
         Ensure.That(from).IsNotNull();
-        Ensure.That(mail.To, nameof(mail)).Satisfies(IsBareAddress, "Die Empfängeradresse ist keine einfache E-Mail-Adresse.");
+        Ensure.That(mail.To, nameof(mail)).Satisfies(
+            IsBareAddress,
+            "Die Empfängeradresse ist keine einfache E-Mail-Adresse.");
 
         var message = new MimeMessage();
         message.From.Add(from);
@@ -179,7 +197,9 @@ public sealed partial class SmtpMailSender : IMailSender
     /// Says goodbye to a server that has taken the mail. Whatever fails here fails nothing: the mail is sent, and only the
     /// kind of failure is logged, since the exception may carry the server's address, its text or the recipient.
     /// </summary>
-    private async Task DisconnectAfterSendAsync(ISmtpClient client, CancellationToken bound)
+    private async Task DisconnectAfterSendAsync(
+        ISmtpClient client,
+        CancellationToken bound)
     {
         try
         {
@@ -192,10 +212,15 @@ public sealed partial class SmtpMailSender : IMailSender
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The SMTP server took the mail, but disconnecting afterwards failed with {Failure}; the mail counts as sent.")]
-    private static partial void DisconnectFailedAfterSend(ILogger logger, string failure);
+    private static partial void DisconnectFailedAfterSend(
+        ILogger logger,
+        string failure);
 
     private static bool IsBareAddress(string to) =>
-        MailboxAddress.TryParse(to, out var parsed) && string.IsNullOrEmpty(parsed.Name) && string.Equals(parsed.Address, to, StringComparison.Ordinal);
+        MailboxAddress.TryParse(to, out var parsed) && string.IsNullOrEmpty(parsed.Name) && string.Equals(
+            parsed.Address,
+            to,
+            StringComparison.Ordinal);
 
     internal static MailboxAddress From(IConfiguration configuration)
     {

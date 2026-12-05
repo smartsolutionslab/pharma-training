@@ -17,7 +17,9 @@ public class DueDateLatenessTests
     [InlineData("2027-04-01T09:00:00Z", true)]
     [InlineData("2027-03-31T22:30:00Z", true)]
     [InlineData("2027-03-15T09:00:00Z", false)]
-    public void A_completion_misses_the_due_date_only_on_a_later_day_in_Germany(string completedAt, bool missed)
+    public void A_completion_misses_the_due_date_only_on_a_later_day_in_Germany(
+        string completedAt,
+        bool missed)
     {
         var at = Timestamp.From(DateTimeOffset.Parse(completedAt, CultureInfo.InvariantCulture));
 

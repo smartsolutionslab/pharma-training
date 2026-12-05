@@ -42,7 +42,9 @@ public sealed class StagingEndToEndRunKeepsNoTraces : IArchitectureRule
                 }
 
                 var script = Workflows.Scalar(step, "run") ?? string.Empty;
-                if (script.Contains("playwright test", StringComparison.Ordinal) && !script.Contains("--trace off", StringComparison.Ordinal))
+                if (script.Contains(
+                    "playwright test",
+                    StringComparison.Ordinal) && !script.Contains("--trace off", StringComparison.Ordinal))
                 {
                     violations.Add($"{name} job '{id}' runs Playwright without --trace off; the configuration's default keeps a trace of a failed run, with the run's secrets in it.");
                 }
@@ -56,12 +58,16 @@ public sealed class StagingEndToEndRunKeepsNoTraces : IArchitectureRule
                 violations.AddRange(env
                     .Where(entry => entry.Name.StartsWith("OTEL_EXPORTER_", StringComparison.Ordinal))
                     .Select(entry => $"{name} sets {entry.Name}; the demo seed exports no telemetry from staging's runner."));
-                if (!steps.Any(entry => (Workflows.Scalar(entry.Step, "run") ?? string.Empty).Contains("src/DemoSeeder", StringComparison.Ordinal)))
+                if (!steps.Any(entry => (Workflows.Scalar(entry.Step, "run") ?? string.Empty).Contains(
+                    "src/DemoSeeder",
+                    StringComparison.Ordinal)))
                 {
                     violations.Add($"{name} runs no src/DemoSeeder; this rule no longer guards it.");
                 }
             }
-            else if (!steps.Any(entry => (Workflows.Scalar(entry.Step, "run") ?? string.Empty).Contains("playwright test", StringComparison.Ordinal)))
+            else if (!steps.Any(entry => (Workflows.Scalar(entry.Step, "run") ?? string.Empty).Contains(
+                "playwright test",
+                StringComparison.Ordinal)))
             {
                 violations.Add($"{name} runs no Playwright test; this rule no longer guards it.");
             }

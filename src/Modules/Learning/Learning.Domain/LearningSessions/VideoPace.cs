@@ -11,7 +11,12 @@ public static class VideoPace
     // One point of a video of d seconds takes d × 10 ms at normal speed; at 1.25 times speed, d × 8 ms.
     private const long MillisecondsPerPointAndSecond = 8;
 
-    public static bool Allows(ProgressPercent from, ProgressPercent to, VideoDuration duration, Timestamp since, Timestamp now)
+    public static bool Allows(
+        ProgressPercent from,
+        ProgressPercent to,
+        VideoDuration duration,
+        Timestamp since,
+        Timestamp now)
     {
         Ensure.That(from).IsNotNull();
         Ensure.That(to).IsNotNull();

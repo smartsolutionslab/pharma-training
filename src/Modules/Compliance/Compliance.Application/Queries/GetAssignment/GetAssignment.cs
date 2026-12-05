@@ -6,5 +6,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Queries.GetAssignment;
 
 /// <summary>A member who may assign courses in the pharmacy reads one of its assignments with its history.</summary>
-public sealed record GetAssignment(PharmacyId Pharmacy, AssignmentId Assignment, PersonId By)
+public sealed record GetAssignment(
+    PharmacyId Pharmacy,
+    AssignmentId Assignment,
+    PersonId By)
     : IQuery<Result<ComplianceAssignmentDto, ApiError>>;

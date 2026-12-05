@@ -9,11 +9,16 @@ internal static class CourseVersionCopies
     /// <summary>The default video length of a copy, the 420 s film the unit tests watch.</summary>
     public const int VideoSeconds = 420;
 
-    public static CourseVersionCopy Of(Guid courseVersionId, params (Guid ChapterId, int Position, ChapterKind Kind)[] chapters) =>
+    public static CourseVersionCopy Of(
+        Guid courseVersionId,
+        params (Guid ChapterId, int Position, ChapterKind Kind)[] chapters) =>
         Of(courseVersionId, VideoSeconds, chapters);
 
     /// <summary>A copy whose video chapters last <paramref name="videoSeconds"/>; null stands for a copy that lost its video's duration.</summary>
-    public static CourseVersionCopy Of(Guid courseVersionId, int? videoSeconds, params (Guid ChapterId, int Position, ChapterKind Kind)[] chapters) =>
+    public static CourseVersionCopy Of(
+        Guid courseVersionId,
+        int? videoSeconds,
+        params (Guid ChapterId, int Position, ChapterKind Kind)[] chapters) =>
         new()
         {
             Id = courseVersionId,

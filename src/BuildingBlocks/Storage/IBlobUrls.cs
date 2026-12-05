@@ -14,12 +14,19 @@ public interface IBlobUrls
     /// accepts the upload, not by the URL (docs/adr/0002). The first PUT to a name wins, so give each upload a name the
     /// module generates (a Guid v7 segment), never one taken from user input such as the file name.
     /// </summary>
-    Task<BlobUrl> CreateUploadUrlAsync(BlobName name, BlobUrlLifetime lifetime, CancellationToken cancellationToken);
+    Task<BlobUrl> CreateUploadUrlAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// A URL that reads <paramref name="name"/> (GET) and can do nothing else. It is signed with the response headers in
     /// <paramref name="headers"/> (<c>rsct</c>, <c>rscd</c>), so the storage service serves the blob with the type and
     /// disposition the module chose, whatever its uploader set, and a URL whose overrides were changed is refused.
     /// </summary>
-    Task<BlobUrl> CreateReadUrlAsync(BlobName name, BlobUrlLifetime lifetime, BlobReadHeaders headers, CancellationToken cancellationToken);
+    Task<BlobUrl> CreateReadUrlAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        BlobReadHeaders headers,
+        CancellationToken cancellationToken);
 }

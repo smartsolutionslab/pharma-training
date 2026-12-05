@@ -61,7 +61,11 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
         return output.ToArray();
     }
 
-    private static void Draw(XGraphics graphics, double width, double height, CertificateContent content)
+    private static void Draw(
+        XGraphics graphics,
+        double width,
+        double height,
+        CertificateContent content)
     {
         var column = width - (2 * Margin);
         var heading = new XFont(InterFontResolver.Family, 30, XFontStyleEx.Bold);
@@ -115,18 +119,43 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
             }
         }
 
-        Centered(graphics, $"Echtheit prüfen: {content.VerificationLink.AbsoluteUri}", small, Muted, width, top + QrCodeSide + 6, column);
+        Centered(
+            graphics,
+            $"Echtheit prüfen: {content.VerificationLink.AbsoluteUri}",
+            small,
+            Muted,
+            width,
+            top + QrCodeSide + 6,
+            column);
     }
 
     /// <summary>One line centred on <paramref name="center"/>, its top at <paramref name="top"/>.</summary>
-    private static void Line(XGraphics graphics, string text, XFont font, XColor color, double center, double top)
+    private static void Line(
+        XGraphics graphics,
+        string text,
+        XFont font,
+        XColor color,
+        double center,
+        double top)
     {
         var size = graphics.MeasureString(text, font);
-        graphics.DrawString(text, font, new XSolidBrush(color), new XRect(center - (size.Width / 2), top, size.Width, size.Height), XStringFormats.TopLeft);
+        graphics.DrawString(
+            text,
+            font,
+            new XSolidBrush(color),
+            new XRect(center - (size.Width / 2), top, size.Width, size.Height),
+            XStringFormats.TopLeft);
     }
 
     /// <summary>Text centred across the page, wrapped at word boundaries to the column; answers the bottom of the last line.</summary>
-    private static double Centered(XGraphics graphics, string text, XFont font, XColor color, double width, double top, double? column = null)
+    private static double Centered(
+        XGraphics graphics,
+        string text,
+        XFont font,
+        XColor color,
+        double width,
+        double top,
+        double? column = null)
     {
         var lineHeight = font.GetHeight() * 1.2;
         var y = top;
@@ -140,7 +169,11 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
     }
 
     /// <summary>The text in lines no wider than the column: by words, and a word wider than the column by characters.</summary>
-    private static List<string> Wrap(XGraphics graphics, string text, XFont font, double column)
+    private static List<string> Wrap(
+        XGraphics graphics,
+        string text,
+        XFont font,
+        double column)
     {
         List<string> lines = [];
         var current = string.Empty;

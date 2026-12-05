@@ -27,7 +27,10 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         whoAmI.Output.Trim().ShouldBe(user);
         var session = await keycloak.ExecAsync("grep -o '\"realm\" : \"[a-z]*\"' ~/.keycloak/kcadm.config; stat -c '%a' ~/.keycloak/kcadm.config");
         session.Output.ShouldContain("\"realm\" : \"master\"");
-        session.Output.ShouldEndWith("600\n", Case.Sensitive, "kcadm's session holds the administrator's tokens; only its owner may read it.");
+        session.Output.ShouldEndWith(
+            "600\n",
+            Case.Sensitive,
+            "kcadm's session holds the administrator's tokens; only its owner may read it.");
     }
 
     [Fact]
@@ -56,7 +59,9 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         await EnrollAsync(user);
 
         var reused = await keycloak.ExecAsync($"./kcadm.sh get realms/master --config /tmp/{user}.config --fields realm");
-        reused.ExitCode.ShouldNotBe(0, $"A session signed in with the password alone outlived the enrolment:\n{reused}");
+        reused.ExitCode.ShouldNotBe(
+            0,
+            $"A session signed in with the password alone outlived the enrolment:\n{reused}");
     }
 
     [Fact]
@@ -70,7 +75,9 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         var login = await LoginAsync(user, password, WrongCode(key));
 
         login.ExitCode.ShouldNotBe(0, $"kcadm-otp.sh signed in with a wrong code:\n{login}");
-        (await keycloak.ExecAsync("sha256sum ~/.keycloak/kcadm.config")).Output.ShouldBe(before.Output, "A refused sign-in should leave kcadm's session as it was.");
+        (await keycloak.ExecAsync("sha256sum ~/.keycloak/kcadm.config")).Output.ShouldBe(
+            before.Output,
+            "A refused sign-in should leave kcadm's session as it was.");
     }
 
     /// <summary>
@@ -91,16 +98,15 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
             var enroll = await keycloak.ConverseAsync($"./kcadm-otp.sh enroll {user}", line =>
             {
                 key = KeyIn(line);
-                if (key is null)
-                {
-                    return null;
-                }
+                if (key is null) return null;
 
                 Thread.Sleep(TimeSpan.FromSeconds(8));
                 return Totp.Code(key) + "\n";
             });
 
-            enroll.ExitCode.ShouldBe(0, $"Enrolment failed once the access token it started with had expired:\n{enroll}");
+            enroll.ExitCode.ShouldBe(
+                0,
+                $"Enrolment failed once the access token it started with had expired:\n{enroll}");
             (await CredentialTypesAsync(user)).ShouldContain("otp");
         }
         finally
@@ -123,12 +129,16 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         {
             (await keycloak.SignInAsAdministratorAsync()).ExitCode.ShouldBe(0);
 
-            var enroll = await keycloak.ConverseAsync($"./kcadm-otp.sh enroll {user}", line => KeyIn(line) is { } key ? Totp.Code(key) + "\n" : null);
+            var enroll = await keycloak.ConverseAsync(
+                $"./kcadm-otp.sh enroll {user}",
+                line => KeyIn(line) is { } key ? Totp.Code(key) + "\n" : null);
             enroll.ExitCode.ShouldBe(0, enroll.ToString());
             await Task.Delay(TimeSpan.FromSeconds(7), TestContext.Current.CancellationToken);
 
             var afterwards = await keycloak.ExecAsync("./kcadm.sh get realms/master --fields realm");
-            afterwards.ExitCode.ShouldBe(0, $"kcadm.sh's session ended with the refresh token enrolment used up:\n{afterwards}");
+            afterwards.ExitCode.ShouldBe(
+                0,
+                $"kcadm.sh's session ended with the refresh token enrolment used up:\n{afterwards}");
         }
         finally
         {
@@ -150,7 +160,10 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
 
         login.ExitCode.ShouldBe(0, login.ToString());
         var config = await keycloak.ExecAsync("cat ~/.keycloak/kcadm.config");
-        config.Output.ShouldContain("http://other.example:8080", Case.Sensitive, "kcadm-otp.sh login dropped kcadm.sh's session with another server.");
+        config.Output.ShouldContain(
+            "http://other.example:8080",
+            Case.Sensitive,
+            "kcadm-otp.sh login dropped kcadm.sh's session with another server.");
         config.Output.ShouldContain("other-token");
         (await keycloak.ExecAsync($"./kcadm.sh get users -r master -q username={user} -q exact=true --fields username --format csv --noquotes")).Output.Trim().ShouldBe(user);
     }
@@ -167,7 +180,10 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         var run = await keycloak.ExecInTerminalAsync($"timeout --foreground -k 5 30 ./kcadm-otp.sh login {user} > /tmp/{user}.out; echo \"exit $?\"");
 
         run.Output.ShouldNotContain("exit 0");
-        run.Output.ShouldNotContain("exit 124", Case.Sensitive, "kcadm-otp.sh waited for a password the terminal would have echoed.");
+        run.Output.ShouldNotContain(
+            "exit 124",
+            Case.Sensitive,
+            "kcadm-otp.sh waited for a password the terminal would have echoed.");
         run.Output.ShouldContain("echo");
     }
 
@@ -179,7 +195,9 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
 
         string? shown = null;
 
-        var enroll = await keycloak.ConverseAsync($"./kcadm-otp.sh enroll {user}", line => (shown ??= KeyIn(line)) is { } key ? WrongCode(key) + "\n" : null);
+        var enroll = await keycloak.ConverseAsync(
+            $"./kcadm-otp.sh enroll {user}",
+            line => (shown ??= KeyIn(line)) is { } key ? WrongCode(key) + "\n" : null);
 
         shown.ShouldNotBeNull($"Enrolment showed no otpauth:// link with the key:\n{enroll}");
         enroll.ExitCode.ShouldNotBe(0, $"Enrolment saved a code the app never showed:\n{enroll}");
@@ -193,7 +211,9 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         await EnrollAsync(user);
         (await keycloak.SignInAsAdministratorAsync()).ExitCode.ShouldBe(0);
 
-        var again = await keycloak.ConverseAsync($"./kcadm-otp.sh enroll {user}", line => KeyIn(line) is { } key ? Totp.Code(key) + "\n" : null);
+        var again = await keycloak.ConverseAsync(
+            $"./kcadm-otp.sh enroll {user}",
+            line => KeyIn(line) is { } key ? Totp.Code(key) + "\n" : null);
 
         again.ExitCode.ShouldNotBe(0, $"A second code was enrolled:\n{again}");
         (await CredentialTypesAsync(user)).Count(type => type == "otp").ShouldBe(1);
@@ -243,7 +263,10 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         return key;
     }
 
-    private Task<CommandRun> LoginAsync(string user, string password, string code) =>
+    private Task<CommandRun> LoginAsync(
+        string user,
+        string password,
+        string code) =>
         keycloak.ExecAsync($"./kcadm-otp.sh login {user}", input: $"{password}\n{code}\n");
 
     private async Task<List<string>> CredentialTypesAsync(string user)
@@ -252,7 +275,9 @@ public partial class KeycloakAdminOtpTests(KeycloakAdminContainer keycloak) : IC
         var credentials = await keycloak.ExecAsync(
             $"./kcadm.sh get users/$(./kcadm.sh get users -r master -q username={user} -q exact=true --fields id --format csv --noquotes)/credentials -r master --fields type --format csv --noquotes");
         credentials.ExitCode.ShouldBe(0, credentials.ToString());
-        return [.. credentials.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+        return [.. credentials.Output.Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     }
 
     [GeneratedRegex(@"otpauth://totp/\S*[?&]secret=(?<key>[A-Z2-7]+)")]

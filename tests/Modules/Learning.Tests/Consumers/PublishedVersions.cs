@@ -12,7 +12,12 @@ internal static class PublishedVersions
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
-    public static async Task PublishAsync(InMemoryCourseVersionCopies copies, Guid courseId, Guid courseVersionId, int versionNumber, IReadOnlyList<CourseChapterV1> chapters)
+    public static async Task PublishAsync(
+        InMemoryCourseVersionCopies copies,
+        Guid courseId,
+        Guid courseVersionId,
+        int versionNumber,
+        IReadOnlyList<CourseChapterV1> chapters)
     {
         var claimChecks = new FakeClaimCheckReads(new FakeTimeProvider(Now));
         var document = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, chapters));

@@ -8,7 +8,14 @@ public class ErasureTests
 {
     private static readonly PersonId Support = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Person = PersonId.From(Guid.CreateVersion7());
-    private static readonly Timestamp RequestedAt = Timestamp.From(new DateTimeOffset(2027, 5, 3, 10, 0, 0, TimeSpan.Zero));
+    private static readonly Timestamp RequestedAt = Timestamp.From(new DateTimeOffset(
+        2027,
+        5,
+        3,
+        10,
+        0,
+        0,
+        TimeSpan.Zero));
 
     [Fact]
     public void A_requested_erasure_is_pending_with_no_steps()

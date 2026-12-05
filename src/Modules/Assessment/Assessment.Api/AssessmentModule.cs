@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api;
 
 public sealed class AssessmentModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddModuleInfrastructure<AssessmentModule>(configuration);
 

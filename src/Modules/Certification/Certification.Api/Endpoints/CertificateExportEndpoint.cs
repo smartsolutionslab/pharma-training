@@ -40,7 +40,9 @@ public sealed class CertificateExportEndpoint : IEndpoint
     {
         // A token naming no person is the empty caller, which the handler answers 403 identity-incomplete.
         var caller = CertificationCaller.PersonOf(user).Match(person => person.Value, () => Guid.Empty);
-        var export = await dispatcher.QueryAsync(new ExportPharmacyCertificates(id, caller, from, to), cancellationToken);
+        var export = await dispatcher.QueryAsync(
+            new ExportPharmacyCertificates(id, caller, from, to),
+            cancellationToken);
         return export.ToStreamHttpResult(archive => TypedResults.Stream(
             body => archive.WriteAsync(body, cancellationToken),
             CertificateExportArchive.ContentType,

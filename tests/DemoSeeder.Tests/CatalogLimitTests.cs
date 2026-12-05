@@ -17,10 +17,17 @@ public class CatalogLimitTests
 
         var exitCode = await harness.RunAsync(Plans.WithCatalog(3), LocalSettings.Build(values => values[Key] = "2"));
 
-        exitCode.ShouldBe(0, $"The run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            0,
+            $"The run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Api.Versions.Select(version => version.Title)
-            .ShouldBe([Plans.Course, Plans.CatalogCourse(1), Plans.CatalogCourse(2)], ignoreOrder: true, "The course without a topic and the first two catalog courses alone.");
-        harness.Output.ToString().ShouldContain("Demo data: seeding 2 of the 3 catalog courses (DemoSeeder:CatalogCourses).", Case.Sensitive);
+            .ShouldBe(
+                [Plans.Course, Plans.CatalogCourse(1), Plans.CatalogCourse(2)],
+                ignoreOrder: true,
+                "The course without a topic and the first two catalog courses alone.");
+        harness.Output.ToString().ShouldContain(
+            "Demo data: seeding 2 of the 3 catalog courses (DemoSeeder:CatalogCourses).",
+            Case.Sensitive);
     }
 
     [Fact]
@@ -28,9 +35,16 @@ public class CatalogLimitTests
     {
         var harness = Served(new SeederHarness());
         var settings = LocalSettings.Build(values => values[Key] = "2");
-        (await harness.RunAsync(Plans.WithCatalog(3), settings)).ShouldBe(0, $"The first run failed. Output:\n{harness.Output}");
+        (await harness.RunAsync(
+            Plans.WithCatalog(3),
+            settings)).ShouldBe(
+            0,
+            $"The first run failed. Output:\n{harness.Output}");
         harness.App.Api.Versions.Select(version => version.Title)
-            .ShouldBe([Plans.Course, Plans.CatalogCourse(1), Plans.CatalogCourse(2)], ignoreOrder: true, "The first run seeds the first two catalog courses alone.");
+            .ShouldBe(
+                [Plans.Course, Plans.CatalogCourse(1), Plans.CatalogCourse(2)],
+                ignoreOrder: true,
+                "The first run seeds the first two catalog courses alone.");
         var changes = harness.App.Api.Changes;
         harness.App.Forget();
         harness.Output.GetStringBuilder().Clear();
@@ -54,7 +68,9 @@ public class CatalogLimitTests
         harness.App.Mail.RequiredAuth = StagingSettings.MailpitAuth;
         harness.App.Storage.Origin = new Uri("https://storage.staging.example.com");
 
-        var exitCode = await harness.RunAsync(Plans.WithCatalog(3), StagingSettings.Build(values => values[Key] = limit));
+        var exitCode = await harness.RunAsync(
+            Plans.WithCatalog(3),
+            StagingSettings.Build(values => values[Key] = limit));
 
         Refused(harness, exitCode, null);
     }
@@ -81,9 +97,14 @@ public class CatalogLimitTests
 
         var exitCode = await harness.RunAsync(Plans.WithCatalog(3));
 
-        exitCode.ShouldBe(0, $"The run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            0,
+            $"The run failed. Output:\n{harness.Output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Api.Versions.Select(version => version.Title)
-            .ShouldBe([Plans.Course, Plans.CatalogCourse(1), Plans.CatalogCourse(2), Plans.CatalogCourse(3)], ignoreOrder: true, "Without the setting the whole catalog is seeded.");
+            .ShouldBe(
+                [Plans.Course, Plans.CatalogCourse(1), Plans.CatalogCourse(2), Plans.CatalogCourse(3)],
+                ignoreOrder: true,
+                "Without the setting the whole catalog is seeded.");
         harness.Output.ToString().ShouldNotContain("catalog courses (DemoSeeder:CatalogCourses)", Case.Sensitive);
     }
 
@@ -97,10 +118,15 @@ public class CatalogLimitTests
     /// Exit code 2 before any call, the key named; with <paramref name="value"/>, the refusal's own line does not name it
     /// (the rest of the output is not searched, where a digit such as 0 may stand for something else).
     /// </summary>
-    private static void Refused(SeederHarness harness, int exitCode, string? value)
+    private static void Refused(
+        SeederHarness harness,
+        int exitCode,
+        string? value)
     {
         var output = harness.Output.ToString();
-        exitCode.ShouldBe(2, $"{Key} should be refused. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            2,
+            $"{Key} should be refused. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Requests.ShouldBeEmpty("Refused settings make no call at all.");
         output.ShouldContain(Key, Case.Sensitive, "The refusal names the key.");
         if (value is not null)

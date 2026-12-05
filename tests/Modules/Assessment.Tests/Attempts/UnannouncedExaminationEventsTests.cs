@@ -46,18 +46,26 @@ public class UnannouncedExaminationEventsTests
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
         var found = new UnannouncedEvent(Guid.CreateVersion7(), fixture.Examination.Value, 1, Now, 42);
-        var store = StoreHolding(new UnannouncedEvent(Guid.CreateVersion7(), found.StreamId, 1, Now, 41), [.. fixture.Stream()]);
+        var store = StoreHolding(
+            new UnannouncedEvent(Guid.CreateVersion7(), found.StreamId, 1, Now, 41),
+            [.. fixture.Stream()]);
 
-        await Should.ThrowAsync<InvalidOperationException>(() => new UnannouncedExhaustions(store).LoadAsync(found, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => new UnannouncedExhaustions(store).LoadAsync(
+            found,
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task A_database_failure_Marten_wraps_while_a_lock_is_loaded_arrives_as_the_DbException_it_wraps()
     {
         var dropped = new NpgsqlException("Exception while reading from stream", new EndOfStreamException());
-        var finder = new UnannouncedExhaustions(StoreThatFailsWith(new MartenCommandException(new NpgsqlCommand("select data from mt_events"), dropped)));
+        var finder = new UnannouncedExhaustions(StoreThatFailsWith(new MartenCommandException(
+            new NpgsqlCommand("select data from mt_events"),
+            dropped)));
 
-        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(Found(), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
+            Found(),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(dropped);
     }
@@ -66,25 +74,42 @@ public class UnannouncedExaminationEventsTests
     public async Task A_database_failure_Marten_wraps_while_a_failure_is_loaded_arrives_as_the_DbException_it_wraps()
     {
         var dropped = new NpgsqlException("Exception while reading from stream", new EndOfStreamException());
-        var finder = new UnannouncedTestFailures(StoreThatFailsWith(new MartenCommandException(new NpgsqlCommand("select data from mt_events"), dropped)));
+        var finder = new UnannouncedTestFailures(StoreThatFailsWith(new MartenCommandException(
+            new NpgsqlCommand("select data from mt_events"),
+            dropped)));
 
-        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(Found(), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
+            Found(),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(dropped);
     }
 
     /// <summary>A store whose stream of <paramref name="found"/> holds <paramref name="history"/>, the last of it stored as <paramref name="found"/>.</summary>
-    private static IDocumentStore StoreHolding(UnannouncedEvent found, List<IDomainEvent> history)
+    private static IDocumentStore StoreHolding(
+        UnannouncedEvent found,
+        List<IDomainEvent> history)
     {
-        IReadOnlyList<IEvent> stream = [.. history.Select((data, index) => Stored(data, index + 1L, index == history.Count - 1 ? found.EventId : Guid.CreateVersion7()))];
+        IReadOnlyList<IEvent> stream = [.. history.Select((data, index) => Stored(
+            data,
+            index + 1L,
+            index == history.Count - 1 ? found.EventId : Guid.CreateVersion7()))];
         var session = Substitute.For<IQuerySession>();
-        session.Events.FetchStreamAsync(found.StreamId, found.StreamVersion, Arg.Any<DateTimeOffset?>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(stream);
+        session.Events.FetchStreamAsync(
+            found.StreamId,
+            found.StreamVersion,
+            Arg.Any<DateTimeOffset?>(),
+            Arg.Any<long>(),
+            Arg.Any<CancellationToken>()).Returns(stream);
         var store = Substitute.For<IDocumentStore>();
         store.QuerySession().Returns(session);
         return store;
     }
 
-    private static IEvent Stored(IDomainEvent data, long version, Guid id)
+    private static IEvent Stored(
+        IDomainEvent data,
+        long version,
+        Guid id)
     {
         var stored = Substitute.For<IEvent>();
         stored.Data.Returns(data);
@@ -96,7 +121,12 @@ public class UnannouncedExaminationEventsTests
     private static IDocumentStore StoreThatFailsWith(Exception failure)
     {
         var session = Substitute.For<IQuerySession>();
-        session.Events.FetchStreamAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<DateTimeOffset?>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ThrowsAsync(failure);
+        session.Events.FetchStreamAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<long>(),
+            Arg.Any<DateTimeOffset?>(),
+            Arg.Any<long>(),
+            Arg.Any<CancellationToken>()).ThrowsAsync(failure);
         var store = Substitute.For<IDocumentStore>();
         store.QuerySession().Returns(session);
         return store;

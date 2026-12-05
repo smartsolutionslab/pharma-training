@@ -15,9 +15,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// The handler takes the message and a cancellation token only; everything else comes by constructor, since the
 /// AppHost's messaging topology reads every parameter type of a consumer's handler (docs/adr/0011).
 /// </remarks>
-public sealed partial class MembershipChangedV1Consumer(IMemberStore members, IErasedPersonStore erased, IPersonalMessagePurge purge, IComplianceUnitOfWork unitOfWork, ILogger<MembershipChangedV1Consumer> logger)
+public sealed partial class MembershipChangedV1Consumer(
+    IMemberStore members,
+    IErasedPersonStore erased,
+    IPersonalMessagePurge purge,
+    IComplianceUnitOfWork unitOfWork,
+    ILogger<MembershipChangedV1Consumer> logger)
 {
-    public async Task HandleAsync(MembershipChangedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipChangedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -25,8 +32,16 @@ public sealed partial class MembershipChangedV1Consumer(IMemberStore members, IE
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
         ConsumerGuards.IsText(message.DisplayName, nameof(message.DisplayName), MemberName.MaxLength);
-        Ensure.That((int)message.JobFunction, nameof(message.JobFunction)).Satisfies(value => Enum.IsDefined((JobFunctionV1)value), "is no job function Compliance knows.");
-        Ensure.That((int)message.Role, nameof(message.Role)).Satisfies(value => Enum.IsDefined((MembershipRoleV1)value), "is no role Compliance knows.");
+        Ensure.That(
+            (int)message.JobFunction,
+            nameof(message.JobFunction)).Satisfies(
+            value => Enum.IsDefined((JobFunctionV1)value),
+            "is no job function Compliance knows.");
+        Ensure.That(
+            (int)message.Role,
+            nameof(message.Role)).Satisfies(
+            value => Enum.IsDefined((MembershipRoleV1)value),
+            "is no role Compliance knows.");
         Ensure.That(message.Version).AtLeast(2);
 
         // A person erased (#115) stays erased: a redelivery or a replayed dead letter must not write the name back. The
@@ -44,10 +59,7 @@ public sealed partial class MembershipChangedV1Consumer(IMemberStore members, IE
 
         var membership = MembershipId.From(message.MembershipId);
         var version = MembershipVersion.From(message.Version);
-        if (await members.HasChangeAsync(membership, version, cancellationToken))
-        {
-            return;
-        }
+        if (await members.HasChangeAsync(membership, version, cancellationToken)) return;
 
         members.Add(MembershipChange.Of(
             membership,
@@ -61,5 +73,7 @@ public sealed partial class MembershipChangedV1Consumer(IMemberStore members, IE
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Membership {Membership} belongs to an erased person; its event is dropped.")]
-    private static partial void ErasedPersonDropped(ILogger logger, Guid membership);
+    private static partial void ErasedPersonDropped(
+        ILogger logger,
+        Guid membership);
 }

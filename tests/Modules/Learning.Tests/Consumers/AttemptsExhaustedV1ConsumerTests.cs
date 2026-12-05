@@ -45,13 +45,21 @@ public class AttemptsExhaustedV1ConsumerTests
         var session = await sessions.CompletedAsync();
         var exhausted = sessions.Exhausted(session, sessions.Handbook);
         await HandleAsync(exhausted);
-        await sessions.ChangeAsync(session, reopened => reopened.RecordProgress(sessions.Handbook, ProgressPercent.Complete, Option<VideoDuration>.None, sessions.Now()));
+        await sessions.ChangeAsync(
+            session,
+            reopened => reopened.RecordProgress(
+                sessions.Handbook,
+                ProgressPercent.Complete,
+                Option<VideoDuration>.None,
+                sessions.Now()));
         var stored = sessions.Stream(session).Count;
         var saves = sessions.Store.Saves;
 
         await HandleAsync(OutcomeSessions.Redelivered(exhausted));
 
-        sessions.Stream(session).OfType<ChaptersReopened>().Count().ShouldBe(1, "the exhaustion reopened the chapters never, or again when delivered a second time");
+        sessions.Stream(session).OfType<ChaptersReopened>().Count().ShouldBe(
+            1,
+            "the exhaustion reopened the chapters never, or again when delivered a second time");
         sessions.Stream(session).Count.ShouldBe(stored);
         sessions.Store.Saves.ShouldBe(saves);
         (await sessions.LoadAsync(session)).Status.ShouldBe(SessionStatus.ContentCompleted);
@@ -62,7 +70,13 @@ public class AttemptsExhaustedV1ConsumerTests
     {
         var session = await sessions.CompletedAsync();
         await HandleAsync(sessions.Exhausted(session, sessions.Handbook));
-        await sessions.ChangeAsync(session, reopened => reopened.RecordProgress(sessions.Handbook, ProgressPercent.Complete, Option<VideoDuration>.None, sessions.Now()));
+        await sessions.ChangeAsync(
+            session,
+            reopened => reopened.RecordProgress(
+                sessions.Handbook,
+                ProgressPercent.Complete,
+                Option<VideoDuration>.None,
+                sessions.Now()));
 
         await HandleAsync(sessions.Exhausted(session, sessions.Handbook));
 
@@ -92,7 +106,9 @@ public class AttemptsExhaustedV1ConsumerTests
         var unknown = LearningSessionId.New();
         var saves = sessions.Store.Saves;
 
-        var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Exhausted(unknown, sessions.Handbook)));
+        var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Exhausted(
+            unknown,
+            sessions.Handbook)));
 
         refused.Message.ShouldContain(unknown.Value.ToString());
         sessions.Store.Saves.ShouldBe(saves);
@@ -134,7 +150,10 @@ public class AttemptsExhaustedV1ConsumerTests
         var saves = sessions.Store.Saves;
         var outside = ChapterId.From(Guid.CreateVersion7());
 
-        var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Exhausted(session, sessions.Handbook, outside)));
+        var refused = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(sessions.Exhausted(
+            session,
+            sessions.Handbook,
+            outside)));
 
         refused.Message.ShouldContain("learning.chapter-not-in-course");
         refused.Message.ShouldContain(outside.Value.ToString());
@@ -150,7 +169,9 @@ public class AttemptsExhaustedV1ConsumerTests
     [InlineData("no failed chapters", nameof(AttemptsExhaustedV1.FailedChapterIds))]
     [InlineData("an empty failed chapter id", nameof(AttemptsExhaustedV1.FailedChapterIds))]
     [InlineData("an empty event identifier", nameof(EventMetadata.EventIdentifier))]
-    public async Task A_malformed_exhaustion_is_refused_naming_its_field(string malformation, string field)
+    public async Task A_malformed_exhaustion_is_refused_naming_its_field(
+        string malformation,
+        string field)
     {
         var session = await sessions.CompletedAsync();
         var stored = sessions.Stream(session).Count;
@@ -164,7 +185,10 @@ public class AttemptsExhaustedV1ConsumerTests
             "empty course version id" => exhausted with { CourseVersionId = Guid.Empty },
             "no failed chapters" => exhausted with { FailedChapterIds = [] },
             "an empty failed chapter id" => exhausted with { FailedChapterIds = [sessions.Handbook.Value, Guid.Empty] },
-            "an empty event identifier" => exhausted with { Metadata = new EventMetadata(Guid.Empty, sessions.Time.GetUtcNow()) },
+            "an empty event identifier" => exhausted with
+            {
+                Metadata = new EventMetadata(Guid.Empty, sessions.Time.GetUtcNow())
+            },
             _ => throw new InvalidOperationException($"{malformation} is no malformation of the exhaustion."),
         };
 
@@ -203,5 +227,7 @@ public class AttemptsExhaustedV1ConsumerTests
     }
 
     private Task HandleAsync(AttemptsExhaustedV1 message) =>
-        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Time).HandleAsync(message, TestContext.Current.CancellationToken);
+        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Time).HandleAsync(
+            message,
+            TestContext.Current.CancellationToken);
 }

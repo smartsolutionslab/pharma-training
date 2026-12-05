@@ -37,7 +37,14 @@ public class ContentReviewMappingsTests
         var first = ChapterId.New();
         var second = ChapterId.New();
         var video = ChapterId.New();
-        var review = new ContentReview([first, second], [new ContentHint(first, ContentHintKind.Gap, "Schritt 3 fehlt."), new ContentHint(second, ContentHintKind.Readability, "Der Satz ist zu lang.")], [video], [second]);
+        var review = new ContentReview(
+            [first, second],
+            [new ContentHint(first, ContentHintKind.Gap, "Schritt 3 fehlt."), new ContentHint(
+                second,
+                ContentHintKind.Readability,
+                "Der Satz ist zu lang.")],
+            [video],
+            [second]);
 
         var dto = review.ToDto();
 

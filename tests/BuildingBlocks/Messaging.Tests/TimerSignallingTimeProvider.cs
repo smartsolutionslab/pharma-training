@@ -14,7 +14,11 @@ internal sealed class TimerSignallingTimeProvider(DateTimeOffset start) : FakeTi
     /// <summary>Completes once the first timer is created.</summary>
     public Task TimerCreated => timerCreated.Task;
 
-    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    public override ITimer CreateTimer(
+        TimerCallback callback,
+        object? state,
+        TimeSpan dueTime,
+        TimeSpan period)
     {
         var timer = base.CreateTimer(callback, state, dueTime, period);
         timerCreated.TrySetResult();

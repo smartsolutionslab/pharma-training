@@ -29,8 +29,13 @@ public class AppHostDemoSeederTests
             seeder.ShouldNotBeNull($"Run mode has no {Seeder} project by default.");
             Path.GetFileName(seeder.GetProjectMetadata().ProjectPath).ShouldBe("DemoSeeder.csproj");
             // Aspire's own resources (__dotnet-project-build, the coordinated build every .NET project waits for) are left out.
-            seeder.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).Where(name => !name.StartsWith("__", StringComparison.Ordinal))
-                .ShouldBe(["host", "keycloak", "web"], ignoreOrder: true, "The seeder starts once the edge (which waits for every service), Keycloak and the web app are up.");
+            seeder.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).Where(name => !name.StartsWith(
+                "__",
+                StringComparison.Ordinal))
+                .ShouldBe(
+                    ["host", "keycloak", "web"],
+                    ignoreOrder: true,
+                    "The seeder starts once the edge (which waits for every service), Keycloak and the web app are up.");
 
             var environment = await EnvironmentAsync(builder, seeder);
             environment.ShouldContainKey("DemoSeeder__Target");
@@ -40,11 +45,17 @@ public class AppHostDemoSeederTests
                 environment.ShouldContainKey(key, $"The seeder is not given {key}.");
             }
 
-            environment.Keys.ShouldNotContain("DemoSeeder__UserPassword", "Locally a demo user's password is their username.");
+            environment.Keys.ShouldNotContain(
+                "DemoSeeder__UserPassword",
+                "Locally a demo user's password is their username.");
         }
 
-        await using var switchedOff = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(["--DemoSeeder:Enabled=false"], timeout.Token);
-        switchedOff.Resources.Select(resource => resource.Name).ShouldNotContain(Seeder, "DemoSeeder:Enabled=false switches the seeder off.");
+        await using var switchedOff = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+            ["--DemoSeeder:Enabled=false"],
+            timeout.Token);
+        switchedOff.Resources.Select(resource => resource.Name).ShouldNotContain(
+            Seeder,
+            "DemoSeeder:Enabled=false switches the seeder off.");
     }
 
     /// <summary>
@@ -61,7 +72,9 @@ public class AppHostDemoSeederTests
 
         var environment = await EnvironmentAsync(builder, seeder);
 
-        environment.Keys.ShouldNotContain("DemoSeeder__MediaMirror", "The AppHost never points the seeder at a media mirror.");
+        environment.Keys.ShouldNotContain(
+            "DemoSeeder__MediaMirror",
+            "The AppHost never points the seeder at a media mirror.");
     }
 
     /// <summary>
@@ -93,8 +106,12 @@ public class AppHostDemoSeederTests
 
         foreach (var environment in new[] { PublishedAppHost.Staging, PublishedAppHost.Production })
         {
-            await using var published = await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
-            published.Resources.Select(resource => resource.Name).ShouldNotContain(Seeder, $"Publishing {environment} contains the demo seeder.");
+            await using var published = await PublishedAppHost.ModelAsync(
+                environment,
+                TestContext.Current.CancellationToken);
+            published.Resources.Select(resource => resource.Name).ShouldNotContain(
+                Seeder,
+                $"Publishing {environment} contains the demo seeder.");
             published.Resources.OfType<DotnetProjectResource>()
                 .Select(project => Path.GetFileName(project.GetProjectMetadata().ProjectPath))
                 .ShouldNotContain("DemoSeeder.csproj", $"Publishing {environment} contains the demo seeder's project.");
@@ -113,8 +130,12 @@ public class AppHostDemoSeederTests
         Exception? failure = null;
         try
         {
-            await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>([$"--DemoSeeder:Enabled={value}"], timeout.Token);
-            builder.Resources.Select(resource => resource.Name).ShouldNotContain(Seeder, $"DemoSeeder:Enabled={value} left the seeder on.");
+            await using var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+                [$"--DemoSeeder:Enabled={value}"],
+                timeout.Token);
+            builder.Resources.Select(resource => resource.Name).ShouldNotContain(
+                Seeder,
+                $"DemoSeeder:Enabled={value} left the seeder on.");
         }
         catch (Exception exception) when (exception is not ShouldAssertException && !timeout.IsCancellationRequested)
         {
@@ -122,7 +143,10 @@ public class AppHostDemoSeederTests
         }
 
         failure.ShouldNotBeNull($"DemoSeeder:Enabled={value} is not a bool; the AppHost should stop, naming the key, rather than run with the seeder on or off by a guess.");
-        Messages(failure).ShouldContain("DemoSeeder:Enabled", Case.Sensitive, $"The AppHost stopped, but without naming the key: {Messages(failure)}");
+        Messages(failure).ShouldContain(
+            "DemoSeeder:Enabled",
+            Case.Sensitive,
+            $"The AppHost stopped, but without naming the key: {Messages(failure)}");
     }
 
     [Theory]
@@ -135,8 +159,12 @@ public class AppHostDemoSeederTests
 
         var variables = await EnvironmentAsync(builder, host);
 
-        variables.ShouldContainKey("Edge__Environment", $"Published ({environment}), the edge is not told its environment, so /api/config.json cannot report it and the demo seeder cannot tell staging from production. Its environment: {string.Join(", ", variables.Keys.Order(StringComparer.Ordinal))}");
-        variables["Edge__Environment"].ShouldBe(environment, $"Published ({environment}), the edge should report the environment it was published for.");
+        variables.ShouldContainKey(
+            "Edge__Environment",
+            $"Published ({environment}), the edge is not told its environment, so /api/config.json cannot report it and the demo seeder cannot tell staging from production. Its environment: {string.Join(", ", variables.Keys.Order(StringComparer.Ordinal))}");
+        variables["Edge__Environment"].ShouldBe(
+            environment,
+            $"Published ({environment}), the edge should report the environment it was published for.");
     }
 
     [Fact]
@@ -149,9 +177,13 @@ public class AppHostDemoSeederTests
 
         var variables = await EnvironmentAsync(builder, host);
 
-        variables.ShouldContainKey("Edge__Environment", "In run mode the edge is not told its environment; /api/config.json reports it in every mode.");
+        variables.ShouldContainKey(
+            "Edge__Environment",
+            "In run mode the edge is not told its environment; /api/config.json reports it in every mode.");
         variables["Edge__Environment"].ToString().ShouldNotBeNullOrWhiteSpace();
-        variables["Edge__Environment"].ToString()!.ToUpperInvariant().ShouldNotBeOneOf(["STAGING", "PRODUCTION"], "Run mode's edge must never report a deployed environment.");
+        variables["Edge__Environment"].ToString()!.ToUpperInvariant().ShouldNotBeOneOf(
+            ["STAGING", "PRODUCTION"],
+            "Run mode's edge must never report a deployed environment.");
     }
 
     private static string Messages(Exception exception)
@@ -169,9 +201,14 @@ public class AppHostDemoSeederTests
         return string.Join(" | ", messages);
     }
 
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(IDistributedApplicationTestingBuilder builder, DotnetProjectResource resource)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        IDistributedApplicationTestingBuilder builder,
+        DotnetProjectResource resource)
     {
-        var context = new EnvironmentCallbackContext(builder.ExecutionContext, resource, cancellationToken: TestContext.Current.CancellationToken);
+        var context = new EnvironmentCallbackContext(
+            builder.ExecutionContext,
+            resource,
+            cancellationToken: TestContext.Current.CancellationToken);
         foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await callback.Callback(context);

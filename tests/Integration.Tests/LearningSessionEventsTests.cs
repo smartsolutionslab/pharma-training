@@ -37,7 +37,11 @@ public class LearningSessionEventsTests(AspireFixture aspire)
         }
 
         var marker = await StartedSessionAsync(client, cancellationToken);
-        var received = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, message => SessionOf(message) == marker.Id, cancellationToken);
+        var received = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            message => SessionOf(message) == marker.Id,
+            cancellationToken);
 
         var announced = received.Where(message => SessionOf(message) == session.Id).ShouldHaveSingleItem();
         ShouldName(announced, session.Id, SubjectOf(client), published);
@@ -51,26 +55,47 @@ public class LearningSessionEventsTests(AspireFixture aspire)
         await MemberAsync(aspire, SubjectOf(client), cancellationToken);
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var queue = await ListenAsync(client, connection, channel, CompletedExchange, complete: true, cancellationToken);
+        var queue = await ListenAsync(
+            client,
+            connection,
+            channel,
+            CompletedExchange,
+            complete: true,
+            cancellationToken);
 
         var published = await PublishedToLearningAsync(cancellationToken);
         var session = await StartedSessionAsync(client, published, cancellationToken);
         await CompleteAsync(client, session.Id, published, cancellationToken);
-        using (var repeated = await ReportProgressAsync(client, session.Id, ChapterOf(published, "Video"), 95, cancellationToken))
+        using (var repeated = await ReportProgressAsync(
+            client,
+            session.Id,
+            ChapterOf(published, "Video"),
+            95,
+            cancellationToken))
         {
-            repeated.StatusCode.ShouldBe(HttpStatusCode.OK, await repeated.Content.ReadAsStringAsync(cancellationToken));
+            repeated.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await repeated.Content.ReadAsStringAsync(cancellationToken));
         }
 
         var marker = await StartedSessionAsync(client, cancellationToken);
         await CompleteAsync(client, marker.Id, marker.Published, cancellationToken);
-        var received = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, message => SessionOf(message) == marker.Id, cancellationToken);
+        var received = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            message => SessionOf(message) == marker.Id,
+            cancellationToken);
 
         var completed = received.Where(message => SessionOf(message) == session.Id).ShouldHaveSingleItem();
         ShouldName(completed, session.Id, SubjectOf(client), published);
         using var read = await ReadSessionAsync(client, session.Id, cancellationToken);
         (await BodyOfAsync(read, cancellationToken)).Status.ShouldBe("ContentCompleted");
         // The marker orders the queue only up to the marker; the stream shows no later duplicate was stored either.
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'content_completed'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'content_completed'",
+            session.Id,
+            cancellationToken))
             .ShouldBe(1);
     }
 
@@ -83,7 +108,13 @@ public class LearningSessionEventsTests(AspireFixture aspire)
         await MemberAsync(aspire, SubjectOf(client), cancellationToken);
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var queue = await ListenAsync(client, connection, channel, CompletedExchange, complete: true, cancellationToken);
+        var queue = await ListenAsync(
+            client,
+            connection,
+            channel,
+            CompletedExchange,
+            complete: true,
+            cancellationToken);
 
         var published = await PublishedToLearningAsync(cancellationToken);
         var session = await StartedSessionAsync(client, published, cancellationToken);
@@ -101,10 +132,14 @@ public class LearningSessionEventsTests(AspireFixture aspire)
             // video gain may be refused as too fast; one of the two still lands, and the content completes once.
             foreach (var response in racing)
             {
-                response.StatusCode.ShouldBeOneOf([HttpStatusCode.OK, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity], await response.Content.ReadAsStringAsync(cancellationToken));
+                response.StatusCode.ShouldBeOneOf(
+                    [HttpStatusCode.OK, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity],
+                    await response.Content.ReadAsStringAsync(cancellationToken));
                 if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
                 {
-                    (await EditorialWorkflow.CodeOfAsync(response, cancellationToken)).ShouldBe("learning.progress-too-fast");
+                    (await EditorialWorkflow.CodeOfAsync(
+                        response,
+                        cancellationToken)).ShouldBe("learning.progress-too-fast");
                 }
             }
 
@@ -120,10 +155,18 @@ public class LearningSessionEventsTests(AspireFixture aspire)
 
         var marker = await StartedSessionAsync(client, cancellationToken);
         await CompleteAsync(client, marker.Id, marker.Published, cancellationToken);
-        var received = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, message => SessionOf(message) == marker.Id, cancellationToken);
+        var received = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            message => SessionOf(message) == marker.Id,
+            cancellationToken);
 
         received.Where(message => SessionOf(message) == session.Id).ShouldHaveSingleItem();
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'content_completed'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'content_completed'",
+            session.Id,
+            cancellationToken))
             .ShouldBe(1);
     }
 
@@ -132,7 +175,13 @@ public class LearningSessionEventsTests(AspireFixture aspire)
     /// announces first, so Learning has sent the event and Wolverine has declared its exchange, which no consumer of
     /// this application declares before #45.
     /// </summary>
-    private async Task<string> ListenAsync(HttpClient client, BrokerConnection connection, BrokerChannel channel, string exchange, bool complete, CancellationToken cancellationToken)
+    private async Task<string> ListenAsync(
+        HttpClient client,
+        BrokerConnection connection,
+        BrokerChannel channel,
+        string exchange,
+        bool complete,
+        CancellationToken cancellationToken)
     {
         var warmUp = await StartedSessionAsync(client, cancellationToken);
         if (complete)
@@ -144,14 +193,19 @@ public class LearningSessionEventsTests(AspireFixture aspire)
         return await Broker.BindQueueAsync(channel, exchange, cancellationToken);
     }
 
-    private async Task<StartedSession> StartedSessionAsync(HttpClient client, CancellationToken cancellationToken)
+    private async Task<StartedSession> StartedSessionAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         var published = await PublishedToLearningAsync(cancellationToken);
         var session = await StartedSessionAsync(client, published, cancellationToken);
         return new StartedSession(session.Id, published);
     }
 
-    private static async Task<SessionBody> StartedSessionAsync(HttpClient client, PublishedEvent published, CancellationToken cancellationToken)
+    private static async Task<SessionBody> StartedSessionAsync(
+        HttpClient client,
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         using var started = await StartAsync(client, published.CourseVersionId, cancellationToken);
         started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
@@ -159,7 +213,11 @@ public class LearningSessionEventsTests(AspireFixture aspire)
     }
 
     /// <summary>Works through every chapter: text and PDF to the end, the video to 95 % once its playback time has passed.</summary>
-    private static async Task CompleteAsync(HttpClient client, Guid session, PublishedEvent published, CancellationToken cancellationToken)
+    private static async Task CompleteAsync(
+        HttpClient client,
+        Guid session,
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         await ReportOkAsync(client, session, ChapterOf(published, "Text"), 100, cancellationToken);
         await ReportOkAsync(client, session, ChapterOf(published, "Pdf"), 100, cancellationToken);
@@ -167,13 +225,22 @@ public class LearningSessionEventsTests(AspireFixture aspire)
         await ReportOkAsync(client, session, ChapterOf(published, "Video"), 95, cancellationToken);
     }
 
-    private static async Task ReportOkAsync(HttpClient client, Guid session, Guid chapter, int percent, CancellationToken cancellationToken)
+    private static async Task ReportOkAsync(
+        HttpClient client,
+        Guid session,
+        Guid chapter,
+        int percent,
+        CancellationToken cancellationToken)
     {
         using var reported = await ReportProgressAsync(client, session, chapter, percent, cancellationToken);
         reported.StatusCode.ShouldBe(HttpStatusCode.OK, await reported.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private static void ShouldName(JsonElement message, Guid session, Guid person, PublishedEvent published)
+    private static void ShouldName(
+        JsonElement message,
+        Guid session,
+        Guid person,
+        PublishedEvent published)
     {
         message.GetProperty("sessionId").GetGuid().ShouldBe(session);
         message.GetProperty("personId").GetGuid().ShouldBe(person);
@@ -184,7 +251,9 @@ public class LearningSessionEventsTests(AspireFixture aspire)
 
     private static Guid SessionOf(JsonElement message) => message.GetProperty("sessionId").GetGuid();
 
-    private static Guid ChapterOf(PublishedEvent published, string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
+    private static Guid ChapterOf(
+        PublishedEvent published,
+        string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
 
     /// <summary>Every version here has a <see cref="ShortVideoSeconds"/> video, so working through it takes a second, not the 420 s a real film would.</summary>
     private async Task<PublishedEvent> PublishedToLearningAsync(CancellationToken cancellationToken)
@@ -194,5 +263,7 @@ public class LearningSessionEventsTests(AspireFixture aspire)
         return published;
     }
 
-    private sealed record StartedSession(Guid Id, PublishedEvent Published);
+    private sealed record StartedSession(
+        Guid Id,
+        PublishedEvent Published);
 }

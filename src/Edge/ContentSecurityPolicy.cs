@@ -22,7 +22,11 @@ public static partial class ContentSecurityPolicy
     /// besides the edge, playing media from <paramref name="mediaOrigins"/> besides the edge and <c>blob:</c>, and showing images
     /// from <paramref name="imageOrigins"/> besides the edge and <c>data:</c>.
     /// </summary>
-    public static string For(string page, IEnumerable<string> connectOrigins, IEnumerable<string> mediaOrigins, IEnumerable<string> imageOrigins)
+    public static string For(
+        string page,
+        IEnumerable<string> connectOrigins,
+        IEnumerable<string> mediaOrigins,
+        IEnumerable<string> imageOrigins)
     {
         Ensure.That(page).IsNotNull();
         Ensure.That(connectOrigins).IsNotNull();

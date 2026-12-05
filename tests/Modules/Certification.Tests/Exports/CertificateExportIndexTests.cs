@@ -110,7 +110,9 @@ public class CertificateExportIndexTests
     [InlineData("Anna \"Anni\" Berger", "\"Anna \"\"Anni\"\" Berger\"")]
     [InlineData("Anna\nBerger", "\"Anna\nBerger\"")]
     [InlineData("Anna\r\nBerger", "\"Anna\r\nBerger\"")]
-    public void A_name_holding_the_separator_a_quote_or_a_line_break_is_quoted(string name, string field)
+    public void A_name_holding_the_separator_a_quote_or_a_line_break_is_quoted(
+        string name,
+        string field)
     {
         var certificate = ExportCertificates.Stored(Holder, IssuedAt, name);
 
@@ -124,7 +126,9 @@ public class CertificateExportIndexTests
     [InlineData("-Anna", "'-Anna")]
     [InlineData("@Anna", "'@Anna")]
     [InlineData("=a;b", "\"'=a;b\"")]
-    public void A_name_starting_like_a_formula_gets_a_leading_apostrophe_before_it_is_quoted(string name, string field)
+    public void A_name_starting_like_a_formula_gets_a_leading_apostrophe_before_it_is_quoted(
+        string name,
+        string field)
     {
         var certificate = ExportCertificates.Stored(Holder, IssuedAt, name);
 
@@ -156,7 +160,9 @@ public class CertificateExportIndexTests
     private static string TextOf(byte[] bytes)
     {
         bytes.Take(3).ShouldBe(new byte[] { 0xEF, 0xBB, 0xBF });
-        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(bytes, 3, bytes.Length - 3);
+        return new UTF8Encoding(
+            encoderShouldEmitUTF8Identifier: false,
+            throwOnInvalidBytes: true).GetString(bytes, 3, bytes.Length - 3);
     }
 
     private static string[] Rows(byte[] bytes)

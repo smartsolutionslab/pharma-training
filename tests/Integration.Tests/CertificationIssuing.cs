@@ -16,7 +16,11 @@ internal static class CertificationIssuing
     public const string PassedType = "SmartSolutionsLab.PharmaTraining.Contracts.Assessment.TestPassedV1";
 
     /// <summary>A person of their own starts a membership and passes a course version of its own, published with the validity; answers the certificate issued.</summary>
-    public static async Task<CertificateRow> IssueAsync(AspireFixture aspire, int validityMonths, DateTimeOffset passedAt, CancellationToken cancellationToken)
+    public static async Task<CertificateRow> IssueAsync(
+        AspireFixture aspire,
+        int validityMonths,
+        DateTimeOffset passedAt,
+        CancellationToken cancellationToken)
     {
         var started = Started(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
         return await IssueToAsync(aspire, started, validityMonths, passedAt, cancellationToken);
@@ -26,7 +30,12 @@ internal static class CertificationIssuing
     /// The membership starts (delivering it again is harmless) and its person passes a course version of its own,
     /// published with the validity; answers the certificate issued.
     /// </summary>
-    public static async Task<CertificateRow> IssueToAsync(AspireFixture aspire, StartedEvent started, int validityMonths, DateTimeOffset passedAt, CancellationToken cancellationToken)
+    public static async Task<CertificateRow> IssueToAsync(
+        AspireFixture aspire,
+        StartedEvent started,
+        int validityMonths,
+        DateTimeOffset passedAt,
+        CancellationToken cancellationToken)
     {
         var published = Published(validityMonths);
         var passed = Passed(started, published, passedAt);
@@ -42,29 +51,71 @@ internal static class CertificationIssuing
     /// would hold a certificate issued to its manager in the moments after this start, so such a test manages through an
     /// <see cref="OwnManager"/> instead of <c>developer</c> (#540).
     /// </summary>
-    public static async Task<Guid> ManagedPharmacyAsync(AspireFixture aspire, HttpClient manager, CancellationToken cancellationToken)
+    public static async Task<Guid> ManagedPharmacyAsync(
+        AspireFixture aspire,
+        HttpClient manager,
+        CancellationToken cancellationToken)
     {
         var pharmacy = Guid.CreateVersion7();
-        await CertificationDatabase.DeliverAsync(aspire, StartedType, StartedIn(LearningSessions.SubjectOf(manager), pharmacy, "Manager", TimeProvider.System.GetUtcNow()), cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            StartedType,
+            StartedIn(LearningSessions.SubjectOf(manager), pharmacy, "Manager", TimeProvider.System.GetUtcNow()),
+            cancellationToken);
         return pharmacy;
     }
 
-    public static StartedEvent Started(Guid personId, DateTimeOffset startedAt) =>
-        new(Guid.CreateVersion7(), personId, Guid.CreateVersion7(), $"Anna Berger {Guid.CreateVersion7()}", "Pta", "Employee", startedAt, NewMetadata());
+    public static StartedEvent Started(
+        Guid personId,
+        DateTimeOffset startedAt) =>
+        new(
+            Guid.CreateVersion7(),
+            personId,
+            Guid.CreateVersion7(),
+            $"Anna Berger {Guid.CreateVersion7()}",
+            "Pta",
+            "Employee",
+            startedAt,
+            NewMetadata());
 
     /// <summary>The person starts a membership in the pharmacy, in the role (<c>Manager</c> or <c>Employee</c>), at the instant.</summary>
-    public static StartedEvent StartedIn(Guid personId, Guid pharmacyId, string role, DateTimeOffset startedAt) =>
-        new(Guid.CreateVersion7(), personId, pharmacyId, $"Anna Berger {Guid.CreateVersion7()}", "Pta", role, startedAt, NewMetadata());
+    public static StartedEvent StartedIn(
+        Guid personId,
+        Guid pharmacyId,
+        string role,
+        DateTimeOffset startedAt) =>
+        new(
+            Guid.CreateVersion7(),
+            personId,
+            pharmacyId,
+            $"Anna Berger {Guid.CreateVersion7()}",
+            "Pta",
+            role,
+            startedAt,
+            NewMetadata());
 
     public static EndedEvent Ended(StartedEvent started) =>
         EndedAt(started, TimeProvider.System.GetUtcNow());
 
-    public static EndedEvent EndedAt(StartedEvent started, DateTimeOffset endedAt) =>
+    public static EndedEvent EndedAt(
+        StartedEvent started,
+        DateTimeOffset endedAt) =>
         new(started.MembershipId, started.PersonId, started.PharmacyId, endedAt, NewMetadata());
 
     /// <summary>Organisation changes the membership's role at the version; the first change is version 2.</summary>
-    public static ChangedEvent Changed(StartedEvent started, string role, int version) =>
-        new(started.MembershipId, started.PersonId, started.PharmacyId, started.DisplayName, started.JobFunction, role, version, NewMetadata());
+    public static ChangedEvent Changed(
+        StartedEvent started,
+        string role,
+        int version) =>
+        new(
+            started.MembershipId,
+            started.PersonId,
+            started.PharmacyId,
+            started.DisplayName,
+            started.JobFunction,
+            role,
+            version,
+            NewMetadata());
 
     public static PublishedEvent Published(int validityMonths = 12) =>
         new(
@@ -76,27 +127,54 @@ internal static class CertificationIssuing
             [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
             NewMetadata());
 
-    public static PassedEvent Passed(StartedEvent started, PublishedEvent published, DateTimeOffset passedAt) =>
-        new(Guid.CreateVersion7(), Guid.CreateVersion7(), started.PersonId, published.CourseId, published.CourseVersionId, 90, passedAt, NewMetadata());
+    public static PassedEvent Passed(
+        StartedEvent started,
+        PublishedEvent published,
+        DateTimeOffset passedAt) =>
+        new(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            started.PersonId,
+            published.CourseId,
+            published.CourseVersionId,
+            90,
+            passedAt,
+            NewMetadata());
 
     /// <summary>
     /// Sends the version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check,
     /// which Certification never reads but Catalog and Learning, bound to the same exchange, do. Waits until
     /// Certification's inbox has handled it.
     /// </summary>
-    public static async Task DeliverPublishedAsync(AspireFixture aspire, PublishedEvent published, CancellationToken cancellationToken)
+    public static async Task DeliverPublishedAsync(
+        AspireFixture aspire,
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         Ensure.That(published).IsNotNull();
 
         var announced = await CourseVersionClaimChecks.AnnouncedAsync(
-            aspire, published.CourseId, published.CourseVersionId, published.VersionNumber, published.Title, published.ValidityMonths, null, published.Chapters, published.Metadata.EventIdentifier, published.Metadata.OccurredAt, cancellationToken);
+            aspire,
+            published.CourseId,
+            published.CourseVersionId,
+            published.VersionNumber,
+            published.Title,
+            published.ValidityMonths,
+            null,
+            published.Chapters,
+            published.Metadata.EventIdentifier,
+            published.Metadata.OccurredAt,
+            cancellationToken);
         await CertificationDatabase.DeliverAsync(aspire, PublishedType, announced, cancellationToken);
     }
 
     public static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
     /// <summary>The certificates Certification issued for the attempt, from its own table.</summary>
-    public static async Task<List<CertificateRow>> CertificatesAsync(AspireFixture aspire, Guid attemptId, CancellationToken cancellationToken)
+    public static async Task<List<CertificateRow>> CertificatesAsync(
+        AspireFixture aspire,
+        Guid attemptId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -129,19 +207,64 @@ internal static class CertificationIssuing
         return rows;
     }
 
-    public sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    public sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    public sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    public sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    public sealed record EndedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, DateTimeOffset EndedAt, EventMetadata Metadata);
+    public sealed record EndedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        DateTimeOffset EndedAt,
+        EventMetadata Metadata);
 
-    public sealed record ChangedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, int Version, EventMetadata Metadata);
+    public sealed record ChangedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        int Version,
+        EventMetadata Metadata);
 
-    public sealed record SentChapter(Guid ChapterId, int Position, string Title, string Kind, int? VideoDurationSeconds, string? Text, string? File);
+    public sealed record SentChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind,
+        int? VideoDurationSeconds,
+        string? Text,
+        string? File);
 
-    public sealed record PublishedEvent(Guid CourseId, Guid CourseVersionId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<SentChapter> Chapters, EventMetadata Metadata);
+    public sealed record PublishedEvent(
+        Guid CourseId,
+        Guid CourseVersionId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<SentChapter> Chapters,
+        EventMetadata Metadata);
 
-    public sealed record PassedEvent(Guid AttemptId, Guid SessionId, Guid PersonId, Guid CourseId, Guid CourseVersionId, int ScorePercent, DateTimeOffset PassedAt, EventMetadata Metadata);
+    public sealed record PassedEvent(
+        Guid AttemptId,
+        Guid SessionId,
+        Guid PersonId,
+        Guid CourseId,
+        Guid CourseVersionId,
+        int ScorePercent,
+        DateTimeOffset PassedAt,
+        EventMetadata Metadata);
 
     public sealed record CertificateRow(
         Guid Id,

@@ -17,9 +17,17 @@ public sealed class FakeMailpit(FakeTimeProvider time)
     /// <summary>The basic auth (<c>user:password</c>) every request must carry, as staging's Mailpit asks; none by default.</summary>
     public string? RequiredAuth { get; set; }
 
-    public void Deliver(string to, string subject, string text) =>
+    public void Deliver(
+        string to,
+        string subject,
+        string text) =>
         // A tick apart, so the newest mail is newest even when the clock stands still.
-        mails.Add(new CaughtMail(Guid.CreateVersion7().ToString("N")[..22], to, subject, text, time.GetUtcNow().AddTicks(mails.Count)));
+        mails.Add(new CaughtMail(
+            Guid.CreateVersion7().ToString("N")[..22],
+            to,
+            subject,
+            text,
+            time.GetUtcNow().AddTicks(mails.Count)));
 
     internal FakeAnswer Handle(HttpRequestMessage request)
     {
@@ -41,7 +49,10 @@ public sealed class FakeMailpit(FakeTimeProvider time)
                 Snippet = mail.Text.Length > 40 ? mail.Text[..40] : mail.Text,
                 To = new[] { new { Name = string.Empty, Address = mail.To } },
             }).ToList();
-            return new FakeAnswer("/api/v1/search", null, Json(new { total = mails.Count, messages_count = summaries.Count, messages = summaries }));
+            return new FakeAnswer(
+                "/api/v1/search",
+                null,
+                Json(new { total = mails.Count, messages_count = summaries.Count, messages = summaries }));
         }
 
         if (request.Method == HttpMethod.Get && FakeRoute.TryMatch("/api/v1/message/{id}", path, out var values))
@@ -58,7 +69,10 @@ public sealed class FakeMailpit(FakeTimeProvider time)
     // Mailpit names its fields in PascalCase (ID, Created, Subject, To, Address), unlike the services.
     private static HttpResponseMessage Json(object value) => new(HttpStatusCode.OK)
     {
-        Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(value), System.Text.Encoding.UTF8, "application/json"),
+        Content = new StringContent(
+            System.Text.Json.JsonSerializer.Serialize(value),
+            System.Text.Encoding.UTF8,
+            "application/json"),
     };
 
     private List<CaughtMail> Search(string query)
@@ -82,5 +96,10 @@ public sealed class FakeMailpit(FakeTimeProvider time)
     }
 
     /// <summary>A mail Mailpit caught.</summary>
-    public sealed record CaughtMail(string Id, string To, string Subject, string Text, DateTimeOffset Created);
+    public sealed record CaughtMail(
+        string Id,
+        string To,
+        string Subject,
+        string Text,
+        DateTimeOffset Created);
 }

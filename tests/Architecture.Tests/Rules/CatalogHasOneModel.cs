@@ -13,7 +13,9 @@ public sealed class CatalogHasOneModel : IArchitectureRule
         var readSide = model.ModuleAssemblies
             .Where(assembly => assembly.GetName().Name!.StartsWith(Module, StringComparison.Ordinal))
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => !type.IsNested && (type.Name.EndsWith("ReadModel", StringComparison.Ordinal) || type.Name.EndsWith("Projection", StringComparison.Ordinal)));
+            .Where(type => !type.IsNested && (type.Name.EndsWith(
+                "ReadModel",
+                StringComparison.Ordinal) || type.Name.EndsWith("Projection", StringComparison.Ordinal)));
 
         foreach (var type in readSide)
         {

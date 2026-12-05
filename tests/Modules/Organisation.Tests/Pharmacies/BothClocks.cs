@@ -16,7 +16,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// </summary>
 internal static class BothClocks
 {
-    public static AcceptInvitationHandler Accept(InMemoryPharmacyStore store, TimeProvider host, TimeProvider? database = null)
+    public static AcceptInvitationHandler Accept(
+        InMemoryPharmacyStore store,
+        TimeProvider host,
+        TimeProvider? database = null)
     {
         using var services = Services(store, host, database ?? host).BuildServiceProvider();
         return ActivatorUtilities.CreateInstance<AcceptInvitationHandler>(services);
@@ -38,7 +41,10 @@ internal static class BothClocks
         return ActivatorUtilities.CreateInstance<InvitationMailRequestedV1Consumer>(services);
     }
 
-    private static ServiceCollection Services(InMemoryPharmacyStore store, TimeProvider host, TimeProvider database)
+    private static ServiceCollection Services(
+        InMemoryPharmacyStore store,
+        TimeProvider host,
+        TimeProvider database)
     {
         var services = new ServiceCollection();
         services

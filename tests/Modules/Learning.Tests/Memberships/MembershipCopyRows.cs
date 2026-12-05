@@ -10,7 +10,9 @@ internal static class MembershipCopyRows
     public static MemberCopy Started(PersonId person) =>
         new() { Id = Guid.CreateVersion7(), PersonId = person.Value, PharmacyId = Guid.CreateVersion7() };
 
-    public static MembershipChangeCopy ChangeOf(MemberCopy member, int version) =>
+    public static MembershipChangeCopy ChangeOf(
+        MemberCopy member,
+        int version) =>
         new() { MembershipId = member.Id, Version = version, PersonId = member.PersonId, PharmacyId = member.PharmacyId };
 
     public static MembershipEndingCopy EndingOf(MemberCopy member) =>

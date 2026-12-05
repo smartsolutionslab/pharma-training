@@ -62,8 +62,16 @@ public static class OrganisationLimits
     {
         Ensure.That(configuration).IsNotNull();
 
-        var cooldown = WholeNumber(configuration, RenewCooldownMinutesKey, InvitationMailLimits.DefaultRenewCooldownMinutes, MostCooldownMinutes);
-        var cap = WholeNumber(configuration, MailsPerPharmacyPerDayKey, InvitationMailLimits.DefaultMailsPerPharmacyPerDay, DailyMailCap.Maximum);
+        var cooldown = WholeNumber(
+            configuration,
+            RenewCooldownMinutesKey,
+            InvitationMailLimits.DefaultRenewCooldownMinutes,
+            MostCooldownMinutes);
+        var cap = WholeNumber(
+            configuration,
+            MailsPerPharmacyPerDayKey,
+            InvitationMailLimits.DefaultMailsPerPharmacyPerDay,
+            DailyMailCap.Maximum);
         return new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(cooldown)), DailyMailCap.From(cap));
     }
 
@@ -72,9 +80,19 @@ public static class OrganisationLimits
     {
         Ensure.That(configuration).IsNotNull();
 
-        var cooldown = WholeNumber(configuration, RecipientCooldownMinutesKey, RecipientAndSenderMailLimits.DefaultRecipientCooldownMinutes, MostCooldownMinutes);
-        var cap = WholeNumber(configuration, MailsPerSenderPerDayKey, RecipientAndSenderMailLimits.DefaultMailsPerSenderPerDay, DailyMailCap.Maximum);
-        return new RecipientAndSenderMailLimits(RecipientCooldown.From(TimeSpan.FromMinutes(cooldown)), DailyMailCap.From(cap));
+        var cooldown = WholeNumber(
+            configuration,
+            RecipientCooldownMinutesKey,
+            RecipientAndSenderMailLimits.DefaultRecipientCooldownMinutes,
+            MostCooldownMinutes);
+        var cap = WholeNumber(
+            configuration,
+            MailsPerSenderPerDayKey,
+            RecipientAndSenderMailLimits.DefaultMailsPerSenderPerDay,
+            DailyMailCap.Maximum);
+        return new RecipientAndSenderMailLimits(
+            RecipientCooldown.From(TimeSpan.FromMinutes(cooldown)),
+            DailyMailCap.From(cap));
     }
 
     /// <summary>The per-user limit on accepting invitations: so many a minute and so many a day.</summary>
@@ -96,18 +114,29 @@ public static class OrganisationLimits
     {
         Ensure.That(configuration).IsNotNull();
 
-        var threshold = WholeNumber(configuration, ErasureAlertThresholdKey, ErasureAlertSettings.DefaultThreshold, MostErasureAlertThreshold);
-        var window = Duration(configuration, ErasureAlertWindowKey, ErasureAlertSettings.DefaultWindow, LeastErasureAlertWindow, MostErasureAlertWindow);
+        var threshold = WholeNumber(
+            configuration,
+            ErasureAlertThresholdKey,
+            ErasureAlertSettings.DefaultThreshold,
+            MostErasureAlertThreshold);
+        var window = Duration(
+            configuration,
+            ErasureAlertWindowKey,
+            ErasureAlertSettings.DefaultWindow,
+            LeastErasureAlertWindow,
+            MostErasureAlertWindow);
         return new ErasureAlertSettings(threshold, window, OwnerAddress(configuration));
     }
 
-    private static TimeSpan Duration(IConfiguration configuration, string key, TimeSpan fallback, TimeSpan least, TimeSpan most)
+    private static TimeSpan Duration(
+        IConfiguration configuration,
+        string key,
+        TimeSpan fallback,
+        TimeSpan least,
+        TimeSpan most)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
         if (!SettingDuration.TryParse(value, out var duration) || duration < least || duration > most)
         {
@@ -121,10 +150,7 @@ public static class OrganisationLimits
     private static Option<EmailAddress> OwnerAddress(IConfiguration configuration)
     {
         var value = configuration[OwnerAddressKey];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return Option<EmailAddress>.None;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return Option<EmailAddress>.None;
 
         if (!EmailAddress.TryFrom(value, out var address))
         {
@@ -136,15 +162,20 @@ public static class OrganisationLimits
 
     private static string Render(TimeSpan duration) => duration.ToString("c", CultureInfo.InvariantCulture);
 
-    private static int WholeNumber(IConfiguration configuration, string key, int fallback, int most)
+    private static int WholeNumber(
+        IConfiguration configuration,
+        string key,
+        int fallback,
+        int most)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
-        if (!int.TryParse(value, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var number) || number < 1 || number > most)
+        if (!int.TryParse(
+            value,
+            NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
+            CultureInfo.InvariantCulture,
+            out var number) || number < 1 || number > most)
         {
             var range = most == int.MaxValue ? "from 1" : $"from 1 to {most}";
             throw new InvalidOperationException($"The setting {key} is '{value}'; it accepts a whole number {range}, or nothing for {fallback}.");

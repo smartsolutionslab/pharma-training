@@ -9,14 +9,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure;
 /// <summary>Assessment's local copy of the published test definitions, in its own tables; the module's unit of work saves what is added.</summary>
 public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDefinitionCopies
 {
-    public Task<bool> ExistsAsync(CourseVersionId version, CancellationToken cancellationToken)
+    public Task<bool> ExistsAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
 
-        return context.Set<TestDefinitionCopy>().AnyAsync(copy => copy.CourseVersionId == version.Value, cancellationToken);
+        return context.Set<TestDefinitionCopy>().AnyAsync(
+            copy => copy.CourseVersionId == version.Value,
+            cancellationToken);
     }
 
-    public async Task<Option<TestDefinitionCopy>> FindAsync(CourseVersionId version, CancellationToken cancellationToken)
+    public async Task<Option<TestDefinitionCopy>> FindAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
 

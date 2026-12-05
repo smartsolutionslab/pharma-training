@@ -22,10 +22,16 @@ public class SmtpMailSenderDeliveryTests
     public async Task A_connection_that_fails_before_the_send_started_cannot_have_delivered_the_mail()
     {
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(new IOException(ServerText));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => Sender(client, new FakeTimeProvider()).SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => Sender(
+            client,
+            new FakeTimeProvider()).SendAsync(Invitation, TestContext.Current.CancellationToken));
 
         failed.MayHaveBeenDelivered.ShouldBeFalse();
     }
@@ -35,10 +41,18 @@ public class SmtpMailSenderDeliveryTests
     {
         var client = Substitute.For<ISmtpClient>();
         client.AuthenticateAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new SmtpCommandException(SmtpErrorCode.UnexpectedStatusCode, SmtpStatusCode.AuthenticationInvalidCredentials, ServerText));
+            .ThrowsAsync(new SmtpCommandException(
+                SmtpErrorCode.UnexpectedStatusCode,
+                SmtpStatusCode.AuthenticationInvalidCredentials,
+                ServerText));
 
         var failed = await Should.ThrowAsync<MailNotSentException>(
-            () => Sender(client, new FakeTimeProvider(), $"smtp://user:{Guid.CreateVersion7():N}@127.0.0.1:25").SendAsync(Invitation, TestContext.Current.CancellationToken));
+            () => Sender(
+                client,
+                new FakeTimeProvider(),
+                $"smtp://user:{Guid.CreateVersion7():N}@127.0.0.1:25").SendAsync(
+                    Invitation,
+                    TestContext.Current.CancellationToken));
 
         failed.MayHaveBeenDelivered.ShouldBeFalse();
     }
@@ -48,7 +62,11 @@ public class SmtpMailSenderDeliveryTests
     {
         var time = new FakeTimeProvider();
         var client = Substitute.For<ISmtpClient>();
-        client.ConnectAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<SecureSocketOptions>(), Arg.Any<CancellationToken>())
+        client.ConnectAsync(
+            Arg.Any<string>(),
+            Arg.Any<int>(),
+            Arg.Any<SecureSocketOptions>(),
+            Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 time.Advance(TimeSpan.FromSeconds(11));
@@ -67,15 +85,22 @@ public class SmtpMailSenderDeliveryTests
     [Theory]
     [InlineData("a dropped connection", true)]
     [InlineData("a refused DATA", false)]
-    public async Task A_failure_once_the_send_started_may_have_delivered_the_mail_unless_the_server_refused_it(string failure, bool mayHaveBeenDelivered)
+    public async Task A_failure_once_the_send_started_may_have_delivered_the_mail_unless_the_server_refused_it(
+        string failure,
+        bool mayHaveBeenDelivered)
     {
         var client = Substitute.For<ISmtpClient>();
         client.SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(failure == "a dropped connection"
                 ? new IOException(ServerText)
-                : new SmtpCommandException(SmtpErrorCode.MessageNotAccepted, SmtpStatusCode.TransactionFailed, ServerText));
+                : new SmtpCommandException(
+                    SmtpErrorCode.MessageNotAccepted,
+                    SmtpStatusCode.TransactionFailed,
+                    ServerText));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => Sender(client, new FakeTimeProvider()).SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => Sender(
+            client,
+            new FakeTimeProvider()).SendAsync(Invitation, TestContext.Current.CancellationToken));
 
         failed.MayHaveBeenDelivered.ShouldBe(mayHaveBeenDelivered);
     }
@@ -88,13 +113,17 @@ public class SmtpMailSenderDeliveryTests
     [InlineData(SmtpErrorCode.SenderNotAccepted, SmtpStatusCode.MailboxUnavailable)]
     [InlineData(SmtpErrorCode.RecipientNotAccepted, SmtpStatusCode.MailboxUnavailable)]
     [InlineData(SmtpErrorCode.MessageNotAccepted, SmtpStatusCode.TransactionFailed)]
-    public async Task A_command_the_server_refuses_once_the_send_started_cannot_have_delivered_the_mail(SmtpErrorCode step, SmtpStatusCode status)
+    public async Task A_command_the_server_refuses_once_the_send_started_cannot_have_delivered_the_mail(
+        SmtpErrorCode step,
+        SmtpStatusCode status)
     {
         var client = Substitute.For<ISmtpClient>();
         client.SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new SmtpCommandException(step, status, ServerText));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => Sender(client, new FakeTimeProvider()).SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => Sender(
+            client,
+            new FakeTimeProvider()).SendAsync(Invitation, TestContext.Current.CancellationToken));
 
         failed.MayHaveBeenDelivered.ShouldBeFalse($"the server refused {step}, so it does not hold the mail");
     }
@@ -114,7 +143,9 @@ public class SmtpMailSenderDeliveryTests
             : Settings.Of(("Mail:From", "noreply@example.com"));
         var sender = new SmtpMailSender(settings, new FakeTimeProvider(), () => client);
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         failed.MayHaveBeenDelivered.ShouldBeFalse();
         await client.DidNotReceive().SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>());
@@ -133,7 +164,9 @@ public class SmtpMailSenderDeliveryTests
 
         var failed = await FailureOfAsync(Sender(client, new FakeTimeProvider()), caller.Token);
 
-        MayHaveBeenDelivered(failed).ShouldBe(false, $"the caller's cancellation surfaced as {failed.GetType().Name}, which says nothing about delivery");
+        MayHaveBeenDelivered(failed).ShouldBe(
+            false,
+            $"the caller's cancellation surfaced as {failed.GetType().Name}, which says nothing about delivery");
         await client.DidNotReceive().SendAsync(Arg.Any<ISendRequest>(), Arg.Any<CancellationToken>());
     }
 
@@ -181,7 +214,9 @@ public class SmtpMailSenderDeliveryTests
     }
 
     /// <summary>Whatever the send threw, awaited directly so a cancelled task surfaces with its own exception.</summary>
-    private static async Task<Exception> FailureOfAsync(SmtpMailSender sender, CancellationToken cancellationToken)
+    private static async Task<Exception> FailureOfAsync(
+        SmtpMailSender sender,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -203,6 +238,9 @@ public class SmtpMailSenderDeliveryTests
         _ => null,
     };
 
-    private static SmtpMailSender Sender(ISmtpClient client, TimeProvider time, string server = "smtp://127.0.0.1:25") =>
+    private static SmtpMailSender Sender(
+        ISmtpClient client,
+        TimeProvider time,
+        string server = "smtp://127.0.0.1:25") =>
         new(Settings.Of(("ConnectionStrings:mail", server), ("Mail:From", "noreply@example.com")), time, () => client);
 }

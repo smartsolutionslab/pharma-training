@@ -7,8 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Con
 internal static class OrganisationRoles
 {
     /// <summary>Refuses a role Organisation does not define, by the field's name, so a poison message says which field.</summary>
-    public static void Guard(MembershipRoleV1 role, string name) =>
-        Ensure.That((int)role, name).Satisfies(value => Enum.IsDefined((MembershipRoleV1)value), "is no role Certification knows.");
+    public static void Guard(
+        MembershipRoleV1 role,
+        string name) =>
+        Ensure.That((int)role, name).Satisfies(
+            value => Enum.IsDefined((MembershipRoleV1)value),
+            "is no role Certification knows.");
 
     public static MembershipRole ToRole(MembershipRoleV1 role) => role switch
     {

@@ -36,10 +36,17 @@ public class ClaimCheckReadsTests
         HoldsTheCopy();
         reads.OpenReadAsync(Copy, Arg.Any<CancellationToken>()).Returns(_ => new MemoryStream(Document));
 
-        var read = await Reads().ReadAsync(Source(Noon.AddDays(-3)), DocumentHash, Copy, TestContext.Current.CancellationToken);
+        var read = await Reads().ReadAsync(
+            Source(Noon.AddDays(-3)),
+            DocumentHash,
+            Copy,
+            TestContext.Current.CancellationToken);
 
         BytesOf(read).ShouldBe(Document);
-        await copies.DidNotReceive().CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>());
+        await copies.DidNotReceive().CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -51,10 +58,17 @@ public class ClaimCheckReadsTests
     {
         HoldsNoCopy();
 
-        var read = await Reads().ReadAsync(Source(Noon.AddSeconds(secondsLeft)), DocumentHash, Copy, TestContext.Current.CancellationToken);
+        var read = await Reads().ReadAsync(
+            Source(Noon.AddSeconds(secondsLeft)),
+            DocumentHash,
+            Copy,
+            TestContext.Current.CancellationToken);
 
         read.Value.ShouldBeOfType<ClaimCheckExpired>();
-        await copies.DidNotReceive().CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>());
+        await copies.DidNotReceive().CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>());
         await reads.DidNotReceive().OpenReadAsync(Arg.Any<BlobName>(), Arg.Any<CancellationToken>());
     }
 
@@ -68,7 +82,10 @@ public class ClaimCheckReadsTests
         var read = await Reads().ReadAsync(source, DocumentHash, Copy, TestContext.Current.CancellationToken);
 
         read.Value.ShouldBeOfType<ClaimCheckExpired>();
-        await copies.DidNotReceive().CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>());
+        await copies.DidNotReceive().CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -108,9 +125,15 @@ public class ClaimCheckReadsTests
     public async Task A_copy_whose_bytes_do_not_match_the_hash_throws_a_permanent_failure()
     {
         HoldsTheCopy();
-        reads.OpenReadAsync(Copy, Arg.Any<CancellationToken>()).Returns(_ => new MemoryStream("{\"tampered\":true}"u8.ToArray()));
+        reads.OpenReadAsync(
+            Copy,
+            Arg.Any<CancellationToken>()).Returns(_ => new MemoryStream("{\"tampered\":true}"u8.ToArray()));
 
-        var failure = await Should.ThrowAsync<ClaimCheckMismatchException>(() => Reads().ReadAsync(Source(Noon.AddMinutes(10)), DocumentHash, Copy, TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<ClaimCheckMismatchException>(() => Reads().ReadAsync(
+            Source(Noon.AddMinutes(10)),
+            DocumentHash,
+            Copy,
+            TestContext.Current.CancellationToken));
 
         failure.ShouldBeAssignableTo<IPermanentMessageFailure>();
         failure.Message.ShouldContain(Copy.Value);
@@ -124,7 +147,11 @@ public class ClaimCheckReadsTests
         copies.CopyFromAsync(source, Copy, Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied);
         reads.OpenReadAsync(Copy, Arg.Any<CancellationToken>()).Returns(_ => new MemoryStream(Document));
 
-        await Should.ThrowAsync<ClaimCheckMismatchException>(() => Reads().ReadAsync(source, new string('0', 64), Copy, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<ClaimCheckMismatchException>(() => Reads().ReadAsync(
+            source,
+            new string('0', 64),
+            Copy,
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -132,9 +159,16 @@ public class ClaimCheckReadsTests
     {
         HoldsNoCopy();
         var source = Source(Noon.AddMinutes(10));
-        copies.CopyFromAsync(source, Copy, Arg.Any<CancellationToken>()).Returns(Task.FromException<BlobCopyOutcome>(new IOException("The storage service is unreachable.")));
+        copies.CopyFromAsync(
+            source,
+            Copy,
+            Arg.Any<CancellationToken>()).Returns(Task.FromException<BlobCopyOutcome>(new IOException("The storage service is unreachable.")));
 
-        await Should.ThrowAsync<IOException>(() => Reads().ReadAsync(source, DocumentHash, Copy, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<IOException>(() => Reads().ReadAsync(
+            source,
+            DocumentHash,
+            Copy,
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -153,7 +187,9 @@ public class ClaimCheckReadsTests
     }
 
     private static BlobUrl Source(DateTimeOffset expiresAt) =>
-        new(new Uri("http://127.0.0.1:10000/devstoreaccount1/editorial-blobs/course-versions/0193a1b2-0000-7000-8000-000000000001/published/content-aaaa.json?sp=r&sig=fake"), expiresAt);
+        new(
+            new Uri("http://127.0.0.1:10000/devstoreaccount1/editorial-blobs/course-versions/0193a1b2-0000-7000-8000-000000000001/published/content-aaaa.json?sp=r&sig=fake"),
+            expiresAt);
 
     private static byte[] BytesOf(ClaimCheckRead read) =>
         read switch
@@ -166,7 +202,13 @@ public class ClaimCheckReadsTests
 
     private void HoldsTheCopy() =>
         storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>())
-            .Returns(Option<StoredBlob>.Some(new StoredBlob(Copy, "application/json", Document.Length, IsBlockBlob: true, ETag: "\"0x8DD\"", IsCopy: true)));
+            .Returns(Option<StoredBlob>.Some(new StoredBlob(
+                Copy,
+                "application/json",
+                Document.Length,
+                IsBlockBlob: true,
+                ETag: "\"0x8DD\"",
+                IsCopy: true)));
 
     private void HoldsNoCopy() =>
         storedBlobs.FindAsync(Copy, Arg.Any<CancellationToken>()).Returns(Option<StoredBlob>.None);

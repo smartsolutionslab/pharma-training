@@ -22,7 +22,9 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
     private readonly TimeProvider time = time;
     private readonly ILogger<EditorialErasureCompletedV1Consumer> logger = logger;
 
-    public async Task HandleAsync(EditorialErasureCompletedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        EditorialErasureCompletedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -40,5 +42,7 @@ public sealed partial class EditorialErasureCompletedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No erasure {Erasure} is logged; Editorial's completion is dropped.")]
-    private static partial void ErasureUnknown(ILogger logger, Guid erasure);
+    private static partial void ErasureUnknown(
+        ILogger logger,
+        Guid erasure);
 }

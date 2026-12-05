@@ -54,7 +54,11 @@ public sealed record AnnouncementSweepSettings
 
     private static readonly TimeSpan MostLookback = TimeSpan.FromDays(90);
 
-    private AnnouncementSweepSettings(TimeSpan interval, TimeSpan gracePeriod, TimeSpan lookback, int batchSize)
+    private AnnouncementSweepSettings(
+        TimeSpan interval,
+        TimeSpan gracePeriod,
+        TimeSpan lookback,
+        int batchSize)
     {
         Interval = interval;
         GracePeriod = gracePeriod;
@@ -75,15 +79,32 @@ public sealed record AnnouncementSweepSettings
     public int BatchSize { get; }
 
     /// <summary>The module's settings, from <c>&lt;module&gt;:AnnouncementSweep</c>.</summary>
-    public static AnnouncementSweepSettings From(IConfiguration configuration, string module)
+    public static AnnouncementSweepSettings From(
+        IConfiguration configuration,
+        string module)
     {
         Ensure.That(configuration).IsNotNull();
         Ensure.That(module).IsNotNullOrWhiteSpace();
 
         var section = $"{module}:{Section}";
-        var interval = DurationAt(configuration, $"{section}:{IntervalKey}", DefaultInterval, LeastInterval, MostInterval);
-        var gracePeriod = DurationAt(configuration, $"{section}:{GracePeriodKey}", DefaultGracePeriod, LeastInterval, MostInterval);
-        var lookback = DurationAt(configuration, $"{section}:{LookbackKey}", DefaultLookback, LeastLookback, MostLookback);
+        var interval = DurationAt(
+            configuration,
+            $"{section}:{IntervalKey}",
+            DefaultInterval,
+            LeastInterval,
+            MostInterval);
+        var gracePeriod = DurationAt(
+            configuration,
+            $"{section}:{GracePeriodKey}",
+            DefaultGracePeriod,
+            LeastInterval,
+            MostInterval);
+        var lookback = DurationAt(
+            configuration,
+            $"{section}:{LookbackKey}",
+            DefaultLookback,
+            LeastLookback,
+            MostLookback);
         var batchSize = CountAt(configuration, $"{section}:{BatchSizeKey}");
         if (lookback <= gracePeriod)
         {
@@ -94,13 +115,15 @@ public sealed record AnnouncementSweepSettings
         return new AnnouncementSweepSettings(interval, gracePeriod, lookback, batchSize);
     }
 
-    private static TimeSpan DurationAt(IConfiguration configuration, string key, TimeSpan fallback, TimeSpan least, TimeSpan most)
+    private static TimeSpan DurationAt(
+        IConfiguration configuration,
+        string key,
+        TimeSpan fallback,
+        TimeSpan least,
+        TimeSpan most)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
         if (!SettingDuration.TryParse(value, out var duration) || duration < least || duration > most)
         {
@@ -111,15 +134,18 @@ public sealed record AnnouncementSweepSettings
         return duration;
     }
 
-    private static int CountAt(IConfiguration configuration, string key)
+    private static int CountAt(
+        IConfiguration configuration,
+        string key)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return DefaultBatchSize;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return DefaultBatchSize;
 
-        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count < LeastBatchSize || count > MostBatchSize)
+        if (!int.TryParse(
+            value,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out var count) || count < LeastBatchSize || count > MostBatchSize)
         {
             throw new InvalidOperationException(
                 $"The setting {key} is '{value}'; it accepts a whole number from {LeastBatchSize} to {MostBatchSize}, or nothing for {DefaultBatchSize}.");

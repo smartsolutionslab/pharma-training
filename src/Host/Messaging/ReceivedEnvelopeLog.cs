@@ -23,7 +23,11 @@ public sealed partial class ReceivedEnvelopeLog : IAzureServiceBusEnvelopeMapper
 
     private readonly TimeProvider time;
 
-    public ReceivedEnvelopeLog(IAzureServiceBusEnvelopeMapper inner, Uri listener, ILogger<ReceivedEnvelopeLog> logger, TimeProvider time)
+    public ReceivedEnvelopeLog(
+        IAzureServiceBusEnvelopeMapper inner,
+        Uri listener,
+        ILogger<ReceivedEnvelopeLog> logger,
+        TimeProvider time)
     {
         Ensure.That(inner).IsNotNull();
         Ensure.That(listener).IsNotNull();
@@ -36,9 +40,13 @@ public sealed partial class ReceivedEnvelopeLog : IAzureServiceBusEnvelopeMapper
         this.time = time;
     }
 
-    public void MapEnvelopeToOutgoing(Envelope envelope, ServiceBusMessage outgoing) => inner.MapEnvelopeToOutgoing(envelope, outgoing);
+    public void MapEnvelopeToOutgoing(
+        Envelope envelope,
+        ServiceBusMessage outgoing) => inner.MapEnvelopeToOutgoing(envelope, outgoing);
 
-    public void MapIncomingToEnvelope(Envelope envelope, ServiceBusReceivedMessage incoming)
+    public void MapIncomingToEnvelope(
+        Envelope envelope,
+        ServiceBusReceivedMessage incoming)
     {
         Ensure.That(envelope).IsNotNull();
         Ensure.That(incoming).IsNotNull();
@@ -48,10 +56,24 @@ public sealed partial class ReceivedEnvelopeLog : IAzureServiceBusEnvelopeMapper
         if (logger.IsEnabled(LogLevel.Debug))
         {
             var receivedAt = time.GetUtcNow();
-            Delivered(envelope.Id, envelope.MessageType, receivedAt, listener, incoming.MessageId, incoming.EnqueuedTime, incoming.DeliveryCount);
+            Delivered(
+                envelope.Id,
+                envelope.MessageType,
+                receivedAt,
+                listener,
+                incoming.MessageId,
+                incoming.EnqueuedTime,
+                incoming.DeliveryCount);
         }
     }
 
     [LoggerMessage(EventId = 590, Level = LogLevel.Debug, Message = Prefix + "{EnvelopeId} ({MessageType}) at {ReceivedAt:O} through {Listener}: message {MessageId}, enqueued {EnqueuedAt:O}, delivery {DeliveryCount}")]
-    private partial void Delivered(Guid envelopeId, string? messageType, DateTimeOffset receivedAt, Uri listener, string messageId, DateTimeOffset enqueuedAt, int deliveryCount);
+    private partial void Delivered(
+        Guid envelopeId,
+        string? messageType,
+        DateTimeOffset receivedAt,
+        Uri listener,
+        string messageId,
+        DateTimeOffset enqueuedAt,
+        int deliveryCount);
 }

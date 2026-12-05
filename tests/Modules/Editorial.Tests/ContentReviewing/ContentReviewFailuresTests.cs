@@ -10,7 +10,10 @@ public class ContentReviewFailuresTests
     public void Each_failure_has_its_code_status_and_one_English_message()
     {
         Failure(ContentReviewFailures.NoTextChapters, "editorial.no-text-chapters-to-review", HttpStatusCode.Conflict);
-        Failure(ContentReviewFailures.TooMuchContent, "editorial.too-much-content-to-review", HttpStatusCode.UnprocessableEntity);
+        Failure(
+            ContentReviewFailures.TooMuchContent,
+            "editorial.too-much-content-to-review",
+            HttpStatusCode.UnprocessableEntity);
     }
 
     [Fact]
@@ -20,7 +23,10 @@ public class ContentReviewFailuresTests
         ContentReviewFailures.TooMuchContent().ShouldBeOfType<TooMuchContentToReview>();
     }
 
-    private static void Failure(Func<ApiError> failure, string code, HttpStatusCode status)
+    private static void Failure(
+        Func<ApiError> failure,
+        string code,
+        HttpStatusCode status)
     {
         var error = failure();
 

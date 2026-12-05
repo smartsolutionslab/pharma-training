@@ -20,9 +20,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// retry is idempotent. Nothing is announced to other modules.
 /// </para>
 /// </summary>
-public sealed class MembershipEndedV1Consumer(IMemberStore members, IAssignmentStore assignments, IComplianceUnitOfWork unitOfWork, TimeProvider time)
+public sealed class MembershipEndedV1Consumer(
+    IMemberStore members,
+    IAssignmentStore assignments,
+    IComplianceUnitOfWork unitOfWork,
+    TimeProvider time)
 {
-    public async Task HandleAsync(MembershipEndedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipEndedV1 message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.MembershipId).IsNotEmpty();
@@ -45,7 +51,10 @@ public sealed class MembershipEndedV1Consumer(IMemberStore members, IAssignmentS
         if (!others.Any())
         {
             var now = Timestamp.From(time.GetUtcNow());
-            foreach (var assignment in await assignments.ActiveOfLearnerInPharmacyAsync(person, pharmacy, cancellationToken))
+            foreach (var assignment in await assignments.ActiveOfLearnerInPharmacyAsync(
+                person,
+                pharmacy,
+                cancellationToken))
             {
                 var cancelled = assignment.Cancel(person, ChangeReason.MembershipEnded, now);
                 if (cancelled.IsFailure)

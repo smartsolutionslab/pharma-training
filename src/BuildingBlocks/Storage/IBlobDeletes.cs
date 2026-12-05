@@ -10,5 +10,7 @@ public interface IBlobDeletes
     /// Deletes the blob <paramref name="name"/>. A blob that is not there is success, so a retry deletes what is left; a
     /// missing name is refused with a <see cref="GuardException"/> before any request is made; any other failure is thrown.
     /// </summary>
-    Task DeleteAsync(BlobName name, CancellationToken cancellationToken);
+    Task DeleteAsync(
+        BlobName name,
+        CancellationToken cancellationToken);
 }

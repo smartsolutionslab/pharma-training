@@ -15,7 +15,9 @@ public sealed record MemberName : IValueObject<string>
 
     public static MemberName From(string value)
     {
-        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(text => !text.Contains('\0', StringComparison.Ordinal), "must not contain a NUL character.");
+        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(
+            text => !text.Contains('\0', StringComparison.Ordinal),
+            "must not contain a NUL character.");
         return new MemberName(value);
     }
 

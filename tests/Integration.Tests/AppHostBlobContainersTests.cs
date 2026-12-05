@@ -56,10 +56,18 @@ public class AppHostBlobContainersTests
         {
             var configuration = await ExecutionConfigurationBuilder.Create(service)
                 .WithEnvironmentVariablesConfig()
-                .BuildAsync(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish), NullLogger.Instance, timeout.Token);
-            var environment = configuration.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+                .BuildAsync(
+                    new DistributedApplicationExecutionContext(DistributedApplicationOperation.Publish),
+                    NullLogger.Instance,
+                    timeout.Token);
+            var environment = configuration.EnvironmentVariables.ToDictionary(
+                variable => variable.Key,
+                variable => variable.Value,
+                StringComparer.Ordinal);
 
-            environment.ShouldContainKey(ConnectionString, $"{service.Name} does not read a blob container as 'blobs'.");
+            environment.ShouldContainKey(
+                ConnectionString,
+                $"{service.Name} does not read a blob container as 'blobs'.");
             environment[ConnectionString].ShouldBe($"{{{service.Name}-blobs.connectionString}}");
             foreach (var other in modules.Where(module => module != service.Name))
             {

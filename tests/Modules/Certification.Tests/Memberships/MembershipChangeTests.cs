@@ -28,7 +28,12 @@ public class MembershipChangeTests
     [Fact]
     public void A_change_at_version_one_is_refused()
     {
-        Should.Throw<GuardException>(() => MembershipChange.Of(Id, Person, Pharmacy, MembershipVersion.First, MembershipRole.Manager));
+        Should.Throw<GuardException>(() => MembershipChange.Of(
+            Id,
+            Person,
+            Pharmacy,
+            MembershipVersion.First,
+            MembershipRole.Manager));
     }
 
     [Fact]
@@ -36,7 +41,12 @@ public class MembershipChangeTests
     {
         var version = MembershipVersion.From(2);
 
-        Should.Throw<GuardException>(() => MembershipChange.Of(null!, Person, Pharmacy, version, MembershipRole.Manager));
+        Should.Throw<GuardException>(() => MembershipChange.Of(
+            null!,
+            Person,
+            Pharmacy,
+            version,
+            MembershipRole.Manager));
         Should.Throw<GuardException>(() => MembershipChange.Of(Id, null!, Pharmacy, version, MembershipRole.Manager));
         Should.Throw<GuardException>(() => MembershipChange.Of(Id, Person, null!, version, MembershipRole.Manager));
         Should.Throw<GuardException>(() => MembershipChange.Of(Id, Person, Pharmacy, null!, MembershipRole.Manager));

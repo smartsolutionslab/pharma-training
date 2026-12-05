@@ -16,7 +16,9 @@ public class AssignmentTallyTests
     [Fact]
     public void Open_in_progress_and_locked_cells_are_compliant_and_an_overdue_one_is_not()
     {
-        var tally = AssignmentTally.Of([Cell(AssignmentState.Open), Cell(AssignmentState.InProgress), Cell(AssignmentState.Locked), Cell(AssignmentState.Overdue)], Today);
+        var tally = AssignmentTally.Of(
+            [Cell(AssignmentState.Open), Cell(AssignmentState.InProgress), Cell(AssignmentState.Locked), Cell(AssignmentState.Overdue)],
+            Today);
 
         tally.Assignments.ShouldBe(4);
         tally.Compliant.ShouldBe(3);
@@ -68,7 +70,9 @@ public class AssignmentTallyTests
         tally.ComplianceRate.ShouldBeNull();
     }
 
-    private static ComplianceMatrixCell Cell(AssignmentState state, DateOnly? validUntil = null) =>
+    private static ComplianceMatrixCell Cell(
+        AssignmentState state,
+        DateOnly? validUntil = null) =>
         new(
             CourseId.From(Guid.CreateVersion7()),
             AssignmentId.New(),

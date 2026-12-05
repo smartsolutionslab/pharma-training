@@ -9,7 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 /// The Organisation module's unit of work over its context, the one the request's stores use, whose transaction
 /// <see cref="RollbackAsync"/> ends.
 /// </summary>
-public sealed class OrganisationUnitOfWork(IServiceProvider services, OrganisationDbContext context)
+public sealed class OrganisationUnitOfWork(
+    IServiceProvider services,
+    OrganisationDbContext context)
     : ModuleUnitOfWork<OrganisationDbContext>(services), IOrganisationUnitOfWork
 {
     public async Task RollbackAsync(CancellationToken cancellationToken)

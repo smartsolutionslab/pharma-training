@@ -9,5 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// compliance rate over every row, optionally only of members whose current job function is the one given; asked by a
 /// member whose current role may view the team's compliance there.
 /// </summary>
-public sealed record GetComplianceMatrix(PharmacyId Pharmacy, PersonId By, JobFunction? JobFunction, Page Page, PageSize PageSize)
+public sealed record GetComplianceMatrix(
+    PharmacyId Pharmacy,
+    PersonId By,
+    JobFunction? JobFunction,
+    Page Page,
+    PageSize PageSize)
     : IQuery<Result<ComplianceMatrixDto, ApiError>>;

@@ -17,9 +17,24 @@ public sealed class UnannouncedExhaustions(IDocumentStore store) : IUnannouncedE
     /// <summary>Marten's stored name of <see cref="ExaminationExhausted"/>.</summary>
     public const string SweptEventType = "examination_exhausted";
 
-    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(DateTimeOffset storedFrom, DateTimeOffset storedUntil, long after, int limit, CancellationToken cancellationToken) =>
-        UnannouncedEvents.FindAsync(store, AssessmentAggregateStore.Schema, SweptEventType, storedFrom, storedUntil, after, limit, cancellationToken);
+    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken) =>
+        UnannouncedEvents.FindAsync(
+            store,
+            AssessmentAggregateStore.Schema,
+            SweptEventType,
+            storedFrom,
+            storedUntil,
+            after,
+            limit,
+            cancellationToken);
 
-    public Task<StoredExaminationEvent<ExaminationExhausted>> LoadAsync(UnannouncedEvent found, CancellationToken cancellationToken) =>
+    public Task<StoredExaminationEvent<ExaminationExhausted>> LoadAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken) =>
         StoredExaminationEvents.LoadAsync<ExaminationExhausted>(store, found, cancellationToken);
 }

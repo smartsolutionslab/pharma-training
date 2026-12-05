@@ -60,11 +60,18 @@ public class ApplyAiTestDraftTests
     [Fact]
     public async Task After_a_settings_change_a_draft_keeps_every_copied_and_hand_written_question_and_asks_only_for_the_rest()
     {
-        var next = Published().DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = Published().DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         var copied = next.Questions.ShouldHaveSingleItem().Id;
         var handWritten = next.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        next.SetBlueprint(new TestBlueprint(QuestionCount.From(4), ScorePercent.From(90), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        next.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(4), ScorePercent.From(90), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Unreviewed);
         store.Stored.Add(next);
         using var model = new FakeChatClient(Sound(1, 1));
@@ -175,7 +182,10 @@ public class ApplyAiTestDraftTests
     [InlineData("no text chapters", HttpStatusCode.Conflict, "editorial.no-text-chapters")]
     [InlineData("nothing to draft", HttpStatusCode.Conflict, "editorial.nothing-to-draft")]
     [InlineData("too much content", HttpStatusCode.UnprocessableEntity, "editorial.too-much-content-to-draft")]
-    public async Task A_version_that_cannot_be_drafted_is_refused_before_the_model_is_asked_and_stays_unchanged(string state, HttpStatusCode status, string code)
+    public async Task A_version_that_cannot_be_drafted_is_refused_before_the_model_is_asked_and_stays_unchanged(
+        string state,
+        HttpStatusCode status,
+        string code)
     {
         var version = TestDraftVersions.Undraftable(state);
         store.Stored.Add(version);
@@ -238,7 +248,10 @@ public class ApplyAiTestDraftTests
         store.Stored.Add(version);
         List<QuestionId> before = [.. version.Questions.Select(question => question.Id)];
         using var model = Substitute.For<IChatClient>();
-        model.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions?>(), Arg.Any<CancellationToken>())
+        model.GetResponseAsync(
+            Arg.Any<IEnumerable<ChatMessage>>(),
+            Arg.Any<ChatOptions?>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("The provider answered 500."));
 
         await Should.ThrowAsync<HttpRequestException>(() => HandleAsync(model, version.Id));
@@ -247,6 +260,10 @@ public class ApplyAiTestDraftTests
         store.Commits.ShouldBe(0);
     }
 
-    private Task<Result<EditorialTestDraftDto, ApiError>> HandleAsync(IChatClient model, CourseVersionId version) =>
-        new ApplyAiTestDraftHandler(store, store, model).HandleAsync(new ApplyAiTestDraft(version), TestContext.Current.CancellationToken);
+    private Task<Result<EditorialTestDraftDto, ApiError>> HandleAsync(
+        IChatClient model,
+        CourseVersionId version) =>
+        new ApplyAiTestDraftHandler(store, store, model).HandleAsync(
+            new ApplyAiTestDraft(version),
+            TestContext.Current.CancellationToken);
 }

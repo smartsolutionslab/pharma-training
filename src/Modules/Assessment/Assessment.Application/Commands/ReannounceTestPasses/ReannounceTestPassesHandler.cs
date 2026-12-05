@@ -30,7 +30,9 @@ public sealed class ReannounceTestPassesHandler(
 {
     private const string EventType = nameof(Domain.Examinations.Events.ExaminationPassed);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(ReannounceTestPasses command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ReannounceTestPasses command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -40,7 +42,9 @@ public sealed class ReannounceTestPassesHandler(
     }
 
     /// <summary>The announcement of a stored test pass: TestPassedV1, the submit's mapping, so PassedAt is the stored one.</summary>
-    private async Task<SweptEvent> AnnouncementOfAsync(UnannouncedEvent stored, CancellationToken cancellationToken)
+    private async Task<SweptEvent> AnnouncementOfAsync(
+        UnannouncedEvent stored,
+        CancellationToken cancellationToken)
     {
         var passed = await unannounced.LoadAsync(stored, cancellationToken);
         return SweptEvents.Announce(passed.ToIntegrationEvent());

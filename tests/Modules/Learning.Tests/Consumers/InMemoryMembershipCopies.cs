@@ -36,35 +36,48 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
     /// <summary>The integration events published through the unit of work and committed with it.</summary>
     public List<IntegrationEvent> Published { get; } = [];
 
-    public Task<bool> ExistsAsync(MembershipId membership, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Members.Any(member => member.Id == membership.Value));
 
     public void Add(MemberCopy member) => addedMembers.Add(member);
 
-    public Task<bool> IsEndedAsync(MembershipId membership, CancellationToken cancellationToken) =>
+    public Task<bool> IsEndedAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Endings.Any(ending => ending.Id == membership.Value));
 
     public void Add(MembershipEndingCopy ending) => addedEndings.Add(ending);
 
-    public Task<bool> HasChangeAsync(MembershipId membership, MembershipVersion version, CancellationToken cancellationToken) =>
+    public Task<bool> HasChangeAsync(
+        MembershipId membership,
+        MembershipVersion version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Changes.Any(change => change.MembershipId == membership.Value && change.Version == version.Value));
 
     public void Add(MembershipChangeCopy change) => addedChanges.Add(change);
 
-    public Task<PersonMemberships> OfPersonAsync(PersonId person, CancellationToken cancellationToken) =>
+    public Task<PersonMemberships> OfPersonAsync(
+        PersonId person,
+        CancellationToken cancellationToken) =>
         Task.FromResult(new PersonMemberships(
             person,
             [.. Members.Where(member => member.PersonId == person.Value)],
             [.. Changes.Where(change => change.PersonId == person.Value)],
             [.. Endings.Where(ending => ending.PersonId == person.Value)]));
 
-    public Task HoldAsync(PersonId person, CancellationToken cancellationToken)
+    public Task HoldAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         PersonCalls.Add("hold");
         return Task.CompletedTask;
     }
 
-    public Task<bool> IsErasedAsync(PersonId person, CancellationToken cancellationToken)
+    public Task<bool> IsErasedAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         PersonCalls.Add("is-erased");
         return Task.FromResult(ErasedPersons.Any(erased => erased.PersonId == person.Value));

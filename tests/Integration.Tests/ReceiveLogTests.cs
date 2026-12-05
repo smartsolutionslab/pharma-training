@@ -16,7 +16,12 @@ public class ReceiveLogTests(AspireFixture aspire)
         var published = LearningDatabase.Published(Guid.CreateVersion7());
         var messageId = Guid.CreateVersion7();
 
-        await Broker.SendAsync(aspire, LearningDatabase.RetiredType, LearningDatabase.Retired(published), messageId, cancellationToken);
+        await Broker.SendAsync(
+            aspire,
+            LearningDatabase.RetiredType,
+            LearningDatabase.Retired(published),
+            messageId,
+            cancellationToken);
         await LearningDatabase.WaitUntilHandledAsync(aspire, messageId, cancellationToken);
 
         // The host's line reaches the run's log index through the orchestrator's log capture, which may come after the inbox
@@ -26,7 +31,10 @@ public class ReceiveLogTests(AspireFixture aspire)
         receipt.Line.ShouldContain(LearningsRetirementListener);
     }
 
-    private async Task<Receipt?> ReceiptAsync(string service, Guid messageId, CancellationToken cancellationToken)
+    private async Task<Receipt?> ReceiptAsync(
+        string service,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         var deadline = TimeProvider.System.GetUtcNow() + TimeSpan.FromSeconds(15);
         while (aspire.ServiceLogs.ReceiptOf(service, messageId) is null && TimeProvider.System.GetUtcNow() < deadline)

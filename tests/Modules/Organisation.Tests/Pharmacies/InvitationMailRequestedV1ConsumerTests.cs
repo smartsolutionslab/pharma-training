@@ -38,7 +38,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
     {
         var (pharmacy, membership) = Invited();
 
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         var mail = sent.ShouldHaveSingleItem();
         mail.To.ShouldBe("anna@example.org");
@@ -55,10 +57,14 @@ public partial class InvitationMailRequestedV1ConsumerTests
     public async Task A_mail_that_cannot_be_sent_fails_the_consumer()
     {
         var (pharmacy, membership) = Invited();
-        mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("The SMTP server is gone."));
+        mails.SendAsync(
+            Arg.Any<OutgoingMail>(),
+            Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("The SMTP server is gone."));
 
         await Should.ThrowAsync<IOException>(
-            () => Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken));
+            () => Consumer().HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken));
 
         store.Commits.ShouldBe(2);
         pharmacy.Membership(membership).InvitationLinks.ShouldBeEmpty();
@@ -71,7 +77,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         store.FailNextCommit(new InvalidOperationException("lost race"));
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(
-            () => Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken));
+            () => Consumer().HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldBe("lost race");
         await mails.DidNotReceive().SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
@@ -83,7 +91,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         var (pharmacy, membership) = Invited();
         store.OnCommit(() => RevokedByAnotherWriter(pharmacy, membership));
 
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         store.Commits.ShouldBe(1);
         store.Stored.Single(stored => stored.Id == pharmacy.Id).Membership(membership).Status.ShouldBe(MembershipStatus.Revoked);
@@ -96,7 +106,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         var (pharmacy, membership) = Invited();
         store.OnCommit(() => RenewedByAnotherWriter(pharmacy, membership));
 
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         store.Commits.ShouldBe(1);
         var stored = store.Stored.Single(stored => stored.Id == pharmacy.Id).Membership(membership);
@@ -131,7 +143,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         var (pharmacy, membership) = Invited();
         time.Advance(TimeSpan.FromDays(Pharmacy.InvitationValidityDays));
 
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         await mails.DidNotReceive().SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
         store.Commits.ShouldBe(0);
@@ -147,7 +161,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         var database = new FakeTimeProvider(expiresAt.AddMinutes(-1));
 
         await BothClocks.Consumer(store, mails, Links(), host, database: database)
-            .HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken);
 
         sent.ShouldHaveSingleItem("the link was issued on the host's clock, a day past the expiry, not on the database's, a minute before it");
         pharmacy.Membership(membership).InvitationLinks.ShouldHaveSingleItem();
@@ -162,7 +178,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         var database = new FakeTimeProvider(expiresAt.AddTicks(1));
 
         await BothClocks.Consumer(store, mails, Links(), host, database: database)
-            .HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken);
 
         sent.ShouldBeEmpty("the link was issued on the host's clock, a day before the expiry, not on the database's, a tick past it");
         pharmacy.Membership(membership).InvitationLinks.ShouldBeEmpty();
@@ -176,7 +194,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         var unconfigured = new FrontendLinks(new ConfigurationBuilder().Build());
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(
-            () => Consumer(unconfigured).HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken));
+            () => Consumer(unconfigured).HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain("Frontend:BaseUrl", Case.Sensitive);
         store.Commits.ShouldBe(0);
@@ -193,7 +213,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
             ? new InvitationMailRequestedV1(Guid.Empty, pharmacy.Id.Value)
             : new InvitationMailRequestedV1(membership.Value, Guid.Empty);
 
-        var thrown = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(message, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            message,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain(field, Case.Sensitive);
     }
@@ -212,7 +234,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
         await Consumer().HandleAsync(message, TestContext.Current.CancellationToken);
 
         var mail = sent.ShouldHaveSingleItem("the redelivered message mailed the same invitation a second time");
-        LinkWorks(pharmacy, TokenIn(mail)).ShouldBeTrue("the mail already sent no longer opens the invitation after its message was redelivered");
+        LinkWorks(
+            pharmacy,
+            TokenIn(mail)).ShouldBeTrue("the mail already sent no longer opens the invitation after its message was redelivered");
     }
 
     /// <summary>
@@ -238,11 +262,17 @@ public partial class InvitationMailRequestedV1ConsumerTests
         });
         var message = new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value);
 
-        await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(message, TestContext.Current.CancellationToken));
-        await Should.ThrowAsync<IOException>(() => Consumer().HandleAsync(message, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(
+            message,
+            TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<IOException>(() => Consumer().HandleAsync(
+            message,
+            TestContext.Current.CancellationToken));
 
         var only = received.ShouldHaveSingleItem();
-        LinkWorks(pharmacy, TokenIn(only)).ShouldBeTrue("the retry killed the only link the invitee holds, and mailed nothing in its place");
+        LinkWorks(
+            pharmacy,
+            TokenIn(only)).ShouldBeTrue("the retry killed the only link the invitee holds, and mailed nothing in its place");
     }
 
     /// <summary>
@@ -264,11 +294,15 @@ public partial class InvitationMailRequestedV1ConsumerTests
         });
         var message = new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value);
 
-        await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(message, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<MailNotSentException>(() => Consumer().HandleAsync(
+            message,
+            TestContext.Current.CancellationToken));
         await Consumer().HandleAsync(message, TestContext.Current.CancellationToken);
 
         received.Count.ShouldBe(2);
-        LinkWorks(pharmacy, TokenIn(received[arrivesLast])).ShouldBeTrue($"the link of mail {arrivesLast + 1} of 2, which the invitee may receive last, is dead");
+        LinkWorks(
+            pharmacy,
+            TokenIn(received[arrivesLast])).ShouldBeTrue($"the link of mail {arrivesLast + 1} of 2, which the invitee may receive last, is dead");
     }
 
     /// <summary>A renewal is a new invitation version: its message mails a new link, and only that link works.</summary>
@@ -276,12 +310,19 @@ public partial class InvitationMailRequestedV1ConsumerTests
     public async Task A_renewal_after_the_mail_was_sent_mails_a_new_link_that_replaces_the_first()
     {
         var (pharmacy, membership) = Invited();
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
         time.Advance(TimeSpan.FromDays(1));
-        pharmacy.RenewInvitation(membership, Timestamp.From(time.GetUtcNow()), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.RenewInvitation(
+            membership,
+            Timestamp.From(time.GetUtcNow()),
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
-        await Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+            TestContext.Current.CancellationToken);
 
         sent.Count.ShouldBe(2, "the renewal mailed no new link");
         var first = TokenIn(sent[0]);
@@ -296,12 +337,21 @@ public partial class InvitationMailRequestedV1ConsumerTests
     /// Whether the link with this token opens the stored invitation: accepting it as anna@example.org succeeds. A
     /// successful accept changes the stored pharmacy, so a test asks this once per invitation it means to keep open.
     /// </summary>
-    private bool LinkWorks(Pharmacy pharmacy, string token) =>
+    private bool LinkWorks(
+        Pharmacy pharmacy,
+        string token) =>
         store.Stored.Single(stored => stored.Id == pharmacy.Id)
-            .AcceptInvitation(InvitationToken.From(token), PersonId.From(Guid.CreateVersion7()), DisplayName.From("Anna Berger"), Anna, Timestamp.From(time.GetUtcNow()))
+            .AcceptInvitation(
+                InvitationToken.From(token),
+                PersonId.From(Guid.CreateVersion7()),
+                DisplayName.From("Anna Berger"),
+                Anna,
+                Timestamp.From(time.GetUtcNow()))
             .IsSuccess;
 
-    private static InvitationMailRequestedV1 Revoked(Pharmacy pharmacy, MembershipId membership)
+    private static InvitationMailRequestedV1 Revoked(
+        Pharmacy pharmacy,
+        MembershipId membership)
     {
         pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
         return new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value);
@@ -312,7 +362,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
     /// pharmacy as another writer loaded and saved it, a separate instance, so the consumer's own copy stays stale and
     /// only a read from the store sees the revoke.
     /// </summary>
-    private void RevokedByAnotherWriter(Pharmacy pharmacy, MembershipId membership)
+    private void RevokedByAnotherWriter(
+        Pharmacy pharmacy,
+        MembershipId membership)
     {
         var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy));
         var revoked = Pharmacy.Register(
@@ -324,11 +376,19 @@ public partial class InvitationMailRequestedV1ConsumerTests
             founder.Email!,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
-        revoked.Invite(membership, Anna, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        revoked.Invite(
+            membership,
+            Anna,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            TestPharmacies.RegisteredAt,
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
         revoked.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;
-        pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Invited, "the consumer's own copy must stay as it loaded it");
+        pharmacy.Membership(membership).Status.ShouldBe(
+            MembershipStatus.Invited,
+            "the consumer's own copy must stay as it loaded it");
     }
 
     /// <summary>
@@ -336,7 +396,9 @@ public partial class InvitationMailRequestedV1ConsumerTests
     /// membership still invited, its expiry moved on and its link cleared, so the link this run committed is dead. The
     /// renewal's own mail request mails the new link; this run's copy stays stale.
     /// </summary>
-    private void RenewedByAnotherWriter(Pharmacy pharmacy, MembershipId membership)
+    private void RenewedByAnotherWriter(
+        Pharmacy pharmacy,
+        MembershipId membership)
     {
         var founder = pharmacy.Membership(TestPharmacies.FounderOf(pharmacy));
         var renewed = Pharmacy.Register(
@@ -348,8 +410,17 @@ public partial class InvitationMailRequestedV1ConsumerTests
             founder.Email!,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
-        renewed.Invite(membership, Anna, JobFunction.Pta, MembershipRole.Employee, TestPharmacies.RegisteredAt, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        renewed.RenewInvitation(membership, Timestamp.From(time.GetUtcNow().AddMinutes(10)), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        renewed.Invite(
+            membership,
+            Anna,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            TestPharmacies.RegisteredAt,
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        renewed.RenewInvitation(
+            membership,
+            Timestamp.From(time.GetUtcNow().AddMinutes(10)),
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
         renewed.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = renewed;
         pharmacy.Membership(membership).InvitationLinks.ShouldNotBeEmpty("the consumer's own copy must keep the link it committed");

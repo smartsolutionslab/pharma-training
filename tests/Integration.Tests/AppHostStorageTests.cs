@@ -40,62 +40,102 @@ public class AppHostStorageTests
     [Fact]
     public async Task Each_service_holds_a_data_role_on_its_own_container_alone()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var storage = bicep.Module("storage");
         var modules = Containers(storage);
 
-        storage.ShouldContain("allowSharedKeyAccess: false", customMessage: "The storage account allows shared-key access again.");
+        storage.ShouldContain(
+            "allowSharedKeyAccess: false",
+            customMessage: "The storage account allows shared-key access again.");
         modules.ShouldNotBeEmpty();
         foreach (var module in modules)
         {
             var assignments = bicep.RoleAssignmentsOf($"{module}-identity")
-                .Where(assignment => StorageRoles.Contains(assignment.Role) || assignment.ScopeType.StartsWith(Account, StringComparison.Ordinal))
+                .Where(assignment => StorageRoles.Contains(assignment.Role) || assignment.ScopeType.StartsWith(
+                    Account,
+                    StringComparison.Ordinal))
                 .ToList();
             var described = Describe(assignments);
 
             assignments.Count(assignment => assignment.Role == StorageBlobDataContributor && assignment.ScopeType == Container && assignment.ScopeName == module)
-                .ShouldBe(1, $"{module}-identity should hold Storage Blob Data Contributor on its container '{module}' once. It holds: {described}");
+                .ShouldBe(
+                    1,
+                    $"{module}-identity should hold Storage Blob Data Contributor on its container '{module}' once. It holds: {described}");
             assignments.Count(assignment => assignment.Role == StorageBlobDelegator && assignment.ScopeType == Account)
-                .ShouldBe(1, $"{module}-identity should hold Storage Blob Delegator on the account once. It holds: {described}");
-            assignments.Count.ShouldBe(2, $"{module}-identity holds a storage role beyond its container and the delegator: {described}");
+                .ShouldBe(
+                    1,
+                    $"{module}-identity should hold Storage Blob Delegator on the account once. It holds: {described}");
+            assignments.Count.ShouldBe(
+                2,
+                $"{module}-identity holds a storage role beyond its container and the delegator: {described}");
         }
 
         var all = bicep.AllRoleAssignments()
-            .Where(assignment => StorageRoles.Contains(assignment.Role) || assignment.ScopeType.StartsWith(Account, StringComparison.Ordinal))
+            .Where(assignment => StorageRoles.Contains(assignment.Role) || assignment.ScopeType.StartsWith(
+                Account,
+                StringComparison.Ordinal))
             .ToList();
-        all.Count.ShouldBe(2 * modules.Count, $"Something besides the services' identities holds a storage role: {Describe(all)}");
+        all.Count.ShouldBe(
+            2 * modules.Count,
+            $"Something besides the services' identities holds a storage role: {Describe(all)}");
     }
 
     [Fact]
     public async Task The_published_account_allows_the_edge_and_the_frontend_url_origins_alone()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var storage = bicep.Module("storage");
         var main = bicep.Files["main.bicep"];
 
         var cors = PublishedBicep.Block(storage, "cors");
         cors.ShouldNotBeEmpty("The published storage account's blob service has no CORS rules.");
         var rules = Array(cors, "corsRules");
-        Regex.Count(rules, "allowedOrigins:", RegexOptions.None, TimeSpan.FromSeconds(1)).ShouldBe(1, $"There should be one CORS rule: {cors}");
+        Regex.Count(
+            rules,
+            "allowedOrigins:",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).ShouldBe(1, $"There should be one CORS rule: {cors}");
 
         // Every entry of allowedOrigins as written, a literal or an expression, one per line.
         List<string> origins = [.. Array(cors, "allowedOrigins").Split('\n')
             .Skip(1)
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && line != "]")];
-        origins.ShouldNotContain(origin => origin.Contains('*', StringComparison.Ordinal), $"The rule allows a wildcard origin: {cors}");
-        origins.Count.ShouldBe(2, $"The rule should allow the edge's origin and the frontend-url origin, those two alone: {cors}");
+        origins.ShouldNotContain(
+            origin => origin.Contains('*', StringComparison.Ordinal),
+            $"The rule allows a wildcard origin: {cors}");
+        origins.Count.ShouldBe(
+            2,
+            $"The rule should allow the edge's origin and the frontend-url origin, those two alone: {cors}");
 
         // The edge's origin: the 'host' Container App under the environment's default domain, over https.
-        origins.ShouldContain(origin => origin.StartsWith("'https://host.${", StringComparison.Ordinal), $"The rule should allow the edge's https origin: {cors}");
+        origins.ShouldContain(
+            origin => origin.StartsWith("'https://host.${", StringComparison.Ordinal),
+            $"The rule should allow the edge's https origin: {cors}");
 
         // The app's public address: the parameter frontend-url, which main.bicep (as frontend_url) hands the storage module.
-        var storageModule = Regex.Match(main, @"(?ms)^module\s+storage\s+'storage/storage\.bicep'\s*=\s*\{.*?^\}", RegexOptions.None, TimeSpan.FromSeconds(1)).Value;
-        List<string> handed = [.. Regex.Matches(storageModule, @"(?m)^\s*(?<name>\w+):\s*frontend_url\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))
+        var storageModule = Regex.Match(
+            main,
+            @"(?ms)^module\s+storage\s+'storage/storage\.bicep'\s*=\s*\{.*?^\}",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).Value;
+        List<string> handed = [.. Regex.Matches(
+            storageModule,
+            @"(?m)^\s*(?<name>\w+):\s*frontend_url\s*$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .Select(match => match.Groups["name"].Value)];
         handed.ShouldNotBeEmpty($"main.bicep hands the storage module no frontend-url parameter: {storageModule}");
         origins.ShouldContain(
-            origin => handed.Any(name => Regex.IsMatch(origin, $@"\b{Regex.Escape(name)}\b", RegexOptions.None, TimeSpan.FromSeconds(1))),
+            origin => handed.Any(name => Regex.IsMatch(
+                origin,
+                $@"\b{Regex.Escape(name)}\b",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1))),
             $"No allowed origin is the frontend-url parameter's ({string.Join(", ", handed)}): {cors}");
 
         // Run mode's rule (src/AppHost/Wiring/BrowserUploads.cs), which the published one shares.
@@ -103,14 +143,22 @@ public class AppHostStorageTests
         Items(cors, "allowedHeaders").ShouldBe(
             ["content-type", "x-ms-blob-type", "x-ms-blob-content-type", "x-ms-version", "x-ms-date", "x-ms-client-request-id"],
             ignoreOrder: true);
-        Items(cors, "exposedHeaders").ShouldBe(["etag", "content-type", "content-length", "x-ms-request-id"], ignoreOrder: true);
-        Regex.Match(cors, @"maxAgeInSeconds:\s*(?<age>\d+)", RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["age"].Value.ShouldBe("3600");
+        Items(cors, "exposedHeaders").ShouldBe(
+            ["etag", "content-type", "content-length", "x-ms-request-id"],
+            ignoreOrder: true);
+        Regex.Match(
+            cors,
+            @"maxAgeInSeconds:\s*(?<age>\d+)",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).Groups["age"].Value.ShouldBe("3600");
     }
 
     [Fact]
     public async Task Each_service_signs_in_as_its_own_identity()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var main = bicep.Files["main.bicep"];
         var modules = Containers(bicep.Module("storage"));
 
@@ -118,10 +166,16 @@ public class AppHostStorageTests
         foreach (var module in modules)
         {
             var identity = $"{module.Replace('-', '_')}_identity";
-            var clientId = Regex.Match(bicep.Module(module), @"name:\s*'AZURE_CLIENT_ID'\s+value:\s*(?<value>\w+)", RegexOptions.None, TimeSpan.FromSeconds(1));
+            var clientId = Regex.Match(
+                bicep.Module(module),
+                @"name:\s*'AZURE_CLIENT_ID'\s+value:\s*(?<value>\w+)",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1));
 
             clientId.Success.ShouldBeTrue($"{module} is given no AZURE_CLIENT_ID to sign and read its container keyless with.");
-            clientId.Groups["value"].Value.ShouldBe($"{identity}_outputs_clientid", $"{module}'s AZURE_CLIENT_ID should be the clientId of its own {module}-identity.");
+            clientId.Groups["value"].Value.ShouldBe(
+                $"{identity}_outputs_clientid",
+                $"{module}'s AZURE_CLIENT_ID should be the clientId of its own {module}-identity.");
             main.ShouldMatch(
                 $@"(?m)^output\s+{identity}_clientId\s+string\s*=\s*{identity}\.outputs\.clientId\s*$",
                 $"main.bicep should hand {module} the clientId output of its own {module}-identity.");
@@ -144,7 +198,9 @@ public class AppHostStorageTests
     [Fact]
     public async Task The_published_account_allows_the_frontend_url_origin_and_no_wildcard()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var storage = bicep.Module("storage");
         var main = bicep.Files["main.bicep"];
 
@@ -154,8 +210,16 @@ public class AppHostStorageTests
 
         // main.bicep hands the storage module the parameter frontend-url (main's frontend_url) under a name of its own,
         // and an allowed origin is made of it.
-        var storageModule = Regex.Match(main, @"(?ms)^module\s+storage\s+'storage/storage\.bicep'\s*=\s*\{.*?^\}", RegexOptions.None, TimeSpan.FromSeconds(1)).Value;
-        var handed = Regex.Matches(storageModule, @"(?m)^\s*(?<name>\w+):\s*frontend_url\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))
+        var storageModule = Regex.Match(
+            main,
+            @"(?ms)^module\s+storage\s+'storage/storage\.bicep'\s*=\s*\{.*?^\}",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).Value;
+        var handed = Regex.Matches(
+            storageModule,
+            @"(?m)^\s*(?<name>\w+):\s*frontend_url\s*$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .Select(match => match.Groups["name"].Value)
             .ToList();
         handed.ShouldNotBeEmpty($"main.bicep hands the storage module no frontend-url parameter: {storageModule}");
@@ -166,18 +230,25 @@ public class AppHostStorageTests
 
     /// <summary>The containers the storage module declares, one per module, by name.</summary>
     private static List<string> Containers(string storage) =>
-        [.. Regex.Matches(storage, @"'Microsoft\.Storage/storageAccounts/blobServices/containers@[^']*'\s*=\s*\{\s*name:\s*'(?<name>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1))
+        [.. Regex.Matches(
+            storage,
+            @"'Microsoft\.Storage/storageAccounts/blobServices/containers@[^']*'\s*=\s*\{\s*name:\s*'(?<name>[^']+)'",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .Select(match => match.Groups["name"].Value)
             .Order(StringComparer.Ordinal)];
 
     /// <summary>The text of a Bicep array, <c>&lt;property&gt;: [ ... ]</c>, brackets included, or empty.</summary>
-    private static string Array(string bicep, string property)
+    private static string Array(
+        string bicep,
+        string property)
     {
-        var start = Regex.Match(bicep, $@"\b{Regex.Escape(property)}:\s*\[", RegexOptions.None, TimeSpan.FromSeconds(1));
-        if (!start.Success)
-        {
-            return string.Empty;
-        }
+        var start = Regex.Match(
+            bicep,
+            $@"\b{Regex.Escape(property)}:\s*\[",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
+        if (!start.Success) return string.Empty;
 
         var depth = 0;
         for (var index = start.Index + start.Length - 1; index < bicep.Length; index++)
@@ -189,10 +260,7 @@ public class AppHostStorageTests
             else if (bicep[index] == ']')
             {
                 depth--;
-                if (depth == 0)
-                {
-                    return bicep[start.Index..(index + 1)];
-                }
+                if (depth == 0) return bicep[start.Index..(index + 1)];
             }
         }
 
@@ -200,9 +268,17 @@ public class AppHostStorageTests
     }
 
     /// <summary>The string items of a Bicep array, as written between their quotes (an interpolation kept as is).</summary>
-    private static List<string> Items(string bicep, string property) =>
-        [.. Regex.Matches(Array(bicep, property), @"'(?<item>(?:[^'\\]|\\.)*)'", RegexOptions.None, TimeSpan.FromSeconds(1)).Select(match => match.Groups["item"].Value)];
+    private static List<string> Items(
+        string bicep,
+        string property) =>
+        [.. Regex.Matches(
+            Array(bicep, property),
+            @"'(?<item>(?:[^'\\]|\\.)*)'",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1)).Select(match => match.Groups["item"].Value)];
 
     private static string Describe(IEnumerable<PublishedRoleAssignment> assignments) =>
-        string.Join("; ", assignments.Select(assignment => $"{assignment.Role} on {assignment.ScopeType} '{assignment.ScopeName}' ({assignment.File})"));
+        string.Join(
+            "; ",
+            assignments.Select(assignment => $"{assignment.Role} on {assignment.ScopeType} '{assignment.ScopeName}' ({assignment.File})"));
 }

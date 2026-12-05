@@ -9,7 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 /// </summary>
 public sealed class CourseVersionReturn : Entity<CourseVersionReturnId>
 {
-    internal CourseVersionReturn(CourseVersionReturnId id, CourseVersionId version, PersonId returnedBy, ReviewerName? returnedByName, Timestamp returnedAt, ReturnReason reason)
+    internal CourseVersionReturn(
+        CourseVersionReturnId id,
+        CourseVersionId version,
+        PersonId returnedBy,
+        ReviewerName? returnedByName,
+        Timestamp returnedAt,
+        ReturnReason reason)
         : base(id)
     {
         Version = version;

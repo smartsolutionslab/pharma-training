@@ -17,7 +17,10 @@ public static class ChapterMedia
     private const string VideoContentType = "video/mp4";
 
     /// <summary>Where Learning keeps its copy of the chapter's file in the version.</summary>
-    public static BlobName NameFor(CourseVersionId version, ChapterId chapter, ChapterKind kind)
+    public static BlobName NameFor(
+        CourseVersionId version,
+        ChapterId chapter,
+        ChapterKind kind)
     {
         Ensure.That(version).IsNotNull();
         Ensure.That(chapter).IsNotNull();
@@ -48,7 +51,9 @@ public static class ChapterMedia
     /// <summary>The kind, when it takes a file; a text chapter's has none, and asking for it is a bug.</summary>
     private static ChapterKind TakingAFile(ChapterKind kind)
     {
-        Ensure.That((int)kind, nameof(kind)).Satisfies(_ => kind is ChapterKind.Pdf or ChapterKind.Video, "Only a PDF or video chapter has a file.");
+        Ensure.That((int)kind, nameof(kind)).Satisfies(
+            _ => kind is ChapterKind.Pdf or ChapterKind.Video,
+            "Only a PDF or video chapter has a file.");
         return kind;
     }
 }

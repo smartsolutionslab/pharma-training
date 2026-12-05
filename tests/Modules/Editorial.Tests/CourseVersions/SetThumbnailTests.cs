@@ -26,7 +26,9 @@ public class SetThumbnailTests
         var file = CourseVersionThumbnailTests.ThumbnailOf(version, ".png");
         blobs.Upload(file.Value, "image/png", 1024, content: PngStart);
 
-        var set = await Handler().HandleAsync(new SetThumbnail(version.Id, file), TestContext.Current.CancellationToken);
+        var set = await Handler().HandleAsync(
+            new SetThumbnail(version.Id, file),
+            TestContext.Current.CancellationToken);
 
         set.IsSuccess.ShouldBeTrue(set.IsFailure ? set.Error.Code : string.Empty);
         version.Thumbnail.ShouldBe(file);
@@ -41,9 +43,14 @@ public class SetThumbnailTests
         var file = AddFileChapterTests.IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var set = await Handler().HandleAsync(new SetThumbnail(version.Id, BlobReference.From(file)), TestContext.Current.CancellationToken);
+        var set = await Handler().HandleAsync(
+            new SetThumbnail(version.Id, BlobReference.From(file)),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.invalid-thumbnail-file", HttpStatusCode.BadRequest);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.invalid-thumbnail-file",
+            HttpStatusCode.BadRequest);
         blobs.Lookups.ShouldBe(0);
         version.Thumbnail.ShouldBeNull();
         store.Commits.ShouldBe(0);
@@ -58,9 +65,14 @@ public class SetThumbnailTests
         var file = CourseVersionThumbnailTests.ThumbnailOf(other, ".png");
         blobs.Upload(file.Value, "image/png", 1024, content: PngStart);
 
-        var set = await Handler().HandleAsync(new SetThumbnail(version.Id, file), TestContext.Current.CancellationToken);
+        var set = await Handler().HandleAsync(
+            new SetThumbnail(version.Id, file),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.invalid-thumbnail-file", HttpStatusCode.BadRequest);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.invalid-thumbnail-file",
+            HttpStatusCode.BadRequest);
         version.Thumbnail.ShouldBeNull();
         store.Commits.ShouldBe(0);
     }
@@ -73,7 +85,10 @@ public class SetThumbnailTests
 
         var set = await Handler().HandleAsync(new SetThumbnail(id, file), TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.course-version-not-found", HttpStatusCode.NotFound);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.course-version-not-found",
+            HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -83,9 +98,14 @@ public class SetThumbnailTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var set = await Handler().HandleAsync(new SetThumbnail(version.Id, CourseVersionThumbnailTests.ThumbnailOf(version, ".png")), TestContext.Current.CancellationToken);
+        var set = await Handler().HandleAsync(
+            new SetThumbnail(version.Id, CourseVersionThumbnailTests.ThumbnailOf(version, ".png")),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.upload-not-found", HttpStatusCode.Conflict);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.upload-not-found",
+            HttpStatusCode.Conflict);
         version.Thumbnail.ShouldBeNull();
         store.Commits.ShouldBe(0);
     }
@@ -98,9 +118,14 @@ public class SetThumbnailTests
         var file = CourseVersionThumbnailTests.ThumbnailOf(version, ".png");
         blobs.Upload(file.Value, "image/png", 1024, content: InMemoryStoredBlobs.PdfStart);
 
-        var set = await Handler().HandleAsync(new SetThumbnail(version.Id, file), TestContext.Current.CancellationToken);
+        var set = await Handler().HandleAsync(
+            new SetThumbnail(version.Id, file),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.thumbnail-not-accepted", HttpStatusCode.BadRequest);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.thumbnail-not-accepted",
+            HttpStatusCode.BadRequest);
         version.Thumbnail.ShouldBeNull();
         store.Commits.ShouldBe(0);
     }
@@ -113,9 +138,14 @@ public class SetThumbnailTests
         var file = CourseVersionThumbnailTests.ThumbnailOf(version, ".png");
         blobs.Upload(file.Value, "image/png", 1024, content: PngStart);
 
-        var set = await Handler().HandleAsync(new SetThumbnail(version.Id, file), TestContext.Current.CancellationToken);
+        var set = await Handler().HandleAsync(
+            new SetThumbnail(version.Id, file),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.not-a-draft",
+            HttpStatusCode.Conflict);
         version.Thumbnail.ShouldBeNull();
         store.Commits.ShouldBe(0);
     }
@@ -130,9 +160,14 @@ public class SetThumbnailTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var set = await new SetThumbnailHandler(store, lostRace, blobs).HandleAsync(new SetThumbnail(version.Id, file), TestContext.Current.CancellationToken);
+        var set = await new SetThumbnailHandler(store, lostRace, blobs).HandleAsync(
+            new SetThumbnail(version.Id, file),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(set.IsFailure ? set.Error : null, "editorial.course-version-changed", HttpStatusCode.Conflict);
+        AddFileChapterTests.ShouldBeRefused(
+            set.IsFailure ? set.Error : null,
+            "editorial.course-version-changed",
+            HttpStatusCode.Conflict);
     }
 
     private SetThumbnailHandler Handler() => new(store, store, blobs);

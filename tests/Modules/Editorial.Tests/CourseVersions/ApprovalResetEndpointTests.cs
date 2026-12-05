@@ -43,7 +43,11 @@ public class ApprovalResetEndpointTests
     {
         var dispatcher = Dispatcher();
 
-        var (status, code) = await PutAsync(route, ValidBody(route), User(("name", "Emma Editor"), ("preferred_username", "editor")), dispatcher);
+        var (status, code) = await PutAsync(
+            route,
+            ValidBody(route),
+            User(("name", "Emma Editor"), ("preferred_username", "editor")),
+            dispatcher);
 
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"{route} without a person");
         code.ShouldBe("editorial.identity-incomplete");
@@ -75,7 +79,11 @@ public class ApprovalResetEndpointTests
     {
         var dispatcher = Dispatcher();
 
-        var (status, _) = await PutAsync(route, ValidBody(route), User(("sub", Subject.ToString()), ("name", "Emma Editor")), dispatcher);
+        var (status, _) = await PutAsync(
+            route,
+            ValidBody(route),
+            User(("sub", Subject.ToString()), ("name", "Emma Editor")),
+            dispatcher);
 
         status.ShouldBe((int)HttpStatusCode.OK);
         var command = dispatcher.ReceivedCalls().ShouldHaveSingleItem().GetArguments()[0];
@@ -131,9 +139,15 @@ public class ApprovalResetEndpointTests
     }
 
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
-        new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), authenticationType: "Bearer"));
+        new(new ClaimsIdentity(
+            claims.Select(claim => new Claim(claim.Type, claim.Value)),
+            authenticationType: "Bearer"));
 
-    private static async Task<(int Status, string? Code)> PutAsync(string route, string body, ClaimsPrincipal user, IDispatcher dispatcher)
+    private static async Task<(int Status, string? Code)> PutAsync(
+        string route,
+        string body,
+        ClaimsPrincipal user,
+        IDispatcher dispatcher)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton(dispatcher);
@@ -165,10 +179,7 @@ public class ApprovalResetEndpointTests
 
     private static string? CodeOf(MemoryStream body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;

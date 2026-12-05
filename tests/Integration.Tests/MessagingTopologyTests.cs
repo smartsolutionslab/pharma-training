@@ -59,7 +59,9 @@ public class MessagingTopologyTests
     {
         var (consumed, published) = MessagingTopology.Of("catalog");
 
-        consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired], ignoreOrder: false);
+        consumed.ShouldBe(
+            [CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired],
+            ignoreOrder: false);
         consumed.ShouldNotContain(CourseVersionPublished);
         consumed.ShouldNotContain(CourseVersionPublishedV2);
         published.ShouldBe([CatalogContentRequested], ignoreOrder: false);
@@ -72,14 +74,24 @@ public class MessagingTopologyTests
         var (consumed, published) = MessagingTopology.Of("organisation");
 
         consumed.ShouldNotContain(InvitationMailRequested);
-        consumed.ShouldBe([CertificationErasureCompleted, ComplianceErasureCompleted, EditorialErasureCompleted, LearningErasureCompleted], ignoreOrder: false);
+        consumed.ShouldBe(
+            [CertificationErasureCompleted, ComplianceErasureCompleted, EditorialErasureCompleted, LearningErasureCompleted],
+            ignoreOrder: false);
         published.ShouldNotContain(InvitationMailRequested);
         consumed.ShouldNotContain(Contracts + "Organisation.ErasureConfirmationMailRequestedV1");
         published.ShouldNotContain(Contracts + "Organisation.ErasureConfirmationMailRequestedV1");
-        consumed.ShouldNotContain(Contracts + "Organisation.AccountDeletionRequestedV1", "#115 slice 6: the account's deletion is Organisation's own work item");
-        published.ShouldNotContain(Contracts + "Organisation.AccountDeletionRequestedV1", "#115 slice 6: the account's deletion is Organisation's own work item");
-        consumed.ShouldNotContain(Contracts + "Organisation.ErasureAlertMailRequestedV1", "#514: the owner's alert is Organisation's own work item");
-        published.ShouldNotContain(Contracts + "Organisation.ErasureAlertMailRequestedV1", "#514: the owner's alert is Organisation's own work item");
+        consumed.ShouldNotContain(
+            Contracts + "Organisation.AccountDeletionRequestedV1",
+            "#115 slice 6: the account's deletion is Organisation's own work item");
+        published.ShouldNotContain(
+            Contracts + "Organisation.AccountDeletionRequestedV1",
+            "#115 slice 6: the account's deletion is Organisation's own work item");
+        consumed.ShouldNotContain(
+            Contracts + "Organisation.ErasureAlertMailRequestedV1",
+            "#514: the owner's alert is Organisation's own work item");
+        published.ShouldNotContain(
+            Contracts + "Organisation.ErasureAlertMailRequestedV1",
+            "#514: the owner's alert is Organisation's own work item");
         published.ShouldBe(
             [Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested, Contracts + "Organisation.PharmacyRegisteredV1"],
             ignoreOrder: false);
@@ -97,8 +109,12 @@ public class MessagingTopologyTests
     {
         var (consumed, published) = MessagingTopology.Of("editorial");
 
-        consumed.ShouldBe([AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested], ignoreOrder: false);
-        published.ShouldBe([ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2], ignoreOrder: false);
+        consumed.ShouldBe(
+            [AssessmentTestDefinitionRequested, CatalogContentRequested, LearningContentRequested, PersonErasureRequested],
+            ignoreOrder: false);
+        published.ShouldBe(
+            [ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2],
+            ignoreOrder: false);
     }
 
     /// <summary>
@@ -183,7 +199,9 @@ public class MessagingTopologyTests
         consumed.ShouldBe(
             [Contracts + "Assessment.AttemptsExhaustedV1", Contracts + "Assessment.TestPassedV1", ChapterFilesReleased, CourseVersionPublishedV3, CourseVersionRetired, Contracts + "Organisation.MembershipChangedV1", Contracts + "Organisation.MembershipEndedV1", Contracts + "Organisation.MembershipStartedV1", PersonErasureRequested],
             ignoreOrder: false);
-        published.ShouldBe([Contracts + "Learning.ContentCompletedV1", LearningContentRequested, LearningErasureCompleted, Contracts + "Learning.LearningSessionStartedV1"], ignoreOrder: false);
+        published.ShouldBe(
+            [Contracts + "Learning.ContentCompletedV1", LearningContentRequested, LearningErasureCompleted, Contracts + "Learning.LearningSessionStartedV1"],
+            ignoreOrder: false);
     }
 
     /// <summary>#42: Learning reopens the failed chapters on the exhaustion and finishes the session on the passed test.</summary>
@@ -204,13 +222,17 @@ public class MessagingTopologyTests
         consumed.ShouldContain(CourseVersionPublishedV3);
         consumed.ShouldNotContain(CourseVersionPublished);
         consumed.ShouldContain(CourseVersionRetired);
-        published.ShouldBe([ContentCompleted, LearningContentRequested, LearningErasureCompleted, LearningSessionStarted], ignoreOrder: false);
+        published.ShouldBe(
+            [ContentCompleted, LearningContentRequested, LearningErasureCompleted, LearningSessionStarted],
+            ignoreOrder: false);
     }
 
     [Fact]
     public void The_module_is_matched_ignoring_case()
     {
-        MessagingTopology.Of("Catalog").Consumed.ShouldBe([CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired], ignoreOrder: false);
+        MessagingTopology.Of("Catalog").Consumed.ShouldBe(
+            [CourseThumbnailReleased, CourseVersionPublishedV3, CourseVersionRetired],
+            ignoreOrder: false);
     }
 
     [Fact]
@@ -276,7 +298,9 @@ public class MessagingTopologyTests
     [Fact]
     public async Task Every_service_host_publishes_only_its_own_modules_events_and_consumes_none_of_them()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var services = PublishedAppHost.Services(builder);
 
         services.ShouldNotBeEmpty();
@@ -289,14 +313,26 @@ public class MessagingTopologyTests
             everyConsumed.AddRange(consumed);
             var own = $"{Contracts}{service.Name}.";
 
-            published.ShouldAllBe(exchange => exchange.StartsWith(own, StringComparison.OrdinalIgnoreCase), $"{service.Name} would be granted another module's exchanges.");
-            consumed.ShouldAllBe(exchange => !exchange.StartsWith(own, StringComparison.OrdinalIgnoreCase), $"{service.Name} consumes an event of its own module from the broker; it is local.");
-            consumed.ShouldBe([.. consumed.Order(StringComparer.Ordinal)], ignoreOrder: false, $"{service.Name}'s consumed exchanges are not sorted ordinally.");
-            published.ShouldBe([.. published.Order(StringComparer.Ordinal)], ignoreOrder: false, $"{service.Name}'s published exchanges are not sorted ordinally.");
+            published.ShouldAllBe(
+                exchange => exchange.StartsWith(own, StringComparison.OrdinalIgnoreCase),
+                $"{service.Name} would be granted another module's exchanges.");
+            consumed.ShouldAllBe(
+                exchange => !exchange.StartsWith(own, StringComparison.OrdinalIgnoreCase),
+                $"{service.Name} consumes an event of its own module from the broker; it is local.");
+            consumed.ShouldBe(
+                [.. consumed.Order(StringComparer.Ordinal)],
+                ignoreOrder: false,
+                $"{service.Name}'s consumed exchanges are not sorted ordinally.");
+            published.ShouldBe(
+                [.. published.Order(StringComparer.Ordinal)],
+                ignoreOrder: false,
+                $"{service.Name}'s published exchanges are not sorted ordinally.");
         }
 
         everyPublished.ShouldNotBeEmpty("no service publishes anything on the broker");
         everyPublished.ShouldBeUnique("two services would be granted the same event's exchange");
-        everyConsumed.ShouldAllBe(exchange => everyPublished.Contains(exchange), "a service consumes an event no service publishes");
+        everyConsumed.ShouldAllBe(
+            exchange => everyPublished.Contains(exchange),
+            "a service consumes an event no service publishes");
     }
 }

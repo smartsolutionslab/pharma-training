@@ -23,54 +23,64 @@ public sealed class PharmacyEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/pharmacies", async (RegisterPharmacyRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-            var caller = CallerClaims.Of(user);
-            if (!caller.HasValue)
+        endpoints.MapPost(
+            "/pharmacies",
+            async (RegisterPharmacyRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToCreatedHttpResult(Location);
-            }
+                // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
+                var caller = CallerClaims.Of(user);
+                if (!caller.HasValue)
+                {
+                    return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToCreatedHttpResult(Location);
+                }
 
-            if (!PharmacyName.TryFrom(request.Name, out var name))
+                if (!PharmacyName.TryFrom(request.Name, out var name))
+                {
+                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidName()).ToCreatedHttpResult(Location);
+                }
+
+                // The enum's converter also reads numbers, so an undefined one is the caller's mistake too, not a bug.
+                if (request.JobFunction is not { } jobFunction || !Enum.IsDefined(jobFunction))
+                {
+                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidJobFunction()).ToCreatedHttpResult(Location);
+                }
+
+                var founder = caller.Value;
+                // Only a verified address may found a pharmacy; the use case refuses an unverified one.
+                var email = AccountEmail.From(founder.Email, CallerClaims.HasVerifiedEmail(user));
+                var command = new RegisterPharmacy(name, jobFunction.ToDomain(), founder.Person, founder.Name, email);
+                return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
+            }).RequireAuthorization();
+
+        endpoints.MapGet(
+            "/pharmacies/mine",
+            async (Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidName()).ToCreatedHttpResult(Location);
-            }
+                var person = CallerClaims.PersonOf(user);
+                if (!person.HasValue)
+                {
+                    return Result<PagedResult<MyPharmacyDto>, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                }
 
-            // The enum's converter also reads numbers, so an undefined one is the caller's mistake too, not a bug.
-            if (request.JobFunction is not { } jobFunction || !Enum.IsDefined(jobFunction))
+                return (await dispatcher.QueryAsync(
+                    new ListMyPharmacies(person.Value, page ?? Page.First, pageSize ?? PageSize.Default),
+                    cancellationToken)).ToHttpResult();
+            }).RequireAuthorization();
+
+        endpoints.MapGet(
+            "/pharmacies/{id:guid}",
+            async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidJobFunction()).ToCreatedHttpResult(Location);
-            }
+                var person = CallerClaims.PersonOf(user);
+                if (!person.HasValue)
+                {
+                    return Result<MyPharmacyDto, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                }
 
-            var founder = caller.Value;
-            // Only a verified address may found a pharmacy; the use case refuses an unverified one.
-            var email = AccountEmail.From(founder.Email, CallerClaims.HasVerifiedEmail(user));
-            var command = new RegisterPharmacy(name, jobFunction.ToDomain(), founder.Person, founder.Name, email);
-            return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
-        }).RequireAuthorization();
-
-        endpoints.MapGet("/pharmacies/mine", async (Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            var person = CallerClaims.PersonOf(user);
-            if (!person.HasValue)
-            {
-                return Result<PagedResult<MyPharmacyDto>, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
-            }
-
-            return (await dispatcher.QueryAsync(new ListMyPharmacies(person.Value, page ?? Page.First, pageSize ?? PageSize.Default), cancellationToken)).ToHttpResult();
-        }).RequireAuthorization();
-
-        endpoints.MapGet("/pharmacies/{id:guid}", async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            var person = CallerClaims.PersonOf(user);
-            if (!person.HasValue)
-            {
-                return Result<MyPharmacyDto, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
-            }
-
-            return (await dispatcher.QueryAsync(new GetMyPharmacy(id, person.Value), cancellationToken)).ToHttpResult();
-        }).RequireAuthorization();
+                return (await dispatcher.QueryAsync(
+                    new GetMyPharmacy(id, person.Value),
+                    cancellationToken)).ToHttpResult();
+            }).RequireAuthorization();
     }
 
     private static string Location(Guid id) => $"/organisation/pharmacies/{id}";

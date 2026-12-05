@@ -30,7 +30,9 @@ public sealed record ReviewerName : IValueObject<string>
         return new ReviewerName(value.Trim());
     }
 
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out ReviewerName? name)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out ReviewerName? name)
     {
         name = value is not null && IsValid(value) ? new ReviewerName(value.Trim()) : null;
         return name is not null;

@@ -29,15 +29,45 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var person = Guid.CreateVersion7();
         await using var connection = await WolverineStorageRows.OpenAsync(aspire, Service, cancellationToken);
-        var deadStart = await WolverineStorageRows.DeadLetterAsync(connection, Service, Started, person, cancellationToken);
-        var deadChange = await WolverineStorageRows.DeadLetterAsync(connection, Service, Changed, person, cancellationToken);
-        var handledStart = await WolverineStorageRows.IncomingAsync(connection, Service, Started, person, "Handled", cancellationToken);
-        var handledChange = await WolverineStorageRows.IncomingAsync(connection, Service, Changed, person, "Handled", cancellationToken);
+        var deadStart = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Started,
+            person,
+            cancellationToken);
+        var deadChange = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Changed,
+            person,
+            cancellationToken);
+        var handledStart = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Started,
+            person,
+            "Handled",
+            cancellationToken);
+        var handledChange = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Changed,
+            person,
+            "Handled",
+            cancellationToken);
 
         await PurgeAsync(person, cancellationToken);
 
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_dead_letters", [deadStart, deadChange], cancellationToken)).ShouldBe(0);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_incoming_envelopes", [handledStart, handledChange], cancellationToken)).ShouldBe(0);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_dead_letters",
+            [deadStart, deadChange],
+            cancellationToken)).ShouldBe(0);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_incoming_envelopes",
+            [handledStart, handledChange],
+            cancellationToken)).ShouldBe(0);
     }
 
     [Fact]
@@ -47,18 +77,58 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
         var person = Guid.CreateVersion7();
         var someoneElse = Guid.CreateVersion7();
         await using var connection = await WolverineStorageRows.OpenAsync(aspire, Service, cancellationToken);
-        var deadEnded = await WolverineStorageRows.DeadLetterAsync(connection, Service, Ended, person, cancellationToken);
-        var deadOfAnother = await WolverineStorageRows.DeadLetterAsync(connection, Service, Started, someoneElse, cancellationToken);
-        var handledEnded = await WolverineStorageRows.IncomingAsync(connection, Service, Ended, person, "Handled", cancellationToken);
-        var handledOfAnother = await WolverineStorageRows.IncomingAsync(connection, Service, Changed, someoneElse, "Handled", cancellationToken);
-        var waiting = await WolverineStorageRows.IncomingAsync(connection, Service, Started, person, "Scheduled", cancellationToken);
+        var deadEnded = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Ended,
+            person,
+            cancellationToken);
+        var deadOfAnother = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Started,
+            someoneElse,
+            cancellationToken);
+        var handledEnded = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Ended,
+            person,
+            "Handled",
+            cancellationToken);
+        var handledOfAnother = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Changed,
+            someoneElse,
+            "Handled",
+            cancellationToken);
+        var waiting = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Started,
+            person,
+            "Scheduled",
+            cancellationToken);
         var outgoing = await WolverineStorageRows.OutgoingAsync(connection, Started, person, cancellationToken);
 
         await PurgeAsync(person, cancellationToken);
 
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_dead_letters", [deadEnded, deadOfAnother], cancellationToken)).ShouldBe(2);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_incoming_envelopes", [handledEnded, handledOfAnother, waiting], cancellationToken)).ShouldBe(3);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_outgoing_envelopes", [outgoing], cancellationToken)).ShouldBe(1, "the outbox is never touched");
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_dead_letters",
+            [deadEnded, deadOfAnother],
+            cancellationToken)).ShouldBe(2);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_incoming_envelopes",
+            [handledEnded, handledOfAnother, waiting],
+            cancellationToken)).ShouldBe(3);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_outgoing_envelopes",
+            [outgoing],
+            cancellationToken)).ShouldBe(1, "the outbox is never touched");
 
         await WolverineStorageRows.DeleteAsync(connection, "wolverine_incoming_envelopes", waiting, cancellationToken);
         await WolverineStorageRows.DeleteAsync(connection, "wolverine_outgoing_envelopes", outgoing, cancellationToken);
@@ -77,26 +147,83 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
         var someoneElse = Guid.CreateVersion7();
         await using var connection = await WolverineStorageRows.OpenAsync(aspire, Service, cancellationToken);
         await WolverineStorageRows.TombstoneAsync(connection, Service, person, cancellationToken);
-        var deadStart = await WolverineStorageRows.DeadLetterAsync(connection, Service, Started, person, cancellationToken);
-        var handledChange = await WolverineStorageRows.IncomingAsync(connection, Service, Changed, person, "Handled", cancellationToken);
-        var deadEnded = await WolverineStorageRows.DeadLetterAsync(connection, Service, Ended, person, cancellationToken);
-        var waiting = await WolverineStorageRows.IncomingAsync(connection, Service, Started, person, "Scheduled", cancellationToken);
-        var deadOfAnother = await WolverineStorageRows.DeadLetterAsync(connection, Service, Started, someoneElse, cancellationToken);
-        var handledOfAnother = await WolverineStorageRows.IncomingAsync(connection, Service, Changed, someoneElse, "Handled", cancellationToken);
+        var deadStart = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Started,
+            person,
+            cancellationToken);
+        var handledChange = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Changed,
+            person,
+            "Handled",
+            cancellationToken);
+        var deadEnded = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Ended,
+            person,
+            cancellationToken);
+        var waiting = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Started,
+            person,
+            "Scheduled",
+            cancellationToken);
+        var deadOfAnother = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Started,
+            someoneElse,
+            cancellationToken);
+        var handledOfAnother = await WolverineStorageRows.IncomingAsync(
+            connection,
+            Service,
+            Changed,
+            someoneElse,
+            "Handled",
+            cancellationToken);
         var outgoing = await WolverineStorageRows.OutgoingAsync(connection, Started, person, cancellationToken);
 
         await SweepOnceAsync(cancellationToken);
 
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_dead_letters", [deadStart], cancellationToken)).ShouldBe(0);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_incoming_envelopes", [handledChange], cancellationToken)).ShouldBe(0);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_dead_letters", [deadEnded, deadOfAnother], cancellationToken)).ShouldBe(2);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_incoming_envelopes", [waiting, handledOfAnother], cancellationToken)).ShouldBe(2);
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_outgoing_envelopes", [outgoing], cancellationToken)).ShouldBe(1, "the outbox is never touched");
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_dead_letters",
+            [deadStart],
+            cancellationToken)).ShouldBe(0);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_incoming_envelopes",
+            [handledChange],
+            cancellationToken)).ShouldBe(0);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_dead_letters",
+            [deadEnded, deadOfAnother],
+            cancellationToken)).ShouldBe(2);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_incoming_envelopes",
+            [waiting, handledOfAnother],
+            cancellationToken)).ShouldBe(2);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_outgoing_envelopes",
+            [outgoing],
+            cancellationToken)).ShouldBe(1, "the outbox is never touched");
 
         await WolverineStorageRows.DeleteAsync(connection, "wolverine_dead_letters", deadEnded, cancellationToken);
         await WolverineStorageRows.DeleteAsync(connection, "wolverine_dead_letters", deadOfAnother, cancellationToken);
         await WolverineStorageRows.DeleteAsync(connection, "wolverine_incoming_envelopes", waiting, cancellationToken);
-        await WolverineStorageRows.DeleteAsync(connection, "wolverine_incoming_envelopes", handledOfAnother, cancellationToken);
+        await WolverineStorageRows.DeleteAsync(
+            connection,
+            "wolverine_incoming_envelopes",
+            handledOfAnother,
+            cancellationToken);
         await WolverineStorageRows.DeleteAsync(connection, "wolverine_outgoing_envelopes", outgoing, cancellationToken);
     }
 
@@ -111,30 +238,49 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
         var person = Guid.CreateVersion7();
         await using var connection = await WolverineStorageRows.OpenAsync(aspire, Service, cancellationToken);
         await using var holder = await WolverineStorageRows.OpenAsync(aspire, Service, cancellationToken);
-        await using (var hold = new NpgsqlCommand($"SELECT pg_advisory_lock(hashtextextended('{PersonalMessagePurge.SweepLockKey}', 0))", holder))
+        await using (var hold = new NpgsqlCommand(
+            $"SELECT pg_advisory_lock(hashtextextended('{PersonalMessagePurge.SweepLockKey}', 0))",
+            holder))
         {
             await hold.ExecuteNonQueryAsync(cancellationToken);
         }
 
         await WolverineStorageRows.TombstoneAsync(connection, Service, person, cancellationToken);
-        var deadStart = await WolverineStorageRows.DeadLetterAsync(connection, Service, Started, person, cancellationToken);
+        var deadStart = await WolverineStorageRows.DeadLetterAsync(
+            connection,
+            Service,
+            Started,
+            person,
+            cancellationToken);
 
         var skipped = await PurgeErasedAsync(cancellationToken);
 
         skipped.HasValue.ShouldBeFalse("a pass that could not take the sweep's lock ran nothing, and must not say it removed 0 rows");
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_dead_letters", [deadStart], cancellationToken)).ShouldBe(1);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_dead_letters",
+            [deadStart],
+            cancellationToken)).ShouldBe(1);
 
-        await using (var release = new NpgsqlCommand($"SELECT pg_advisory_unlock(hashtextextended('{PersonalMessagePurge.SweepLockKey}', 0))", holder))
+        await using (var release = new NpgsqlCommand(
+            $"SELECT pg_advisory_unlock(hashtextextended('{PersonalMessagePurge.SweepLockKey}', 0))",
+            holder))
         {
             await release.ExecuteNonQueryAsync(cancellationToken);
         }
 
         await SweepOnceAsync(cancellationToken);
 
-        (await WolverineStorageRows.CountAsync(connection, "wolverine_dead_letters", [deadStart], cancellationToken)).ShouldBe(0);
+        (await WolverineStorageRows.CountAsync(
+            connection,
+            "wolverine_dead_letters",
+            [deadStart],
+            cancellationToken)).ShouldBe(0);
     }
 
-    private async Task PurgeAsync(Guid person, CancellationToken cancellationToken)
+    private async Task PurgeAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var connectionString = await aspire.App.GetConnectionStringAsync("compliance-database", cancellationToken)
             ?? throw new InvalidOperationException("Compliance's database has no connection string.");
@@ -158,10 +304,7 @@ public class PersonalMessagePurgeTests(AspireFixture aspire)
     {
         for (var attempt = 0; attempt < 100; attempt++)
         {
-            if ((await PurgeErasedAsync(cancellationToken)).HasValue)
-            {
-                return;
-            }
+            if ((await PurgeErasedAsync(cancellationToken)).HasValue) return;
 
             await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
         }

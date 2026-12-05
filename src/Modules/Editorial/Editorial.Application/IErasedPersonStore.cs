@@ -13,9 +13,13 @@ public interface IErasedPersonStore
     /// their name (an approval, a return, a copy into the next version) run one after the other. Call it before reading
     /// anything of the person.
     /// </summary>
-    Task HoldAsync(PersonId person, CancellationToken cancellationToken);
+    Task HoldAsync(
+        PersonId person,
+        CancellationToken cancellationToken);
 
-    Task<bool> IsErasedAsync(PersonId person, CancellationToken cancellationToken);
+    Task<bool> IsErasedAsync(
+        PersonId person,
+        CancellationToken cancellationToken);
 
     void Add(ErasedPerson erased);
 }

@@ -21,7 +21,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 public sealed class ChapterFilesReleasedV1Consumer(IBlobCopies copies)
 {
     [ConsumerTimeout(30)]
-    public async Task HandleAsync(ChapterFilesReleasedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        ChapterFilesReleasedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, before anything is copied, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -33,8 +35,16 @@ public sealed class ChapterFilesReleasedV1Consumer(IBlobCopies copies)
         {
             Ensure.That(file, nameof(message.Files)).IsNotNull();
             Ensure.That(file.ChapterId).IsNotEmpty();
-            Ensure.That(file.ChapterId.ToString(), nameof(file.ChapterId)).Satisfies(_ => chapterIds.Add(file.ChapterId), "A chapter id may appear once in a release.");
-            Ensure.That((int)file.Kind, nameof(file.Kind)).Satisfies(_ => file.Kind is ChapterKindV1.Pdf or ChapterKindV1.Video, "Only a PDF or video chapter has a file.");
+            Ensure.That(
+                file.ChapterId.ToString(),
+                nameof(file.ChapterId)).Satisfies(
+                _ => chapterIds.Add(file.ChapterId),
+                "A chapter id may appear once in a release.");
+            Ensure.That(
+                (int)file.Kind,
+                nameof(file.Kind)).Satisfies(
+                _ => file.Kind is ChapterKindV1.Pdf or ChapterKindV1.Video,
+                "Only a PDF or video chapter has a file.");
             Ensure.That(file.ReadUrl).IsNotNull();
         }
 

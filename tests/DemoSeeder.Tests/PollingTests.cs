@@ -21,10 +21,14 @@ public class PollingTests
 
         var assigns = harness.App.EdgeRequests.Where(request => request.Method == "POST" && request.Route == "/compliance/pharmacies/{id}/assignments").ToList();
         assigns.Select(request => request.Status).ShouldBe([404, 404, 404, 200]);
-        AreApart(assigns).ShouldBeTrue("Each retry of the assignment waits on the TimeProvider: " + string.Join(", ", assigns.Select(request => request.At)));
+        AreApart(assigns).ShouldBeTrue("Each retry of the assignment waits on the TimeProvider: " + string.Join(
+            ", ",
+            assigns.Select(request => request.At)));
         var starts = harness.App.EdgeRequests.Where(request => request.Method == "POST" && request.Route == "/learning/sessions").ToList();
         starts.Select(request => request.Status).ShouldBe([403, 403, 201]);
-        AreApart(starts).ShouldBeTrue("Each retry of the start waits on the TimeProvider: " + string.Join(", ", starts.Select(request => request.At)));
+        AreApart(starts).ShouldBeTrue("Each retry of the start waits on the TimeProvider: " + string.Join(
+            ", ",
+            starts.Select(request => request.At)));
         harness.App.Api.CompletedChapters(learner, Plans.Course).ShouldBe(["Kapitel 1"]);
     }
 
@@ -42,7 +46,9 @@ public class PollingTests
         exitCode.ShouldBe(1, $"Output:\n{harness.Output}");
         var assigns = harness.App.EdgeRequests.Where(request => request.Method == "POST" && request.Route == "/compliance/pharmacies/{id}/assignments").ToList();
         assigns.Count.ShouldBeGreaterThan(1, "The refusal was polled.");
-        (assigns[^1].At - assigns[0].At).ShouldBeGreaterThanOrEqualTo(limit - TimeSpan.FromSeconds(30), "The seeder polls until its limit, by the TimeProvider's clock.");
+        (assigns[^1].At - assigns[0].At).ShouldBeGreaterThanOrEqualTo(
+            limit - TimeSpan.FromSeconds(30),
+            "The seeder polls until its limit, by the TimeProvider's clock.");
         harness.Output.ToString().ShouldContain("compliance.course-not-found");
         harness.Output.ToString().ShouldContain("/compliance/pharmacies/");
     }
@@ -52,12 +58,17 @@ public class PollingTests
     {
         var harness = new SeederHarness();
         // The second approval answers 500: not a code the seeder waits on.
-        harness.App.FailOnce(HttpMethod.Post, "/editorial/course-versions/{id}/questions/{questionId}/approve", after: 1);
+        harness.App.FailOnce(
+            HttpMethod.Post,
+            "/editorial/course-versions/{id}/questions/{questionId}/approve",
+            after: 1);
 
         var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse());
 
         exitCode.ShouldBe(1, $"Output:\n{harness.Output}");
-        harness.App.EdgeRequests.Count(request => request.Route == "/editorial/course-versions/{id}/questions/{questionId}/approve").ShouldBe(2, "A POST is never retried: one attempt (docs/adr, the HttpClients' retry).");
+        harness.App.EdgeRequests.Count(request => request.Route == "/editorial/course-versions/{id}/questions/{questionId}/approve").ShouldBe(
+            2,
+            "A POST is never retried: one attempt (docs/adr, the HttpClients' retry).");
         harness.App.EdgeRequests.ShouldNotContain(request => request.Route == "/editorial/course-versions/{id}/submit");
         harness.Output.ToString().ShouldContain("/approve");
     }

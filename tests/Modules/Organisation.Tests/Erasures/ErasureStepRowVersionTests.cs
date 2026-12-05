@@ -66,5 +66,8 @@ public sealed class ErasureStepRowVersionTests : IDisposable
     public void Dispose() => context.Dispose();
 
     private async Task BumpAsync() =>
-        await new RowVersionBump().SavingChangesAsync(new DbContextEventData(null!, null!, context), default, TestContext.Current.CancellationToken);
+        await new RowVersionBump().SavingChangesAsync(
+            new DbContextEventData(null!, null!, context),
+            default,
+            TestContext.Current.CancellationToken);
 }

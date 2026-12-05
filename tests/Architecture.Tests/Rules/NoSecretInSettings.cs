@@ -50,36 +50,53 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
 
     private static IEnumerable<string> SettingsFiles(string root) =>
         Directory.EnumerateFiles(root, "appsettings*.json", SearchOption.AllDirectories)
-            .Where(path => !Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(Skipped.Contains))
+            .Where(path => !Path.GetRelativePath(root, path).Split(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar).Any(Skipped.Contains))
             .Order(StringComparer.Ordinal);
 
     /// <summary>Every string value, with its configuration key (<c>Anthropic:ApiKey</c>).</summary>
-    private static IEnumerable<KeyValuePair<string, string>> Settings(JsonElement element, string key) =>
+    private static IEnumerable<KeyValuePair<string, string>> Settings(
+        JsonElement element,
+        string key) =>
         element.ValueKind switch
         {
-            JsonValueKind.Object => element.EnumerateObject().SelectMany(property => Settings(property.Value, Child(key, property.Name))),
-            JsonValueKind.Array => element.EnumerateArray().SelectMany((item, index) => Settings(item, Child(key, index.ToString(System.Globalization.CultureInfo.InvariantCulture)))),
+            JsonValueKind.Object => element.EnumerateObject().SelectMany(property => Settings(
+                property.Value,
+                Child(key, property.Name))),
+            JsonValueKind.Array => element.EnumerateArray().SelectMany((item, index) => Settings(
+                item,
+                Child(key, index.ToString(System.Globalization.CultureInfo.InvariantCulture)))),
             JsonValueKind.String => [new(key, element.GetString()!)],
             _ => [],
         };
 
-    private static string Child(string key, string name) => key.Length == 0 ? name : $"{key}:{name}";
+    private static string Child(
+        string key,
+        string name) => key.Length == 0 ? name : $"{key}:{name}";
 
     /// <summary>What is wrong with one setting, naming the file and the setting but never the value; null when nothing is.</summary>
-    private static string? Violation(string file, string key, string value)
+    private static string? Violation(
+        string file,
+        string key,
+        string value)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return null;
 
-        var name = key[(key.LastIndexOf(':') + 1)..].Replace("-", string.Empty, StringComparison.Ordinal).Replace("_", string.Empty, StringComparison.Ordinal);
-        if (name.Contains("apikey", StringComparison.OrdinalIgnoreCase) || value.StartsWith("sk-", StringComparison.Ordinal))
+        var name = key[(key.LastIndexOf(':') + 1)..].Replace(
+            "-",
+            string.Empty,
+            StringComparison.Ordinal).Replace("_", string.Empty, StringComparison.Ordinal);
+        if (name.Contains(
+            "apikey",
+            StringComparison.OrdinalIgnoreCase) || value.StartsWith("sk-", StringComparison.Ordinal))
         {
             return $"{file}: '{key}' holds an API key; make it an Aspire secret parameter and set it with dotnet user-secrets, never in a settings file.";
         }
 
-        if (name.Equals("pwd", StringComparison.OrdinalIgnoreCase) || SecretNameEndings.Any(ending => name.EndsWith(ending, StringComparison.OrdinalIgnoreCase)))
+        if (name.Equals("pwd", StringComparison.OrdinalIgnoreCase) || SecretNameEndings.Any(ending => name.EndsWith(
+            ending,
+            StringComparison.OrdinalIgnoreCase)))
         {
             return $"{file}: '{key}' holds a secret; make it an Aspire secret parameter and set it with dotnet user-secrets, never in a settings file.";
         }
@@ -100,10 +117,7 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
     /// <summary>An absolute URI whose user-info holds a password (<c>amqp://user:password@host</c>, <c>redis://:password@host</c>).</summary>
     private static bool HoldsPasswordInUri(string value)
     {
-        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-        {
-            return false;
-        }
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)) return false;
 
         var colon = uri.UserInfo.IndexOf(':');
         return colon >= 0 && colon < uri.UserInfo.Length - 1;

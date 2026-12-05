@@ -8,4 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 /// save whose row version moved on is told that instead, to load again first.
 /// </summary>
 public sealed record ComplianceConcurrentSave()
-    : ApiError("compliance.concurrent-save", "Another change to the assignments was saved at the same moment; try again.", HttpStatusCode.Conflict);
+    : ApiError(
+        "compliance.concurrent-save",
+        "Another change to the assignments was saved at the same moment; try again.",
+        HttpStatusCode.Conflict);

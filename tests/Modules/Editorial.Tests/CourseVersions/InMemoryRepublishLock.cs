@@ -20,10 +20,7 @@ internal sealed class InMemoryRepublishLock : IRepublishLock
 
     public Task<Option<IAsyncDisposable>> TryTakeAsync(CancellationToken cancellationToken)
     {
-        if (Held)
-        {
-            return Task.FromResult(Option<IAsyncDisposable>.None);
-        }
+        if (Held) return Task.FromResult(Option<IAsyncDisposable>.None);
 
         Held = true;
         Taken++;

@@ -22,7 +22,9 @@ public sealed partial class ReleaseCourseVersionContentHandler(
     ILogger<ReleaseCourseVersionContentHandler> logger)
     : ICommandHandler<ReleaseCourseVersionContent, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(ReleaseCourseVersionContent command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ReleaseCourseVersionContent command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -42,5 +44,7 @@ public sealed partial class ReleaseCourseVersionContentHandler(
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The content of course version {Version} was asked for again, but Editorial never published that version; nothing sent.")]
-    private static partial void NotPublished(ILogger logger, Guid version);
+    private static partial void NotPublished(
+        ILogger logger,
+        Guid version);
 }

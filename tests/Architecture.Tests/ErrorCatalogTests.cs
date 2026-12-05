@@ -63,7 +63,10 @@ public class ErrorCatalogTests
     {
         var entries = ErrorCatalog.Entries([typeof(ProbeConstantMaximum)]);
 
-        entries.ShouldHaveSingleItem().ShouldBe(new ErrorCatalogEntry("probe.constant-maximum", 400, "Ask for at most 3 probes."));
+        entries.ShouldHaveSingleItem().ShouldBe(new ErrorCatalogEntry(
+            "probe.constant-maximum",
+            400,
+            "Ask for at most 3 probes."));
     }
 
     [Fact]
@@ -76,7 +79,10 @@ public class ErrorCatalogTests
     [Fact]
     public void The_export_is_an_array_of_code_status_and_message_sorted_by_code_ending_in_one_line_feed()
     {
-        var exported = ErrorCatalog.Export([new ErrorCatalogEntry("b.second", 409, "It's `b`."), new ErrorCatalogEntry("a.first", 400, "A <first>.")]);
+        var exported = ErrorCatalog.Export([new ErrorCatalogEntry(
+            "b.second",
+            409,
+            "It's `b`."), new ErrorCatalogEntry("a.first", 400, "A <first>.")]);
 
         exported.ShouldBe(
             """

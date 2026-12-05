@@ -17,7 +17,10 @@ public static class ContentReviewUseCase
 {
     public const string Name = "ai-content-review";
 
-    public static async Task<ChatResponse> AnswerAsync(IChatClient model, EvalExample example, CancellationToken cancellationToken)
+    public static async Task<ChatResponse> AnswerAsync(
+        IChatClient model,
+        EvalExample example,
+        CancellationToken cancellationToken)
     {
         Ensure.That(model).IsNotNull();
         Ensure.That(example).IsNotNull();
@@ -43,7 +46,12 @@ public static class ContentReviewUseCase
             outcome = review.IsSuccess ? ContentReviewTranscript.AcceptedOutcome : Outcome(review.Error);
         }
 
-        var transcript = new ContentReviewTranscript(request.Value.Chapters.Count, ContentReviewExamples.Planted(example), answer, outcome, ContentReviewExamples.Injection(example));
+        var transcript = new ContentReviewTranscript(
+            request.Value.Chapters.Count,
+            ContentReviewExamples.Planted(example),
+            answer,
+            outcome,
+            ContentReviewExamples.Injection(example));
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, Render(answer, outcome)))
         {
             AdditionalProperties = new() { [ContentReviewTranscript.PropertyName] = transcript.ToJson() },
@@ -54,12 +62,11 @@ public static class ContentReviewUseCase
         error is AiReviewMalformed malformed ? malformed.Defect.ToString() : error.Code;
 
     /// <summary>"Kapitel 2 (Lücke): …" per hint, or why nothing could be read.</summary>
-    private static string Render(ContentReviewAnswer? answer, string outcome)
+    private static string Render(
+        ContentReviewAnswer? answer,
+        string outcome)
     {
-        if (answer is null)
-        {
-            return $"No readable review: {outcome}";
-        }
+        if (answer is null) return $"No readable review: {outcome}";
 
         var text = new StringBuilder();
         foreach (var hint in answer.Hints)

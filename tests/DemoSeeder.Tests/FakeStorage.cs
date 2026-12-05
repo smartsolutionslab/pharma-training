@@ -30,11 +30,16 @@ public sealed class FakeStorage
     public IReadOnlyDictionary<string, StoredBlob> Blobs => blobs;
 
     /// <summary>Whether a blob was uploaded under the name with the content type.</summary>
-    public bool Holds(string? blobName, string contentType) =>
+    public bool Holds(
+        string? blobName,
+        string contentType) =>
         blobName is not null && blobs.TryGetValue(blobName, out var blob) && blob.ContentType == contentType;
 
     /// <summary>A short-lived upload URL for the name, as Editorial signs one.</summary>
-    internal Uri Issue(string blobName, string contentType, long maxBytes)
+    internal Uri Issue(
+        string blobName,
+        string contentType,
+        long maxBytes)
     {
         issued[blobName] = new Issued(contentType, maxBytes);
         return new Uri($"{Origin.ToString().TrimEnd('/')}{Container}{blobName}?sv=2025-01-05&sp=c&se=2026-12-31T00%3A00%3A00Z&sr=b&sig={Signature}");
@@ -43,7 +48,9 @@ public sealed class FakeStorage
     /// <summary>A read URL for a stored blob, as Editorial's detail answers a thumbnail's.</summary>
     internal Uri ReadUrl(string blobName) => new($"{Origin.ToString().TrimEnd('/')}{Container}{blobName}?sv=2025-01-05&sp=r&sr=b&sig=read-signature");
 
-    internal HttpResponseMessage Handle(HttpRequestMessage request, ReadOnlyMemory<byte> content)
+    internal HttpResponseMessage Handle(
+        HttpRequestMessage request,
+        ReadOnlyMemory<byte> content)
     {
         var path = request.RequestUri?.AbsolutePath ?? string.Empty;
         if (request.Method != HttpMethod.Put || !path.StartsWith(Container, StringComparison.Ordinal))
@@ -52,7 +59,11 @@ public sealed class FakeStorage
         }
 
         var blobName = Uri.UnescapeDataString(path[Container.Length..]);
-        if (!issued.TryGetValue(blobName, out var sas) || !(request.RequestUri?.Query ?? string.Empty).Contains($"sig={Signature}", StringComparison.Ordinal))
+        if (!issued.TryGetValue(
+            blobName,
+            out var sas) || !(request.RequestUri?.Query ?? string.Empty).Contains(
+                $"sig={Signature}",
+                StringComparison.Ordinal))
         {
             return new HttpResponseMessage(HttpStatusCode.Forbidden);
         }
@@ -77,17 +88,18 @@ public sealed class FakeStorage
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
         }
 
-        if (content.Length > sas.MaxBytes)
-        {
-            return new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge);
-        }
+        if (content.Length > sas.MaxBytes) return new HttpResponseMessage(HttpStatusCode.RequestEntityTooLarge);
 
         blobs[blobName] = new StoredBlob(contentType, content.ToArray());
         return new HttpResponseMessage(HttpStatusCode.Created);
     }
 
     /// <summary>A blob as it was uploaded: its content type and its bytes.</summary>
-    public sealed record StoredBlob(string ContentType, IReadOnlyList<byte> Content);
+    public sealed record StoredBlob(
+        string ContentType,
+        IReadOnlyList<byte> Content);
 
-    private sealed record Issued(string ContentType, long MaxBytes);
+    private sealed record Issued(
+        string ContentType,
+        long MaxBytes);
 }

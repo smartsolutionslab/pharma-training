@@ -14,7 +14,12 @@ public class InboxWaitTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(aspire, "learning", Guid.CreateVersion7(), ShortWait, cancellationToken));
+        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(
+            aspire,
+            "learning",
+            Guid.CreateVersion7(),
+            ShortWait,
+            cancellationToken));
 
         timeout.Message.ShouldContain("Learning's inbox held envelope", Case.Sensitive);
         timeout.Message.ShouldContain("as nothing, not Handled, after 3 s.", Case.Sensitive);
@@ -27,7 +32,12 @@ public class InboxWaitTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(aspire, "learning", Guid.CreateVersion7(), ShortWait, cancellationToken));
+        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(
+            aspire,
+            "learning",
+            Guid.CreateVersion7(),
+            ShortWait,
+            cancellationToken));
 
         timeout.Message.ShouldContain("learning's subscriptions: ", Case.Sensitive);
         timeout.Message.ShouldContain(" dead-lettered in ", Case.Sensitive);
@@ -39,7 +49,12 @@ public class InboxWaitTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(aspire, "learning", Guid.CreateVersion7(), ShortWait, cancellationToken));
+        var timeout = await Should.ThrowAsync<TimeoutException>(() => InboxWait.WaitUntilHandledAsync(
+            aspire,
+            "learning",
+            Guid.CreateVersion7(),
+            ShortWait,
+            cancellationToken));
 
         timeout.Message.ShouldContain("learning's Service Bus throttling: ", Case.Sensitive);
     }

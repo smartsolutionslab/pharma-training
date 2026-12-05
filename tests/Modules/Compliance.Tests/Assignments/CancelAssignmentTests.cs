@@ -72,7 +72,9 @@ public class CancelAssignmentTests
     public async Task A_completed_assignment_cannot_be_withdrawn()
     {
         var assignment = await SeedAsync();
-        assignment.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+        assignment.Complete(
+            CertificateId.From(Guid.CreateVersion7()),
+            Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
 
         var result = await CancelAsync(assignment.Id);
 
@@ -204,12 +206,28 @@ public class CancelAssignmentTests
     }
 
     private static Assignment Assigned(PharmacyId pharmacy) =>
-        Assignment.Assign(AssignmentId.New(), Anna, pharmacy, Hygiene, EndOfMarch, null, Manager, Timestamp.From(Monday)).Value;
+        Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            pharmacy,
+            Hygiene,
+            EndOfMarch,
+            null,
+            Manager,
+            Timestamp.From(Monday)).Value;
 
     /// <summary>An open assignment of the manager's own in the pharmacy, assigned by the manager.</summary>
     private Assignment Own()
     {
-        var own = Assignment.Assign(AssignmentId.New(), Manager, Pharmacy, Hygiene, EndOfMarch, null, Manager, Timestamp.From(Monday)).Value;
+        var own = Assignment.Assign(
+            AssignmentId.New(),
+            Manager,
+            Pharmacy,
+            Hygiene,
+            EndOfMarch,
+            null,
+            Manager,
+            Timestamp.From(Monday)).Value;
         assignments.Stored.Add(own);
         return own;
     }
@@ -224,7 +242,11 @@ public class CancelAssignmentTests
         return assignment;
     }
 
-    private Task<Result<Unit, ApiError>> CancelAsync(AssignmentId assignment, PersonId? by = null) =>
+    private Task<Result<Unit, ApiError>> CancelAsync(
+        AssignmentId assignment,
+        PersonId? by = null) =>
         new CancelAssignmentHandler(members, assignments, assignments, time)
-            .HandleAsync(new CancelAssignment(Pharmacy, assignment, by ?? Manager), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new CancelAssignment(Pharmacy, assignment, by ?? Manager),
+                TestContext.Current.CancellationToken);
 }

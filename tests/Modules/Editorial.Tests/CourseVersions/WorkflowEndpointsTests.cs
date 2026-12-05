@@ -60,18 +60,24 @@ public class WorkflowEndpointsTests
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
             .Returns(Result<Unit, ApiError>.Success(Unit.Value));
-        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity([new Claim("name", "Erika Editor")], authenticationType: "Bearer"));
+        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("name", "Erika Editor")],
+            authenticationType: "Bearer"));
 
         var (status, code) = await PostAsync(step, withoutPerson, dispatcher);
 
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/{step} by a caller whose token names no person");
         code.ShouldBe("editorial.identity-incomplete");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Theory]
     [MemberData(nameof(WrongReasons))]
-    public async Task A_return_with_a_reason_the_caller_got_wrong_is_refused_before_it_is_dispatched(string? contentType, byte[] body)
+    public async Task A_return_with_a_reason_the_caller_got_wrong_is_refused_before_it_is_dispatched(
+        string? contentType,
+        byte[] body)
     {
         var dispatcher = Dispatcher();
         var sent = $"{contentType ?? "no content type"}: {Convert.ToHexString(body)}";
@@ -80,7 +86,9 @@ public class WorkflowEndpointsTests
 
         status.ShouldBe((int)HttpStatusCode.BadRequest, $"POST …/return with {sent}");
         code.ShouldBe("editorial.invalid-return-reason", $"POST …/return with {sent}");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     /// <summary>The caller's person is known before the body is read: one without a person is refused as such, whatever the body.</summary>
@@ -89,16 +97,24 @@ public class WorkflowEndpointsTests
     [InlineData(Json, "{\"reason\":")]
     [InlineData("text/plain", "{\"reason\":\"x\"}")]
     [InlineData(null, "")]
-    public async Task A_caller_without_a_person_who_sends_a_wrong_reason_is_refused_as_without_a_person(string? contentType, string body)
+    public async Task A_caller_without_a_person_who_sends_a_wrong_reason_is_refused_as_without_a_person(
+        string? contentType,
+        string body)
     {
         var dispatcher = Dispatcher();
-        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity([new Claim("name", "Erika Editor")], authenticationType: "Bearer"));
+        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("name", "Erika Editor")],
+            authenticationType: "Bearer"));
 
         var (status, code) = await PostAsync("return", withoutPerson, dispatcher, contentType, Utf8(body));
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/return with {contentType ?? "no content type"}: {body}");
+        status.ShouldBe(
+            (int)HttpStatusCode.Forbidden,
+            $"POST …/return with {contentType ?? "no content type"}: {body}");
         code.ShouldBe("editorial.identity-incomplete");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -106,7 +122,12 @@ public class WorkflowEndpointsTests
     {
         var dispatcher = Dispatcher();
 
-        var (status, _) = await PostAsync("return", Editor(), dispatcher, Json, Utf8("""{"reason":"  Quelle fehlt. "}"""));
+        var (status, _) = await PostAsync(
+            "return",
+            Editor(),
+            dispatcher,
+            Json,
+            Utf8("""{"reason":"  Quelle fehlt. "}"""));
 
         status.ShouldBe((int)HttpStatusCode.OK);
         await dispatcher.Received(1).SendAsync(
@@ -132,7 +153,9 @@ public class WorkflowEndpointsTests
 
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/return with the name claim {name ?? "missing"}");
         code.ShouldBe("editorial.reviewer-name-missing");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     /// <summary>The name belongs to the caller and is checked before the body is read: no name wins over a wrong reason (#220).</summary>
@@ -141,15 +164,21 @@ public class WorkflowEndpointsTests
     [InlineData(Json, "{\"reason\":")]
     [InlineData("text/plain", "{\"reason\":\"x\"}")]
     [InlineData(null, "")]
-    public async Task A_caller_without_a_name_who_sends_a_wrong_reason_is_refused_as_without_a_name(string? contentType, string body)
+    public async Task A_caller_without_a_name_who_sends_a_wrong_reason_is_refused_as_without_a_name(
+        string? contentType,
+        string body)
     {
         var dispatcher = Dispatcher();
 
         var (status, code) = await PostAsync("return", EditorNamed(null), dispatcher, contentType, Utf8(body));
 
-        status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/return with {contentType ?? "no content type"}: {body}");
+        status.ShouldBe(
+            (int)HttpStatusCode.Forbidden,
+            $"POST …/return with {contentType ?? "no content type"}: {body}");
         code.ShouldBe("editorial.reviewer-name-missing");
-        await dispatcher.DidNotReceive().SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.DidNotReceive().SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -177,7 +206,9 @@ public class WorkflowEndpointsTests
 
     /// <summary>A signed-in editor whose token names their person.</summary>
     private static ClaimsPrincipal Editor() =>
-        new(new ClaimsIdentity([new Claim("sub", Guid.CreateVersion7().ToString()), new Claim("name", "Erika Editor")], authenticationType: "Bearer"));
+        new(new ClaimsIdentity(
+            [new Claim("sub", Guid.CreateVersion7().ToString()), new Claim("name", "Erika Editor")],
+            authenticationType: "Bearer"));
 
     /// <summary>
     /// A signed-in editor whose token names their person and, unless <paramref name="name"/> is null, carries it as the
@@ -185,7 +216,9 @@ public class WorkflowEndpointsTests
     /// </summary>
     private static ClaimsPrincipal EditorNamed(string? name)
     {
-        List<Claim> claims = [new Claim("sub", Guid.CreateVersion7().ToString()), new Claim("preferred_username", "editor")];
+        List<Claim> claims = [new Claim(
+            "sub",
+            Guid.CreateVersion7().ToString()), new Claim("preferred_username", "editor")];
         if (name is not null)
         {
             claims.Add(new Claim("name", name));
@@ -199,7 +232,11 @@ public class WorkflowEndpointsTests
     /// with no content type header when that is null, every other step no body.
     /// </summary>
     private static async Task<(int Status, string? Code)> PostAsync(
-        string step, ClaimsPrincipal user, IDispatcher dispatcher, string? contentType = Json, byte[]? body = null)
+        string step,
+        ClaimsPrincipal user,
+        IDispatcher dispatcher,
+        string? contentType = Json,
+        byte[]? body = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton(dispatcher);
@@ -231,10 +268,7 @@ public class WorkflowEndpointsTests
 
     private static string? CodeOf(MemoryStream body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;

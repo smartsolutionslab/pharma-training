@@ -58,23 +58,39 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
             revoked.StatusCode.ShouldBe(HttpStatusCode.OK, await revoked.Content.ReadAsStringAsync(cancellationToken));
         }
 
-        using (var atOnce = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), Invitation(address), cancellationToken))
+        using (var atOnce = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            Invitation(address),
+            cancellationToken))
         {
-            await ShouldBeRefusedLaterAsync(atOnce, RecipientMailedRecently, TimeSpan.FromMinutes(10), cancellationToken);
+            await ShouldBeRefusedLaterAsync(
+                atOnce,
+                RecipientMailedRecently,
+                TimeSpan.FromMinutes(10),
+                cancellationToken);
         }
 
         (await mailpit.CountToAsync(address, cancellationToken)).ShouldBe(1, "the refused re-invite sent a mail");
         await database.MoveRecipientMailBackAsync(address, TimeSpan.FromMinutes(9), cancellationToken);
 
-        using (var aMinuteBefore = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), Invitation(address), cancellationToken))
+        using (var aMinuteBefore = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            Invitation(address),
+            cancellationToken))
         {
-            await ShouldBeRefusedLaterAsync(aMinuteBefore, RecipientMailedRecently, TimeSpan.FromMinutes(1), cancellationToken);
+            await ShouldBeRefusedLaterAsync(
+                aMinuteBefore,
+                RecipientMailedRecently,
+                TimeSpan.FromMinutes(1),
+                cancellationToken);
         }
 
         await database.MoveRecipientMailBackAsync(address, TimeSpan.FromMinutes(1), cancellationToken);
 
         await InviteAsync(owner, pharmacy, address, cancellationToken);
-        (await mailpit.MessagesToAsync(address, 2, cancellationToken)).Count.ShouldBe(2, "the refused re-invites sent a mail besides the two invites'");
+        (await mailpit.MessagesToAsync(address, 2, cancellationToken)).Count.ShouldBe(
+            2,
+            "the refused re-invites sent a mail besides the two invites'");
         (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(["Revoked", "Invited"]);
     }
 
@@ -89,15 +105,27 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         var another = Invitee();
         await InviteAsync(owner, first, address, cancellationToken);
 
-        using (var elsewhere = await owner.PostAsJsonAsync(InvitationsUri(second), Invitation(address), cancellationToken))
+        using (var elsewhere = await owner.PostAsJsonAsync(
+            InvitationsUri(second),
+            Invitation(address),
+            cancellationToken))
         {
-            await ShouldBeRefusedLaterAsync(elsewhere, RecipientMailedRecently, TimeSpan.FromMinutes(10), cancellationToken);
+            await ShouldBeRefusedLaterAsync(
+                elsewhere,
+                RecipientMailedRecently,
+                TimeSpan.FromMinutes(10),
+                cancellationToken);
         }
 
         await InviteAsync(owner, second, another, cancellationToken);
-        (await database.StatusesOfAsync(second, address, cancellationToken)).ShouldBeEmpty("the refused invitation was stored");
+        (await database.StatusesOfAsync(
+            second,
+            address,
+            cancellationToken)).ShouldBeEmpty("the refused invitation was stored");
         (await mailpit.MessagesToAsync(another, 1, cancellationToken)).ShouldHaveSingleItem();
-        (await mailpit.CountToAsync(address, cancellationToken)).ShouldBe(1, "the second pharmacy's refused invitation sent a mail");
+        (await mailpit.CountToAsync(address, cancellationToken)).ShouldBe(
+            1,
+            "the second pharmacy's refused invitation sent a mail");
     }
 
     [Fact]
@@ -128,12 +156,21 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         var first = await RegisterAsync(sender, cancellationToken);
         var second = await RegisterAsync(sender, cancellationToken);
         var owners = await RegisterAsync(owner, cancellationToken);
-        await database.SetSenderMailsAsync(person, await database.TodayUtcAsync(cancellationToken), AspireFixture.InvitationMailsPerSenderPerDay - 1, cancellationToken);
+        await database.SetSenderMailsAsync(
+            person,
+            await database.TodayUtcAsync(cancellationToken),
+            AspireFixture.InvitationMailsPerSenderPerDay - 1,
+            cancellationToken);
         var last = await InviteAsync(sender, first, Invitee(), cancellationToken);
-        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(AspireFixture.InvitationMailsPerSenderPerDay);
+        (await database.SenderMailsThatDayAsync(
+            person,
+            cancellationToken)).ShouldBe(AspireFixture.InvitationMailsPerSenderPerDay);
         var refusedAddress = Invitee();
 
-        using (var elsewhere = await sender.PostAsJsonAsync(InvitationsUri(second), Invitation(refusedAddress), cancellationToken))
+        using (var elsewhere = await sender.PostAsJsonAsync(
+            InvitationsUri(second),
+            Invitation(refusedAddress),
+            cancellationToken))
         {
             await ShouldBeRefusedLaterAsync(elsewhere, TooManySentToday, TimeSpan.FromDays(1), cancellationToken);
         }
@@ -148,7 +185,9 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         await database.MoveSenderMailDayBackAsync(person, cancellationToken);
 
         await InviteAsync(sender, second, refusedAddress, cancellationToken);
-        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(1, "the next day still counted the day before's mails");
+        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(
+            1,
+            "the next day still counted the day before's mails");
     }
 
     [Fact]
@@ -158,28 +197,45 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         using var sender = await aspire.CreateHostClientAsync(Sender);
         var person = await database.SubjectOfAsync(Sender);
         var pharmacy = await RegisterAsync(sender, cancellationToken);
-        await database.SetSenderMailsAsync(person, await database.TodayUtcAsync(cancellationToken), AspireFixture.InvitationMailsPerSenderPerDay, cancellationToken);
+        await database.SetSenderMailsAsync(
+            person,
+            await database.TodayUtcAsync(cancellationToken),
+            AspireFixture.InvitationMailsPerSenderPerDay,
+            cancellationToken);
         var memberships = await database.MembershipsOfAsync(pharmacy, cancellationToken);
         var pharmacyMails = await database.InvitationMailsThatDayAsync(pharmacy, cancellationToken);
         var refusedAddress = Invitee();
 
-        using (var tooMany = await sender.PostAsJsonAsync(InvitationsUri(pharmacy), Invitation(refusedAddress), cancellationToken))
+        using (var tooMany = await sender.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            Invitation(refusedAddress),
+            cancellationToken))
         {
             await ShouldBeRefusedLaterAsync(tooMany, TooManySentToday, TimeSpan.FromDays(1), cancellationToken);
         }
 
-        (await database.MembershipsOfAsync(pharmacy, cancellationToken)).ShouldBe(memberships, "the refused invitation was stored");
+        (await database.MembershipsOfAsync(pharmacy, cancellationToken)).ShouldBe(
+            memberships,
+            "the refused invitation was stored");
         (await database.StatusesOfAsync(pharmacy, refusedAddress, cancellationToken)).ShouldBeEmpty();
-        (await database.RecipientLastMailedAtAsync(refusedAddress, cancellationToken)).ShouldBeNull("the refused invitation counted on its address");
-        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(AspireFixture.InvitationMailsPerSenderPerDay, "the refused invitation counted on its sender");
-        (await database.InvitationMailsThatDayAsync(pharmacy, cancellationToken)).ShouldBe(pharmacyMails, "the refused invitation counted on its pharmacy");
+        (await database.RecipientLastMailedAtAsync(
+            refusedAddress,
+            cancellationToken)).ShouldBeNull("the refused invitation counted on its address");
+        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(
+            AspireFixture.InvitationMailsPerSenderPerDay,
+            "the refused invitation counted on its sender");
+        (await database.InvitationMailsThatDayAsync(pharmacy, cancellationToken)).ShouldBe(
+            pharmacyMails,
+            "the refused invitation counted on its pharmacy");
 
         // A mail requested by the refusal would have been sent before the one an invite requests after it.
         await database.MoveSenderMailDayBackAsync(person, cancellationToken);
         var laterAddress = Invitee();
         await InviteAsync(sender, pharmacy, laterAddress, cancellationToken);
         (await mailpit.MessagesToAsync(laterAddress, 1, cancellationToken)).ShouldHaveSingleItem();
-        (await mailpit.CountToAsync(refusedAddress, cancellationToken)).ShouldBe(0, "the refused invitation sent a mail");
+        (await mailpit.CountToAsync(refusedAddress, cancellationToken)).ShouldBe(
+            0,
+            "the refused invitation sent a mail");
     }
 
     /// <summary>
@@ -236,7 +292,11 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         {
             var first = await RegisterAsync(owner, cancellationToken);
             var second = await RegisterAsync(manager, cancellationToken);
-            raced = await InviteOneNewAddressAtOnceAsync((owner, first), (manager, second), [owners, managers], cancellationToken);
+            raced = await InviteOneNewAddressAtOnceAsync(
+                (owner, first),
+                (manager, second),
+                [owners, managers],
+                cancellationToken);
         }
 
         raced.ShouldBeTrue($"in {RaceAttempts} attempts the second invitation never came to the gate within {RaceWindow} of the first");
@@ -260,13 +320,23 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
 
         await using (await database.HoldNewInvitationRecipientAsync(address, cancellationToken))
         {
-            using var refused = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), Invitation(address), cancellationToken).WaitAsync(LockWaitBound, cancellationToken);
+            using var refused = await owner.PostAsJsonAsync(
+                InvitationsUri(pharmacy),
+                Invitation(address),
+                cancellationToken).WaitAsync(LockWaitBound, cancellationToken);
             await ShouldBeToldToTryAgainAsync(refused, cancellationToken);
         }
 
-        (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBeEmpty("the invitation that timed out was stored");
-        (await database.RecipientLastMailedAtAsync(address, cancellationToken)).ShouldBeNull("the invitation that timed out counted on its address");
-        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(senderMails, "the invitation that timed out counted on its sender");
+        (await database.StatusesOfAsync(
+            pharmacy,
+            address,
+            cancellationToken)).ShouldBeEmpty("the invitation that timed out was stored");
+        (await database.RecipientLastMailedAtAsync(
+            address,
+            cancellationToken)).ShouldBeNull("the invitation that timed out counted on its address");
+        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(
+            senderMails,
+            "the invitation that timed out counted on its sender");
         await InviteAsync(owner, pharmacy, address, cancellationToken);
     }
 
@@ -287,13 +357,23 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
 
         await using (await database.HoldInvitationSenderAsync(person, cancellationToken))
         {
-            using var refused = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), Invitation(address), cancellationToken).WaitAsync(LockWaitBound, cancellationToken);
+            using var refused = await owner.PostAsJsonAsync(
+                InvitationsUri(pharmacy),
+                Invitation(address),
+                cancellationToken).WaitAsync(LockWaitBound, cancellationToken);
             await ShouldBeToldToTryAgainAsync(refused, cancellationToken);
         }
 
-        (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBeEmpty("the invitation that timed out was stored");
-        (await database.RecipientLastMailedAtAsync(address, cancellationToken)).ShouldBeNull("the invitation that timed out left its new recipient row behind");
-        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(senderMails, "the invitation that timed out counted on its sender");
+        (await database.StatusesOfAsync(
+            pharmacy,
+            address,
+            cancellationToken)).ShouldBeEmpty("the invitation that timed out was stored");
+        (await database.RecipientLastMailedAtAsync(
+            address,
+            cancellationToken)).ShouldBeNull("the invitation that timed out left its new recipient row behind");
+        (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(
+            senderMails,
+            "the invitation that timed out counted on its sender");
         await InviteAsync(owner, pharmacy, address, cancellationToken);
     }
 
@@ -335,8 +415,12 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
             }
 
             var described = string.Join(" | ", answers);
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.Created, HttpStatusCode.Created], described);
-            (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(2, $"both first mails must count on the one new row; {described}");
+            responses.Select(response => response.StatusCode).ShouldBe(
+                [HttpStatusCode.Created, HttpStatusCode.Created],
+                described);
+            (await database.SenderMailsThatDayAsync(person, cancellationToken)).ShouldBe(
+                2,
+                $"both first mails must count on the one new row; {described}");
         }
         finally
         {
@@ -372,8 +456,14 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         HttpResponseMessage[] responses;
         await using (var gate = await database.LockInvitationRecipientsAsync(cancellationToken))
         {
-            var first = one.Client.PostAsJsonAsync(InvitationsUri(one.Pharmacy), Invitation(address), cancellationToken);
-            var second = other.Client.PostAsJsonAsync(InvitationsUri(other.Pharmacy), Invitation(address), cancellationToken);
+            var first = one.Client.PostAsJsonAsync(
+                InvitationsUri(one.Pharmacy),
+                Invitation(address),
+                cancellationToken);
+            var second = other.Client.PostAsJsonAsync(
+                InvitationsUri(other.Pharmacy),
+                Invitation(address),
+                cancellationToken);
             await database.WaitUntilAnyBlockedAsync(gate, [address], cancellationToken);
             raced = await database.TryWaitUntilBlockedAsync(gate, [address], 2, RaceWindow, cancellationToken);
             await gate.CommitAsync(cancellationToken);
@@ -389,11 +479,21 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
             }
 
             var described = $"{string.Join(" | ", answers)} (both waited at the gate: {raced})";
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.Created, HttpStatusCode.TooManyRequests], ignoreOrder: true, described);
+            responses.Select(response => response.StatusCode).ShouldBe(
+                [HttpStatusCode.Created, HttpStatusCode.TooManyRequests],
+                ignoreOrder: true,
+                described);
             // The second read the database's clock before it waited, a moment before the first counted its mail, so its
             // wait is the cooldown plus that moment, rounded up to whole seconds.
-            await ShouldBeRefusedLaterAsync(responses.Single(response => response.StatusCode != HttpStatusCode.Created), RecipientMailedRecently, TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(5)), cancellationToken);
-            var stored = (await database.StatusesOfAsync(one.Pharmacy, address, cancellationToken)).Concat(await database.StatusesOfAsync(other.Pharmacy, address, cancellationToken));
+            await ShouldBeRefusedLaterAsync(
+                responses.Single(response => response.StatusCode != HttpStatusCode.Created),
+                RecipientMailedRecently,
+                TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(5)),
+                cancellationToken);
+            var stored = (await database.StatusesOfAsync(
+                one.Pharmacy,
+                address,
+                cancellationToken)).Concat(await database.StatusesOfAsync(other.Pharmacy, address, cancellationToken));
             stored.ShouldBe(["Invited"], described);
             (await database.RecipientLastMailedAtAsync(address, cancellationToken)).ShouldNotBeNull(described);
             var counted = 0;
@@ -403,7 +503,10 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
             }
 
             counted.ShouldBe(senderMails + 1, $"only the first invitation may count on its sender; {described}");
-            (await mailpit.MessagesToAsync(address, 1, cancellationToken)).ShouldHaveSingleItem("the refused invitation must send no mail");
+            (await mailpit.MessagesToAsync(
+                address,
+                1,
+                cancellationToken)).ShouldHaveSingleItem("the refused invitation must send no mail");
             return raced;
         }
         finally
@@ -415,7 +518,9 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
         }
     }
 
-    private static async Task ShouldBeToldToTryAgainAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task ShouldBeToldToTryAgainAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict, body);
@@ -427,23 +532,43 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
 
     private static string Invitee() => $"invitee-{Guid.CreateVersion7()}@example.com";
 
-    private static Uri InvitationsUri(Guid pharmacy) => new($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative);
+    private static Uri InvitationsUri(Guid pharmacy) => new(
+        $"/organisation/pharmacies/{pharmacy}/invitations",
+        UriKind.Relative);
 
-    private static Uri InvitationUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}", UriKind.Relative);
+    private static Uri InvitationUri(
+        Guid pharmacy,
+        Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}", UriKind.Relative);
 
-    private static Uri RenewUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew", UriKind.Relative);
+    private static Uri RenewUri(
+        Guid pharmacy,
+        Guid membership) => new(
+            $"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew",
+            UriKind.Relative);
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     /// <summary>Invites the address as an employee through the API and answers the new membership's id.</summary>
-    private static async Task<Guid> InviteAsync(HttpClient client, Guid pharmacy, string address, CancellationToken cancellationToken)
+    private static async Task<Guid> InviteAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string address,
+        CancellationToken cancellationToken)
     {
-        using var invited = await client.PostAsJsonAsync(InvitationsUri(pharmacy), Invitation(address), cancellationToken);
+        using var invited = await client.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            Invitation(address),
+            cancellationToken);
         invited.StatusCode.ShouldBe(HttpStatusCode.Created, await invited.Content.ReadAsStringAsync(cancellationToken));
         return await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
@@ -452,13 +577,19 @@ public class OrganisationMailRecipientAndSenderLimitsTests(AspireFixture aspire)
     /// A 429 with the code, a <c>Retry-After</c> of at least one second and at most <paramref name="atMost"/>, and the
     /// instant itself as <c>retryAt</c> in the problem, which <c>Retry-After</c> counts down to.
     /// </summary>
-    private static async Task ShouldBeRefusedLaterAsync(HttpResponseMessage response, string code, TimeSpan atMost, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedLaterAsync(
+        HttpResponseMessage response,
+        string code,
+        TimeSpan atMost,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests, body);
         using var problem = JsonDocument.Parse(body);
         problem.RootElement.GetProperty("code").GetString().ShouldBe(code, body);
-        problem.RootElement.TryGetProperty("retryAt", out var retryAt).ShouldBeTrue($"the problem carries no retryAt: {body}");
+        problem.RootElement.TryGetProperty(
+            "retryAt",
+            out var retryAt).ShouldBeTrue($"the problem carries no retryAt: {body}");
         retryAt.GetDateTimeOffset().ShouldBeGreaterThan(TimeProvider.System.GetUtcNow(), body);
         var retryAfter = response.Headers.RetryAfter?.Delta;
         retryAfter.ShouldNotBeNull($"the 429 carries no Retry-After in seconds: {body}");

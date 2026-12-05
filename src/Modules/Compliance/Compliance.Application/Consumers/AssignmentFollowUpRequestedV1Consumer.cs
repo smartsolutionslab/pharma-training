@@ -26,7 +26,9 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
     TimeProvider time,
     ILogger<AssignmentFollowUpRequestedV1Consumer> logger)
 {
-    public async Task HandleAsync(AssignmentFollowUpRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        AssignmentFollowUpRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         Ensure.That(message).IsNotNull();
         Ensure.That(message.AssignmentId).IsNotEmpty();
@@ -38,20 +40,24 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
             throw new InvalidOperationException($"Assignment {id} was requested a follow-up but is not stored.");
         }
 
-        if (await assignments.HasFollowUpAsync(id, cancellationToken))
-        {
-            return;
-        }
+        if (await assignments.HasFollowUpAsync(id, cancellationToken)) return;
 
         var completed = found.Value;
-        var activeMembers = await members.ActiveMembersAsync(completed.Pharmacy, [completed.Learner], cancellationToken);
+        var activeMembers = await members.ActiveMembersAsync(
+            completed.Pharmacy,
+            [completed.Learner],
+            cancellationToken);
         if (!activeMembers.Contains(completed.Learner))
         {
             LogLearnerLeft(logger, id.Value, completed.Pharmacy.Value);
             return;
         }
 
-        var alreadyActive = await assignments.ActiveLearnersAsync(completed.Pharmacy, completed.Course, [completed.Learner], cancellationToken);
+        var alreadyActive = await assignments.ActiveLearnersAsync(
+            completed.Pharmacy,
+            completed.Course,
+            [completed.Learner],
+            cancellationToken);
         if (alreadyActive.Contains(completed.Learner))
         {
             LogAlreadyActive(logger, id.Value);
@@ -75,8 +81,13 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No follow-up of assignment {Assignment}: the learner is no longer a member of pharmacy {Pharmacy}.")]
-    private static partial void LogLearnerLeft(ILogger logger, Guid assignment, Guid pharmacy);
+    private static partial void LogLearnerLeft(
+        ILogger logger,
+        Guid assignment,
+        Guid pharmacy);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No follow-up of assignment {Assignment}: the learner has an active assignment of the course in the pharmacy.")]
-    private static partial void LogAlreadyActive(ILogger logger, Guid assignment);
+    private static partial void LogAlreadyActive(
+        ILogger logger,
+        Guid assignment);
 }

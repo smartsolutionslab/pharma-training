@@ -24,7 +24,11 @@ public class ListPharmacyMembersTests
         pharmacy.Stored(store);
 
         var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(pharmacy.Id, Owner, PageOf(2), PageSizeOf(2)), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                pharmacy.Id,
+                Owner,
+                PageOf(2),
+                PageSizeOf(2)), TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
         listed.Value.Items.Select(member => member.Name).ShouldBe(["Cleo Clerk", "Olaf Owner"]);
@@ -44,7 +48,11 @@ public class ListPharmacyMembersTests
         pharmacy.Stored(store);
 
         var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(pharmacy.Id, Owner, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                pharmacy.Id,
+                Owner,
+                Page.First,
+                PageSize.Default), TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
         listed.Value.Items.ShouldBe([
@@ -79,7 +87,11 @@ public class ListPharmacyMembersTests
         pharmacy.Stored(store);
 
         var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(pharmacy.Id, Owner, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                pharmacy.Id,
+                Owner,
+                Page.First,
+                PageSize.Default), TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
         listed.Value.Items.Select(member => member.MembershipId)
@@ -96,7 +108,11 @@ public class ListPharmacyMembersTests
         pharmacy.Stored(store);
 
         var refused = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(pharmacy.Id, Anna, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                pharmacy.Id,
+                Anna,
+                Page.First,
+                PageSize.Default), TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("organisation.capability-missing");
@@ -114,9 +130,17 @@ public class ListPharmacyMembersTests
         var handler = Handler(store);
 
         var stranger = await handler.HandleAsync(
-            new ListPharmacyMembers(pharmacy.Id, PersonId.From(Guid.CreateVersion7()), Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                pharmacy.Id,
+                PersonId.From(Guid.CreateVersion7()),
+                Page.First,
+                PageSize.Default), TestContext.Current.CancellationToken);
         var ended = await handler.HandleAsync(
-            new ListPharmacyMembers(pharmacy.Id, Ben, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                pharmacy.Id,
+                Ben,
+                Page.First,
+                PageSize.Default), TestContext.Current.CancellationToken);
 
         stranger.IsSuccess.ShouldBeFalse();
         stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
@@ -130,7 +154,11 @@ public class ListPharmacyMembersTests
     public async Task An_unknown_pharmacy_is_not_found()
     {
         var refused = await Handler(new InMemoryPharmacyStore()).HandleAsync(
-            new ListPharmacyMembers(PharmacyId.New(), Owner, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            new ListPharmacyMembers(
+                PharmacyId.New(),
+                Owner,
+                Page.First,
+                PageSize.Default), TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");
@@ -143,5 +171,7 @@ public class ListPharmacyMembersTests
         Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"{value} is not a page.");
 
     private static PageSize PageSizeOf(int value) =>
-        PageSize.TryFrom(value, out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
+        PageSize.TryFrom(
+            value,
+            out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
 }

@@ -92,10 +92,7 @@ public static class Ensure
     private static string NameOf(string expression)
     {
         var firstDot = expression.IndexOf('.', StringComparison.Ordinal);
-        if (firstDot <= 0 || !IsMemberChain(expression) || !IsArgument(expression[..firstDot]))
-        {
-            return expression;
-        }
+        if (firstDot <= 0 || !IsMemberChain(expression) || !IsArgument(expression[..firstDot])) return expression;
         return expression[(expression.LastIndexOf('.') + 1)..];
     }
 

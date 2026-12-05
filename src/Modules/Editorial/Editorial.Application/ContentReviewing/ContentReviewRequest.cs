@@ -50,16 +50,10 @@ public sealed record ContentReviewRequest(
             }
         }
 
-        if (texts.Count == 0)
-        {
-            return Failure(ContentReviewFailures.NoTextChapters());
-        }
+        if (texts.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
 
         var fixedCharacters = texts.Where(chapter => chapter.Source == ContentReviewSource.Text).Sum(chapter => (long)chapter.Title.Value.Length + chapter.Text.Length);
-        if (fixedCharacters > MaxCharacters)
-        {
-            return Failure(ContentReviewFailures.TooMuchContent());
-        }
+        if (fixedCharacters > MaxCharacters) return Failure(ContentReviewFailures.TooMuchContent());
 
         var allowances = PdfAllowances(texts, MaxCharacters - fixedCharacters);
         List<ContentReviewChapter> chapters = [];
@@ -85,12 +79,12 @@ public sealed record ContentReviewRequest(
             chapters.Add(new ContentReviewChapter(chapters.Count + 1, id, title, source, sent));
         }
 
-        if (chapters.Count == 0)
-        {
-            return Failure(ContentReviewFailures.NoTextChapters());
-        }
+        if (chapters.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
 
-        return Success(new ContentReviewRequest(chapters, InVersionOrder(version, leftOut), InVersionOrder(version, truncated)));
+        return Success(new ContentReviewRequest(
+            chapters,
+            InVersionOrder(version, leftOut),
+            InVersionOrder(version, truncated)));
     }
 
     /// <summary>
@@ -134,12 +128,11 @@ public sealed record ContentReviewRequest(
     }
 
     /// <summary>The text up to <paramref name="length"/> characters, never ending in the first half of a surrogate pair.</summary>
-    private static string Cut(string text, int length)
+    private static string Cut(
+        string text,
+        int length)
     {
-        if (length >= text.Length)
-        {
-            return text;
-        }
+        if (length >= text.Length) return text;
 
         if (length > 0 && char.IsHighSurrogate(text[length - 1]))
         {
@@ -149,6 +142,8 @@ public sealed record ContentReviewRequest(
         return text[..length];
     }
 
-    private static List<ChapterId> InVersionOrder(CourseVersion version, List<ChapterId> chapters) =>
+    private static List<ChapterId> InVersionOrder(
+        CourseVersion version,
+        List<ChapterId> chapters) =>
         [.. version.Chapters.Select(chapter => chapter.Id).Where(chapters.Contains)];
 }

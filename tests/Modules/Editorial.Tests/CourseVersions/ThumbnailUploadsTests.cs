@@ -64,7 +64,11 @@ public class ThumbnailUploadsTests
 
     [Theory]
     [MemberData(nameof(Types))]
-    public void An_upload_is_named_under_its_versions_thumbnails_with_a_new_lower_case_guid_v7_and_the_extension_of_its_type(ThumbnailType type, string extension, string contentType, byte[] start)
+    public void An_upload_is_named_under_its_versions_thumbnails_with_a_new_lower_case_guid_v7_and_the_extension_of_its_type(
+        ThumbnailType type,
+        string extension,
+        string contentType,
+        byte[] start)
     {
         var name = ThumbnailUploads.NameFor(Version, type).Value;
 
@@ -91,7 +95,11 @@ public class ThumbnailUploadsTests
 
     [Theory]
     [MemberData(nameof(Types))]
-    public void A_name_issued_for_the_version_answers_its_type(ThumbnailType type, string extension, string contentType, byte[] start)
+    public void A_name_issued_for_the_version_answers_its_type(
+        ThumbnailType type,
+        string extension,
+        string contentType,
+        byte[] start)
     {
         var name = ThumbnailUploads.NameFor(Version, type);
 
@@ -116,7 +124,9 @@ public class ThumbnailUploadsTests
     [InlineData("course-versions/{version}/thumbnails/{n}.png", "a guid in another format")]
     [InlineData("other/course-versions/{version}/thumbnails/{guid}.png", "a segment before the prefix")]
     [InlineData("https:/blobs.example/editorial/course-versions/{version}/thumbnails/{guid}.png", "a URL with its scheme (a real one, with '://', is no blob reference at all)")]
-    public void A_name_not_issued_for_the_version_answers_no_type(string pattern, string because)
+    public void A_name_not_issued_for_the_version_answers_no_type(
+        string pattern,
+        string because)
     {
         var guid = Guid.CreateVersion7();
         var own = $"course-versions/{Version.Value:D}/thumbnails/{guid:D}.png";
@@ -127,15 +137,23 @@ public class ThumbnailUploadsTests
             .Replace("{upper}", guid.ToString("D").ToUpperInvariant(), StringComparison.Ordinal)
             .Replace("{n}", guid.ToString("N"), StringComparison.Ordinal);
 
-        ThumbnailUploads.IsIssuedFor(BlobReference.From(own), Version).HasValue.ShouldBeTrue("the name it differs from is the version's own");
+        ThumbnailUploads.IsIssuedFor(
+            BlobReference.From(own),
+            Version).HasValue.ShouldBeTrue("the name it differs from is the version's own");
         ThumbnailUploads.IsIssuedFor(BlobReference.From(name), Version).HasValue.ShouldBeFalse($"{name} is {because}");
     }
 
     [Theory]
     [MemberData(nameof(Types))]
-    public void A_thumbnail_is_read_as_an_attachment_of_its_types_content_type(ThumbnailType type, string extension, string contentType, byte[] start)
+    public void A_thumbnail_is_read_as_an_attachment_of_its_types_content_type(
+        ThumbnailType type,
+        string extension,
+        string contentType,
+        byte[] start)
     {
-        ThumbnailUploads.ReadHeadersFor(type).ShouldBe(BlobReadHeaders.Attachment(contentType), $"{extension} ({start.Length} bytes) is never served inline (ADR 0002)");
+        ThumbnailUploads.ReadHeadersFor(type).ShouldBe(
+            BlobReadHeaders.Attachment(contentType),
+            $"{extension} ({start.Length} bytes) is never served inline (ADR 0002)");
     }
 
     [Fact]
@@ -144,9 +162,17 @@ public class ThumbnailUploadsTests
         var file = $"course-versions/{Version.Value:D}/{Guid.CreateVersion7():D}.pdf";
         blobs.Upload(file, "application/pdf", 1024);
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(accepted.IsFailure ? accepted.Error : null, "editorial.invalid-thumbnail-file", HttpStatusCode.BadRequest, "a chapter's name is no thumbnail's");
+        AddFileChapterTests.ShouldBeRefused(
+            accepted.IsFailure ? accepted.Error : null,
+            "editorial.invalid-thumbnail-file",
+            HttpStatusCode.BadRequest,
+            "a chapter's name is no thumbnail's");
         blobs.Lookups.ShouldBe(0);
     }
 
@@ -155,21 +181,47 @@ public class ThumbnailUploadsTests
     {
         var file = IssuedName(".png");
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(accepted.IsFailure ? accepted.Error : null, "editorial.upload-not-found", HttpStatusCode.Conflict);
+        AddFileChapterTests.ShouldBeRefused(
+            accepted.IsFailure ? accepted.Error : null,
+            "editorial.upload-not-found",
+            HttpStatusCode.Conflict);
         blobs.StartReads.ShouldBe(0);
     }
 
     [Theory]
     [MemberData(nameof(PropertiesNotAccepted))]
     public async Task A_blob_whose_properties_are_not_the_types_is_not_accepted_and_its_bytes_are_not_read(
-        string extension, string contentType, long length, bool isBlockBlob, bool isCopy, string? contentDisposition, string? contentEncoding, string because)
+        string extension,
+        string contentType,
+        long length,
+        bool isBlockBlob,
+        bool isCopy,
+        string? contentDisposition,
+        string? contentEncoding,
+        string because)
     {
         var file = IssuedName(extension);
-        blobs.Upload(file, contentType, length, isBlockBlob: isBlockBlob, isCopy: isCopy, content: StartFor(extension), contentDisposition: contentDisposition, contentEncoding: contentEncoding);
+        blobs.Upload(
+            file,
+            contentType,
+            length,
+            isBlockBlob: isBlockBlob,
+            isCopy: isCopy,
+            content: StartFor(extension),
+            contentDisposition: contentDisposition,
+            contentEncoding: contentEncoding);
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
         ShouldNotBeAccepted(accepted, because);
         blobs.StartReads.ShouldBe(0, "what the properties already refuse needs no read of the bytes");
@@ -177,12 +229,20 @@ public class ThumbnailUploadsTests
 
     [Theory]
     [MemberData(nameof(BytesNotAccepted))]
-    public async Task A_blob_whose_leading_bytes_are_not_the_types_is_not_accepted_whatever_content_type_it_declares(string extension, string contentType, byte[] content, string because)
+    public async Task A_blob_whose_leading_bytes_are_not_the_types_is_not_accepted_whatever_content_type_it_declares(
+        string extension,
+        string contentType,
+        byte[] content,
+        string because)
     {
         var file = IssuedName(extension);
         blobs.Upload(file, contentType, 1024, content: content);
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
         ShouldNotBeAccepted(accepted, because);
         blobs.StartReads.ShouldBe(1);
@@ -190,15 +250,25 @@ public class ThumbnailUploadsTests
 
     [Theory]
     [MemberData(nameof(Types))]
-    public async Task An_image_of_exactly_2_mib_whose_leading_bytes_are_its_types_is_accepted_after_reading_its_first_12_bytes(ThumbnailType type, string extension, string contentType, byte[] start)
+    public async Task An_image_of_exactly_2_mib_whose_leading_bytes_are_its_types_is_accepted_after_reading_its_first_12_bytes(
+        ThumbnailType type,
+        string extension,
+        string contentType,
+        byte[] start)
     {
         var file = IssuedName(extension);
         blobs.Upload(file, contentType, TwoMiB, content: start);
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
         accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? $"{type}: {accepted.Error.Code}" : string.Empty);
-        blobs.StartReads.ShouldBe(1, "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
+        blobs.StartReads.ShouldBe(
+            1,
+            "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
         blobs.ReadCounts.ShouldBe([12]);
     }
 
@@ -210,7 +280,11 @@ public class ThumbnailUploadsTests
         var file = IssuedName(".png");
         blobs.Upload(file, contentType, 1024, content: PngStart);
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
         accepted.IsSuccess.ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
     }
@@ -222,7 +296,11 @@ public class ThumbnailUploadsTests
         blobs.Upload(file, "image/png", 1024, content: PngStart);
         blobs.AfterNextLookup(() => blobs.Upload(file, "image/png", TwoMiB * 4, content: PngStart));
 
-        var accepted = await ThumbnailUploads.AcceptAsync(blobs, BlobReference.From(file), Version, TestContext.Current.CancellationToken);
+        var accepted = await ThumbnailUploads.AcceptAsync(
+            blobs,
+            BlobReference.From(file),
+            Version,
+            TestContext.Current.CancellationToken);
 
         ShouldNotBeAccepted(accepted, "the properties checked and the bytes checked must be one version's");
     }
@@ -236,10 +314,16 @@ public class ThumbnailUploadsTests
         _ => PngStart,
     };
 
-    private static void ShouldNotBeAccepted<TValue>(Result<TValue, ApiError> accepted, string because)
+    private static void ShouldNotBeAccepted<TValue>(
+        Result<TValue, ApiError> accepted,
+        string because)
         where TValue : notnull
     {
-        AddFileChapterTests.ShouldBeRefused(accepted.IsFailure ? accepted.Error : null, "editorial.thumbnail-not-accepted", HttpStatusCode.BadRequest, because);
+        AddFileChapterTests.ShouldBeRefused(
+            accepted.IsFailure ? accepted.Error : null,
+            "editorial.thumbnail-not-accepted",
+            HttpStatusCode.BadRequest,
+            because);
         accepted.Error.Message.ShouldBe("The file is not a PNG, JPEG or WebP image of at most 2 MiB.");
     }
 }

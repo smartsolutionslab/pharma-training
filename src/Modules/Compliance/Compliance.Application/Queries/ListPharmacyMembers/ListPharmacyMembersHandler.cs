@@ -12,15 +12,19 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 public sealed class ListPharmacyMembersHandler(IMemberStore members)
     : IQueryHandler<ListPharmacyMembers, Result<PagedResult<ComplianceMemberDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<ComplianceMemberDto>, ApiError>> HandleAsync(ListPharmacyMembers query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ComplianceMemberDto>, ApiError>> HandleAsync(
+        ListPharmacyMembers query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        var access = await ComplianceAccess.RequireAsync(members, query.By, query.Pharmacy, Capability.AssignCourses, cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        var access = await ComplianceAccess.RequireAsync(
+            members,
+            query.By,
+            query.Pharmacy,
+            Capability.AssignCourses,
+            cancellationToken);
+        if (access.IsFailure) return Failure(access.Error);
 
         var memberships = await members.ActiveMembershipsInPharmacyAsync(query.Pharmacy, cancellationToken);
 
@@ -38,6 +42,10 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             .Skip(query.Page.Skip(query.PageSize))
             .Take(query.PageSize.Value)
             .Select(membership => membership.ToDto());
-        return Success(new PagedResult<ComplianceMemberDto>([.. items], rows.Count, query.Page.Value, query.PageSize.Value));
+        return Success(new PagedResult<ComplianceMemberDto>(
+            [.. items],
+            rows.Count,
+            query.Page.Value,
+            query.PageSize.Value));
     }
 }

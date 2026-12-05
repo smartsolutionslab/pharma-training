@@ -14,7 +14,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Http;
 /// </summary>
 public sealed class RetryAfterHeaderFilter(TimeProvider time) : IEndpointFilter
 {
-    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    public async ValueTask<object?> InvokeAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
     {
         Ensure.That(context).IsNotNull();
         Ensure.That(next).IsNotNull();
@@ -25,7 +27,9 @@ public sealed class RetryAfterHeaderFilter(TimeProvider time) : IEndpointFilter
             && problem.ProblemDetails.Extensions.TryGetValue(ResultHttpExtensions.RetryAtExtension, out var value)
             && value is DateTimeOffset retryAt)
         {
-            var from = problem.ProblemDetails.Extensions.TryGetValue(ResultHttpExtensions.RefusedAtExtension, out var refused)
+            var from = problem.ProblemDetails.Extensions.TryGetValue(
+                ResultHttpExtensions.RefusedAtExtension,
+                out var refused)
                 && refused is DateTimeOffset refusedAt
                     ? refusedAt
                     : time.GetUtcNow();

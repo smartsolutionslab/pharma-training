@@ -9,13 +9,21 @@ public sealed record CalendarDate : IValueObject<DateOnly>, IComparable<Calendar
 
     public static CalendarDate From(DateOnly value) => new(value);
 
-    public static bool operator <(CalendarDate left, CalendarDate right) => Compare(left, right) < 0;
+    public static bool operator <(
+        CalendarDate left,
+        CalendarDate right) => Compare(left, right) < 0;
 
-    public static bool operator >(CalendarDate left, CalendarDate right) => Compare(left, right) > 0;
+    public static bool operator >(
+        CalendarDate left,
+        CalendarDate right) => Compare(left, right) > 0;
 
-    public static bool operator <=(CalendarDate left, CalendarDate right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        CalendarDate left,
+        CalendarDate right) => Compare(left, right) <= 0;
 
-    public static bool operator >=(CalendarDate left, CalendarDate right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        CalendarDate left,
+        CalendarDate right) => Compare(left, right) >= 0;
 
     /// <summary>The day the interval later; a day the shorter month lacks becomes its last day.</summary>
     public CalendarDate Plus(RecurrenceInterval interval) => new(Value.AddMonths(interval.Value));
@@ -27,5 +35,7 @@ public sealed record CalendarDate : IValueObject<DateOnly>, IComparable<Calendar
 
     public override string ToString() => Value.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static int Compare(CalendarDate? left, CalendarDate? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+    private static int Compare(
+        CalendarDate? left,
+        CalendarDate? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

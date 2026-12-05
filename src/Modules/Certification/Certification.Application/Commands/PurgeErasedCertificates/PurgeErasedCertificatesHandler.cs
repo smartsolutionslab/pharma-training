@@ -35,7 +35,9 @@ public sealed partial class PurgeErasedCertificatesHandler(
     private readonly TimeProvider time = time;
     private readonly ILogger<PurgeErasedCertificatesHandler> logger = logger;
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(PurgeErasedCertificates command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        PurgeErasedCertificates command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -59,7 +61,10 @@ public sealed partial class PurgeErasedCertificatesHandler(
         return Success(Unit.Value);
     }
 
-    private async Task PurgeAsync(PersonId person, Timestamp now, CancellationToken cancellationToken)
+    private async Task PurgeAsync(
+        PersonId person,
+        Timestamp now,
+        CancellationToken cancellationToken)
     {
         // Held before anything of the person is read, as the erasure, membership, passed-test and render consumers hold
         // them, so none of them slips a certificate or a PDF between these reads and the deletes.
@@ -69,7 +74,13 @@ public sealed partial class PurgeErasedCertificatesHandler(
         var persons = await memberships.OfPersonAsync(person, cancellationToken);
         var endings = await memberships.EndingsOfPersonAsync(person, cancellationToken);
 
-        var removed = await ErasedCertificates.NoLongerKeptAsync(held, persons, endings, retention, now, cancellationToken);
+        var removed = await ErasedCertificates.NoLongerKeptAsync(
+            held,
+            persons,
+            endings,
+            retention,
+            now,
+            cancellationToken);
         if (removed.Count > 0)
         {
             await ErasedCertificates.RemoveAsync(removed, blobs, certificates, cancellationToken);
@@ -81,5 +92,8 @@ public sealed partial class PurgeErasedCertificatesHandler(
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Purging the certificates of erased person {Person} failed; it is given up for this pass and tried again in the next.")]
-    private static partial void PurgeFailed(ILogger logger, Guid person, Exception exception);
+    private static partial void PurgeFailed(
+        ILogger logger,
+        Guid person,
+        Exception exception);
 }

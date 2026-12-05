@@ -30,7 +30,10 @@ public class CourseVersionWorkflowErrorTests
     [InlineData(nameof(TooFewOptions), HttpStatusCode.UnprocessableEntity, "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), HttpStatusCode.UnprocessableEntity, "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), HttpStatusCode.UnprocessableEntity, "editorial.multiple-choice-a-correct")]
-    public void Each_workflow_error_is_mapped_to_its_status_and_code(string name, HttpStatusCode status, string code)
+    public void Each_workflow_error_is_mapped_to_its_status_and_code(
+        string name,
+        HttpStatusCode status,
+        string code)
     {
         var error = Case(name);
 
@@ -57,7 +60,10 @@ public class CourseVersionWorkflowErrorTests
     [InlineData(nameof(TooFewOptions), HttpStatusCode.UnprocessableEntity, "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), HttpStatusCode.UnprocessableEntity, "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), HttpStatusCode.UnprocessableEntity, "editorial.multiple-choice-a-correct")]
-    public void Each_workflow_case_maps_to_the_same_code_and_status_through_both_overloads(string name, HttpStatusCode status, string code)
+    public void Each_workflow_case_maps_to_the_same_code_and_status_through_both_overloads(
+        string name,
+        HttpStatusCode status,
+        string code)
     {
         var union = Case(name);
         var refusal = union.Value.ShouldBeAssignableTo<DomainError>().ShouldNotBeNull();
@@ -85,7 +91,9 @@ public class CourseVersionWorkflowErrorTests
     [InlineData(nameof(TooFewOptions), "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), "editorial.multiple-choice-a-correct")]
-    public void Each_case_converts_to_the_union_and_is_its_value(string name, string code)
+    public void Each_case_converts_to_the_union_and_is_its_value(
+        string name,
+        string code)
     {
         var error = Case(name);
 
@@ -100,7 +108,11 @@ public class CourseVersionWorkflowErrorTests
     public void The_workflow_steps_fail_with_the_workflow_union()
     {
         var submitted = Draft().SubmitForReview(Author);
-        var returned = Draft().ReturnToDraft(Reviewer, ReviewersName, ReturnReason.From("Kapitel 2 braucht eine Quelle."), Now);
+        var returned = Draft().ReturnToDraft(
+            Reviewer,
+            ReviewersName,
+            ReturnReason.From("Kapitel 2 braucht eine Quelle."),
+            Now);
         var published = Draft().Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
         var retired = Draft().Retire(Reviewer, Now);
 

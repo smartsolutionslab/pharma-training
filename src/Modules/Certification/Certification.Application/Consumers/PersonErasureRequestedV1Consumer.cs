@@ -51,7 +51,9 @@ public sealed class PersonErasureRequestedV1Consumer(
     private readonly ICertificationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
 
-    public async Task HandleAsync(PersonErasureRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        PersonErasureRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -73,7 +75,13 @@ public sealed class PersonErasureRequestedV1Consumer(
         var persons = await memberships.OfPersonAsync(person, cancellationToken);
         var endings = await memberships.EndingsOfPersonAsync(person, cancellationToken);
 
-        var removed = await ErasedCertificates.NoLongerKeptAsync(held, persons, endings, retention, now, cancellationToken);
+        var removed = await ErasedCertificates.NoLongerKeptAsync(
+            held,
+            persons,
+            endings,
+            retention,
+            now,
+            cancellationToken);
         await ErasedCertificates.RemoveAsync(removed, blobs, certificates, cancellationToken);
 
         foreach (var membership in persons)

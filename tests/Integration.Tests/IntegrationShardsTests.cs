@@ -10,7 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class IntegrationShardsTests
 {
     private static readonly string Script = Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(".csproj", StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
+        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(
+            ".csproj",
+            StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
         "..",
         ".github",
         "scripts",
@@ -30,8 +32,13 @@ public class IntegrationShardsTests
         plan.ExitCode.ShouldBe(0, plan.Output + plan.Error);
 
         var planned = Lines(plan.Output).Select(line => line.Split(' ', 2)).ToList();
-        planned.Select(parts => parts[1]).ShouldBe(listed, ignoreOrder: true, "the plan dropped or repeated a test class");
-        planned.Select(parts => int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture)).Distinct().Order()
+        planned.Select(parts => parts[1]).ShouldBe(
+            listed,
+            ignoreOrder: true,
+            "the plan dropped or repeated a test class");
+        planned.Select(parts => int.Parse(
+            parts[0],
+            System.Globalization.CultureInfo.InvariantCulture)).Distinct().Order()
             .ShouldBe(Enumerable.Range(1, count), "a shard has no test class");
     }
 
@@ -42,18 +49,26 @@ public class IntegrationShardsTests
         plan.ExitCode.ShouldBe(0, plan.Output + plan.Error);
 
         var outages = Lines(plan.Output)
-            .Where(line => line.EndsWith(".OrganisationInvitationMailOutageTests", StringComparison.Ordinal) || line.EndsWith(".OrganisationErasureMailOutageTests", StringComparison.Ordinal))
+            .Where(line => line.EndsWith(
+                ".OrganisationInvitationMailOutageTests",
+                StringComparison.Ordinal) || line.EndsWith(
+                    ".OrganisationErasureMailOutageTests",
+                    StringComparison.Ordinal))
             .Select(line => line.Split(' ', 2)[0])
             .ToList();
         outages.Count.ShouldBe(2);
-        outages.Distinct().Count().ShouldBe(2, "the two mail outage classes, which run alone and take the longest, share a shard");
+        outages.Distinct().Count().ShouldBe(
+            2,
+            "the two mail outage classes, which run alone and take the longest, share a shard");
     }
 
     [Theory]
     [InlineData("0", "3")]
     [InlineData("4", "3")]
     [InlineData("x", "3")]
-    public async Task A_shard_outside_the_count_is_refused(string shard, string count)
+    public async Task A_shard_outside_the_count_is_refused(
+        string shard,
+        string count)
     {
         var run = await RunAsync("run", shard, count, Path.GetTempPath());
 
@@ -75,7 +90,10 @@ public class IntegrationShardsTests
 
         run.ExitCode.ShouldBe(1, run.Output + run.Error);
         run.Error.ShouldContain("shard 3 of 4");
-        run.Output.ShouldNotContain(StubTools.DotnetRan, Case.Sensitive, "dotnet test started for a shard with no class planned");
+        run.Output.ShouldNotContain(
+            StubTools.DotnetRan,
+            Case.Sensitive,
+            "dotnet test started for a shard with no class planned");
     }
 
     /// <summary>#521: a shard that has classes planned still runs them, so the guard stops only an empty shard.</summary>
@@ -95,19 +113,29 @@ public class IntegrationShardsTests
     {
         var run = await ProcessAsync(new Dictionary<string, string>(StringComparer.Ordinal), Host, "-list", "classes");
         run.ExitCode.ShouldBe(0, run.Error);
-        return Lines(run.Output).Where(line => line.StartsWith("SmartSolutionsLab.", StringComparison.Ordinal)).ToList();
+        return Lines(run.Output).Where(line => line.StartsWith(
+            "SmartSolutionsLab.",
+            StringComparison.Ordinal)).ToList();
     }
 
     private static Task<CommandRun> RunAsync(params string[] arguments) =>
-        ProcessAsync(new Dictionary<string, string>(StringComparer.Ordinal) { ["INTEGRATION_TESTS_HOST"] = Host }, "bash", [Script, .. arguments]);
+        ProcessAsync(
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["INTEGRATION_TESTS_HOST"] = Host },
+            "bash",
+            [Script, .. arguments]);
 
-    private static Task<CommandRun> RunAsync(IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
+    private static Task<CommandRun> RunAsync(
+        IReadOnlyDictionary<string, string> environment,
+        params string[] arguments) =>
         ProcessAsync(environment, "bash", [Script, .. arguments]);
 
     private static string[] Lines(string output) =>
         output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static async Task<CommandRun> ProcessAsync(IReadOnlyDictionary<string, string> environment, string command, params string[] arguments)
+    private static async Task<CommandRun> ProcessAsync(
+        IReadOnlyDictionary<string, string> environment,
+        string command,
+        params string[] arguments)
     {
         var start = new ProcessStartInfo(command)
         {

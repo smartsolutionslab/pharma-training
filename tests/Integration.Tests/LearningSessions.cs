@@ -9,26 +9,42 @@ internal static class LearningSessions
 {
     public static readonly Uri Sessions = new("/learning/sessions", UriKind.Relative);
 
-    public static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid courseVersionId, CancellationToken cancellationToken)
+    public static Task<HttpResponseMessage> StartAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         Ensure.That(client).IsNotNull();
         return client.PostAsJsonAsync(Sessions, new { courseVersionId }, cancellationToken);
     }
 
-    public static Task<HttpResponseMessage> ReadSessionAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    public static Task<HttpResponseMessage> ReadSessionAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         Ensure.That(client).IsNotNull();
         return client.GetAsync(new Uri($"/learning/sessions/{id}", UriKind.Relative), cancellationToken);
     }
 
     /// <summary>Reports how far the learner got in one chapter, as the player's client does: <c>POST /learning/sessions/{id}/progress</c>.</summary>
-    public static Task<HttpResponseMessage> ReportProgressAsync(HttpClient client, Guid sessionId, Guid chapterId, int percent, CancellationToken cancellationToken)
+    public static Task<HttpResponseMessage> ReportProgressAsync(
+        HttpClient client,
+        Guid sessionId,
+        Guid chapterId,
+        int percent,
+        CancellationToken cancellationToken)
     {
         Ensure.That(client).IsNotNull();
-        return client.PostAsJsonAsync(new Uri($"/learning/sessions/{sessionId}/progress", UriKind.Relative), new { chapterId, percent }, cancellationToken);
+        return client.PostAsJsonAsync(
+            new Uri($"/learning/sessions/{sessionId}/progress", UriKind.Relative),
+            new { chapterId, percent },
+            cancellationToken);
     }
 
-    public static async Task<SessionBody> BodyOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    public static async Task<SessionBody> BodyOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         Ensure.That(response).IsNotNull();
 
@@ -38,7 +54,9 @@ internal static class LearningSessions
     }
 
     /// <summary>Two answers describe the same session in the same state, chapter by chapter.</summary>
-    public static void ShouldDescribeTheSame(SessionBody actual, SessionBody expected)
+    public static void ShouldDescribeTheSame(
+        SessionBody actual,
+        SessionBody expected)
     {
         Ensure.That(actual).IsNotNull();
         Ensure.That(expected).IsNotNull();
@@ -59,7 +77,17 @@ internal static class LearningSessions
         return Guid.Parse(document.RootElement.GetProperty("sub").GetString() ?? string.Empty);
     }
 
-    public sealed record SessionBody(Guid Id, Guid CourseId, Guid CourseVersionId, string Status, IReadOnlyList<ChapterBody> Chapters);
+    public sealed record SessionBody(
+        Guid Id,
+        Guid CourseId,
+        Guid CourseVersionId,
+        string Status,
+        IReadOnlyList<ChapterBody> Chapters);
 
-    public sealed record ChapterBody(Guid ChapterId, int Position, string Kind, int ProgressPercent, bool Completed);
+    public sealed record ChapterBody(
+        Guid ChapterId,
+        int Position,
+        string Kind,
+        int ProgressPercent,
+        bool Completed);
 }

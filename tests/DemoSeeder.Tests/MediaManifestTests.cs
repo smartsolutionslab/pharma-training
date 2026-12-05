@@ -104,7 +104,9 @@ public class MediaManifestTests
     [InlineData("Pixabay Content License", "https://www.pexels.com/license/")]
     [InlineData("Pexels License", null)]
     [InlineData("Pexels License", "https://www.pexels.com/de-de/lizenz/")]
-    public void A_license_url_that_does_not_match_the_license_is_refused(string license, string? licenseUrl) =>
+    public void A_license_url_that_does_not_match_the_license_is_refused(
+        string license,
+        string? licenseUrl) =>
         RefusedFor(Video with { License = license, LicenseUrl = licenseUrl }, "licenseUrl");
 
     [Fact]
@@ -141,7 +143,9 @@ public class MediaManifestTests
         {
             Video,
             Image with { Download = "https://images.pexels.com/photos/1/pexels-photo-1.jpeg?auto=compress&cs=tinysrgb&w=640" },
-            Video with { Id = "pixabay-video-1", Download = "https://cdn.pixabay.com/video/2020/01/01/1-1_tiny.mp4", Sha256 = new string('a', 64) },
+            Video with { Id = "pixabay-video-1", Download = "https://cdn.pixabay.com/video/2020/01/01/1-1_tiny.mp4", Sha256 = new string(
+                'a',
+                64) },
         };
 
         new DemoMediaManifest(items).Validate(Today).ShouldBeEmpty("videos.pexels.com, images.pexels.com and cdn.pixabay.com are the allowed download hosts.");
@@ -178,7 +182,9 @@ public class MediaManifestTests
     [Theory]
     [InlineData(DemoMediaKind.Video, 16_000_001)]
     [InlineData(DemoMediaKind.Image, 2_097_153)]
-    public void A_video_above_16_MB_or_an_image_above_2_MiB_is_refused(DemoMediaKind kind, long bytes)
+    public void A_video_above_16_MB_or_an_image_above_2_MiB_is_refused(
+        DemoMediaKind kind,
+        long bytes)
     {
         RefusedFor((kind == DemoMediaKind.Video ? Video : Image) with { Bytes = bytes }, "bytes");
         new DemoMediaManifest([Video with { Bytes = 16_000_000 }, Image with { Bytes = 2_097_152 }]).Validate(Today)
@@ -189,7 +195,9 @@ public class MediaManifestTests
     [InlineData(DemoMediaKind.Video, 0)]
     [InlineData(DemoMediaKind.Image, 0)]
     [InlineData(DemoMediaKind.Image, -1)]
-    public void An_empty_file_is_refused(DemoMediaKind kind, long bytes) =>
+    public void An_empty_file_is_refused(
+        DemoMediaKind kind,
+        long bytes) =>
         RefusedFor((kind == DemoMediaKind.Video ? Video : Image) with { Bytes = bytes }, "bytes");
 
     [Theory]
@@ -200,7 +208,9 @@ public class MediaManifestTests
     [InlineData(DemoMediaKind.Image, "image/gif")]
     [InlineData(DemoMediaKind.Image, "image/jpg")]
     [InlineData(DemoMediaKind.Image, "image/svg+xml")]
-    public void A_content_type_that_does_not_match_the_kind_is_refused(DemoMediaKind kind, string? contentType) =>
+    public void A_content_type_that_does_not_match_the_kind_is_refused(
+        DemoMediaKind kind,
+        string? contentType) =>
         RefusedFor((kind == DemoMediaKind.Video ? Video : Image) with { ContentType = contentType }, "contentType");
 
     [Theory]
@@ -217,11 +227,15 @@ public class MediaManifestTests
     [InlineData(1080, 1921)]
     [InlineData(2048, 1080)]
     [InlineData(3840, 2160)]
-    public void A_video_larger_than_1080p_either_way_is_refused(int width, int height)
+    public void A_video_larger_than_1080p_either_way_is_refused(
+        int width,
+        int height)
     {
         var problems = new DemoMediaManifest([Video with { Width = width, Height = height }]).Validate(Today);
 
-        problems.ShouldContain(problem => problem.Item == Video.Id && (problem.Field == "width" || problem.Field == "height"), $"A {width} x {height} video should be refused. Problems: {string.Join("; ", problems)}");
+        problems.ShouldContain(
+            problem => problem.Item == Video.Id && (problem.Field == "width" || problem.Field == "height"),
+            $"A {width} x {height} video should be refused. Problems: {string.Join("; ", problems)}");
         new DemoMediaManifest([Image with { Width = 6000, Height = 4000 }]).Validate(Today).ShouldBeEmpty("Images are not limited in size: cards crop them.");
     }
 
@@ -234,13 +248,22 @@ public class MediaManifestTests
     [InlineData(1080, 1920)]
     [InlineData(1366, 720)]
     [InlineData(720, 1366)]
-    public void A_1080p_video_landscape_or_portrait_is_valid(int width, int height) =>
+    public void A_1080p_video_landscape_or_portrait_is_valid(
+        int width,
+        int height) =>
         new DemoMediaManifest([Video with { Width = width, Height = height }]).Validate(Today).ShouldBeEmpty();
 
     [Fact]
     public void Two_items_with_the_same_id_download_or_sha256_are_refused()
     {
-        var other = Video with { Id = "pexels-video-1111111", Download = "https://videos.pexels.com/video-files/1111111/1111111-sd_960_540_25fps.mp4", Sha256 = new string('b', 64) };
+        var other = Video with
+        {
+            Id = "pexels-video-1111111",
+            Download = "https://videos.pexels.com/video-files/1111111/1111111-sd_960_540_25fps.mp4",
+            Sha256 = new string(
+            'b',
+            64)
+        };
         new DemoMediaManifest([Video, other]).Validate(Today).ShouldBeEmpty("Two different items are valid side by side.");
 
         Duplicated(other with { Id = Video.Id }, "id");
@@ -261,13 +284,17 @@ public class MediaManifestTests
     {
         var problems = new DemoMediaManifest([Video with { Id = id }]).Validate(Today);
 
-        problems.ShouldContain(problem => problem.Item == id && problem.Field == "id", $"The id '{id}' should be refused. Problems: {string.Join("; ", problems)}");
+        problems.ShouldContain(
+            problem => problem.Item == id && problem.Field == "id",
+            $"The id '{id}' should be refused. Problems: {string.Join("; ", problems)}");
     }
 
     [Fact]
     public void The_embedded_manifest_loads()
     {
-        typeof(SeedPlan).Assembly.GetManifestResourceNames().ShouldContain(name => name.EndsWith("demo-media.json", StringComparison.Ordinal), "The manifest is embedded in the seeder.");
+        typeof(SeedPlan).Assembly.GetManifestResourceNames().ShouldContain(
+            name => name.EndsWith("demo-media.json", StringComparison.Ordinal),
+            "The manifest is embedded in the seeder.");
         var manifest = DemoMediaManifest.Embedded;
 
         manifest.ShouldNotBeNull();
@@ -275,20 +302,30 @@ public class MediaManifestTests
         SeedPlan.Demo.Media.ShouldBe(manifest.Items, "The demo plan's media are the embedded manifest's items.");
     }
 
-    private static void RefusedFor(DemoMedia item, string field)
+    private static void RefusedFor(
+        DemoMedia item,
+        string field)
     {
         var problems = new DemoMediaManifest([item]).Validate(Today);
 
-        problems.ShouldContain(problem => problem.Item == item.Id && problem.Field == field, $"{item.Id} should be refused for {field}. Problems: {string.Join("; ", problems)}");
+        problems.ShouldContain(
+            problem => problem.Item == item.Id && problem.Field == field,
+            $"{item.Id} should be refused for {field}. Problems: {string.Join("; ", problems)}");
         // A licence that is not one of the two has no licence URL to match either.
-        problems.ShouldAllBe(problem => problem.Field == field || (field == "license" && problem.Field == "licenseUrl"), $"Only {field} was broken. Problems: {string.Join("; ", problems)}");
+        problems.ShouldAllBe(
+            problem => problem.Field == field || (field == "license" && problem.Field == "licenseUrl"),
+            $"Only {field} was broken. Problems: {string.Join("; ", problems)}");
         problems.ShouldAllBe(problem => !string.IsNullOrWhiteSpace(problem.Reason), "Each problem says what is wrong.");
     }
 
-    private static void Duplicated(DemoMedia second, string field)
+    private static void Duplicated(
+        DemoMedia second,
+        string field)
     {
         var problems = new DemoMediaManifest([Video, second]).Validate(Today);
 
-        problems.ShouldContain(problem => (problem.Item == Video.Id || problem.Item == second.Id) && problem.Field == field, $"Two items sharing their {field} should be refused. Problems: {string.Join("; ", problems)}");
+        problems.ShouldContain(
+            problem => (problem.Item == Video.Id || problem.Item == second.Id) && problem.Field == field,
+            $"Two items sharing their {field} should be refused. Problems: {string.Join("; ", problems)}");
     }
 }

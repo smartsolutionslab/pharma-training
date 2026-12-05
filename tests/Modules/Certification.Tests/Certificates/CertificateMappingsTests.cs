@@ -62,7 +62,9 @@ public class CertificateMappingsTests
     [Theory]
     [InlineData(Validity.Valid, CertificateValidity.Valid)]
     [InlineData(Validity.Expired, CertificateValidity.Expired)]
-    public void Each_validity_maps_to_its_name(Validity validity, CertificateValidity expected)
+    public void Each_validity_maps_to_its_name(
+        Validity validity,
+        CertificateValidity expected)
     {
         validity.ToDto().ShouldBe(expected);
     }
@@ -110,7 +112,9 @@ public class CertificateMappingsTests
     public void The_holders_answer_has_exactly_six_fields()
     {
         typeof(HeldCertificateDto).GetProperties().Select(property => property.Name)
-            .ShouldBe(["CertificateId", "CourseTitle", "IssuedOn", "ValidUntil", "Validity", "DocumentReady"], ignoreOrder: true);
+            .ShouldBe(
+                ["CertificateId", "CourseTitle", "IssuedOn", "ValidUntil", "Validity", "DocumentReady"],
+                ignoreOrder: true);
     }
 
     [Fact]
@@ -118,7 +122,9 @@ public class CertificateMappingsTests
     {
         var certificate = IssuedCertificates.Yearly();
 
-        using var json = JsonDocument.Parse(JsonSerializer.Serialize(certificate.ToHeldCertificateDto(CalendarDate.From(new DateOnly(2028, 3, 3))), Web));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(
+            certificate.ToHeldCertificateDto(CalendarDate.From(new DateOnly(2028, 3, 3))),
+            Web));
 
         json.RootElement.GetProperty("certificateId").GetGuid().ShouldBe(certificate.Id.Value);
         json.RootElement.GetProperty("issuedOn").GetString().ShouldBe("2027-03-02");

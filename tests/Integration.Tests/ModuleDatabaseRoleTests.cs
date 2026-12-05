@@ -51,7 +51,14 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
 
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)}.");
-        role.ShouldBe(new DatabaseRoleAttributes(CanLogin: true, Superuser: false, CreateDatabase: false, CreateRole: false, Replication: false, BypassRowLevelSecurity: false, Inherit: true));
+        role.ShouldBe(new DatabaseRoleAttributes(
+            CanLogin: true,
+            Superuser: false,
+            CreateDatabase: false,
+            CreateRole: false,
+            Replication: false,
+            BypassRowLevelSecurity: false,
+            Inherit: true));
         (await LoginAsync(application)).ShouldBe(Username(application));
     }
 
@@ -60,7 +67,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     {
         var administrator = await DatabaseAsync();
         var application = Application(administrator);
-        await ExecuteAsync(administrator, $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
+        await ExecuteAsync(
+            administrator,
+            $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)} after the first run.");
@@ -93,10 +102,14 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     {
         var administrator = await DatabaseAsync();
         var application = Application(administrator);
-        await ExecuteAsync(administrator, $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
+        await ExecuteAsync(
+            administrator,
+            $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
         // A later migration, applied before the init container ensures the role again.
-        await ExecuteAsync(administrator, $"CREATE TABLE {Schema}.later (id bigserial PRIMARY KEY, name text NOT NULL)");
+        await ExecuteAsync(
+            administrator,
+            $"CREATE TABLE {Schema}.later (id bigserial PRIMARY KEY, name text NOT NULL)");
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
@@ -111,7 +124,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             await Should.NotThrowAsync(
                 () => ExecuteAsync(application, $"DELETE FROM {Schema}.{table} WHERE name = 'second'"),
                 $"{Username(application)} cannot delete from {Schema}.{table}.");
-            (await ScalarAsync<string>(application, $"SELECT string_agg(name, ',') FROM {Schema}.{table}")).ShouldBe("changed");
+            (await ScalarAsync<string>(
+                application,
+                $"SELECT string_agg(name, ',') FROM {Schema}.{table}")).ShouldBe("changed");
         }
     }
 
@@ -123,12 +138,16 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     {
         var administrator = await DatabaseAsync();
         var application = Application(administrator);
-        await ExecuteAsync(administrator, $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
+        await ExecuteAsync(
+            administrator,
+            $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
         var refused = await Should.ThrowAsync<PostgresException>(() => ExecuteAsync(application, statement));
-        refused.SqlState.ShouldBe(InsufficientPrivilege, $"{Username(application)} ran '{statement}' into {refused.SqlState}: {refused.MessageText}");
+        refused.SqlState.ShouldBe(
+            InsufficientPrivilege,
+            $"{Username(application)} ran '{statement}' into {refused.SqlState}: {refused.MessageText}");
     }
 
     /// <summary>
@@ -144,12 +163,16 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
-        (await ScalarAsync<bool>(administrator, $"SELECT has_database_privilege('{Username(application)}', current_database(), 'CREATE')"))
+        (await ScalarAsync<bool>(
+            administrator,
+            $"SELECT has_database_privilege('{Username(application)}', current_database(), 'CREATE')"))
             .ShouldBeFalse($"{Username(application)} holds CREATE on its database, so it may create a schema, own it and attach code to what it made there.");
         var refused = await Should.ThrowAsync<PostgresException>(
             () => ExecuteAsync(application, "CREATE SCHEMA intruder"),
             $"{Username(application)} created a schema in its database.");
-        refused.SqlState.ShouldBe(InsufficientPrivilege, $"{Username(application)} ran 'CREATE SCHEMA intruder' into {refused.SqlState}: {refused.MessageText}");
+        refused.SqlState.ShouldBe(
+            InsufficientPrivilege,
+            $"{Username(application)} ran 'CREATE SCHEMA intruder' into {refused.SqlState}: {refused.MessageText}");
     }
 
     /// <summary>A role an earlier run granted CREATE (before the review of #231) loses it on the next run.</summary>
@@ -159,11 +182,15 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var administrator = await ManagedAdministratorAsync();
         var application = Application(administrator);
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
-        await ExecuteAsync(administrator, $"GRANT CREATE ON DATABASE {Database(administrator)} TO {Username(application)}");
+        await ExecuteAsync(
+            administrator,
+            $"GRANT CREATE ON DATABASE {Database(administrator)} TO {Username(application)}");
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
-        (await ScalarAsync<bool>(administrator, $"SELECT has_database_privilege('{Username(application)}', current_database(), 'CREATE')"))
+        (await ScalarAsync<bool>(
+            administrator,
+            $"SELECT has_database_privilege('{Username(application)}', current_database(), 'CREATE')"))
             .ShouldBeFalse($"{Username(application)} keeps the CREATE on its database an earlier run granted.");
     }
 
@@ -185,8 +212,14 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             () => ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken),
             $"The run succeeded although {Username(application)} owns the schema {Rogue}, a table in it and a trigger function on that table.");
 
-        refused.Message.ShouldContain(Rogue, Case.Sensitive, $"The failure does not name the object {Username(application)} owns: {refused.Message}");
-        refused.Message.ShouldContain(Username(application), Case.Sensitive, $"The failure does not name the owner {Username(application)}: {refused.Message}");
+        refused.Message.ShouldContain(
+            Rogue,
+            Case.Sensitive,
+            $"The failure does not name the object {Username(application)} owns: {refused.Message}");
+        refused.Message.ShouldContain(
+            Username(application),
+            Case.Sensitive,
+            $"The failure does not name the owner {Username(application)}: {refused.Message}");
     }
 
     /// <summary>The MigrationRunner, which ensures the role after the migrations, fails the init container the same way.</summary>
@@ -198,11 +231,23 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         await RunTheMigrationRunnerAsync(administrator, application);
         await PlantWhileTheRoleCouldCreateAsync(administrator, application);
 
-        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(RunnerModule, administrator, application, TestContext.Current.CancellationToken);
+        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
+            RunnerModule,
+            administrator,
+            application,
+            TestContext.Current.CancellationToken);
 
-        exitCode.ShouldNotBe(0, $"The MigrationRunner succeeded although {Username(application)} owns the schema {Rogue} and what is in it:\n{output}");
-        output.ShouldContain(Rogue, Case.Sensitive, $"The MigrationRunner's failure does not name the object {Username(application)} owns:\n{output}");
-        output.ShouldContain(Username(application), Case.Sensitive, $"The MigrationRunner's failure does not name the owner {Username(application)}:\n{output}");
+        exitCode.ShouldNotBe(
+            0,
+            $"The MigrationRunner succeeded although {Username(application)} owns the schema {Rogue} and what is in it:\n{output}");
+        output.ShouldContain(
+            Rogue,
+            Case.Sensitive,
+            $"The MigrationRunner's failure does not name the object {Username(application)} owns:\n{output}");
+        output.ShouldContain(
+            Username(application),
+            Case.Sensitive,
+            $"The MigrationRunner's failure does not name the owner {Username(application)}:\n{output}");
     }
 
     /// <summary>
@@ -216,10 +261,14 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     {
         var administrator = await ManagedAdministratorAsync();
         var application = Application(administrator);
-        await ExecuteAsync(administrator, $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
+        await ExecuteAsync(
+            administrator,
+            $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
         await ExecuteAsync(administrator, $"GRANT CREATE ON SCHEMA {granted} TO {Username(application)}");
-        (await SchemasTheRoleMayCreateInAsync(administrator, Username(application))).ShouldContain(granted, $"GRANT CREATE ON SCHEMA {granted} granted nothing; the test proves nothing.");
+        (await SchemasTheRoleMayCreateInAsync(administrator, Username(application))).ShouldContain(
+            granted,
+            $"GRANT CREATE ON SCHEMA {granted} granted nothing; the test proves nothing.");
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
@@ -247,7 +296,10 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             () => ModuleMessageStorage.BuildAsync(administrator, TestContext.Current.CancellationToken),
             $"Building Wolverine's storage succeeded although the schema {Wolverine} holds what '{planted}' made.");
 
-        refused.Message.ShouldContain("planted", Case.Sensitive, $"The failure does not name what '{planted}' made: {refused.Message}");
+        refused.Message.ShouldContain(
+            "planted",
+            Case.Sensitive,
+            $"The failure does not name what '{planted}' made: {refused.Message}");
     }
 
     /// <summary>
@@ -261,11 +313,16 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     {
         var administrator = await ManagedAdministratorAsync();
         await ModuleMessageStorage.BuildAsync(administrator, TestContext.Current.CancellationToken);
-        await ExecuteAsync(administrator, $"ALTER TABLE {Wolverine}.wolverine_dead_letters DROP COLUMN {DroppedColumn}");
+        await ExecuteAsync(
+            administrator,
+            $"ALTER TABLE {Wolverine}.wolverine_dead_letters DROP COLUMN {DroppedColumn}");
         await using var holder = new NpgsqlConnection(administrator);
         await holder.OpenAsync(TestContext.Current.CancellationToken);
         await using var holding = await holder.BeginTransactionAsync(TestContext.Current.CancellationToken);
-        await using (var hold = new NpgsqlCommand($"LOCK TABLE {Wolverine}.wolverine_dead_letters IN ACCESS SHARE MODE", holder, holding))
+        await using (var hold = new NpgsqlCommand(
+            $"LOCK TABLE {Wolverine}.wolverine_dead_letters IN ACCESS SHARE MODE",
+            holder,
+            holding))
         {
             await hold.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
@@ -276,11 +333,17 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             $"Building the storage never waited on the lock on {Wolverine}.wolverine_dead_letters ({build.Status}: {build.Exception?.GetBaseException().Message}); the test proves nothing.");
 
         await cancellation.CancelAsync();
-        var finished = await Task.WhenAny(build, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        var finished = await Task.WhenAny(
+            build,
+            Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         await holding.RollbackAsync(TestContext.Current.CancellationToken);
 
-        finished.ShouldBeSameAs(build, "Building the storage kept waiting on the database for 10 seconds after it was cancelled: the token never reaches the migration.");
-        await Should.ThrowAsync<OperationCanceledException>(() => build, "Building the storage ended without a cancellation after it was cancelled.");
+        finished.ShouldBeSameAs(
+            build,
+            "Building the storage kept waiting on the database for 10 seconds after it was cancelled: the token never reaches the migration.");
+        await Should.ThrowAsync<OperationCanceledException>(
+            () => build,
+            "Building the storage ended without a cancellation after it was cancelled.");
     }
 
     /// <summary>
@@ -300,9 +363,15 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
 
         var owners = await OwnersInAsync(administrator, Wolverine);
         owners.ShouldNotBeEmpty($"The MigrationRunner built no Wolverine storage: the schema {Wolverine} holds nothing. It should build it, as the administrator, after the migrations.");
-        owners.Keys.ShouldContain($"table {Wolverine}.wolverine_incoming_envelopes", $"The MigrationRunner built no inbox. It built: {string.Join(", ", owners.Keys)}");
-        owners.Keys.ShouldContain($"table {Wolverine}.wolverine_outgoing_envelopes", $"The MigrationRunner built no outbox. It built: {string.Join(", ", owners.Keys)}");
-        owners.Keys.ShouldContain($"table {Wolverine}.wolverine_dead_letters", $"The MigrationRunner built no dead letters. It built: {string.Join(", ", owners.Keys)}");
+        owners.Keys.ShouldContain(
+            $"table {Wolverine}.wolverine_incoming_envelopes",
+            $"The MigrationRunner built no inbox. It built: {string.Join(", ", owners.Keys)}");
+        owners.Keys.ShouldContain(
+            $"table {Wolverine}.wolverine_outgoing_envelopes",
+            $"The MigrationRunner built no outbox. It built: {string.Join(", ", owners.Keys)}");
+        owners.Keys.ShouldContain(
+            $"table {Wolverine}.wolverine_dead_letters",
+            $"The MigrationRunner built no dead letters. It built: {string.Join(", ", owners.Keys)}");
         owners.Where(owner => owner.Value != Username(administrator)).Select(owner => $"{owner.Key} is {owner.Value}'s").ShouldBeEmpty(
             $"Everything in the schema {Wolverine} should be {Username(administrator)}'s, the administrator's.");
     }
@@ -357,26 +426,38 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var administrator = await ManagedAdministratorAsync();
         var application = Application(administrator);
         await RunTheMigrationRunnerAsync(administrator, application);
-        (await ScalarAsync<bool>(administrator, $"SELECT to_regclass('{Wolverine}.wolverine_incoming_envelopes') IS NOT NULL"))
+        (await ScalarAsync<bool>(
+            administrator,
+            $"SELECT to_regclass('{Wolverine}.wolverine_incoming_envelopes') IS NOT NULL"))
             .ShouldBeTrue("The MigrationRunner built no Wolverine inbox for the service to start on.");
         using var host = WolverineHost(application);
 
-        await Should.NotThrowAsync(() => host.StartAsync(TestContext.Current.CancellationToken), $"Wolverine did not start under {Username(application)} on the storage the runner built.");
+        await Should.NotThrowAsync(
+            () => host.StartAsync(TestContext.Current.CancellationToken),
+            $"Wolverine did not start under {Username(application)} on the storage the runner built.");
 
         var store = host.Services.GetRequiredService<IWolverineRuntime>().Storage;
         var incoming = ProbeEnvelope(EnvelopeStatus.Incoming);
         await store.Inbox.StoreIncomingAsync(incoming);
-        (await store.Admin.AllIncomingAsync()).Select(envelope => envelope.Id).ShouldContain(incoming.Id, $"{Username(application)} cannot read back the envelope it stored in the inbox.");
+        (await store.Admin.AllIncomingAsync()).Select(envelope => envelope.Id).ShouldContain(
+            incoming.Id,
+            $"{Username(application)} cannot read back the envelope it stored in the inbox.");
         var outgoing = ProbeEnvelope(EnvelopeStatus.Outgoing);
         await store.Outbox.StoreOutgoingAsync(outgoing, 0);
-        (await store.Admin.AllOutgoingAsync()).Select(envelope => envelope.Id).ShouldContain(outgoing.Id, $"{Username(application)} cannot read back the envelope it stored in the outbox.");
+        (await store.Admin.AllOutgoingAsync()).Select(envelope => envelope.Id).ShouldContain(
+            outgoing.Id,
+            $"{Username(application)} cannot read back the envelope it stored in the outbox.");
         await Should.NotThrowAsync(
             () => ExecuteAsync(application, $"UPDATE {Wolverine}.wolverine_dead_letters SET replayable = true"),
             $"{Username(application)} cannot replay its dead letters.");
         await host.StopAsync(TestContext.Current.CancellationToken);
 
-        (await ScalarAsync<string>(administrator, $"SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = '{Wolverine}'"))
-            .ShouldBe(Username(administrator), $"The schema {Wolverine} is no longer the administrator's once the service ran.");
+        (await ScalarAsync<string>(
+            administrator,
+            $"SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = '{Wolverine}'"))
+            .ShouldBe(
+                Username(administrator),
+                $"The schema {Wolverine} is no longer the administrator's once the service ran.");
     }
 
     /// <summary>
@@ -389,7 +470,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var administrator = await ManagedAdministratorAsync();
         var application = Application(administrator);
         await RunTheMigrationRunnerAsync(administrator, application);
-        (await ScalarAsync<bool>(administrator, $"SELECT to_regclass('{Wolverine}.wolverine_dead_letters') IS NOT NULL"))
+        (await ScalarAsync<bool>(
+            administrator,
+            $"SELECT to_regclass('{Wolverine}.wolverine_dead_letters') IS NOT NULL"))
             .ShouldBeTrue("The MigrationRunner built no Wolverine dead letters table to take away.");
         await ExecuteAsync(administrator, $"DROP TABLE {Wolverine}.wolverine_dead_letters");
         using var host = WolverineHost(application);
@@ -415,8 +498,12 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         await using var session = store.LightweightSession();
         var stream = Guid.CreateVersion7();
         session.Events.StartStream(stream, new RoleProbeRecorded("appended under the role"));
-        await Should.NotThrowAsync(() => session.SaveChangesAsync(TestContext.Current.CancellationToken), $"{Username(application)} cannot append to the event store.");
-        (await ScalarAsync<long>(administrator, $"SELECT count(*) FROM {Schema}_events.mt_events WHERE stream_id = '{stream}'")).ShouldBe(1);
+        await Should.NotThrowAsync(
+            () => session.SaveChangesAsync(TestContext.Current.CancellationToken),
+            $"{Username(application)} cannot append to the event store.");
+        (await ScalarAsync<long>(
+            administrator,
+            $"SELECT count(*) FROM {Schema}_events.mt_events WHERE stream_id = '{stream}'")).ShouldBe(1);
     }
 
     [Fact]
@@ -461,11 +548,17 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     {
         var administrator = await DatabaseAsync();
         var application = Application(administrator);
-        await ExecuteAsync(administrator, $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
+        await ExecuteAsync(
+            administrator,
+            $"CREATE SCHEMA {Schema}; CREATE TABLE {Schema}.items (id bigserial PRIMARY KEY, name text NOT NULL)");
 
-        var runs = Enumerable.Range(0, 2).Select(_ => Task.Run(() => ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken)).ToList();
+        var runs = Enumerable.Range(0, 2).Select(_ => Task.Run(
+            () => ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken),
+            TestContext.Current.CancellationToken)).ToList();
 
-        await Should.NotThrowAsync(() => Task.WhenAll(runs), "Two init containers starting together should both succeed.");
+        await Should.NotThrowAsync(
+            () => Task.WhenAll(runs),
+            "Two init containers starting together should both succeed.");
         (await LoginAsync(application)).ShouldBe(Username(application));
     }
 
@@ -516,7 +609,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var application = Application(administrator);
         var server = await ServerAsync();
         // A role the administrator did not create and holds no ADMIN option on: it may not change its password.
-        await ExecuteAsync(server, $"CREATE ROLE {Username(application)} WITH LOGIN PASSWORD '{Guid.CreateVersion7()}'");
+        await ExecuteAsync(
+            server,
+            $"CREATE ROLE {Username(application)} WITH LOGIN PASSWORD '{Guid.CreateVersion7()}'");
         var password = new NpgsqlConnectionStringBuilder(application).Password!;
 
         var refused = await Should.ThrowAsync<Exception>(
@@ -537,16 +632,22 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var application = Application(administrator);
         var server = await ServerAsync();
         // The server would store a password it is sent in clear as MD5 here; a verifier the client computed it stores as sent.
-        await ExecuteAsync(server, $"ALTER DATABASE {new NpgsqlConnectionStringBuilder(administrator).Database} SET password_encryption = 'md5'");
+        await ExecuteAsync(
+            server,
+            $"ALTER DATABASE {new NpgsqlConnectionStringBuilder(administrator).Database} SET password_encryption = 'md5'");
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
-        var stored = await ScalarAsync<string>(server, $"SELECT coalesce(rolpassword, '(none)') FROM pg_authid WHERE rolname = '{Username(application)}'");
+        var stored = await ScalarAsync<string>(
+            server,
+            $"SELECT coalesce(rolpassword, '(none)') FROM pg_authid WHERE rolname = '{Username(application)}'");
         stored.ShouldStartWith(
             "SCRAM-SHA-256$",
             Case.Sensitive,
             $"pg_authid stores {Username(application)}'s password as '{stored[..Math.Min(stored.Length, 14)]}…': the server hashed a password it was sent in clear. Send a SCRAM-SHA-256 verifier computed in the client.");
-        (await LoginAsync(application)).ShouldBe(Username(application), $"{Username(application)} cannot log in with its password in clear.");
+        (await LoginAsync(application)).ShouldBe(
+            Username(application),
+            $"{Username(application)} cannot log in with its password in clear.");
     }
 
     [Fact]
@@ -558,7 +659,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         roles.Add(owner);
         var administrator = await ManagedAdministratorAsync();
         // The database belongs to a role the administrator is no member of: REVOKE and GRANT on it only warn.
-        await ExecuteAsync(server, $"ALTER DATABASE {new NpgsqlConnectionStringBuilder(administrator).Database} OWNER TO {owner}");
+        await ExecuteAsync(
+            server,
+            $"ALTER DATABASE {new NpgsqlConnectionStringBuilder(administrator).Database} OWNER TO {owner}");
         var application = Application(administrator);
 
         await Should.ThrowAsync<Exception>(
@@ -637,11 +740,15 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
         var alteration = lockOut.Replace("{database}", Database(administrator), StringComparison.Ordinal);
         await ExecuteAsync(administrator, $"ALTER ROLE {Username(application)} {alteration}");
-        (await WorkAsync(application)).ShouldNotBe(Username(application), $"ALTER ROLE ... {alteration} did not lock {Username(application)} out; the test proves nothing.");
+        (await WorkAsync(application)).ShouldNotBe(
+            Username(application),
+            $"ALTER ROLE ... {alteration} did not lock {Username(application)} out; the test proves nothing.");
 
         await ModuleDatabaseRole.EnsureAsync(administrator, application, TestContext.Current.CancellationToken);
 
-        (await WorkAsync(application)).ShouldBe(Username(application), $"{Username(application)} is still locked out by {alteration} after the run.");
+        (await WorkAsync(application)).ShouldBe(
+            Username(application),
+            $"{Username(application)} is still locked out by {alteration} after the run.");
     }
 
     [Theory]
@@ -667,7 +774,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var refused = await Should.ThrowAsync<PostgresException>(
             () => ExecuteAsync(application, statement),
             $"{Username(application)} ran '{statement}': it may change EF Core's migration history, so the next run would skip or repeat a migration.");
-        refused.SqlState.ShouldBe(InsufficientPrivilege, $"{Username(application)} ran '{statement}' into {refused.SqlState}: {refused.MessageText}");
+        refused.SqlState.ShouldBe(
+            InsufficientPrivilege,
+            $"{Username(application)} ran '{statement}' into {refused.SqlState}: {refused.MessageText}");
     }
 
     public async ValueTask DisposeAsync()
@@ -732,9 +841,13 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     /// table in it and a trigger on that table running a function it owns. The administrator grants CREATE, the role makes
     /// them, and the administrator revokes CREATE again, as the next run of that design's successor would.
     /// </summary>
-    private static async Task PlantWhileTheRoleCouldCreateAsync(string administrator, string application)
+    private static async Task PlantWhileTheRoleCouldCreateAsync(
+        string administrator,
+        string application)
     {
-        await ExecuteAsync(administrator, $"GRANT CREATE ON DATABASE {Database(administrator)} TO {Username(application)}");
+        await ExecuteAsync(
+            administrator,
+            $"GRANT CREATE ON DATABASE {Database(administrator)} TO {Username(application)}");
         await ExecuteAsync(
             application,
             $"""
@@ -743,15 +856,21 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             CREATE FUNCTION {Rogue}.plant() RETURNS trigger LANGUAGE plpgsql AS $plant$ BEGIN RETURN NEW; END $plant$;
             CREATE TRIGGER plant BEFORE INSERT OR UPDATE ON {Rogue}.planted FOR EACH ROW EXECUTE FUNCTION {Rogue}.plant();
             """);
-        await ExecuteAsync(administrator, $"REVOKE CREATE ON DATABASE {Database(administrator)} FROM {Username(application)}");
+        await ExecuteAsync(
+            administrator,
+            $"REVOKE CREATE ON DATABASE {Database(administrator)} FROM {Username(application)}");
     }
 
     /// <summary>Every schema of the database the role may create objects in, by name.</summary>
-    private static async Task<List<string>> SchemasTheRoleMayCreateInAsync(string administrator, string role)
+    private static async Task<List<string>> SchemasTheRoleMayCreateInAsync(
+        string administrator,
+        string role)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand("SELECT nspname::text FROM pg_namespace WHERE has_schema_privilege(@role, oid, 'CREATE') ORDER BY 1", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT nspname::text FROM pg_namespace WHERE has_schema_privilege(@role, oid, 'CREATE') ORDER BY 1",
+            connection);
         command.Parameters.AddWithValue("role", role);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
         List<string> schemas = [];
@@ -767,7 +886,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     /// Whether some session waits for a lock on Wolverine's dead letters while <paramref name="build"/> runs, asked for up to
     /// 30 seconds; false once the build has ended or the time is up.
     /// </summary>
-    private static async Task<bool> WaitsOnTheDeadLettersAsync(string administrator, Task build)
+    private static async Task<bool> WaitsOnTheDeadLettersAsync(
+        string administrator,
+        Task build)
     {
         var until = TimeProvider.System.GetUtcNow().AddSeconds(30);
         while (!build.IsCompleted && TimeProvider.System.GetUtcNow() < until)
@@ -775,10 +896,7 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             var waiting = await ScalarAsync<long>(
                 administrator,
                 $"SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = to_regclass('{Wolverine}.wolverine_dead_letters')");
-            if (waiting > 0)
-            {
-                return true;
-            }
+            if (waiting > 0) return true;
 
             await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
         }
@@ -797,14 +915,22 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     };
 
     /// <summary>The MigrationRunner's run of <see cref="RunnerModule"/> into the administrator's database, as the init container runs it; it must succeed.</summary>
-    private static async Task RunTheMigrationRunnerAsync(string administrator, string application)
+    private static async Task RunTheMigrationRunnerAsync(
+        string administrator,
+        string application)
     {
-        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(RunnerModule, administrator, application, TestContext.Current.CancellationToken);
+        var (exitCode, output) = await MigrationRunnerProcess.RunAsync(
+            RunnerModule,
+            administrator,
+            application,
+            TestContext.Current.CancellationToken);
         exitCode.ShouldBe(0, $"The MigrationRunner failed:\n{output}");
     }
 
     /// <summary>Every schema, relation and function in a schema, by kind and name, with its owner.</summary>
-    private static async Task<Dictionary<string, string>> OwnersInAsync(string connectionString, string schema)
+    private static async Task<Dictionary<string, string>> OwnersInAsync(
+        string connectionString,
+        string schema)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -843,7 +969,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         }
     }
 
-    private static DocumentStore EventStore(string connectionString, AutoCreate schemaChanges) =>
+    private static DocumentStore EventStore(
+        string connectionString,
+        AutoCreate schemaChanges) =>
         DocumentStore.For(options =>
         {
             options.Connection(connectionString);
@@ -853,7 +981,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             options.Events.AddEventType<RoleProbeRecorded>();
         });
 
-    private static async Task ExecuteAsync(string connectionString, string sql)
+    private static async Task ExecuteAsync(
+        string connectionString,
+        string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -861,7 +991,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
+    private static async Task<T> ScalarAsync<T>(
+        string connectionString,
+        string sql)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -908,11 +1040,15 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     /// role's own, every call made as the administrator (a sequence, so a call counts even if its transaction rolls back),
     /// and otherwise answers as pg_catalog's would. Answers the sequence's name.
     /// </summary>
-    private static async Task<string> PlantOnTheAdministratorsSearchPathAsync(string administrator, string application)
+    private static async Task<string> PlantOnTheAdministratorsSearchPathAsync(
+        string administrator,
+        string application)
     {
         var admin = Username(administrator);
         var trap = $"{Username(application)}_trap";
-        await ExecuteAsync(administrator, $"GRANT CREATE ON DATABASE {Database(administrator)} TO {Username(application)}");
+        await ExecuteAsync(
+            administrator,
+            $"GRANT CREATE ON DATABASE {Database(administrator)} TO {Username(application)}");
         await ExecuteAsync(
             application,
             $$"""
@@ -942,7 +1078,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         return $"{trap}.calls";
     }
 
-    private static async Task<DatabaseRoleAttributes?> RoleAsync(string administrator, string role)
+    private static async Task<DatabaseRoleAttributes?> RoleAsync(
+        string administrator,
+        string role)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -951,16 +1089,22 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
             connection);
         command.Parameters.AddWithValue("role", role);
         await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-        if (!await reader.ReadAsync(TestContext.Current.CancellationToken))
-        {
-            return null;
-        }
+        if (!await reader.ReadAsync(TestContext.Current.CancellationToken)) return null;
 
-        return new DatabaseRoleAttributes(reader.GetBoolean(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetBoolean(3), reader.GetBoolean(4), reader.GetBoolean(5), reader.GetBoolean(6));
+        return new DatabaseRoleAttributes(
+            reader.GetBoolean(0),
+            reader.GetBoolean(1),
+            reader.GetBoolean(2),
+            reader.GetBoolean(3),
+            reader.GetBoolean(4),
+            reader.GetBoolean(5),
+            reader.GetBoolean(6));
     }
 
     /// <summary>Every privilege the role holds in the database, on it, its schemas, relations and functions, and by default.</summary>
-    private static async Task<List<string>> PrivilegesAsync(string administrator, string role)
+    private static async Task<List<string>> PrivilegesAsync(
+        string administrator,
+        string role)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -1000,7 +1144,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     /// <summary>The server's administrator connection string, Aspire's, without pooling.</summary>
     private async Task<string> ServerAsync()
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("postgres", TestContext.Current.CancellationToken)
+        var connectionString = await aspire.App.GetConnectionStringAsync(
+            "postgres",
+            TestContext.Current.CancellationToken)
             ?? throw new InvalidOperationException("The PostgreSQL server has no connection string.");
         return new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
     }
@@ -1022,7 +1168,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
     }
 
     /// <summary>How often the planted functions ran as the administrator, read by the server's superuser.</summary>
-    private async Task<long> TrapCallsAsync(string administrator, string trap)
+    private async Task<long> TrapCallsAsync(
+        string administrator,
+        string trap)
     {
         var superuser = new NpgsqlConnectionStringBuilder(await ServerAsync()) { Database = new NpgsqlConnectionStringBuilder(administrator).Database }.ConnectionString;
         return await ScalarAsync<long>(superuser, $"SELECT CASE WHEN is_called THEN last_value ELSE 0 END FROM {trap}");
@@ -1037,7 +1185,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var server = await ServerAsync();
         var name = $"probe_{Guid.CreateVersion7():N}_admin";
         var password = Guid.CreateVersion7().ToString();
-        await ExecuteAsync(server, $"CREATE ROLE {name} WITH LOGIN NOSUPERUSER CREATEROLE CREATEDB PASSWORD '{password}'");
+        await ExecuteAsync(
+            server,
+            $"CREATE ROLE {name} WITH LOGIN NOSUPERUSER CREATEROLE CREATEDB PASSWORD '{password}'");
         roles.Add(name);
         var database = $"probe_{Guid.CreateVersion7():N}";
         await ExecuteAsync(server, $"CREATE DATABASE {database} OWNER {name}");

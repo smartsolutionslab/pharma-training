@@ -56,7 +56,10 @@ public class EditorialThumbnailTests(AspireFixture aspire)
     [Theory]
     [InlineData("Jpeg", ".jpg", "image/jpeg")]
     [InlineData("Webp", ".webp", "image/webp")]
-    public async Task An_upload_url_for_a_jpeg_or_webp_names_its_extension_and_content_type(string type, string extension, string contentType)
+    public async Task An_upload_url_for_a_jpeg_or_webp_names_its_extension_and_content_type(
+        string type,
+        string extension,
+        string contentType)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -80,7 +83,11 @@ public class EditorialThumbnailTests(AspireFixture aspire)
 
         using var set = await SetThumbnailAsync(client, id, upload.BlobName, cancellationToken);
 
-        await ShouldBeRefusedAsync(set, HttpStatusCode.BadRequest, "editorial.thumbnail-not-accepted", cancellationToken);
+        await ShouldBeRefusedAsync(
+            set,
+            HttpStatusCode.BadRequest,
+            "editorial.thumbnail-not-accepted",
+            cancellationToken);
         (await ReadAsync(client, id, cancellationToken)).ThumbnailUrl.ShouldBeNull();
     }
 
@@ -97,7 +104,11 @@ public class EditorialThumbnailTests(AspireFixture aspire)
 
         using var set = await SetThumbnailAsync(client, id, upload.BlobName, cancellationToken);
 
-        await ShouldBeRefusedAsync(set, HttpStatusCode.BadRequest, "editorial.thumbnail-not-accepted", cancellationToken);
+        await ShouldBeRefusedAsync(
+            set,
+            HttpStatusCode.BadRequest,
+            "editorial.thumbnail-not-accepted",
+            cancellationToken);
     }
 
     [Fact]
@@ -119,14 +130,21 @@ public class EditorialThumbnailTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
-        using var requested = await client.PostAsJsonAsync(VersionPath(id, "uploads"), new { kind = "Pdf" }, cancellationToken);
+        using var requested = await client.PostAsJsonAsync(
+            VersionPath(id, "uploads"),
+            new { kind = "Pdf" },
+            cancellationToken);
         await ShouldAnswerAsync(requested, HttpStatusCode.OK, cancellationToken);
         var chapterUpload = (await requested.Content.ReadFromJsonAsync<ThumbnailUpload>(cancellationToken)).ShouldNotBeNull();
         await PutBlobAsync(chapterUpload, SmallPdf, cancellationToken);
 
         using var set = await SetThumbnailAsync(client, id, chapterUpload.BlobName, cancellationToken);
 
-        await ShouldBeRefusedAsync(set, HttpStatusCode.BadRequest, "editorial.invalid-thumbnail-file", cancellationToken);
+        await ShouldBeRefusedAsync(
+            set,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-thumbnail-file",
+            cancellationToken);
     }
 
     [Theory]
@@ -141,7 +159,11 @@ public class EditorialThumbnailTests(AspireFixture aspire)
 
         using var set = await SetThumbnailAsync(client, id, file, cancellationToken);
 
-        await ShouldBeRefusedAsync(set, HttpStatusCode.BadRequest, "editorial.invalid-thumbnail-file", cancellationToken);
+        await ShouldBeRefusedAsync(
+            set,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-thumbnail-file",
+            cancellationToken);
     }
 
     [Theory]
@@ -159,7 +181,11 @@ public class EditorialThumbnailTests(AspireFixture aspire)
 
         using var requested = await client.PostAsync(VersionPath(id, "thumbnail-uploads"), content, cancellationToken);
 
-        await ShouldBeRefusedAsync(requested, HttpStatusCode.BadRequest, "editorial.invalid-thumbnail-type", cancellationToken);
+        await ShouldBeRefusedAsync(
+            requested,
+            HttpStatusCode.BadRequest,
+            "editorial.invalid-thumbnail-type",
+            cancellationToken);
     }
 
     [Fact]
@@ -189,18 +215,37 @@ public class EditorialThumbnailTests(AspireFixture aspire)
 
         foreach (var id in new[] { Guid.CreateVersion7(), Guid.Empty })
         {
-            using (var requested = await client.PostAsJsonAsync(VersionPath(id, "thumbnail-uploads"), new { type = "Png" }, cancellationToken))
+            using (var requested = await client.PostAsJsonAsync(
+                VersionPath(id, "thumbnail-uploads"),
+                new { type = "Png" },
+                cancellationToken))
             {
-                await ShouldBeRefusedAsync(requested, HttpStatusCode.NotFound, "editorial.course-version-not-found", cancellationToken);
+                await ShouldBeRefusedAsync(
+                    requested,
+                    HttpStatusCode.NotFound,
+                    "editorial.course-version-not-found",
+                    cancellationToken);
             }
 
-            using (var set = await SetThumbnailAsync(client, id, $"course-versions/{id:D}/thumbnails/{Guid.CreateVersion7():D}.png", cancellationToken))
+            using (var set = await SetThumbnailAsync(
+                client,
+                id,
+                $"course-versions/{id:D}/thumbnails/{Guid.CreateVersion7():D}.png",
+                cancellationToken))
             {
-                await ShouldBeRefusedAsync(set, HttpStatusCode.NotFound, "editorial.course-version-not-found", cancellationToken);
+                await ShouldBeRefusedAsync(
+                    set,
+                    HttpStatusCode.NotFound,
+                    "editorial.course-version-not-found",
+                    cancellationToken);
             }
 
             using var removed = await client.DeleteAsync(VersionPath(id, "thumbnail"), cancellationToken);
-            await ShouldBeRefusedAsync(removed, HttpStatusCode.NotFound, "editorial.course-version-not-found", cancellationToken);
+            await ShouldBeRefusedAsync(
+                removed,
+                HttpStatusCode.NotFound,
+                "editorial.course-version-not-found",
+                cancellationToken);
         }
     }
 
@@ -216,7 +261,10 @@ public class EditorialThumbnailTests(AspireFixture aspire)
         await PutBlobAsync(upload, SmallPng, cancellationToken);
         await EditorialWorkflow.SubmitAsync(client, draft.Id, cancellationToken);
 
-        using (var requested = await client.PostAsJsonAsync(VersionPath(draft.Id, "thumbnail-uploads"), new { type = "Png" }, cancellationToken))
+        using (var requested = await client.PostAsJsonAsync(
+            VersionPath(draft.Id, "thumbnail-uploads"),
+            new { type = "Png" },
+            cancellationToken))
         {
             await ShouldBeRefusedAsync(requested, HttpStatusCode.Conflict, "editorial.not-a-draft", cancellationToken);
         }
@@ -231,24 +279,38 @@ public class EditorialThumbnailTests(AspireFixture aspire)
         (await ReadAsync(client, draft.Id, cancellationToken)).ThumbnailUrl.ShouldBeNull();
     }
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(new Uri("/editorial/courses", UriKind.Relative), new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            new Uri("/editorial/courses", UriKind.Relative),
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<VersionView> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<VersionView> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(VersionPath(id), cancellationToken);
         await ShouldAnswerAsync(response, HttpStatusCode.OK, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         using var document = JsonDocument.Parse(body);
-        document.RootElement.TryGetProperty("thumbnailUrl", out var thumbnailUrl).ShouldBeTrue($"GET {VersionPath(id)} answers no thumbnailUrl: {body}");
+        document.RootElement.TryGetProperty(
+            "thumbnailUrl",
+            out var thumbnailUrl).ShouldBeTrue($"GET {VersionPath(id)} answers no thumbnailUrl: {body}");
         return new VersionView(thumbnailUrl.ValueKind == JsonValueKind.Null ? null : new Uri(thumbnailUrl.GetString().ShouldNotBeNull()));
     }
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         await ShouldAnswerAsync(response, status, cancellationToken);
         (await EditorialWorkflow.CodeOfAsync(response, cancellationToken)).ShouldBe(code);

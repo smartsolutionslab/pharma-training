@@ -36,7 +36,9 @@ public sealed partial class PublishedBicep
     public string Module(string resource)
     {
         var path = $"{resource}/{resource}.bicep";
-        Files.ShouldContainKey(path, $"Publishing wrote no module for '{resource}'. It wrote: {string.Join(", ", Files.Keys.Order(StringComparer.Ordinal))}");
+        Files.ShouldContainKey(
+            path,
+            $"Publishing wrote no module for '{resource}'. It wrote: {string.Join(", ", Files.Keys.Order(StringComparer.Ordinal))}");
         return Files[path];
     }
 
@@ -49,12 +51,20 @@ public sealed partial class PublishedBicep
     /// <c>module</c>, <c>output</c>, <c>type</c> and <c>func</c> name.
     /// </summary>
     public static IReadOnlyList<(string Name, int Line)> DeclaredIdentifiers(string bicep) =>
-        [.. Declaration().Matches(bicep).Select(match => (match.Groups["name"].Value, bicep.AsSpan(0, match.Index).Count('\n') + 1))];
+        [.. Declaration().Matches(bicep).Select(match => (match.Groups["name"].Value, bicep.AsSpan(
+            0,
+            match.Index).Count('\n') + 1))];
 
     /// <summary>The block that follows <c>&lt;property&gt;: {</c>, up to its closing brace, or empty where there is none.</summary>
-    public static string Block(string bicep, string property)
+    public static string Block(
+        string bicep,
+        string property)
     {
-        var start = Regex.Match(bicep, $@"\b{Regex.Escape(property)}:\s*\{{", RegexOptions.None, TimeSpan.FromSeconds(1));
+        var start = Regex.Match(
+            bicep,
+            $@"\b{Regex.Escape(property)}:\s*\{{",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
         return start.Success ? BlockAt(bicep, start.Index, start.Index + start.Length - 1) : string.Empty;
     }
 
@@ -71,7 +81,11 @@ public sealed partial class PublishedBicep
         {
             var path = module.Groups["path"].Value;
             var declaration = BlockAt(main, module.Index, module.Index + module.Length - 1);
-            var handsPrincipal = Regex.IsMatch(declaration, $@":\s*{Regex.Escape(symbol)}\.outputs\.principalId\b", RegexOptions.None, TimeSpan.FromSeconds(1));
+            var handsPrincipal = Regex.IsMatch(
+                declaration,
+                $@":\s*{Regex.Escape(symbol)}\.outputs\.principalId\b",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1));
             if ((handsPrincipal || module.Groups["symbol"].Value == symbol) && Files.TryGetValue(path, out var bicep))
             {
                 assignments.AddRange(RoleAssignments(path, bicep));
@@ -83,13 +97,17 @@ public sealed partial class PublishedBicep
 
     /// <summary>Every role assignment in every file written, wherever its principal comes from.</summary>
     public IReadOnlyList<PublishedRoleAssignment> AllRoleAssignments() =>
-        [.. Files.Where(file => file.Key.EndsWith(".bicep", StringComparison.Ordinal)).SelectMany(file => RoleAssignments(file.Key, file.Value))];
+        [.. Files.Where(file => file.Key.EndsWith(
+            ".bicep",
+            StringComparison.Ordinal)).SelectMany(file => RoleAssignments(file.Key, file.Value))];
 
     /// <summary>
     /// The role assignments one Bicep file declares: the role's id and the type and name of the resource it is scoped to,
     /// <c>resourceGroup</c> where it names no scope. A name that is no literal is kept as written.
     /// </summary>
-    public static IReadOnlyList<PublishedRoleAssignment> RoleAssignments(string file, string bicep)
+    public static IReadOnlyList<PublishedRoleAssignment> RoleAssignments(
+        string file,
+        string bicep)
     {
         var resources = Resources(bicep);
         return [.. resources.Values
@@ -98,10 +116,7 @@ public sealed partial class PublishedBicep
             {
                 var role = RoleDefinition().Match(resource.Body).Groups["role"].Value.ToLowerInvariant();
                 var scope = Scope().Match(resource.Body);
-                if (!scope.Success)
-                {
-                    return new PublishedRoleAssignment(file, role, "resourceGroup", string.Empty);
-                }
+                if (!scope.Success) return new PublishedRoleAssignment(file, role, "resourceGroup", string.Empty);
 
                 return resources.TryGetValue(scope.Groups["scope"].Value, out var target)
                     ? new PublishedRoleAssignment(file, role, target.Type, target.Name)
@@ -114,7 +129,9 @@ public sealed partial class PublishedBicep
     {
         var resources = Resources(bicep);
         return [.. KeyVaultUrl().Matches(bicep)
-            .Select(match => resources.TryGetValue(match.Groups["secret"].Value, out var secret) ? secret.Name : match.Groups["secret"].Value)
+            .Select(match => resources.TryGetValue(
+                match.Groups["secret"].Value,
+                out var secret) ? secret.Name : match.Groups["secret"].Value)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
     }
@@ -123,7 +140,9 @@ public sealed partial class PublishedBicep
     /// The value a Bicep file writes into a Key Vault secret it declares (not an <c>existing</c> one) by the secret's name,
     /// <c>properties.value</c> as written, quotes taken off; empty where the file writes no such secret.
     /// </summary>
-    public static string VaultSecretValue(string bicep, string secret) =>
+    public static string VaultSecretValue(
+        string bicep,
+        string secret) =>
         Resources(bicep).Values
             .Where(resource => resource.Type == VaultSecretType && resource.Name == secret)
             .Select(resource => Property(Block(resource.Body, "properties"), "value"))
@@ -132,18 +151,23 @@ public sealed partial class PublishedBicep
     /// <summary>The names of the Key Vault secrets a Bicep file writes (declares with a value, not as <c>existing</c>).</summary>
     public static IReadOnlyList<string> VaultSecretsWritten(string bicep) =>
         [.. Resources(bicep).Values
-            .Where(resource => resource.Type == VaultSecretType && Property(Block(resource.Body, "properties"), "value").Length > 0)
+            .Where(resource => resource.Type == VaultSecretType && Property(
+                Block(resource.Body, "properties"),
+                "value").Length > 0)
             .Select(resource => resource.Name)
             .Order(StringComparer.Ordinal)];
 
     /// <summary>The array that follows <c>&lt;property&gt;: [</c>, up to its closing bracket, or empty where there is none.</summary>
-    public static string Array(string bicep, string property)
+    public static string Array(
+        string bicep,
+        string property)
     {
-        var start = Regex.Match(bicep, $@"\b{Regex.Escape(property)}:\s*\[", RegexOptions.None, TimeSpan.FromSeconds(1));
-        if (!start.Success)
-        {
-            return string.Empty;
-        }
+        var start = Regex.Match(
+            bicep,
+            $@"\b{Regex.Escape(property)}:\s*\[",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
+        if (!start.Success) return string.Empty;
 
         var depth = 0;
         for (var index = start.Index + start.Length - 1; index < bicep.Length; index++)
@@ -155,10 +179,7 @@ public sealed partial class PublishedBicep
             else if (bicep[index] == ']')
             {
                 depth--;
-                if (depth == 0)
-                {
-                    return bicep[start.Index..(index + 1)];
-                }
+                if (depth == 0) return bicep[start.Index..(index + 1)];
             }
         }
 
@@ -170,10 +191,7 @@ public sealed partial class PublishedBicep
     {
         List<string> objects = [];
         var opening = array.IndexOf('[', StringComparison.Ordinal);
-        if (opening < 0)
-        {
-            return objects;
-        }
+        if (opening < 0) return objects;
 
         var depth = 0;
         var start = -1;
@@ -202,13 +220,16 @@ public sealed partial class PublishedBicep
     }
 
     /// <summary>A plain property of one object, <c>&lt;property&gt;: &lt;value&gt;</c> on a line of its own, quotes taken off; empty where there is none.</summary>
-    public static string Property(string bicepObject, string property)
+    public static string Property(
+        string bicepObject,
+        string property)
     {
-        var match = Regex.Match(bicepObject, $@"(?m)^\s*{Regex.Escape(property)}:\s*(?<value>.+?)\s*$", RegexOptions.None, TimeSpan.FromSeconds(1));
-        if (!match.Success)
-        {
-            return string.Empty;
-        }
+        var match = Regex.Match(
+            bicepObject,
+            $@"(?m)^\s*{Regex.Escape(property)}:\s*(?<value>.+?)\s*$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
+        if (!match.Success) return string.Empty;
 
         var value = match.Groups["value"].Value;
         return value.Length > 1 && value[0] == '\'' && value[^1] == '\'' ? value[1..^1] : value;
@@ -225,7 +246,9 @@ public sealed partial class PublishedBicep
         {
             var identity = IdentityParameter().Match(Property(entry, "identity"));
             var url = KeyVaultUrl().Match(entry);
-            var secret = url.Success && resources.TryGetValue(url.Groups["secret"].Value, out var declared) ? declared.Name : url.Groups["secret"].Value;
+            var secret = url.Success && resources.TryGetValue(
+                url.Groups["secret"].Value,
+                out var declared) ? declared.Name : url.Groups["secret"].Value;
             return new PublishedSecretEntry(
                 Property(entry, "name"),
                 identity.Success ? identity.Groups["identity"].Value.Replace('_', '-') : string.Empty,
@@ -235,7 +258,10 @@ public sealed partial class PublishedBicep
 
     /// <summary>A container's <c>env</c> entries, for one object of <c>containers</c> or <c>initContainers</c>.</summary>
     public static IReadOnlyList<PublishedEnvironmentEntry> EnvironmentOf(string container) =>
-        [.. Objects(Array(container, "env")).Select(entry => new PublishedEnvironmentEntry(Property(entry, "name"), Property(entry, "value"), Property(entry, "secretRef")))];
+        [.. Objects(Array(container, "env")).Select(entry => new PublishedEnvironmentEntry(
+            Property(entry, "name"),
+            Property(entry, "value"),
+            Property(entry, "secretRef")))];
 
     /// <summary>
     /// The identities whose principal main.bicep creates, <c>&lt;name&gt;-identity</c>, as each one's module is named
@@ -244,7 +270,9 @@ public sealed partial class PublishedBicep
     public IReadOnlyList<string> Identities() =>
         [.. Files.Keys
             .Select(path => path.Split('/'))
-            .Where(parts => parts.Length == 2 && parts[0].EndsWith("-identity", StringComparison.Ordinal) && parts[1] == $"{parts[0]}.bicep")
+            .Where(parts => parts.Length == 2 && parts[0].EndsWith(
+                "-identity",
+                StringComparison.Ordinal) && parts[1] == $"{parts[0]}.bicep")
             .Select(parts => parts[0])
             .Order(StringComparer.Ordinal)];
 
@@ -261,7 +289,10 @@ public sealed partial class PublishedBicep
             StringComparer.Ordinal);
 
     /// <summary>The text from <paramref name="start"/> to the brace that closes the one at <paramref name="openBrace"/>.</summary>
-    private static string BlockAt(string bicep, int start, int openBrace)
+    private static string BlockAt(
+        string bicep,
+        int start,
+        int openBrace)
     {
         var depth = 0;
         for (var index = openBrace; index < bicep.Length; index++)
@@ -273,10 +304,7 @@ public sealed partial class PublishedBicep
             else if (bicep[index] == '}')
             {
                 depth--;
-                if (depth == 0)
-                {
-                    return bicep[start..(index + 1)];
-                }
+                if (depth == 0) return bicep[start..(index + 1)];
             }
         }
 

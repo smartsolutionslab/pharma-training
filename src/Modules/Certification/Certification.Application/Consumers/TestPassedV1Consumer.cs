@@ -27,7 +27,9 @@ public sealed partial class TestPassedV1Consumer(
     ICertificationUnitOfWork unitOfWork,
     ILogger<TestPassedV1Consumer> logger)
 {
-    public async Task HandleAsync(TestPassedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        TestPassedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -39,10 +41,7 @@ public sealed partial class TestPassedV1Consumer(
         Ensure.That(message.ScorePercent).InRange(ScorePercent.Minimum, ScorePercent.Maximum);
 
         var attempt = AttemptId.From(message.AttemptId);
-        if (await certificates.ExistsForAttemptAsync(attempt, cancellationToken))
-        {
-            return;
-        }
+        if (await certificates.ExistsForAttemptAsync(attempt, cancellationToken)) return;
 
         var person = PersonId.From(message.PersonId);
         await erased.HoldAsync(person, cancellationToken);
@@ -97,5 +96,7 @@ public sealed partial class TestPassedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Attempt {Attempt} was passed by an erased person; no certificate is issued.")]
-    private static partial void ErasedPersonDropped(ILogger logger, Guid attempt);
+    private static partial void ErasedPersonDropped(
+        ILogger logger,
+        Guid attempt);
 }

@@ -31,17 +31,11 @@ public sealed partial class ErrorMessagesAreEnglish : IArchitectureRule
         foreach (var probe in ErrorCatalog.Probe(types))
         {
             var message = probe.Message ?? probe.EmptyMessage;
-            if (message is null)
-            {
-                continue;
-            }
+            if (message is null) continue;
 
             var foreign = message.Where(character => character is < ' ' or > '~').Distinct().ToList();
             var german = Words().Matches(message).Select(word => word.Value).Where(GermanWords.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (foreign.Count == 0 && german.Count == 0)
-            {
-                continue;
-            }
+            if (foreign.Count == 0 && german.Count == 0) continue;
 
             List<string> reasons = [];
             if (foreign.Count > 0)

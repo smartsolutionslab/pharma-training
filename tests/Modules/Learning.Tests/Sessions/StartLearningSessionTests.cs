@@ -28,7 +28,11 @@ public class StartLearningSessionTests
     /// <summary>The learner is an active member: only one may start or resume a session (#194).</summary>
     public StartLearningSessionTests()
     {
-        version = CourseVersionCopies.Of(Guid.CreateVersion7(), (Intro, 1, ChapterKind.Text), (Handbook, 2, ChapterKind.Pdf), (Film, 3, ChapterKind.Video));
+        version = CourseVersionCopies.Of(
+            Guid.CreateVersion7(),
+            (Intro, 1, ChapterKind.Text),
+            (Handbook, 2, ChapterKind.Pdf),
+            (Film, 3, ChapterKind.Video));
         copies.Hold(version);
         membership = MembershipCopyRows.Started(learner);
         memberships.Hold(membership);
@@ -49,7 +53,11 @@ public class StartLearningSessionTests
         session.Course.ShouldBe(CourseId.From(version.CourseId));
         // The film is reported once its whole length has passed, so the pace allows it (ADR 0024).
         var watched = Timestamp.From(time.GetUtcNow().AddSeconds(CourseVersionCopies.VideoSeconds));
-        session.RecordProgress(ChapterId.From(Film), ProgressPercent.From(95), Option<VideoDuration>.Some(VideoDuration.From(CourseVersionCopies.VideoSeconds)), watched);
+        session.RecordProgress(
+            ChapterId.From(Film),
+            ProgressPercent.From(95),
+            Option<VideoDuration>.Some(VideoDuration.From(CourseVersionCopies.VideoSeconds)),
+            watched);
         session.RecordProgress(ChapterId.From(Intro), ProgressPercent.From(99), Option<VideoDuration>.None, watched);
         session.CompletedChapters.ShouldBe([ChapterId.From(Film)]);
         sessions.Streams[started.Value.Id].OfType<SessionStarted>().ShouldHaveSingleItem().StartedAt.ShouldBe(Timestamp.From(time.GetUtcNow()));
@@ -375,9 +383,13 @@ public class StartLearningSessionTests
     private Task<Result<LearningSessionStart, ApiError>> StartAsync(PersonId person) =>
         Handler().HandleAsync(new StartLearningSession(person, Version), TestContext.Current.CancellationToken);
 
-    private void Retire(Guid courseVersionId, Guid courseId) =>
+    private void Retire(
+        Guid courseVersionId,
+        Guid courseId) =>
         copies.Retire(new CourseVersionRetirement { CourseVersionId = courseVersionId, CourseId = courseId });
 
     private async Task<LearningSession> LoadAsync(Guid id) =>
-        (await sessions.LoadAsync<LearningSession>(LearningSessionId.From(id), TestContext.Current.CancellationToken)).Value;
+        (await sessions.LoadAsync<LearningSession>(
+            LearningSessionId.From(id),
+            TestContext.Current.CancellationToken)).Value;
 }

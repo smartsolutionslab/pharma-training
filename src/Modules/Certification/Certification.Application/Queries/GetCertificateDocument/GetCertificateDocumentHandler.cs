@@ -13,25 +13,23 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 /// The URL lives five minutes and is signed inline as <c>application/pdf</c>, so the bytes go from storage to the
 /// browser and never through the service. Nothing is signed for a refused caller.
 /// </summary>
-public sealed class GetCertificateDocumentHandler(ICertificateStore certificates, IBlobUrls urls)
+public sealed class GetCertificateDocumentHandler(
+    ICertificateStore certificates,
+    IBlobUrls urls)
     : IQueryHandler<GetCertificateDocument, Result<CertificationDocumentUrlDto, ApiError>>
 {
     private static readonly TimeSpan UrlLifetime = TimeSpan.FromMinutes(5);
 
-    public async Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(GetCertificateDocument query, CancellationToken cancellationToken)
+    public async Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(
+        GetCertificateDocument query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty)
-        {
-            return Failure(CertificateFailures.IdentityIncomplete());
-        }
+        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
 
         // The empty Guid is no certificate; it is not found like any other.
-        if (query.CertificateId == Guid.Empty)
-        {
-            return Failure(CertificateFailures.NotFound(query.CertificateId));
-        }
+        if (query.CertificateId == Guid.Empty) return Failure(CertificateFailures.NotFound(query.CertificateId));
 
         var found = await certificates.FindAsync(CertificateId.From(query.CertificateId), cancellationToken);
         if (!found.HasValue || found.Value.Holder != PersonId.From(query.Caller))

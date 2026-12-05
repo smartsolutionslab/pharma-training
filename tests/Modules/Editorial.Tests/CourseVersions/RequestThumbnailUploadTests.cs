@@ -27,12 +27,17 @@ public class RequestThumbnailUploadTests
     [InlineData(ThumbnailType.Png, ".png", "image/png")]
     [InlineData(ThumbnailType.Jpeg, ".jpg", "image/jpeg")]
     [InlineData(ThumbnailType.Webp, ".webp", "image/webp")]
-    public async Task A_draft_answers_an_upload_url_for_a_name_of_its_own_with_the_content_type_of_the_type_and_2_mib(ThumbnailType type, string extension, string contentType)
+    public async Task A_draft_answers_an_upload_url_for_a_name_of_its_own_with_the_content_type_of_the_type_and_2_mib(
+        ThumbnailType type,
+        string extension,
+        string contentType)
     {
         var version = Draft();
         store.Stored.Add(version);
 
-        var answered = await Handler().HandleAsync(new RequestThumbnailUpload(version.Id.Value, type), TestContext.Current.CancellationToken);
+        var answered = await Handler().HandleAsync(
+            new RequestThumbnailUpload(version.Id.Value, type),
+            TestContext.Current.CancellationToken);
 
         answered.IsSuccess.ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
         var upload = answered.Value;
@@ -57,8 +62,12 @@ public class RequestThumbnailUploadTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var first = await Handler().HandleAsync(new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png), TestContext.Current.CancellationToken);
-        var second = await Handler().HandleAsync(new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png), TestContext.Current.CancellationToken);
+        var first = await Handler().HandleAsync(
+            new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
+            TestContext.Current.CancellationToken);
+        var second = await Handler().HandleAsync(
+            new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
+            TestContext.Current.CancellationToken);
 
         second.Value.BlobName.ShouldNotBe(first.Value.BlobName);
     }
@@ -72,20 +81,35 @@ public class RequestThumbnailUploadTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var answered = await Handler().HandleAsync(new RequestThumbnailUpload(version.Id.Value, (ThumbnailType)type), TestContext.Current.CancellationToken);
+        var answered = await Handler().HandleAsync(
+            new RequestThumbnailUpload(version.Id.Value, (ThumbnailType)type),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(answered.IsFailure ? answered.Error : null, "editorial.invalid-thumbnail-type", HttpStatusCode.BadRequest);
+        AddFileChapterTests.ShouldBeRefused(
+            answered.IsFailure ? answered.Error : null,
+            "editorial.invalid-thumbnail-type",
+            HttpStatusCode.BadRequest);
         urls.Uploads.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task A_version_that_does_not_exist_and_the_empty_guid_are_not_found_and_nothing_is_signed()
     {
-        var unknown = await Handler().HandleAsync(new RequestThumbnailUpload(Guid.CreateVersion7(), ThumbnailType.Png), TestContext.Current.CancellationToken);
-        var empty = await Handler().HandleAsync(new RequestThumbnailUpload(Guid.Empty, ThumbnailType.Png), TestContext.Current.CancellationToken);
+        var unknown = await Handler().HandleAsync(
+            new RequestThumbnailUpload(Guid.CreateVersion7(), ThumbnailType.Png),
+            TestContext.Current.CancellationToken);
+        var empty = await Handler().HandleAsync(
+            new RequestThumbnailUpload(Guid.Empty, ThumbnailType.Png),
+            TestContext.Current.CancellationToken);
 
-        AddFileChapterTests.ShouldBeRefused(unknown.IsFailure ? unknown.Error : null, "editorial.course-version-not-found", HttpStatusCode.NotFound);
-        AddFileChapterTests.ShouldBeRefused(empty.IsFailure ? empty.Error : null, "editorial.course-version-not-found", HttpStatusCode.NotFound);
+        AddFileChapterTests.ShouldBeRefused(
+            unknown.IsFailure ? unknown.Error : null,
+            "editorial.course-version-not-found",
+            HttpStatusCode.NotFound);
+        AddFileChapterTests.ShouldBeRefused(
+            empty.IsFailure ? empty.Error : null,
+            "editorial.course-version-not-found",
+            HttpStatusCode.NotFound);
         urls.Uploads.ShouldBeEmpty();
     }
 
@@ -98,9 +122,15 @@ public class RequestThumbnailUploadTests
 
         foreach (var version in new[] { inReview, published })
         {
-            var answered = await Handler().HandleAsync(new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png), TestContext.Current.CancellationToken);
+            var answered = await Handler().HandleAsync(
+                new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
+                TestContext.Current.CancellationToken);
 
-            AddFileChapterTests.ShouldBeRefused(answered.IsFailure ? answered.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict, $"a version {version.Status} gets no upload url");
+            AddFileChapterTests.ShouldBeRefused(
+                answered.IsFailure ? answered.Error : null,
+                "editorial.not-a-draft",
+                HttpStatusCode.Conflict,
+                $"a version {version.Status} gets no upload url");
         }
 
         urls.Uploads.ShouldBeEmpty();

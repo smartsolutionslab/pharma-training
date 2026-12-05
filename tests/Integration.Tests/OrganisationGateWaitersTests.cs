@@ -42,9 +42,22 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         var connectionString = await ConnectionStringAsync(cancellationToken);
         var pharmacy = await RegisterAsync(cancellationToken);
 
-        await using var gate = await LockPharmacyAndMigrationHistoryAsync(connectionString, pharmacy, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
+        await using var gate = await LockPharmacyAndMigrationHistoryAsync(
+            connectionString,
+            pharmacy,
+            cancellationToken);
+        await using var own = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            HoldPharmacy,
+            Pharmacy(pharmacy),
+            cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            ShareMigrationHistory,
+            Nothing(),
+            cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
@@ -63,9 +76,19 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(cancellationToken);
 
         await using var gate = await database.LockPharmacyAsync(pharmacy, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [RowExclusiveMigrationHistory], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
+        await using var own = await WaitingSession.StartAsync(
+            connectionString,
+            [RowExclusiveMigrationHistory],
+            HoldPharmacy,
+            Pharmacy(pharmacy),
+            cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [], ShareMigrationHistory, Nothing(), cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            ShareMigrationHistory,
+            Nothing(),
+            cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
         await database.WaitUntilBlockedAsync(gate, 1, cancellationToken);
@@ -82,9 +105,22 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         var connectionString = await ConnectionStringAsync(cancellationToken);
         var pharmacy = await RegisterAsync(cancellationToken);
 
-        await using var gate = await LockPharmacyAndMigrationHistoryAsync(connectionString, pharmacy, cancellationToken);
-        await using var own = await WaitingSession.StartAsync(connectionString, [ShareIncomingEnvelopes], HoldPharmacy, Pharmacy(pharmacy), cancellationToken);
-        await using var foreign = await WaitingSession.StartAsync(connectionString, [ShareIncomingEnvelopes], ShareMigrationHistory, Nothing(), cancellationToken);
+        await using var gate = await LockPharmacyAndMigrationHistoryAsync(
+            connectionString,
+            pharmacy,
+            cancellationToken);
+        await using var own = await WaitingSession.StartAsync(
+            connectionString,
+            [ShareIncomingEnvelopes],
+            HoldPharmacy,
+            Pharmacy(pharmacy),
+            cancellationToken);
+        await using var foreign = await WaitingSession.StartAsync(
+            connectionString,
+            [ShareIncomingEnvelopes],
+            ShareMigrationHistory,
+            Nothing(),
+            cancellationToken);
         await own.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
@@ -131,12 +167,22 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         await using var gate = await database.LockInvitationRecipientsAsync(cancellationToken);
         await using var first = await StartRecipientAsync(connectionString, address, cancellationToken);
         await first.WaitUntilWaitingAsync(cancellationToken);
-        await using var second = await WaitingSession.StartAsync(connectionString, [], HoldAddress, Address(address), cancellationToken);
+        await using var second = await WaitingSession.StartAsync(
+            connectionString,
+            [],
+            HoldAddress,
+            Address(address),
+            cancellationToken);
         await using var foreign = await StartRecipientAsync(connectionString, another, cancellationToken);
         await second.WaitUntilWaitingAsync(cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
-        (await database.TryWaitUntilBlockedAsync(gate, [address], 2, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeTrue();
+        (await database.TryWaitUntilBlockedAsync(
+            gate,
+            [address],
+            2,
+            TimeSpan.FromSeconds(30),
+            cancellationToken)).ShouldBeTrue();
 
         await gate.CommitAsync(cancellationToken);
         await first.FinishAsync(cancellationToken);
@@ -156,7 +202,12 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
         await using var foreign = await StartRecipientAsync(connectionString, another, cancellationToken);
         await foreign.WaitUntilWaitingAsync(cancellationToken);
 
-        (await database.TryWaitUntilBlockedAsync(gate, [address], 1, TimeSpan.FromSeconds(2), cancellationToken)).ShouldBeFalse();
+        (await database.TryWaitUntilBlockedAsync(
+            gate,
+            [address],
+            1,
+            TimeSpan.FromSeconds(2),
+            cancellationToken)).ShouldBeFalse();
 
         await gate.CommitAsync(cancellationToken);
         await foreign.FinishAsync(cancellationToken);
@@ -166,7 +217,10 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
     /// What an invitation does before the senders' gate (ADR 0036): it holds its address's erasure key, then inserts its
     /// sender's row, here a person no one else has.
     /// </summary>
-    private static Task<WaitingSession> StartSenderAsync(string connectionString, string address, CancellationToken cancellationToken) =>
+    private static Task<WaitingSession> StartSenderAsync(
+        string connectionString,
+        string address,
+        CancellationToken cancellationToken) =>
         WaitingSession.StartAsync(
             connectionString,
             [HoldAddress],
@@ -175,7 +229,10 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
             cancellationToken);
 
     /// <summary>What an invitation of a new address does before the recipients' gate: it holds the address's erasure key, then inserts its recipient row.</summary>
-    private static Task<WaitingSession> StartRecipientAsync(string connectionString, string address, CancellationToken cancellationToken) =>
+    private static Task<WaitingSession> StartRecipientAsync(
+        string connectionString,
+        string address,
+        CancellationToken cancellationToken) =>
         WaitingSession.StartAsync(
             connectionString,
             [HoldAddress],
@@ -184,14 +241,20 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
             cancellationToken);
 
     /// <summary>A gate like <see cref="OrganisationDatabase.LockPharmacyAsync"/> on the pharmacy's row that also holds <c>organisation."__EFMigrationsHistory"</c> in ROW EXCLUSIVE mode.</summary>
-    private static async Task<PharmacyLock> LockPharmacyAndMigrationHistoryAsync(string connectionString, Guid pharmacy, CancellationToken cancellationToken)
+    private static async Task<PharmacyLock> LockPharmacyAndMigrationHistoryAsync(
+        string connectionString,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString);
         try
         {
             await connection.OpenAsync(cancellationToken);
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var row = new NpgsqlCommand("SELECT 1 FROM organisation.pharmacies WHERE id = @pharmacy FOR UPDATE", connection, transaction))
+            await using (var row = new NpgsqlCommand(
+                "SELECT 1 FROM organisation.pharmacies WHERE id = @pharmacy FOR UPDATE",
+                connection,
+                transaction))
             {
                 row.Parameters.AddWithValue("pharmacy", pharmacy);
                 (await row.ExecuteScalarAsync(cancellationToken)).ShouldNotBeNull();
@@ -229,7 +292,10 @@ public class OrganisationGateWaitersTests(AspireFixture aspire)
     private async Task<Guid> RegisterAsync(CancellationToken cancellationToken)
     {
         using var owner = await aspire.CreateHostClientAsync("owner");
-        using var created = await owner.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await owner.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }

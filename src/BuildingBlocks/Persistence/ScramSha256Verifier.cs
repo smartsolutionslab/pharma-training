@@ -26,16 +26,25 @@ public static class ScramSha256Verifier
     /// The verifier of <paramref name="password"/> with the given <paramref name="salt"/>, at PostgreSQL's 4096 iterations:
     /// the same password and salt give the same verifier, which is how it is checked against RFC 7677's example.
     /// </summary>
-    public static string Of(string password, byte[] salt)
+    public static string Of(
+        string password,
+        byte[] salt)
     {
         // SASLprep of printable ASCII is the identity; anything else PostgreSQL would normalize first, which this does not.
         Ensure.That(password)
             .IsNotNullOrWhiteSpace()
-            .Satisfies(value => value.All(character => character is >= ' ' and <= '~'), "The password must be printable ASCII.");
+            .Satisfies(
+                value => value.All(character => character is >= ' ' and <= '~'),
+                "The password must be printable ASCII.");
         Ensure.That(salt).IsNotNull();
         Ensure.That(salt.Length, nameof(salt)).AtLeast(1);
 
-        var salted = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt, Iterations, HashAlgorithmName.SHA256, KeyLength);
+        var salted = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(password),
+            salt,
+            Iterations,
+            HashAlgorithmName.SHA256,
+            KeyLength);
         var clientKey = HMACSHA256.HashData(salted, "Client Key"u8);
         var storedKey = SHA256.HashData(clientKey);
         var serverKey = HMACSHA256.HashData(salted, "Server Key"u8);

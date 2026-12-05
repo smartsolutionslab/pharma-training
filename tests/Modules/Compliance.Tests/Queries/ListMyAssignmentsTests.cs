@@ -62,7 +62,16 @@ public class ListMyAssignmentsTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Items.ShouldBe(
         [
-            new ComplianceMyAssignmentDto(mine.Id.Value, hygiene.Course.Value, "Hygiene", ComplianceAssignmentState.Open, InThreeWeeks, hygiene.Version.Value, false, null, null),
+            new ComplianceMyAssignmentDto(
+                mine.Id.Value,
+                hygiene.Course.Value,
+                "Hygiene",
+                ComplianceAssignmentState.Open,
+                InThreeWeeks,
+                hygiene.Version.Value,
+                false,
+                null,
+                null),
         ]);
         result.Value.TotalCount.ShouldBe(1);
         result.Value.Page.ShouldBe(1);
@@ -214,7 +223,12 @@ public class ListMyAssignmentsTests
         var hygiene = Course("Hygiene");
         var current = Version(hygiene.Course, 2, "Hygiene");
         Started(Anna, hygiene.Course, hygiene.Version, Earlier.Value.AddDays(-10));
-        progress.Certificates.Add(IssuedCertificate.Of(CertificateId.From(Guid.CreateVersion7()), Anna, hygiene.Course, hygiene.Version, Timestamp.From(Earlier.Value.AddDays(-9))));
+        progress.Certificates.Add(IssuedCertificate.Of(
+            CertificateId.From(Guid.CreateVersion7()),
+            Anna,
+            hygiene.Course,
+            hygiene.Version,
+            Timestamp.From(Earlier.Value.AddDays(-9))));
         Assigned(Anna, hygiene.Course, InThreeWeeks);
 
         var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
@@ -286,7 +300,11 @@ public class ListMyAssignmentsTests
     [Fact]
     public async Task A_non_member_is_told_the_pharmacy_does_not_exist()
     {
-        await ComplianceMembers.StartAsync(members, Anna, PharmacyId.From(Guid.CreateVersion7()), MembershipRole.Employee);
+        await ComplianceMembers.StartAsync(
+            members,
+            Anna,
+            PharmacyId.From(Guid.CreateVersion7()),
+            MembershipRole.Employee);
         Assigned(Anna, Course("Hygiene").Course, InThreeWeeks);
 
         var result = await ListAsync(Anna);
@@ -381,7 +399,11 @@ public class ListMyAssignmentsTests
 
         var name = BlobName.From($"course-versions/{latest.Value:D}/thumbnail.webp");
         row.ThumbnailUrl.ShouldBe(SignedFor(name));
-        await urls.Received(1).CreateReadUrlAsync(name, BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/webp"), Arg.Any<CancellationToken>());
+        await urls.Received(1).CreateReadUrlAsync(
+            name,
+            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+            BlobReadHeaders.Attachment("image/webp"),
+            Arg.Any<CancellationToken>());
         urls.ReceivedCalls().Count().ShouldBe(1);
     }
 
@@ -452,7 +474,11 @@ public class ListMyAssignmentsTests
     [Fact]
     public async Task A_non_member_is_refused_before_any_thumbnail_is_looked_up_or_signed()
     {
-        await ComplianceMembers.StartAsync(members, Anna, PharmacyId.From(Guid.CreateVersion7()), MembershipRole.Employee);
+        await ComplianceMembers.StartAsync(
+            members,
+            Anna,
+            PharmacyId.From(Guid.CreateVersion7()),
+            MembershipRole.Employee);
         var hygiene = Course("Hygiene");
         Thumbnail(hygiene.Version, ThumbnailType.Png);
         Assigned(Anna, hygiene.Course, InThreeWeeks);
@@ -473,7 +499,11 @@ public class ListMyAssignmentsTests
         Thumbnail(hygiene.Version, ThumbnailType.Png);
         Assigned(Anna, hygiene.Course, InThreeWeeks);
         var outage = new InvalidOperationException("The identity service did not answer.");
-        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
+        urls.CreateReadUrlAsync(
+            Arg.Any<BlobName>(),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => ListAsync(Anna));
 
@@ -484,7 +514,9 @@ public class ListMyAssignmentsTests
         Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"{value} is not a page.");
 
     private static PageSize PageSizeOf(int value) =>
-        PageSize.TryFrom(value, out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
+        PageSize.TryFrom(
+            value,
+            out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
 
     /// <summary>A course Compliance holds version 1 of, under the title; answers the course and that version.</summary>
     private (CourseId Course, CourseVersionId Version) Course(string title)
@@ -494,7 +526,11 @@ public class ListMyAssignmentsTests
     }
 
     /// <summary>A further version of the course Compliance holds, with its number, title and description, if any.</summary>
-    private CourseVersionId Version(CourseId course, int number, string title, string? description = null)
+    private CourseVersionId Version(
+        CourseId course,
+        int number,
+        string title,
+        string? description = null)
     {
         var version = CourseVersionId.From(Guid.CreateVersion7());
         courses.Versions.Add(CourseVersion.Published(
@@ -508,14 +544,20 @@ public class ListMyAssignmentsTests
     }
 
     /// <summary>A thumbnail Compliance copied and recorded for the version.</summary>
-    private void Thumbnail(CourseVersionId version, ThumbnailType type) =>
+    private void Thumbnail(
+        CourseVersionId version,
+        ThumbnailType type) =>
         courses.Thumbnails.Add(CourseVersionThumbnail.Of(version, type));
 
     /// <summary>Signs any name with a URL that names it, so a test sees which copy was signed.</summary>
     private static IBlobUrls SigningUrls()
     {
         var urls = Substitute.For<IBlobUrls>();
-        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>())
+        urls.CreateReadUrlAsync(
+            Arg.Any<BlobName>(),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new BlobUrl(SignedFor(call.Arg<BlobName>()), Now.AddMinutes(15))));
         return urls;
     }
@@ -523,18 +565,43 @@ public class ListMyAssignmentsTests
     private static Uri SignedFor(BlobName name) => new($"https://compliance.blob.example/compliance/{name.Value}?sp=r&sig=signed");
 
     /// <summary>An assignment of the course to the learner, assigned earlier and stored; the caller moves it on.</summary>
-    private Assignment Assigned(PersonId learner, CourseId course, DateOnly dueDate, PharmacyId? pharmacy = null)
+    private Assignment Assigned(
+        PersonId learner,
+        CourseId course,
+        DateOnly dueDate,
+        PharmacyId? pharmacy = null)
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), learner, pharmacy ?? Pharmacy, course, DueDate.From(dueDate), null, Manager, Earlier).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            learner,
+            pharmacy ?? Pharmacy,
+            course,
+            DueDate.From(dueDate),
+            null,
+            Manager,
+            Earlier).Value;
         assignments.Stored.Add(assignment);
         return assignment;
     }
 
     /// <summary>Compliance's copy of a session Learning started for the learner on that version of the course.</summary>
-    private void Started(PersonId learner, CourseId course, CourseVersionId version, DateTimeOffset at) =>
-        progress.Starts.Add(LearningSessionStart.Of(LearningSessionId.From(Guid.CreateVersion7()), learner, course, version, Timestamp.From(at)));
+    private void Started(
+        PersonId learner,
+        CourseId course,
+        CourseVersionId version,
+        DateTimeOffset at) =>
+        progress.Starts.Add(LearningSessionStart.Of(
+            LearningSessionId.From(Guid.CreateVersion7()),
+            learner,
+            course,
+            version,
+            Timestamp.From(at)));
 
-    private Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> ListAsync(PersonId learner, Page? page = null, PageSize? pageSize = null, TimeProvider? clock = null) =>
+    private Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> ListAsync(
+        PersonId learner,
+        Page? page = null,
+        PageSize? pageSize = null,
+        TimeProvider? clock = null) =>
         new ListMyAssignmentsHandler(members, assignments, courses, progress, urls, clock ?? time).HandleAsync(
             new ListMyAssignments(learner, Pharmacy, page ?? Page.First, pageSize ?? PageSize.Default),
             TestContext.Current.CancellationToken);

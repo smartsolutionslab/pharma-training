@@ -35,15 +35,25 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
         reopened.Status.ShouldBe("InProgress");
         var chapters = reopened.Chapters.ToDictionary(chapter => chapter.ChapterId);
         (chapters[pdf].Completed, chapters[pdf].ProgressPercent).ShouldBe((false, 0));
-        (chapters[ChapterOf(session.Published, "Text")].Completed, chapters[ChapterOf(session.Published, "Text")].ProgressPercent).ShouldBe((true, 100));
-        (chapters[ChapterOf(session.Published, "Video")].Completed, chapters[ChapterOf(session.Published, "Video")].ProgressPercent).ShouldBe((true, 95));
+        (chapters[ChapterOf(
+            session.Published,
+            "Text")].Completed, chapters[ChapterOf(session.Published, "Text")].ProgressPercent).ShouldBe((true, 100));
+        (chapters[ChapterOf(
+            session.Published,
+            "Video")].Completed, chapters[ChapterOf(session.Published, "Video")].ProgressPercent).ShouldBe((true, 95));
 
         await ReportOkAsync(client, session.Id, pdf, 100, cancellationToken);
         (await ReadAsync(client, session.Id, cancellationToken)).Status.ShouldBe("ContentCompleted");
 
         var marker = await CompletedSessionAsync(client, cancellationToken);
-        var received = await Broker.ReceiveUntilAsync<JsonElement>(channel, queue, message => SessionOf(message) == marker.Id, cancellationToken);
-        received.Count(message => SessionOf(message) == session.Id).ShouldBe(2, "the content was not announced complete a second time after the reopened chapter was worked through");
+        var received = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            queue,
+            message => SessionOf(message) == marker.Id,
+            cancellationToken);
+        received.Count(message => SessionOf(message) == session.Id).ShouldBe(
+            2,
+            "the content was not announced complete a second time after the reopened chapter was worked through");
     }
 
     [Fact]
@@ -61,7 +71,11 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
         await SendAsync(ExhaustedType, exhausted, cancellationToken);
 
         (await ReadAsync(client, session.Id, cancellationToken)).Status.ShouldBe("ContentCompleted");
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'chapters_reopened'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'chapters_reopened'",
+            session.Id,
+            cancellationToken))
             .ShouldBe(1);
     }
 
@@ -76,8 +90,15 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
         await SendAsync(PassedType, Passed(client, session), cancellationToken);
 
         (await ReadAsync(client, session.Id, cancellationToken)).Status.ShouldBe("Finished");
-        using var reported = await ReportProgressAsync(client, session.Id, ChapterOf(session.Published, "Video"), 100, cancellationToken);
-        reported.StatusCode.ShouldBe(HttpStatusCode.Conflict, await reported.Content.ReadAsStringAsync(cancellationToken));
+        using var reported = await ReportProgressAsync(
+            client,
+            session.Id,
+            ChapterOf(session.Published, "Video"),
+            100,
+            cancellationToken);
+        reported.StatusCode.ShouldBe(
+            HttpStatusCode.Conflict,
+            await reported.Content.ReadAsStringAsync(cancellationToken));
         (await EditorialWorkflow.CodeOfAsync(reported, cancellationToken)).ShouldBe("learning.session-finished");
     }
 
@@ -90,21 +111,39 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
         var session = await CompletedSessionAsync(client, cancellationToken);
         await SendAsync(PassedType, Passed(client, session), cancellationToken);
 
-        await SendAsync(ExhaustedType, Exhausted(client, session, Guid.CreateVersion7(), ChapterOf(session.Published, "Pdf")), cancellationToken);
+        await SendAsync(
+            ExhaustedType,
+            Exhausted(client, session, Guid.CreateVersion7(), ChapterOf(session.Published, "Pdf")),
+            cancellationToken);
 
         var read = await ReadAsync(client, session.Id, cancellationToken);
         read.Status.ShouldBe("Finished");
         read.Chapters.ShouldAllBe(chapter => chapter.Completed);
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'session_finished'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'session_finished'",
+            session.Id,
+            cancellationToken))
             .ShouldBe(1);
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'chapters_reopened'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'chapters_reopened'",
+            session.Id,
+            cancellationToken))
             .ShouldBe(0);
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'exhaustion_noted'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'exhaustion_noted'",
+            session.Id,
+            cancellationToken))
             .ShouldBe(0);
     }
 
     /// <summary>Sends the event as Assessment under a new envelope id and waits until Learning's inbox has handled it.</summary>
-    private async Task SendAsync<T>(string type, T message, CancellationToken cancellationToken)
+    private async Task SendAsync<T>(
+        string type,
+        T message,
+        CancellationToken cancellationToken)
     {
         var messageId = Guid.CreateVersion7();
         await Broker.SendAsync(aspire, type, message, messageId, cancellationToken);
@@ -112,7 +151,11 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
     }
 
     /// <summary>Assessment's <c>AttemptsExhaustedV1</c> as camelCase JSON, its event identifier named, so a resend carries the same one.</summary>
-    private static object Exhausted(HttpClient client, CompletedSession session, Guid eventIdentifier, params Guid[] failedChapters) =>
+    private static object Exhausted(
+        HttpClient client,
+        CompletedSession session,
+        Guid eventIdentifier,
+        params Guid[] failedChapters) =>
         new
         {
             sessionId = session.Id,
@@ -123,7 +166,9 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
             metadata = new { eventIdentifier, occurredAt = TimeProvider.System.GetUtcNow() },
         };
 
-    private static object Passed(HttpClient client, CompletedSession session) =>
+    private static object Passed(
+        HttpClient client,
+        CompletedSession session) =>
         new
         {
             attemptId = Guid.CreateVersion7(),
@@ -140,7 +185,11 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
     /// Binds a queue of the test's own to Learning's <c>ContentCompletedV1</c>, once a session of the listener's own has
     /// completed, so Learning has sent the event and Wolverine has declared its exchange.
     /// </summary>
-    private async Task<string> ListenToCompletionsAsync(HttpClient client, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
+    private async Task<string> ListenToCompletionsAsync(
+        HttpClient client,
+        BrokerConnection connection,
+        BrokerChannel channel,
+        CancellationToken cancellationToken)
     {
         await CompletedSessionAsync(client, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CompletedExchange, cancellationToken);
@@ -148,7 +197,9 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
     }
 
     /// <summary>A session of a newly published version that the learner worked through: text and PDF to the end, the video to 95 %.</summary>
-    private async Task<CompletedSession> CompletedSessionAsync(HttpClient client, CancellationToken cancellationToken)
+    private async Task<CompletedSession> CompletedSessionAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         var published = Published(Guid.CreateVersion7(), ShortVideoSeconds);
         await DeliverAsync(aspire, published, cancellationToken);
@@ -163,14 +214,22 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
         return new CompletedSession(session.Id, published);
     }
 
-    private static async Task<SessionBody> ReadAsync(HttpClient client, Guid session, CancellationToken cancellationToken)
+    private static async Task<SessionBody> ReadAsync(
+        HttpClient client,
+        Guid session,
+        CancellationToken cancellationToken)
     {
         using var read = await ReadSessionAsync(client, session, cancellationToken);
         read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync(cancellationToken));
         return await BodyOfAsync(read, cancellationToken);
     }
 
-    private static async Task ReportOkAsync(HttpClient client, Guid session, Guid chapter, int percent, CancellationToken cancellationToken)
+    private static async Task ReportOkAsync(
+        HttpClient client,
+        Guid session,
+        Guid chapter,
+        int percent,
+        CancellationToken cancellationToken)
     {
         using var reported = await ReportProgressAsync(client, session, chapter, percent, cancellationToken);
         reported.StatusCode.ShouldBe(HttpStatusCode.OK, await reported.Content.ReadAsStringAsync(cancellationToken));
@@ -178,7 +237,11 @@ public class LearningTestOutcomesTests(AspireFixture aspire)
 
     private static Guid SessionOf(JsonElement message) => message.GetProperty("sessionId").GetGuid();
 
-    private static Guid ChapterOf(PublishedEvent published, string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
+    private static Guid ChapterOf(
+        PublishedEvent published,
+        string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
 
-    private sealed record CompletedSession(Guid Id, PublishedEvent Published);
+    private sealed record CompletedSession(
+        Guid Id,
+        PublishedEvent Published);
 }

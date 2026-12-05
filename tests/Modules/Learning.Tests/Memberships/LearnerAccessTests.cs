@@ -20,7 +20,10 @@ public class LearnerAccessTests
     {
         memberships.Hold(MembershipCopyRows.Started(Anna));
 
-        var access = await LearnerAccess.RequireActiveMemberAsync(memberships, Anna, TestContext.Current.CancellationToken);
+        var access = await LearnerAccess.RequireActiveMemberAsync(
+            memberships,
+            Anna,
+            TestContext.Current.CancellationToken);
 
         access.IsSuccess.ShouldBeTrue();
         access.Value.ShouldBe(Unit.Value);
@@ -31,7 +34,10 @@ public class LearnerAccessTests
     {
         memberships.Hold(MembershipCopyRows.Started(PersonId.From(Guid.CreateVersion7())));
 
-        var access = await LearnerAccess.RequireActiveMemberAsync(memberships, Anna, TestContext.Current.CancellationToken);
+        var access = await LearnerAccess.RequireActiveMemberAsync(
+            memberships,
+            Anna,
+            TestContext.Current.CancellationToken);
 
         access.IsSuccess.ShouldBeFalse();
         access.Error.ShouldBe(LearningSessionFailures.MembershipMissing());
@@ -47,7 +53,10 @@ public class LearnerAccessTests
         memberships.Hold(member);
         memberships.Hold(MembershipCopyRows.EndingOf(member));
 
-        var access = await LearnerAccess.RequireActiveMemberAsync(memberships, Anna, TestContext.Current.CancellationToken);
+        var access = await LearnerAccess.RequireActiveMemberAsync(
+            memberships,
+            Anna,
+            TestContext.Current.CancellationToken);
 
         access.IsSuccess.ShouldBeFalse();
         access.Error.Code.ShouldBe("learning.membership-missing");
@@ -62,7 +71,10 @@ public class LearnerAccessTests
         memberships.Hold(MembershipCopyRows.EndingOf(ended));
         memberships.Hold(MembershipCopyRows.Started(Anna));
 
-        var access = await LearnerAccess.RequireActiveMemberAsync(memberships, Anna, TestContext.Current.CancellationToken);
+        var access = await LearnerAccess.RequireActiveMemberAsync(
+            memberships,
+            Anna,
+            TestContext.Current.CancellationToken);
 
         access.IsSuccess.ShouldBeTrue();
     }

@@ -41,12 +41,18 @@ public class InvitationLinkLimitDeadLettersAtOnceTests
     {
         using var host = new ConfiguredHost();
 
-        var continuation = FirstContinuation(host.Failures, new InvalidOperationException("The database did not answer."), attempt: 1);
+        var continuation = FirstContinuation(
+            host.Failures,
+            new InvalidOperationException("The database did not answer."),
+            attempt: 1);
 
         continuation.ShouldBe(ScheduledRetry, $"the policy: {Describe(host.Failures)}");
     }
 
-    private static string FirstContinuation(FailureRuleCollection failures, Exception failure, int attempt)
+    private static string FirstContinuation(
+        FailureRuleCollection failures,
+        Exception failure,
+        int attempt)
     {
         var envelope = new Envelope { Attempts = attempt };
         foreach (var rule in failures)
@@ -60,7 +66,9 @@ public class InvitationLinkLimitDeadLettersAtOnceTests
         return "none: Wolverine's default";
     }
 
-    private static string Describe(FailureRuleCollection failures) => string.Join(" | ", failures.Select(rule => rule.ToString()));
+    private static string Describe(FailureRuleCollection failures) => string.Join(
+        " | ",
+        failures.Select(rule => rule.ToString()));
 
     /// <summary>
     /// The Organisation service host with its services built but nothing started: no hosted service runs, so the

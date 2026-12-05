@@ -6,4 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Edge;
 /// run mode), which the demo seeder checks before it sends a credential to staging. A schema name no module uses, so the
 /// OpenAPI document and the generated client name it.
 /// </summary>
-public sealed record FrontendConfiguration(string OidcAuthority, string ClientId, string Environment);
+public sealed record FrontendConfiguration(
+    string OidcAuthority,
+    string ClientId,
+    string Environment);

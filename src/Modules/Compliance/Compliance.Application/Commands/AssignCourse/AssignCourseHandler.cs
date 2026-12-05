@@ -31,27 +31,25 @@ public sealed class AssignCourseHandler(
     TimeProvider time)
     : ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto, ApiError>>
 {
-    public async Task<Result<ComplianceCourseAssignmentDto, ApiError>> HandleAsync(AssignCourse command, CancellationToken cancellationToken)
+    public async Task<Result<ComplianceCourseAssignmentDto, ApiError>> HandleAsync(
+        AssignCourse command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
         Ensure.That(command.Learners).IsNotNull();
 
         List<PersonId> learners = [.. command.Learners.Distinct()];
-        if (learners.Count == 0)
-        {
-            return Failure(AssignmentFailures.NoLearners());
-        }
+        if (learners.Count == 0) return Failure(AssignmentFailures.NoLearners());
 
-        if (learners.Count > AssignCourse.MaximumLearners)
-        {
-            return Failure(AssignmentFailures.TooManyLearners());
-        }
+        if (learners.Count > AssignCourse.MaximumLearners) return Failure(AssignmentFailures.TooManyLearners());
 
-        var access = await ComplianceAccess.RequireAsync(members, command.By, command.Pharmacy, Capability.AssignCourses, cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        var access = await ComplianceAccess.RequireAsync(
+            members,
+            command.By,
+            command.Pharmacy,
+            Capability.AssignCourses,
+            cancellationToken);
+        if (access.IsFailure) return Failure(access.Error);
 
         var now = Timestamp.From(time.GetUtcNow());
         var today = now.DayInGermany();
@@ -66,10 +64,7 @@ public sealed class AssignCourseHandler(
         }
 
         var course = await courses.FindCourseAsync(command.Course, cancellationToken);
-        if (!course.HasValue)
-        {
-            return Failure(AssignmentFailures.CourseNotFound(command.Course.Value));
-        }
+        if (!course.HasValue) return Failure(AssignmentFailures.CourseNotFound(command.Course.Value));
 
         if (!course.Value.CurrentVersion().HasValue)
         {
@@ -77,7 +72,11 @@ public sealed class AssignCourseHandler(
         }
 
         var activeMembers = await members.ActiveMembersAsync(command.Pharmacy, learners, cancellationToken);
-        var alreadyActive = await assignments.ActiveLearnersAsync(command.Pharmacy, command.Course, learners, cancellationToken);
+        var alreadyActive = await assignments.ActiveLearnersAsync(
+            command.Pharmacy,
+            command.Course,
+            learners,
+            cancellationToken);
 
         List<Assignment> created = [];
         List<LearnerAssigned> assigned = [];
@@ -92,15 +91,22 @@ public sealed class AssignCourseHandler(
 
             if (alreadyActive.Contains(learner))
             {
-                refused.Add(new LearnerRefused(learner, AssignmentFailures.AlreadyActive(AssignmentErrors.AlreadyActive(learner, command.Course))));
+                refused.Add(new LearnerRefused(
+                    learner,
+                    AssignmentFailures.AlreadyActive(AssignmentErrors.AlreadyActive(learner, command.Course))));
                 continue;
             }
 
-            var assignment = Assignment.Assign(AssignmentId.New(), learner, command.Pharmacy, command.Course, command.DueDate, command.Recurrence, command.By, now);
-            if (assignment.IsFailure)
-            {
-                return Failure(AssignmentFailures.From(assignment.Error));
-            }
+            var assignment = Assignment.Assign(
+                AssignmentId.New(),
+                learner,
+                command.Pharmacy,
+                command.Course,
+                command.DueDate,
+                command.Recurrence,
+                command.By,
+                now);
+            if (assignment.IsFailure) return Failure(AssignmentFailures.From(assignment.Error));
 
             created.Add(assignment.Value);
             assigned.Add(new LearnerAssigned(learner, assignment.Value.Id));
@@ -118,10 +124,7 @@ public sealed class AssignCourseHandler(
             }
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-            if (saved.IsFailure)
-            {
-                return Failure(AssignmentFailures.LostRace(saved.Error));
-            }
+            if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
         }
 
         return Success(new AssignmentBatch(assigned, refused).ToDto());

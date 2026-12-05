@@ -23,7 +23,10 @@ public sealed class ConsumerProbe : IDisposable
 
     private readonly string directory;
 
-    private ConsumerProbe(string directory, string application, string contracts)
+    private ConsumerProbe(
+        string directory,
+        string application,
+        string contracts)
     {
         this.directory = directory;
         Application = application;
@@ -37,7 +40,9 @@ public sealed class ConsumerProbe : IDisposable
     public string Contracts { get; }
 
     /// <summary>Compiles <paramref name="source"/> as the Application of the module <paramref name="module"/>.</summary>
-    public static ConsumerProbe Compile(string module, string source)
+    public static ConsumerProbe Compile(
+        string module,
+        string source)
     {
         var contracts = typeof(MessagingTopology).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Where(attribute => attribute.Key == MetadataKey)
@@ -47,7 +52,9 @@ public sealed class ConsumerProbe : IDisposable
         List<MetadataReference> references =
         [
             .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-                .Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(path) == "netstandard.dll")
+                .Where(path => Path.GetFileName(path).StartsWith(
+                    "System.",
+                    StringComparison.Ordinal) || Path.GetFileName(path) == "netstandard.dll")
                 .Select(path => MetadataReference.CreateFromFile(path)),
             MetadataReference.CreateFromFile(contracts),
         ];
@@ -62,14 +69,22 @@ public sealed class ConsumerProbe : IDisposable
 
     public void Dispose() => Directory.Delete(directory, recursive: true);
 
-    private static void Emit(string name, string source, IEnumerable<MetadataReference> references, string path)
+    private static void Emit(
+        string name,
+        string source,
+        IEnumerable<MetadataReference> references,
+        string path)
     {
         var compilation = CSharpCompilation.Create(
             name,
             [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
         var result = compilation.Emit(path, cancellationToken: TestContext.Current.CancellationToken);
-        result.Success.ShouldBeTrue(string.Join(Environment.NewLine, result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+        result.Success.ShouldBeTrue(string.Join(
+            Environment.NewLine,
+            result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
     }
 }

@@ -261,7 +261,9 @@ public class ExaminationTests
     private static void StartAttempt(Examination examination) =>
         examination.StartAttempt(AttemptId.New(), [Q2, Q1], Now).IsSuccess.ShouldBeTrue();
 
-    private static void Fail(Examination examination, QuestionVersionId wrong)
+    private static void Fail(
+        Examination examination,
+        QuestionVersionId wrong)
     {
         StartAttempt(examination);
         examination.Answer(Q1, wrong == Q1 ? [D] : [A], Now);

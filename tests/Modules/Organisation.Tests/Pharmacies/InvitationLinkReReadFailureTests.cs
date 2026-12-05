@@ -31,10 +31,14 @@ public class InvitationLinkReReadFailureTests
         var dropped = new TimeoutException("The database did not answer the re-read.");
         store.OnCommit(() => store.FailNextFind(dropped));
 
-        var thrown = await Should.ThrowAsync<TimeoutException>(() => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<TimeoutException>(() => Consumer().HandleAsync(
+            Request(pharmacy, membership),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(dropped);
-        Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty("a link whose mail was never sent was left behind after the re-read failed");
+        Stored(
+            pharmacy,
+            membership).InvitationLinks.ShouldBeEmpty("a link whose mail was never sent was left behind after the re-read failed");
         store.Commits.ShouldBe(2, "the link's withdrawal was not committed after the re-read failed");
         await mails.DidNotReceive().SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
     }
@@ -51,15 +55,21 @@ public class InvitationLinkReReadFailureTests
             var thrown = await Should.ThrowAsync<Exception>(
                 () => Consumer().HandleAsync(Request(pharmacy, membership), TestContext.Current.CancellationToken),
                 $"attempt {attempt} did not fail");
-            thrown.ShouldBeSameAs(dropped, $"attempt {attempt} threw {thrown.GetType().Name} ({thrown.Message}) instead of the re-read's failure");
+            thrown.ShouldBeSameAs(
+                dropped,
+                $"attempt {attempt} threw {thrown.GetType().Name} ({thrown.Message}) instead of the re-read's failure");
         }
 
         Stored(pharmacy, membership).InvitationLinks.ShouldBeEmpty();
         await mails.DidNotReceive().SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
-        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains("invitation-link-limit-reached", StringComparison.Ordinal));
+        logger.Collector.GetSnapshot().ShouldNotContain(record => record.Message.Contains(
+            "invitation-link-limit-reached",
+            StringComparison.Ordinal));
     }
 
-    private static InvitationMailRequestedV1 Request(Pharmacy pharmacy, MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
+    private static InvitationMailRequestedV1 Request(
+        Pharmacy pharmacy,
+        MembershipId membership) => new(membership.Value, pharmacy.Id.Value);
 
     private static FrontendLinks Links() => new(new ConfigurationBuilder()
         .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
@@ -73,7 +83,9 @@ public class InvitationLinkReReadFailureTests
         return (pharmacy, membership);
     }
 
-    private Membership Stored(Pharmacy pharmacy, MembershipId membership) =>
+    private Membership Stored(
+        Pharmacy pharmacy,
+        MembershipId membership) =>
         store.Stored.Single(stored => stored.Id == pharmacy.Id).Membership(membership);
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);

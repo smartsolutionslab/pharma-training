@@ -21,7 +21,9 @@ public static class ServiceBusTrace
     public static string? Directory(string? variable) => string.IsNullOrWhiteSpace(variable) ? null : Path.GetFullPath(variable);
 
     /// <summary>The environment a service host is given to trace its receive links into <paramref name="directory"/>.</summary>
-    public static IReadOnlyDictionary<string, string> EnvironmentFor(string service, string directory)
+    public static IReadOnlyDictionary<string, string> EnvironmentFor(
+        string service,
+        string directory)
     {
         Ensure.That(service).IsNotNullOrWhiteSpace();
         Ensure.That(directory).IsNotNullOrWhiteSpace();

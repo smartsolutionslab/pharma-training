@@ -23,26 +23,38 @@ public sealed class RetryLaterEndpoints : IEndpoint
         Ensure.That(endpoints).IsNotNull();
 
         endpoints.MapGet("/later", (TimeProvider time) =>
-            Result<string, ApiError>.Failure(ApiError.RetryLater(new TooSoon(), time.GetUtcNow() + Wait)).ToHttpResult());
+            Result<string, ApiError>.Failure(ApiError.RetryLater(
+                new TooSoon(),
+                time.GetUtcNow() + Wait)).ToHttpResult());
 
         // Refused on another clock than the host's, as the database's: the refusal carries the instant it was refused at.
         endpoints.MapGet("/later-ahead", (TimeProvider time) =>
         {
             var refusedAt = time.GetUtcNow() + Ahead;
-            return Result<string, ApiError>.Failure(ApiError.RetryLater(new TooSoon(), refusedAt + Wait, refusedAt)).ToHttpResult();
+            return Result<string, ApiError>.Failure(ApiError.RetryLater(
+                new TooSoon(),
+                refusedAt + Wait,
+                refusedAt)).ToHttpResult();
         });
 
         endpoints.MapGet("/later-behind", (TimeProvider time) =>
         {
             var refusedAt = time.GetUtcNow() - Behind;
-            return Result<string, ApiError>.Failure(ApiError.RetryLater(new TooSoon(), refusedAt + Wait, refusedAt)).ToHttpResult();
+            return Result<string, ApiError>.Failure(ApiError.RetryLater(
+                new TooSoon(),
+                refusedAt + Wait,
+                refusedAt)).ToHttpResult();
         });
 
         endpoints.MapGet("/past", (TimeProvider time) =>
-            Result<string, ApiError>.Failure(ApiError.RetryLater(new TooSoon(), time.GetUtcNow() - TimeSpan.FromSeconds(5))).ToHttpResult());
+            Result<string, ApiError>.Failure(ApiError.RetryLater(
+                new TooSoon(),
+                time.GetUtcNow() - TimeSpan.FromSeconds(5))).ToHttpResult());
 
         endpoints.MapPost("/later-create", (TimeProvider time) =>
-            Result<string, ApiError>.Failure(ApiError.RetryLater(new TooSoon(), time.GetUtcNow() + Wait)).ToCreatedHttpResult(value => $"/refusals/{value}"));
+            Result<string, ApiError>.Failure(ApiError.RetryLater(
+                new TooSoon(),
+                time.GetUtcNow() + Wait)).ToCreatedHttpResult(value => $"/refusals/{value}"));
 
         endpoints.MapGet("/conflict", () =>
             Result<string, ApiError>.Failure(ApiError.From(new TooSoon(), HttpStatusCode.Conflict)).ToHttpResult());

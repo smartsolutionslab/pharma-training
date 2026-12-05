@@ -53,51 +53,50 @@ public static class AuthProxy
         $"/admin/realms/{Realm}/users/{{id:guid}}/role-mappings/realm/available",
     ];
 
-    /// <summary>Published, the auth proxy in front of <paramref name="keycloak"/>, which it names as its hostname; null in run mode.</summary>
-    public static IResourceBuilder<YarpResource>? AddAuthProxy(this IDistributedApplicationBuilder builder, IResourceBuilder<ContainerResource> keycloak)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(keycloak);
-
-        if (!builder.ExecutionContext.IsPublishMode)
+        /// <summary>Published, the auth proxy in front of <paramref name="keycloak"/>, which it names as its hostname; null in run mode.</summary>
+        public IResourceBuilder<YarpResource>? AddAuthProxy(IResourceBuilder<ContainerResource> keycloak)
         {
-            return null;
-        }
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentNullException.ThrowIfNull(keycloak);
 
-        var endpoint = keycloak.GetEndpoint("http");
-        var auth = builder.AddYarp(Name)
-            .WithImageTag(ImageTag)
-            .WithImageSHA256(ImageDigest)
-            .WithExternalHttpEndpoints()
-            .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")
-            .WithConfiguration(yarp =>
-            {
-                // Keycloak's endpoint as its address, which the publisher resolves to Keycloak's internal URL; an
-                // EndpointReference alone would become a service-discovery name.
-                var cluster = yarp.AddCluster(keycloak.Resource.Name, ReferenceExpression.Create($"{endpoint}"));
-                var paths = builder.Environment.EnvironmentName == DatabaseServerSize.Staging ? [.. Paths, .. StagingAdminPaths] : Paths;
-                foreach (var path in paths)
+            if (!builder.ExecutionContext.IsPublishMode) return null;
+
+            var endpoint = keycloak.GetEndpoint("http");
+            var auth = builder.AddYarp(Name)
+                .WithImageTag(ImageTag)
+                .WithImageSHA256(ImageDigest)
+                .WithExternalHttpEndpoints()
+                .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")
+                .WithConfiguration(yarp =>
                 {
-                    yarp.AddRoute(path, cluster);
-                }
-            })
-            .PublishAsAzureContainerApp((_, app) => app.Template.Scale.MinReplicas = 1);
-        keycloak.WithEnvironment("KC_HOSTNAME", PublicAddresses.Of(auth));
-        return auth;
+                    // Keycloak's endpoint as its address, which the publisher resolves to Keycloak's internal URL; an
+                    // EndpointReference alone would become a service-discovery name.
+                    var cluster = yarp.AddCluster(keycloak.Resource.Name, ReferenceExpression.Create($"{endpoint}"));
+                    var paths = builder.Environment.EnvironmentName == DatabaseServerSize.Staging ? [.. Paths, .. StagingAdminPaths] : Paths;
+                    foreach (var path in paths)
+                    {
+                        yarp.AddRoute(path, cluster);
+                    }
+                })
+                .PublishAsAzureContainerApp((_, app) => app.Template.Scale.MinReplicas = 1);
+            keycloak.WithEnvironment("KC_HOSTNAME", PublicAddresses.Of(auth));
+            return auth;
+        }
     }
 
     /// <summary>
     /// The issuer the edge and every service validate tokens from: published, the auth proxy's public address; in run mode
     /// Keycloak's own endpoint.
     /// </summary>
-    public static ReferenceExpression Authority(IResourceBuilder<ContainerResource> keycloak, IResourceBuilder<YarpResource>? auth)
+    public static ReferenceExpression Authority(
+        IResourceBuilder<ContainerResource> keycloak,
+        IResourceBuilder<YarpResource>? auth)
     {
         ArgumentNullException.ThrowIfNull(keycloak);
 
-        if (auth is null)
-        {
-            return ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/pharma-training");
-        }
+        if (auth is null) return ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/pharma-training");
 
         var expression = new ReferenceExpressionBuilder();
         expression.AppendValueProvider(PublicAddresses.Of(auth));

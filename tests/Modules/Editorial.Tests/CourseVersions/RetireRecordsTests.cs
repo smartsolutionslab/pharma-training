@@ -23,7 +23,10 @@ public class RetireRecordsTests
         version.Status.ShouldBe(CourseVersionStatus.Retired);
         version.RetiredBy.ShouldBe(Approver);
         version.RetiredAt.ShouldBe(Later);
-        version.DomainEvents.OfType<CourseVersionRetired>().ShouldHaveSingleItem().ShouldBe(new CourseVersionRetired(version.Id, version.Course, Approver));
+        version.DomainEvents.OfType<CourseVersionRetired>().ShouldHaveSingleItem().ShouldBe(new CourseVersionRetired(
+            version.Id,
+            version.Course,
+            Approver));
     }
 
     [Fact]

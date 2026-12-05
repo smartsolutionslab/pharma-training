@@ -22,7 +22,11 @@ public class LearningCourseVersionCopiesTests(AspireFixture aspire)
         (await ChaptersAsync(published.CourseVersionId, cancellationToken)).ShouldBe(
             [.. published.Chapters
                 .OrderBy(chapter => chapter.Position)
-                .Select(chapter => new ChapterRow(chapter.ChapterId, chapter.Position, chapter.Kind, chapter.VideoDurationSeconds))]);
+                .Select(chapter => new ChapterRow(
+                    chapter.ChapterId,
+                    chapter.Position,
+                    chapter.Kind,
+                    chapter.VideoDurationSeconds))]);
     }
 
     [Fact]
@@ -33,17 +37,26 @@ public class LearningCourseVersionCopiesTests(AspireFixture aspire)
         await DeliverAsync(aspire, published, cancellationToken);
 
         // The same version again, under another envelope id and with other chapters, so the inbox lets it through to the consumer.
-        await DeliverAsync(aspire, published with { VersionNumber = 2, Chapters = [published.Chapters[1] with { ChapterId = Guid.CreateVersion7() }] }, cancellationToken);
+        await DeliverAsync(
+            aspire,
+            published with { VersionNumber = 2, Chapters = [published.Chapters[1] with { ChapterId = Guid.CreateVersion7() }] },
+            cancellationToken);
 
-        (await VersionsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem().VersionNumber.ShouldBe(published.VersionNumber);
+        (await VersionsAsync(
+            published.CourseVersionId,
+            cancellationToken)).ShouldHaveSingleItem().VersionNumber.ShouldBe(published.VersionNumber);
         (await ChaptersAsync(published.CourseVersionId, cancellationToken)).Select(chapter => chapter.ChapterId)
             .ShouldBe(published.Chapters.Select(chapter => chapter.ChapterId), ignoreOrder: true);
     }
 
-    private async Task<List<VersionRow>> VersionsAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    private async Task<List<VersionRow>> VersionsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select course_id, version_number from learning.course_versions where id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "select course_id, version_number from learning.course_versions where id = @id",
+            connection);
         command.Parameters.AddWithValue("id", courseVersionId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         List<VersionRow> rows = [];
@@ -55,7 +68,9 @@ public class LearningCourseVersionCopiesTests(AspireFixture aspire)
         return rows;
     }
 
-    private async Task<List<ChapterRow>> ChaptersAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    private async Task<List<ChapterRow>> ChaptersAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -66,13 +81,23 @@ public class LearningCourseVersionCopiesTests(AspireFixture aspire)
         List<ChapterRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new ChapterRow(reader.GetGuid(0), reader.GetInt32(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetInt32(3)));
+            rows.Add(new ChapterRow(
+                reader.GetGuid(0),
+                reader.GetInt32(1),
+                reader.GetString(2),
+                reader.IsDBNull(3) ? null : reader.GetInt32(3)));
         }
 
         return rows;
     }
 
-    private sealed record VersionRow(Guid CourseId, int VersionNumber);
+    private sealed record VersionRow(
+        Guid CourseId,
+        int VersionNumber);
 
-    private sealed record ChapterRow(Guid ChapterId, int Position, string Kind, int? VideoDurationSeconds);
+    private sealed record ChapterRow(
+        Guid ChapterId,
+        int Position,
+        string Kind,
+        int? VideoDurationSeconds);
 }

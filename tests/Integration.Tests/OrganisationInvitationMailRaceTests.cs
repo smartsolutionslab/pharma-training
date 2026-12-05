@@ -43,7 +43,10 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var address = Invitee();
         var membership = await InviteAsync(owner, pharmacy, address, cancellationToken);
-        var first = HashOf(TokenIn((await mailpit.MessagesToAsync(address, 1, cancellationToken)).ShouldHaveSingleItem()));
+        var first = HashOf(TokenIn((await mailpit.MessagesToAsync(
+            address,
+            1,
+            cancellationToken)).ShouldHaveSingleItem()));
         var request = await database.MailRequestEnvelopeAsync(membership, cancellationToken);
 
         // Unmarked, the redelivered request issues a link for the first version again instead of being skipped as mailed.
@@ -67,20 +70,28 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
         using (renewed)
         {
             var body = await renewed.Content.ReadAsStringAsync(cancellationToken);
-            renewed.StatusCode.ShouldBeOneOf([HttpStatusCode.OK, HttpStatusCode.Conflict], $"{(int)renewed.StatusCode} {body}");
+            renewed.StatusCode.ShouldBeOneOf(
+                [HttpStatusCode.OK, HttpStatusCode.Conflict],
+                $"{(int)renewed.StatusCode} {body}");
             if (renewed.StatusCode == HttpStatusCode.Conflict)
             {
-                JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web)?.Code.ShouldBe("organisation.pharmacy-changed", body);
+                JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web)?.Code.ShouldBe(
+                    "organisation.pharmacy-changed",
+                    body);
             }
 
             var (stored, mailed) = await SettledAsync(membership, address, cancellationToken);
             TestContext.Current.TestOutputHelper?.WriteLine($"renewal answered {(int)renewed.StatusCode}; {stored.Count} link(s) stored, {mailed.Count} mail(s) sent");
             (await database.MembershipAsync(membership, cancellationToken)).Status.ShouldBe("Invited");
             stored.ShouldNotBeEmpty("the invitation keeps no link");
-            stored.ShouldBeSubsetOf(mailed, $"a stored link was never mailed; stored: {string.Join(", ", stored)}; mailed: {string.Join(", ", mailed)}");
+            stored.ShouldBeSubsetOf(
+                mailed,
+                $"a stored link was never mailed; stored: {string.Join(", ", stored)}; mailed: {string.Join(", ", mailed)}");
             if (renewed.StatusCode == HttpStatusCode.OK)
             {
-                stored.ShouldNotContain(first, "the renewal won, yet the first version's link still opens the invitation");
+                stored.ShouldNotContain(
+                    first,
+                    "the renewal won, yet the first version's link still opens the invitation");
             }
             else
             {
@@ -88,7 +99,9 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
             }
         }
 
-        (await database.MailRequestDeadLetterReasonAsync(membership, cancellationToken)).ShouldBeNull("a mail request of the membership was dead-lettered");
+        (await database.MailRequestDeadLetterReasonAsync(
+            membership,
+            cancellationToken)).ShouldBeNull("a mail request of the membership was dead-lettered");
         var failures = Unhandled(log.Lines());
         failures.ShouldBeEmpty($"the Organisation service logged an unhandled exception:{Environment.NewLine}{string.Join(Environment.NewLine, failures)}");
     }
@@ -110,7 +123,9 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
                 failures.Add(line);
             }
             else if (line.Contains("An unhandled exception has occurred", StringComparison.Ordinal)
-                && !(index + 1 < lines.Count && lines[index + 1].Contains("BadHttpRequestException", StringComparison.Ordinal)))
+                && !(index + 1 < lines.Count && lines[index + 1].Contains(
+                    "BadHttpRequestException",
+                    StringComparison.Ordinal)))
             {
                 failures.Add(line);
             }
@@ -123,13 +138,19 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
     /// Waits until every link the membership keeps has gone out in a mail to the address, so no run is still between
     /// its link's commit and its send, and answers the stored hashes and the hashes of every mail's token.
     /// </summary>
-    private async Task<(List<string> Stored, List<string> Mailed)> SettledAsync(Guid membership, string address, CancellationToken cancellationToken)
+    private async Task<(List<string> Stored, List<string> Mailed)> SettledAsync(
+        Guid membership,
+        string address,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
             var stored = await database.TokenHashesAsync(membership, cancellationToken);
-            List<string> mailed = [.. (await mailpit.MessagesToAsync(address, 1, cancellationToken)).Select(mail => HashOf(TokenIn(mail)))];
+            List<string> mailed = [.. (await mailpit.MessagesToAsync(
+                address,
+                1,
+                cancellationToken)).Select(mail => HashOf(TokenIn(mail)))];
             if ((stored.Count > 0 && stored.TrueForAll(mailed.Contains)) || TimeProvider.System.GetElapsedTime(started) >= SettleTimeout)
             {
                 return (stored, mailed);
@@ -141,23 +162,41 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
 
     private static string Invitee() => $"invitee-{Guid.CreateVersion7()}@example.com";
 
-    private static Uri InvitationsUri(Guid pharmacy) => new($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative);
+    private static Uri InvitationsUri(Guid pharmacy) => new(
+        $"/organisation/pharmacies/{pharmacy}/invitations",
+        UriKind.Relative);
 
-    private static Uri RenewUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew", UriKind.Relative);
+    private static Uri RenewUri(
+        Guid pharmacy,
+        Guid membership) => new(
+            $"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew",
+            UriKind.Relative);
 
     /// <summary>The SHA-256 of the token in lower-case hex, as the row keeps it.</summary>
     private static string HashOf(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> InviteAsync(HttpClient client, Guid pharmacy, string address, CancellationToken cancellationToken)
+    private static async Task<Guid> InviteAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string address,
+        CancellationToken cancellationToken)
     {
-        using var invited = await client.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await client.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         invited.StatusCode.ShouldBe(HttpStatusCode.Created, await invited.Content.ReadAsStringAsync(cancellationToken));
         return await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
@@ -188,7 +227,10 @@ public partial class OrganisationInvitationMailRaceTests(AspireFixture aspire)
 
         private ServiceLog(CancellationToken cancellationToken) => stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
-        public static async Task<ServiceLog> WatchAsync(AspireFixture aspire, string resource, CancellationToken cancellationToken)
+        public static async Task<ServiceLog> WatchAsync(
+            AspireFixture aspire,
+            string resource,
+            CancellationToken cancellationToken)
         {
             var logs = aspire.App.Services.GetRequiredService<ResourceLoggerService>();
             var service = aspire.App.Services.GetRequiredService<DistributedApplicationModel>().Resources.Single(candidate => candidate.Name == resource);

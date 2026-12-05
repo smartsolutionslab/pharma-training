@@ -33,7 +33,9 @@ public class EventTopicsTests
     [Fact]
     public void An_event_through_its_own_topic_named_in_another_case_is_accepted()
     {
-        var envelope = EnvelopeOf(MembershipStarted(), $"asb://topic/{typeof(MembershipStartedV1).FullName}/compliance");
+        var envelope = EnvelopeOf(
+            MembershipStarted(),
+            $"asb://topic/{typeof(MembershipStartedV1).FullName}/compliance");
 
         EventTopics.RefusalOf(envelope).ShouldBeNull();
     }
@@ -74,14 +76,25 @@ public class EventTopicsTests
     [Fact]
     public void A_message_that_is_no_modules_event_is_refused_even_through_a_topic()
     {
-        var envelope = EnvelopeOf("no integration event of a module", $"asb://topic/{MembershipStartedTopic}/compliance");
+        var envelope = EnvelopeOf(
+            "no integration event of a module",
+            $"asb://topic/{MembershipStartedTopic}/compliance");
 
         EventTopics.RefusalOf(envelope).ShouldNotBeNull();
     }
 
-    private static Envelope EnvelopeOf(object message, string? destination) =>
+    private static Envelope EnvelopeOf(
+        object message,
+        string? destination) =>
         new(message) { Destination = destination is null ? null : new Uri(destination) };
 
     private static MembershipStartedV1 MembershipStarted() =>
-        new(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Ada Lovelace", JobFunctionV1.Pta, MembershipRoleV1.Employee, new FakeTimeProvider().GetUtcNow());
+        new(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            "Ada Lovelace",
+            JobFunctionV1.Pta,
+            MembershipRoleV1.Employee,
+            new FakeTimeProvider().GetUtcNow());
 }

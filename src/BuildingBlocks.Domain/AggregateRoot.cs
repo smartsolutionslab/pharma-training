@@ -13,7 +13,9 @@ public abstract class AggregateRoot<TId>(TId id) : Entity<TId>(id), IHasDomainEv
     public void RemoveDomainEvents(IReadOnlyCollection<IDomainEvent> domainEvents)
     {
         Ensure.That(domainEvents).IsNotNull();
-        this.domainEvents.RemoveAll(domainEvent => domainEvents.Contains(domainEvent, ReferenceEqualityComparer.Instance));
+        this.domainEvents.RemoveAll(domainEvent => domainEvents.Contains(
+            domainEvent,
+            ReferenceEqualityComparer.Instance));
     }
 
     protected void Raise(IDomainEvent domainEvent)

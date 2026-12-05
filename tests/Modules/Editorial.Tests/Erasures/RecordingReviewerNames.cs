@@ -16,7 +16,9 @@ internal sealed class RecordingReviewerNames(InMemoryCourseVersionStore unitOfWo
     /// <summary>Each person forgotten, with the unit of work's commits at the time, in the order asked.</summary>
     public List<(PersonId Person, int CommitsBefore)> Forgotten { get; } = [];
 
-    public Task ForgetAsync(PersonId person, CancellationToken cancellationToken)
+    public Task ForgetAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Forgotten.Add((person, unitOfWork.Commits));
         unitOfWork.PersonCalls.Add("forget");

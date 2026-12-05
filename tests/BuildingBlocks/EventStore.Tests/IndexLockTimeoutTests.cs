@@ -27,7 +27,9 @@ public class IndexLockTimeoutTests
     [InlineData("00:00:02.5", "set lock_timeout = '2500ms'")]
     [InlineData("00:05:00", "set lock_timeout = '300000ms'")]
     [InlineData("01:00:00", "set lock_timeout = '3600000ms'")]
-    public void A_setting_within_its_range_bounds_the_lock_waits_by_it(string value, string statement)
+    public void A_setting_within_its_range_bounds_the_lock_waits_by_it(
+        string value,
+        string statement)
     {
         var lockTimeout = IndexLockTimeout.From(Settings(value));
 

@@ -67,7 +67,9 @@ public class EventSourcedEventsCarryNoPersonalDataTests
     [Fact]
     public void A_namespace_that_only_starts_with_the_same_letters_is_not_a_module()
     {
-        var events = EventSourcedEventsCarryNoPersonalData.EventsIn([typeof(ProbeWithIdsOnlyV1)], ["SmartSolutionsLab.PharmaTraining.Architecture.Tests.Prob"]);
+        var events = EventSourcedEventsCarryNoPersonalData.EventsIn(
+            [typeof(ProbeWithIdsOnlyV1)],
+            ["SmartSolutionsLab.PharmaTraining.Architecture.Tests.Prob"]);
 
         events.ShouldBeEmpty();
     }
@@ -83,6 +85,8 @@ public class EventSourcedEventsCarryNoPersonalDataTests
     {
         var names = EventSourcedEventsCarryNoPersonalData.EventsOfEventSourcedModules().Select(type => type.Name).ToList();
 
-        names.ShouldBe(["LearningSessionStartedV1", "ContentCompletedV1", "LearningErasureCompletedV1", "LearningCourseVersionContentRequestedV1", "TestPassedV1", "TestFailedV1", "AttemptsExhaustedV1", "AssessmentTestDefinitionRequestedV1"], ignoreOrder: true);
+        names.ShouldBe(
+            ["LearningSessionStartedV1", "ContentCompletedV1", "LearningErasureCompletedV1", "LearningCourseVersionContentRequestedV1", "TestPassedV1", "TestFailedV1", "AttemptsExhaustedV1", "AssessmentTestDefinitionRequestedV1"],
+            ignoreOrder: true);
     }
 }

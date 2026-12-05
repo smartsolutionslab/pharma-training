@@ -27,22 +27,18 @@ public sealed class InviteMemberHandler(
     ILogger<InviteMemberHandler> logger)
     : ICommandHandler<InviteMember, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(InviteMember command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        InviteMember command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
-        }
+        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
 
         var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        if (access.IsFailure) return Failure(access.Error);
 
         // Held before the lookup and before the recipient and sender rows, in the erasure's lock order (#513).
         var held = await erasures.HoldAddressesAsync([command.Email], cancellationToken);
@@ -77,7 +73,16 @@ public sealed class InviteMemberHandler(
         }
 
         // Counted on the address and the sender in the same commit as the pharmacy (docs/adr/0004).
-        var counted = await InvitationMailCounting.CountAsync(recipients, senders, recipientAndSenderLimits, logger, command.Pharmacy, command.Email, command.By, now, cancellationToken);
+        var counted = await InvitationMailCounting.CountAsync(
+            recipients,
+            senders,
+            recipientAndSenderLimits,
+            logger,
+            command.Pharmacy,
+            command.Email,
+            command.By,
+            now,
+            cancellationToken);
         if (counted.IsFailure)
         {
             // Ends the transaction the count opened now, so a request waiting for a row it held goes on at once rather

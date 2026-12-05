@@ -102,12 +102,19 @@ public class AuthProxyPathTests(AspireFixture aspire)
     public async Task The_proxy_forwards_the_realms_discovery_document()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Production, cancellationToken);
+        await using var proxy = await PublishedAuthProxy.StartAsync(
+            aspire,
+            PublishedAppHost.Production,
+            cancellationToken);
         using var client = PublishedAuthProxy.Client();
 
-        using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, $"/realms/{KeycloakAdmin.Realm}/.well-known/openid-configuration"), cancellationToken);
+        using var response = await client.GetAsync(
+            PublishedAuthProxy.Raw(proxy, $"/realms/{KeycloakAdmin.Realm}/.well-known/openid-configuration"),
+            cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, "The proxy does not forward the realm's discovery document; the refused variants prove nothing.");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            "The proxy does not forward the realm's discovery document; the refused variants prove nothing.");
     }
 
     /// <summary>
@@ -118,24 +125,38 @@ public class AuthProxyPathTests(AspireFixture aspire)
     public async Task An_admin_path_the_proxy_forwards_answers_200_with_the_administrators_token()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Staging, cancellationToken);
+        await using var proxy = await PublishedAuthProxy.StartAsync(
+            aspire,
+            PublishedAppHost.Staging,
+            cancellationToken);
         using var identity = keycloak.Identity();
         using var client = PublishedAuthProxy.Client();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await keycloak.AdminTokenAsync(identity, cancellationToken));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await keycloak.AdminTokenAsync(identity, cancellationToken));
 
-        using var response = await client.GetAsync(PublishedAuthProxy.Raw(proxy, $"/admin/realms/{KeycloakAdmin.Realm}/users/count"), cancellationToken);
+        using var response = await client.GetAsync(
+            PublishedAuthProxy.Raw(proxy, $"/admin/realms/{KeycloakAdmin.Realm}/users/count"),
+            cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, "Through the proxy, the administrator's token does not reach a forwarded admin path; a 404 for the variants proves nothing.");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            "Through the proxy, the administrator's token does not reach a forwarded admin path; a 404 for the variants proves nothing.");
     }
 
     [Fact]
     public async Task Percent_encoded_dot_segment_and_case_variants_of_admin_and_master_paths_are_refused()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Production, cancellationToken);
+        await using var proxy = await PublishedAuthProxy.StartAsync(
+            aspire,
+            PublishedAppHost.Production,
+            cancellationToken);
         using var identity = keycloak.Identity();
         using var client = PublishedAuthProxy.Client();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await keycloak.AdminTokenAsync(identity, cancellationToken));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await keycloak.AdminTokenAsync(identity, cancellationToken));
 
         List<string> answers = [];
         List<string> reached = [];
@@ -164,9 +185,15 @@ public class AuthProxyPathTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         ConcurrentQueue<string> forwarded = [];
-        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Staging, cancellationToken, forwarded);
+        await using var proxy = await PublishedAuthProxy.StartAsync(
+            aspire,
+            PublishedAppHost.Staging,
+            cancellationToken,
+            forwarded);
         using var identity = keycloak.Identity();
-        var token = new AuthenticationHeaderValue("Bearer", await keycloak.AdminTokenAsync(identity, cancellationToken));
+        var token = new AuthenticationHeaderValue(
+            "Bearer",
+            await keycloak.AdminTokenAsync(identity, cancellationToken));
         identity.DefaultRequestHeaders.Authorization = token;
         using var client = PublishedAuthProxy.Client();
         client.DefaultRequestHeaders.Authorization = token;
@@ -174,7 +201,9 @@ public class AuthProxyPathTests(AspireFixture aspire)
         foreach (var target in EscapeTargets)
         {
             using var direct = await identity.GetAsync(new Uri(target, UriKind.Relative), cancellationToken);
-            direct.StatusCode.ShouldBe(HttpStatusCode.OK, $"Straight from Keycloak, {target} does not answer 200 to the administrator; an escape aimed at it proves nothing.");
+            direct.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                $"Straight from Keycloak, {target} does not answer 200 to the administrator; an escape aimed at it proves nothing.");
         }
 
         List<string> answers = [];
@@ -200,7 +229,11 @@ public class AuthProxyPathTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         ConcurrentQueue<string> forwarded = [];
-        await using var proxy = await PublishedAuthProxy.StartAsync(aspire, PublishedAppHost.Staging, cancellationToken, forwarded);
+        await using var proxy = await PublishedAuthProxy.StartAsync(
+            aspire,
+            PublishedAppHost.Staging,
+            cancellationToken,
+            forwarded);
         using var client = PublishedAuthProxy.Client();
 
         List<string> refused = [];

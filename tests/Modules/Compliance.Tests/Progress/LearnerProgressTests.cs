@@ -53,7 +53,11 @@ public class LearnerProgressTests
         var onSecondVersion = CourseVersionId.From(Guid.CreateVersion7());
         var start = Start(At(2), version: onFirstVersion);
 
-        var progress = LearnerProgress.Of(Learner, Course, [start], [Certificate(At(1)), Certificate(At(3), onSecondVersion)]);
+        var progress = LearnerProgress.Of(
+            Learner,
+            Course,
+            [start],
+            [Certificate(At(1)), Certificate(At(3), onSecondVersion)]);
 
         progress.RunningSession().HasValue.ShouldBeFalse();
     }
@@ -112,7 +116,11 @@ public class LearnerProgressTests
         var greaterAtFour = starts.Where(start => start.StartedAt == Timestamp.From(At(4))).MaxBy(start => start.Id.Value).ShouldNotBeNull();
 
         var inOrder = LearnerProgress.Of(Learner, Course, starts, certificates).RunningSession();
-        var reversed = LearnerProgress.Of(Learner, Course, [.. Enumerable.Reverse(starts)], [.. Enumerable.Reverse(certificates)]).RunningSession();
+        var reversed = LearnerProgress.Of(
+            Learner,
+            Course,
+            [.. Enumerable.Reverse(starts)],
+            [.. Enumerable.Reverse(certificates)]).RunningSession();
 
         inOrder.Value.ShouldBeSameAs(greaterAtFour);
         reversed.Value.ShouldBeSameAs(greaterAtFour);
@@ -150,7 +158,11 @@ public class LearnerProgressTests
 
     private static DateTimeOffset At(int hoursAfterMonday) => Monday.AddHours(hoursAfterMonday);
 
-    private static LearningSessionStart Start(DateTimeOffset at, CourseVersionId? version = null, PersonId? learner = null, CourseId? course = null) =>
+    private static LearningSessionStart Start(
+        DateTimeOffset at,
+        CourseVersionId? version = null,
+        PersonId? learner = null,
+        CourseId? course = null) =>
         LearningSessionStart.Of(
             LearningSessionId.From(Guid.CreateVersion7()),
             learner ?? Learner,
@@ -158,7 +170,11 @@ public class LearnerProgressTests
             version ?? CourseVersionId.From(Guid.CreateVersion7()),
             Timestamp.From(at));
 
-    private static IssuedCertificate Certificate(DateTimeOffset at, CourseVersionId? version = null, PersonId? learner = null, CourseId? course = null) =>
+    private static IssuedCertificate Certificate(
+        DateTimeOffset at,
+        CourseVersionId? version = null,
+        PersonId? learner = null,
+        CourseId? course = null) =>
         IssuedCertificate.Of(
             CertificateId.From(Guid.CreateVersion7()),
             learner ?? Learner,

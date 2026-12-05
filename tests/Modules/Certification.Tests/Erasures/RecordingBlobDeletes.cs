@@ -14,7 +14,9 @@ internal sealed class RecordingBlobDeletes(List<string> journal) : IBlobDeletes
 
     public HashSet<BlobName> Failing { get; } = [];
 
-    public Task DeleteAsync(BlobName name, CancellationToken cancellationToken)
+    public Task DeleteAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
         if (Failing.Contains(name))
         {

@@ -25,7 +25,10 @@ public class ServiceLogsThrottlingTests
         var logs = ServiceLogs.Unwatched();
         var last = First.AddSeconds(12);
 
-        logs.Record("learning", "Azure.Messaging.ServiceBus.ServiceBusException: The request was terminated because the entity is being throttled. Error code : 50002. (ServiceBusy)", First);
+        logs.Record(
+            "learning",
+            "Azure.Messaging.ServiceBus.ServiceBusException: The request was terminated because the entity is being throttled. Error code : 50002. (ServiceBusy)",
+            First);
         logs.Record("learning", "Now listening on: http://localhost:5000", First.AddSeconds(5));
         logs.Record("learning", "Error receiving from asb://topic/x/learning (ServiceBusy)", last);
         logs.Record("catalog", "The request was terminated because the entity is being throttled.", last);
@@ -38,7 +41,10 @@ public class ServiceLogsThrottlingTests
     {
         var logs = ServiceLogs.Unwatched();
 
-        logs.Record("learning", "Service Bus delivered envelope 01a23b53-5000-2abc-8000-500020000000 (X) at now", First);
+        logs.Record(
+            "learning",
+            "Service Bus delivered envelope 01a23b53-5000-2abc-8000-500020000000 (X) at now",
+            First);
 
         logs.ThrottlingOf("learning").ShouldBeNull();
     }

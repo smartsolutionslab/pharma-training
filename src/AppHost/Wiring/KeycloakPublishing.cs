@@ -44,64 +44,66 @@ public static class KeycloakPublishing
     // Where kcadm.sh is, and kcadm-otp.sh beside it: the administrator's sign-in with a one-time code (#278).
     private const string AdminTools = "/opt/keycloak/bin";
 
-    /// <summary>
-    /// In run mode, <c>start-dev</c> with the development realm, the login theme (read-only, served uncached, so an edit
-    /// shows on reload) and a data volume; published, the built image, started optimized, logging in to
-    /// <paramref name="server"/>'s Keycloak database as its own role.
-    /// </summary>
-    public static IResourceBuilder<ContainerResource> WithRealmAndStore(
-        this IResourceBuilder<ContainerResource> keycloak,
-        IResourceBuilder<IResourceWithConnectionString> server,
-        IResourceBuilder<DotnetProjectResource>? migrations,
-        DeploymentSecrets secrets)
+    extension(IResourceBuilder<ContainerResource> keycloak)
     {
-        ArgumentNullException.ThrowIfNull(keycloak);
-        ArgumentNullException.ThrowIfNull(server);
-        ArgumentNullException.ThrowIfNull(secrets);
-
-        if (!keycloak.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        /// <summary>
+        /// In run mode, <c>start-dev</c> with the development realm, the login theme (read-only, served uncached, so an edit
+        /// shows on reload) and a data volume; published, the built image, started optimized, logging in to
+        /// <paramref name="server"/>'s Keycloak database as its own role.
+        /// </summary>
+        public IResourceBuilder<ContainerResource> WithRealmAndStore(
+            IResourceBuilder<IResourceWithConnectionString> server,
+            IResourceBuilder<DotnetProjectResource>? migrations,
+            DeploymentSecrets secrets)
         {
+            ArgumentNullException.ThrowIfNull(keycloak);
+            ArgumentNullException.ThrowIfNull(server);
+            ArgumentNullException.ThrowIfNull(secrets);
+
+            if (!keycloak.ApplicationBuilder.ExecutionContext.IsPublishMode)
+            {
+                return keycloak
+                    .WithArgs("start-dev", "--import-realm")
+                    .WithBindMount("./realms", RealmImport, isReadOnly: true)
+                    .WithBindMount($"./keycloak/themes/{LoginTheme}", $"{Themes}/{LoginTheme}", isReadOnly: true)
+                    .WithVolume(VolumeNameGenerator.Generate(keycloak, "data"), "/opt/keycloak/data");
+            }
+
+            if (server.Resource is not AzurePostgresFlexibleServerResource flexibleServer)
+            {
+                throw new InvalidOperationException($"Published, Keycloak keeps its data on the Flexible Server; {server.Resource.Name} is none.");
+            }
+
+            var database = Databases.KeycloakDatabaseOf(server);
+            var databaseName = ((AzurePostgresFlexibleServerDatabaseResource)database.Resource).DatabaseName;
             return keycloak
-                .WithArgs("start-dev", "--import-realm")
-                .WithBindMount("./realms", RealmImport, isReadOnly: true)
-                .WithBindMount($"./keycloak/themes/{LoginTheme}", $"{Themes}/{LoginTheme}", isReadOnly: true)
-                .WithVolume(VolumeNameGenerator.Generate(keycloak, "data"), "/opt/keycloak/data");
+                .WithDockerfileFactory("./keycloak", _ => Dockerfile())
+                .WithArgs("start", "--optimized", "--import-realm")
+                .WithEnvironment("KC_DB_URL_HOST", new BicepOutputReference("hostName", flexibleServer))
+                .WithEnvironment("KC_DB_URL_DATABASE", databaseName)
+                .WithEnvironment("KC_DB_URL_PROPERTIES", "?sslmode=require")
+                .WithEnvironment("KC_DB_SCHEMA", Schema)
+                .WithEnvironment("KC_DB_USERNAME", Databases.RoleName(databaseName))
+                .WithEnvironment("KC_DB_PASSWORD", Databases.RolePassword(database, secrets))
+                .WithEnvironment("KC_HTTP_ENABLED", "true")
+                .WithEnvironment("KC_PROXY_HEADERS", "xforwarded")
+                .EnsuresOwnedSchemaFirst(Schema, database, migrations, secrets);
         }
 
-        if (server.Resource is not AzurePostgresFlexibleServerResource flexibleServer)
+        /// <summary>
+        /// Published, the origin the realm's web client accepts, <c>${WEB_ORIGIN}</c>: the edge's public address, which serves
+        /// the web app. Not <c>frontend-url</c>, which the deployment can set only once the environment exists, after the realm
+        /// was imported once. In run mode nothing: the development realm names the web app's dev server.
+        /// </summary>
+        public IResourceBuilder<ContainerResource> WithWebOrigin(IResourceBuilder<DotnetProjectResource> edge)
         {
-            throw new InvalidOperationException($"Published, Keycloak keeps its data on the Flexible Server; {server.Resource.Name} is none.");
+            ArgumentNullException.ThrowIfNull(keycloak);
+            ArgumentNullException.ThrowIfNull(edge);
+
+            return keycloak.ApplicationBuilder.ExecutionContext.IsPublishMode
+                ? keycloak.WithEnvironment("WEB_ORIGIN", PublicAddresses.Of(edge))
+                : keycloak;
         }
-
-        var database = Databases.KeycloakDatabaseOf(server);
-        var databaseName = ((AzurePostgresFlexibleServerDatabaseResource)database.Resource).DatabaseName;
-        return keycloak
-            .WithDockerfileFactory("./keycloak", _ => Dockerfile())
-            .WithArgs("start", "--optimized", "--import-realm")
-            .WithEnvironment("KC_DB_URL_HOST", new BicepOutputReference("hostName", flexibleServer))
-            .WithEnvironment("KC_DB_URL_DATABASE", databaseName)
-            .WithEnvironment("KC_DB_URL_PROPERTIES", "?sslmode=require")
-            .WithEnvironment("KC_DB_SCHEMA", Schema)
-            .WithEnvironment("KC_DB_USERNAME", Databases.RoleName(databaseName))
-            .WithEnvironment("KC_DB_PASSWORD", Databases.RolePassword(database, secrets))
-            .WithEnvironment("KC_HTTP_ENABLED", "true")
-            .WithEnvironment("KC_PROXY_HEADERS", "xforwarded")
-            .EnsuresOwnedSchemaFirst(Schema, database, migrations, secrets);
-    }
-
-    /// <summary>
-    /// Published, the origin the realm's web client accepts, <c>${WEB_ORIGIN}</c>: the edge's public address, which serves
-    /// the web app. Not <c>frontend-url</c>, which the deployment can set only once the environment exists, after the realm
-    /// was imported once. In run mode nothing: the development realm names the web app's dev server.
-    /// </summary>
-    public static IResourceBuilder<ContainerResource> WithWebOrigin(this IResourceBuilder<ContainerResource> keycloak, IResourceBuilder<DotnetProjectResource> edge)
-    {
-        ArgumentNullException.ThrowIfNull(keycloak);
-        ArgumentNullException.ThrowIfNull(edge);
-
-        return keycloak.ApplicationBuilder.ExecutionContext.IsPublishMode
-            ? keycloak.WithEnvironment("WEB_ORIGIN", PublicAddresses.Of(edge))
-            : keycloak;
     }
 
     /// <summary>

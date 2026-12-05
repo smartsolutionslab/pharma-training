@@ -12,5 +12,8 @@ public interface IBlobCopies
     /// (another scheme, host or port) is refused with a <see cref="GuardException"/> before any request is made; an
     /// expired or refused source fails at the storage service and is thrown.
     /// </summary>
-    Task<BlobCopyOutcome> CopyFromAsync(BlobUrl source, BlobName target, CancellationToken cancellationToken);
+    Task<BlobCopyOutcome> CopyFromAsync(
+        BlobUrl source,
+        BlobName target,
+        CancellationToken cancellationToken);
 }

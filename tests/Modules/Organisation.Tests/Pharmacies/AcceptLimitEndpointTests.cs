@@ -63,7 +63,9 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         refused.Code.ShouldBe("organisation.accept-limit-reached");
         refused.RetryAfter.ShouldNotBeNull("Retry-After in seconds");
         int.Parse(refused.RetryAfter, System.Globalization.CultureInfo.InvariantCulture).ShouldBeInRange(1, 60);
-        await dispatcher.Received(10).SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.Received(10).SendAsync(
+            Arg.Any<ICommand<Result<Guid, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -114,7 +116,9 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         {
             RequestServices = scope.ServiceProvider,
             User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("sub", subject.ToString()), new Claim("name", "Anna Accept"), new Claim("email", "anna@example.org"), new Claim("email_verified", "true")],
+                [new Claim("sub", subject.ToString()), new Claim("name", "Anna Accept"), new Claim(
+                    "email",
+                    "anna@example.org"), new Claim("email_verified", "true")],
                 authenticationType: "Bearer")),
         };
         context.Request.Method = HttpMethods.Post;
@@ -127,21 +131,26 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         await endpoint.RequestDelegate!(context);
 
         var retryAfter = context.Response.Headers.RetryAfter;
-        return new Answer(context.Response.StatusCode, retryAfter.Count == 0 ? null : retryAfter.ToString(), CodeOf(response));
+        return new Answer(
+            context.Response.StatusCode,
+            retryAfter.Count == 0 ? null : retryAfter.ToString(),
+            CodeOf(response));
     }
 
     private static string? CodeOf(MemoryStream body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
-        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(
+            "code",
+            out var code) ? code.GetString() : null;
     }
 
-    private sealed record Answer(int Status, string? RetryAfter, string? Code);
+    private sealed record Answer(
+        int Status,
+        string? RetryAfter,
+        string? Code);
 
     /// <summary>Tells the request delegate the request has a body, as a server does for a POST that sends one.</summary>
     private sealed class WithBody : IHttpRequestBodyDetectionFeature

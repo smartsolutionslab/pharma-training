@@ -20,10 +20,7 @@ public sealed partial class WorkflowsNeverReadEverySecret : IArchitectureRule
         foreach (var name in Workflows.Names())
         {
             var (workflow, _) = Workflows.Load(name);
-            if (workflow is null)
-            {
-                continue;
-            }
+            if (workflow is null) continue;
 
             foreach (var scalar in workflow.AllNodes.OfType<YamlScalarNode>().Where(scalar => EverySecret().IsMatch(scalar.Value ?? string.Empty)))
             {

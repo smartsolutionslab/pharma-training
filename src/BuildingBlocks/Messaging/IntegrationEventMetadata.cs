@@ -10,7 +10,9 @@ public static class IntegrationEventMetadata
     /// The event with new metadata: a Guid v7 identifier and the current time. Called once per
     /// publish, before the event is saved, so every delivery of it carries the same metadata.
     /// </summary>
-    public static IntegrationEvent Fill(IntegrationEvent integrationEvent, IServiceProvider services)
+    public static IntegrationEvent Fill(
+        IntegrationEvent integrationEvent,
+        IServiceProvider services)
     {
         Ensure.That(integrationEvent).IsNotNull();
         Ensure.That(services).IsNotNull();

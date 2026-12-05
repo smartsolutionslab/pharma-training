@@ -44,12 +44,23 @@ internal static class ComplianceMembers
         string name = DefaultName,
         JobFunction jobFunction = JobFunction.Pta)
     {
-        store.Add(MembershipChange.Of(membership, person, pharmacy, MembershipVersion.From(version), MemberName.From(name), jobFunction, role));
+        store.Add(MembershipChange.Of(
+            membership,
+            person,
+            pharmacy,
+            MembershipVersion.From(version),
+            MemberName.From(name),
+            jobFunction,
+            role));
         await store.CommitAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>The ending of the membership.</summary>
-    public static async Task EndAsync(InMemoryMemberStore store, MembershipId membership, PersonId person, PharmacyId pharmacy)
+    public static async Task EndAsync(
+        InMemoryMemberStore store,
+        MembershipId membership,
+        PersonId person,
+        PharmacyId pharmacy)
     {
         store.Add(MembershipEnding.Of(membership, person, pharmacy));
         await store.CommitAsync(TestContext.Current.CancellationToken);

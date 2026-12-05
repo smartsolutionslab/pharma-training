@@ -27,7 +27,9 @@ public class AssessmentTestDefinitionRequestedV1ConsumerTests
     {
         var version = Guid.CreateVersion7();
 
-        await new AssessmentTestDefinitionRequestedV1Consumer(dispatcher).HandleAsync(Requested(version), TestContext.Current.CancellationToken);
+        await new AssessmentTestDefinitionRequestedV1Consumer(dispatcher).HandleAsync(
+            Requested(version),
+            TestContext.Current.CancellationToken);
 
         await dispatcher.Received(1).SendAsync(
             Arg.Is<ICommand<Result<Unit, ApiError>>>(command => command is ReleaseCourseVersionContent && ((ReleaseCourseVersionContent)command).Version == CourseVersionId.From(version)),
@@ -44,19 +46,28 @@ public class AssessmentTestDefinitionRequestedV1ConsumerTests
         await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
         await consumer.HandleAsync(requested, TestContext.Current.CancellationToken);
 
-        await dispatcher.Received(2).SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>());
+        await dispatcher.Received(2).SendAsync(
+            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task A_request_without_a_version_is_refused_by_its_name_and_nothing_dispatched()
     {
         var refused = await Should.ThrowAsync<GuardException>(() =>
-            new AssessmentTestDefinitionRequestedV1Consumer(dispatcher).HandleAsync(Requested(Guid.Empty), TestContext.Current.CancellationToken));
+            new AssessmentTestDefinitionRequestedV1Consumer(dispatcher).HandleAsync(
+                Requested(Guid.Empty),
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(AssessmentTestDefinitionRequestedV1.CourseVersionId));
         dispatcher.ReceivedCalls().ShouldBeEmpty();
     }
 
     private static AssessmentTestDefinitionRequestedV1 Requested(Guid version) =>
-        new(version) { Metadata = new EventMetadata(Guid.CreateVersion7(), new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero)) };
+        new(version)
+        {
+            Metadata = new EventMetadata(
+                Guid.CreateVersion7(),
+                new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero))
+        };
 }

@@ -25,9 +25,14 @@ public sealed class AzureBlobCopiesTests : IDisposable
     [Fact]
     public async Task A_source_on_another_host_is_refused()
     {
-        var source = new BlobUrl(new Uri($"http://elsewhere.example:{service.Endpoint.Port}/{Account}/editorial/handout.pdf?sp=r&sig=fake"), Noon.AddMinutes(15));
+        var source = new BlobUrl(
+            new Uri($"http://elsewhere.example:{service.Endpoint.Port}/{Account}/editorial/handout.pdf?sp=r&sig=fake"),
+            Noon.AddMinutes(15));
 
-        await Should.ThrowAsync<GuardException>(() => Copies().CopyFromAsync(source, Target, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Copies().CopyFromAsync(
+            source,
+            Target,
+            TestContext.Current.CancellationToken));
 
         service.Requests.ShouldBe(0, "a source outside the account is refused before the storage service is asked");
     }
@@ -35,11 +40,18 @@ public sealed class AzureBlobCopiesTests : IDisposable
     [Theory]
     [InlineData("https", 0)]
     [InlineData("http", 1)]
-    public async Task A_source_on_another_port_or_scheme_is_refused(string scheme, int portOffset)
+    public async Task A_source_on_another_port_or_scheme_is_refused(
+        string scheme,
+        int portOffset)
     {
-        var source = new BlobUrl(new Uri($"{scheme}://{service.Endpoint.Host}:{service.Endpoint.Port + portOffset}/{Account}/editorial/handout.pdf?sp=r&sig=fake"), Noon.AddMinutes(15));
+        var source = new BlobUrl(
+            new Uri($"{scheme}://{service.Endpoint.Host}:{service.Endpoint.Port + portOffset}/{Account}/editorial/handout.pdf?sp=r&sig=fake"),
+            Noon.AddMinutes(15));
 
-        await Should.ThrowAsync<GuardException>(() => Copies().CopyFromAsync(source, Target, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Copies().CopyFromAsync(
+            source,
+            Target,
+            TestContext.Current.CancellationToken));
 
         service.Requests.ShouldBe(0, "a source outside the account is refused before the storage service is asked");
     }
@@ -48,9 +60,14 @@ public sealed class AzureBlobCopiesTests : IDisposable
     public async Task A_missing_connection_string_fails_when_the_first_copy_is_made_and_names_it()
     {
         var copies = new AzureBlobCopies(new ConfigurationBuilder().Build());
-        var source = new BlobUrl(new Uri($"http://127.0.0.1:10000/{Account}/editorial/handout.pdf?sp=r&sig=fake"), Noon.AddMinutes(15));
+        var source = new BlobUrl(
+            new Uri($"http://127.0.0.1:10000/{Account}/editorial/handout.pdf?sp=r&sig=fake"),
+            Noon.AddMinutes(15));
 
-        var failure = await Should.ThrowAsync<InvalidOperationException>(() => copies.CopyFromAsync(source, Target, TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<InvalidOperationException>(() => copies.CopyFromAsync(
+            source,
+            Target,
+            TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("ConnectionStrings:blobs");
     }

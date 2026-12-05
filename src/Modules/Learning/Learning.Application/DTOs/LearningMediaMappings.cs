@@ -6,12 +6,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.DTOs;
 
 public static class LearningMediaMappings
 {
-    /// <summary>The read URL signed on a chapter's copy, with the content type of the chapter's kind.</summary>
-    public static LearningMediaUrlDto ToDto(this BlobUrl url, ChapterKind kind)
+    extension(BlobUrl url)
     {
-        Ensure.That(url).IsNotNull();
+        /// <summary>The read URL signed on a chapter's copy, with the content type of the chapter's kind.</summary>
+        public LearningMediaUrlDto ToDto(ChapterKind kind)
+        {
+            Ensure.That(url).IsNotNull();
 
-        return new LearningMediaUrlDto(url.Url, url.ExpiresAt, ChapterMedia.ContentTypeOf(kind), ToKind(kind));
+            return new LearningMediaUrlDto(url.Url, url.ExpiresAt, ChapterMedia.ContentTypeOf(kind), ToKind(kind));
+        }
     }
 
     private static LearningChapterKind ToKind(ChapterKind kind) => kind switch

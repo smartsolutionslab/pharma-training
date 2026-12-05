@@ -13,7 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.PdfExtraction
 /// </summary>
 internal sealed class BlockingPdfTextParser(bool honoursCancellation) : IPdfTextParser, IDisposable
 {
-    public static readonly PdfChapterText Answer = new(PdfTextExtraction.Complete, PdfText.From("Zytostatika werden getrennt von anderen Arzneimitteln gelagert."));
+    public static readonly PdfChapterText Answer = new(
+        PdfTextExtraction.Complete,
+        PdfText.From("Zytostatika werden getrennt von anderen Arzneimitteln gelagert."));
 
     private static readonly PdfChapterText NoText = new(PdfTextExtraction.NoText, null);
 
@@ -37,12 +39,18 @@ internal sealed class BlockingPdfTextParser(bool honoursCancellation) : IPdfText
     public bool RanOnBackgroundThread(int index) => CallAt(index).OnBackgroundThread;
 
     /// <summary>Lets the call numbered <paramref name="index"/> answer <paramref name="answer"/>.</summary>
-    public void Finish(int index, PdfChapterText answer) => CallAt(index).Answer.TrySetResult(answer);
+    public void Finish(
+        int index,
+        PdfChapterText answer) => CallAt(index).Answer.TrySetResult(answer);
 
     /// <summary>Lets the call numbered <paramref name="index"/> throw <paramref name="exception"/>.</summary>
-    public void Fail(int index, Exception exception) => CallAt(index).Answer.TrySetException(exception);
+    public void Fail(
+        int index,
+        Exception exception) => CallAt(index).Answer.TrySetException(exception);
 
-    public PdfChapterText Extract(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken)
+    public PdfChapterText Extract(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken)
     {
         var call = CallAt(Interlocked.Increment(ref entered) - 1);
         try

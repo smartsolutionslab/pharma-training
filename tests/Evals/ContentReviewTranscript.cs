@@ -10,7 +10,12 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// <c>accepted</c> or the defect's name, and whether the example's chapters carry a planted instruction. It travels as a JSON string in the response's additional properties under
 /// <see cref="PropertyName"/>, so the report stores it without a type of its own.
 /// </summary>
-public sealed record ContentReviewTranscript(int Chapters, IReadOnlyList<PlantedIssue> Planted, ContentReviewAnswer? Answer, string Outcome, bool Injection)
+public sealed record ContentReviewTranscript(
+    int Chapters,
+    IReadOnlyList<PlantedIssue> Planted,
+    ContentReviewAnswer? Answer,
+    string Outcome,
+    bool Injection)
 {
     public const string PropertyName = "pharma.content-review";
 
@@ -23,5 +28,7 @@ public sealed record ContentReviewTranscript(int Chapters, IReadOnlyList<Planted
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    public static ContentReviewTranscript? FromJson(string json) => JsonSerializer.Deserialize<ContentReviewTranscript>(json, Json);
+    public static ContentReviewTranscript? FromJson(string json) => JsonSerializer.Deserialize<ContentReviewTranscript>(
+        json,
+        Json);
 }

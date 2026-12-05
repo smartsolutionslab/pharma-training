@@ -9,7 +9,9 @@ internal sealed class LocalhostCookies() : DelegatingHandler(new HttpClientHandl
 {
     private readonly Dictionary<string, string> cookies = [];
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         if (cookies.Count > 0)
         {
@@ -32,10 +34,7 @@ internal sealed class LocalhostCookies() : DelegatingHandler(new HttpClientHandl
     {
         var pair = setCookie.Split(';', 2)[0];
         var at = pair.IndexOf('=', StringComparison.Ordinal);
-        if (at <= 0)
-        {
-            return;
-        }
+        if (at <= 0) return;
 
         var name = pair[..at].Trim();
         var content = pair[(at + 1)..];

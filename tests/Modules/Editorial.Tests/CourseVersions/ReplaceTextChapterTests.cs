@@ -18,7 +18,9 @@ public class ReplaceTextChapterTests
         version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var replaced = await Handler(store).HandleAsync(Command(version.Id, first), TestContext.Current.CancellationToken);
+        var replaced = await Handler(store).HandleAsync(
+            Command(version.Id, first),
+            TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue();
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([first, second]);
@@ -32,7 +34,9 @@ public class ReplaceTextChapterTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var replaced = await Handler(store).HandleAsync(Command(CourseVersionId.New(), ChapterId.New()), TestContext.Current.CancellationToken);
+        var replaced = await Handler(store).HandleAsync(
+            Command(CourseVersionId.New(), ChapterId.New()),
+            TestContext.Current.CancellationToken);
 
         replaced.Error.Code.ShouldBe("editorial.course-version-not-found");
         replaced.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -46,7 +50,9 @@ public class ReplaceTextChapterTests
         var version = DraftWithChapter(out _);
         store.Stored.Add(version);
 
-        var replaced = await Handler(store).HandleAsync(Command(version.Id, ChapterId.New()), TestContext.Current.CancellationToken);
+        var replaced = await Handler(store).HandleAsync(
+            Command(version.Id, ChapterId.New()),
+            TestContext.Current.CancellationToken);
 
         replaced.Error.Code.ShouldBe("editorial.chapter-not-found");
         replaced.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -60,7 +66,9 @@ public class ReplaceTextChapterTests
         var version = Published(out var chapter);
         store.Stored.Add(version);
 
-        var replaced = await Handler(store).HandleAsync(Command(version.Id, chapter), TestContext.Current.CancellationToken);
+        var replaced = await Handler(store).HandleAsync(
+            Command(version.Id, chapter),
+            TestContext.Current.CancellationToken);
 
         replaced.Error.Code.ShouldBe("editorial.not-a-draft");
         replaced.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -77,7 +85,12 @@ public class ReplaceTextChapterTests
         store.Stored.Add(version);
 
         var replaced = await Handler(store).HandleAsync(
-            new ReplaceTextChapter(version.Id, chapter, ChapterTitle.From("Händehygiene, überarbeitet"), MarkdownText.From("Neu: **vor** und nach …"), Reviewer),
+            new ReplaceTextChapter(
+                version.Id,
+                chapter,
+                ChapterTitle.From("Händehygiene, überarbeitet"),
+                MarkdownText.From("Neu: **vor** und nach …"),
+                Reviewer),
             TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue();
@@ -88,6 +101,13 @@ public class ReplaceTextChapterTests
 
     private static ReplaceTextChapterHandler Handler(InMemoryCourseVersionStore store) => new(store, store);
 
-    private static ReplaceTextChapter Command(CourseVersionId version, ChapterId chapter) =>
-        new(version, chapter, ChapterTitle.From("Händehygiene, überarbeitet"), MarkdownText.From("Neu: **vor** und nach …"), Author);
+    private static ReplaceTextChapter Command(
+        CourseVersionId version,
+        ChapterId chapter) =>
+        new(
+            version,
+            chapter,
+            ChapterTitle.From("Händehygiene, überarbeitet"),
+            MarkdownText.From("Neu: **vor** und nach …"),
+            Author);
 }

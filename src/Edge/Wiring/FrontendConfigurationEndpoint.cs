@@ -17,15 +17,18 @@ public static class FrontendConfigurationEndpoint
     /// <summary>What the edge reports without Edge:Environment, as outside the AppHost: never staging, so the demo seeder refuses it.</summary>
     public const string UnknownEnvironment = "unknown";
 
-    public static WebApplication MapFrontendConfiguration(this WebApplication app)
+    extension(WebApplication app)
     {
-        Ensure.That(app).IsNotNull();
+        public WebApplication MapFrontendConfiguration()
+        {
+            Ensure.That(app).IsNotNull();
 
-        app.MapGet("/config.json", (IConfiguration configuration) => TypedResults.Ok(new FrontendConfiguration(
+            app.MapGet("/config.json", (IConfiguration configuration) => TypedResults.Ok(new FrontendConfiguration(
                 configuration["Authentication:Authority"] ?? throw new InvalidOperationException("Authentication:Authority is missing; the AppHost provides it."),
                 WebClientId,
                 configuration["Edge:Environment"] is { Length: > 0 } environment ? environment : UnknownEnvironment)))
-            .AllowAnonymous();
-        return app;
+                .AllowAnonymous();
+            return app;
+        }
     }
 }

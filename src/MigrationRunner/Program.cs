@@ -19,7 +19,10 @@ DatabaseErrorDetail.RefuseOutsideDevelopment(builder.Configuration, builder.Envi
 // that role and schema alone, and nothing below runs (MigrationRun). A run naming neither fails here.
 using (var loggers = LoggerFactory.Create(logging => logging.AddConfiguration(builder.Configuration.GetSection("Logging")).AddSimpleConsole()))
 {
-    if (await MigrationRun.RunOwnedSchemaModeAsync(builder.Configuration, loggers.CreateLogger("MigrationRunner"), CancellationToken.None))
+    if (await MigrationRun.RunOwnedSchemaModeAsync(
+        builder.Configuration,
+        loggers.CreateLogger("MigrationRunner"),
+        CancellationToken.None))
     {
         return;
     }
@@ -39,7 +42,9 @@ var database = builder.Configuration.GetConnectionString("database")
 var administrator = AdministratorSession.Pinned(database);
 builder.Configuration.AddInMemoryCollection([new("ConnectionStrings:database", administrator)]);
 var application = builder.Configuration.GetConnectionString("application");
-var infrastructure = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, $"SmartSolutionsLab.PharmaTraining.Modules.{Namespace(module)}.Infrastructure.dll"));
+var infrastructure = Assembly.LoadFrom(Path.Combine(
+    AppContext.BaseDirectory,
+    $"SmartSolutionsLab.PharmaTraining.Modules.{Namespace(module)}.Infrastructure.dll"));
 var contexts = infrastructure.GetTypes()
     .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(ModuleDbContext).IsAssignableFrom(type))
     .ToList();
@@ -51,7 +56,11 @@ foreach (var context in contexts)
 
 using var host = builder.Build();
 // Every replica's init container runs this; one at a time per database.
-await using (await MigrationGate.EnterAsync(administrator, host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MigrationGate"), host.Services.GetRequiredService<TimeProvider>(), CancellationToken.None))
+await using (await MigrationGate.EnterAsync(
+    administrator,
+    host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MigrationGate"),
+    host.Services.GetRequiredService<TimeProvider>(),
+    CancellationToken.None))
 {
     // Published, where a module role exists: the schema named after the administrator is the administrator's before the
     // role could take it, so no other administrator session (an operator's psql) runs what a role planted there either.
@@ -83,10 +92,16 @@ await using (await MigrationGate.EnterAsync(administrator, host.Services.GetRequ
     // database, and takes back any CREATE it holds on a schema.
     if (!string.IsNullOrWhiteSpace(application))
     {
-        await ModuleDatabaseRole.EnsureAsync(administrator, application, host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MigrationRunner"), CancellationToken.None);
+        await ModuleDatabaseRole.EnsureAsync(
+            administrator,
+            application,
+            host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MigrationRunner"),
+            CancellationToken.None);
     }
 }
 
 // The module's namespace, as fabric writes it from the module's name: order-handling is OrderHandling.
 static string Namespace(string module) =>
-    string.Concat(module.Split('-', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+    string.Concat(module.Split(
+        '-',
+        StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpperInvariant(part[0]) + part[1..]));

@@ -60,22 +60,24 @@ public static class ChapterUploads
     private static int SignatureLength => Math.Max(PdfHeader.Length, MajorBrandOffset + BrandLength);
 
     /// <summary>A new name for one upload of a PDF or video for the version.</summary>
-    public static BlobName NameFor(CourseVersionId version, ChapterKind kind)
+    public static BlobName NameFor(
+        CourseVersionId version,
+        ChapterKind kind)
     {
         Ensure.That(version).IsNotNull();
         return BlobName.From($"{PrefixOf(version)}{Guid.CreateVersion7():D}{ExtensionOf(TakingAFile(kind))}");
     }
 
     /// <summary>Whether the file is a name <see cref="NameFor"/> issues for the version and kind, exactly.</summary>
-    public static bool IsIssuedFor(BlobReference file, CourseVersionId version, ChapterKind kind)
+    public static bool IsIssuedFor(
+        BlobReference file,
+        CourseVersionId version,
+        ChapterKind kind)
     {
         Ensure.That(file).IsNotNull();
         Ensure.That(version).IsNotNull();
 
-        if (kind is not (ChapterKind.Pdf or ChapterKind.Video))
-        {
-            return false;
-        }
+        if (kind is not (ChapterKind.Pdf or ChapterKind.Video)) return false;
 
         var prefix = PrefixOf(version);
         var extension = ExtensionOf(kind);
@@ -117,38 +119,33 @@ public static class ChapterUploads
     /// bytes 8 to 11. The declared content type is the uploader's word; the bytes are the file's. Answers the blob the
     /// lookup found, whose ETag a later read of the whole file carries.
     /// </summary>
-    public static async Task<Result<StoredBlob, ApiError>> AcceptAsync(IStoredBlobs blobs, BlobReference file, CourseVersionId version, ChapterKind kind, CancellationToken cancellationToken)
+    public static async Task<Result<StoredBlob, ApiError>> AcceptAsync(
+        IStoredBlobs blobs,
+        BlobReference file,
+        CourseVersionId version,
+        ChapterKind kind,
+        CancellationToken cancellationToken)
     {
         Ensure.That(blobs).IsNotNull();
 
-        if (!IsIssuedFor(file, version, kind))
-        {
-            return Failure(CourseVersionFailures.InvalidChapterFile());
-        }
+        if (!IsIssuedFor(file, version, kind)) return Failure(CourseVersionFailures.InvalidChapterFile());
 
         // An issued name is a blob name: the module wrote it.
         var stored = await blobs.FindAsync(BlobName.From(file.Value), cancellationToken);
-        if (!stored.HasValue)
-        {
-            return Failure(CourseVersionFailures.UploadNotFound());
-        }
+        if (!stored.HasValue) return Failure(CourseVersionFailures.UploadNotFound());
 
-        if (!IsWhatTheKindTakes(stored.Value, kind))
-        {
-            return Failure(CourseVersionFailures.UploadNotAccepted());
-        }
+        if (!IsWhatTheKindTakes(stored.Value, kind)) return Failure(CourseVersionFailures.UploadNotAccepted());
 
         // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
         var start = await blobs.ReadStartAsync(stored.Value, SignatureLength, cancellationToken);
-        if (!StartsAsTheKindDoes(start.Span, kind))
-        {
-            return Failure(CourseVersionFailures.UploadNotAccepted());
-        }
+        if (!StartsAsTheKindDoes(start.Span, kind)) return Failure(CourseVersionFailures.UploadNotAccepted());
 
         return Success(stored.Value);
     }
 
-    private static bool IsWhatTheKindTakes(StoredBlob blob, ChapterKind kind)
+    private static bool IsWhatTheKindTakes(
+        StoredBlob blob,
+        ChapterKind kind)
     {
         var mediaType = blob.ContentType.Split(';', 2)[0].Trim();
         // A read URL serves the blob with the disposition and encoding its uploader set: the module sets those, not the uploader.
@@ -161,27 +158,36 @@ public static class ChapterUploads
             && string.Equals(mediaType, ContentTypeOf(kind), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool StartsAsTheKindDoes(ReadOnlySpan<byte> start, ChapterKind kind) => kind switch
-    {
-        ChapterKind.Pdf => start.StartsWith(PdfHeader),
-        ChapterKind.Video => start.Length >= MajorBrandOffset + BrandLength
-            && start.Slice(BoxTypeOffset, FileTypeBox.Length).SequenceEqual(FileTypeBox)
-            && IsMp4MajorBrand(start.Slice(MajorBrandOffset, BrandLength)),
-        _ => throw new UnreachableException($"A {kind} chapter has no file."),
-    };
+    private static bool StartsAsTheKindDoes(
+        ReadOnlySpan<byte> start,
+        ChapterKind kind) => kind switch
+        {
+            ChapterKind.Pdf => start.StartsWith(PdfHeader),
+            ChapterKind.Video => start.Length >= MajorBrandOffset + BrandLength
+                && start.Slice(BoxTypeOffset, FileTypeBox.Length).SequenceEqual(FileTypeBox)
+                && IsMp4MajorBrand(start.Slice(MajorBrandOffset, BrandLength)),
+            _ => throw new UnreachableException($"A {kind} chapter has no file."),
+        };
 
-    private static bool IsMp4MajorBrand(ReadOnlySpan<byte> brand) => Mp4MajorBrands.Contains(Encoding.ASCII.GetString(brand), StringComparer.Ordinal);
+    private static bool IsMp4MajorBrand(ReadOnlySpan<byte> brand) => Mp4MajorBrands.Contains(
+        Encoding.ASCII.GetString(brand),
+        StringComparer.Ordinal);
 
     /// <summary>The kind, when it takes a file; a text chapter's has none, and asking for it is a bug.</summary>
     private static ChapterKind TakingAFile(ChapterKind kind)
     {
-        Ensure.That((int)kind, nameof(kind)).Satisfies(_ => kind is ChapterKind.Pdf or ChapterKind.Video, "Only a PDF or video chapter has a file.");
+        Ensure.That((int)kind, nameof(kind)).Satisfies(
+            _ => kind is ChapterKind.Pdf or ChapterKind.Video,
+            "Only a PDF or video chapter has a file.");
         return kind;
     }
 
     /// <summary>A Guid as <see cref="NameFor"/> writes it, in lower case: "D" parsing alone would take upper case too.</summary>
     private static bool IsIssuedGuid(string segment) =>
-        Guid.TryParseExact(segment, "D", out var parsed) && string.Equals(segment, parsed.ToString("D"), StringComparison.Ordinal);
+        Guid.TryParseExact(segment, "D", out var parsed) && string.Equals(
+            segment,
+            parsed.ToString("D"),
+            StringComparison.Ordinal);
 
     private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/";
 

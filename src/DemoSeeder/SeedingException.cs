@@ -12,7 +12,9 @@ public sealed class SeedingException : Exception
     {
     }
 
-    public SeedingException(string message, Exception innerException)
+    public SeedingException(
+        string message,
+        Exception innerException)
         : base(message, innerException)
     {
     }

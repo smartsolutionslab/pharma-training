@@ -36,7 +36,12 @@ public sealed class KeycloakAdminContainer : IAsyncLifetime
         var (dockerfile, context) = await PublishedDockerfileAsync();
 
         // The Dockerfile on standard input (-f -), not as a file: no temporary file for a parallel run to lose.
-        var build = await DockerAsync(["build", "-f", "-", "-t", Image, context], new Dictionary<string, string>(StringComparer.Ordinal), null, BuildTimeout, dockerfile);
+        var build = await DockerAsync(
+            ["build", "-f", "-", "-t", Image, context],
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            null,
+            BuildTimeout,
+            dockerfile);
         build.ExitCode.ShouldBe(0, $"Keycloak's published image did not build:\n{build}");
 
         var run = await DockerAsync(
@@ -59,8 +64,16 @@ public sealed class KeycloakAdminContainer : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        await DockerAsync(["rm", "-f", name], new Dictionary<string, string>(StringComparer.Ordinal), null, CommandTimeout);
-        await DockerAsync(["image", "rm", Image], new Dictionary<string, string>(StringComparer.Ordinal), null, CommandTimeout);
+        await DockerAsync(
+            ["rm", "-f", name],
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            null,
+            CommandTimeout);
+        await DockerAsync(
+            ["image", "rm", Image],
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            null,
+            CommandTimeout);
     }
 
     /// <summary>Signs kcadm.sh in as the bootstrap administrator, as the runbook's first step does.</summary>
@@ -70,7 +83,9 @@ public sealed class KeycloakAdminContainer : IAsyncLifetime
             new Dictionary<string, string>(StringComparer.Ordinal) { ["KC_CLI_PASSWORD"] = AdministratorPassword });
 
     /// <summary>Creates an administrator of the master realm with a password, as the runbook does, signed in as <c>admin</c>.</summary>
-    public async Task CreateAdministratorAsync(string user, string password)
+    public async Task CreateAdministratorAsync(
+        string user,
+        string password)
     {
         (await SignInAsAdministratorAsync()).ExitCode.ShouldBe(0);
         var create = await ExecAsync(
@@ -80,24 +95,44 @@ public sealed class KeycloakAdminContainer : IAsyncLifetime
     }
 
     /// <summary>Runs a bash script in the container's <c>/opt/keycloak/bin</c>, with the given variables and nothing on standard input.</summary>
-    public Task<CommandRun> ExecAsync(string script, IReadOnlyDictionary<string, string>? environment = null, string? input = null) =>
-        DockerAsync(ExecArguments(script, environment), environment ?? new Dictionary<string, string>(StringComparer.Ordinal), null, CommandTimeout, input);
+    public Task<CommandRun> ExecAsync(
+        string script,
+        IReadOnlyDictionary<string, string>? environment = null,
+        string? input = null) =>
+        DockerAsync(
+            ExecArguments(script, environment),
+            environment ?? new Dictionary<string, string>(StringComparer.Ordinal),
+            null,
+            CommandTimeout,
+            input);
 
     /// <summary>
     /// Runs a bash script in a terminal (<c>docker exec -t</c>), as <c>az containerapp exec</c> gives an operator: standard
     /// input is the terminal, on which nothing is typed. Standard error arrives with standard output.
     /// </summary>
     public Task<CommandRun> ExecInTerminalAsync(string script) =>
-        DockerAsync(["exec", "-t", "-w", BinDirectory, name, "bash", "-c", script], new Dictionary<string, string>(StringComparer.Ordinal), null, CommandTimeout);
+        DockerAsync(
+            ["exec", "-t", "-w", BinDirectory, name, "bash", "-c", script],
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            null,
+            CommandTimeout);
 
     /// <summary>
     /// Runs a bash script as <see cref="ExecAsync"/> does, answering it on standard input: each line it prints is shown to
     /// <paramref name="answer"/>, and the first answer that is not null is written, after which standard input is closed.
     /// </summary>
-    public Task<CommandRun> ConverseAsync(string script, Func<string, string?> answer) =>
-        DockerAsync(ExecArguments(script, null), new Dictionary<string, string>(StringComparer.Ordinal), answer, CommandTimeout);
+    public Task<CommandRun> ConverseAsync(
+        string script,
+        Func<string, string?> answer) =>
+        DockerAsync(
+            ExecArguments(script, null),
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            answer,
+            CommandTimeout);
 
-    private List<string> ExecArguments(string script, IReadOnlyDictionary<string, string>? environment)
+    private List<string> ExecArguments(
+        string script,
+        IReadOnlyDictionary<string, string>? environment)
     {
         List<string> arguments = ["exec", "-i", "-w", BinDirectory];
         foreach (var variable in (environment ?? new Dictionary<string, string>(StringComparer.Ordinal)).Keys)

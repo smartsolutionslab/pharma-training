@@ -7,7 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// store has them; its data is loaded on its own, so one event that cannot be read holds up no other. A pass reads the
 /// next page after the <see cref="Sequence"/> of the last event it read, so it reads on past events it skipped.
 /// </summary>
-public sealed record UnannouncedEvent(Guid EventId, Guid StreamId, long StreamVersion, DateTimeOffset StoredAt, long Sequence)
+public sealed record UnannouncedEvent(
+    Guid EventId,
+    Guid StreamId,
+    long StreamVersion,
+    DateTimeOffset StoredAt,
+    long Sequence)
 {
     /// <summary>The cursor before the first event: Marten's sequence starts at 1.</summary>
     public const long BeforeFirst = 0;

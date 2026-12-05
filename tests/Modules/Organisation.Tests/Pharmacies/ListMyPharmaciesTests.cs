@@ -45,7 +45,9 @@ public class ListMyPharmaciesTests
         store.Stored.AddRange([invitedOnly, left, active]);
 
         var page = await new ListMyPharmaciesHandler(store)
-            .HandleAsync(new ListMyPharmacies(Anna, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ListMyPharmacies(Anna, Page.First, PageSize.Default),
+                TestContext.Current.CancellationToken);
 
         page.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(active.Id.Value);
         page.Value.TotalCount.ShouldBe(1);
@@ -60,8 +62,12 @@ public class ListMyPharmaciesTests
         store.Stored.Add(pharmacy);
         var handler = new ListMyPharmaciesHandler(store);
 
-        var owners = await handler.HandleAsync(new ListMyPharmacies(Owner, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
-        var annas = await handler.HandleAsync(new ListMyPharmacies(Anna, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+        var owners = await handler.HandleAsync(
+            new ListMyPharmacies(Owner, Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken);
+        var annas = await handler.HandleAsync(
+            new ListMyPharmacies(Anna, Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken);
 
         owners.Value.Items.ShouldHaveSingleItem().ShouldBe(new MyPharmacyDto(
             pharmacy.Id.Value,
@@ -85,13 +91,17 @@ public class ListMyPharmaciesTests
     public async Task Without_a_membership_the_first_page_is_empty()
     {
         var page = await new ListMyPharmaciesHandler(new InMemoryPharmacyStore())
-            .HandleAsync(new ListMyPharmacies(Anna, Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ListMyPharmacies(Anna, Page.First, PageSize.Default),
+                TestContext.Current.CancellationToken);
 
         page.Value.Items.ShouldBeEmpty();
         page.Value.TotalCount.ShouldBe(0);
     }
 
-    private static Pharmacy Register(string name, PersonId founder) =>
+    private static Pharmacy Register(
+        string name,
+        PersonId founder) =>
         Pharmacy.Register(
             PharmacyId.New(),
             PharmacyName.From(name),
@@ -106,7 +116,13 @@ public class ListMyPharmaciesTests
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
         var membership = MembershipId.New();
-        pharmacy.Invite(membership, AnnaMail, JobFunction.Pta, MembershipRole.Employee, Now, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        pharmacy.Invite(
+            membership,
+            AnnaMail,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            Now,
+            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
         pharmacy.IssueInvitationLink(membership, token, Now).IsSuccess.ShouldBeTrue();
         return token;
     }
@@ -122,5 +138,7 @@ public class ListMyPharmaciesTests
         Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"{value} is not a page.");
 
     private static PageSize PageSizeOf(int value) =>
-        PageSize.TryFrom(value, out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
+        PageSize.TryFrom(
+            value,
+            out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
 }

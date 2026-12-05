@@ -21,7 +21,9 @@ public sealed record RecurrenceInterval : IValueObject<int>
     }
 
     /// <summary>The interval of so many months, or false where it lies outside one to sixty: for a caller's input.</summary>
-    public static bool TryFrom(int value, [NotNullWhen(true)] out RecurrenceInterval? interval)
+    public static bool TryFrom(
+        int value,
+        [NotNullWhen(true)] out RecurrenceInterval? interval)
     {
         interval = value is >= MinimumMonths and <= MaximumMonths ? new RecurrenceInterval(value) : null;
         return interval is not null;

@@ -24,23 +24,19 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
         var root = RepositoryRoot();
         var dockerfile = Path.Combine(root, Dockerfile);
         var workflows = Path.Combine(root, ".github", "workflows");
-        if (!File.Exists(dockerfile) || !Directory.Exists(workflows))
-        {
-            return [];
-        }
+        if (!File.Exists(dockerfile) || !Directory.Exists(workflows)) return [];
 
         var shipped = NodeImage().Match(File.ReadAllText(dockerfile));
-        if (!shipped.Success)
-        {
-            return [$"{Dockerfile} builds from no node image (FROM node:<major>...)."];
-        }
+        if (!shipped.Success) return [$"{Dockerfile} builds from no node image (FROM node:<major>...)."];
 
         var major = shipped.Groups["major"].Value;
         List<string> violations = [];
         var builds = false;
         var watched = false;
         foreach (var path in Directory.EnumerateFiles(workflows)
-            .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".yaml", StringComparison.Ordinal))
+            .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
+                ".yaml",
+                StringComparison.Ordinal))
             .Order(StringComparer.Ordinal))
         {
             var file = Path.GetRelativePath(root, path).Replace('\\', '/');
@@ -62,14 +58,13 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
                 var frontendNeeds = Needs(frontend);
                 foreach (var (job, buildsImage) in ImageJobs(document.RootNode))
                 {
-                    if (!buildsImage || !frontendNeeds.Contains(job))
-                    {
-                        continue;
-                    }
+                    if (!buildsImage || !frontendNeeds.Contains(job)) continue;
 
                     // A job whose need failed is skipped, and a skipped required check counts as passed: frontend runs
                     // always and fails itself on the image job's result, as backend does on its own needs.
-                    if (Scalar(frontend, "if") is { } condition && condition.Contains("always()", StringComparison.Ordinal) && ChecksResultOf(frontend, job))
+                    if (Scalar(frontend, "if") is { } condition && condition.Contains(
+                        "always()",
+                        StringComparison.Ordinal) && ChecksResultOf(frontend, job))
                     {
                         watched = true;
                     }
@@ -83,7 +78,9 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
 
             foreach (var step in stream.Documents.SelectMany(document => Steps(document.RootNode)))
             {
-                if (Scalar(step, "uses") is { } uses && uses.StartsWith("actions/setup-node@", StringComparison.Ordinal))
+                if (Scalar(step, "uses") is { } uses && uses.StartsWith(
+                    "actions/setup-node@",
+                    StringComparison.Ordinal))
                 {
                     var version = Scalar(Value(step, "with"), "node-version");
                     var configured = version is null ? null : LeadingMajor().Match(version);
@@ -93,7 +90,9 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
                     }
                 }
 
-                if (Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(Dockerfile, StringComparison.Ordinal))
+                if (Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(
+                    Dockerfile,
+                    StringComparison.Ordinal))
                 {
                     builds = true;
                 }
@@ -114,26 +113,38 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
 
     /// <summary>Every <c>jobs.&lt;job&gt;.steps[*]</c> mapping.</summary>
     private static IEnumerable<YamlMappingNode> Steps(YamlNode workflow) =>
-        from job in Value(workflow, "jobs") is YamlMappingNode jobs ? jobs.Children.Values : Enumerable.Empty<YamlNode>()
+        from job in Value(
+            workflow,
+            "jobs") is YamlMappingNode jobs ? jobs.Children.Values : Enumerable.Empty<YamlNode>()
         from step in Value(job, "steps") is YamlSequenceNode steps ? steps.Children : Enumerable.Empty<YamlNode>()
         where step is YamlMappingNode
         select (YamlMappingNode)step;
 
     /// <summary>Every job of the workflow, and whether one of its steps builds <see cref="Dockerfile"/>.</summary>
     private static IEnumerable<(string Job, bool BuildsImage)> ImageJobs(YamlNode workflow) =>
-        from job in Value(workflow, "jobs") is YamlMappingNode jobs ? jobs.Children : Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>()
+        from job in Value(
+            workflow,
+            "jobs") is YamlMappingNode jobs ? jobs.Children : Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>()
         let name = job.Key is YamlScalarNode { Value: { } value } ? value : string.Empty
-        let steps = Value(job.Value, "steps") is YamlSequenceNode sequence ? sequence.Children.OfType<YamlMappingNode>() : []
-        select (name, steps.Any(step => Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(Dockerfile, StringComparison.Ordinal)));
+        let steps = Value(
+            job.Value,
+            "steps") is YamlSequenceNode sequence ? sequence.Children.OfType<YamlMappingNode>() : []
+        select (name, steps.Any(step => Scalar(step, "run") is { } run && DockerBuild().IsMatch(run) && run.Contains(
+            Dockerfile,
+            StringComparison.Ordinal)));
 
     /// <summary>Whether a step of the job reads <c>needs.&lt;need&gt;.result</c>, in its <c>env</c> or its <c>run</c>.</summary>
-    private static bool ChecksResultOf(YamlNode? job, string need)
+    private static bool ChecksResultOf(
+        YamlNode? job,
+        string need)
     {
         var result = $"needs.{need}.result";
         return JobSteps(job).Any(step =>
             Scalar(step, "run")?.Contains(result, StringComparison.Ordinal) == true
             || (Value(step, "env") is YamlMappingNode env
-                && env.Children.Values.OfType<YamlScalarNode>().Any(entry => entry.Value?.Contains(result, StringComparison.Ordinal) == true)));
+                && env.Children.Values.OfType<YamlScalarNode>().Any(entry => entry.Value?.Contains(
+                    result,
+                    StringComparison.Ordinal) == true)));
     }
 
     /// <summary>The steps of one job.</summary>
@@ -148,10 +159,16 @@ public sealed partial class WebBuildRunsOnTheNodeItShips : IArchitectureRule
         _ => [with(StringComparer.Ordinal)],
     };
 
-    private static YamlNode? Value(YamlNode? node, string key) =>
-        node is YamlMappingNode mapping && mapping.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
+    private static YamlNode? Value(
+        YamlNode? node,
+        string key) =>
+        node is YamlMappingNode mapping && mapping.Children.TryGetValue(
+            new YamlScalarNode(key),
+            out var value) ? value : null;
 
-    private static string? Scalar(YamlNode? node, string key) => Value(node, key) is YamlScalarNode { Value: { } value } ? value : null;
+    private static string? Scalar(
+        YamlNode? node,
+        string key) => Value(node, key) is YamlScalarNode { Value: { } value } ? value : null;
 
     /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
     private static string RepositoryRoot()

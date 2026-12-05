@@ -6,4 +6,6 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 /// </summary>
 /// <param name="CourseVersionId">The published version.</param>
 /// <param name="Chapters">The version's chapters, as <see cref="CourseVersionPublishedV2"/> carries them.</param>
-public sealed record CourseVersionContentV1(Guid CourseVersionId, IReadOnlyList<CourseChapterV1> Chapters);
+public sealed record CourseVersionContentV1(
+    Guid CourseVersionId,
+    IReadOnlyList<CourseChapterV1> Chapters);

@@ -25,20 +25,14 @@ public static class EditorialSettings
         Ensure.That(configuration).IsNotNull();
 
         var value = configuration[FourEyesKey];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return ReviewSettings.Default;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return ReviewSettings.Default;
 
         if (!bool.TryParse(value, out var fourEyes))
         {
             throw new InvalidOperationException($"The setting {FourEyesKey} is '{value}'; it accepts true or false, or nothing for false.");
         }
 
-        if (fourEyes)
-        {
-            return new ReviewSettings(ReviewPolicy.FourEyes);
-        }
+        if (fourEyes) return new ReviewSettings(ReviewPolicy.FourEyes);
 
         return ReviewSettings.Default;
     }
@@ -47,20 +41,36 @@ public static class EditorialSettings
     {
         Ensure.That(configuration).IsNotNull();
 
-        var parses = WholeNumberAt(configuration, MaxConcurrentParsesKey, PdfTextLimits.FewestParses, PdfTextLimits.MostParses, PdfTextLimits.DefaultParses);
-        var seconds = WholeNumberAt(configuration, TimeoutSecondsKey, PdfTextLimits.ShortestTimeoutSeconds, PdfTextLimits.LongestTimeoutSeconds, PdfTextLimits.DefaultTimeoutSeconds);
+        var parses = WholeNumberAt(
+            configuration,
+            MaxConcurrentParsesKey,
+            PdfTextLimits.FewestParses,
+            PdfTextLimits.MostParses,
+            PdfTextLimits.DefaultParses);
+        var seconds = WholeNumberAt(
+            configuration,
+            TimeoutSecondsKey,
+            PdfTextLimits.ShortestTimeoutSeconds,
+            PdfTextLimits.LongestTimeoutSeconds,
+            PdfTextLimits.DefaultTimeoutSeconds);
         return PdfTextLimits.Of(parses, TimeSpan.FromSeconds(seconds));
     }
 
-    private static int WholeNumberAt(IConfiguration configuration, string key, int minimum, int maximum, int fallback)
+    private static int WholeNumberAt(
+        IConfiguration configuration,
+        string key,
+        int minimum,
+        int maximum,
+        int fallback)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
-        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < minimum || number > maximum)
+        if (!int.TryParse(
+            value,
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out var number) || number < minimum || number > maximum)
         {
             throw new InvalidOperationException($"The setting {key} is '{value}'; it accepts a whole number from {minimum} to {maximum}, or nothing for {fallback}.");
         }

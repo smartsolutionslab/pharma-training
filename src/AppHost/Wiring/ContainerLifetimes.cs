@@ -11,24 +11,26 @@ namespace Aspire.Hosting;
 /// </summary>
 public static class ContainerLifetimes
 {
-    /// <summary>
-    /// Keeps every container added so far running between runs; call it last, after every resource is added.
-    /// </summary>
-    public static IDistributedApplicationBuilder KeepContainersBetweenRuns(this IDistributedApplicationBuilder builder)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        if (!builder.ExecutionContext.IsRunMode)
+        /// <summary>
+        /// Keeps every container added so far running between runs; call it last, after every resource is added.
+        /// </summary>
+        public IDistributedApplicationBuilder KeepContainersBetweenRuns()
         {
+            ArgumentNullException.ThrowIfNull(builder);
+
+            if (!builder.ExecutionContext.IsRunMode) return builder;
+
+            foreach (var container in builder.Resources.Where(resource => resource.Annotations.OfType<ContainerImageAnnotation>().Any()).ToList())
+            {
+                builder.CreateResourceBuilder(container)
+                    .WithAnnotation(
+                        new ContainerLifetimeAnnotation { Lifetime = ContainerLifetime.Persistent },
+                        ResourceAnnotationMutationBehavior.Replace);
+            }
+
             return builder;
         }
-
-        foreach (var container in builder.Resources.Where(resource => resource.Annotations.OfType<ContainerImageAnnotation>().Any()).ToList())
-        {
-            builder.CreateResourceBuilder(container)
-                .WithAnnotation(new ContainerLifetimeAnnotation { Lifetime = ContainerLifetime.Persistent }, ResourceAnnotationMutationBehavior.Replace);
-        }
-
-        return builder;
     }
 }

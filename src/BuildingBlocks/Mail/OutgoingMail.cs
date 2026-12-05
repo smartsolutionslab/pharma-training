@@ -6,7 +6,10 @@ public sealed record OutgoingMail
     /// <summary>The longest address SMTP carries (RFC 5321).</summary>
     public const int MaxAddressLength = 254;
 
-    public OutgoingMail(string to, string subject, string text)
+    public OutgoingMail(
+        string to,
+        string subject,
+        string text)
     {
         Ensure.That(to).IsNotNullOrWhiteSpace().HasMaxLength(MaxAddressLength);
         Ensure.That(subject).IsNotNullOrWhiteSpace();

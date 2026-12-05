@@ -33,15 +33,27 @@ public class EditorialPublishedThumbnailEventsTests(AspireFixture aspire)
         var releases = await Broker.BindQueueAsync(channel, CourseThumbnailReleasedExchange, cancellationToken);
 
         var signedAfter = TimeProvider.System.GetUtcNow();
-        var published = await PublishedWithDetailsAsync(client, publisher, "Hygiene in der Apotheke:\nHände, Flächen, Geräte.", cancellationToken);
+        var published = await PublishedWithDetailsAsync(
+            client,
+            publisher,
+            "Hygiene in der Apotheke:\nHände, Flächen, Geräte.",
+            cancellationToken);
 
-        var announced = await Broker.ReceiveAsync<JsonElement>(channel, announcements, received => VersionOf(received) == published.Id, cancellationToken);
+        var announced = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            announcements,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
         announced.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
         announced.GetProperty("versionNumber").GetInt32().ShouldBe(1);
         announced.GetProperty("description").GetString().ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
         announced.GetProperty("content").GetProperty("sha256").GetString().ShouldNotBeNullOrWhiteSpace();
 
-        var released = await Broker.ReceiveAsync<JsonElement>(channel, releases, received => VersionOf(received) == published.Id, cancellationToken);
+        var released = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            releases,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
         released.GetProperty("type").GetString().ShouldBe("Png");
         var readUrl = new Uri(released.GetProperty("readUrl").GetString().ShouldNotBeNull());
         readUrl.AbsolutePath.ShouldContain("/editorial/course-versions/");

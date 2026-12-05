@@ -44,27 +44,34 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
     /// <summary>How many certificates the reads for exports returned in all, as the database would load them (#367).</summary>
     public int CertificatesReadForExports { get; private set; }
 
-    public Task<bool> ExistsForAttemptAsync(AttemptId attempt, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsForAttemptAsync(
+        AttemptId attempt,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(certificate => certificate.Attempt == attempt));
 
-    public Task<bool> ExistsAsync(CertificateId id, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        CertificateId id,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(certificate => certificate.Id == id));
 
-    public Task<Option<Certificate>> LoadAsync(CertificateId id, CancellationToken cancellationToken) =>
+    public Task<Option<Certificate>> LoadAsync(
+        CertificateId id,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.FirstOrDefault(certificate => certificate.Id == id) is { } found
             ? Option<Certificate>.Some(found)
             : Option<Certificate>.None);
 
-    public Task<Option<Certificate>> FindAsync(CertificateId id, CancellationToken cancellationToken) => LoadAsync(id, cancellationToken);
+    public Task<Option<Certificate>> FindAsync(
+        CertificateId id,
+        CancellationToken cancellationToken) => LoadAsync(id, cancellationToken);
 
-    public Task<Option<Certificate>> FindByVerificationCodeAsync(VerificationCode code, CancellationToken cancellationToken)
+    public Task<Option<Certificate>> FindByVerificationCodeAsync(
+        VerificationCode code,
+        CancellationToken cancellationToken)
     {
         VerificationLookups++;
         var found = Stored.SingleOrDefault(certificate => certificate.VerificationCode == code);
-        if (found is null)
-        {
-            return Task.FromResult(Option<Certificate>.None);
-        }
+        if (found is null) return Task.FromResult(Option<Certificate>.None);
 
         return Task.FromResult(Option<Certificate>.Some(found));
     }
@@ -75,7 +82,14 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
     /// and that the pharmacy still keeps at <paramref name="keptAt"/> for <paramref name="keptFor"/>, oldest first, then by id, at most <paramref name="limit"/>,
     /// as the store in Infrastructure reads them; none without a membership store.
     /// </summary>
-    public Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(PharmacyId pharmacy, Timestamp issuedFrom, Timestamp issuedBefore, Timestamp keptAt, RetentionPeriod keptFor, int limit, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(
+        PharmacyId pharmacy,
+        Timestamp issuedFrom,
+        Timestamp issuedBefore,
+        Timestamp keptAt,
+        RetentionPeriod keptFor,
+        int limit,
+        CancellationToken cancellationToken)
     {
         var issued = Stored
             .Where(certificate => issuedFrom <= certificate.IssuedAt && certificate.IssuedAt < issuedBefore)
@@ -97,7 +111,11 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
     /// A page of the holder's stored certificates, newest first (issued later, then the larger id), and how many the
     /// holder has in all, as the database orders, skips and counts them.
     /// </summary>
-    public Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(PersonId holder, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<(IReadOnlyList<Certificate> Items, int TotalCount)> ListForHolderAsync(
+        PersonId holder,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         var holders = Stored
             .Where(certificate => certificate.Holder == holder)
@@ -110,7 +128,9 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
 
     public void Add(Certificate certificate) => added.Add(certificate);
 
-    public Task<IReadOnlyList<Certificate>> OfHolderAsync(PersonId holder, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Certificate>> OfHolderAsync(
+        PersonId holder,
+        CancellationToken cancellationToken)
     {
         Journal?.Add("read-certificates");
         IReadOnlyList<Certificate> holders = [.. Stored.Where(certificate => certificate.Holder == holder)];

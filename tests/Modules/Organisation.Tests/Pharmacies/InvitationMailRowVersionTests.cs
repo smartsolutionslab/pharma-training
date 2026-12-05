@@ -103,5 +103,8 @@ public sealed class InvitationMailRowVersionTests : IDisposable
     private Membership MembershipOf(MembershipId id) => pharmacy.Memberships.Single(membership => membership.Id == id);
 
     private async Task BumpAsync() =>
-        await new RowVersionBump().SavingChangesAsync(new DbContextEventData(null!, null!, context), default, TestContext.Current.CancellationToken);
+        await new RowVersionBump().SavingChangesAsync(
+            new DbContextEventData(null!, null!, context),
+            default,
+            TestContext.Current.CancellationToken);
 }

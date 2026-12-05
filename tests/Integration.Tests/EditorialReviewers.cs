@@ -10,7 +10,13 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 internal static class EditorialReviewers
 {
     /// <summary>Makes <paramref name="person"/>, named <paramref name="name"/>, the approver of the question and the returner of every return of the version.</summary>
-    public static async Task AttributeAsync(string connectionString, Guid version, Guid question, Guid person, string name, CancellationToken cancellationToken)
+    public static async Task AttributeAsync(
+        string connectionString,
+        Guid version,
+        Guid question,
+        Guid person,
+        string name,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -21,7 +27,9 @@ internal static class EditorialReviewers
             approved.Parameters.AddWithValue("person", person);
             approved.Parameters.AddWithValue("name", name);
             approved.Parameters.AddWithValue("id", question);
-            (await approved.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"Editorial stores no question {question}.");
+            (await approved.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+                1,
+                $"Editorial stores no question {question}.");
         }
 
         await using var returned = new NpgsqlCommand(
@@ -30,15 +38,22 @@ internal static class EditorialReviewers
         returned.Parameters.AddWithValue("person", person);
         returned.Parameters.AddWithValue("name", name);
         returned.Parameters.AddWithValue("id", version);
-        (await returned.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"Editorial stores not exactly one return of version {version}.");
+        (await returned.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+            1,
+            $"Editorial stores not exactly one return of version {version}.");
     }
 
     /// <summary>The question's approver and the name kept beside them.</summary>
-    public static async Task<(Guid? By, string? Name)> ApprovalOfAsync(string connectionString, Guid question, CancellationToken cancellationToken)
+    public static async Task<(Guid? By, string? Name)> ApprovalOfAsync(
+        string connectionString,
+        Guid question,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT reviewed_by, reviewed_by_name FROM editorial.course_version_questions WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT reviewed_by, reviewed_by_name FROM editorial.course_version_questions WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", question);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         (await reader.ReadAsync(cancellationToken)).ShouldBeTrue($"Editorial stores no question {question}.");
@@ -48,21 +63,33 @@ internal static class EditorialReviewers
     }
 
     /// <summary>The version's one return: who returned it, the name kept beside them, and the reason.</summary>
-    public static async Task<(Guid By, string? Name, string Reason)> ReturnOfAsync(string connectionString, Guid version, CancellationToken cancellationToken)
+    public static async Task<(Guid By, string? Name, string Reason)> ReturnOfAsync(
+        string connectionString,
+        Guid version,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT returned_by, returned_by_name, reason FROM editorial.course_version_returns WHERE course_version_id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT returned_by, returned_by_name, reason FROM editorial.course_version_returns WHERE course_version_id = @id",
+            connection);
         command.Parameters.AddWithValue("id", version);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         (await reader.ReadAsync(cancellationToken)).ShouldBeTrue($"Editorial stores no return of version {version}.");
-        var found = (reader.GetGuid(0), await reader.IsDBNullAsync(1, cancellationToken) ? null : reader.GetString(1), reader.GetString(2));
+        var found = (reader.GetGuid(0), await reader.IsDBNullAsync(
+            1,
+            cancellationToken) ? null : reader.GetString(1), reader.GetString(2));
         (await reader.ReadAsync(cancellationToken)).ShouldBeFalse($"Editorial stores more than one return of version {version}.");
         return found;
     }
 
     /// <summary>Makes <paramref name="person"/>, named <paramref name="name"/>, the approver of the question, as an approval with their token would.</summary>
-    public static async Task AttributeApprovalAsync(string connectionString, Guid question, Guid person, string name, CancellationToken cancellationToken)
+    public static async Task AttributeApprovalAsync(
+        string connectionString,
+        Guid question,
+        Guid person,
+        string name,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -72,15 +99,22 @@ internal static class EditorialReviewers
         approved.Parameters.AddWithValue("person", person);
         approved.Parameters.AddWithValue("name", name);
         approved.Parameters.AddWithValue("id", question);
-        (await approved.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"Editorial stores no question {question}.");
+        (await approved.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+            1,
+            $"Editorial stores no question {question}.");
     }
 
     /// <summary>Each question's approver of the version and the name kept beside them.</summary>
-    public static async Task<List<(Guid? By, string? Name)>> ApprovalsOfVersionAsync(string connectionString, Guid version, CancellationToken cancellationToken)
+    public static async Task<List<(Guid? By, string? Name)>> ApprovalsOfVersionAsync(
+        string connectionString,
+        Guid version,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT reviewed_by, reviewed_by_name FROM editorial.course_version_questions WHERE course_version_id = @id ORDER BY position", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT reviewed_by, reviewed_by_name FROM editorial.course_version_questions WHERE course_version_id = @id ORDER BY position",
+            connection);
         command.Parameters.AddWithValue("id", version);
         List<(Guid? By, string? Name)> approvals = [];
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -95,11 +129,16 @@ internal static class EditorialReviewers
     }
 
     /// <summary>The tombstones Editorial keeps of the person (#115): one once they are erased.</summary>
-    public static async Task<long> TombstonesOfAsync(string connectionString, Guid person, CancellationToken cancellationToken)
+    public static async Task<long> TombstonesOfAsync(
+        string connectionString,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM editorial.erased_persons WHERE person_id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM editorial.erased_persons WHERE person_id = @id",
+            connection);
         command.Parameters.AddWithValue("id", person);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
     }

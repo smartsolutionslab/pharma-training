@@ -15,7 +15,9 @@ public sealed class ForgedPublisherException : Exception
     {
     }
 
-    public ForgedPublisherException(string message, Exception innerException)
+    public ForgedPublisherException(
+        string message,
+        Exception innerException)
         : base(message, innerException)
     {
     }

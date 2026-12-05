@@ -44,26 +44,59 @@ public sealed class WorkflowEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/course-versions/{id:guid}/submit", (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(id, user, editor => dispatcher.SendAsync(new SubmitForReview(CourseVersionId.From(id), editor), cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/submit",
+            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => dispatcher.SendAsync(
+                        new SubmitForReview(CourseVersionId.From(id), editor),
+                        cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
         // The body is read here rather than bound, so that a missing or unreadable reason is refused with the module's
         // code like a blank one, and only after authorization, the caller's person and the caller's name. Accepts metadata would make
         // routing answer 415 to another content type before either, so the document's required body comes from an
         // operation transformer instead.
-        endpoints.MapPost("/course-versions/{id:guid}/return", (Guid id, HttpRequest http, ClaimsPrincipal user, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(id, user, editor => ReturnAsync(id, http, json.Value.SerializerOptions, user, editor, dispatcher, cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/return",
+            (Guid id, HttpRequest http, ClaimsPrincipal user, IOptions<JsonOptions> json, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => ReturnAsync(
+                        id,
+                        http,
+                        json.Value.SerializerOptions,
+                        user,
+                        editor,
+                        dispatcher,
+                        cancellationToken)))
             .AddOpenApiOperationTransformer(DescribeReturnBodyAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(ReturnRequestLimit))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
-        endpoints.MapPost("/course-versions/{id:guid}/publish", (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(id, user, editor => dispatcher.SendAsync(new PublishCourseVersion(CourseVersionId.From(id), editor), cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/publish",
+            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => dispatcher.SendAsync(
+                        new PublishCourseVersion(CourseVersionId.From(id), editor),
+                        cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
-        endpoints.MapPost("/course-versions/{id:guid}/retire", (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            ByEditorAsync(id, user, editor => dispatcher.SendAsync(new RetireCourseVersion(CourseVersionId.From(id), editor), cancellationToken)))
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/retire",
+            (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                ByEditorAsync(
+                    id,
+                    user,
+                    editor => dispatcher.SendAsync(
+                        new RetireCourseVersion(CourseVersionId.From(id), editor),
+                        cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
@@ -71,13 +104,17 @@ public sealed class WorkflowEndpoints : IEndpoint
     /// A return by a caller without a usable name, or with a reason the caller got wrong, is refused before it is
     /// dispatched, the name first; any other is dispatched with both trimmed.
     /// </summary>
-    private static async Task<Result<Unit, ApiError>> ReturnAsync(Guid id, HttpRequest http, JsonSerializerOptions options, ClaimsPrincipal user, PersonId editor, IDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<Result<Unit, ApiError>> ReturnAsync(
+        Guid id,
+        HttpRequest http,
+        JsonSerializerOptions options,
+        ClaimsPrincipal user,
+        PersonId editor,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
     {
         var name = EditorialCaller.NameOf(user);
-        if (!name.HasValue)
-        {
-            return Failure(CourseVersionFailures.ReviewerNameMissing());
-        }
+        if (!name.HasValue) return Failure(CourseVersionFailures.ReviewerNameMissing());
 
         var request = await ReadAsync(http, options, cancellationToken);
         if (!ReturnReason.TryFrom(request?.Reason, out var reason))
@@ -85,21 +122,32 @@ public sealed class WorkflowEndpoints : IEndpoint
             return Failure(CourseVersionFailures.InvalidReturnReason());
         }
 
-        return await dispatcher.SendAsync(new ReturnToDraft(CourseVersionId.From(id), editor, name.Value, reason), cancellationToken);
+        return await dispatcher.SendAsync(
+            new ReturnToDraft(CourseVersionId.From(id), editor, name.Value, reason),
+            cancellationToken);
     }
 
     /// <summary>The return's required JSON body, <see cref="ReturnEditorialCourseVersionRequest"/>, as a component of the document.</summary>
-    private static async Task DescribeReturnBodyAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    private static async Task DescribeReturnBodyAsync(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken)
     {
         var name = nameof(ReturnEditorialCourseVersionRequest);
-        var schema = await context.GetOrCreateSchemaAsync(typeof(ReturnEditorialCourseVersionRequest), null, cancellationToken);
+        var schema = await context.GetOrCreateSchemaAsync(
+            typeof(ReturnEditorialCourseVersionRequest),
+            null,
+            cancellationToken);
         context.Document?.AddComponent(name, schema);
         operation.RequestBody = new OpenApiRequestBody
         {
             Required = true,
             Content = new Dictionary<string, IOpenApiMediaType>
             {
-                ["application/json"] = new OpenApiMediaType { Schema = new OpenApiSchemaReference(name, context.Document) },
+                ["application/json"] = new OpenApiMediaType
+                {
+                    Schema = new OpenApiSchemaReference(name, context.Document)
+                },
             },
         };
     }
@@ -108,16 +156,19 @@ public sealed class WorkflowEndpoints : IEndpoint
     /// The body, or null when it is no JSON in UTF-8 (JSON's own charset, the only one accepted here) or cannot be read
     /// as the request. A body larger than <see cref="ReturnRequestLimit"/> fails while it is read, and the host answers 413.
     /// </summary>
-    private static async Task<ReturnEditorialCourseVersionRequest?> ReadAsync(HttpRequest http, JsonSerializerOptions options, CancellationToken cancellationToken)
+    private static async Task<ReturnEditorialCourseVersionRequest?> ReadAsync(
+        HttpRequest http,
+        JsonSerializerOptions options,
+        CancellationToken cancellationToken)
     {
-        if (!http.HasJsonContentType() || !IsUtf8(http))
-        {
-            return null;
-        }
+        if (!http.HasJsonContentType() || !IsUtf8(http)) return null;
 
         try
         {
-            return await JsonSerializer.DeserializeAsync<ReturnEditorialCourseVersionRequest>(http.Body, options, cancellationToken);
+            return await JsonSerializer.DeserializeAsync<ReturnEditorialCourseVersionRequest>(
+                http.Body,
+                options,
+                cancellationToken);
         }
         catch (JsonException)
         {
@@ -134,12 +185,12 @@ public sealed class WorkflowEndpoints : IEndpoint
     }
 
     /// <summary>A step the calling editor takes: the empty Guid is not found, a caller without a person is refused.</summary>
-    private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ByEditorAsync(Guid id, ClaimsPrincipal user, Func<PersonId, Task<Result<Unit, ApiError>>> step)
+    private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ByEditorAsync(
+        Guid id,
+        ClaimsPrincipal user,
+        Func<PersonId, Task<Result<Unit, ApiError>>> step)
     {
-        if (id == Guid.Empty)
-        {
-            return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-        }
+        if (id == Guid.Empty) return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
 
         var editor = EditorialCaller.PersonOf(user);
         if (!editor.HasValue)

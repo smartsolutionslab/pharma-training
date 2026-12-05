@@ -29,10 +29,18 @@ public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
         var queue = await Broker.BindQueueAsync(channel, MembershipStarted, cancellationToken);
         var id = await PlantAsync(membershipId, cancellationToken);
 
-        var retargeted = await RabbitMqOutboxCutover.RetargetAsync(await AdministratorAsync(cancellationToken), cancellationToken);
+        var retargeted = await RabbitMqOutboxCutover.RetargetAsync(
+            await AdministratorAsync(cancellationToken),
+            cancellationToken);
 
         retargeted.ShouldBeGreaterThanOrEqualTo(1, "The cutover retargeted no envelope left for RabbitMQ.");
-        var received = await Broker.ReceiveWithMessageIdAsync(channel, queue, body => body.TryGetProperty("membershipId", out var started) && started.TryGetGuid(out var startedId) && startedId == membershipId, cancellationToken);
+        var received = await Broker.ReceiveWithMessageIdAsync(
+            channel,
+            queue,
+            body => body.TryGetProperty(
+                "membershipId",
+                out var started) && started.TryGetGuid(out var startedId) && startedId == membershipId,
+            cancellationToken);
         received.MessageId.ShouldBe(id);
     }
 
@@ -43,14 +51,18 @@ public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
         var administrator = await AdministratorAsync(cancellationToken);
         await RabbitMqOutboxCutover.RetargetAsync(administrator, cancellationToken);
 
-        (await RabbitMqOutboxCutover.RetargetAsync(administrator, cancellationToken)).ShouldBe(0, "A second cutover found envelopes for RabbitMQ again.");
+        (await RabbitMqOutboxCutover.RetargetAsync(administrator, cancellationToken)).ShouldBe(
+            0,
+            "A second cutover found envelopes for RabbitMQ again.");
     }
 
     /// <summary>
     /// An outgoing envelope as Wolverine 6.67 stored one for RabbitMQ before the switch: owned by no node, so any service
     /// node recovers and sends it, with its destination on the exchange named after the event's full name.
     /// </summary>
-    private async Task<Guid> PlantAsync(Guid membershipId, CancellationToken cancellationToken)
+    private async Task<Guid> PlantAsync(
+        Guid membershipId,
+        CancellationToken cancellationToken)
     {
         var destination = new Uri($"rabbitmq://exchange/{MembershipStarted}");
         var started = new

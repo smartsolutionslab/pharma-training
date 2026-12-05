@@ -19,15 +19,25 @@ public sealed record ProgressPercent : IValueObject<int>, IComparable<ProgressPe
 
     public int CompareTo(ProgressPercent? other) => other is null ? 1 : Value.CompareTo(other.Value);
 
-    public static bool operator >(ProgressPercent left, ProgressPercent right) => Compare(left, right) > 0;
+    public static bool operator >(
+        ProgressPercent left,
+        ProgressPercent right) => Compare(left, right) > 0;
 
-    public static bool operator <(ProgressPercent left, ProgressPercent right) => Compare(left, right) < 0;
+    public static bool operator <(
+        ProgressPercent left,
+        ProgressPercent right) => Compare(left, right) < 0;
 
-    public static bool operator >=(ProgressPercent left, ProgressPercent right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        ProgressPercent left,
+        ProgressPercent right) => Compare(left, right) >= 0;
 
-    public static bool operator <=(ProgressPercent left, ProgressPercent right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        ProgressPercent left,
+        ProgressPercent right) => Compare(left, right) <= 0;
 
     public override string ToString() => $"{Value.ToString(System.Globalization.CultureInfo.InvariantCulture)} %";
 
-    private static int Compare(ProgressPercent? left, ProgressPercent? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+    private static int Compare(
+        ProgressPercent? left,
+        ProgressPercent? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

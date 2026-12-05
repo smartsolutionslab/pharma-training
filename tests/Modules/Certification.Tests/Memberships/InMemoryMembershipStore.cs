@@ -28,22 +28,32 @@ internal sealed class InMemoryMembershipStore : IMembershipStore, ICertification
     /// <summary>Where the reads of a person's memberships are written down, in order with the rest of a test's (#115); none by default.</summary>
     public List<string>? Journal { get; set; }
 
-    public Task<bool> ExistsAsync(MembershipId membership, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Memberships.Any(stored => stored.Id == membership));
 
     public void Add(Membership membership) => addedMemberships.Add(membership);
 
-    public Task<bool> IsEndedAsync(MembershipId membership, CancellationToken cancellationToken) =>
+    public Task<bool> IsEndedAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Endings.Any(ending => ending.Id == membership));
 
     public void Add(MembershipEnding ending) => addedEndings.Add(ending);
 
-    public Task<bool> HasChangeAsync(MembershipId membership, MembershipVersion version, CancellationToken cancellationToken) =>
+    public Task<bool> HasChangeAsync(
+        MembershipId membership,
+        MembershipVersion version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Changes.Any(change => change.Membership == membership && change.Version == version));
 
     public void Add(MembershipChange change) => addedChanges.Add(change);
 
-    public Task<IReadOnlyList<MembershipRole>> ActiveRolesAsync(PersonId person, PharmacyId pharmacy, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MembershipRole>> ActiveRolesAsync(
+        PersonId person,
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<MembershipRole> roles = Memberships
             .Where(membership => membership.Person == person && membership.Pharmacy == pharmacy)
@@ -53,7 +63,9 @@ internal sealed class InMemoryMembershipStore : IMembershipStore, ICertification
         return Task.FromResult(roles);
     }
 
-    public Task<Option<HolderName>> FindHolderNameAsync(PersonId person, CancellationToken cancellationToken) =>
+    public Task<Option<HolderName>> FindHolderNameAsync(
+        PersonId person,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Memberships
             .Where(membership => membership.Person == person)
             .OrderByDescending(membership => membership.StartedAt.Value)
@@ -62,14 +74,18 @@ internal sealed class InMemoryMembershipStore : IMembershipStore, ICertification
             ? Option<HolderName>.Some(name)
             : Option<HolderName>.None);
 
-    public Task<IReadOnlyList<Membership>> OfPersonAsync(PersonId person, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Membership>> OfPersonAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Journal?.Add("read-memberships");
         IReadOnlyList<Membership> persons = [.. Memberships.Where(membership => membership.Person == person)];
         return Task.FromResult(persons);
     }
 
-    public Task<IReadOnlyList<MembershipEnding>> EndingsOfPersonAsync(PersonId person, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MembershipEnding>> EndingsOfPersonAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Journal?.Add("read-endings");
         IReadOnlyList<MembershipEnding> persons = [.. Endings.Where(ending => ending.Person == person)];

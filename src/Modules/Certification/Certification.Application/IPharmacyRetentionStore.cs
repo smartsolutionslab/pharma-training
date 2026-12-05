@@ -7,8 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application;
 public interface IPharmacyRetentionStore
 {
     /// <summary>The period the pharmacy chose, read without tracking; none while it chose none.</summary>
-    Task<Option<PharmacyRetention>> FindAsync(PharmacyId pharmacy, CancellationToken cancellationToken);
+    Task<Option<PharmacyRetention>> FindAsync(
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken);
 
     /// <summary>Stores the pharmacy's period in one atomic upsert, replacing the one it held.</summary>
-    Task SetAsync(PharmacyRetention retention, CancellationToken cancellationToken);
+    Task SetAsync(
+        PharmacyRetention retention,
+        CancellationToken cancellationToken);
 }

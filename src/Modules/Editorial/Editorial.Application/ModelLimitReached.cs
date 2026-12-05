@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// request says which endpoint refused.
 /// </summary>
 public sealed record ModelLimitReached()
-    : ApiError("editorial.model-limit-reached", "You have reached your limit of AI requests; try again later.", HttpStatusCode.TooManyRequests);
+    : ApiError(
+        "editorial.model-limit-reached",
+        "You have reached your limit of AI requests; try again later.",
+        HttpStatusCode.TooManyRequests);

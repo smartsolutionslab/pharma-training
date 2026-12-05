@@ -10,4 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// first. The message names no pharmacy, since the other request need not be one of this pharmacy's.
 /// </summary>
 public sealed record OrganisationConcurrentSave()
-    : ApiError("organisation.concurrent-save", "Another request was being saved at the same moment; nothing was saved. Try again.", HttpStatusCode.Conflict);
+    : ApiError(
+        "organisation.concurrent-save",
+        "Another request was being saved at the same moment; nothing was saved. Try again.",
+        HttpStatusCode.Conflict);

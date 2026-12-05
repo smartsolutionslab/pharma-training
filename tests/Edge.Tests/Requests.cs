@@ -6,7 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Edge.Tests;
 public static class Requests
 {
     /// <summary>What a browser sends when it loads a page: <c>Sec-Fetch-Mode: navigate</c> and an Accept that lists HTML.</summary>
-    public static HttpRequestMessage Navigation(string path, HttpMethod? method = null)
+    public static HttpRequestMessage Navigation(
+        string path,
+        HttpMethod? method = null)
     {
         var request = new HttpRequestMessage(method ?? HttpMethod.Get, new Uri(path, UriKind.Relative));
         request.Headers.Add("Sec-Fetch-Mode", "navigate");
@@ -23,7 +25,10 @@ public static class Requests
     }
 
     /// <summary>What the generated client sends: <c>Accept: application/json</c>, with a bearer token when one is given.</summary>
-    public static HttpRequestMessage Data(string path, string? token = null, HttpMethod? method = null)
+    public static HttpRequestMessage Data(
+        string path,
+        string? token = null,
+        HttpMethod? method = null)
     {
         var request = new HttpRequestMessage(method ?? HttpMethod.Get, new Uri(path, UriKind.Relative));
         request.Headers.Add("Sec-Fetch-Mode", "cors");

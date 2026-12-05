@@ -8,5 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 public interface IBlobReads
 {
     /// <summary>A stream over the blob's content, read as it is consumed; the caller disposes it.</summary>
-    Task<Stream> OpenReadAsync(BlobName name, CancellationToken cancellationToken);
+    Task<Stream> OpenReadAsync(
+        BlobName name,
+        CancellationToken cancellationToken);
 }

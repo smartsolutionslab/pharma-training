@@ -11,10 +11,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.
 /// person's, is not found alike for an active member, and refused as no active member for anyone else, so the answer
 /// reveals nothing of other people's sessions.
 /// </summary>
-public sealed class GetLearningSessionHandler(ILearningSessions sessions, ICourseVersionCopies versions, IMembershipCopies memberships)
+public sealed class GetLearningSessionHandler(
+    ILearningSessions sessions,
+    ICourseVersionCopies versions,
+    IMembershipCopies memberships)
     : IQueryHandler<GetLearningSession, Result<LearningSessionDto, ApiError>>
 {
-    public async Task<Result<LearningSessionDto, ApiError>> HandleAsync(GetLearningSession query, CancellationToken cancellationToken)
+    public async Task<Result<LearningSessionDto, ApiError>> HandleAsync(
+        GetLearningSession query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
@@ -38,13 +43,15 @@ public sealed class GetLearningSessionHandler(ILearningSessions sessions, ICours
     }
 
     /// <summary>Not found for an active member, as before; anyone else is told that they are no active member.</summary>
-    private async Task<Result<LearningSessionDto, ApiError>> NotTheCallersAsync(GetLearningSession query, CancellationToken cancellationToken)
+    private async Task<Result<LearningSessionDto, ApiError>> NotTheCallersAsync(
+        GetLearningSession query,
+        CancellationToken cancellationToken)
     {
-        var access = await LearnerAccess.RequireActiveMemberAsync(memberships, PersonId.From(query.Learner), cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        var access = await LearnerAccess.RequireActiveMemberAsync(
+            memberships,
+            PersonId.From(query.Learner),
+            cancellationToken);
+        if (access.IsFailure) return Failure(access.Error);
 
         return Failure(LearningSessionFailures.SessionNotFound(query.Id));
     }

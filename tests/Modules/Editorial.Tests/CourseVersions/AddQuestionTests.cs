@@ -15,7 +15,9 @@ public class AddQuestionTests
         var version = DraftWithChapter(out var chapter);
         store.Stored.Add(version);
 
-        var added = await Handler(store).HandleAsync(new AddQuestion(version.Id, MultipleChoice(chapter)), TestContext.Current.CancellationToken);
+        var added = await Handler(store).HandleAsync(
+            new AddQuestion(version.Id, MultipleChoice(chapter)),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
@@ -43,7 +45,9 @@ public class AddQuestionTests
         var version = DraftWithQuestion(out var chapter, out var first);
         store.Stored.Add(version);
 
-        var added = await Handler(store).HandleAsync(new AddQuestion(version.Id, MultipleChoice(chapter)), TestContext.Current.CancellationToken);
+        var added = await Handler(store).HandleAsync(
+            new AddQuestion(version.Id, MultipleChoice(chapter)),
+            TestContext.Current.CancellationToken);
 
         version.Questions.Select(question => question.Id.Value).ShouldBe([first.Value, added.Value]);
     }
@@ -55,7 +59,9 @@ public class AddQuestionTests
         var version = DraftWithChapter(out var chapter);
         store.Stored.Add(version);
 
-        var added = await Handler(store).HandleAsync(new AddQuestion(version.Id, TwoCorrectSingleChoice(chapter)), TestContext.Current.CancellationToken);
+        var added = await Handler(store).HandleAsync(
+            new AddQuestion(version.Id, TwoCorrectSingleChoice(chapter)),
+            TestContext.Current.CancellationToken);
 
         added.IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
@@ -67,7 +73,9 @@ public class AddQuestionTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var added = await Handler(store).HandleAsync(new AddQuestion(CourseVersionId.New(), SingleChoice(ChapterId.New())), TestContext.Current.CancellationToken);
+        var added = await Handler(store).HandleAsync(
+            new AddQuestion(CourseVersionId.New(), SingleChoice(ChapterId.New())),
+            TestContext.Current.CancellationToken);
 
         added.Error.Code.ShouldBe("editorial.course-version-not-found");
         added.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -81,7 +89,9 @@ public class AddQuestionTests
         var version = DraftWithChapter(out _);
         store.Stored.Add(version);
 
-        var added = await Handler(store).HandleAsync(new AddQuestion(version.Id, SingleChoice(ChapterId.New())), TestContext.Current.CancellationToken);
+        var added = await Handler(store).HandleAsync(
+            new AddQuestion(version.Id, SingleChoice(ChapterId.New())),
+            TestContext.Current.CancellationToken);
 
         added.Error.Code.ShouldBe("editorial.chapter-not-found");
         added.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -96,7 +106,9 @@ public class AddQuestionTests
         var version = Published(out var chapter);
         store.Stored.Add(version);
 
-        var added = await Handler(store).HandleAsync(new AddQuestion(version.Id, MultipleChoice(chapter)), TestContext.Current.CancellationToken);
+        var added = await Handler(store).HandleAsync(
+            new AddQuestion(version.Id, MultipleChoice(chapter)),
+            TestContext.Current.CancellationToken);
 
         added.Error.Code.ShouldBe("editorial.not-a-draft");
         added.Error.Status.ShouldBe(HttpStatusCode.Conflict);

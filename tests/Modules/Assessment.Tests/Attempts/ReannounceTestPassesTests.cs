@@ -129,7 +129,9 @@ public class ReannounceTestPassesTests
         var marker = announced.Added.ShouldHaveSingleItem();
         marker.StreamId.ShouldBe(stream);
         marker.StreamVersion.ShouldBe(3);
-        logger.Collector.GetSnapshot().ShouldContain(record => record.Level == LogLevel.Warning && record.Message.Contains(stream.ToString(), StringComparison.OrdinalIgnoreCase));
+        logger.Collector.GetSnapshot().ShouldContain(record => record.Level == LogLevel.Warning && record.Message.Contains(
+            stream.ToString(),
+            StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -149,7 +151,9 @@ public class ReannounceTestPassesTests
             .ShouldBe([(older.Passed.Examination.Value, 6L), (newer.Passed.Examination.Value, 11L)]);
         unitOfWork.Commits.ShouldBe(2);
         var skipped = logger.Collector.GetSnapshot()
-            .Where(record => record.Level == LogLevel.Warning && record.Message.Contains(unreadable.Passed.Examination.Value.ToString(), StringComparison.OrdinalIgnoreCase))
+            .Where(record => record.Level == LogLevel.Warning && record.Message.Contains(
+                unreadable.Passed.Examination.Value.ToString(),
+                StringComparison.OrdinalIgnoreCase))
             .ShouldHaveSingleItem();
         skipped.Message.ShouldContain("2", Case.Sensitive);
         skipped.GetStructuredStateValue("Count").ShouldBe("1");
@@ -175,7 +179,9 @@ public class ReannounceTestPassesTests
         announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(3);
         var warnings = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ToList();
         warnings.Count.ShouldBe(2);
-        warnings.ShouldNotContain(record => record.Message.Contains(middle.Passed.Examination.Value.ToString(), StringComparison.OrdinalIgnoreCase));
+        warnings.ShouldNotContain(record => record.Message.Contains(
+            middle.Passed.Examination.Value.ToString(),
+            StringComparison.OrdinalIgnoreCase));
         var skipped = warnings.Where(record => record.GetStructuredStateValue("Count") != null).ShouldHaveSingleItem();
         skipped.Level.ShouldBe(LogLevel.Warning);
         skipped.GetStructuredStateValue("Count").ShouldBe("3");
@@ -192,7 +198,9 @@ public class ReannounceTestPassesTests
     public async Task A_batch_of_test_passes_that_cannot_be_read_holds_up_no_newer_test_pass()
     {
         // Unreadable events at the old end of the window fill the first page; the pass reads on after the last of them.
-        List<StoredTestPass> unreadable = [.. Enumerable.Range(1, 3).Select(version => Stored(streamVersion: version, storedAt: Now.AddDays(-6)))];
+        List<StoredTestPass> unreadable = [.. Enumerable.Range(1, 3).Select(version => Stored(
+            streamVersion: version,
+            storedAt: Now.AddDays(-6)))];
         var readable = Stored(streamVersion: 7, storedAt: Now.AddMinutes(-10));
         unannounced.Stored.AddRange([.. unreadable, readable]);
         unannounced.Unreadable.UnionWith(unreadable);
@@ -225,7 +233,11 @@ public class ReannounceTestPassesTests
     [Fact]
     public async Task A_pass_reads_at_most_its_most_pages_of_test_passes()
     {
-        List<StoredTestPass> unreadable = [.. Enumerable.Range(1, AnnouncementSweepSettings.MostPagesPerPass + 1).Select(version => Stored(streamVersion: version, storedAt: Now.AddDays(-6)))];
+        List<StoredTestPass> unreadable = [.. Enumerable.Range(
+            1,
+            AnnouncementSweepSettings.MostPagesPerPass + 1).Select(version => Stored(
+                streamVersion: version,
+                storedAt: Now.AddDays(-6)))];
         var readable = Stored(streamVersion: 99, storedAt: Now.AddMinutes(-10));
         unannounced.Stored.AddRange([.. unreadable, readable]);
         unannounced.Unreadable.UnionWith(unreadable);
@@ -242,7 +254,11 @@ public class ReannounceTestPassesTests
     public async Task A_pass_at_the_largest_batch_reads_at_most_its_most_events_of_unreadable_test_passes()
     {
         // #351: ten pages of the largest batch would load ten thousand events a pass on every replica; #360: they log one warning.
-        List<StoredTestPass> unreadable = [.. Enumerable.Range(1, AnnouncementSweepSettings.MostEventsPerPass + 1).Select(version => Stored(streamVersion: version, storedAt: Now.AddDays(-6)))];
+        List<StoredTestPass> unreadable = [.. Enumerable.Range(
+            1,
+            AnnouncementSweepSettings.MostEventsPerPass + 1).Select(version => Stored(
+                streamVersion: version,
+                storedAt: Now.AddDays(-6)))];
         unannounced.Stored.AddRange(unreadable);
         unannounced.Unreadable.UnionWith(unreadable);
 
@@ -291,7 +307,9 @@ public class ReannounceTestPassesTests
         skipped.Exception.ShouldBeNull();
     }
 
-    private static StoredTestPass Stored(long streamVersion, DateTimeOffset storedAt)
+    private static StoredTestPass Stored(
+        long streamVersion,
+        DateTimeOffset storedAt)
     {
         var session = LearningSessionId.From(Guid.CreateVersion7());
         var passed = new ExaminationPassed(
@@ -306,7 +324,10 @@ public class ReannounceTestPassesTests
         return new StoredTestPass(passed, streamVersion, storedAt);
     }
 
-    private static AnnouncementSweepSettings Settings(string? gracePeriod = null, string? lookback = null, string? batchSize = null) =>
+    private static AnnouncementSweepSettings Settings(
+        string? gracePeriod = null,
+        string? lookback = null,
+        string? batchSize = null) =>
         AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
                 .AddInMemoryCollection(

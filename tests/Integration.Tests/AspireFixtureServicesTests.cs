@@ -23,7 +23,9 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         aspire.Services.ShouldContain("host");
         aspire.Services.ShouldContain("learning");
         aspire.Services.ShouldContain(ComplianceResource);
-        aspire.Services.ShouldNotContain(service => service.EndsWith("-migrations", StringComparison.Ordinal), "a migration runner finishes by design");
+        aspire.Services.ShouldNotContain(
+            service => service.EndsWith("-migrations", StringComparison.Ordinal),
+            "a migration runner finishes by design");
     }
 
     [Fact]
@@ -33,7 +35,10 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == ComplianceResource);
         try
         {
-            var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StopCommand, cancellationToken);
+            var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+                ComplianceResource,
+                KnownResourceCommands.StopCommand,
+                cancellationToken);
             stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -44,7 +49,10 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             }
 
             var stop = aspire.ServiceStops.Last(stop => stop.Service == ComplianceResource);
-            stop.State.ShouldBeOneOf(KnownResourceStates.Exited, KnownResourceStates.Finished, KnownResourceStates.FailedToStart);
+            stop.State.ShouldBeOneOf(
+                KnownResourceStates.Exited,
+                KnownResourceStates.Finished,
+                KnownResourceStates.FailedToStart);
         }
         finally
         {
@@ -100,14 +108,26 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             await StopComplianceAsync(cancellationToken);
             var clock = System.Diagnostics.Stopwatch.StartNew();
 
-            var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken));
-            var prefixed = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/api/compliance/me/assignments", UriKind.Relative), cancellationToken));
-            var mixedCase = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/API/Compliance/me/assignments", UriKind.Relative), cancellationToken));
+            var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(
+                new Uri("/compliance/me/assignments", UriKind.Relative),
+                cancellationToken));
+            var prefixed = await Should.ThrowAsync<Exception>(() => client.GetAsync(
+                new Uri("/api/compliance/me/assignments", UriKind.Relative),
+                cancellationToken));
+            var mixedCase = await Should.ThrowAsync<Exception>(() => client.GetAsync(
+                new Uri("/API/Compliance/me/assignments", UriKind.Relative),
+                cancellationToken));
 
             clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "Every request fails at once, without retries.");
             thrown.Message.ShouldContain("Service host compliance stopped", Case.Sensitive);
-            prefixed.Message.ShouldContain("Service host compliance stopped", Case.Sensitive, "a request behind the edge's /api prefix names the stop too (#584)");
-            mixedCase.Message.ShouldContain("Service host compliance stopped", Case.Sensitive, "the edge matches its prefix and a module's route in any letter case, and so does the guard");
+            prefixed.Message.ShouldContain(
+                "Service host compliance stopped",
+                Case.Sensitive,
+                "a request behind the edge's /api prefix names the stop too (#584)");
+            mixedCase.Message.ShouldContain(
+                "Service host compliance stopped",
+                Case.Sensitive,
+                "the edge matches its prefix and a module's route in any letter case, and so does the guard");
         }
         finally
         {
@@ -116,11 +136,17 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
 
         // Once Compliance runs again, its requests pass the guard and reach it: whatever it answers, it is Compliance's
         // answer, not the edge's that no destination is up.
-        using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
-        ((int)again.StatusCode).ShouldBeLessThan(500, $"Compliance answered {(int)again.StatusCode} after its restart.");
+        using var again = await client.GetAsync(
+            new Uri("/compliance/me/assignments", UriKind.Relative),
+            cancellationToken);
+        ((int)again.StatusCode).ShouldBeLessThan(
+            500,
+            $"Compliance answered {(int)again.StatusCode} after its restart.");
 
         // The edge routes a mixed-case prefix and module name to Compliance as well, which is why the guard matches them.
-        using var mixed = await client.GetAsync(new Uri("/API/Compliance/me/assignments", UriKind.Relative), cancellationToken);
+        using var mixed = await client.GetAsync(
+            new Uri("/API/Compliance/me/assignments", UriKind.Relative),
+            cancellationToken);
         mixed.StatusCode.ShouldBe(again.StatusCode);
         mixed.Content.Headers.ContentType?.MediaType.ShouldBe(again.Content.Headers.ContentType?.MediaType);
     }
@@ -139,7 +165,9 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             await StopAsync(EdgeResource, cancellationToken);
             var clock = System.Diagnostics.Stopwatch.StartNew();
 
-            var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken));
+            var thrown = await Should.ThrowAsync<Exception>(() => client.GetAsync(
+                new Uri("/compliance/me/assignments", UriKind.Relative),
+                cancellationToken));
 
             clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "The request fails at once, without retries.");
             thrown.Message.ShouldContain("Service host host stopped", Case.Sensitive);
@@ -149,7 +177,9 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             await StartAsync(EdgeResource);
         }
 
-        using var again = await client.GetAsync(new Uri("/compliance/me/assignments", UriKind.Relative), cancellationToken);
+        using var again = await client.GetAsync(
+            new Uri("/compliance/me/assignments", UriKind.Relative),
+            cancellationToken);
         ((int)again.StatusCode).ShouldBeLessThan(500, $"The edge answered {(int)again.StatusCode} after its restart.");
     }
 
@@ -167,15 +197,23 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         foreach (var service in aspire.Services)
         {
             var resource = model.Resources.OfType<DotnetProjectResource>().Single(each => each.Name == service);
-            var context = new EnvironmentCallbackContext(execution, resource, cancellationToken: TestContext.Current.CancellationToken);
+            var context = new EnvironmentCallbackContext(
+                execution,
+                resource,
+                cancellationToken: TestContext.Current.CancellationToken);
             foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
             {
                 await callback.Callback(context);
             }
 
-            context.EnvironmentVariables.ShouldContainKeyAndValue("DOTNET_DbgEnableMiniDump", "1", $"{service} writes no dump when it crashes.");
+            context.EnvironmentVariables.ShouldContainKeyAndValue(
+                "DOTNET_DbgEnableMiniDump",
+                "1",
+                $"{service} writes no dump when it crashes.");
             context.EnvironmentVariables.ShouldContainKey("DOTNET_DbgMiniDumpName", $"{service} names no dump file.");
-            context.EnvironmentVariables["DOTNET_DbgMiniDumpName"].ShouldBeOfType<string>().ShouldStartWith(AspireFixture.DumpDirectory, Case.Sensitive);
+            context.EnvironmentVariables["DOTNET_DbgMiniDumpName"].ShouldBeOfType<string>().ShouldStartWith(
+                AspireFixture.DumpDirectory,
+                Case.Sensitive);
         }
 
         Directory.Exists(AspireFixture.DumpDirectory).ShouldBeTrue("The fixture creates the dump directory before the hosts start.");
@@ -195,28 +233,42 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
         foreach (var service in aspire.Services)
         {
             var resource = model.Resources.OfType<DotnetProjectResource>().Single(each => each.Name == service);
-            var context = new EnvironmentCallbackContext(execution, resource, cancellationToken: TestContext.Current.CancellationToken);
+            var context = new EnvironmentCallbackContext(
+                execution,
+                resource,
+                cancellationToken: TestContext.Current.CancellationToken);
             foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
             {
                 await callback.Callback(context);
             }
 
-            context.EnvironmentVariables.ShouldContainKey(ReceiveLogLevel, $"{service} does not log what it takes from Service Bus.");
-            context.EnvironmentVariables[ReceiveLogLevel].ShouldBe("Debug", $"{service} logs what it takes from Service Bus at another level.");
+            context.EnvironmentVariables.ShouldContainKey(
+                ReceiveLogLevel,
+                $"{service} does not log what it takes from Service Bus.");
+            context.EnvironmentVariables[ReceiveLogLevel].ShouldBe(
+                "Debug",
+                $"{service} logs what it takes from Service Bus at another level.");
         }
     }
 
     /// <summary>Stops Compliance and waits until the fixture has recorded the stop; answers that stop.</summary>
-    private Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken) => StopAsync(ComplianceResource, cancellationToken);
+    private Task<ServiceStop> StopComplianceAsync(CancellationToken cancellationToken) => StopAsync(
+        ComplianceResource,
+        cancellationToken);
 
     /// <summary>Starts Compliance again, whatever happened, and waits at most two minutes until it is healthy.</summary>
     private Task StartComplianceAsync() => StartAsync(ComplianceResource);
 
     /// <summary>Stops the resource and waits until the fixture has recorded the stop; answers that stop.</summary>
-    private async Task<ServiceStop> StopAsync(string resource, CancellationToken cancellationToken)
+    private async Task<ServiceStop> StopAsync(
+        string resource,
+        CancellationToken cancellationToken)
     {
         var stopsBefore = aspire.ServiceStops.Count(stop => stop.Service == resource);
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(resource, KnownResourceCommands.StopCommand, cancellationToken);
+        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+            resource,
+            KnownResourceCommands.StopCommand,
+            cancellationToken);
         stopped.Success.ShouldBeTrue($"{resource} did not stop: {stopped.Message}");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -232,7 +284,10 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
     /// <summary>Starts the resource again, whatever happened, and waits at most two minutes until it is healthy.</summary>
     private async Task StartAsync(string resource)
     {
-        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(resource, KnownResourceCommands.StartCommand, CancellationToken.None);
+        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+            resource,
+            KnownResourceCommands.StartCommand,
+            CancellationToken.None);
         started.Success.ShouldBeTrue($"{resource} did not start: {started.Message}");
         using var healthy = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(resource, healthy.Token);

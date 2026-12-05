@@ -13,7 +13,11 @@ namespace SmartSolutionsLab.PharmaTraining.Edge.Tests;
 /// <c>catalog</c> and <c>editorial</c>, and service discovery finds both at <paramref name="moduleService"/>; any further
 /// <paramref name="settings"/> are set as the AppHost would set them (<c>Edge:BlobEndpoint</c>, published).
 /// </summary>
-public sealed class EdgeWithWebRoot(string environment, string webRoot, Uri moduleService, IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
+public sealed class EdgeWithWebRoot(
+    string environment,
+    string webRoot,
+    Uri moduleService,
+    IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     public static readonly string[] Modules = ["catalog", "editorial"];
 
@@ -36,6 +40,8 @@ public sealed class EdgeWithWebRoot(string environment, string webRoot, Uri modu
             builder.UseSetting(key, value);
         }
 
-        builder.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, TestTokens.Trust));
+        builder.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(
+            JwtBearerDefaults.AuthenticationScheme,
+            TestTokens.Trust));
     }
 }

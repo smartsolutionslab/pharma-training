@@ -43,7 +43,10 @@ public class SetTestBlueprintTests
     [InlineData(11, 80, 12)]
     [InlineData(10, 81, 12)]
     [InlineData(10, 80, 13)]
-    public async Task Approved_questions_lose_their_approval_when_one_setting_changes(int questions, int passingScore, int validityMonths)
+    public async Task Approved_questions_lose_their_approval_when_one_setting_changes(
+        int questions,
+        int passingScore,
+        int validityMonths)
     {
         var version = DraftWithApprovedQuestion(out _, out var question);
         store.Stored.Add(version);
@@ -146,7 +149,9 @@ public class SetTestBlueprintTests
         store.Stored.Add(version);
 
         var set = await new SetTestBlueprintHandler(store, unitOfWork)
-            .HandleAsync(new SetTestBlueprint(version.Id, Blueprint(10, 81, 12), Reviewer), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new SetTestBlueprint(version.Id, Blueprint(10, 81, 12), Reviewer),
+                TestContext.Current.CancellationToken);
 
         set.IsSuccess.ShouldBeTrue();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()
@@ -154,9 +159,16 @@ public class SetTestBlueprintTests
         await unitOfWork.Received(1).TryCommitAsync(Arg.Any<CancellationToken>());
     }
 
-    private static TestBlueprint Blueprint(int questions, int passingScore, int validityMonths) =>
+    private static TestBlueprint Blueprint(
+        int questions,
+        int passingScore,
+        int validityMonths) =>
         new(QuestionCount.From(questions), ScorePercent.From(passingScore), RecurrenceInterval.From(validityMonths));
 
-    private Task<Result<Unit, ApiError>> SetAsync(CourseVersionId version, TestBlueprint blueprint) =>
-        new SetTestBlueprintHandler(store, unitOfWork).HandleAsync(new SetTestBlueprint(version, blueprint, Author), TestContext.Current.CancellationToken);
+    private Task<Result<Unit, ApiError>> SetAsync(
+        CourseVersionId version,
+        TestBlueprint blueprint) =>
+        new SetTestBlueprintHandler(store, unitOfWork).HandleAsync(
+            new SetTestBlueprint(version, blueprint, Author),
+            TestContext.Current.CancellationToken);
 }

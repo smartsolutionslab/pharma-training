@@ -26,7 +26,9 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
     private readonly TimeProvider time = time;
     private readonly ILogger<AccountDeletionRequestedV1Consumer> logger = logger;
 
-    public async Task HandleAsync(AccountDeletionRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        AccountDeletionRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -74,14 +76,22 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No erasure {Erasure} is logged; its account's deletion is dropped.")]
-    private static partial void ErasureGone(ILogger logger, Guid erasure);
+    private static partial void ErasureGone(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The account of erasure {Erasure} is deleted already; Keycloak is not asked again.")]
-    private static partial void AlreadyDeleted(ILogger logger, Guid erasure);
+    private static partial void AlreadyDeleted(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Erasure {Erasure} names a client's service account in Keycloak, which is never deleted; its step keycloak stays open.")]
-    private static partial void ServiceAccount(ILogger logger, Guid erasure);
+    private static partial void ServiceAccount(
+        ILogger logger,
+        Guid erasure);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Erasure {Erasure} names a staff account in Keycloak (a realm role support, editor or manager, or a realm-management role), which an erasure never deletes; its step keycloak stays open until an administrator removes the account.")]
-    private static partial void StaffAccount(ILogger logger, Guid erasure);
+    private static partial void StaffAccount(
+        ILogger logger,
+        Guid erasure);
 }

@@ -35,7 +35,9 @@ public class SamplesAreGoneTests(AspireFixture aspire)
         {
             using var response = await client.SendAsync(request, cancellationToken);
             var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (response.StatusCode != HttpStatusCode.NotFound || body.Contains("sample-not-found", StringComparison.Ordinal))
+            if (response.StatusCode != HttpStatusCode.NotFound || body.Contains(
+                "sample-not-found",
+                StringComparison.Ordinal))
             {
                 answers.Add($"{request.Method} {request.RequestUri} answered {(int)response.StatusCode} {response.StatusCode} {body}");
             }
@@ -54,14 +56,20 @@ public class SamplesAreGoneTests(AspireFixture aspire)
     [InlineData("catalog", "Catalog")]
     [InlineData("learning", "Learning")]
     [InlineData("assessment", "Assessment")]
-    public async Task The_openapi_document_has_no_sample(string module, string moduleName)
+    public async Task The_openapi_document_has_no_sample(
+        string module,
+        string moduleName)
     {
         using var client = aspire.CreateHostClient();
-        var document = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!;
+        var document = JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!;
 
         var paths = (document["paths"]?.AsObject() ?? [])
             .Select(path => path.Key)
-            .Where(path => path.StartsWith($"/{module}/samples", StringComparison.Ordinal) || path == $"/{module}/permissions/manage")
+            .Where(path => path.StartsWith(
+                $"/{module}/samples",
+                StringComparison.Ordinal) || path == $"/{module}/permissions/manage")
             .ToList();
         var schemas = (document["components"]?["schemas"]?.AsObject() ?? [])
             .Select(schema => schema.Key)
@@ -81,7 +89,10 @@ public class SamplesAreGoneTests(AspireFixture aspire)
     [InlineData("catalog", "samples", "_DropSamples")]
     [InlineData("learning", "sample_summaries", "_DropSampleSummaries")]
     [InlineData("assessment", "sample_summaries", "_DropSampleSummaries")]
-    public async Task The_sample_table_is_dropped_after_it_was_created(string module, string table, string dropSuffix)
+    public async Task The_sample_table_is_dropped_after_it_was_created(
+        string module,
+        string table,
+        string dropSuffix)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var connectionString = await aspire.App.GetConnectionStringAsync($"{module}-database", cancellationToken)
@@ -93,7 +104,9 @@ public class SamplesAreGoneTests(AspireFixture aspire)
         regclass.Parameters.AddWithValue("name", $"{module}.{table}");
         var found = await regclass.ExecuteScalarAsync(cancellationToken);
 
-        await using var history = new NpgsqlCommand($"select \"MigrationId\" from {module}.\"__EFMigrationsHistory\" order by \"MigrationId\"", connection);
+        await using var history = new NpgsqlCommand(
+            $"select \"MigrationId\" from {module}.\"__EFMigrationsHistory\" order by \"MigrationId\"",
+            connection);
         List<string> migrations = [];
         await using (var reader = await history.ExecuteReaderAsync(cancellationToken))
         {
@@ -104,18 +117,27 @@ public class SamplesAreGoneTests(AspireFixture aspire)
         }
 
         var applied = string.Join(", ", migrations);
-        var drops = migrations.SkipWhile(migration => migration != CreateSamples).Skip(1).Where(migration => migration.EndsWith(dropSuffix, StringComparison.Ordinal)).ToList();
+        var drops = migrations.SkipWhile(migration => migration != CreateSamples).Skip(1).Where(migration => migration.EndsWith(
+            dropSuffix,
+            StringComparison.Ordinal)).ToList();
         migrations.ShouldSatisfyAllConditions(
             () => (found as string).ShouldBeNull($"The table {module}.{table} still exists."),
-            () => migrations.ShouldContain(CreateSamples, $"{module}'s migration history lost {CreateSamples}: {applied}"),
+            () => migrations.ShouldContain(
+                CreateSamples,
+                $"{module}'s migration history lost {CreateSamples}: {applied}"),
             () => drops.ShouldNotBeEmpty($"{module}'s migration history has no migration ending in {dropSuffix} after {CreateSamples}: {applied}"));
     }
 
     private static IEnumerable<HttpRequestMessage> Requests(string module)
     {
         yield return new HttpRequestMessage(HttpMethod.Get, new Uri($"/{module}/samples", UriKind.Relative));
-        yield return new HttpRequestMessage(HttpMethod.Get, new Uri($"/{module}/samples/{Guid.CreateVersion7()}", UriKind.Relative));
-        yield return new HttpRequestMessage(HttpMethod.Post, new Uri($"/{module}/samples", UriKind.Relative)) { Content = JsonContent.Create(new { name = "x" }) };
+        yield return new HttpRequestMessage(
+            HttpMethod.Get,
+            new Uri($"/{module}/samples/{Guid.CreateVersion7()}", UriKind.Relative));
+        yield return new HttpRequestMessage(
+            HttpMethod.Post,
+            new Uri($"/{module}/samples", UriKind.Relative))
+        { Content = JsonContent.Create(new { name = "x" }) };
         yield return new HttpRequestMessage(HttpMethod.Get, new Uri($"/{module}/permissions/manage", UriKind.Relative));
     }
 }

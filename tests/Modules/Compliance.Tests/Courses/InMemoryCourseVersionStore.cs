@@ -27,29 +27,40 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IComplia
     /// <summary>How many times <see cref="FindThumbnailsAsync"/> was asked.</summary>
     public int ThumbnailQueries { get; private set; }
 
-    public Task<bool> ExistsAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Versions.Any(stored => stored.Id == version));
 
-    public Task<Option<CourseVersionId>> FindByNumberAsync(CourseId course, VersionNumber number, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersionId>> FindByNumberAsync(
+        CourseId course,
+        VersionNumber number,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Versions.FirstOrDefault(stored => stored.Course == course && stored.Number == number) is { } version
             ? Option<CourseVersionId>.Some(version.Id)
             : Option<CourseVersionId>.None);
 
     public void Add(CourseVersion version) => addedVersions.Add(version);
 
-    public Task<bool> IsRetiredAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+    public Task<bool> IsRetiredAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Retirements.Any(retirement => retirement.Id == version));
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
-    public Task<Option<PublishedCourse>> FindCourseAsync(CourseId course, CancellationToken cancellationToken)
+    public Task<Option<PublishedCourse>> FindCourseAsync(
+        CourseId course,
+        CancellationToken cancellationToken)
     {
         List<CourseVersion> versions = [.. Versions.Where(version => version.Course == course)];
         List<CourseVersionRetirement> retirements = [.. Retirements.Where(retirement => retirement.Course == course)];
         return Task.FromResult(PublishedCourse.Of(course, versions, retirements));
     }
 
-    public async Task<IReadOnlyList<PublishedCourse>> FindCoursesAsync(IReadOnlyCollection<CourseId> courses, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PublishedCourse>> FindCoursesAsync(
+        IReadOnlyCollection<CourseId> courses,
+        CancellationToken cancellationToken)
     {
         List<PublishedCourse> found = [];
         foreach (var course in courses)
@@ -64,12 +75,16 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IComplia
         return found;
     }
 
-    public Task<bool> HasThumbnailAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+    public Task<bool> HasThumbnailAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Thumbnails.Any(thumbnail => thumbnail.Id == version));
 
     public void Add(CourseVersionThumbnail thumbnail) => addedThumbnails.Add(thumbnail);
 
-    public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<CourseVersionId> versions, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
+        IReadOnlyCollection<CourseVersionId> versions,
+        CancellationToken cancellationToken)
     {
         ThumbnailQueries++;
         IReadOnlyList<CourseVersionThumbnail> found = [.. Thumbnails.Where(thumbnail => versions.Contains(thumbnail.Id))];

@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 /// <param name="Sha256">The SHA-256 of the document's exact bytes as stored, 64 lower-case hex characters.</param>
 /// <param name="ReadUrl">A read URL Editorial signed on its blob; a bearer credential until <paramref name="ExpiresAt"/>.</param>
 /// <param name="ExpiresAt">When the storage service starts refusing <paramref name="ReadUrl"/>, at most 15 minutes after signing.</param>
-public sealed record ContentReleaseV1(string Sha256, Uri ReadUrl, DateTimeOffset ExpiresAt);
+public sealed record ContentReleaseV1(
+    string Sha256,
+    Uri ReadUrl,
+    DateTimeOffset ExpiresAt);

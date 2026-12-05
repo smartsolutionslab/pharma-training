@@ -35,9 +35,13 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await client.GetAsync(new Uri("/certification/me/certificates?pageSize=101", UriKind.Relative), cancellationToken);
+        using var response = await client.GetAsync(
+            new Uri("/certification/me/certificates?pageSize=101", UriKind.Relative),
+            cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync(cancellationToken));
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]
@@ -79,7 +83,12 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var holder = await aspire.CreateHostClientAsync("developer");
         var now = TimeProvider.System.GetUtcNow();
-        var certificate = await IssueToAsync(aspire, Started(SubjectOf(holder), now), 12, now.AddHours(-1), cancellationToken);
+        var certificate = await IssueToAsync(
+            aspire,
+            Started(SubjectOf(holder), now),
+            12,
+            now.AddHours(-1),
+            cancellationToken);
         await WaitUntilStoredAsync(certificate.Id, cancellationToken);
 
         var page = await ListAsync(holder, cancellationToken);
@@ -93,7 +102,14 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var holder = await aspire.CreateHostClientAsync("developer");
         var now = TimeProvider.System.GetUtcNow();
-        var issuedAt = new DateTimeOffset(now.Year - 1, 6, 15, 10, 0, 0, TimeSpan.Zero).AddTicks(Random.Shared.Next(1, 1_000_000) * TimeSpan.TicksPerMillisecond);
+        var issuedAt = new DateTimeOffset(
+            now.Year - 1,
+            6,
+            15,
+            10,
+            0,
+            0,
+            TimeSpan.Zero).AddTicks(Random.Shared.Next(1, 1_000_000) * TimeSpan.TicksPerMillisecond);
         var started = Started(SubjectOf(holder), now);
         var first = await IssueToAsync(aspire, started, 24, issuedAt, cancellationToken);
         var second = await IssueToAsync(aspire, started, 24, issuedAt, cancellationToken);
@@ -101,7 +117,9 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         var page = await ListAsync(holder, cancellationToken);
 
         // PostgreSQL orders uuids byte by byte, as their lowercase hex text sorts.
-        var expected = new[] { first.Id, second.Id }.OrderByDescending(id => id.ToString("N"), StringComparer.Ordinal).ToList();
+        var expected = new[] { first.Id, second.Id }.OrderByDescending(
+            id => id.ToString("N"),
+            StringComparer.Ordinal).ToList();
         page.Items.Select(item => item.CertificateId).Where(expected.Contains).ShouldBe(expected);
     }
 
@@ -112,7 +130,12 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         using var holder = await aspire.CreateHostClientAsync("developer");
         using var visitor = await aspire.CreateHostClientAsync("visitor");
         var now = TimeProvider.System.GetUtcNow();
-        var holders = await IssueToAsync(aspire, Started(SubjectOf(holder), now), 12, now.AddDays(-3), cancellationToken);
+        var holders = await IssueToAsync(
+            aspire,
+            Started(SubjectOf(holder), now),
+            12,
+            now.AddDays(-3),
+            cancellationToken);
         var strangers = await IssueAsync(aspire, 12, now.AddDays(-3), cancellationToken);
 
         var holdersPage = await ListAsync(holder, cancellationToken);
@@ -139,25 +162,28 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         page.Items.Select(item => item.CertificateId).ShouldContain(certificate.Id);
     }
 
-    private static Uri Mine(int page = 1) => new($"/certification/me/certificates?page={page}&pageSize=100", UriKind.Relative);
+    private static Uri Mine(int page = 1) => new(
+        $"/certification/me/certificates?page={page}&pageSize=100",
+        UriKind.Relative);
 
-    private static DateOnly DayInGermany(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, GermanTime).DateTime);
+    private static DateOnly DayInGermany(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+        instant,
+        GermanTime).DateTime);
 
     /// <summary>
     /// Every page of the caller's list, walked to its total, so a test sees all of the caller's certificates however many
     /// other tests issued to them; answers them as one page, with the first page's number, size and total.
     /// </summary>
-    private static async Task<CertificatesPage> ListAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<CertificatesPage> ListAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         var first = await PageAsync(client, 1, cancellationToken);
         List<CertificateBody> items = [.. first.Items];
         for (var page = 2; items.Count < first.TotalCount; page++)
         {
             var next = await PageAsync(client, page, cancellationToken);
-            if (next.Items.Count == 0)
-            {
-                break;
-            }
+            if (next.Items.Count == 0) break;
 
             items.AddRange(next.Items);
         }
@@ -165,27 +191,33 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         return first with { Items = items };
     }
 
-    private static async Task<CertificatesPage> PageAsync(HttpClient client, int page, CancellationToken cancellationToken)
+    private static async Task<CertificatesPage> PageAsync(
+        HttpClient client,
+        int page,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(Mine(page), cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {Mine(page)} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"GET {Mine(page)} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         return (await response.Content.ReadFromJsonAsync<CertificatesPage>(cancellationToken)).ShouldNotBeNull();
     }
 
     /// <summary>Waits until Certification has rendered and stored the certificate's PDF, for at most a minute.</summary>
-    private async Task WaitUntilStoredAsync(Guid certificateId, CancellationToken cancellationToken)
+    private async Task WaitUntilStoredAsync(
+        Guid certificateId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
         while (true)
         {
-            await using var command = new Npgsql.NpgsqlCommand("select document_state from certification.certificates where id = @id", connection);
+            await using var command = new Npgsql.NpgsqlCommand(
+                "select document_state from certification.certificates where id = @id",
+                connection);
             command.Parameters.AddWithValue("id", certificateId);
             var state = await command.ExecuteScalarAsync(cancellationToken) as string;
-            if (state == "Stored")
-            {
-                return;
-            }
+            if (state == "Stored") return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= WaitTimeout)
             {
@@ -196,7 +228,17 @@ public class CertificationMyCertificatesTests(AspireFixture aspire)
         }
     }
 
-    private sealed record CertificatesPage(List<CertificateBody> Items, int TotalCount, int Page, int PageSize);
+    private sealed record CertificatesPage(
+        List<CertificateBody> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
-    private sealed record CertificateBody(Guid CertificateId, string CourseTitle, DateOnly IssuedOn, DateOnly ValidUntil, string Validity, bool DocumentReady);
+    private sealed record CertificateBody(
+        Guid CertificateId,
+        string CourseTitle,
+        DateOnly IssuedOn,
+        DateOnly ValidUntil,
+        string Validity,
+        bool DocumentReady);
 }

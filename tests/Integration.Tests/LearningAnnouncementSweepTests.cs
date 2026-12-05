@@ -25,7 +25,12 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
 
         var version = await PlantCompletionAsync(
             aspire,
-            new PlantedContentCompleted(session.Id, learner, published.CourseId, published.CourseVersionId, TimeProvider.System.GetUtcNow()),
+            new PlantedContentCompleted(
+                session.Id,
+                learner,
+                published.CourseId,
+                published.CourseVersionId,
+                TimeProvider.System.GetUtcNow()),
             cancellationToken);
 
         await AnnouncementSweeps.WaitUntilAsync(
@@ -37,7 +42,11 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
             $"Assessment opened no examination for session {session.Id}, whose stored completion was never announced,",
             cancellationToken);
         (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(1);
-        (await AssessmentDatabase.CountAsync(aspire, "select count(*) from assessment.handled_content_completions where session_id = @id", session.Id, cancellationToken))
+        (await AssessmentDatabase.CountAsync(
+            aspire,
+            "select count(*) from assessment.handled_content_completions where session_id = @id",
+            session.Id,
+            cancellationToken))
             .ShouldBe(1);
     }
 
@@ -57,21 +66,33 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
         await ReportOkAsync(client, session.Id, ChapterOf(published, "Video"), 95, cancellationToken);
 
         var version = await StoredVersionAsync(aspire, session.Id, "content_completed", cancellationToken);
-        (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(1, "the report's commit did not record the announcement it carried");
+        (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(
+            1,
+            "the report's commit did not record the announcement it carried");
     }
 
-    private static async Task<SessionBody> StartedAsync(HttpClient client, PublishedEvent published, CancellationToken cancellationToken)
+    private static async Task<SessionBody> StartedAsync(
+        HttpClient client,
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         using var started = await StartAsync(client, published.CourseVersionId, cancellationToken);
         started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
         return await BodyOfAsync(started, cancellationToken);
     }
 
-    private static async Task ReportOkAsync(HttpClient client, Guid session, Guid chapter, int percent, CancellationToken cancellationToken)
+    private static async Task ReportOkAsync(
+        HttpClient client,
+        Guid session,
+        Guid chapter,
+        int percent,
+        CancellationToken cancellationToken)
     {
         using var reported = await ReportProgressAsync(client, session, chapter, percent, cancellationToken);
         reported.StatusCode.ShouldBe(HttpStatusCode.OK, await reported.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private static Guid ChapterOf(PublishedEvent published, string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
+    private static Guid ChapterOf(
+        PublishedEvent published,
+        string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
 }

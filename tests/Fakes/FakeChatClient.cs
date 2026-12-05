@@ -20,11 +20,17 @@ public sealed class FakeChatClient(string answer) : IChatClient
     /// <summary>The options of every request, in the order they came.</summary>
     public IReadOnlyList<ChatOptions?> Options => options;
 
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    public Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         requests.Add([.. messages]);
         this.options.Add(options);
-        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, answer)) { ModelId = Metadata.DefaultModelId });
+        return Task.FromResult(new ChatResponse(new ChatMessage(
+            ChatRole.Assistant,
+            answer))
+        { ModelId = Metadata.DefaultModelId });
     }
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
@@ -39,19 +45,15 @@ public sealed class FakeChatClient(string answer) : IChatClient
         }
     }
 
-    public object? GetService(Type serviceType, object? serviceKey = null)
+    public object? GetService(
+        Type serviceType,
+        object? serviceKey = null)
     {
         Ensure.That(serviceType).IsNotNull();
 
-        if (serviceKey is not null)
-        {
-            return null;
-        }
+        if (serviceKey is not null) return null;
 
-        if (serviceType == typeof(ChatClientMetadata))
-        {
-            return Metadata;
-        }
+        if (serviceType == typeof(ChatClientMetadata)) return Metadata;
 
         return serviceType.IsInstanceOfType(this) ? this : null;
     }

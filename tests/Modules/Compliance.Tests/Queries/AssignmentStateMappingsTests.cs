@@ -18,7 +18,9 @@ public class AssignmentStateMappingsTests
     [InlineData(AssignmentState.Overdue, ComplianceAssignmentState.Overdue)]
     [InlineData(AssignmentState.Completed, ComplianceAssignmentState.Completed)]
     [InlineData(AssignmentState.CompletedLate, ComplianceAssignmentState.CompletedLate)]
-    public void Each_shown_state_maps_to_the_state_of_the_same_name(AssignmentState state, ComplianceAssignmentState expected)
+    public void Each_shown_state_maps_to_the_state_of_the_same_name(
+        AssignmentState state,
+        ComplianceAssignmentState expected)
     {
         state.ToDto().ShouldBe(expected);
         expected.ToString().ShouldBe(state.ToString());

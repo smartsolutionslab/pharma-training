@@ -94,30 +94,45 @@ public class EditorialTestDraftTests(AspireFixture aspire)
 
     private static Uri TestDraft(Guid id) => new($"/editorial/course-versions/{id}/test-draft", UriKind.Relative);
 
-    private static async Task<Guid> CreateWithTextChapterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateWithTextChapterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         Guid id;
-        using (var created = await client.PostAsJsonAsync(Courses, new { title = $"Händehygiene {Guid.CreateVersion7()}" }, cancellationToken))
+        using (var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Händehygiene {Guid.CreateVersion7()}" },
+            cancellationToken))
         {
             created.StatusCode.ShouldBe(HttpStatusCode.Created);
             id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         }
 
         var chapter = new { title = "Händedesinfektion", text = "Hände vor und nach der Rezeptur 30 Sekunden desinfizieren." };
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative), chapter, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
+            chapter,
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return id;
     }
 
     /// <summary>The version as the edge answers it, as raw JSON, so any change to it shows.</summary>
-    private static async Task<string> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<string> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
-    private static async Task<string> CodeOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> CodeOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         body.ShouldNotBeNullOrWhiteSpace($"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode} without problem details.");

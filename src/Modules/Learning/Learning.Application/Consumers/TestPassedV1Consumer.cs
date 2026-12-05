@@ -14,7 +14,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// </summary>
 public sealed class TestPassedV1Consumer(ILearningAggregateStore sessions)
 {
-    public async Task HandleAsync(TestPassedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        TestPassedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -24,7 +26,13 @@ public sealed class TestPassedV1Consumer(ILearningAggregateStore sessions)
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var session = await TestOutcomeSessions.LoadAsync(
-            sessions, "TestPassed", message.SessionId, message.PersonId, message.CourseId, message.CourseVersionId, cancellationToken);
+            sessions,
+            "TestPassed",
+            message.SessionId,
+            message.PersonId,
+            message.CourseId,
+            message.CourseVersionId,
+            cancellationToken);
 
         session.Finish(Timestamp.From(message.PassedAt));
         if (((IEventSourced)session).PendingEvents.Count > 0)

@@ -30,7 +30,9 @@ public class MembershipEndedV1ConsumerTests
         var ended = MembershipEvents.Ended(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
 
         await consumer.HandleAsync(ended, TestContext.Current.CancellationToken);
-        await consumer.HandleAsync(MembershipEvents.Ended(ended.MembershipId, ended.PersonId, ended.PharmacyId), TestContext.Current.CancellationToken);
+        await consumer.HandleAsync(
+            MembershipEvents.Ended(ended.MembershipId, ended.PersonId, ended.PharmacyId),
+            TestContext.Current.CancellationToken);
 
         copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(ended.MembershipId);
         copies.Commits.ShouldBe(1);
@@ -41,9 +43,18 @@ public class MembershipEndedV1ConsumerTests
     {
         var copies = new InMemoryMembershipCopies();
         var started = MembershipEvents.Started(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
-        await new MembershipStartedV1Consumer(copies, copies, Substitute.For<IPersonalMessagePurge>(), copies, NullLogger<MembershipStartedV1Consumer>.Instance).HandleAsync(started, TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            copies,
+            copies,
+            Substitute.For<IPersonalMessagePurge>(),
+            copies,
+            NullLogger<MembershipStartedV1Consumer>.Instance).HandleAsync(
+                started,
+                TestContext.Current.CancellationToken);
 
-        await new MembershipEndedV1Consumer(copies, copies).HandleAsync(MembershipEvents.Ended(started.MembershipId, started.PersonId, started.PharmacyId), TestContext.Current.CancellationToken);
+        await new MembershipEndedV1Consumer(copies, copies).HandleAsync(
+            MembershipEvents.Ended(started.MembershipId, started.PersonId, started.PharmacyId),
+            TestContext.Current.CancellationToken);
 
         copies.Members.ShouldHaveSingleItem().Id.ShouldBe(started.MembershipId);
         copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(started.MembershipId);
@@ -57,12 +68,23 @@ public class MembershipEndedV1ConsumerTests
         var personId = Guid.CreateVersion7();
         var pharmacyId = Guid.CreateVersion7();
 
-        await new MembershipEndedV1Consumer(copies, copies).HandleAsync(MembershipEvents.Ended(membershipId, personId, pharmacyId), TestContext.Current.CancellationToken);
-        await new MembershipStartedV1Consumer(copies, copies, Substitute.For<IPersonalMessagePurge>(), copies, NullLogger<MembershipStartedV1Consumer>.Instance).HandleAsync(MembershipEvents.Started(membershipId, personId, pharmacyId), TestContext.Current.CancellationToken);
+        await new MembershipEndedV1Consumer(copies, copies).HandleAsync(
+            MembershipEvents.Ended(membershipId, personId, pharmacyId),
+            TestContext.Current.CancellationToken);
+        await new MembershipStartedV1Consumer(
+            copies,
+            copies,
+            Substitute.For<IPersonalMessagePurge>(),
+            copies,
+            NullLogger<MembershipStartedV1Consumer>.Instance).HandleAsync(
+                MembershipEvents.Started(membershipId, personId, pharmacyId),
+                TestContext.Current.CancellationToken);
 
         copies.Endings.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
         copies.Members.ShouldHaveSingleItem().Id.ShouldBe(membershipId);
-        (await copies.IsEndedAsync(MembershipId.From(membershipId), TestContext.Current.CancellationToken)).ShouldBeTrue();
+        (await copies.IsEndedAsync(
+            MembershipId.From(membershipId),
+            TestContext.Current.CancellationToken)).ShouldBeTrue();
         copies.Commits.ShouldBe(2);
     }
 
@@ -78,7 +100,9 @@ public class MembershipEndedV1ConsumerTests
             field == nameof(MembershipEndedV1.PersonId) ? Guid.Empty : Guid.CreateVersion7(),
             field == nameof(MembershipEndedV1.PharmacyId) ? Guid.Empty : Guid.CreateVersion7());
 
-        var refused = await Should.ThrowAsync<GuardException>(() => new MembershipEndedV1Consumer(copies, copies).HandleAsync(ended, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new MembershipEndedV1Consumer(
+            copies,
+            copies).HandleAsync(ended, TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         copies.Endings.ShouldBeEmpty();
@@ -90,7 +114,9 @@ public class MembershipEndedV1ConsumerTests
     {
         var copies = new InMemoryMembershipCopies();
 
-        await Should.ThrowAsync<GuardException>(() => new MembershipEndedV1Consumer(copies, copies).HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new MembershipEndedV1Consumer(copies, copies).HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         copies.Endings.ShouldBeEmpty();
         copies.Commits.ShouldBe(0);

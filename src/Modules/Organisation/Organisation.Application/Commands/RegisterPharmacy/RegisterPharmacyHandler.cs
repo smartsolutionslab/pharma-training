@@ -10,17 +10,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// pharmacy itself. While the founder's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513); the
 /// founder is held first, so their erasure request and this registration commit one after the other.
 /// </summary>
-public sealed class RegisterPharmacyHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
+public sealed class RegisterPharmacyHandler(
+    IPharmacyStore pharmacies,
+    IErasureStore erasures,
+    IOrganisationUnitOfWork unitOfWork,
+    TimeProvider time)
     : ICommandHandler<RegisterPharmacy, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(RegisterPharmacy command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        RegisterPharmacy command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.FounderEmail.IsVerified)
-        {
-            return Failure(PharmacyFailures.EmailNotVerified());
-        }
+        if (!command.FounderEmail.IsVerified) return Failure(PharmacyFailures.EmailNotVerified());
 
         var held = await erasures.HoldPersonAsync(command.Founder, cancellationToken);
         if (held.IsFailure)

@@ -34,7 +34,9 @@ public sealed class EveryErrorCodeHasOneMessageAndStatus : IArchitectureRule
             }
         }
 
-        foreach (var code in probes.Where(probe => probe.Code is not null).GroupBy(probe => probe.Code!, StringComparer.Ordinal).OrderBy(code => code.Key, StringComparer.Ordinal))
+        foreach (var code in probes.Where(probe => probe.Code is not null).GroupBy(
+            probe => probe.Code!,
+            StringComparer.Ordinal).OrderBy(code => code.Key, StringComparer.Ordinal))
         {
             var messages = code.Select(probe => probe.Message).Distinct(StringComparer.Ordinal).ToList();
             if (messages.Count > 1)

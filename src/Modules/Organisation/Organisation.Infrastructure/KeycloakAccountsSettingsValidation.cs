@@ -9,16 +9,23 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 /// </summary>
 internal sealed class KeycloakAccountsSettingsValidation : IValidateOptions<KeycloakAccountsSettings>
 {
-    public ValidateOptionsResult Validate(string? name, KeycloakAccountsSettings options)
+    public ValidateOptionsResult Validate(
+        string? name,
+        KeycloakAccountsSettings options)
     {
         Ensure.That(options).IsNotNull();
 
         List<string> failures = [];
 
         // A key present with no value binds null, whatever the property's annotation says.
-        if (!Uri.TryCreate(options.Address?.Trim(), UriKind.Absolute, out var address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
+        if (!Uri.TryCreate(
+            options.Address?.Trim(),
+            UriKind.Absolute,
+            out var address) || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
         {
-            failures.Add(Failure(nameof(KeycloakAccountsSettings.Address), "is missing or not an absolute http(s) address"));
+            failures.Add(Failure(
+                nameof(KeycloakAccountsSettings.Address),
+                "is missing or not an absolute http(s) address"));
         }
 
         if (string.IsNullOrWhiteSpace(options.Realm))
@@ -33,16 +40,17 @@ internal sealed class KeycloakAccountsSettingsValidation : IValidateOptions<Keyc
 
         if (string.IsNullOrWhiteSpace(options.ClientSecret))
         {
-            failures.Add(Failure(nameof(KeycloakAccountsSettings.ClientSecret), "is missing (the AppHost's secret keycloak-erasure-client-secret)"));
+            failures.Add(Failure(
+                nameof(KeycloakAccountsSettings.ClientSecret),
+                "is missing (the AppHost's secret keycloak-erasure-client-secret)"));
         }
 
-        if (failures.Count == 0)
-        {
-            return ValidateOptionsResult.Success;
-        }
+        if (failures.Count == 0) return ValidateOptionsResult.Success;
 
         return ValidateOptionsResult.Fail(failures);
     }
 
-    private static string Failure(string key, string problem) => $"{KeycloakAccountsSettings.Section}:{key} {problem}.";
+    private static string Failure(
+        string key,
+        string problem) => $"{KeycloakAccountsSettings.Section}:{key} {problem}.";
 }

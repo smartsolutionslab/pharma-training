@@ -5,7 +5,9 @@ using Microsoft.Extensions.Logging;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.EventStore;
 
-public sealed class LearningAggregateStore(IDocumentStore store, ILogger<LearningAggregateStore> logger)
+public sealed class LearningAggregateStore(
+    IDocumentStore store,
+    ILogger<LearningAggregateStore> logger)
     : MartenAggregateStore(store, logger), ILearningAggregateStore
 {
     /// <summary>The module's event store lives in this schema, the one its DbContext uses.</summary>

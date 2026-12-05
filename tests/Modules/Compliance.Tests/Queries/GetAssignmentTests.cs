@@ -34,7 +34,11 @@ public class GetAssignmentTests
         var changed = Monday.AddDays(1);
         var cancelled = Monday.AddDays(2);
         assignment.MarkStarted(Timestamp.From(started));
-        assignment.ChangeDueDate(EndOfApril, Manager, ChangeReason.From("Urlaub"), Timestamp.From(changed)).IsSuccess.ShouldBeTrue();
+        assignment.ChangeDueDate(
+            EndOfApril,
+            Manager,
+            ChangeReason.From("Urlaub"),
+            Timestamp.From(changed)).IsSuccess.ShouldBeTrue();
         assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)).IsSuccess.ShouldBeTrue();
 
         var result = await GetAsync(assignment.Id);
@@ -53,8 +57,22 @@ public class GetAssignmentTests
         dto.CompletedAt.ShouldBeNull();
         dto.History.ShouldBe(
         [
-            new ComplianceAssignmentChangeDto(ComplianceAssignmentChangeKind.DueDateChanged, Manager.Value, Timestamp.From(changed).Value, EndOfMarch.Value, EndOfApril.Value, "Urlaub", BySelf: false),
-            new ComplianceAssignmentChangeDto(ComplianceAssignmentChangeKind.Cancelled, Manager.Value, Timestamp.From(cancelled).Value, null, null, ChangeReason.Withdrawn.Value, BySelf: false),
+            new ComplianceAssignmentChangeDto(
+                ComplianceAssignmentChangeKind.DueDateChanged,
+                Manager.Value,
+                Timestamp.From(changed).Value,
+                EndOfMarch.Value,
+                EndOfApril.Value,
+                "Urlaub",
+                BySelf: false),
+            new ComplianceAssignmentChangeDto(
+                ComplianceAssignmentChangeKind.Cancelled,
+                Manager.Value,
+                Timestamp.From(cancelled).Value,
+                null,
+                null,
+                ChangeReason.Withdrawn.Value,
+                BySelf: false),
         ]);
     }
 
@@ -118,7 +136,15 @@ public class GetAssignmentTests
     }
 
     private static Assignment Assigned(PharmacyId pharmacy) =>
-        Assignment.Assign(AssignmentId.New(), Anna, pharmacy, Hygiene, EndOfMarch, RecurrenceInterval.Yearly, Manager, Timestamp.From(Monday)).Value;
+        Assignment.Assign(
+            AssignmentId.New(),
+            Anna,
+            pharmacy,
+            Hygiene,
+            EndOfMarch,
+            RecurrenceInterval.Yearly,
+            Manager,
+            Timestamp.From(Monday)).Value;
 
     /// <summary>The manager and Anna as members of the pharmacy, and a yearly assignment of Anna's there, due at the end of March.</summary>
     private async Task<Assignment> SeedAsync()
@@ -130,7 +156,9 @@ public class GetAssignmentTests
         return assignment;
     }
 
-    private Task<Result<ComplianceAssignmentDto, ApiError>> GetAsync(AssignmentId assignment, PersonId? by = null) =>
+    private Task<Result<ComplianceAssignmentDto, ApiError>> GetAsync(
+        AssignmentId assignment,
+        PersonId? by = null) =>
         new GetAssignmentHandler(members, assignments)
             .HandleAsync(new GetAssignment(Pharmacy, assignment, by ?? Manager), TestContext.Current.CancellationToken);
 }

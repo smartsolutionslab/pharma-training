@@ -10,11 +10,18 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// Signs a user in with the authorization-code flow with PKCE against the realm's web client, without a browser: the
 /// login form is posted, the code read from the redirect, and exchanged with the verifier. Answers the access token.
 /// </summary>
-public sealed class KeycloakSignIn(HttpClient http, Uri authority, string clientId, Uri webOrigin)
+public sealed class KeycloakSignIn(
+    HttpClient http,
+    Uri authority,
+    string clientId,
+    Uri webOrigin)
 {
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
-    public async Task<string> SignInAsync(string username, string password, CancellationToken cancellationToken)
+    public async Task<string> SignInAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken)
     {
         var verifier = RandomText();
         var state = RandomText();
@@ -41,7 +48,9 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
 
         using var login = new HttpRequestMessage(HttpMethod.Post, new Uri(authority, WebUtility.HtmlDecode(action)))
         {
-            Content = new FormUrlEncodedContent([new("username", username), new("password", password), new("credentialId", string.Empty)]),
+            Content = new FormUrlEncodedContent([new("username", username), new("password", password), new(
+                "credentialId",
+                string.Empty)]),
         };
         login.Headers.Add("Cookie", cookies);
         var location = await RedirectAsync(login, username, cookies, cancellationToken);
@@ -61,14 +70,19 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
             new("redirect_uri", redirectUri),
             new("code_verifier", verifier),
         ]);
-        using var exchange = await http.PostAsync(new Uri($"{realm}/protocol/openid-connect/token"), form, cancellationToken);
+        using var exchange = await http.PostAsync(
+            new Uri($"{realm}/protocol/openid-connect/token"),
+            form,
+            cancellationToken);
         if (!exchange.IsSuccessStatusCode)
         {
             throw new SeedingException($"Signing {username} in: the token endpoint answered {(int)exchange.StatusCode} to the code.");
         }
 
         var token = JsonNode.Parse(await exchange.Content.ReadAsStringAsync(cancellationToken));
-        return Json.Text(token, "access_token") ?? throw new SeedingException($"Signing {username} in: the token endpoint answered without an access token.");
+        return Json.Text(
+            token,
+            "access_token") ?? throw new SeedingException($"Signing {username} in: the token endpoint answered without an access token.");
     }
 
     /// <summary>A query string's names and values, decoded.</summary>
@@ -90,7 +104,11 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
     /// Posts the login form and answers where it leads outside Keycloak: a redirect that stays on Keycloak's origin (a step
     /// of the login flow) is followed with the cookies so far; a page instead of a redirect fails, naming its title.
     /// </summary>
-    private async Task<Uri> RedirectAsync(HttpRequestMessage login, string username, string cookies, CancellationToken cancellationToken)
+    private async Task<Uri> RedirectAsync(
+        HttpRequestMessage login,
+        string username,
+        string cookies,
+        CancellationToken cancellationToken)
     {
         const int MostSteps = 5;
         var request = login;
@@ -108,7 +126,9 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
                 throw new SeedingException($"Signing {username} in: the login form answered {(int)answer.StatusCode} with the page '{Title(html)}' instead of the redirect to the web app.");
             }
 
-            var location = answer.Headers.Location.IsAbsoluteUri ? answer.Headers.Location : new Uri(authority, answer.Headers.Location);
+            var location = answer.Headers.Location.IsAbsoluteUri ? answer.Headers.Location : new Uri(
+                authority,
+                answer.Headers.Location);
             if (location.GetLeftPart(UriPartial.Authority) != authority.GetLeftPart(UriPartial.Authority))
             {
                 return location;
@@ -126,7 +146,9 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
     /// <summary>43 characters of base64url from 32 random bytes: a PKCE verifier (RFC 7636) or a state.</summary>
     private static string RandomText() => Base64Url(RandomNumberGenerator.GetBytes(32));
 
-    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace(
+        '+',
+        '-').Replace('/', '_');
 
     private static string? FormAction(string html)
     {
@@ -137,15 +159,23 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
     /// <summary>The page's title, which a failure names instead of the page's content.</summary>
     private static string Title(string html)
     {
-        var title = Regex.Match(html, "<title>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline, MatchTimeout);
+        var title = Regex.Match(
+            html,
+            "<title>(.*?)</title>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline,
+            MatchTimeout);
         return title.Success ? WebUtility.HtmlDecode(title.Groups[1].Value).Trim() : "(untitled)";
     }
 
     /// <summary>The cookies of a Cookie header with those a later answer set, a later value replacing an earlier one.</summary>
-    private static string Merge(string cookies, string set)
+    private static string Merge(
+        string cookies,
+        string set)
     {
         var merged = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var cookie in $"{cookies}; {set}".Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var cookie in $"{cookies}; {set}".Split(
+            ';',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var separator = cookie.IndexOf('=', StringComparison.Ordinal);
             if (separator > 0)
@@ -160,6 +190,10 @@ public sealed class KeycloakSignIn(HttpClient http, Uri authority, string client
     /// <summary>The cookies the login page set, as one Cookie header: the handler keeps none of its own.</summary>
     private static string Cookies(HttpResponseMessage page) =>
         page.Headers.TryGetValues("Set-Cookie", out var values)
-            ? string.Join("; ", values.Select(value => value.Split(';', 2)[0].Trim()).Where(cookie => cookie.Contains('=', StringComparison.Ordinal)))
+            ? string.Join(
+                "; ",
+                values.Select(value => value.Split(';', 2)[0].Trim()).Where(cookie => cookie.Contains(
+                    '=',
+                    StringComparison.Ordinal)))
             : string.Empty;
 }

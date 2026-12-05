@@ -24,7 +24,10 @@ public class ApprovalResetEventTests
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
 
         set.IsSuccess.ShouldBeTrue();
-        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.TestSettingsChanged));
+        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(
+            version.Id,
+            Reviewer,
+            ApprovalResetReason.TestSettingsChanged));
     }
 
     [Fact]
@@ -60,7 +63,10 @@ public class ApprovalResetEventTests
 
         edited.IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
-        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.QuestionEdited));
+        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(
+            version.Id,
+            Reviewer,
+            ApprovalResetReason.QuestionEdited));
     }
 
     [Fact]
@@ -83,7 +89,10 @@ public class ApprovalResetEventTests
 
         replaced.IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
-        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(version.Id, Reviewer, ApprovalResetReason.ChapterReplaced));
+        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(
+            version.Id,
+            Reviewer,
+            ApprovalResetReason.ChapterReplaced));
     }
 
     /// <summary>An approved question about another chapter keeps its approval, so replacing this one resets nothing approved.</summary>
@@ -114,8 +123,14 @@ public class ApprovalResetEventTests
         var refused = change switch
         {
             "set the test settings" => version.SetBlueprint(Blueprint(1, 81, 12), Reviewer),
-            "edit a question" => version.EditQuestion(question.Id, MultipleChoice(chapter), Reviewer, AnswerOptionId.New),
-            "replace a chapter" => version.ReplaceChapter(TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"), Reviewer),
+            "edit a question" => version.EditQuestion(
+                question.Id,
+                MultipleChoice(chapter),
+                Reviewer,
+                AnswerOptionId.New),
+            "replace a chapter" => version.ReplaceChapter(
+                TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"),
+                Reviewer),
             _ => throw new InvalidOperationException($"No change is called '{change}'."),
         };
 
@@ -127,6 +142,9 @@ public class ApprovalResetEventTests
 
     private static IReadOnlyList<QuestionApprovalsReset> Resets(CourseVersion version) => [.. version.DomainEvents.OfType<QuestionApprovalsReset>()];
 
-    private static TestBlueprint Blueprint(int questions, int passingScore, int validityMonths) =>
+    private static TestBlueprint Blueprint(
+        int questions,
+        int passingScore,
+        int validityMonths) =>
         new(QuestionCount.From(questions), ScorePercent.From(passingScore), RecurrenceInterval.From(validityMonths));
 }

@@ -17,7 +17,9 @@ public sealed class ErasedPersonStore(EditorialDbContext context) : IErasedPerso
     /// A transaction-scoped advisory lock keyed on the person, taken in the context's transaction (begun here when none is
     /// open; the unit of work commits it). It ends with the transaction, committed or rolled back.
     /// </summary>
-    public async Task HoldAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task HoldAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 
@@ -27,10 +29,14 @@ public sealed class ErasedPersonStore(EditorialDbContext context) : IErasedPerso
         }
 
         var key = $"editorial.person:{person.Value:D}";
-        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+        await context.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))",
+            cancellationToken);
     }
 
-    public Task<bool> IsErasedAsync(PersonId person, CancellationToken cancellationToken) =>
+    public Task<bool> IsErasedAsync(
+        PersonId person,
+        CancellationToken cancellationToken) =>
         context.Set<ErasedPerson>().AnyAsync(erased => erased.Person == person, cancellationToken);
 
     public void Add(ErasedPerson erased) => context.Add(erased);

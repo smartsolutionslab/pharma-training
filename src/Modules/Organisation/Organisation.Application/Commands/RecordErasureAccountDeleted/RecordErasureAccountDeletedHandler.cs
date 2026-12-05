@@ -14,7 +14,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// failure of Keycloak throws, as it does in <see cref="Consumers.AccountDeletionRequestedV1Consumer"/>, so nothing is
 /// recorded unchecked; a save that lost the race with that consumer answers the retryable concurrent save.
 /// </summary>
-public sealed class RecordErasureAccountDeletedHandler(IErasureStore erasures, IAccounts accounts, IOrganisationUnitOfWork unitOfWork, TimeProvider time)
+public sealed class RecordErasureAccountDeletedHandler(
+    IErasureStore erasures,
+    IAccounts accounts,
+    IOrganisationUnitOfWork unitOfWork,
+    TimeProvider time)
     : ICommandHandler<RecordErasureAccountDeleted, Result<Unit, ApiError>>
 {
     private readonly IErasureStore erasures = erasures;
@@ -22,33 +26,23 @@ public sealed class RecordErasureAccountDeletedHandler(IErasureStore erasures, I
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(RecordErasureAccountDeleted command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        RecordErasureAccountDeleted command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var found = await erasures.LoadAsync(command.Erasure, cancellationToken);
-        if (!found.HasValue)
-        {
-            return Failure(ErasureFailures.NotFound(command.Erasure.Value));
-        }
+        if (!found.HasValue) return Failure(ErasureFailures.NotFound(command.Erasure.Value));
 
         var erasure = found.Value;
-        if (erasure.HasCompleted(ErasureModule.Keycloak))
-        {
-            return Success(Unit.Value);
-        }
+        if (erasure.HasCompleted(ErasureModule.Keycloak)) return Success(Unit.Value);
 
         // Organisation forgets the person in the commit that records the confirmation and its own step. Before that, the
         // erasure's hold on the person is what refuses a second request and new invitations, so it is never let go early.
-        if (!erasure.HasCompleted(ErasureModule.Organisation))
-        {
-            return Failure(ErasureFailures.ConfirmationPending());
-        }
+        if (!erasure.HasCompleted(ErasureModule.Organisation)) return Failure(ErasureFailures.ConfirmationPending());
 
-        if (erasure.Person is not { } person)
-        {
-            return Failure(ErasureFailures.PersonUnknown());
-        }
+        if (erasure.Person is not { } person) return Failure(ErasureFailures.PersonUnknown());
 
         if ((await accounts.FindAsync(person, cancellationToken)).HasValue)
         {

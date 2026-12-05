@@ -7,4 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// An editor signs a question of a draft or of a version in review off; who, under which display name, and when are
 /// recorded (story E7, #205).
 /// </summary>
-public sealed record ApproveQuestion(CourseVersionId Version, QuestionId Question, PersonId Approver, ReviewerName ApproverName) : ICommand<Result<Unit, ApiError>>;
+public sealed record ApproveQuestion(
+    CourseVersionId Version,
+    QuestionId Question,
+    PersonId Approver,
+    ReviewerName ApproverName) : ICommand<Result<Unit, ApiError>>;

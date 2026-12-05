@@ -23,15 +23,19 @@ public sealed class TestDraftEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/course-versions/{id:guid}/test-draft", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            if (id == Guid.Empty)
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/test-draft",
+            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<EditorialTestDraftDto, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-            }
+                if (id == Guid.Empty)
+                {
+                    return Result<EditorialTestDraftDto, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
+                }
 
-            return (await dispatcher.SendAsync(new ApplyAiTestDraft(CourseVersionId.From(id)), cancellationToken)).ToHttpResult();
-        })
+                return (await dispatcher.SendAsync(
+                    new ApplyAiTestDraft(CourseVersionId.From(id)),
+                    cancellationToken)).ToHttpResult();
+            })
         .RequireAuthorization(EditorialPolicyNames.Edit)
         .RequireUserRateLimit(EditorialModelLimits.TestDraft);
     }

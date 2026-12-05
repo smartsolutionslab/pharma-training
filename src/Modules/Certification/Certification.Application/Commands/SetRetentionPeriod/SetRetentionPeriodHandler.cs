@@ -19,28 +19,26 @@ public sealed partial class SetRetentionPeriodHandler(
     ILogger<SetRetentionPeriodHandler> logger)
     : ICommandHandler<SetRetentionPeriod, Result<Unit, ApiError>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(SetRetentionPeriod command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        SetRetentionPeriod command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.Caller.HasValue)
-        {
-            return Failure(CertificateFailures.IdentityIncomplete());
-        }
+        if (!command.Caller.HasValue) return Failure(CertificateFailures.IdentityIncomplete());
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (!command.Pharmacy.HasValue)
-        {
-            return Failure(ExportFailures.PharmacyNotFound(Guid.Empty));
-        }
+        if (!command.Pharmacy.HasValue) return Failure(ExportFailures.PharmacyNotFound(Guid.Empty));
 
         var caller = command.Caller.Value;
         var pharmacy = command.Pharmacy.Value;
-        var access = await CertificationAccess.RequireAsync(memberships, caller, pharmacy, Capability.ManageRetention, cancellationToken);
-        if (access.IsFailure)
-        {
-            return Failure(access.Error);
-        }
+        var access = await CertificationAccess.RequireAsync(
+            memberships,
+            caller,
+            pharmacy,
+            Capability.ManageRetention,
+            cancellationToken);
+        if (access.IsFailure) return Failure(access.Error);
 
         if (command.Years.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
         {
@@ -62,5 +60,10 @@ public sealed partial class SetRetentionPeriodHandler(
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Pharmacy {Pharmacy} keeps certificates for {Years} years, {PreviousYears} before; set by person {Person}.")]
-    private static partial void PeriodSet(ILogger logger, Guid pharmacy, int? previousYears, int years, Guid person);
+    private static partial void PeriodSet(
+        ILogger logger,
+        Guid pharmacy,
+        int? previousYears,
+        int years,
+        Guid person);
 }

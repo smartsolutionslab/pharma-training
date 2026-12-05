@@ -8,4 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 /// stream another append moved on is told that instead, to load again first.
 /// </summary>
 public sealed record LearningConcurrentSave()
-    : ApiError("learning.concurrent-save", "Another change to the learning session was saved at the same moment; try again.", HttpStatusCode.Conflict);
+    : ApiError(
+        "learning.concurrent-save",
+        "Another change to the learning session was saved at the same moment; try again.",
+        HttpStatusCode.Conflict);

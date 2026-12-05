@@ -25,7 +25,9 @@ public class SetCourseDescriptionTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var set = await Handler(store).HandleAsync(new SetCourseDescription(version.Id, Teaser), TestContext.Current.CancellationToken);
+        var set = await Handler(store).HandleAsync(
+            new SetCourseDescription(version.Id, Teaser),
+            TestContext.Current.CancellationToken);
 
         set.IsSuccess.ShouldBeTrue();
         version.Description.ShouldBe(Teaser);
@@ -37,7 +39,9 @@ public class SetCourseDescriptionTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var set = await Handler(store).HandleAsync(new SetCourseDescription(CourseVersionId.New(), Teaser), TestContext.Current.CancellationToken);
+        var set = await Handler(store).HandleAsync(
+            new SetCourseDescription(CourseVersionId.New(), Teaser),
+            TestContext.Current.CancellationToken);
 
         set.Error.Code.ShouldBe("editorial.course-version-not-found");
         set.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -52,7 +56,9 @@ public class SetCourseDescriptionTests
         var before = version.Description;
         store.Stored.Add(version);
 
-        var set = await Handler(store).HandleAsync(new SetCourseDescription(version.Id, CourseDescription.From("Etwas anderes.")), TestContext.Current.CancellationToken);
+        var set = await Handler(store).HandleAsync(
+            new SetCourseDescription(version.Id, CourseDescription.From("Etwas anderes.")),
+            TestContext.Current.CancellationToken);
 
         set.Error.Code.ShouldBe("editorial.not-a-draft");
         set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -69,7 +75,9 @@ public class SetCourseDescriptionTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var set = await new SetCourseDescriptionHandler(store, lostRace).HandleAsync(new SetCourseDescription(version.Id, Teaser), TestContext.Current.CancellationToken);
+        var set = await new SetCourseDescriptionHandler(store, lostRace).HandleAsync(
+            new SetCourseDescription(version.Id, Teaser),
+            TestContext.Current.CancellationToken);
 
         set.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
         set.Error.Code.ShouldBe("editorial.course-version-changed");

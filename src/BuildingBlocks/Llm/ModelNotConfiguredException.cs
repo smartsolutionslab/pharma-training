@@ -6,7 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Llm;
 /// </summary>
 public sealed class ModelNotConfiguredException : InvalidOperationException
 {
-    public ModelNotConfiguredException(string setting, string parameter)
+    public ModelNotConfiguredException(
+        string setting,
+        string parameter)
         : base($"{setting} is not set. The AppHost supplies it from its parameter '{parameter}': set that with dotnet user-secrets (Parameters:{parameter}) or in the deployment's secret store.")
     {
         Parameter = parameter;

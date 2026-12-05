@@ -4,11 +4,14 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.DTO
 
 public static class CertificationDocumentMappings
 {
-    /// <summary>The read URL signed on a certificate's stored PDF.</summary>
-    public static CertificationDocumentUrlDto ToDto(this BlobUrl url)
+    extension(BlobUrl url)
     {
-        Ensure.That(url).IsNotNull();
+        /// <summary>The read URL signed on a certificate's stored PDF.</summary>
+        public CertificationDocumentUrlDto ToDto()
+        {
+            Ensure.That(url).IsNotNull();
 
-        return new CertificationDocumentUrlDto(url.Url, url.ExpiresAt);
+            return new CertificationDocumentUrlDto(url.Url, url.ExpiresAt);
+        }
     }
 }

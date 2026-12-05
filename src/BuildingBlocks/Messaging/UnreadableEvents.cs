@@ -20,7 +20,9 @@ public sealed partial class UnreadableEvents(string eventType)
     public int Count { get; private set; }
 
     /// <summary>Notes an event the pass skipped, with the failure it skipped it for.</summary>
-    public void Add(UnannouncedEvent skipped, Exception failure)
+    public void Add(
+        UnannouncedEvent skipped,
+        Exception failure)
     {
         Ensure.That(skipped).IsNotNull();
         Ensure.That(failure).IsNotNull();
@@ -40,14 +42,27 @@ public sealed partial class UnreadableEvents(string eventType)
     {
         Ensure.That(logger).IsNotNull();
 
-        if (first is null || last is null || firstFailureType is null)
-        {
-            return;
-        }
+        if (first is null || last is null || firstFailureType is null) return;
 
-        LogSkipped(logger, Count, eventType, first.StreamId, first.StreamVersion, last.StreamId, last.StreamVersion, firstFailureType);
+        LogSkipped(
+            logger,
+            Count,
+            eventType,
+            first.StreamId,
+            first.StreamVersion,
+            last.StreamId,
+            last.StreamVersion,
+            firstFailureType);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped {Count} {EventType} events that could not be read or mapped, the first of stream {FirstStreamId} at version {FirstStreamVersion}, the last of stream {LastStreamId} at version {LastStreamVersion}; the first failed with {FirstFailureType}. The next pass tries them again.")]
-    private static partial void LogSkipped(ILogger logger, int count, string eventType, Guid firstStreamId, long firstStreamVersion, Guid lastStreamId, long lastStreamVersion, string firstFailureType);
+    private static partial void LogSkipped(
+        ILogger logger,
+        int count,
+        string eventType,
+        Guid firstStreamId,
+        long firstStreamVersion,
+        Guid lastStreamId,
+        long lastStreamVersion,
+        string firstFailureType);
 }

@@ -13,7 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 public static partial class InvitationMailClock
 {
     /// <summary>Logs a warning when the pharmacy's stored mail day lies beyond tomorrow; call it before counting a mail.</summary>
-    public static void WarnWhenAhead(ILogger logger, Pharmacy pharmacy, Timestamp now)
+    public static void WarnWhenAhead(
+        ILogger logger,
+        Pharmacy pharmacy,
+        Timestamp now)
     {
         Ensure.That(logger).IsNotNull();
         Ensure.That(pharmacy).IsNotNull();
@@ -30,7 +33,12 @@ public static partial class InvitationMailClock
     /// Logs a warning when the invitation's stored request time lies a renew cooldown or more beyond now; call it before
     /// renewing, so it is logged even when another limit then refuses the renewal.
     /// </summary>
-    public static void WarnWhenRequestedAhead(ILogger logger, Pharmacy pharmacy, MembershipId membership, Timestamp now, RenewCooldown cooldown)
+    public static void WarnWhenRequestedAhead(
+        ILogger logger,
+        Pharmacy pharmacy,
+        MembershipId membership,
+        Timestamp now,
+        RenewCooldown cooldown)
     {
         Ensure.That(logger).IsNotNull();
         Ensure.That(pharmacy).IsNotNull();
@@ -46,8 +54,17 @@ public static partial class InvitationMailClock
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Pharmacy {Pharmacy} stored the invitation mail day {StoredDay:yyyy-MM-dd}, beyond tomorrow of today {Today:yyyy-MM-dd}; it is discarded and today's tally starts afresh. The row was edited by hand, or the database's clock moved back (a failover or a restore).")]
-    private static partial void LogAhead(ILogger logger, Guid pharmacy, DateOnly storedDay, DateOnly today);
+    private static partial void LogAhead(
+        ILogger logger,
+        Guid pharmacy,
+        DateOnly storedDay,
+        DateOnly today);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Invitation {Membership} of pharmacy {Pharmacy} stored the request time {RequestedAt:O}, a cooldown or more beyond now {Now:O}; it is not trusted and the invitation may be renewed. The row was edited by hand, or the database's clock moved back (a failover or a restore).")]
-    private static partial void LogRequestedAhead(ILogger logger, Guid membership, Guid pharmacy, DateTimeOffset requestedAt, DateTimeOffset now);
+    private static partial void LogRequestedAhead(
+        ILogger logger,
+        Guid membership,
+        Guid pharmacy,
+        DateTimeOffset requestedAt,
+        DateTimeOffset now);
 }

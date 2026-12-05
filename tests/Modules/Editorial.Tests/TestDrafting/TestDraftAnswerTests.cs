@@ -14,15 +14,39 @@ public class TestDraftAnswerTests
     public void A_sound_answer_maps_each_question_to_its_chapters_id_type_text_and_options()
     {
         var version = TestDraftVersions.WithTextChapters(3, "Händehygiene");
-        version.AddChapter(Chapter.OfPdf(ChapterId.New(), ChapterTitle.From("Merkblatt"), BlobReference.From("chapters/merkblatt.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("chapters/merkblatt.pdf"),
+            PdfTextExtraction.NoText,
+            null)).IsSuccess.ShouldBeTrue();
         var flaechen = ChapterId.New();
-        version.AddChapter(Chapter.OfText(flaechen, ChapterTitle.From("Flächen"), MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfText(
+            flaechen,
+            ChapterTitle.From("Flächen"),
+            MarkdownText.From("Rezepturtisch und Waage täglich."))).IsSuccess.ShouldBeTrue();
         var haende = TestDraftVersions.TextChapterIds(version)[0];
         var request = TestDraftRequest.For(version).Value;
         var answer = Answer(
-            Question(1, TestDraftAnswerType.SingleChoice, "Wann desinfizieren Sie die Hände?", ("Vor der Rezeptur", true), ("Einmal am Tag", false)),
-            Question(2, TestDraftAnswerType.MultipleChoice, "Welche Flächen werden desinfiziert?", ("Rezepturtisch", true), ("Waage", true), ("Schaufenster", false)),
-            Question(1, TestDraftAnswerType.SingleChoice, "Womit desinfizieren Sie die Hände?", ("Mit Händedesinfektionsmittel", true), ("Mit Wasser", false)));
+            Question(
+                1,
+                TestDraftAnswerType.SingleChoice,
+                "Wann desinfizieren Sie die Hände?",
+                ("Vor der Rezeptur", true),
+                ("Einmal am Tag", false)),
+            Question(
+                2,
+                TestDraftAnswerType.MultipleChoice,
+                "Welche Flächen werden desinfiziert?",
+                ("Rezepturtisch", true),
+                ("Waage", true),
+                ("Schaufenster", false)),
+            Question(
+                1,
+                TestDraftAnswerType.SingleChoice,
+                "Womit desinfizieren Sie die Hände?",
+                ("Mit Händedesinfektionsmittel", true),
+                ("Mit Wasser", false)));
 
         var drafted = answer.ToDraftedQuestions(request).Value;
 
@@ -42,7 +66,12 @@ public class TestDraftAnswerTests
     public void Texts_are_trimmed_as_the_value_objects_trim_them()
     {
         var request = Request(1, "Händehygiene");
-        var answer = Answer(Question(1, TestDraftAnswerType.SingleChoice, "  Wann desinfizieren Sie die Hände?\n", ("  Vor der Rezeptur ", true), ("\tEinmal am Tag", false)));
+        var answer = Answer(Question(
+            1,
+            TestDraftAnswerType.SingleChoice,
+            "  Wann desinfizieren Sie die Hände?\n",
+            ("  Vor der Rezeptur ", true),
+            ("\tEinmal am Tag", false)));
 
         var drafted = answer.ToDraftedQuestions(request).Value.ShouldHaveSingleItem();
 
@@ -54,7 +83,12 @@ public class TestDraftAnswerTests
     public void Texts_at_their_maximum_length_are_accepted()
     {
         var request = Request(1, "Händehygiene");
-        var answer = Answer(Question(1, TestDraftAnswerType.SingleChoice, new string('f', QuestionText.MaxLength), (new string('a', AnswerText.MaxLength), true), ("Nein", false)));
+        var answer = Answer(Question(
+            1,
+            TestDraftAnswerType.SingleChoice,
+            new string('f', QuestionText.MaxLength),
+            (new string('a', AnswerText.MaxLength), true),
+            ("Nein", false)));
 
         answer.ToDraftedQuestions(request).IsSuccess.ShouldBeTrue();
     }
@@ -90,7 +124,12 @@ public class TestDraftAnswerTests
     public void A_blank_overlong_or_nul_question_text_is_malformed(string kind)
     {
         var request = Request(1, "Händehygiene");
-        var answer = Answer(Question(1, TestDraftAnswerType.SingleChoice, Bad(kind, QuestionText.MaxLength), ("Vor der Rezeptur", true), ("Einmal am Tag", false)));
+        var answer = Answer(Question(
+            1,
+            TestDraftAnswerType.SingleChoice,
+            Bad(kind, QuestionText.MaxLength),
+            ("Vor der Rezeptur", true),
+            ("Einmal am Tag", false)));
 
         Malformed(answer.ToDraftedQuestions(request), TestDraftDefect.InvalidQuestionText);
     }
@@ -103,7 +142,12 @@ public class TestDraftAnswerTests
     public void A_blank_or_overlong_option_text_is_malformed(string kind)
     {
         var request = Request(1, "Händehygiene");
-        var answer = Answer(Question(1, TestDraftAnswerType.SingleChoice, "Wann desinfizieren Sie die Hände?", ("Vor der Rezeptur", true), (Bad(kind, AnswerText.MaxLength), false)));
+        var answer = Answer(Question(
+            1,
+            TestDraftAnswerType.SingleChoice,
+            "Wann desinfizieren Sie die Hände?",
+            ("Vor der Rezeptur", true),
+            (Bad(kind, AnswerText.MaxLength), false)));
 
         Malformed(answer.ToDraftedQuestions(request), TestDraftDefect.InvalidOptionText);
     }
@@ -113,7 +157,9 @@ public class TestDraftAnswerTests
     {
         var request = Request(1, "Händehygiene");
 
-        Malformed(Answer(WithOptions(DraftedQuestion.MaxOptions + 1)).ToDraftedQuestions(request), TestDraftDefect.TooManyOptions);
+        Malformed(
+            Answer(WithOptions(DraftedQuestion.MaxOptions + 1)).ToDraftedQuestions(request),
+            TestDraftDefect.TooManyOptions);
         Answer(WithOptions(DraftedQuestion.MaxOptions)).ToDraftedQuestions(request).Value.ShouldHaveSingleItem().Options.Count.ShouldBe(DraftedQuestion.MaxOptions);
     }
 
@@ -130,9 +176,24 @@ public class TestDraftAnswerTests
         {
             "no options" => Question(1, TestDraftAnswerType.SingleChoice, "Frage?"),
             "one option" => Question(1, TestDraftAnswerType.SingleChoice, "Frage?", ("Ja", true)),
-            "single choice with two correct" => Question(1, TestDraftAnswerType.SingleChoice, "Frage?", ("Ja", true), ("Auch ja", true)),
-            "single choice with none correct" => Question(1, TestDraftAnswerType.SingleChoice, "Frage?", ("Nein", false), ("Auch nein", false)),
-            "multiple choice with none correct" => Question(1, TestDraftAnswerType.MultipleChoice, "Frage?", ("Nein", false), ("Auch nein", false)),
+            "single choice with two correct" => Question(
+                1,
+                TestDraftAnswerType.SingleChoice,
+                "Frage?",
+                ("Ja", true),
+                ("Auch ja", true)),
+            "single choice with none correct" => Question(
+                1,
+                TestDraftAnswerType.SingleChoice,
+                "Frage?",
+                ("Nein", false),
+                ("Auch nein", false)),
+            "multiple choice with none correct" => Question(
+                1,
+                TestDraftAnswerType.MultipleChoice,
+                "Frage?",
+                ("Nein", false),
+                ("Auch nein", false)),
             _ => throw new System.Diagnostics.UnreachableException(shape),
         };
 
@@ -157,24 +218,43 @@ public class TestDraftAnswerTests
 
     internal static TestDraftAnswer Answer(params TestDraftAnswerQuestion[] questions) => new(questions);
 
-    internal static TestDraftAnswerQuestion Question(int chapter, TestDraftAnswerType type, string text, params (string Text, bool Correct)[] options) =>
+    internal static TestDraftAnswerQuestion Question(
+        int chapter,
+        TestDraftAnswerType type,
+        string text,
+        params (string Text, bool Correct)[] options) =>
         new(chapter, type, text, [.. options.Select(option => new TestDraftAnswerOption(option.Text, option.Correct))]);
 
     internal static TestDraftAnswerQuestion Sound(int chapter) =>
-        Question(chapter, TestDraftAnswerType.SingleChoice, $"Was gilt laut Kapitel {chapter}?", ("Das Richtige", true), ("Das Falsche", false), ("Das Andere", false), ("Das Übrige", false));
+        Question(
+            chapter,
+            TestDraftAnswerType.SingleChoice,
+            $"Was gilt laut Kapitel {chapter}?",
+            ("Das Richtige", true),
+            ("Das Falsche", false),
+            ("Das Andere", false),
+            ("Das Übrige", false));
 
-    private static TestDraftRequest Request(int questions, params string[] chapters) =>
+    private static TestDraftRequest Request(
+        int questions,
+        params string[] chapters) =>
         TestDraftRequest.For(TestDraftVersions.WithTextChapters(questions, chapters)).Value;
 
     private static TestDraftAnswerQuestion WithOptions(int count) =>
-        Question(1, TestDraftAnswerType.MultipleChoice, "Welche gelten?", [.. Enumerable.Range(1, count).Select(index => ($"Option {index}", index == 1))]);
+        Question(
+            1,
+            TestDraftAnswerType.MultipleChoice,
+            "Welche gelten?",
+            [.. Enumerable.Range(1, count).Select(index => ($"Option {index}", index == 1))]);
 
-    private static string Bad(string kind, int maxLength) => kind switch
-    {
-        "blank" => " \t\n ",
-        "empty" => string.Empty,
-        "overlong" => new string('x', maxLength + 1),
-        "nul" => "Wann\0?",
-        _ => throw new System.Diagnostics.UnreachableException(kind),
-    };
+    private static string Bad(
+        string kind,
+        int maxLength) => kind switch
+        {
+            "blank" => " \t\n ",
+            "empty" => string.Empty,
+            "overlong" => new string('x', maxLength + 1),
+            "nul" => "Wann\0?",
+            _ => throw new System.Diagnostics.UnreachableException(kind),
+        };
 }

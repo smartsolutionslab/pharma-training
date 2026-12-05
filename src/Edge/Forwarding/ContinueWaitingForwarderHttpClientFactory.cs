@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Edge.Forwarding;
 /// </summary>
 public sealed class ContinueWaitingForwarderHttpClientFactory(ILogger<ForwarderHttpClientFactory> logger) : ForwarderHttpClientFactory(logger)
 {
-    protected override void ConfigureHandler(ForwarderHttpClientContext context, SocketsHttpHandler handler)
+    protected override void ConfigureHandler(
+        ForwarderHttpClientContext context,
+        SocketsHttpHandler handler)
     {
         Ensure.That(handler).IsNotNull();
 

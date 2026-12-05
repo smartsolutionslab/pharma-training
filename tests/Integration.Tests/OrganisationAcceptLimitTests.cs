@@ -28,7 +28,9 @@ public class OrganisationAcceptLimitTests(AspireFixture aspire)
         for (var accept = 1; accept <= AspireFixture.OrganisationAcceptsPerMinute; accept++)
         {
             using var counted = await visitor.PostAsJsonAsync(Accept, Body(), cancellationToken);
-            counted.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests, $"accept {accept} of {AspireFixture.OrganisationAcceptsPerMinute} is within the limit");
+            counted.StatusCode.ShouldNotBe(
+                HttpStatusCode.TooManyRequests,
+                $"accept {accept} of {AspireFixture.OrganisationAcceptsPerMinute} is within the limit");
         }
 
         using var refused = await visitor.PostAsJsonAsync(Accept, Body(), cancellationToken);
@@ -38,7 +40,9 @@ public class OrganisationAcceptLimitTests(AspireFixture aspire)
         retryAfter.ShouldNotBeNull("Retry-After in seconds");
         retryAfter.Value.ShouldBeGreaterThan(TimeSpan.Zero);
         retryAfter.Value.ShouldBeLessThanOrEqualTo(TimeSpan.FromMinutes(1));
-        JsonSerializer.Deserialize<Problem>(body, Web).ShouldNotBeNull().Code.ShouldBe("organisation.accept-limit-reached");
+        JsonSerializer.Deserialize<Problem>(
+            body,
+            Web).ShouldNotBeNull().Code.ShouldBe("organisation.accept-limit-reached");
 
         using (var employee = await aspire.CreateHostClientAsync("employee-b"))
         {

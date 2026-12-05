@@ -20,7 +20,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// counted with the actor's others in the alert's window, and beyond the threshold the owner's alert is requested in the
 /// same commit (<see cref="ErasureAlertMailRequestedV1"/>, #514): an alert, never a limit.
 /// </summary>
-public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, TimeProvider time, ErasureAlertSettings alerts)
+public sealed class RequestErasureHandler(
+    IPharmacyStore pharmacies,
+    IErasureStore erasures,
+    IOrganisationUnitOfWork unitOfWork,
+    TimeProvider time,
+    ErasureAlertSettings alerts)
     : ICommandHandler<RequestErasure, Result<RequestedErasure, ApiError>>
 {
     private readonly IPharmacyStore pharmacies = pharmacies;
@@ -29,7 +34,9 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
     private readonly TimeProvider time = time;
     private readonly ErasureAlertSettings alerts = alerts;
 
-    public async Task<Result<RequestedErasure, ApiError>> HandleAsync(RequestErasure command, CancellationToken cancellationToken)
+    public async Task<Result<RequestedErasure, ApiError>> HandleAsync(
+        RequestErasure command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -99,10 +106,18 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
             return Failure(ErasureFailures.LostRace(requesterHeld.Error));
         }
 
-        var count = await erasures.CountRequestedByAsync(command.By, Timestamp.From(now.Value - alerts.Window), cancellationToken) + 1;
+        var count = await erasures.CountRequestedByAsync(
+            command.By,
+            Timestamp.From(now.Value - alerts.Window),
+            cancellationToken) + 1;
         if (count > alerts.Threshold)
         {
-            await unitOfWork.PublishAsync(new ErasureAlertMailRequestedV1(erasure.Id.Value, command.By.Value, now.Value, count, alerts.Window));
+            await unitOfWork.PublishAsync(new ErasureAlertMailRequestedV1(
+                erasure.Id.Value,
+                command.By.Value,
+                now.Value,
+                count,
+                alerts.Window));
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
@@ -119,10 +134,7 @@ public sealed class RequestErasureHandler(IPharmacyStore pharmacies, IErasureSto
     /// <summary>The last-manager refusal is the erasure's own; any other refusal is mapped as the pharmacies map it.</summary>
     private static ApiError Refusal(DomainError error)
     {
-        if (error is LastManagerCannotLeave)
-        {
-            return ErasureFailures.LastManager();
-        }
+        if (error is LastManagerCannotLeave) return ErasureFailures.LastManager();
 
         return PharmacyFailures.From(error);
     }

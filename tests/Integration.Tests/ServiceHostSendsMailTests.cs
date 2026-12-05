@@ -10,7 +10,10 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public sealed class ServiceHostSendsMailTests : IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), "pharma-training-sends-mail", Guid.CreateVersion7().ToString("N"));
+    private readonly string directory = Path.Combine(
+        Path.GetTempPath(),
+        "pharma-training-sends-mail",
+        Guid.CreateVersion7().ToString("N"));
 
     public ServiceHostSendsMailTests() => Directory.CreateDirectory(directory);
 
@@ -28,7 +31,9 @@ public sealed class ServiceHostSendsMailTests : IDisposable
     [InlineData("TRUE", true)]
     [InlineData("false", false)]
     [InlineData("False", false)]
-    public void SendsMail_true_in_any_case_sends_mail(string value, bool sends)
+    public void SendsMail_true_in_any_case_sends_mail(
+        string value,
+        bool sends)
     {
         var project = Project(value);
 
@@ -43,7 +48,9 @@ public sealed class ServiceHostSendsMailTests : IDisposable
     {
         var project = Project(value);
 
-        var stopped = Should.Throw<InvalidOperationException>(() => ServiceHostProjects.SendsMail(project), $"<SendsMail>{value}</SendsMail> was read");
+        var stopped = Should.Throw<InvalidOperationException>(
+            () => ServiceHostProjects.SendsMail(project),
+            $"<SendsMail>{value}</SendsMail> was read");
 
         stopped.Message.ShouldContain(project, Case.Sensitive);
         stopped.Message.ShouldContain($"\"{value}\"", Case.Sensitive);

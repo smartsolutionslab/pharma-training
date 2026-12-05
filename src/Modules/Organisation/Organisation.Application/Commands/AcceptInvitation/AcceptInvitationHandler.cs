@@ -13,18 +13,21 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 /// membership. While the person's erasure is pending it answers 409 (<see cref="ErasurePending"/>, #513), before the link
 /// is looked up; the person is held first, so their erasure request and this acceptance commit one after the other.
 /// </summary>
-public sealed class AcceptInvitationHandler(IPharmacyStore pharmacies, IErasureStore erasures, IOrganisationUnitOfWork unitOfWork, IDatabaseClock clock)
+public sealed class AcceptInvitationHandler(
+    IPharmacyStore pharmacies,
+    IErasureStore erasures,
+    IOrganisationUnitOfWork unitOfWork,
+    IDatabaseClock clock)
     : ICommandHandler<AcceptInvitation, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(AcceptInvitation command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        AcceptInvitation command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         // Before the link is looked up, so an unverified account learns nothing about it.
-        if (!command.Email.IsVerified)
-        {
-            return Failure(PharmacyFailures.EmailNotVerified());
-        }
+        if (!command.Email.IsVerified) return Failure(PharmacyFailures.EmailNotVerified());
 
         // Before the link is looked up too, so the refusal reveals nothing about it (#513).
         var held = await erasures.HoldPersonAsync(command.Person, cancellationToken);

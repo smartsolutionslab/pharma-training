@@ -18,7 +18,9 @@ public class RegisterPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
 
-        var registered = await Handler(store).HandleAsync(Command("Stadt-Apotheke"), TestContext.Current.CancellationToken);
+        var registered = await Handler(store).HandleAsync(
+            Command("Stadt-Apotheke"),
+            TestContext.Current.CancellationToken);
 
         var pharmacy = store.Stored.ShouldHaveSingleItem();
         registered.Value.ShouldBe(pharmacy.Id.Value);
@@ -33,7 +35,9 @@ public class RegisterPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
 
-        await Handler(store).HandleAsync(Command("Stadt-Apotheke", JobFunction.Pta), TestContext.Current.CancellationToken);
+        await Handler(store).HandleAsync(
+            Command("Stadt-Apotheke", JobFunction.Pta),
+            TestContext.Current.CancellationToken);
 
         var founder = store.Stored.ShouldHaveSingleItem().Memberships.ShouldHaveSingleItem();
         founder.Status.ShouldBe(MembershipStatus.Active);
@@ -76,7 +80,9 @@ public class RegisterPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
 
-        var refused = await Handler(store).HandleAsync(Command("Stadt-Apotheke", verified: false), TestContext.Current.CancellationToken);
+        var refused = await Handler(store).HandleAsync(
+            Command("Stadt-Apotheke", verified: false),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.email-not-verified");
@@ -91,9 +97,15 @@ public class RegisterPharmacyTests
     public async Task A_founder_whose_erasure_is_pending_cannot_register_a_pharmacy()
     {
         var store = new InMemoryPharmacyStore();
-        store.StoredErasures.Add(Erasure.Request(ErasureId.New(), Owner, PersonId.From(Guid.CreateVersion7()), Timestamp.From(Start.AddMinutes(-5))));
+        store.StoredErasures.Add(Erasure.Request(
+            ErasureId.New(),
+            Owner,
+            PersonId.From(Guid.CreateVersion7()),
+            Timestamp.From(Start.AddMinutes(-5))));
 
-        var refused = await Handler(store).HandleAsync(Command("Stadt-Apotheke"), TestContext.Current.CancellationToken);
+        var refused = await Handler(store).HandleAsync(
+            Command("Stadt-Apotheke"),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue("a founder whose erasure is pending registered a pharmacy");
         refused.Error.Code.ShouldBe("organisation.erasure-pending");
@@ -110,7 +122,9 @@ public class RegisterPharmacyTests
     {
         var store = new InMemoryPharmacyStore { HoldsTimeOut = true };
 
-        var refused = await Handler(store).HandleAsync(Command("Stadt-Apotheke"), TestContext.Current.CancellationToken);
+        var refused = await Handler(store).HandleAsync(
+            Command("Stadt-Apotheke"),
+            TestContext.Current.CancellationToken);
 
         refused.IsFailure.ShouldBeTrue("a registration whose hold timed out was saved");
         refused.Error.Code.ShouldBe("organisation.concurrent-save");
@@ -124,6 +138,14 @@ public class RegisterPharmacyTests
     private static RegisterPharmacyHandler Handler(InMemoryPharmacyStore store) =>
         new(store, store, store, new FakeTimeProvider(Start));
 
-    private static RegisterPharmacy Command(string name, JobFunction jobFunction = JobFunction.Pharmacist, bool verified = true) =>
-        new(PharmacyName.From(name), jobFunction, Owner, DisplayName.From("Olaf Owner"), AccountEmail.From(EmailAddress.From("owner@example.com"), verified));
+    private static RegisterPharmacy Command(
+        string name,
+        JobFunction jobFunction = JobFunction.Pharmacist,
+        bool verified = true) =>
+        new(
+            PharmacyName.From(name),
+            jobFunction,
+            Owner,
+            DisplayName.From("Olaf Owner"),
+            AccountEmail.From(EmailAddress.From("owner@example.com"), verified));
 }

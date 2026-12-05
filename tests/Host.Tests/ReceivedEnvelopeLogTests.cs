@@ -31,7 +31,13 @@ public class ReceivedEnvelopeLogTests
         var enqueued = new DateTimeOffset(2026, 12, 3, 9, 15, 0, TimeSpan.Zero);
         var envelope = new Envelope();
 
-        new ReceivedEnvelopeLog(inner, Listener, logger, time).MapIncomingToEnvelope(envelope, Received(messageId, 3, enqueued));
+        new ReceivedEnvelopeLog(
+            inner,
+            Listener,
+            logger,
+            time).MapIncomingToEnvelope(
+            envelope,
+            Received(messageId, 3, enqueued));
 
         logger.Collector.Count.ShouldBe(1);
         var record = logger.Collector.LatestRecord;
@@ -71,7 +77,13 @@ public class ReceivedEnvelopeLogTests
         var envelope = new Envelope();
         var outgoing = new ServiceBusMessage();
 
-        new ReceivedEnvelopeLog(inner, Listener, logger, new FakeTimeProvider()).MapEnvelopeToOutgoing(envelope, outgoing);
+        new ReceivedEnvelopeLog(
+            inner,
+            Listener,
+            logger,
+            new FakeTimeProvider()).MapEnvelopeToOutgoing(
+            envelope,
+            outgoing);
 
         inner.Received(1).MapEnvelopeToOutgoing(envelope, outgoing);
         inner.DidNotReceiveWithAnyArgs().MapIncomingToEnvelope(default!, default!);
@@ -79,7 +91,9 @@ public class ReceivedEnvelopeLogTests
     }
 
     /// <summary>A mapping that gives the envelope its id and type, as Wolverine's does, and says when it ran.</summary>
-    private static IAzureServiceBusEnvelopeMapper Mapping(Guid id, Action mapped)
+    private static IAzureServiceBusEnvelopeMapper Mapping(
+        Guid id,
+        Action mapped)
     {
         var inner = Substitute.For<IAzureServiceBusEnvelopeMapper>();
         inner.When(mapper => mapper.MapIncomingToEnvelope(Arg.Any<Envelope>(), Arg.Any<ServiceBusReceivedMessage>()))
@@ -93,6 +107,13 @@ public class ReceivedEnvelopeLogTests
         return inner;
     }
 
-    private static ServiceBusReceivedMessage Received(string messageId, int deliveryCount, DateTimeOffset enqueued) =>
-        ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), messageId: messageId, deliveryCount: deliveryCount, enqueuedTime: enqueued);
+    private static ServiceBusReceivedMessage Received(
+        string messageId,
+        int deliveryCount,
+        DateTimeOffset enqueued) =>
+        ServiceBusModelFactory.ServiceBusReceivedMessage(
+            body: BinaryData.FromString("{}"),
+            messageId: messageId,
+            deliveryCount: deliveryCount,
+            enqueuedTime: enqueued);
 }

@@ -19,7 +19,9 @@ public class GetCourseVersionQuestionsTests
         var unreviewed = version.AddQuestion(QuestionId.New(), MultipleChoice(second), AnswerOptionId.New).Value;
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+            new GetCourseVersion(version.Id.Value),
+            TestContext.Current.CancellationToken);
 
         var questions = read.Value.Questions;
         questions.Select(question => (question.Id, question.Position, question.ChapterId)).ShouldBe(
@@ -43,7 +45,9 @@ public class GetCourseVersionQuestionsTests
         version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+            new GetCourseVersion(version.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.Value.Questions.Select(question => (question.ApprovedByName, question.ApprovedAt)).ShouldBe(
         [

@@ -41,7 +41,9 @@ public class QuestionLostRaceTests
     public async Task An_edited_question_that_lost_the_race_is_told_the_version_changed()
     {
         var edited = await new EditQuestionHandler(store, lostRace)
-            .HandleAsync(new EditQuestion(version.Id, question, MultipleChoice(chapter), Author), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new EditQuestion(version.Id, question, MultipleChoice(chapter), Author),
+                TestContext.Current.CancellationToken);
 
         ShouldBeChanged(edited.Error);
     }
@@ -59,7 +61,9 @@ public class QuestionLostRaceTests
     public async Task An_approval_that_lost_the_race_is_told_the_version_changed()
     {
         var approved = await new ApproveQuestionHandler(store, store, lostRace, new FakeTimeProvider(Now.Value))
-            .HandleAsync(new ApproveQuestion(version.Id, question, Reviewer, ReviewersName), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ApproveQuestion(version.Id, question, Reviewer, ReviewersName),
+                TestContext.Current.CancellationToken);
 
         ShouldBeChanged(approved.Error);
     }

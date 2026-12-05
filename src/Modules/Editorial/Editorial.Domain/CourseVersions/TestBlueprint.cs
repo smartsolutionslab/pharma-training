@@ -5,7 +5,10 @@ public sealed record TestBlueprint
 {
     public const int MinimumQuestions = 1;
 
-    public TestBlueprint(QuestionCount questions, ScorePercent passingScore, RecurrenceInterval validity)
+    public TestBlueprint(
+        QuestionCount questions,
+        ScorePercent passingScore,
+        RecurrenceInterval validity)
     {
         Ensure.That(questions).IsNotNull();
         Ensure.That(passingScore).IsNotNull();
@@ -24,14 +27,14 @@ public sealed record TestBlueprint
     public RecurrenceInterval Validity { get; }
 
     /// <summary>The blueprint, or <see cref="TooFewQuestions"/> when it asks for fewer than <see cref="MinimumQuestions"/>.</summary>
-    public static Result<TestBlueprint, DomainError> TryCreate(QuestionCount questions, ScorePercent passingScore, RecurrenceInterval validity)
+    public static Result<TestBlueprint, DomainError> TryCreate(
+        QuestionCount questions,
+        ScorePercent passingScore,
+        RecurrenceInterval validity)
     {
         Ensure.That(questions).IsNotNull();
 
-        if (questions.Value < MinimumQuestions)
-        {
-            return Failure(CourseVersionErrors.TooFewQuestions(questions));
-        }
+        if (questions.Value < MinimumQuestions) return Failure(CourseVersionErrors.TooFewQuestions(questions));
 
         return Success(new TestBlueprint(questions, passingScore, validity));
     }

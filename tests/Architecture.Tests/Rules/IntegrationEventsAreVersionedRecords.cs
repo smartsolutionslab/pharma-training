@@ -44,10 +44,7 @@ public sealed partial class IntegrationEventsAreVersionedRecords : IArchitecture
     {
         for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
         {
-            if (baseType.FullName == "SmartSolutionsLab.PharmaTraining.Contracts.IntegrationEvent")
-            {
-                return true;
-            }
+            if (baseType.FullName == "SmartSolutionsLab.PharmaTraining.Contracts.IntegrationEvent") return true;
         }
 
         return false;

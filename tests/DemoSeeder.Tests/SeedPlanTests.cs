@@ -36,12 +36,16 @@ public class SeedPlanTests
             ignoreOrder: true);
         var revised = plan.Courses.Where(course => course.SecondVersionChapters.Count > 0).ShouldHaveSingleItem("Exactly one course has a second version.");
         revised.Title.ShouldBe(Hygiene);
-        revised.SecondVersionChapters.ShouldHaveSingleItem("The second version adds one chapter.").Questions.Count.ShouldBe(1, "The added chapter brings one question.");
+        revised.SecondVersionChapters.ShouldHaveSingleItem("The second version adds one chapter.").Questions.Count.ShouldBe(
+            1,
+            "The added chapter brings one question.");
 
         plan.Users.Count.ShouldBe(35, "3 editors, 3 managers and 29 employees.");
         plan.Users.Select(user => user.Username).ShouldBeUnique();
         plan.Editors.ShouldBe(new DemoEditors("demo-autorin", "demo-pruefer", "demo-freigabe"));
-        plan.Users.Where(user => user.RealmRole == "editor").Select(user => user.Username).ShouldBe(["demo-autorin", "demo-pruefer", "demo-freigabe"], ignoreOrder: true);
+        plan.Users.Where(user => user.RealmRole == "editor").Select(user => user.Username).ShouldBe(
+            ["demo-autorin", "demo-pruefer", "demo-freigabe"],
+            ignoreOrder: true);
         plan.Users.Where(user => user.RealmRole is not null and not "editor").ShouldBeEmpty("Only the editors hold a realm role.");
 
         var invited = plan.Pharmacies.SelectMany(pharmacy => pharmacy.Employees).Select(employee => employee.Username).ToList();
@@ -55,12 +59,22 @@ public class SeedPlanTests
         var plan = SeedPlan.Demo;
         int Learners(Func<DemoScenario, bool> which) => plan.Scenarios.Where(which).Sum(scenario => scenario.Learners.Count);
 
-        Learners(scenario => scenario.Outcome == DemoOutcome.Passed).ShouldBe(10, "Ten certificates: Markt 2 (Hygiene v1) + 1 (DSGVO), Rosen 1 (BtM), Löwen 6 (Hygiene v2).");
+        Learners(scenario => scenario.Outcome == DemoOutcome.Passed).ShouldBe(
+            10,
+            "Ten certificates: Markt 2 (Hygiene v1) + 1 (DSGVO), Rosen 1 (BtM), Löwen 6 (Hygiene v2).");
         Learners(scenario => scenario.Outcome == DemoOutcome.Failed).ShouldBe(1, "rosen-2 fails one attempt.");
-        Learners(scenario => scenario.Outcome == DemoOutcome.Exhausted).ShouldBe(1, "rosen-3 exhausts the DSGVO examination.");
-        Learners(scenario => scenario.Outcome == DemoOutcome.Started).ShouldBe(5, "markt-3 starts BtM, loewen-07..10 start Hygiene.");
-        Learners(scenario => scenario.DueInDays == 0).ShouldBe(4, "markt-4 and the three Rosen employees are due today, overdue from the next day (gap G1).");
-        Learners(scenario => scenario.Pharmacy == Loewen).ShouldBe(44, "All 22 Löwen employees get Hygiene and Erste Hilfe.");
+        Learners(scenario => scenario.Outcome == DemoOutcome.Exhausted).ShouldBe(
+            1,
+            "rosen-3 exhausts the DSGVO examination.");
+        Learners(scenario => scenario.Outcome == DemoOutcome.Started).ShouldBe(
+            5,
+            "markt-3 starts BtM, loewen-07..10 start Hygiene.");
+        Learners(scenario => scenario.DueInDays == 0).ShouldBe(
+            4,
+            "markt-4 and the three Rosen employees are due today, overdue from the next day (gap G1).");
+        Learners(scenario => scenario.Pharmacy == Loewen).ShouldBe(
+            44,
+            "All 22 Löwen employees get Hygiene and Erste Hilfe.");
         plan.Scenarios.Where(scenario => scenario.RecurrenceMonths is not null)
             .ShouldHaveSingleItem("One assignment recurs (docs/adr/0026).")
             .ShouldSatisfyAllConditions(
@@ -68,8 +82,13 @@ public class SeedPlanTests
                 scenario => scenario.RecurrenceMonths.ShouldBe(12),
                 scenario => scenario.Outcome.ShouldBe(DemoOutcome.Passed));
         plan.Scenarios.Where(scenario => scenario.Course == Hygiene && scenario.CourseVersion == 1)
-            .SelectMany(scenario => scenario.Learners).ShouldBe(["demo-markt-1", "demo-markt-2"], ignoreOrder: true, "Markt passes Hygiene v1 before v2 is published.");
-        plan.Scenarios.ShouldAllBe(scenario => scenario.DueInDays >= 0, "Compliance refuses a due date in the past; nothing is backdated.");
+            .SelectMany(scenario => scenario.Learners).ShouldBe(
+                ["demo-markt-1", "demo-markt-2"],
+                ignoreOrder: true,
+                "Markt passes Hygiene v1 before v2 is published.");
+        plan.Scenarios.ShouldAllBe(
+            scenario => scenario.DueInDays >= 0,
+            "Compliance refuses a due date in the past; nothing is backdated.");
     }
 
     [Fact]
@@ -93,7 +112,9 @@ public class SeedPlanTests
 
         questions.ShouldNotBeEmpty();
         questions.ShouldAllBe(question => question.Options.Count == 3 && question.Options.Count(option => option.Correct) == 1);
-        questions.ShouldAllBe(question => question.Options.Select(option => option.Text).Distinct().Count() == 3, "The seeder matches options by text.");
+        questions.ShouldAllBe(
+            question => question.Options.Select(option => option.Text).Distinct().Count() == 3,
+            "The seeder matches options by text.");
     }
 
     [Fact]
@@ -106,9 +127,14 @@ public class SeedPlanTests
         foreach (var scenario in plan.Scenarios)
         {
             var pharmacy = plan.Pharmacies.SingleOrDefault(each => each.Name == scenario.Pharmacy).ShouldNotBeNull($"{scenario} names no pharmacy of the plan.");
-            scenario.Learners.ShouldAllBe(learner => pharmacy.Employees.Any(employee => employee.Username == learner), $"{scenario} names a learner who is not an employee of {pharmacy.Name}.");
+            scenario.Learners.ShouldAllBe(
+                learner => pharmacy.Employees.Any(employee => employee.Username == learner),
+                $"{scenario} names a learner who is not an employee of {pharmacy.Name}.");
             var course = plan.Courses.SingleOrDefault(each => each.Title == scenario.Course).ShouldNotBeNull($"{scenario} names no course of the plan.");
-            scenario.CourseVersion.ShouldBeInRange(1, course.SecondVersionChapters.Count > 0 ? 2 : 1, $"{scenario} names a version the course does not have.");
+            scenario.CourseVersion.ShouldBeInRange(
+                1,
+                course.SecondVersionChapters.Count > 0 ? 2 : 1,
+                $"{scenario} names a version the course does not have.");
         }
     }
 }

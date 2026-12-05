@@ -12,15 +12,27 @@ public interface ILearningSessionViewProjection
 {
     LearningSessionView Create(SessionStarted started);
 
-    void Apply(ChapterProgressRecorded recorded, LearningSessionView view);
+    void Apply(
+        ChapterProgressRecorded recorded,
+        LearningSessionView view);
 
-    void Apply(ChapterCompleted completed, LearningSessionView view);
+    void Apply(
+        ChapterCompleted completed,
+        LearningSessionView view);
 
-    void Apply(ContentCompleted completed, LearningSessionView view);
+    void Apply(
+        ContentCompleted completed,
+        LearningSessionView view);
 
-    void Apply(ChaptersReopened reopened, LearningSessionView view);
+    void Apply(
+        ChaptersReopened reopened,
+        LearningSessionView view);
 
-    void Apply(SessionFinished finished, LearningSessionView view);
+    void Apply(
+        SessionFinished finished,
+        LearningSessionView view);
 
-    void Apply(ExhaustionNoted noted, LearningSessionView view);
+    void Apply(
+        ExhaustionNoted noted,
+        LearningSessionView view);
 }

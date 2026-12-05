@@ -21,19 +21,29 @@ public sealed record MembershipVersion : IValueObject<int>, IComparable<Membersh
         return new MembershipVersion(value);
     }
 
-    public static bool operator <(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) < 0;
+    public static bool operator <(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) < 0;
 
-    public static bool operator <=(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) <= 0;
 
-    public static bool operator >(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) > 0;
+    public static bool operator >(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) > 0;
 
-    public static bool operator >=(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) >= 0;
 
     /// <summary>Orders by number; no version at all comes before every version.</summary>
     public int CompareTo(MembershipVersion? other) => other is null ? 1 : Value.CompareTo(other.Value);
 
     public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
 
-    private static int Compare(MembershipVersion? left, MembershipVersion? right) =>
+    private static int Compare(
+        MembershipVersion? left,
+        MembershipVersion? right) =>
         left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

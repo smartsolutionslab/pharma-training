@@ -11,10 +11,16 @@ public static class AssignmentErrors
 {
     public static AssignmentError DueDateInThePast(DueDate dueDate) => new DueDateInThePast(dueDate);
 
-    public static AssignmentError NotActive(AssignmentId assignment, AssignmentStatus status) => new AssignmentNotActive(assignment, status);
+    public static AssignmentError NotActive(
+        AssignmentId assignment,
+        AssignmentStatus status) => new AssignmentNotActive(assignment, status);
 
-    public static AssignmentError CertificatePredatesAssignment(AssignmentId assignment, CertificateId certificate) =>
+    public static AssignmentError CertificatePredatesAssignment(
+        AssignmentId assignment,
+        CertificateId certificate) =>
         new CertificatePredatesAssignment(assignment, certificate);
 
-    public static DomainError AlreadyActive(PersonId learner, CourseId course) => new AssignmentAlreadyActive(learner, course);
+    public static DomainError AlreadyActive(
+        PersonId learner,
+        CourseId course) => new AssignmentAlreadyActive(learner, course);
 }

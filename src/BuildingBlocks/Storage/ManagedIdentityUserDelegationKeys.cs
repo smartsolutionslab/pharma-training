@@ -21,7 +21,10 @@ public sealed class ManagedIdentityUserDelegationKeys : IUserDelegationKeySource
         credential = new Lazy<TokenCredential>(() => ServiceIdentity.Credential(configuration));
     }
 
-    public async Task<UserDelegationKey> GetKeyAsync(Uri blobServiceUri, DateTimeOffset expiresOn, CancellationToken cancellationToken)
+    public async Task<UserDelegationKey> GetKeyAsync(
+        Uri blobServiceUri,
+        DateTimeOffset expiresOn,
+        CancellationToken cancellationToken)
     {
         Ensure.That(blobServiceUri).IsNotNull();
 

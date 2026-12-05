@@ -18,7 +18,9 @@ public sealed class IntegrationEventsBelongToAModule : IArchitectureRule
     public string Description => "Every integration event lives in SmartSolutionsLab.PharmaTraining.Contracts.<Module> for a module that exists, so the one service the broker lets publish it is its module's (#183).";
 
     /// <summary>The integration events among the types that are not in the contract namespace of one of the modules.</summary>
-    public static IEnumerable<string> Violations(IEnumerable<Type> types, IEnumerable<string> modules)
+    public static IEnumerable<string> Violations(
+        IEnumerable<Type> types,
+        IEnumerable<string> modules)
     {
         Ensure.That(types).IsNotNull();
         Ensure.That(modules).IsNotNull();
@@ -27,7 +29,9 @@ public sealed class IntegrationEventsBelongToAModule : IArchitectureRule
         foreach (var type in types.Where(IsIntegrationEvent).OrderBy(type => type.FullName, StringComparer.Ordinal))
         {
             var @namespace = type.Namespace ?? string.Empty;
-            var module = @namespace.StartsWith(ContractsPrefix, StringComparison.Ordinal) ? @namespace[ContractsPrefix.Length..] : null;
+            var module = @namespace.StartsWith(
+                ContractsPrefix,
+                StringComparison.Ordinal) ? @namespace[ContractsPrefix.Length..] : null;
             if (module is null || module.Contains('.', StringComparison.Ordinal) || !known.Contains(module))
             {
                 yield return $"{type.FullName} is not in {ContractsPrefix}<Module> for a module that exists ({string.Join(", ", known.Order(StringComparer.Ordinal))}); no service may publish it.";
@@ -50,17 +54,11 @@ public sealed class IntegrationEventsBelongToAModule : IArchitectureRule
 
     private static bool IsIntegrationEvent(Type type)
     {
-        if (type is not { IsClass: true, IsAbstract: false })
-        {
-            return false;
-        }
+        if (type is not { IsClass: true, IsAbstract: false }) return false;
 
         for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
         {
-            if (baseType.FullName == IntegrationEvent)
-            {
-                return true;
-            }
+            if (baseType.FullName == IntegrationEvent) return true;
         }
 
         return false;

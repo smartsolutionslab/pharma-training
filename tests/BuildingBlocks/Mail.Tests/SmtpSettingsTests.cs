@@ -56,7 +56,9 @@ public class SmtpSettingsTests
     [Fact]
     public void A_credential_never_goes_to_the_unencrypted_host_without_tls()
     {
-        var settings = SmtpSettings.From(Settings.Of((Key, "smtp://user:secret@mailpit:1025"), (UnencryptedHost, "mailpit")));
+        var settings = SmtpSettings.From(Settings.Of(
+            (Key, "smtp://user:secret@mailpit:1025"),
+            (UnencryptedHost, "mailpit")));
 
         settings.Security.ShouldBe(SecureSocketOptions.StartTls);
     }
@@ -66,7 +68,9 @@ public class SmtpSettingsTests
     [InlineData("smtp://mailpit.example:1025")]
     [InlineData("smtp://mailpi:1025")]
     public void Any_other_host_still_requires_starttls_when_an_unencrypted_host_is_named(string value) =>
-        SmtpSettings.From(Settings.Of((Key, value), (UnencryptedHost, "mailpit"))).Security.ShouldBe(SecureSocketOptions.StartTls);
+        SmtpSettings.From(Settings.Of(
+            (Key, value),
+            (UnencryptedHost, "mailpit"))).Security.ShouldBe(SecureSocketOptions.StartTls);
 
     [Fact]
     public void A_server_with_credentials_requires_starttls_and_its_credentials_are_url_decoded()

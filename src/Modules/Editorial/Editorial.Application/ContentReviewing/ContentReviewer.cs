@@ -45,7 +45,10 @@ public static class ContentReviewer
         ChatResponseFormat.ForJsonSchema<ContentReviewAnswer>(SchemaJson, SchemaName, "Hints on a course's chapters.");
 
     /// <summary>Asks the model for the review and reads its answer into <see cref="ContentReviewAnswer"/>, or reports it unreadable.</summary>
-    public static async Task<Result<ContentReviewAnswer, ApiError>> AskAsync(IChatClient model, ContentReviewRequest request, CancellationToken cancellationToken)
+    public static async Task<Result<ContentReviewAnswer, ApiError>> AskAsync(
+        IChatClient model,
+        ContentReviewRequest request,
+        CancellationToken cancellationToken)
     {
         Ensure.That(model).IsNotNull();
         Ensure.That(request).IsNotNull();
@@ -67,32 +70,26 @@ public static class ContentReviewer
     /// The whole review: the request from the version (refused before the model is called when it cannot be reviewed),
     /// the model's answer, and the checked hints it maps onto. A failure returns no hints at all.
     /// </summary>
-    public static async Task<Result<ContentReview, ApiError>> ReviewAsync(IChatClient model, CourseVersion version, CancellationToken cancellationToken)
+    public static async Task<Result<ContentReview, ApiError>> ReviewAsync(
+        IChatClient model,
+        CourseVersion version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(model).IsNotNull();
         Ensure.That(version).IsNotNull();
 
         var request = ContentReviewRequest.For(version);
-        if (request.IsFailure)
-        {
-            return Failure(request.Error);
-        }
+        if (request.IsFailure) return Failure(request.Error);
 
         var answer = await AskAsync(model, request.Value, cancellationToken);
-        if (answer.IsFailure)
-        {
-            return Failure(answer.Error);
-        }
+        if (answer.IsFailure) return Failure(answer.Error);
 
         return answer.Value.ToReview(request.Value);
     }
 
     private static Result<ContentReviewAnswer, ApiError> Read(string text)
     {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return Unreadable();
-        }
+        if (string.IsNullOrWhiteSpace(text)) return Unreadable();
 
         ContentReviewAnswer? answer;
         try
@@ -110,10 +107,7 @@ public static class ContentReviewer
         }
 
         // The serializer refuses a null property, but not a null element of a list: those are checked here.
-        if (answer is null || answer.Hints.Any(hint => hint is null))
-        {
-            return Unreadable();
-        }
+        if (answer is null || answer.Hints.Any(hint => hint is null)) return Unreadable();
 
         return Success(answer);
     }

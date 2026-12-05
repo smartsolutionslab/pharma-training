@@ -22,7 +22,11 @@ public class ReapprovalTests
     {
         var version = DraftWithApprovedQuestion(out _, out var id);
 
-        var approved = version.ApproveQuestion(id, sameEditor ? Author : Reviewer, sameEditor ? AuthorsName : ReviewersName, Later);
+        var approved = version.ApproveQuestion(
+            id,
+            sameEditor ? Author : Reviewer,
+            sameEditor ? AuthorsName : ReviewersName,
+            Later);
 
         approved.IsFailure.ShouldBeTrue("an approved question was approved again");
         approved.Error.Code.ShouldBe(QuestionAlreadyApproved);

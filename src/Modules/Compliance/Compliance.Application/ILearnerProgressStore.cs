@@ -12,17 +12,26 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 /// </summary>
 public interface ILearnerProgressStore
 {
-    Task<bool> HasSessionStartAsync(LearningSessionId session, CancellationToken cancellationToken);
+    Task<bool> HasSessionStartAsync(
+        LearningSessionId session,
+        CancellationToken cancellationToken);
 
     void Add(LearningSessionStart start);
 
-    Task<bool> HasCertificateAsync(CertificateId certificate, CancellationToken cancellationToken);
+    Task<bool> HasCertificateAsync(
+        CertificateId certificate,
+        CancellationToken cancellationToken);
 
     void Add(IssuedCertificate certificate);
 
     /// <summary>The copies of the certificates with the ids, read without tracking, for a query; ids without a copy are left out.</summary>
-    Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(IReadOnlyCollection<CertificateId> certificates, CancellationToken cancellationToken);
+    Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(
+        IReadOnlyCollection<CertificateId> certificates,
+        CancellationToken cancellationToken);
 
     /// <summary>One per asked course (distinct), also when nothing is stored for it; read without tracking.</summary>
-    Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(PersonId learner, IReadOnlyCollection<CourseId> courses, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(
+        PersonId learner,
+        IReadOnlyCollection<CourseId> courses,
+        CancellationToken cancellationToken);
 }

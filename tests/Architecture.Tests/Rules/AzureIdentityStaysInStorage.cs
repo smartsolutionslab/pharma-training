@@ -29,14 +29,13 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
 
         var root = RepositoryRoot();
         var tree = Path.Combine(root, ScannedTree);
-        if (!Directory.Exists(tree))
-        {
-            return [];
-        }
+        if (!Directory.Exists(tree)) return [];
 
         var files = Directory.EnumerateFiles(tree, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(path => !path.Contains("/bin/", StringComparison.Ordinal) && !path.Contains("/obj/", StringComparison.Ordinal))
+            .Where(path => !path.Contains(
+                "/bin/",
+                StringComparison.Ordinal) && !path.Contains("/obj/", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);
         List<string> violations = [];
         foreach (var path in files)
@@ -45,7 +44,9 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
             {
                 violations.AddRange(Violations(path, File.ReadAllText(Path.Combine(root, path))));
             }
-            else if (path.EndsWith("proj", StringComparison.Ordinal) || path.EndsWith(".props", StringComparison.Ordinal) || path.EndsWith(".targets", StringComparison.Ordinal))
+            else if (path.EndsWith("proj", StringComparison.Ordinal) || path.EndsWith(
+                ".props",
+                StringComparison.Ordinal) || path.EndsWith(".targets", StringComparison.Ordinal))
             {
                 violations.AddRange(ProjectViolations(path, File.ReadAllText(Path.Combine(root, path))));
             }
@@ -55,17 +56,16 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
     }
 
     /// <summary>The violations in one C# source: each use of Azure.Identity in a file outside the Storage namespace.</summary>
-    public static IEnumerable<string> Violations(string path, string source)
+    public static IEnumerable<string> Violations(
+        string path,
+        string source)
     {
         Ensure.That(path).IsNotNullOrWhiteSpace();
         Ensure.That(source).IsNotNull();
 
         var root = CSharpSyntaxTree.ParseText(source).GetRoot();
         var namespaces = root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>().Select(declaration => declaration.Name.ToString()).ToList();
-        if (namespaces.Count > 0 && namespaces.All(IsAllowed))
-        {
-            return [];
-        }
+        if (namespaces.Count > 0 && namespaces.All(IsAllowed)) return [];
 
         var where = namespaces.Count > 0 ? $"namespace {string.Join(", ", namespaces.Distinct(StringComparer.Ordinal))}" : "no namespace";
         return Uses(root)
@@ -100,8 +100,14 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
         }
     }
 
-    private static IEnumerable<string> ProjectViolations(string path, string project) =>
-        Regex.Matches(project, @"<Using\s+Include\s*=\s*""(?<name>[^""]+)""", RegexOptions.None, TimeSpan.FromSeconds(1))
+    private static IEnumerable<string> ProjectViolations(
+        string path,
+        string project) =>
+        Regex.Matches(
+            project,
+            @"<Using\s+Include\s*=\s*""(?<name>[^""]+)""",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .Select(match => match.Groups["name"].Value)
             .Where(IsAzureIdentity)
             .Select(name => $"{path}: imports {name} into every file of the project; only {AllowedNamespace} may use {AzureIdentity}.");

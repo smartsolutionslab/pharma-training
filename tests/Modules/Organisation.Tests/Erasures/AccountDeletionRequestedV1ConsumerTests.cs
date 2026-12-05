@@ -36,7 +36,9 @@ public class AccountDeletionRequestedV1ConsumerTests
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount()));
         time.Advance(TimeSpan.FromMinutes(4));
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         await accounts.Received(1).DeleteAsync(person, Arg.Any<CancellationToken>());
         erasure.Steps.Select(step => step.Module).ShouldBe([ErasureModule.Organisation, ErasureModule.Keycloak]);
@@ -53,7 +55,9 @@ public class AccountDeletionRequestedV1ConsumerTests
         erasure.Person.ShouldBe(person, "the erasure holds its person until the account's step completes");
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount()));
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         erasure.Person.ShouldBeNull();
         store.Commits.ShouldBe(1);
@@ -65,7 +69,9 @@ public class AccountDeletionRequestedV1ConsumerTests
         var erasure = Forgotten();
         accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeTrue("an account Keycloak does not have is deleted already");
@@ -79,7 +85,9 @@ public class AccountDeletionRequestedV1ConsumerTests
         erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(Start));
         time.Advance(TimeSpan.FromHours(1));
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         accounts.ReceivedCalls().ShouldBeEmpty("a redelivery after the step must not call Keycloak");
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start));
@@ -90,9 +98,13 @@ public class AccountDeletionRequestedV1ConsumerTests
     public async Task A_service_account_is_never_deleted_and_no_step_is_recorded()
     {
         var erasure = Forgotten();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { IsServiceAccount = true }));
+        accounts.FindAsync(
+            person,
+            Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { IsServiceAccount = true }));
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse("support must see the keycloak step missing");
@@ -107,14 +119,22 @@ public class AccountDeletionRequestedV1ConsumerTests
     public async Task A_staff_account_is_never_deleted_and_no_step_is_recorded()
     {
         var erasure = Forgotten();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { HoldsStaffRole = true }));
+        accounts.FindAsync(
+            person,
+            Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { HoldsStaffRole = true }));
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse("an administrator removes a staff account by hand; until then the erasure is unfinished");
-        erasure.Steps.Select(step => step.Module).ShouldBe([ErasureModule.Organisation], "the rest of the erasure stays as it was");
-        erasure.Person.ShouldBe(person, "while the account's step is open the person may not accept or register (#539)");
+        erasure.Steps.Select(step => step.Module).ShouldBe(
+            [ErasureModule.Organisation],
+            "the rest of the erasure stays as it was");
+        erasure.Person.ShouldBe(
+            person,
+            "while the account's step is open the person may not accept or register (#539)");
         store.Commits.ShouldBe(0);
         var logged = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         logged.Level.ShouldBe(LogLevel.Error);
@@ -128,9 +148,13 @@ public class AccountDeletionRequestedV1ConsumerTests
     public async Task A_staff_service_account_is_logged_once()
     {
         var erasure = Forgotten();
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { IsServiceAccount = true, HoldsStaffRole = true }));
+        accounts.FindAsync(
+            person,
+            Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(AnAccount() with { IsServiceAccount = true, HoldsStaffRole = true }));
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+            TestContext.Current.CancellationToken);
 
         await accounts.DidNotReceiveWithAnyArgs().DeleteAsync(default!, TestContext.Current.CancellationToken);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
@@ -155,7 +179,9 @@ public class AccountDeletionRequestedV1ConsumerTests
         }
 
         var thrown = await Should.ThrowAsync<AccountsUnavailableException>(
-            () => Consumer().HandleAsync(new AccountDeletionRequestedV1(erasure.Id.Value, person.Value), TestContext.Current.CancellationToken));
+            () => Consumer().HandleAsync(
+                new AccountDeletionRequestedV1(erasure.Id.Value, person.Value),
+                TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(unavailable);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
@@ -167,7 +193,9 @@ public class AccountDeletionRequestedV1ConsumerTests
     {
         var unknown = Guid.CreateVersion7();
 
-        await Consumer().HandleAsync(new AccountDeletionRequestedV1(unknown, person.Value), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            new AccountDeletionRequestedV1(unknown, person.Value),
+            TestContext.Current.CancellationToken);
 
         accounts.ReceivedCalls().ShouldBeEmpty("an erasure Organisation does not know deletes no account");
         store.Commits.ShouldBe(0);
@@ -187,14 +215,19 @@ public class AccountDeletionRequestedV1ConsumerTests
             ? new AccountDeletionRequestedV1(Guid.Empty, person.Value)
             : new AccountDeletionRequestedV1(erasure.Id.Value, Guid.Empty);
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(message, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            message,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(empty);
         accounts.ReceivedCalls().ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
 
-    private static Account AnAccount() => new(Option<EmailAddress>.Some(EmailAddress.From("account@example.org")), IsServiceAccount: false, HoldsStaffRole: false);
+    private static Account AnAccount() => new(
+        Option<EmailAddress>.Some(EmailAddress.From("account@example.org")),
+        IsServiceAccount: false,
+        HoldsStaffRole: false);
 
     private AccountDeletionRequestedV1Consumer Consumer() => new(store, accounts, store, time, logger);
 

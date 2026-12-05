@@ -7,4 +7,6 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 /// </summary>
 /// <param name="CourseVersionId">The published version.</param>
 /// <param name="Questions">The test's questions, as <see cref="TestDefinitionPublishedV1"/> carries them.</param>
-public sealed record TestDefinitionContentV1(Guid CourseVersionId, IReadOnlyList<TestQuestionV1> Questions);
+public sealed record TestDefinitionContentV1(
+    Guid CourseVersionId,
+    IReadOnlyList<TestQuestionV1> Questions);

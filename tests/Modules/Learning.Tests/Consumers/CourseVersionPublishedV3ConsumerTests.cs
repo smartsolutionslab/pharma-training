@@ -40,7 +40,9 @@ public class CourseVersionPublishedV3ConsumerTests
         var pdf = CourseVersionEvents.Pdf(2);
         var video = CourseVersionEvents.Video(3, 420);
 
-        await Consumer().HandleAsync(Publish(courseId, courseVersionId, 3, [video, text, pdf]), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            Publish(courseId, courseVersionId, 3, [video, text, pdf]),
+            TestContext.Current.CancellationToken);
 
         var copy = copies.Versions.ShouldHaveSingleItem();
         copy.Id.ShouldBe(courseVersionId);
@@ -82,7 +84,9 @@ public class CourseVersionPublishedV3ConsumerTests
         var content = CourseVersionEvents.Release(document, Expired);
         claimChecks.Copies[BlobName.From($"course-versions/{courseVersionId:D}/content-{content.Sha256}.json")] = document;
 
-        await Consumer().HandleAsync(CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, content), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, content),
+            TestContext.Current.CancellationToken);
 
         copies.Versions.ShouldHaveSingleItem().Chapters.ShouldHaveSingleItem().ChapterId.ShouldBe(text.ChapterId);
         copies.Published.ShouldBeEmpty();
@@ -98,7 +102,10 @@ public class CourseVersionPublishedV3ConsumerTests
         var again = Publish(first.CourseId, courseVersionId, 1, chapters);
 
         // The first attempt copies the document, then fails to commit; the redelivery is a release with a fresh URL.
-        await new CourseVersionPublishedV3Consumer(new InMemoryCourseVersionCopies(), new FailingLearningUnitOfWork(), claimChecks)
+        await new CourseVersionPublishedV3Consumer(
+            new InMemoryCourseVersionCopies(),
+            new FailingLearningUnitOfWork(),
+            claimChecks)
             .HandleAsync(first, TestContext.Current.CancellationToken)
             .ShouldThrowAsync<InvalidOperationException>();
         await Consumer().HandleAsync(again, TestContext.Current.CancellationToken);
@@ -113,8 +120,14 @@ public class CourseVersionPublishedV3ConsumerTests
     public async Task A_version_whose_url_expired_before_learning_copied_it_is_requested_again_and_nothing_stored()
     {
         var courseVersionId = Guid.CreateVersion7();
-        var document = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, [CourseVersionEvents.Text(1)]));
-        var published = CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, CourseVersionEvents.Release(document, Expired));
+        var document = ContentDocuments.Serialize(new CourseVersionContentV1(
+            courseVersionId,
+            [CourseVersionEvents.Text(1)]));
+        var published = CourseVersionEvents.PublishedV3(
+            Guid.CreateVersion7(),
+            courseVersionId,
+            1,
+            CourseVersionEvents.Release(document, Expired));
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
@@ -133,10 +146,18 @@ public class CourseVersionPublishedV3ConsumerTests
         claimChecks.Reads.Clear();
 
         await consumer.HandleAsync(
-            Publish(first.CourseId, first.CourseVersionId, 1, [CourseVersionEvents.Pdf(1), CourseVersionEvents.Video(2, 60)]),
+            Publish(
+                first.CourseId,
+                first.CourseVersionId,
+                1,
+                [CourseVersionEvents.Pdf(1), CourseVersionEvents.Video(2, 60)]),
             TestContext.Current.CancellationToken);
         await consumer.HandleAsync(
-            CourseVersionEvents.PublishedV3(first.CourseId, first.CourseVersionId, 1, CourseVersionEvents.Release([], Expired)),
+            CourseVersionEvents.PublishedV3(
+                first.CourseId,
+                first.CourseVersionId,
+                1,
+                CourseVersionEvents.Release([], Expired)),
             TestContext.Current.CancellationToken);
 
         copies.Versions.ShouldHaveSingleItem().Chapters.ShouldHaveSingleItem().ChapterId.ShouldBe(firstChapter);
@@ -148,12 +169,16 @@ public class CourseVersionPublishedV3ConsumerTests
     [Fact]
     public async Task A_document_of_another_version_is_refused_and_nothing_stored()
     {
-        var document = ContentDocuments.Serialize(new CourseVersionContentV1(Guid.CreateVersion7(), [CourseVersionEvents.Text(1)]));
+        var document = ContentDocuments.Serialize(new CourseVersionContentV1(
+            Guid.CreateVersion7(),
+            [CourseVersionEvents.Text(1)]));
         var content = CourseVersionEvents.Release(document, Valid);
         claimChecks.Serve(content.ReadUrl, document);
 
         var refused = await Should.ThrowAsync<GuardException>(() =>
-            Consumer().HandleAsync(CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, content), TestContext.Current.CancellationToken));
+            Consumer().HandleAsync(
+                CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, content),
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(CourseVersionContentV1.CourseVersionId));
         copies.Versions.ShouldBeEmpty();
@@ -163,9 +188,16 @@ public class CourseVersionPublishedV3ConsumerTests
     [Fact]
     public async Task A_version_without_a_claim_check_is_refused_by_its_name_and_nothing_read()
     {
-        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, [CourseVersionEvents.Text(1)]) with { Content = null! };
+        var published = Publish(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            [CourseVersionEvents.Text(1)]) with
+        { Content = null! };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(published, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            published,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(nameof(CourseVersionPublishedV3.Content));
         claimChecks.Reads.ShouldBeEmpty();
@@ -183,7 +215,9 @@ public class CourseVersionPublishedV3ConsumerTests
     [InlineData("a video without a duration", nameof(CourseChapterV1.VideoDurationSeconds))]
     [InlineData("a video of 0 seconds", nameof(CourseChapterV1.VideoDurationSeconds))]
     [InlineData("a video longer than 4 hours", nameof(CourseChapterV1.VideoDurationSeconds))]
-    public async Task A_malformed_version_is_refused_by_name(string malformation, string field)
+    public async Task A_malformed_version_is_refused_by_name(
+        string malformation,
+        string field)
     {
         var refused = await Should.ThrowAsync<GuardException>(() =>
             Consumer().HandleAsync(Malformed(malformation), TestContext.Current.CancellationToken));
@@ -203,16 +237,24 @@ public class CourseVersionPublishedV3ConsumerTests
         var text = CourseVersionEvents.Text(1) with { VideoDurationSeconds = 30 };
         var pdf = CourseVersionEvents.Pdf(2) with { VideoDurationSeconds = 0 };
 
-        await Consumer().HandleAsync(Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, [text, pdf]), TestContext.Current.CancellationToken);
+        await Consumer().HandleAsync(
+            Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, [text, pdf]),
+            TestContext.Current.CancellationToken);
 
-        copies.Versions.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId).ShouldBe([text.ChapterId, pdf.ChapterId], ignoreOrder: true);
+        copies.Versions.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId).ShouldBe(
+            [text.ChapterId, pdf.ChapterId],
+            ignoreOrder: true);
         copies.Commits.ShouldBe(1);
     }
 
     private CourseVersionPublishedV3Consumer Consumer() => new(copies, copies, claimChecks);
 
     /// <summary>Editorial's release of the version: its document served behind a URL valid for 15 minutes, and V3 naming it.</summary>
-    private CourseVersionPublishedV3 Publish(Guid courseId, Guid courseVersionId, int versionNumber, IReadOnlyList<CourseChapterV1> chapters)
+    private CourseVersionPublishedV3 Publish(
+        Guid courseId,
+        Guid courseVersionId,
+        int versionNumber,
+        IReadOnlyList<CourseChapterV1> chapters)
     {
         var document = ContentDocuments.Serialize(new CourseVersionContentV1(courseVersionId, chapters));
         var content = CourseVersionEvents.Release(document, Valid);
@@ -233,11 +275,27 @@ public class CourseVersionPublishedV3ConsumerTests
             "null chapters" => Publish(courseId, courseVersionId, 1, null!),
             "no chapters" => Publish(courseId, courseVersionId, 1, []),
             "an empty chapter id" => Publish(courseId, courseVersionId, 1, [text with { ChapterId = Guid.Empty }]),
-            "a duplicate chapter id" => Publish(courseId, courseVersionId, 1, [text, CourseVersionEvents.Pdf(2) with { ChapterId = text.ChapterId }]),
+            "a duplicate chapter id" => Publish(
+                courseId,
+                courseVersionId,
+                1,
+                [text, CourseVersionEvents.Pdf(2) with { ChapterId = text.ChapterId }]),
             "position 0" => Publish(courseId, courseVersionId, 1, [text with { Position = 0 }]),
-            "a video without a duration" => Publish(courseId, courseVersionId, 1, [text, video with { VideoDurationSeconds = null }]),
-            "a video of 0 seconds" => Publish(courseId, courseVersionId, 1, [text, video with { VideoDurationSeconds = 0 }]),
-            "a video longer than 4 hours" => Publish(courseId, courseVersionId, 1, [text, video with { VideoDurationSeconds = 14_401 }]),
+            "a video without a duration" => Publish(
+                courseId,
+                courseVersionId,
+                1,
+                [text, video with { VideoDurationSeconds = null }]),
+            "a video of 0 seconds" => Publish(
+                courseId,
+                courseVersionId,
+                1,
+                [text, video with { VideoDurationSeconds = 0 }]),
+            "a video longer than 4 hours" => Publish(
+                courseId,
+                courseVersionId,
+                1,
+                [text, video with { VideoDurationSeconds = 14_401 }]),
             _ => throw new InvalidOperationException($"{malformation} is no malformation this test knows."),
         };
     }

@@ -108,7 +108,9 @@ public class ReannounceContentCompletionsTests
         var marker = announced.Added.ShouldHaveSingleItem();
         marker.StreamId.ShouldBe(stream);
         marker.StreamVersion.ShouldBe(3);
-        logger.Collector.GetSnapshot().ShouldContain(record => record.Level == LogLevel.Warning && record.Message.Contains(stream.ToString(), StringComparison.OrdinalIgnoreCase));
+        logger.Collector.GetSnapshot().ShouldContain(record => record.Level == LogLevel.Warning && record.Message.Contains(
+            stream.ToString(),
+            StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -128,7 +130,9 @@ public class ReannounceContentCompletionsTests
             .ShouldBe([(older.Completed.Session.Value, 9L), (newer.Completed.Session.Value, 4L)]);
         unitOfWork.Commits.ShouldBe(2);
         var skipped = logger.Collector.GetSnapshot()
-            .Where(record => record.Level == LogLevel.Warning && record.Message.Contains(unreadable.Completed.Session.Value.ToString(), StringComparison.OrdinalIgnoreCase))
+            .Where(record => record.Level == LogLevel.Warning && record.Message.Contains(
+                unreadable.Completed.Session.Value.ToString(),
+                StringComparison.OrdinalIgnoreCase))
             .ShouldHaveSingleItem();
         skipped.Message.ShouldContain("2", Case.Sensitive);
         skipped.GetStructuredStateValue("Count").ShouldBe("1");
@@ -154,7 +158,9 @@ public class ReannounceContentCompletionsTests
         announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(3);
         var warnings = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ToList();
         warnings.Count.ShouldBe(2);
-        warnings.ShouldNotContain(record => record.Message.Contains(middle.Completed.Session.Value.ToString(), StringComparison.OrdinalIgnoreCase));
+        warnings.ShouldNotContain(record => record.Message.Contains(
+            middle.Completed.Session.Value.ToString(),
+            StringComparison.OrdinalIgnoreCase));
         var skipped = warnings.Where(record => record.GetStructuredStateValue("Count") != null).ShouldHaveSingleItem();
         skipped.Level.ShouldBe(LogLevel.Warning);
         skipped.GetStructuredStateValue("Count").ShouldBe("3");
@@ -171,7 +177,9 @@ public class ReannounceContentCompletionsTests
     public async Task A_batch_of_completions_that_cannot_be_read_holds_up_no_newer_completion()
     {
         // Unreadable events at the old end of the window fill the first page; the pass reads on after the last of them.
-        List<StoredContentCompletion> unreadable = [.. Enumerable.Range(1, 3).Select(version => Stored(streamVersion: version, storedAt: Now.AddDays(-6)))];
+        List<StoredContentCompletion> unreadable = [.. Enumerable.Range(1, 3).Select(version => Stored(
+            streamVersion: version,
+            storedAt: Now.AddDays(-6)))];
         var readable = Stored(streamVersion: 7, storedAt: Now.AddMinutes(-10));
         unannounced.Stored.AddRange([.. unreadable, readable]);
         unannounced.Unreadable.UnionWith(unreadable);
@@ -204,7 +212,11 @@ public class ReannounceContentCompletionsTests
     [Fact]
     public async Task A_pass_reads_at_most_its_most_pages_of_completions()
     {
-        List<StoredContentCompletion> unreadable = [.. Enumerable.Range(1, AnnouncementSweepSettings.MostPagesPerPass + 1).Select(version => Stored(streamVersion: version, storedAt: Now.AddDays(-6)))];
+        List<StoredContentCompletion> unreadable = [.. Enumerable.Range(
+            1,
+            AnnouncementSweepSettings.MostPagesPerPass + 1).Select(version => Stored(
+                streamVersion: version,
+                storedAt: Now.AddDays(-6)))];
         var readable = Stored(streamVersion: 99, storedAt: Now.AddMinutes(-10));
         unannounced.Stored.AddRange([.. unreadable, readable]);
         unannounced.Unreadable.UnionWith(unreadable);
@@ -221,7 +233,11 @@ public class ReannounceContentCompletionsTests
     public async Task A_pass_at_the_largest_batch_reads_at_most_its_most_events_of_unreadable_completions()
     {
         // #351: ten pages of the largest batch would load ten thousand events a pass on every replica; #360: they log one warning.
-        List<StoredContentCompletion> unreadable = [.. Enumerable.Range(1, AnnouncementSweepSettings.MostEventsPerPass + 1).Select(version => Stored(streamVersion: version, storedAt: Now.AddDays(-6)))];
+        List<StoredContentCompletion> unreadable = [.. Enumerable.Range(
+            1,
+            AnnouncementSweepSettings.MostEventsPerPass + 1).Select(version => Stored(
+                streamVersion: version,
+                storedAt: Now.AddDays(-6)))];
         unannounced.Stored.AddRange(unreadable);
         unannounced.Unreadable.UnionWith(unreadable);
 
@@ -270,7 +286,9 @@ public class ReannounceContentCompletionsTests
         skipped.Exception.ShouldBeNull();
     }
 
-    private static StoredContentCompletion Stored(long streamVersion, DateTimeOffset storedAt)
+    private static StoredContentCompletion Stored(
+        long streamVersion,
+        DateTimeOffset storedAt)
     {
         var learner = PersonId.From(Guid.CreateVersion7());
         var version = CourseVersionId.From(Guid.CreateVersion7());
@@ -283,7 +301,10 @@ public class ReannounceContentCompletionsTests
         return new StoredContentCompletion(completed, streamVersion, storedAt);
     }
 
-    private static AnnouncementSweepSettings Settings(string? gracePeriod = null, string? lookback = null, string? batchSize = null) =>
+    private static AnnouncementSweepSettings Settings(
+        string? gracePeriod = null,
+        string? lookback = null,
+        string? batchSize = null) =>
         AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
                 .AddInMemoryCollection(

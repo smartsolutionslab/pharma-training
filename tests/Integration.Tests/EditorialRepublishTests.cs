@@ -93,7 +93,11 @@ public class EditorialRepublishTests(AspireFixture aspire)
         // A version retired after the republish is a marker: its retirement reaches the queue after every republished one.
         var marker = await PublishedAsync(client, publisher, cancellationToken);
         await RetireAsync(client, marker.Id, cancellationToken);
-        var retirements = await Broker.ReceiveUntilAsync<JsonElement>(channel, retiredQueue, received => VersionOf(received) == marker.Id, cancellationToken);
+        var retirements = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            retiredQueue,
+            received => VersionOf(received) == marker.Id,
+            cancellationToken);
         retirements.Where(received => VersionOf(received) == first.Id).ShouldHaveSingleItem().GetProperty("courseId").GetGuid().ShouldBe(first.CourseId);
         retirements.Where(received => VersionOf(received) == second.Id).ShouldBeEmpty();
     }
@@ -117,16 +121,30 @@ public class EditorialRepublishTests(AspireFixture aspire)
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV3Exchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, TestDefinitionPublishedV2Exchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionRetiredExchange, cancellationToken);
-        var originalRetiredQueue = await Broker.BindQueueAsync(channel, CourseVersionRetiredExchange, cancellationToken);
+        var originalRetiredQueue = await Broker.BindQueueAsync(
+            channel,
+            CourseVersionRetiredExchange,
+            cancellationToken);
 
         var published = await PublishedAsync(client, publisher, cancellationToken);
         await RetireAsync(client, published.Id, cancellationToken);
-        var originalRetired = await Broker.ReceiveAsync<JsonElement>(channel, originalRetiredQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        var republishedRetiredQueue = await Broker.BindQueueAsync(channel, CourseVersionRetiredExchange, cancellationToken);
+        var originalRetired = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            originalRetiredQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
+        var republishedRetiredQueue = await Broker.BindQueueAsync(
+            channel,
+            CourseVersionRetiredExchange,
+            cancellationToken);
 
         await RepublishAsync(client, cancellationToken);
 
-        var republishedRetired = await Broker.ReceiveAsync<JsonElement>(channel, republishedRetiredQueue, received => VersionOf(received) == published.Id, cancellationToken);
+        var republishedRetired = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            republishedRetiredQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
         ShouldCarryTheSamePayloadUnderANewIdentifier(originalRetired, republishedRetired);
     }
 
@@ -153,8 +171,16 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var retiredQueue = await Broker.BindQueueAsync(channel, CourseVersionRetiredExchange, cancellationToken);
         await RepublishAsync(client, cancellationToken);
 
-        var (courseMessage, _) = await Broker.ReceiveWithMessageIdAsync(channel, courseQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        var (retiredMessage, _) = await Broker.ReceiveWithMessageIdAsync(channel, retiredQueue, received => VersionOf(received) == published.Id, cancellationToken);
+        var (courseMessage, _) = await Broker.ReceiveWithMessageIdAsync(
+            channel,
+            courseQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
+        var (retiredMessage, _) = await Broker.ReceiveWithMessageIdAsync(
+            channel,
+            retiredQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
         await ComplianceDatabase.WaitUntilHandledAsync(aspire, courseMessage, cancellationToken);
         await ComplianceDatabase.WaitUntilHandledAsync(aspire, retiredMessage, cancellationToken);
         await LearningDatabase.WaitUntilHandledAsync(aspire, courseMessage, cancellationToken);
@@ -162,12 +188,24 @@ public class EditorialRepublishTests(AspireFixture aspire)
         await CatalogDatabase.WaitUntilHandledAsync(aspire, retiredMessage, cancellationToken);
         await CertificationDatabase.WaitUntilHandledAsync(aspire, courseMessage, cancellationToken);
 
-        (await ComplianceDatabase.CountAsync(aspire, ComplianceVersionsById, published.Id, cancellationToken)).ShouldBe(1);
-        (await ComplianceDatabase.CountAsync(aspire, ComplianceRetirementsById, published.Id, cancellationToken)).ShouldBe(1);
+        (await ComplianceDatabase.CountAsync(
+            aspire,
+            ComplianceVersionsById,
+            published.Id,
+            cancellationToken)).ShouldBe(1);
+        (await ComplianceDatabase.CountAsync(
+            aspire,
+            ComplianceRetirementsById,
+            published.Id,
+            cancellationToken)).ShouldBe(1);
         (await LearningDatabase.CountAsync(aspire, LearningVersionsById, published.Id, cancellationToken)).ShouldBe(1);
         (await CatalogDatabase.CountAsync(aspire, CatalogVersionsById, published.Id, cancellationToken)).ShouldBe(1);
         (await CatalogDatabase.CountAsync(aspire, CatalogRetirementsById, published.Id, cancellationToken)).ShouldBe(1);
-        (await CertificationDatabase.CountAsync(aspire, CertificationVersionsById, published.Id, cancellationToken)).ShouldBe(1);
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            CertificationVersionsById,
+            published.Id,
+            cancellationToken)).ShouldBe(1);
         (await ComplianceDatabase.CountAsync(aspire, DeadLettersById, courseMessage, cancellationToken)).ShouldBe(0);
         (await ComplianceDatabase.CountAsync(aspire, DeadLettersById, retiredMessage, cancellationToken)).ShouldBe(0);
         (await LearningDatabase.CountAsync(aspire, DeadLettersById, courseMessage, cancellationToken)).ShouldBe(0);
@@ -195,22 +233,60 @@ public class EditorialRepublishTests(AspireFixture aspire)
         await PublishedAsync(client, publisher, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedV3Exchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, TestDefinitionPublishedV2Exchange, cancellationToken);
-        var originalCourseQueue = await Broker.BindQueueAsync(channel, CourseVersionPublishedV3Exchange, cancellationToken);
-        var originalTestQueue = await Broker.BindQueueAsync(channel, TestDefinitionPublishedV2Exchange, cancellationToken);
+        var originalCourseQueue = await Broker.BindQueueAsync(
+            channel,
+            CourseVersionPublishedV3Exchange,
+            cancellationToken);
+        var originalTestQueue = await Broker.BindQueueAsync(
+            channel,
+            TestDefinitionPublishedV2Exchange,
+            cancellationToken);
 
         var published = await PublishedAsync(client, publisher, cancellationToken);
-        var originalCourse = await Broker.ReceiveAsync<JsonElement>(channel, originalCourseQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        var originalTest = await Broker.ReceiveAsync<JsonElement>(channel, originalTestQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        var republishedCourseQueue = await Broker.BindQueueAsync(channel, CourseVersionPublishedV3Exchange, cancellationToken);
-        var republishedTestQueue = await Broker.BindQueueAsync(channel, TestDefinitionPublishedV2Exchange, cancellationToken);
+        var originalCourse = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            originalCourseQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
+        var originalTest = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            originalTestQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
+        var republishedCourseQueue = await Broker.BindQueueAsync(
+            channel,
+            CourseVersionPublishedV3Exchange,
+            cancellationToken);
+        var republishedTestQueue = await Broker.BindQueueAsync(
+            channel,
+            TestDefinitionPublishedV2Exchange,
+            cancellationToken);
 
         var republishedAt = TimeProvider.System.GetUtcNow();
         await RepublishAsync(client, cancellationToken);
 
-        var republishedCourse = await Broker.ReceiveAsync<JsonElement>(channel, republishedCourseQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        var republishedTest = await Broker.ReceiveAsync<JsonElement>(channel, republishedTestQueue, received => VersionOf(received) == published.Id, cancellationToken);
-        await ShouldCarryTheSameDocumentUnderAFreshUrlAsync(originalCourse, republishedCourse, "content", republishedAt, cancellationToken);
-        await ShouldCarryTheSameDocumentUnderAFreshUrlAsync(originalTest, republishedTest, "questions", republishedAt, cancellationToken);
+        var republishedCourse = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            republishedCourseQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
+        var republishedTest = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            republishedTestQueue,
+            received => VersionOf(received) == published.Id,
+            cancellationToken);
+        await ShouldCarryTheSameDocumentUnderAFreshUrlAsync(
+            originalCourse,
+            republishedCourse,
+            "content",
+            republishedAt,
+            cancellationToken);
+        await ShouldCarryTheSameDocumentUnderAFreshUrlAsync(
+            originalTest,
+            republishedTest,
+            "questions",
+            republishedAt,
+            cancellationToken);
     }
 
     /// <summary>
@@ -229,7 +305,9 @@ public class EditorialRepublishTests(AspireFixture aspire)
             using var refused = await client.PostAsync(Republish, null, cancellationToken);
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
 
-            refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"POST {Republish} answered {(int)refused.StatusCode} {body}");
+            refused.StatusCode.ShouldBe(
+                HttpStatusCode.Conflict,
+                $"POST {Republish} answered {(int)refused.StatusCode} {body}");
             using var problem = JsonDocument.Parse(body);
             problem.RootElement.GetProperty("code").GetString().ShouldBe("editorial.republish-running");
             problem.RootElement.GetProperty("title").GetString().ShouldBe(ErrorCodeCatalog.MessageOf("editorial.republish-running"));
@@ -259,7 +337,9 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
         taken.HasValue.ShouldBeTrue("no other run may hold the republish's lock while this test takes it");
         await context.Database.ExecuteSqlRawAsync("BEGIN", cancellationToken);
-        await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlRawAsync("SELECT 1 / 0", cancellationToken));
+        await Should.ThrowAsync<PostgresException>(() => context.Database.ExecuteSqlRawAsync(
+            "SELECT 1 / 0",
+            cancellationToken));
         Exception? released = null;
         try
         {
@@ -382,31 +462,49 @@ public class EditorialRepublishTests(AspireFixture aspire)
         logged.Exception.ShouldBeOfType<InvalidOperationException>();
     }
 
-    private static async Task<RepublishedCounts> RepublishAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<RepublishedCounts> RepublishAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         using var response = await client.PostAsync(Republish, null, cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST {Republish} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
         var counts = await response.Content.ReadFromJsonAsync<RepublishedCounts>(cancellationToken);
         counts.ShouldNotBeNull();
         return counts;
     }
 
-    private static async Task RetireAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task RetireAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         using var retired = await StepAsync(client, id, "retire", cancellationToken);
-        retired.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST /editorial/course-versions/{id}/retire answered {(int)retired.StatusCode} {await retired.Content.ReadAsStringAsync(cancellationToken)}");
+        retired.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST /editorial/course-versions/{id}/retire answered {(int)retired.StatusCode} {await retired.Content.ReadAsStringAsync(cancellationToken)}");
     }
 
     /// <summary>
     /// Drafts, changes and publishes the next version of a published one, which supersedes it. Its chapter is rewritten,
     /// which sends its question back for approval, so the editor approves it again before publishing.
     /// </summary>
-    private static async Task<NextVersion> SupersedeAsync(HttpClient client, HttpClient publisher, Guid id, CancellationToken cancellationToken)
+    private static async Task<NextVersion> SupersedeAsync(
+        HttpClient client,
+        HttpClient publisher,
+        Guid id,
+        CancellationToken cancellationToken)
     {
         var nextId = await DraftNextAsync(client, id, cancellationToken);
         var drafted = await ContentAsync(client, nextId, cancellationToken);
-        var chapter = new Uri($"/editorial/course-versions/{nextId}/chapters/{drafted.Chapters.Single()}", UriKind.Relative);
-        using (var replaced = await client.PutAsJsonAsync(chapter, new { title = "Händehygiene", text = "Neu: vor und nach …" }, cancellationToken))
+        var chapter = new Uri(
+            $"/editorial/course-versions/{nextId}/chapters/{drafted.Chapters.Single()}",
+            UriKind.Relative);
+        using (var replaced = await client.PutAsJsonAsync(
+            chapter,
+            new { title = "Händehygiene", text = "Neu: vor und nach …" },
+            cancellationToken))
         {
             replaced.StatusCode.ShouldBe(HttpStatusCode.OK, $"PUT {chapter} answered {(int)replaced.StatusCode}.");
         }
@@ -418,9 +516,14 @@ public class EditorialRepublishTests(AspireFixture aspire)
     }
 
     /// <summary>The ids of the version's chapters and questions, in their order, as the edge answers them.</summary>
-    private static async Task<NextVersion> ContentAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<NextVersion> ContentAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var json = await client.GetStringAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        var json = await client.GetStringAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         using var document = JsonDocument.Parse(json);
         return new NextVersion(
             id,
@@ -429,7 +532,12 @@ public class EditorialRepublishTests(AspireFixture aspire)
     }
 
     /// <summary>Every message on the queue up to the one that completes both versions, whichever of the two comes first.</summary>
-    private static Task<IReadOnlyList<JsonElement>> ReceiveBothAsync(BrokerChannel channel, string queue, Guid first, Guid second, CancellationToken cancellationToken)
+    private static Task<IReadOnlyList<JsonElement>> ReceiveBothAsync(
+        BrokerChannel channel,
+        string queue,
+        Guid first,
+        Guid second,
+        CancellationToken cancellationToken)
     {
         HashSet<Guid> seen = [];
         return Broker.ReceiveUntilAsync<JsonElement>(
@@ -448,7 +556,12 @@ public class EditorialRepublishTests(AspireFixture aspire)
     /// its expiry: the same hash, a URL signed by the run (valid until about fifteen minutes after it) that serves bytes
     /// with that hash.
     /// </summary>
-    private static async Task ShouldCarryTheSameDocumentUnderAFreshUrlAsync(JsonElement original, JsonElement republished, string release, DateTimeOffset republishedAt, CancellationToken cancellationToken)
+    private static async Task ShouldCarryTheSameDocumentUnderAFreshUrlAsync(
+        JsonElement original,
+        JsonElement republished,
+        string release,
+        DateTimeOffset republishedAt,
+        CancellationToken cancellationToken)
     {
         EventIdentifierOf(republished).ShouldNotBe(EventIdentifierOf(original));
         var originalPayload = WithoutMetadata(original);
@@ -456,27 +569,39 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var originalRelease = originalPayload[release]?.AsObject() ?? throw new InvalidOperationException($"No {release} in {original.GetRawText()}");
         var republishedRelease = republishedPayload[release]?.AsObject() ?? throw new InvalidOperationException($"No {release} in {republished.GetRawText()}");
         var sha256 = republishedRelease["sha256"]?.GetValue<string>();
-        sha256.ShouldBe(originalRelease["sha256"]?.GetValue<string>(), $"a republish of {release} names another document");
+        sha256.ShouldBe(
+            originalRelease["sha256"]?.GetValue<string>(),
+            $"a republish of {release} names another document");
         var expiresAt = republishedRelease["expiresAt"]?.GetValue<DateTimeOffset>() ?? throw new InvalidOperationException($"No expiresAt in {republished.GetRawText()}");
-        expiresAt.ShouldBeGreaterThan(republishedAt.AddMinutes(14), $"the republished {release} URL was not signed by the run");
+        expiresAt.ShouldBeGreaterThan(
+            republishedAt.AddMinutes(14),
+            $"the republished {release} URL was not signed by the run");
         var readUrl = new Uri(republishedRelease["readUrl"]?.GetValue<string>() ?? throw new InvalidOperationException($"No readUrl in {republished.GetRawText()}"));
         using (var storage = new HttpClient())
         {
             var bytes = await storage.GetByteArrayAsync(readUrl, cancellationToken);
-            Convert.ToHexStringLower(SHA256.HashData(bytes)).ShouldBe(sha256, $"the republished {release} URL serves another document");
+            Convert.ToHexStringLower(SHA256.HashData(bytes)).ShouldBe(
+                sha256,
+                $"the republished {release} URL serves another document");
         }
 
         originalPayload.Remove(release);
         republishedPayload.Remove(release);
-        JsonNode.DeepEquals(originalPayload, republishedPayload).ShouldBeTrue($"original:    {originalPayload.ToJsonString()}\nrepublished: {republishedPayload.ToJsonString()}");
+        JsonNode.DeepEquals(
+            originalPayload,
+            republishedPayload).ShouldBeTrue($"original:    {originalPayload.ToJsonString()}\nrepublished: {republishedPayload.ToJsonString()}");
     }
 
-    private static void ShouldCarryTheSamePayloadUnderANewIdentifier(JsonElement original, JsonElement republished)
+    private static void ShouldCarryTheSamePayloadUnderANewIdentifier(
+        JsonElement original,
+        JsonElement republished)
     {
         EventIdentifierOf(republished).ShouldNotBe(EventIdentifierOf(original));
         var originalPayload = WithoutMetadata(original);
         var republishedPayload = WithoutMetadata(republished);
-        JsonNode.DeepEquals(originalPayload, republishedPayload).ShouldBeTrue($"original:    {originalPayload.ToJsonString()}\nrepublished: {republishedPayload.ToJsonString()}");
+        JsonNode.DeepEquals(
+            originalPayload,
+            republishedPayload).ShouldBeTrue($"original:    {originalPayload.ToJsonString()}\nrepublished: {republishedPayload.ToJsonString()}");
     }
 
     private static JsonObject WithoutMetadata(JsonElement received)
@@ -491,20 +616,27 @@ public class EditorialRepublishTests(AspireFixture aspire)
     private static Guid VersionOf(JsonElement received) => received.GetProperty("courseVersionId").GetGuid();
 
     /// <summary>The chapter ids of the content document V3's claim check points at, read through its URL.</summary>
-    private static async Task<List<Guid>> ChapterIdsOfAsync(JsonElement received, CancellationToken cancellationToken)
+    private static async Task<List<Guid>> ChapterIdsOfAsync(
+        JsonElement received,
+        CancellationToken cancellationToken)
     {
         using var document = await ClaimedDocumentAsync(received, "content", cancellationToken);
         return [.. document.RootElement.GetProperty("chapters").EnumerateArray().Select(chapter => chapter.GetProperty("chapterId").GetGuid())];
     }
 
     /// <summary>The question ids of the test definition document test definition V2's claim check points at, read through its URL.</summary>
-    private static async Task<List<Guid>> QuestionIdsOfAsync(JsonElement received, CancellationToken cancellationToken)
+    private static async Task<List<Guid>> QuestionIdsOfAsync(
+        JsonElement received,
+        CancellationToken cancellationToken)
     {
         using var document = await ClaimedDocumentAsync(received, "questions", cancellationToken);
         return [.. document.RootElement.GetProperty("questions").EnumerateArray().Select(question => question.GetProperty("questionId").GetGuid())];
     }
 
-    private static async Task<JsonDocument> ClaimedDocumentAsync(JsonElement received, string release, CancellationToken cancellationToken)
+    private static async Task<JsonDocument> ClaimedDocumentAsync(
+        JsonElement received,
+        string release,
+        CancellationToken cancellationToken)
     {
         var readUrl = new Uri(received.GetProperty(release).GetProperty("readUrl").GetString() ?? throw new InvalidOperationException($"No readUrl in {received.GetRawText()}"));
         using var storage = new HttpClient();
@@ -512,9 +644,15 @@ public class EditorialRepublishTests(AspireFixture aspire)
     }
 
     /// <summary>The answer as the test reads it; the module's DTO is not referenced.</summary>
-    private sealed record RepublishedCounts(int CourseVersions, int TestDefinitions, int Retirements);
+    private sealed record RepublishedCounts(
+        int CourseVersions,
+        int TestDefinitions,
+        int Retirements);
 
-    private sealed record NextVersion(Guid Id, IReadOnlyList<Guid> Chapters, IReadOnlyList<Guid> Questions);
+    private sealed record NextVersion(
+        Guid Id,
+        IReadOnlyList<Guid> Chapters,
+        IReadOnlyList<Guid> Questions);
 
     /// <summary>Fails the unlock's command with a timeout, as a server that does not answer in time would.</summary>
     private sealed class UnlockTimesOut : DbCommandInterceptor

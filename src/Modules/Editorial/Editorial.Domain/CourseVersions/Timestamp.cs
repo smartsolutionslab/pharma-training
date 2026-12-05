@@ -11,15 +11,25 @@ public sealed record Timestamp : IValueObject<DateTimeOffset>, IComparable<Times
 
     public int CompareTo(Timestamp? other) => other is null ? 1 : Value.CompareTo(other.Value);
 
-    public static bool operator <(Timestamp left, Timestamp right) => Compare(left, right) < 0;
+    public static bool operator <(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) < 0;
 
-    public static bool operator >(Timestamp left, Timestamp right) => Compare(left, right) > 0;
+    public static bool operator >(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) > 0;
 
-    public static bool operator <=(Timestamp left, Timestamp right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) <= 0;
 
-    public static bool operator >=(Timestamp left, Timestamp right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        Timestamp left,
+        Timestamp right) => Compare(left, right) >= 0;
 
     public override string ToString() => Value.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static int Compare(Timestamp? left, Timestamp? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+    private static int Compare(
+        Timestamp? left,
+        Timestamp? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

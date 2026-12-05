@@ -30,7 +30,14 @@ public class ChangeMembershipTests
         pharmacy.Membership(anna).JobFunction.ShouldBe(JobFunction.Pka);
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Employee);
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldHaveSingleItem()
-            .ShouldBe(new MembershipChanged(pharmacy.Id, anna, Anna, DisplayName.From("Anna Berger"), JobFunction.Pka, MembershipRole.Employee, MembershipVersion.From(2)));
+            .ShouldBe(new MembershipChanged(
+                pharmacy.Id,
+                anna,
+                Anna,
+                DisplayName.From("Anna Berger"),
+                JobFunction.Pka,
+                MembershipRole.Employee,
+                MembershipVersion.From(2)));
         var announced = store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipChangedV1>();
         announced.MembershipId.ShouldBe(anna.Value);
         announced.PersonId.ShouldBe(Anna.Value);
@@ -187,7 +194,12 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Anna, JobFunction.Pta, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
         var others = await handler.HandleAsync(
-            new ChangeMembership(pharmacy.Id, TestPharmacies.FounderOf(pharmacy), Anna, JobFunction.Pka, MembershipRole.Manager),
+            new ChangeMembership(
+                pharmacy.Id,
+                TestPharmacies.FounderOf(pharmacy),
+                Anna,
+                JobFunction.Pka,
+                MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
         own.Error.Code.ShouldBe("organisation.capability-missing");

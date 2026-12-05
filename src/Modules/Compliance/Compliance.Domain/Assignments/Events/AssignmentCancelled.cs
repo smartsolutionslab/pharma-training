@@ -4,4 +4,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments.Events;
 
 [DeliberatelyUnhandled("Nobody outside Compliance reacts in MVP 1.")]
-public sealed record AssignmentCancelled(AssignmentId Assignment, PersonId Learner, PharmacyId Pharmacy) : IDomainEvent;
+public sealed record AssignmentCancelled(
+    AssignmentId Assignment,
+    PersonId Learner,
+    PharmacyId Pharmacy) : IDomainEvent;

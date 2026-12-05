@@ -50,7 +50,11 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     public void AddReturn(CourseVersionReturn record) => pendingReturns.Add(record);
 
     /// <summary>One page of the version's committed returns, newest first (then by id, newest first); none when no stored version has the id.</summary>
-    public Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(CourseVersionId version, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<Option<PagedResult<CourseVersionReturn>>> ListReturnsAsync(
+        CourseVersionId version,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         if (!Stored.Any(stored => stored.Id == version))
         {
@@ -62,28 +66,43 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
             .OrderByDescending(record => record.ReturnedAt.Value)
             .ThenByDescending(record => record.Id.Value)];
         List<CourseVersionReturn> items = [.. matching.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(items, matching.Count, page.Value, pageSize.Value)));
+        return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(
+            items,
+            matching.Count,
+            page.Value,
+            pageSize.Value)));
     }
 
-    public Task<Option<CourseVersion>> FindAsync(CourseVersionId id, CancellationToken cancellationToken)
+    public Task<Option<CourseVersion>> FindAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken)
     {
         Journal.Add("load");
         return Find(id);
     }
 
-    public Task<Option<CourseVersion>> FindForUpdateAsync(CourseVersionId id, CancellationToken cancellationToken)
+    public Task<Option<CourseVersion>> FindForUpdateAsync(
+        CourseVersionId id,
+        CancellationToken cancellationToken)
     {
         Journal.Add("load");
         return Find(id);
     }
 
     /// <summary>The committed version with that number for the course; what is added but not committed is not seen.</summary>
-    public Task<Option<CourseVersionId>> FindByNumberAsync(CourseId course, VersionNumber number, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersionId>> FindByNumberAsync(
+        CourseId course,
+        VersionNumber number,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Course == course && version.Number == number) is { } version
             ? Option<CourseVersionId>.Some(version.Id)
             : Option<CourseVersionId>.None);
 
-    public Task<PagedResult<CourseVersion>> ListAsync(CourseVersionStatus? status, Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<CourseVersion>> ListAsync(
+        CourseVersionStatus? status,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         List<CourseVersion> matching = [.. Stored
             .Where(version => status is null || version.Status == status)
@@ -95,7 +114,9 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     /// <summary>The course's published versions, as the stored ones themselves, for a command.</summary>
-    public Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(CourseId course, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(
+        CourseId course,
+        CancellationToken cancellationToken)
     {
         List<CourseVersion> published = [.. Stored.Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)];
         return Task.FromResult<IReadOnlyList<CourseVersion>>(published);
@@ -121,7 +142,9 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Task.CompletedTask;
     }
 
-    public Task HoldAsync(PersonId person, CancellationToken cancellationToken)
+    public Task HoldAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         PersonCalls.Add("hold");
         Journal.Add("hold");
@@ -129,7 +152,9 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Task.CompletedTask;
     }
 
-    public Task<bool> IsErasedAsync(PersonId person, CancellationToken cancellationToken)
+    public Task<bool> IsErasedAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         PersonCalls.Add("is-erased");
         Journal.Add("is-erased");

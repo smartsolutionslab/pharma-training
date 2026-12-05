@@ -68,8 +68,12 @@ public class EdgeRequestBodyLimitTests(AspireFixture aspire)
             dueDate = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(30),
         };
 
-    private static Uri AssignmentsUri() => new($"/compliance/pharmacies/{Guid.CreateVersion7()}/assignments", UriKind.Relative);
+    private static Uri AssignmentsUri() => new(
+        $"/compliance/pharmacies/{Guid.CreateVersion7()}/assignments",
+        UriKind.Relative);
 
     private static string Counts(List<HttpStatusCode> statuses) =>
-        string.Join(", ", statuses.GroupBy(status => (int)status).OrderBy(group => group.Key).Select(group => $"{group.Key}x{group.Count()}"));
+        string.Join(
+            ", ",
+            statuses.GroupBy(status => (int)status).OrderBy(group => group.Key).Select(group => $"{group.Key}x{group.Count()}"));
 }

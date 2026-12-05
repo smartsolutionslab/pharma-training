@@ -13,16 +13,22 @@ public sealed partial class EventSourcedEventsCarryNoPersonalData : IArchitectur
 
     public string Description => "Integration events of Learning and Assessment, in their namespaces and below, have no member named like a name or an e-mail address (name, mail) at any depth, so a person can be erased from the services that keep their names (docs/domain/README.md). It checks member names only; their internal domain events are not checked here.";
 
-    public static IReadOnlyList<Type> EventsOfEventSourcedModules() => EventsIn(Assembly.Load("Contracts").GetTypes(), EventSourcedNamespaces);
+    public static IReadOnlyList<Type> EventsOfEventSourcedModules() => EventsIn(
+        Assembly.Load("Contracts").GetTypes(),
+        EventSourcedNamespaces);
 
-    public static IReadOnlyList<Type> EventsIn(IEnumerable<Type> types, IEnumerable<string> namespaces)
+    public static IReadOnlyList<Type> EventsIn(
+        IEnumerable<Type> types,
+        IEnumerable<string> namespaces)
     {
         Ensure.That(types).IsNotNull();
         Ensure.That(namespaces).IsNotNull();
 
         var roots = namespaces.ToList();
         return [.. types.Where(type => type is { IsClass: true, IsAbstract: false }
-            && type.Namespace is { } ns && roots.Any(root => ns == root || ns.StartsWith(root + ".", StringComparison.Ordinal))
+            && type.Namespace is { } ns && roots.Any(root => ns == root || ns.StartsWith(
+                root + ".",
+                StringComparison.Ordinal))
             && type.GetInterfaces().Any(contract => contract.FullName == "SmartSolutionsLab.PharmaTraining.Contracts.IIntegrationEvent"))];
     }
 
@@ -47,7 +53,10 @@ public sealed partial class EventSourcedEventsCarryNoPersonalData : IArchitectur
         return Violations(EventsOfEventSourcedModules());
     }
 
-    private static IEnumerable<string> Walk(Type type, string path, HashSet<Type> visited)
+    private static IEnumerable<string> Walk(
+        Type type,
+        string path,
+        HashSet<Type> visited)
     {
         if (!visited.Add(type))
         {
@@ -77,15 +86,9 @@ public sealed partial class EventSourcedEventsCarryNoPersonalData : IArchitectur
 
     private static Type ElementType(Type type)
     {
-        if (type == typeof(string))
-        {
-            return type;
-        }
+        if (type == typeof(string)) return type;
 
-        if (Nullable.GetUnderlyingType(type) is { } underlying)
-        {
-            return ElementType(underlying);
-        }
+        if (Nullable.GetUnderlyingType(type) is { } underlying) return ElementType(underlying);
 
         var enumerable = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
             ? type
@@ -106,7 +109,9 @@ public sealed partial class EventSourcedEventsCarryNoPersonalData : IArchitectur
     }
 
     private static bool IsWalked(Type type) =>
-        (type.IsClass || type.IsValueType) && !type.IsEnum && !type.IsPrimitive && type.Namespace?.StartsWith("System", StringComparison.Ordinal) != true;
+        (type.IsClass || type.IsValueType) && !type.IsEnum && !type.IsPrimitive && type.Namespace?.StartsWith(
+            "System",
+            StringComparison.Ordinal) != true;
 
     [GeneratedRegex("name|mail", RegexOptions.IgnoreCase)]
     private static partial Regex PersonalData();

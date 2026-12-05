@@ -7,15 +7,20 @@ public static class FakeRoute
 {
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
-    public static bool TryMatch(string template, string path, out Dictionary<string, string> values)
+    public static bool TryMatch(
+        string template,
+        string path,
+        out Dictionary<string, string> values)
     {
-        var pattern = "^" + Regex.Replace(Regex.Escape(template), @"\\\{(\w+)}", "(?<$1>[^/]+)", RegexOptions.None, MatchTimeout) + "/?$";
+        var pattern = "^" + Regex.Replace(
+            Regex.Escape(template),
+            @"\\\{(\w+)}",
+            "(?<$1>[^/]+)",
+            RegexOptions.None,
+            MatchTimeout) + "/?$";
         var match = Regex.Match(path, pattern, RegexOptions.None, MatchTimeout);
         values = [with(StringComparer.Ordinal)];
-        if (!match.Success)
-        {
-            return false;
-        }
+        if (!match.Success) return false;
 
         foreach (var group in match.Groups.Keys.Where(key => !int.TryParse(key, out _)))
         {

@@ -50,7 +50,9 @@ public class OrganisationSequentialInvitationsTests(AspireFixture aspire)
         throw new InvalidOperationException($"In each of {Attempts} attempts the mail was recorded before the pharmacy's row was read, so the test observed nothing.");
     }
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         using var registered = await client.PostAsJsonAsync(
             new Uri("/organisation/pharmacies", UriKind.Relative),
@@ -60,7 +62,10 @@ public class OrganisationSequentialInvitationsTests(AspireFixture aspire)
         return await registered.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> InviteAsync(HttpClient client, Guid pharmacy, CancellationToken cancellationToken)
+    private static async Task<Guid> InviteAsync(
+        HttpClient client,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         using var invited = await client.PostAsJsonAsync(
             new Uri($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative),
@@ -71,12 +76,16 @@ public class OrganisationSequentialInvitationsTests(AspireFixture aspire)
         return await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private async Task WaitUntilMailedAsync(Guid membership, CancellationToken cancellationToken)
+    private async Task WaitUntilMailedAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (await database.InvitationMailedForAsync(membership, cancellationToken) is null)
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(MailWait, $"the invitation of membership {membership} was not mailed");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                MailWait,
+                $"the invitation of membership {membership} was not mailed");
             await Task.Delay(PollInterval, cancellationToken);
         }
     }

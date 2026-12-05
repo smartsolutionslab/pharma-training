@@ -14,7 +14,9 @@ public class UnannouncedEventPagesTests
     [Fact]
     public async Task A_pass_at_the_largest_page_reads_at_most_its_most_events()
     {
-        var read = await ReadAsync(stored: AnnouncementSweepSettings.MostEventsPerPass * 3, pageSize: AnnouncementSweepSettings.MostBatchSize);
+        var read = await ReadAsync(
+            stored: AnnouncementSweepSettings.MostEventsPerPass * 3,
+            pageSize: AnnouncementSweepSettings.MostBatchSize);
 
         read.ShouldBe(AnnouncementSweepSettings.MostEventsPerPass);
         asked.Sum().ShouldBe(AnnouncementSweepSettings.MostEventsPerPass);
@@ -32,7 +34,9 @@ public class UnannouncedEventPagesTests
     [Fact]
     public async Task A_pass_at_the_default_batch_still_reads_its_most_pages()
     {
-        var read = await ReadAsync(stored: AnnouncementSweepSettings.MostEventsPerPass * 3, pageSize: AnnouncementSweepSettings.DefaultBatchSize);
+        var read = await ReadAsync(
+            stored: AnnouncementSweepSettings.MostEventsPerPass * 3,
+            pageSize: AnnouncementSweepSettings.DefaultBatchSize);
 
         read.ShouldBe(AnnouncementSweepSettings.MostPagesPerPass * AnnouncementSweepSettings.DefaultBatchSize);
         asked.Count.ShouldBe(AnnouncementSweepSettings.MostPagesPerPass);
@@ -47,18 +51,31 @@ public class UnannouncedEventPagesTests
         asked.ShouldBe([100, 100, 100]);
     }
 
-    private async Task<int> ReadAsync(int stored, int pageSize)
+    private async Task<int> ReadAsync(
+        int stored,
+        int pageSize)
     {
-        List<UnannouncedEvent> events = [.. Enumerable.Range(1, stored).Select(sequence => new UnannouncedEvent(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, StoredAt, sequence))];
+        List<UnannouncedEvent> events = [.. Enumerable.Range(1, stored).Select(sequence => new UnannouncedEvent(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            1,
+            StoredAt,
+            sequence))];
         var read = 0;
-        await foreach (var _ in UnannouncedEventPages.ReadAsync(FindAsync, pageSize, TestContext.Current.CancellationToken))
+        await foreach (var _ in UnannouncedEventPages.ReadAsync(
+            FindAsync,
+            pageSize,
+            TestContext.Current.CancellationToken))
         {
             read++;
         }
 
         return read;
 
-        Task<IReadOnlyList<UnannouncedEvent>> FindAsync(long after, int limit, CancellationToken cancellationToken)
+        Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+            long after,
+            int limit,
+            CancellationToken cancellationToken)
         {
             asked.Add(limit);
             IReadOnlyList<UnannouncedEvent> found = [.. events.Where(@event => @event.Sequence > after).Take(limit)];

@@ -15,7 +15,9 @@ public class EventModuleNamesTests
     [InlineData(Contracts + "Organisation.MembershipStartedV1", "Organisation")]
     [InlineData(Contracts + "Editorial.CourseVersionPublishedV1", "Editorial")]
     [InlineData(Contracts + "Some_Module2.Event_V2", "Some_Module2")]
-    public void A_contracts_event_names_its_module(string typeName, string module)
+    public void A_contracts_event_names_its_module(
+        string typeName,
+        string module)
     {
         EventTopics.ModuleOf(typeName).ShouldBe(module);
     }

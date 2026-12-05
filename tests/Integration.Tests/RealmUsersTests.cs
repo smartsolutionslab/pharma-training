@@ -33,7 +33,10 @@ public partial class RealmUsersTests(AspireFixture aspire)
     [InlineData("employee-c", "employee-c@example.com", "Clara Employee")]
     [InlineData("former-employee", "former-employee@example.com", "Frieda Former")]
     [InlineData("support", "support@example.com", "Sam Support")]
-    public async Task A_local_user_signs_in_with_a_verified_email_and_a_name(string user, string email, string name)
+    public async Task A_local_user_signs_in_with_a_verified_email_and_a_name(
+        string user,
+        string email,
+        string name)
     {
         var token = await aspire.RequestAccessTokenAsync(user);
 
@@ -110,7 +113,10 @@ public partial class RealmUsersTests(AspireFixture aspire)
         // Keycloak answers the form with a redirect to its next step, the address to verify, as a browser follows it.
         posted.StatusCode.ShouldBe(HttpStatusCode.Found, await posted.Content.ReadAsStringAsync(cancellationToken));
         var next = posted.Headers.Location ?? throw new InvalidOperationException("Keycloak answered the registration without a next step.");
-        using var registered = await FollowWithinKeycloakAsync(browser, next.IsAbsoluteUri ? next : new Uri(browser.BaseAddress ?? next, next), cancellationToken);
+        using var registered = await FollowWithinKeycloakAsync(
+            browser,
+            next.IsAbsoluteUri ? next : new Uri(browser.BaseAddress ?? next, next),
+            cancellationToken);
 
         var verifyPage = await registered.Content.ReadAsStringAsync(cancellationToken);
         registered.StatusCode.ShouldBe(HttpStatusCode.OK, verifyPage);
@@ -123,11 +129,16 @@ public partial class RealmUsersTests(AspireFixture aspire)
 
         var link = VerificationLink().Match(mails[^1].Text);
         link.Success.ShouldBeTrue($"no verification link in: {mails[^1].Text}");
-        using var verified = await FollowWithinKeycloakAsync(browser, new Uri(WebUtility.HtmlDecode(link.Value)), cancellationToken);
+        using var verified = await FollowWithinKeycloakAsync(
+            browser,
+            new Uri(WebUtility.HtmlDecode(link.Value)),
+            cancellationToken);
         verified.Headers.Location.ShouldNotBeNull().ToString().ShouldStartWith(WebApp);
 
         using var afterVerifying = await PasswordGrantAsync(username, cancellationToken);
-        afterVerifying.StatusCode.ShouldBe(HttpStatusCode.OK, await afterVerifying.Content.ReadAsStringAsync(cancellationToken));
+        afterVerifying.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            await afterVerifying.Content.ReadAsStringAsync(cancellationToken));
         var token = await afterVerifying.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         using var payload = Payload(token.GetProperty("access_token").GetString() ?? string.Empty);
         payload.RootElement.GetProperty("email").GetString().ShouldBe(email);
@@ -135,10 +146,16 @@ public partial class RealmUsersTests(AspireFixture aspire)
     }
 
     private static Uri RegistrationForm() =>
-        new($"/realms/pharma-training/protocol/openid-connect/registrations?client_id={WebClient}&response_type=code&scope=openid&redirect_uri={Uri.EscapeDataString(WebApp)}&code_challenge={PkceChallenge}&code_challenge_method=S256", UriKind.Relative);
+        new(
+            $"/realms/pharma-training/protocol/openid-connect/registrations?client_id={WebClient}&response_type=code&scope=openid&redirect_uri={Uri.EscapeDataString(WebApp)}&code_challenge={PkceChallenge}&code_challenge_method=S256",
+            UriKind.Relative);
 
     /// <summary>Fills in Keycloak's registration form as a browser does, with the cookies of the page that showed it.</summary>
-    private static async Task<HttpResponseMessage> RegisterAsync(HttpClient browser, string username, string email, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> RegisterAsync(
+        HttpClient browser,
+        string username,
+        string email,
+        CancellationToken cancellationToken)
     {
         using var form = await browser.GetAsync(RegistrationForm(), cancellationToken);
         var page = await form.Content.ReadAsStringAsync(cancellationToken);
@@ -155,20 +172,23 @@ public partial class RealmUsersTests(AspireFixture aspire)
             ["password"] = username,
             ["password-confirm"] = username,
         });
-        return await browser.PostAsync(new Uri(WebUtility.HtmlDecode(action.Groups["action"].Value)), fields, cancellationToken);
+        return await browser.PostAsync(
+            new Uri(WebUtility.HtmlDecode(action.Groups["action"].Value)),
+            fields,
+            cancellationToken);
     }
 
     /// <summary>Follows redirects while they stay on Keycloak, and answers the first that leaves it, or the last page.</summary>
-    private static async Task<HttpResponseMessage> FollowWithinKeycloakAsync(HttpClient browser, Uri address, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> FollowWithinKeycloakAsync(
+        HttpClient browser,
+        Uri address,
+        CancellationToken cancellationToken)
     {
         var response = await browser.GetAsync(address, cancellationToken);
         for (var hops = 0; hops < 10; hops++)
         {
             var location = response.Headers.Location;
-            if (location is null || location.ToString().StartsWith(WebApp, StringComparison.Ordinal))
-            {
-                return response;
-            }
+            if (location is null || location.ToString().StartsWith(WebApp, StringComparison.Ordinal)) return response;
 
             var next = location.IsAbsoluteUri ? location : new Uri(browser.BaseAddress ?? address, location);
             response.Dispose();
@@ -178,7 +198,9 @@ public partial class RealmUsersTests(AspireFixture aspire)
         return response;
     }
 
-    private async Task<HttpResponseMessage> PasswordGrantAsync(string username, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> PasswordGrantAsync(
+        string username,
+        CancellationToken cancellationToken)
     {
         using var identity = new HttpClient { BaseAddress = aspire.App.GetEndpoint("keycloak", "http") };
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -188,7 +210,10 @@ public partial class RealmUsersTests(AspireFixture aspire)
             ["username"] = username,
             ["password"] = username,
         });
-        return await identity.PostAsync(new Uri("/realms/pharma-training/protocol/openid-connect/token", UriKind.Relative), form, cancellationToken);
+        return await identity.PostAsync(
+            new Uri("/realms/pharma-training/protocol/openid-connect/token", UriKind.Relative),
+            form,
+            cancellationToken);
     }
 
     /// <summary>A client that keeps Keycloak's cookies as a browser does and stops at every redirect.</summary>

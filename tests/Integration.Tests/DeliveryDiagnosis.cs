@@ -20,7 +20,11 @@ internal static class DeliveryDiagnosis
 
     private static readonly TimeSpan PartTimeout = TimeSpan.FromSeconds(15);
 
-    public static async Task<string> DescribeAsync(AspireFixture aspire, string service, Guid messageId, CancellationToken cancellationToken)
+    public static async Task<string> DescribeAsync(
+        AspireFixture aspire,
+        string service,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         Ensure.That(aspire).IsNotNull();
         Ensure.That(service).IsNotNullOrWhiteSpace();
@@ -29,7 +33,10 @@ internal static class DeliveryDiagnosis
         List<string> parts =
         [
             await PartAsync("Receipt", _ => Task.FromResult(Received(aspire, service, messageId)), cancellationToken),
-            await PartAsync("Subscriptions", bounded => SubscriptionsAsync(aspire, service, messageId, bounded), cancellationToken),
+            await PartAsync(
+                "Subscriptions",
+                bounded => SubscriptionsAsync(aspire, service, messageId, bounded),
+                cancellationToken),
             await PartAsync("Throttling", _ => Task.FromResult(Throttled(aspire, service)), cancellationToken),
             await PartAsync("Last line", _ => Task.FromResult(LastLine(aspire, service)), cancellationToken),
         ];
@@ -37,16 +44,25 @@ internal static class DeliveryDiagnosis
     }
 
     /// <summary>Whether, when and how often the service's receive log named the envelope.</summary>
-    private static string Received(AspireFixture aspire, string service, Guid messageId) =>
+    private static string Received(
+        AspireFixture aspire,
+        string service,
+        Guid messageId) =>
         aspire.ServiceLogs.ReceiptOf(service, messageId) is { } receipt
-            ? string.Create(CultureInfo.InvariantCulture, $"Received by {service}: at {receipt.SeenAt:O}, {receipt.Times} time(s); last: {receipt.Line.Trim()}.")
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"Received by {service}: at {receipt.SeenAt:O}, {receipt.Times} time(s); last: {receipt.Line.Trim()}.")
             : $"Received by {service}: never; its log has no \"{ServiceLogs.ReceiptPrefix}{messageId}\".";
 
     /// <summary>
     /// The module's subscription to each topic it consumes, and its dead-letter queue, counted by peeking. Where the emulator
     /// refuses a peek, the management endpoint's counts stand in, which cannot say where the envelope is.
     /// </summary>
-    private static async Task<string> SubscriptionsAsync(AspireFixture aspire, string service, Guid messageId, CancellationToken cancellationToken)
+    private static async Task<string> SubscriptionsAsync(
+        AspireFixture aspire,
+        string service,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await Broker.ConnectAsync(aspire, cancellationToken);
         var subscription = Aspire.Hosting.Messaging.Subscription(service);
@@ -56,14 +72,32 @@ internal static class DeliveryDiagnosis
         {
             foreach (var topic in topics)
             {
-                var active = await PeekAsync(connection.Client, topic, subscription, SubQueue.None, messageId, cancellationToken);
-                var deadLettered = await PeekAsync(connection.Client, topic, subscription, SubQueue.DeadLetter, messageId, cancellationToken);
+                var active = await PeekAsync(
+                    connection.Client,
+                    topic,
+                    subscription,
+                    SubQueue.None,
+                    messageId,
+                    cancellationToken);
+                var deadLettered = await PeekAsync(
+                    connection.Client,
+                    topic,
+                    subscription,
+                    SubQueue.DeadLetter,
+                    messageId,
+                    cancellationToken);
                 counts.Add(new SubscriptionCount(topic, active, deadLettered));
             }
         }
         catch (ServiceBusException refused)
         {
-            return await CountedByManagementAsync(connection, service, subscription, topics, refused, cancellationToken);
+            return await CountedByManagementAsync(
+                connection,
+                service,
+                subscription,
+                topics,
+                refused,
+                cancellationToken);
         }
 
         return $"{Summary(service, counts.Count, Total(counts.Select(count => count.Active)), Total(counts.Select(count => count.DeadLettered)))}{Detail(counts.Select(count => (count.Topic, count.Active.ToString(), count.DeadLettered.ToString(), count.Active.Messages + count.DeadLettered.Messages > 0)))}; {Position(counts)}";
@@ -75,10 +109,7 @@ internal static class DeliveryDiagnosis
         var where = counts.Where(count => count.Active.HoldsEnvelope).Select(count => $"active in {count.Topic}")
             .Concat(counts.Where(count => count.DeadLettered.HoldsEnvelope).Select(count => $"dead-lettered in {count.Topic}"))
             .ToList();
-        if (where.Count > 0)
-        {
-            return $"the envelope is {string.Join(", ", where)}.";
-        }
+        if (where.Count > 0) return $"the envelope is {string.Join(", ", where)}.";
 
         // A peek that stopped at its limit has not seen every message: the envelope may be among those after it.
         var capped = counts.Where(count => count.Active.Capped).Select(count => $"active in {count.Topic}")
@@ -90,11 +121,20 @@ internal static class DeliveryDiagnosis
     }
 
     /// <summary>Counts one queue of the subscription by peeking a page at a time, up to <see cref="PeekLimit"/> messages.</summary>
-    internal static async Task<PeekedQueue> PeekAsync(ServiceBusClient client, string topic, string subscription, SubQueue queue, Guid messageId, CancellationToken cancellationToken)
+    internal static async Task<PeekedQueue> PeekAsync(
+        ServiceBusClient client,
+        string topic,
+        string subscription,
+        SubQueue queue,
+        Guid messageId,
+        CancellationToken cancellationToken)
     {
         Ensure.That(client).IsNotNull();
 
-        await using var receiver = client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 0, SubQueue = queue });
+        await using var receiver = client.CreateReceiver(
+            topic,
+            subscription,
+            new ServiceBusReceiverOptions { PrefetchCount = 0, SubQueue = queue });
         var envelope = messageId.ToString();
         var messages = 0;
         var holdsEnvelope = false;
@@ -102,13 +142,13 @@ internal static class DeliveryDiagnosis
         while (messages < PeekLimit)
         {
             var page = await receiver.PeekMessagesAsync(PeekPage, from, cancellationToken);
-            if (page.Count == 0)
-            {
-                return new PeekedQueue(messages, false, holdsEnvelope);
-            }
+            if (page.Count == 0) return new PeekedQueue(messages, false, holdsEnvelope);
 
             messages += page.Count;
-            holdsEnvelope |= page.Any(message => string.Equals(message.MessageId, envelope, StringComparison.OrdinalIgnoreCase));
+            holdsEnvelope |= page.Any(message => string.Equals(
+                message.MessageId,
+                envelope,
+                StringComparison.OrdinalIgnoreCase));
             from = page[^1].SequenceNumber + 1;
         }
 
@@ -116,12 +156,21 @@ internal static class DeliveryDiagnosis
     }
 
     /// <summary>The management endpoint's counts of each subscription, where the emulator refused to peek.</summary>
-    private static async Task<string> CountedByManagementAsync(BrokerConnection connection, string service, string subscription, IReadOnlyList<string> topics, ServiceBusException refused, CancellationToken cancellationToken)
+    private static async Task<string> CountedByManagementAsync(
+        BrokerConnection connection,
+        string service,
+        string subscription,
+        IReadOnlyList<string> topics,
+        ServiceBusException refused,
+        CancellationToken cancellationToken)
     {
         List<(string Topic, long Active, long DeadLettered)> counts = [];
         foreach (var topic in topics)
         {
-            var properties = (await connection.Administration.GetSubscriptionRuntimePropertiesAsync(topic, subscription, cancellationToken)).Value;
+            var properties = (await connection.Administration.GetSubscriptionRuntimePropertiesAsync(
+                topic,
+                subscription,
+                cancellationToken)).Value;
             counts.Add((topic, properties.ActiveMessageCount, properties.DeadLetterMessageCount));
         }
 
@@ -130,8 +179,14 @@ internal static class DeliveryDiagnosis
         return $"{Summary(service, counts.Count, active, deadLettered)}{Detail(counts.Select(count => (count.Topic, count.Active.ToString(CultureInfo.InvariantCulture), count.DeadLettered.ToString(CultureInfo.InvariantCulture), count.Active + count.DeadLettered > 0)))}; position unknown, since the emulator refused a peek ({refused.Reason}: {refused.Message}).";
     }
 
-    private static string Summary(string service, int topics, string active, string deadLettered) =>
-        string.Create(CultureInfo.InvariantCulture, $"{service}'s subscriptions: {active} active, {deadLettered} dead-lettered in {topics} topic(s)");
+    private static string Summary(
+        string service,
+        int topics,
+        string active,
+        string deadLettered) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{service}'s subscriptions: {active} active, {deadLettered} dead-lettered in {topics} topic(s)");
 
     /// <summary>Each topic whose subscription holds anything, in parentheses; nothing where all are empty.</summary>
     private static string Detail(IEnumerable<(string Topic, string Active, string DeadLettered, bool Holds)> counts)
@@ -148,19 +203,30 @@ internal static class DeliveryDiagnosis
     }
 
     /// <summary>Whether the service's log named Service Bus throttling this run, which holds deliveries back, and when.</summary>
-    private static string Throttled(AspireFixture aspire, string service) =>
+    private static string Throttled(
+        AspireFixture aspire,
+        string service) =>
         aspire.ServiceLogs.ThrottlingOf(service) is { } throttled
-            ? string.Create(CultureInfo.InvariantCulture, $"{service}'s Service Bus throttling: {throttled.Lines} line(s), first at {throttled.FirstSeenAt:O}, last at {throttled.LastSeenAt:O}.")
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"{service}'s Service Bus throttling: {throttled.Lines} line(s), first at {throttled.FirstSeenAt:O}, last at {throttled.LastSeenAt:O}.")
             : $"{service}'s Service Bus throttling: none in its log this run.";
 
     /// <summary>The service's last log line and when the fixture saw it; long before the timeout, the host stopped logging.</summary>
-    private static string LastLine(AspireFixture aspire, string service) =>
+    private static string LastLine(
+        AspireFixture aspire,
+        string service) =>
         aspire.ServiceLogs.LastLineOf(service) is { } last
-            ? string.Create(CultureInfo.InvariantCulture, $"{service}'s last log line, at {last.SeenAt:O}: {last.Content.Trim()}")
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"{service}'s last log line, at {last.SeenAt:O}: {last.Content.Trim()}")
             : $"{service} has logged nothing this run.";
 
     /// <summary>One fact, read within its own bound; a fact that cannot be read says why instead.</summary>
-    private static async Task<string> PartAsync(string part, Func<CancellationToken, Task<string>> read, CancellationToken cancellationToken)
+    private static async Task<string> PartAsync(
+        string part,
+        Func<CancellationToken, Task<string>> read,
+        CancellationToken cancellationToken)
     {
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         bounded.CancelAfter(PartTimeout);

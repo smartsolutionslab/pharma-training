@@ -115,7 +115,9 @@ public class LearningSessionsTests(AspireFixture aspire)
 
         startedByA.StatusCode.ShouldBe(HttpStatusCode.Created);
         startedByB.StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await BodyOfAsync(startedByB, cancellationToken)).Id.ShouldNotBe((await BodyOfAsync(startedByA, cancellationToken)).Id);
+        (await BodyOfAsync(
+            startedByB,
+            cancellationToken)).Id.ShouldNotBe((await BodyOfAsync(startedByA, cancellationToken)).Id);
     }
 
     [Fact]
@@ -128,7 +130,10 @@ public class LearningSessionsTests(AspireFixture aspire)
         using var started = await StartAsync(employeeA, published.CourseVersionId, cancellationToken);
         started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
 
-        using var read = await ReadSessionAsync(employeeB, (await BodyOfAsync(started, cancellationToken)).Id, cancellationToken);
+        using var read = await ReadSessionAsync(
+            employeeB,
+            (await BodyOfAsync(started, cancellationToken)).Id,
+            cancellationToken);
 
         read.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CodeOfAsync(read, cancellationToken)).ShouldBe("learning.session-not-found");
@@ -168,7 +173,12 @@ public class LearningSessionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = aspire.CreateHostClient();
 
-        using var reported = await ReportProgressAsync(client, Guid.CreateVersion7(), Guid.CreateVersion7(), 50, cancellationToken);
+        using var reported = await ReportProgressAsync(
+            client,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            50,
+            cancellationToken);
 
         reported.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -219,8 +229,12 @@ public class LearningSessionsTests(AspireFixture aspire)
 
         older.StatusCode.ShouldBe(HttpStatusCode.OK, await older.Content.ReadAsStringAsync(cancellationToken));
         repeated.StatusCode.ShouldBe(HttpStatusCode.OK, await repeated.Content.ReadAsStringAsync(cancellationToken));
-        (await BodyOfAsync(older, cancellationToken)).Chapters.Single(chapter => chapter.ChapterId == film).ProgressPercent.ShouldBe(60);
-        (await BodyOfAsync(repeated, cancellationToken)).Chapters.Single(chapter => chapter.ChapterId == film).ProgressPercent.ShouldBe(60);
+        (await BodyOfAsync(
+            older,
+            cancellationToken)).Chapters.Single(chapter => chapter.ChapterId == film).ProgressPercent.ShouldBe(60);
+        (await BodyOfAsync(
+            repeated,
+            cancellationToken)).Chapters.Single(chapter => chapter.ChapterId == film).ProgressPercent.ShouldBe(60);
         (await EventsInAsync(session.Id, cancellationToken)).ShouldBe(stored);
     }
 
@@ -238,13 +252,19 @@ public class LearningSessionsTests(AspireFixture aspire)
             await WatchedIfVideoAsync(kind, cancellationToken);
 
             using var belowThreshold = await ReportProgressAsync(client, session.Id, chapter, below, cancellationToken);
-            belowThreshold.StatusCode.ShouldBe(HttpStatusCode.OK, await belowThreshold.Content.ReadAsStringAsync(cancellationToken));
-            (await BodyOfAsync(belowThreshold, cancellationToken)).Chapters.Single(answered => answered.ChapterId == chapter).Completed.ShouldBeFalse($"{kind} at {below} %");
+            belowThreshold.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await belowThreshold.Content.ReadAsStringAsync(cancellationToken));
+            (await BodyOfAsync(
+                belowThreshold,
+                cancellationToken)).Chapters.Single(answered => answered.ChapterId == chapter).Completed.ShouldBeFalse($"{kind} at {below} %");
 
             await WatchedIfVideoAsync(kind, cancellationToken);
             using var reached = await ReportProgressAsync(client, session.Id, chapter, threshold, cancellationToken);
             reached.StatusCode.ShouldBe(HttpStatusCode.OK, await reached.Content.ReadAsStringAsync(cancellationToken));
-            (await BodyOfAsync(reached, cancellationToken)).Chapters.Single(answered => answered.ChapterId == chapter).Completed.ShouldBeTrue($"{kind} at {threshold} %");
+            (await BodyOfAsync(
+                reached,
+                cancellationToken)).Chapters.Single(answered => answered.ChapterId == chapter).Completed.ShouldBeTrue($"{kind} at {threshold} %");
         }
 
         using var read = await ReadSessionAsync(client, session.Id, cancellationToken);
@@ -261,7 +281,12 @@ public class LearningSessionsTests(AspireFixture aspire)
         var session = await StartedAsync(employeeA, published, cancellationToken);
         var stored = await EventsInAsync(session.Id, cancellationToken);
 
-        using var reported = await ReportProgressAsync(employeeB, session.Id, ChapterOf(published, "Text"), 100, cancellationToken);
+        using var reported = await ReportProgressAsync(
+            employeeB,
+            session.Id,
+            ChapterOf(published, "Text"),
+            100,
+            cancellationToken);
 
         reported.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CodeOfAsync(reported, cancellationToken)).ShouldBe("learning.session-not-found");
@@ -274,7 +299,12 @@ public class LearningSessionsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await LearnerAsync("employee-a", cancellationToken);
 
-        using var unknown = await ReportProgressAsync(client, Guid.CreateVersion7(), Guid.CreateVersion7(), 50, cancellationToken);
+        using var unknown = await ReportProgressAsync(
+            client,
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            50,
+            cancellationToken);
         using var empty = await ReportProgressAsync(client, Guid.Empty, Guid.CreateVersion7(), 50, cancellationToken);
 
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -293,9 +323,16 @@ public class LearningSessionsTests(AspireFixture aspire)
         var session = await StartedAsync(client, published, cancellationToken);
         var stored = await EventsInAsync(session.Id, cancellationToken);
 
-        using var reported = await ReportProgressAsync(client, session.Id, ChapterOf(other, "Text"), 100, cancellationToken);
+        using var reported = await ReportProgressAsync(
+            client,
+            session.Id,
+            ChapterOf(other, "Text"),
+            100,
+            cancellationToken);
 
-        reported.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await reported.Content.ReadAsStringAsync(cancellationToken));
+        reported.StatusCode.ShouldBe(
+            HttpStatusCode.UnprocessableEntity,
+            await reported.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(reported, cancellationToken)).ShouldBe("learning.chapter-not-in-course");
         (await EventsInAsync(session.Id, cancellationToken)).ShouldBe(stored);
     }
@@ -312,15 +349,22 @@ public class LearningSessionsTests(AspireFixture aspire)
         using var above = await ReportProgressAsync(client, session.Id, text, 101, cancellationToken);
         using var below = await ReportProgressAsync(client, session.Id, text, -1, cancellationToken);
         using var noChapter = await ReportProgressAsync(client, session.Id, Guid.Empty, 50, cancellationToken);
-        using var noPercent = await client.PostAsJsonAsync(new Uri($"/learning/sessions/{session.Id}/progress", UriKind.Relative), new { chapterId = text }, cancellationToken);
+        using var noPercent = await client.PostAsJsonAsync(
+            new Uri($"/learning/sessions/{session.Id}/progress", UriKind.Relative),
+            new { chapterId = text },
+            cancellationToken);
 
         above.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await above.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(above, cancellationToken)).ShouldBe("invalid-argument");
         below.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await below.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(below, cancellationToken)).ShouldBe("invalid-argument");
-        noChapter.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await noChapter.Content.ReadAsStringAsync(cancellationToken));
+        noChapter.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await noChapter.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(noChapter, cancellationToken)).ShouldBe("invalid-argument");
-        noPercent.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await noPercent.Content.ReadAsStringAsync(cancellationToken));
+        noPercent.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await noPercent.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(noPercent, cancellationToken)).ShouldBe("invalid-argument");
     }
 
@@ -341,9 +385,16 @@ public class LearningSessionsTests(AspireFixture aspire)
         var film = ChapterOf(published, "Video");
         await Task.Delay(ShortVideoWatched, cancellationToken);
 
-        var reports = Enumerable.Range(0, ConcurrentReports).Select(report => chapters[report % chapters.Count]).ToList();
+        var reports = Enumerable.Range(
+            0,
+            ConcurrentReports).Select(report => chapters[report % chapters.Count]).ToList();
         var responses = await Task.WhenAll(reports
-            .Select((chapter, report) => ReportProgressAsync(client, session.Id, chapter, Math.Min(100, 10 + (5 * report)), cancellationToken)));
+            .Select((chapter, report) => ReportProgressAsync(
+                client,
+                session.Id,
+                chapter,
+                Math.Min(100, 10 + (5 * report)),
+                cancellationToken)));
         try
         {
             foreach (var (response, chapter) in responses.Zip(reports))
@@ -351,7 +402,9 @@ public class LearningSessionsTests(AspireFixture aspire)
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 if (chapter == film)
                 {
-                    response.StatusCode.ShouldBeOneOf([HttpStatusCode.OK, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity], body);
+                    response.StatusCode.ShouldBeOneOf(
+                        [HttpStatusCode.OK, HttpStatusCode.Conflict, HttpStatusCode.UnprocessableEntity],
+                        body);
                 }
                 else
                 {
@@ -362,7 +415,9 @@ public class LearningSessionsTests(AspireFixture aspire)
                 // with another report's save (the inline projections write in the same transaction) is told to try again.
                 if (response.StatusCode == HttpStatusCode.Conflict)
                 {
-                    (await CodeOfAsync(response, cancellationToken)).ShouldBeOneOf("learning.session-changed", "learning.concurrent-save");
+                    (await CodeOfAsync(response, cancellationToken)).ShouldBeOneOf(
+                        "learning.session-changed",
+                        "learning.concurrent-save");
                 }
 
                 if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
@@ -379,17 +434,30 @@ public class LearningSessionsTests(AspireFixture aspire)
             }
         }
 
-        (await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'content_completed'", session.Id, cancellationToken))
+        (await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'content_completed'",
+            session.Id,
+            cancellationToken))
             .ShouldBeLessThanOrEqualTo(1);
-        var completedChapters = await CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id and type = 'chapter_completed'", session.Id, cancellationToken);
+        var completedChapters = await CountAsync(
+            aspire,
+            "select count(*) from learning.mt_events where stream_id = @id and type = 'chapter_completed'",
+            session.Id,
+            cancellationToken);
         completedChapters.ShouldBeLessThanOrEqualTo(chapters.Count);
         foreach (var chapter in chapters)
         {
-            (await ChapterCompletionsAsync(session.Id, chapter, cancellationToken)).ShouldBeLessThanOrEqualTo(1, $"chapter {chapter}");
+            (await ChapterCompletionsAsync(
+                session.Id,
+                chapter,
+                cancellationToken)).ShouldBeLessThanOrEqualTo(1, $"chapter {chapter}");
         }
 
         using var read = await ReadSessionAsync(client, session.Id, cancellationToken);
-        (await BodyOfAsync(read, cancellationToken)).Chapters.Count(chapter => chapter.Completed).ShouldBe((int)completedChapters);
+        (await BodyOfAsync(
+            read,
+            cancellationToken)).Chapters.Count(chapter => chapter.Completed).ShouldBe((int)completedChapters);
     }
 
     /// <summary>The issue's done-when (#43): a jump from 0 to 95 % of a 420 s video at once is refused and stores nothing.</summary>
@@ -405,11 +473,15 @@ public class LearningSessionsTests(AspireFixture aspire)
 
         using var reported = await ReportProgressAsync(client, session.Id, film, 95, cancellationToken);
 
-        reported.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await reported.Content.ReadAsStringAsync(cancellationToken));
+        reported.StatusCode.ShouldBe(
+            HttpStatusCode.UnprocessableEntity,
+            await reported.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(reported, cancellationToken)).ShouldBe("learning.progress-too-fast");
         (await EventsInAsync(session.Id, cancellationToken)).ShouldBe(stored);
         using var read = await ReadSessionAsync(client, session.Id, cancellationToken);
-        var chapter = (await BodyOfAsync(read, cancellationToken)).Chapters.Single(answered => answered.ChapterId == film);
+        var chapter = (await BodyOfAsync(
+            read,
+            cancellationToken)).Chapters.Single(answered => answered.ChapterId == film);
         chapter.ProgressPercent.ShouldBe(0);
         chapter.Completed.ShouldBeFalse();
     }
@@ -425,35 +497,51 @@ public class LearningSessionsTests(AspireFixture aspire)
         var film = ChapterOf(published, "Video");
 
         using var atOnce = await ReportProgressAsync(client, session.Id, film, 95, cancellationToken);
-        atOnce.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await atOnce.Content.ReadAsStringAsync(cancellationToken));
+        atOnce.StatusCode.ShouldBe(
+            HttpStatusCode.UnprocessableEntity,
+            await atOnce.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(atOnce, cancellationToken)).ShouldBe("learning.progress-too-fast");
 
         await Task.Delay(ShortVideoWatched, cancellationToken);
         using var watched = await ReportProgressAsync(client, session.Id, film, 95, cancellationToken);
 
         watched.StatusCode.ShouldBe(HttpStatusCode.OK, await watched.Content.ReadAsStringAsync(cancellationToken));
-        var chapter = (await BodyOfAsync(watched, cancellationToken)).Chapters.Single(answered => answered.ChapterId == film);
+        var chapter = (await BodyOfAsync(
+            watched,
+            cancellationToken)).Chapters.Single(answered => answered.ChapterId == film);
         chapter.ProgressPercent.ShouldBe(95);
         chapter.Completed.ShouldBeTrue();
     }
 
     /// <summary>Lets a <see cref="ShortVideoSeconds"/> video's playback time pass before a report on it; text and PDF are not paced.</summary>
-    private static Task WatchedIfVideoAsync(string kind, CancellationToken cancellationToken) =>
+    private static Task WatchedIfVideoAsync(
+        string kind,
+        CancellationToken cancellationToken) =>
         kind == "Video" ? Task.Delay(ShortVideoWatched, cancellationToken) : Task.CompletedTask;
 
-    private static Guid ChapterOf(PublishedEvent published, string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
+    private static Guid ChapterOf(
+        PublishedEvent published,
+        string kind) => published.Chapters.Single(chapter => chapter.Kind == kind).ChapterId;
 
-    private static async Task<SessionBody> StartedAsync(HttpClient client, PublishedEvent published, CancellationToken cancellationToken)
+    private static async Task<SessionBody> StartedAsync(
+        HttpClient client,
+        PublishedEvent published,
+        CancellationToken cancellationToken)
     {
         using var started = await StartAsync(client, published.CourseVersionId, cancellationToken);
         started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
         return await BodyOfAsync(started, cancellationToken);
     }
 
-    private Task<long> EventsInAsync(Guid session, CancellationToken cancellationToken) =>
+    private Task<long> EventsInAsync(
+        Guid session,
+        CancellationToken cancellationToken) =>
         CountAsync(aspire, "select count(*) from learning.mt_events where stream_id = @id", session, cancellationToken);
 
-    private async Task<long> ChapterCompletionsAsync(Guid session, Guid chapter, CancellationToken cancellationToken)
+    private async Task<long> ChapterCompletionsAsync(
+        Guid session,
+        Guid chapter,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
         await using var command = new Npgsql.NpgsqlCommand(
@@ -465,7 +553,9 @@ public class LearningSessionsTests(AspireFixture aspire)
     }
 
     /// <summary>The user's client, once Learning holds a membership of theirs.</summary>
-    private async Task<HttpClient> LearnerAsync(string user, CancellationToken cancellationToken)
+    private async Task<HttpClient> LearnerAsync(
+        string user,
+        CancellationToken cancellationToken)
     {
         var client = await aspire.CreateHostClientAsync(user);
         try
@@ -483,7 +573,9 @@ public class LearningSessionsTests(AspireFixture aspire)
     private Task<PublishedEvent> PublishedToLearningAsync(CancellationToken cancellationToken) =>
         PublishedToLearningAsync(420, cancellationToken);
 
-    private async Task<PublishedEvent> PublishedToLearningAsync(int videoSeconds, CancellationToken cancellationToken)
+    private async Task<PublishedEvent> PublishedToLearningAsync(
+        int videoSeconds,
+        CancellationToken cancellationToken)
     {
         var published = Published(Guid.CreateVersion7(), videoSeconds);
         await DeliverAsync(aspire, published, cancellationToken);

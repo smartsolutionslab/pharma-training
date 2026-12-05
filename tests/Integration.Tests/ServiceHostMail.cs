@@ -14,15 +14,16 @@ internal static class ServiceHostMail
     /// <summary>Whether a service host links into the web app without mailing: <c>&lt;LinksToFrontend&gt;true&lt;/LinksToFrontend&gt;</c> (#50).</summary>
     public static bool LinksToFrontend(string projectPath) => Flag(projectPath, "LinksToFrontend");
 
-    private static bool Flag(string projectPath, string name)
+    private static bool Flag(
+        string projectPath,
+        string name)
     {
         var value = XDocument.Load(projectPath).Descendants().LastOrDefault(element => element.Name.LocalName == name)?.Value;
-        if (value is null)
-        {
-            return false;
-        }
+        if (value is null) return false;
 
-        bool.TryParse(value.Trim(), out var flag).ShouldBeTrue($"{projectPath}: <{name}> is \"{value}\", neither true nor false.");
+        bool.TryParse(
+            value.Trim(),
+            out var flag).ShouldBeTrue($"{projectPath}: <{name}> is \"{value}\", neither true nor false.");
         return flag;
     }
 }

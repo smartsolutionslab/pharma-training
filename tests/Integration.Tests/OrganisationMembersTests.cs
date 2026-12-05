@@ -40,7 +40,11 @@ public class OrganisationMembersTests(AspireFixture aspire)
         using var after = await employee.GetAsync(PharmacyUri(pharmacy), cancellationToken);
         after.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         using var again = await owner.DeleteAsync(MemberUri(pharmacy, membership), cancellationToken);
-        await ShouldBeRefusedAsync(again, HttpStatusCode.NotFound, "organisation.no-active-membership", cancellationToken);
+        await ShouldBeRefusedAsync(
+            again,
+            HttpStatusCode.NotFound,
+            "organisation.no-active-membership",
+            cancellationToken);
     }
 
     [Fact]
@@ -89,8 +93,16 @@ public class OrganisationMembersTests(AspireFixture aspire)
         using var others = await employee.DeleteAsync(MemberUri(pharmacy, ownerMembership), cancellationToken);
         using var itself = await employee.DeleteAsync(MemberUri(pharmacy, own), cancellationToken);
 
-        await ShouldBeRefusedAsync(others, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
-        await ShouldBeRefusedAsync(itself, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            others,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            itself,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
         (await database.MembershipAsync(ownerMembership, cancellationToken)).Status.ShouldBe("Active");
         (await database.MembershipAsync(own, cancellationToken)).Status.ShouldBe("Active");
     }
@@ -105,10 +117,21 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var ownerMembership = await MembershipOfAsync(owner, pharmacy, cancellationToken);
 
         using var ended = await visitor.DeleteAsync(MemberUri(pharmacy, ownerMembership), cancellationToken);
-        using var changed = await visitor.PatchAsJsonAsync(MemberUri(pharmacy, ownerMembership), new { jobFunction = "Pka", role = "Employee" }, cancellationToken);
+        using var changed = await visitor.PatchAsJsonAsync(
+            MemberUri(pharmacy, ownerMembership),
+            new { jobFunction = "Pka", role = "Employee" },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(ended, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(changed, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            ended,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            changed,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -121,7 +144,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var ownerMembership = await MembershipOfAsync(owner, pharmacy, cancellationToken);
 
         using var ended = await anonymous.DeleteAsync(MemberUri(pharmacy, ownerMembership), cancellationToken);
-        using var changed = await anonymous.PatchAsJsonAsync(MemberUri(pharmacy, ownerMembership), new { jobFunction = "Pka", role = "Manager" }, cancellationToken);
+        using var changed = await anonymous.PatchAsJsonAsync(
+            MemberUri(pharmacy, ownerMembership),
+            new { jobFunction = "Pka", role = "Manager" },
+            cancellationToken);
 
         ended.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         changed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -134,16 +160,32 @@ public class OrganisationMembersTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var otherPharmacy = await RegisterAsync(owner, cancellationToken);
-        var elsewhere = await database.SeedMemberAsync(otherPharmacy, "employee-a", "Employee", "Pta", cancellationToken);
+        var elsewhere = await database.SeedMemberAsync(
+            otherPharmacy,
+            "employee-a",
+            "Employee",
+            "Pta",
+            cancellationToken);
         List<Guid> notHere = [Guid.CreateVersion7(), elsewhere, Guid.Empty];
 
         foreach (var membership in notHere)
         {
             using var ended = await owner.DeleteAsync(MemberUri(pharmacy, membership), cancellationToken);
-            using var changed = await owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pka", role = "Employee" }, cancellationToken);
+            using var changed = await owner.PatchAsJsonAsync(
+                MemberUri(pharmacy, membership),
+                new { jobFunction = "Pka", role = "Employee" },
+                cancellationToken);
 
-            await ShouldBeRefusedAsync(ended, HttpStatusCode.NotFound, "organisation.no-active-membership", cancellationToken);
-            await ShouldBeRefusedAsync(changed, HttpStatusCode.NotFound, "organisation.no-active-membership", cancellationToken);
+            await ShouldBeRefusedAsync(
+                ended,
+                HttpStatusCode.NotFound,
+                "organisation.no-active-membership",
+                cancellationToken);
+            await ShouldBeRefusedAsync(
+                changed,
+                HttpStatusCode.NotFound,
+                "organisation.no-active-membership",
+                cancellationToken);
         }
 
         (await database.MembershipAsync(elsewhere, cancellationToken)).Status.ShouldBe("Active");
@@ -158,10 +200,21 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var ownerMembership = await MembershipOfAsync(owner, pharmacy, cancellationToken);
 
         using var ended = await owner.DeleteAsync(MemberUri(Guid.Empty, ownerMembership), cancellationToken);
-        using var changed = await owner.PatchAsJsonAsync(MemberUri(Guid.Empty, ownerMembership), new { jobFunction = "Pka", role = "Manager" }, cancellationToken);
+        using var changed = await owner.PatchAsJsonAsync(
+            MemberUri(Guid.Empty, ownerMembership),
+            new { jobFunction = "Pka", role = "Manager" },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(ended, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(changed, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            ended,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            changed,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -173,7 +226,11 @@ public class OrganisationMembersTests(AspireFixture aspire)
 
         // Wolverine declares an event's exchange when it first sends one: end one membership so it exists, then listen.
         var warmUp = await RegisterAsync(owner, cancellationToken);
-        using var warmedUp = await owner.DeleteAsync(MemberUri(warmUp, await database.SeedMemberAsync(warmUp, "employee-b", "Employee", "Pta", cancellationToken)), cancellationToken);
+        using var warmedUp = await owner.DeleteAsync(
+            MemberUri(
+                warmUp,
+                await database.SeedMemberAsync(warmUp, "employee-b", "Employee", "Pta", cancellationToken)),
+            cancellationToken);
         warmedUp.StatusCode.ShouldBe(HttpStatusCode.OK);
         await Broker.WaitForExchangeAsync(connection, MembershipEndedExchange, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
@@ -184,7 +241,11 @@ public class OrganisationMembersTests(AspireFixture aspire)
         using var ended = await owner.DeleteAsync(MemberUri(pharmacy, membership), cancellationToken);
 
         ended.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var announced = await Broker.ReceiveAsync<MembershipEnded>(channel, queue, received => received.MembershipId == membership, cancellationToken);
+        var announced = await Broker.ReceiveAsync<MembershipEnded>(
+            channel,
+            queue,
+            received => received.MembershipId == membership,
+            cancellationToken);
         announced.PersonId.ShouldBe(await database.SubjectOfAsync("employee-a"));
         announced.PharmacyId.ShouldBe(pharmacy);
         var stored = await database.MembershipAsync(membership, cancellationToken);
@@ -202,7 +263,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         // Wolverine declares an event's exchange when it first sends one: change one membership so it exists, then listen.
         var warmUp = await RegisterAsync(owner, cancellationToken);
         var warmUpMember = await database.SeedMemberAsync(warmUp, "employee-b", "Employee", "Pta", cancellationToken);
-        using var warmedUp = await owner.PatchAsJsonAsync(MemberUri(warmUp, warmUpMember), new { jobFunction = "Pka", role = "Employee" }, cancellationToken);
+        using var warmedUp = await owner.PatchAsJsonAsync(
+            MemberUri(warmUp, warmUpMember),
+            new { jobFunction = "Pka", role = "Employee" },
+            cancellationToken);
         warmedUp.StatusCode.ShouldBe(HttpStatusCode.OK);
         await Broker.WaitForExchangeAsync(connection, MembershipChangedExchange, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
@@ -210,10 +274,17 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var membership = await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
 
-        using var promoted = await owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pta", role = "Manager" }, cancellationToken);
+        using var promoted = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, membership),
+            new { jobFunction = "Pta", role = "Manager" },
+            cancellationToken);
 
         promoted.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var second = await Broker.ReceiveAsync<MembershipChanged>(channel, queue, received => received.MembershipId == membership, cancellationToken);
+        var second = await Broker.ReceiveAsync<MembershipChanged>(
+            channel,
+            queue,
+            received => received.MembershipId == membership,
+            cancellationToken);
         second.PersonId.ShouldBe(await database.SubjectOfAsync("employee-a"));
         second.PharmacyId.ShouldBe(pharmacy);
         second.DisplayName.ShouldBe(await database.NameOfAsync("employee-a"));
@@ -221,10 +292,17 @@ public class OrganisationMembersTests(AspireFixture aspire)
         second.Role.ShouldBe("Manager");
         second.Version.ShouldBe(2);
 
-        using var demoted = await owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var demoted = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, membership),
+            new { jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
 
         demoted.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var third = await Broker.ReceiveAsync<MembershipChanged>(channel, queue, received => received.MembershipId == membership, cancellationToken);
+        var third = await Broker.ReceiveAsync<MembershipChanged>(
+            channel,
+            queue,
+            received => received.MembershipId == membership,
+            cancellationToken);
         third.Role.ShouldBe("Employee");
         third.Version.ShouldBe(3);
     }
@@ -238,7 +316,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var membership = await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
 
-        using var changed = await owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pka", role = "Manager" }, cancellationToken);
+        using var changed = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, membership),
+            new { jobFunction = "Pka", role = "Manager" },
+            cancellationToken);
 
         changed.StatusCode.ShouldBe(HttpStatusCode.OK);
         var read = await employee.GetFromJsonAsync<MyPharmacy>(PharmacyUri(pharmacy), cancellationToken);
@@ -256,7 +337,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var own = await MembershipOfAsync(owner, pharmacy, cancellationToken);
 
-        using var refused = await owner.PatchAsJsonAsync(MemberUri(pharmacy, own), new { jobFunction = "Pharmacist", role = "Employee" }, cancellationToken);
+        using var refused = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, own),
+            new { jobFunction = "Pharmacist", role = "Employee" },
+            cancellationToken);
 
         await ShouldBeRefusedAsync(refused, HttpStatusCode.Conflict, "organisation.last-manager", cancellationToken);
         (await database.MembershipAsync(own, cancellationToken)).Role.ShouldBe("Manager");
@@ -270,7 +354,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var membership = await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
 
-        using var same = await owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var same = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, membership),
+            new { jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
 
         same.StatusCode.ShouldBe(HttpStatusCode.OK);
         var stored = await database.MembershipAsync(membership, cancellationToken);
@@ -283,7 +370,9 @@ public class OrganisationMembersTests(AspireFixture aspire)
     [InlineData("\"jobFunction\":\"Pka\",\"role\":\"42\"", "organisation.invalid-membership-role")]
     [InlineData("\"jobFunction\":42,\"role\":\"Manager\"", "organisation.invalid-job-function")]
     [InlineData("\"jobFunction\":\"42\",\"role\":\"Manager\"", "organisation.invalid-job-function")]
-    public async Task A_role_or_job_function_that_is_no_known_one_is_refused_as_the_callers_mistake(string fields, string code)
+    public async Task A_role_or_job_function_that_is_no_known_one_is_refused_as_the_callers_mistake(
+        string fields,
+        string code)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
@@ -324,9 +413,16 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var own = await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
 
-        using var refused = await employee.PatchAsJsonAsync(MemberUri(pharmacy, own), new { jobFunction = "Pta", role = "Manager" }, cancellationToken);
+        using var refused = await employee.PatchAsJsonAsync(
+            MemberUri(pharmacy, own),
+            new { jobFunction = "Pta", role = "Manager" },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(refused, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            refused,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
         (await database.MembershipAsync(own, cancellationToken)).Role.ShouldBe("Employee");
     }
 
@@ -339,10 +435,15 @@ public class OrganisationMembersTests(AspireFixture aspire)
         var membership = await database.SeedMemberAsync(pharmacy, "employee-a", "Employee", "Pta", cancellationToken);
         var before = await database.RowVersionAsync(pharmacy, cancellationToken);
 
-        using var changed = await owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pka", role = "Employee" }, cancellationToken);
+        using var changed = await owner.PatchAsJsonAsync(
+            MemberUri(pharmacy, membership),
+            new { jobFunction = "Pka", role = "Employee" },
+            cancellationToken);
 
         changed.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await database.RowVersionAsync(pharmacy, cancellationToken)).ShouldNotBe(before, "a change to a membership must move its pharmacy's row version");
+        (await database.RowVersionAsync(pharmacy, cancellationToken)).ShouldNotBe(
+            before,
+            "a change to a membership must move its pharmacy's row version");
     }
 
     [Fact]
@@ -371,7 +472,9 @@ public class OrganisationMembersTests(AspireFixture aspire)
         try
         {
             await ShouldBeOneWonAndOneChangedAsync(responses, cancellationToken);
-            (await database.ActiveManagersAsync(pharmacy, cancellationToken)).ShouldBe(1L, "the pharmacy must keep exactly one manager");
+            (await database.ActiveManagersAsync(pharmacy, cancellationToken)).ShouldBe(
+                1L,
+                "the pharmacy must keep exactly one manager");
             await ShouldAnnounceEachEndedMembershipOnceAsync(owner, channel, listener, [own, other], cancellationToken);
         }
         finally
@@ -398,7 +501,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         await using (var gate = await database.LockPharmacyAsync(pharmacy, cancellationToken))
         {
             var end = owner.DeleteAsync(MemberUri(pharmacy, membership), cancellationToken);
-            var change = owner.PatchAsJsonAsync(MemberUri(pharmacy, membership), new { jobFunction = "Pka", role = "Manager" }, cancellationToken);
+            var change = owner.PatchAsJsonAsync(
+                MemberUri(pharmacy, membership),
+                new { jobFunction = "Pka", role = "Manager" },
+                cancellationToken);
             await database.WaitUntilBlockedAsync(gate, 2, cancellationToken);
             await gate.CommitAsync(cancellationToken);
             responses = await Task.WhenAll(end, change);
@@ -416,7 +522,9 @@ public class OrganisationMembersTests(AspireFixture aspire)
             }
             else
             {
-                stored.ShouldBe(new OrganisationDatabase.StoredMembership("Active", "Manager", "Pka", null), "the change won, so the end must not be stored");
+                stored.ShouldBe(
+                    new OrganisationDatabase.StoredMembership("Active", "Manager", "Pka", null),
+                    "the change won, so the end must not be stored");
             }
 
             await ShouldAnnounceEachEndedMembershipOnceAsync(owner, channel, listener, [membership], cancellationToken);
@@ -432,30 +540,48 @@ public class OrganisationMembersTests(AspireFixture aspire)
 
     private static Uri PharmacyUri(Guid pharmacy) => new($"/organisation/pharmacies/{pharmacy}", UriKind.Relative);
 
-    private static Uri MemberUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/members/{membership}", UriKind.Relative);
+    private static Uri MemberUri(
+        Guid pharmacy,
+        Guid membership) => new($"/organisation/pharmacies/{pharmacy}/members/{membership}", UriKind.Relative);
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> MembershipOfAsync(HttpClient client, Guid pharmacy, CancellationToken cancellationToken)
+    private static async Task<Guid> MembershipOfAsync(
+        HttpClient client,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         var read = await client.GetFromJsonAsync<MyPharmacy>(PharmacyUri(pharmacy), cancellationToken);
         return read!.MembershipId;
     }
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web);
+        var problem = string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web);
         (problem?.Code).ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
     }
 
-    private static async Task ShouldBeOneWonAndOneChangedAsync(HttpResponseMessage[] responses, CancellationToken cancellationToken)
+    private static async Task ShouldBeOneWonAndOneChangedAsync(
+        HttpResponseMessage[] responses,
+        CancellationToken cancellationToken)
     {
         List<string> answers = [];
         foreach (var response in responses)
@@ -464,7 +590,10 @@ public class OrganisationMembersTests(AspireFixture aspire)
         }
 
         var described = string.Join(" | ", answers);
-        responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict], ignoreOrder: true, described);
+        responses.Select(response => response.StatusCode).ShouldBe(
+            [HttpStatusCode.OK, HttpStatusCode.Conflict],
+            ignoreOrder: true,
+            described);
         var lost = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
         await ShouldBeRefusedAsync(lost, HttpStatusCode.Conflict, "organisation.pharmacy-changed", cancellationToken);
     }
@@ -473,13 +602,23 @@ public class OrganisationMembersTests(AspireFixture aspire)
     /// Binds a queue to MembershipEndedV1 before a race. The listener's pharmacy of its own ends one membership first,
     /// so Wolverine has declared the exchange, and later one more, whose announcement marks the end of the race's.
     /// </summary>
-    private async Task<EndedMembershipListener> ListenForEndedMembershipsAsync(HttpClient owner, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
+    private async Task<EndedMembershipListener> ListenForEndedMembershipsAsync(
+        HttpClient owner,
+        BrokerConnection connection,
+        BrokerChannel channel,
+        CancellationToken cancellationToken)
     {
         var marker = await RegisterAsync(owner, cancellationToken);
-        using var warmedUp = await owner.DeleteAsync(MemberUri(marker, await database.SeedMemberAsync(marker, "employee-a", "Employee", "Pta", cancellationToken)), cancellationToken);
+        using var warmedUp = await owner.DeleteAsync(
+            MemberUri(
+                marker,
+                await database.SeedMemberAsync(marker, "employee-a", "Employee", "Pta", cancellationToken)),
+            cancellationToken);
         warmedUp.StatusCode.ShouldBe(HttpStatusCode.OK);
         await Broker.WaitForExchangeAsync(connection, MembershipEndedExchange, cancellationToken);
-        return new EndedMembershipListener(await Broker.BindQueueAsync(channel, MembershipEndedExchange, cancellationToken), marker);
+        return new EndedMembershipListener(
+            await Broker.BindQueueAsync(channel, MembershipEndedExchange, cancellationToken),
+            marker);
     }
 
     /// <summary>
@@ -487,27 +626,63 @@ public class OrganisationMembersTests(AspireFixture aspire)
     /// the loser's announcement must not reach the broker. Organisation sends its announcements of one event type in
     /// the order it commits them, so the marker, ended after the race, comes after any the race sent.
     /// </summary>
-    private async Task ShouldAnnounceEachEndedMembershipOnceAsync(HttpClient owner, BrokerChannel channel, EndedMembershipListener listener, IReadOnlyList<Guid> memberships, CancellationToken cancellationToken)
+    private async Task ShouldAnnounceEachEndedMembershipOnceAsync(
+        HttpClient owner,
+        BrokerChannel channel,
+        EndedMembershipListener listener,
+        IReadOnlyList<Guid> memberships,
+        CancellationToken cancellationToken)
     {
-        var marker = await database.SeedMemberAsync(listener.Pharmacy, "employee-b", "Employee", "Pta", cancellationToken);
+        var marker = await database.SeedMemberAsync(
+            listener.Pharmacy,
+            "employee-b",
+            "Employee",
+            "Pta",
+            cancellationToken);
         using var markerEnded = await owner.DeleteAsync(MemberUri(listener.Pharmacy, marker), cancellationToken);
         markerEnded.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var announced = await Broker.ReceiveUntilAsync<MembershipEnded>(channel, listener.Queue, received => received.MembershipId == marker, cancellationToken);
+        var announced = await Broker.ReceiveUntilAsync<MembershipEnded>(
+            channel,
+            listener.Queue,
+            received => received.MembershipId == marker,
+            cancellationToken);
 
         foreach (var membership in memberships)
         {
             var ended = (await database.MembershipAsync(membership, cancellationToken)).Status == "Ended";
-            announced.Count(received => received.MembershipId == membership).ShouldBe(ended ? 1 : 0, $"membership {membership} is {(ended ? "ended" : "not ended")}");
+            announced.Count(received => received.MembershipId == membership).ShouldBe(
+                ended ? 1 : 0,
+                $"membership {membership} is {(ended ? "ended" : "not ended")}");
         }
     }
 
-    private sealed record MyPharmacy(Guid Id, string Name, Guid MembershipId, string Role, string JobFunction, bool CanManageMembers, bool CanAssignCourses);
+    private sealed record MyPharmacy(
+        Guid Id,
+        string Name,
+        Guid MembershipId,
+        string Role,
+        string JobFunction,
+        bool CanManageMembers,
+        bool CanAssignCourses);
 
     private sealed record Problem(string Code);
 
-    private sealed record EndedMembershipListener(string Queue, Guid Pharmacy);
+    private sealed record EndedMembershipListener(
+        string Queue,
+        Guid Pharmacy);
 
-    private sealed record MembershipEnded(Guid MembershipId, Guid PersonId, Guid PharmacyId, DateTimeOffset EndedAt);
+    private sealed record MembershipEnded(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        DateTimeOffset EndedAt);
 
-    private sealed record MembershipChanged(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, int Version);
+    private sealed record MembershipChanged(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        int Version);
 }

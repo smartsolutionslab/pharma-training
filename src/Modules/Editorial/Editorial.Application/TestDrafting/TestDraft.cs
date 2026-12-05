@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 /// text) and the PDF chapters it drafted from text cut at a limit, each in the version's order, so the editor knows
 /// which chapters still need questions written by hand.
 /// </summary>
-public sealed record TestDraft(IReadOnlyList<DraftedQuestion> Questions, IReadOnlyList<ChapterId> LeftOutChapters, IReadOnlyList<ChapterId> TruncatedChapters);
+public sealed record TestDraft(
+    IReadOnlyList<DraftedQuestion> Questions,
+    IReadOnlyList<ChapterId> LeftOutChapters,
+    IReadOnlyList<ChapterId> TruncatedChapters);

@@ -19,7 +19,9 @@ public sealed record PdfTextLimits
 
     public const int DefaultTimeoutSeconds = 30;
 
-    private PdfTextLimits(int maxConcurrentParses, TimeSpan timeout)
+    private PdfTextLimits(
+        int maxConcurrentParses,
+        TimeSpan timeout)
     {
         MaxConcurrentParses = maxConcurrentParses;
         Timeout = timeout;
@@ -32,10 +34,14 @@ public sealed record PdfTextLimits
 
     public TimeSpan Timeout { get; }
 
-    public static PdfTextLimits Of(int maxConcurrentParses, TimeSpan timeout)
+    public static PdfTextLimits Of(
+        int maxConcurrentParses,
+        TimeSpan timeout)
     {
         Ensure.That(maxConcurrentParses).InRange(FewestParses, MostParses);
-        Ensure.That((decimal)timeout.TotalSeconds, nameof(timeout)).InRange(ShortestTimeoutSeconds, LongestTimeoutSeconds);
+        Ensure.That(
+            (decimal)timeout.TotalSeconds,
+            nameof(timeout)).InRange(ShortestTimeoutSeconds, LongestTimeoutSeconds);
         return new PdfTextLimits(maxConcurrentParses, timeout);
     }
 }

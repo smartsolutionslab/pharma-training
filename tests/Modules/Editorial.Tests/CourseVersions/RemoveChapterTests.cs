@@ -16,7 +16,9 @@ public class RemoveChapterTests
         version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var removed = await Handler(store).HandleAsync(new RemoveChapter(version.Id, first), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveChapter(version.Id, first),
+            TestContext.Current.CancellationToken);
 
         removed.IsSuccess.ShouldBeTrue();
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(second);
@@ -28,7 +30,9 @@ public class RemoveChapterTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var removed = await Handler(store).HandleAsync(new RemoveChapter(CourseVersionId.New(), ChapterId.New()), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveChapter(CourseVersionId.New(), ChapterId.New()),
+            TestContext.Current.CancellationToken);
 
         removed.Error.Code.ShouldBe("editorial.course-version-not-found");
         removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -42,7 +46,9 @@ public class RemoveChapterTests
         var version = DraftWithChapter(out _);
         store.Stored.Add(version);
 
-        var removed = await Handler(store).HandleAsync(new RemoveChapter(version.Id, ChapterId.New()), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveChapter(version.Id, ChapterId.New()),
+            TestContext.Current.CancellationToken);
 
         removed.Error.Code.ShouldBe("editorial.chapter-not-found");
         removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -57,7 +63,9 @@ public class RemoveChapterTests
         var version = Published(out var chapter);
         store.Stored.Add(version);
 
-        var removed = await Handler(store).HandleAsync(new RemoveChapter(version.Id, chapter), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveChapter(version.Id, chapter),
+            TestContext.Current.CancellationToken);
 
         removed.Error.Code.ShouldBe("editorial.not-a-draft");
         removed.Error.Status.ShouldBe(HttpStatusCode.Conflict);

@@ -30,7 +30,12 @@ internal static class TestOutcomeSessions
         return session;
     }
 
-    private static void Compare(string outcome, Guid sessionId, string field, Guid named, Guid held)
+    private static void Compare(
+        string outcome,
+        Guid sessionId,
+        string field,
+        Guid named,
+        Guid held)
     {
         if (named != held)
         {

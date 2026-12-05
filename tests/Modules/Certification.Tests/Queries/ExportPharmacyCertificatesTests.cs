@@ -166,11 +166,17 @@ public class ExportPharmacyCertificatesTests
     [InlineData(null, null)]
     [InlineData("2025-06-02", "2025-06-01")]
     [InlineData("2020-01-01", "2025-01-02")]
-    public async Task A_period_outside_the_rules_is_a_bad_request(string? from, string? to)
+    public async Task A_period_outside_the_rules_is_a_bad_request(
+        string? from,
+        string? to)
     {
         Start(manager, MembershipRole.Manager, LongAgo);
 
-        var export = await HandleAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, DateOf(from), DateOf(to)));
+        var export = await HandleAsync(new ExportPharmacyCertificates(
+            pharmacy.Value,
+            manager.Value,
+            DateOf(from),
+            DateOf(to)));
 
         ShouldBeRefused(export, HttpStatusCode.BadRequest, "certification.invalid-export-period");
     }
@@ -180,7 +186,11 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
 
-        var export = await HandleAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, new DateOnly(2020, 1, 1), new DateOnly(2025, 1, 1)));
+        var export = await HandleAsync(new ExportPharmacyCertificates(
+            pharmacy.Value,
+            manager.Value,
+            new DateOnly(2020, 1, 1),
+            new DateOnly(2025, 1, 1)));
 
         export.IsSuccess.ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
     }
@@ -247,7 +257,10 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
         var returner = PersonId.From(Guid.CreateVersion7());
-        End(Start(returner, MembershipRole.Employee, new DateTimeOffset(2025, 1, 1, 8, 0, 0, TimeSpan.Zero)), returner, new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        End(
+            Start(returner, MembershipRole.Employee, new DateTimeOffset(2025, 1, 1, 8, 0, 0, TimeSpan.Zero)),
+            returner,
+            new DateTimeOffset(2025, 3, 1, 8, 0, 0, TimeSpan.Zero));
         Start(returner, MembershipRole.Employee, new DateTimeOffset(2025, 6, 1, 8, 0, 0, TimeSpan.Zero));
         var first = Issue(returner, new DateTimeOffset(2025, 2, 1, 9, 0, 0, TimeSpan.Zero));
         Issue(returner, new DateTimeOffset(2025, 4, 1, 9, 0, 0, TimeSpan.Zero));
@@ -291,7 +304,11 @@ public class ExportPharmacyCertificatesTests
         var certificate = Issue(both, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
 
         (await ExportedAsync()).ShouldBe([certificate.Id]);
-        (await ExportedAsync(new ExportPharmacyCertificates(other.Value, manager.Value, From, To))).ShouldBe([certificate.Id]);
+        (await ExportedAsync(new ExportPharmacyCertificates(
+            other.Value,
+            manager.Value,
+            From,
+            To))).ShouldBe([certificate.Id]);
     }
 
     [Fact]
@@ -320,7 +337,11 @@ public class ExportPharmacyCertificatesTests
         var dayAfter = Issue(member, new DateTimeOffset(2025, 6, 30, 22, 0, 0, TimeSpan.Zero));
         var later = Issue(member, new DateTimeOffset(2025, 7, 1, 12, 0, 0, TimeSpan.Zero));
 
-        var exported = await ExportedAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30)));
+        var exported = await ExportedAsync(new ExportPharmacyCertificates(
+            pharmacy.Value,
+            manager.Value,
+            new DateOnly(2025, 5, 1),
+            new DateOnly(2025, 6, 30)));
 
         exported.ShouldBe([firstDay.Id, middle.Id, lastDay.Id]);
         exported.ShouldNotContain(dayBefore.Id);
@@ -338,7 +359,11 @@ public class ExportPharmacyCertificatesTests
         var both = Issue(member, new DateTimeOffset(2025, 5, 20, 9, 0, 0, TimeSpan.Zero));
         Issue(member, new DateTimeOffset(2025, 7, 20, 9, 0, 0, TimeSpan.Zero));
 
-        var exported = await ExportedAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30)));
+        var exported = await ExportedAsync(new ExportPharmacyCertificates(
+            pharmacy.Value,
+            manager.Value,
+            new DateOnly(2025, 5, 1),
+            new DateOnly(2025, 6, 30)));
 
         exported.ShouldBe([both.Id]);
     }
@@ -541,7 +566,11 @@ public class ExportPharmacyCertificatesTests
         var recent = Issue(member, new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero));
         time.SetUtcNow(MidJune2025.AddYears(3));
 
-        var exported = await ExportedAsync(new ExportPharmacyCertificates(pharmacy.Value, manager.Value, new DateOnly(2025, 1, 1), new DateOnly(2027, 12, 31)));
+        var exported = await ExportedAsync(new ExportPharmacyCertificates(
+            pharmacy.Value,
+            manager.Value,
+            new DateOnly(2025, 1, 1),
+            new DateOnly(2027, 12, 31)));
 
         exported.ShouldBe([recent.Id]);
         exported.ShouldNotContain(threeYearsOld.Id);
@@ -583,11 +612,16 @@ public class ExportPharmacyCertificatesTests
     [Fact]
     public async Task No_query_is_refused()
     {
-        await Should.ThrowAsync<GuardException>(() => Handler().HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Handler().HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
     }
 
     private static DateOnly? DateOf(string? text) =>
-        text is null ? null : DateOnly.ParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        text is null ? null : DateOnly.ParseExact(
+            text,
+            "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture);
 
     private ExportPharmacyCertificatesHandler Handler() => new(memberships, certificates, retention, blobs, time);
 
@@ -608,20 +642,44 @@ public class ExportPharmacyCertificatesTests
         return export.Value.Certificates.Select(certificate => certificate.Id).ToList();
     }
 
-    private MembershipId Start(PersonId person, MembershipRole role, DateTimeOffset startedAt, PharmacyId? where = null)
+    private MembershipId Start(
+        PersonId person,
+        MembershipRole role,
+        DateTimeOffset startedAt,
+        PharmacyId? where = null)
     {
         var id = MembershipId.From(Guid.CreateVersion7());
-        memberships.Memberships.Add(Membership.Started(id, person, where ?? pharmacy, HolderName.From("Anna Berger"), role, Timestamp.From(startedAt)));
+        memberships.Memberships.Add(Membership.Started(
+            id,
+            person,
+            where ?? pharmacy,
+            HolderName.From("Anna Berger"),
+            role,
+            Timestamp.From(startedAt)));
         return id;
     }
 
-    private void End(MembershipId membership, PersonId person, DateTimeOffset endedAt) =>
+    private void End(
+        MembershipId membership,
+        PersonId person,
+        DateTimeOffset endedAt) =>
         memberships.Endings.Add(MembershipEnding.Of(membership, person, pharmacy, Timestamp.From(endedAt)));
 
-    private void Change(MembershipId membership, PersonId person, int version, MembershipRole role) =>
-        memberships.Changes.Add(MembershipChange.Of(membership, person, pharmacy, MembershipVersion.From(version), role));
+    private void Change(
+        MembershipId membership,
+        PersonId person,
+        int version,
+        MembershipRole role) =>
+        memberships.Changes.Add(MembershipChange.Of(
+            membership,
+            person,
+            pharmacy,
+            MembershipVersion.From(version),
+            role));
 
-    private Certificate Issue(PersonId holder, DateTimeOffset issuedAt)
+    private Certificate Issue(
+        PersonId holder,
+        DateTimeOffset issuedAt)
     {
         var certificate = ExportCertificates.Stored(holder, issuedAt);
         certificates.Stored.Add(certificate);
@@ -638,7 +696,9 @@ public class ExportPharmacyCertificatesTests
 
     private void IssueMany(int count) => IssueMany(count, new DateTimeOffset(2025, 1, 1, 9, 0, 0, TimeSpan.Zero));
 
-    private void IssueMany(int count, DateTimeOffset first)
+    private void IssueMany(
+        int count,
+        DateTimeOffset first)
     {
         var member = PersonId.From(Guid.CreateVersion7());
         Start(member, MembershipRole.Employee, LongAgo);
@@ -648,7 +708,10 @@ public class ExportPharmacyCertificatesTests
         }
     }
 
-    private void ShouldBeRefused(Result<CertificateExportArchive, ApiError> export, HttpStatusCode status, string code)
+    private void ShouldBeRefused(
+        Result<CertificateExportArchive, ApiError> export,
+        HttpStatusCode status,
+        string code)
     {
         export.IsFailure.ShouldBeTrue(export.IsSuccess ? $"exported {export.Value.Certificates.Count} certificates" : string.Empty);
         export.Error.Code.ShouldBe(code);

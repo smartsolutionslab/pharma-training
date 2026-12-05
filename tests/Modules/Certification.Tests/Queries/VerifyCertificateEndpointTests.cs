@@ -162,14 +162,15 @@ public sealed class VerifyCertificateEndpointTests : IAsyncDisposable
 
     private static string? Code(Answer answer)
     {
-        if (answer.Body is null)
-        {
-            return null;
-        }
+        if (answer.Body is null) return null;
 
         using var document = JsonDocument.Parse(answer.Body);
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
-    private sealed record Answer(int Status, string? RetryAfter, string CacheControl, string? Body);
+    private sealed record Answer(
+        int Status,
+        string? RetryAfter,
+        string CacheControl,
+        string? Body);
 }

@@ -13,10 +13,7 @@ public static class Workflows
     public static (YamlMappingNode? Root, string? Problem) Load(string name)
     {
         var path = Path.Combine(RepositoryRoot(), ".github", "workflows", name);
-        if (!File.Exists(path))
-        {
-            return (null, $".github/workflows/{name} is missing.");
-        }
+        if (!File.Exists(path)) return (null, $".github/workflows/{name} is missing.");
 
         var stream = new YamlStream();
         try
@@ -43,18 +40,26 @@ public static class Workflows
         var directory = Path.Combine(RepositoryRoot(), ".github", "workflows");
         return Directory.Exists(directory)
             ? [.. Directory.EnumerateFiles(directory)
-                .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".yaml", StringComparison.Ordinal))
+                .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
+                    ".yaml",
+                    StringComparison.Ordinal))
                 .Select(path => Path.GetFileName(path))
                 .Order(StringComparer.Ordinal)]
             : [];
     }
 
     /// <summary>The value under <paramref name="key"/> when <paramref name="node"/> is a mapping that has it.</summary>
-    public static YamlNode? Value(YamlNode? node, string key) =>
-        node is YamlMappingNode mapping && mapping.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
+    public static YamlNode? Value(
+        YamlNode? node,
+        string key) =>
+        node is YamlMappingNode mapping && mapping.Children.TryGetValue(
+            new YamlScalarNode(key),
+            out var value) ? value : null;
 
     /// <summary>The scalar under <paramref name="key"/>, or null.</summary>
-    public static string? Scalar(YamlNode? node, string key) => Value(node, key) is YamlScalarNode scalar ? scalar.Value : null;
+    public static string? Scalar(
+        YamlNode? node,
+        string key) => Value(node, key) is YamlScalarNode scalar ? scalar.Value : null;
 
     /// <summary>Every job, by its id.</summary>
     public static IEnumerable<(string Id, YamlNode Job)> Jobs(YamlNode workflow) =>

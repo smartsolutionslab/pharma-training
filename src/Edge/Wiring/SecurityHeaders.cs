@@ -20,27 +20,30 @@ public static class SecurityHeaders
     /// <summary>A year, the edge's host and every name under it.</summary>
     private const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
 
-    public static WebApplication UseSecurityHeaders(this WebApplication app)
+    extension(WebApplication app)
     {
-        Ensure.That(app).IsNotNull();
-
-        var httpsAlone = !app.Environment.IsDevelopment();
-        app.Use((context, next) =>
+        public WebApplication UseSecurityHeaders()
         {
-            var response = context.Response;
-            response.OnStarting(() =>
-            {
-                response.Headers.XContentTypeOptions = Nosniff;
-                response.Headers["Referrer-Policy"] = ReferrerPolicy;
-                if (httpsAlone)
-                {
-                    response.Headers.StrictTransportSecurity = StrictTransportSecurity;
-                }
+            Ensure.That(app).IsNotNull();
 
-                return Task.CompletedTask;
+            var httpsAlone = !app.Environment.IsDevelopment();
+            app.Use((context, next) =>
+            {
+                var response = context.Response;
+                response.OnStarting(() =>
+                {
+                    response.Headers.XContentTypeOptions = Nosniff;
+                    response.Headers["Referrer-Policy"] = ReferrerPolicy;
+                    if (httpsAlone)
+                    {
+                        response.Headers.StrictTransportSecurity = StrictTransportSecurity;
+                    }
+
+                    return Task.CompletedTask;
+                });
+                return next(context);
             });
-            return next(context);
-        });
-        return app;
+            return app;
+        }
     }
 }

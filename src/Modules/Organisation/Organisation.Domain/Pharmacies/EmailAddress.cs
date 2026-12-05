@@ -23,7 +23,9 @@ public sealed partial record EmailAddress : IValueObject<string>
         return new EmailAddress(trimmed.ToLowerInvariant());
     }
 
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out EmailAddress? address)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out EmailAddress? address)
     {
         var trimmed = value?.Trim();
         address = string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxLength || !Shape().IsMatch(trimmed)

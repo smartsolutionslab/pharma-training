@@ -28,7 +28,12 @@ public sealed class ModuleEventStore
     private readonly IReadOnlyList<Type> domainEvents;
     private readonly IReadOnlyList<Type> projections;
 
-    private ModuleEventStore(string schema, IReadOnlyList<Type> adapters, IReadOnlyList<Type> domainEvents, IReadOnlyList<Type> projections, IReadOnlyList<string> sweptEventTypes)
+    private ModuleEventStore(
+        string schema,
+        IReadOnlyList<Type> adapters,
+        IReadOnlyList<Type> domainEvents,
+        IReadOnlyList<Type> projections,
+        IReadOnlyList<string> sweptEventTypes)
     {
         this.schema = schema;
         Adapters = adapters;
@@ -56,16 +61,15 @@ public sealed class ModuleEventStore
             .Where(type => type is { IsClass: true, IsAbstract: false }
                 && type.GetConstructors().Any(constructor => constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(IDocumentStore))))
             .ToList();
-        if (adapters.Count == 0)
-        {
-            return null;
-        }
+        if (adapters.Count == 0) return null;
 
         // <Namespace>.Modules.<Module>.Infrastructure: the module's Domain assembly follows from the name.
         var name = infrastructure.GetName().Name!;
         var domain = Assembly.Load(name[..name.LastIndexOf('.')] + ".Domain");
         var schema = adapters
-            .Select(adapter => adapter.GetField(SchemaConstant, BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue())
+            .Select(adapter => adapter.GetField(
+                SchemaConstant,
+                BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue())
             .OfType<string>()
             .FirstOrDefault()
             ?? throw new InvalidOperationException($"{name} has no adapter declaring the module's schema ({SchemaConstant}).");
@@ -77,7 +81,9 @@ public sealed class ModuleEventStore
             .ToList();
 
         var sweptEventTypes = adapters
-            .Select(adapter => adapter.GetField(SweptEventTypeConstant, BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue())
+            .Select(adapter => adapter.GetField(
+                SweptEventTypeConstant,
+                BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue())
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -94,7 +100,10 @@ public sealed class ModuleEventStore
     }
 
     /// <param name="schemaChanges">AutoCreate.None in the application; the MigrationRunner passes CreateOrUpdate.</param>
-    public void Configure(StoreOptions options, string connectionString, AutoCreate schemaChanges)
+    public void Configure(
+        StoreOptions options,
+        string connectionString,
+        AutoCreate schemaChanges)
     {
         Ensure.That(options).IsNotNull();
 
@@ -118,7 +127,9 @@ public sealed class ModuleEventStore
 
         foreach (var projection in projections)
         {
-            options.Projections.Add((IProjectionSource<IDocumentOperations, IQuerySession>)Activator.CreateInstance(projection)!, ProjectionLifecycle.Inline);
+            options.Projections.Add(
+                (IProjectionSource<IDocumentOperations, IQuerySession>)Activator.CreateInstance(projection)!,
+                ProjectionLifecycle.Inline);
         }
     }
 }

@@ -20,7 +20,9 @@ public class AppHostPublishParametersTests
     [Fact]
     public async Task The_published_model_has_one_key_vault_named_secrets()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         var vault = builder.Resources.OfType<AzureKeyVaultResource>().ShouldHaveSingleItem();
 
@@ -37,13 +39,17 @@ public class AppHostPublishParametersTests
     [InlineData("mailpit-ui-auth")]
     [InlineData("keycloak-erasure-client-secret")]
     [InlineData("keycloak-erasure-client-secret", PublishedAppHost.Production)]
-    public async Task Every_publish_secret_is_an_explicit_parameter_in_key_vault(string name, string environment = PublishedAppHost.Staging)
+    public async Task Every_publish_secret_is_an_explicit_parameter_in_key_vault(
+        string name,
+        string environment = PublishedAppHost.Staging)
     {
         // The relay's credentials exist in production alone, and Mailpit's inbox auth on staging alone (#130).
         await using var builder = await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
 
         var parameter = Parameter(builder, name);
-        var secrets = builder.Resources.OfType<AzureKeyVaultSecretResource>().Where(secret => Holds(secret, parameter)).ToList();
+        var secrets = builder.Resources.OfType<AzureKeyVaultSecretResource>().Where(secret => Holds(
+            secret,
+            parameter)).ToList();
 
         parameter.Secret.ShouldBeTrue($"{name} is not a secret parameter.");
         parameter.Default.ShouldBeNull($"{name} has a default ({parameter.Default?.GetType().Name}); the deployment must set it.");
@@ -57,7 +63,10 @@ public class AppHostPublishParametersTests
     [InlineData("smtp-from", null)]
     [InlineData("owner-address", null)]
     [InlineData("owner-address", null, PublishedAppHost.Production)]
-    public async Task The_settings_beside_the_secrets_are_explicit_parameters(string name, string? defaultValue, string environment = PublishedAppHost.Staging)
+    public async Task The_settings_beside_the_secrets_are_explicit_parameters(
+        string name,
+        string? defaultValue,
+        string environment = PublishedAppHost.Staging)
     {
         // The relay's host exists in production alone; staging sends to its Mailpit (#130).
         await using var builder = await PublishedAppHost.ModelAsync(environment, TestContext.Current.CancellationToken);
@@ -83,17 +92,29 @@ public class AppHostPublishParametersTests
     [Fact]
     public async Task The_database_roles_key_is_a_secure_parameter_the_server_receives()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var main = bicep.Files["main.bicep"];
 
-        Regex.IsMatch(main, @"(?m)^@secure\(\)\s*\r?\n\s*param\s+database_roles_key\s+string\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))
+        Regex.IsMatch(
+            main,
+            @"(?m)^@secure\(\)\s*\r?\n\s*param\s+database_roles_key\s+string\s*$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .ShouldBeTrue("main.bicep declares no @secure() parameter database_roles_key without a default.");
         var postgres = main.IndexOf("module postgres 'postgres/postgres.bicep' = {", StringComparison.Ordinal);
         postgres.ShouldBeGreaterThanOrEqualTo(0, "main.bicep declares no module postgres.");
         var parameters = PublishedBicep.Block(main[postgres..], "params");
-        Regex.IsMatch(parameters, @"(?m)^\s*database_roles_key:\s*database_roles_key\s*$", RegexOptions.None, TimeSpan.FromSeconds(1))
+        Regex.IsMatch(
+            parameters,
+            @"(?m)^\s*database_roles_key:\s*database_roles_key\s*$",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1))
             .ShouldBeTrue($"main.bicep does not hand database_roles_key to the postgres module. It passes: {parameters}");
-        PublishedBicep.SecureParameters(bicep.Module("postgres")).ShouldContain("database_roles_key", "postgres/postgres.bicep does not receive database_roles_key as a @secure() parameter.");
+        PublishedBicep.SecureParameters(bicep.Module("postgres")).ShouldContain(
+            "database_roles_key",
+            "postgres/postgres.bicep does not receive database_roles_key as a @secure() parameter.");
     }
 
     /// <summary>
@@ -104,13 +125,22 @@ public class AppHostPublishParametersTests
     [Fact]
     public async Task The_bicep_declares_a_minimum_length_of_32_on_the_database_roles_key()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         foreach (var (file, content) in new[] { ("main.bicep", bicep.Files["main.bicep"]), ("postgres/postgres.bicep", bicep.Module("postgres")) })
         {
-            var declaration = Regex.Match(content, @"(?m)((?:^[ \t]*@[^\r\n]*\r?\n)*)^[ \t]*param\s+database_roles_key\s+string\b", RegexOptions.None, TimeSpan.FromSeconds(1));
+            var declaration = Regex.Match(
+                content,
+                @"(?m)((?:^[ \t]*@[^\r\n]*\r?\n)*)^[ \t]*param\s+database_roles_key\s+string\b",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1));
             declaration.Success.ShouldBeTrue($"{file} declares no parameter database_roles_key.");
-            declaration.Groups[1].Value.ShouldContain("@minLength(32)", Case.Sensitive, $"{file} declares database_roles_key without @minLength(32): {declaration.Value}");
+            declaration.Groups[1].Value.ShouldContain(
+                "@minLength(32)",
+                Case.Sensitive,
+                $"{file} declares database_roles_key without @minLength(32): {declaration.Value}");
         }
     }
 
@@ -123,10 +153,16 @@ public class AppHostPublishParametersTests
     public async Task Publishing_refuses_a_database_roles_key_under_32_characters()
     {
         var refused = await Should.ThrowAsync<Exception>(
-            () => PublishedAppHost.PublishAsync(PublishedAppHost.Staging, new Dictionary<string, string>(StringComparer.Ordinal) { ["database-roles-key"] = new string('k', 31) }, TestContext.Current.CancellationToken),
+            () => PublishedAppHost.PublishAsync(
+                PublishedAppHost.Staging,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["database-roles-key"] = new string('k', 31) },
+                TestContext.Current.CancellationToken),
             "Publishing succeeded with a database-roles-key of 31 characters.");
 
-        refused.ToString().ShouldContain("database-roles-key", Case.Sensitive, $"The failure does not name database-roles-key: {refused}");
+        refused.ToString().ShouldContain(
+            "database-roles-key",
+            Case.Sensitive,
+            $"The failure does not name database-roles-key: {refused}");
     }
 
     /// <summary>
@@ -150,16 +186,24 @@ public class AppHostPublishParametersTests
     public async Task Publishing_refuses_a_frontend_url_that_is_no_https_origin(string frontendUrl)
     {
         var refused = await Should.ThrowAsync<Exception>(
-            () => PublishedAppHost.PublishAsync(PublishedAppHost.Staging, new Dictionary<string, string>(StringComparer.Ordinal) { ["frontend-url"] = frontendUrl }, TestContext.Current.CancellationToken),
+            () => PublishedAppHost.PublishAsync(
+                PublishedAppHost.Staging,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["frontend-url"] = frontendUrl },
+                TestContext.Current.CancellationToken),
             $"Publishing succeeded with the frontend-url '{frontendUrl}'.");
 
-        refused.ToString().ShouldContain("frontend-url", Case.Sensitive, $"The failure does not name frontend-url: {refused}");
+        refused.ToString().ShouldContain(
+            "frontend-url",
+            Case.Sensitive,
+            $"The failure does not name frontend-url: {refused}");
     }
 
     [Fact]
     public async Task No_container_app_receives_a_secret_as_a_plain_value()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         bicep.ContainerApps.ShouldNotBeEmpty();
         foreach (var (name, module) in bicep.ContainerApps)
@@ -171,7 +215,9 @@ public class AppHostPublishParametersTests
     [Fact]
     public async Task The_model_parameters_reach_every_service_and_the_key_is_a_key_vault_reference()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var services = PublishedAppHost.Services(builder);
 
         services.ShouldNotBeEmpty();
@@ -183,8 +229,12 @@ public class AppHostPublishParametersTests
         {
             var environment = await EnvironmentAsync(builder, service);
 
-            environment["AzureOpenAI__Endpoint"].ShouldBeSameAs(Parameter(builder, "azure-openai-endpoint"), service.Name);
-            environment["AzureOpenAI__Deployment"].ShouldBeSameAs(Parameter(builder, "azure-openai-deployment"), service.Name);
+            environment["AzureOpenAI__Endpoint"].ShouldBeSameAs(
+                Parameter(builder, "azure-openai-endpoint"),
+                service.Name);
+            environment["AzureOpenAI__Deployment"].ShouldBeSameAs(
+                Parameter(builder, "azure-openai-deployment"),
+                service.Name);
             var key = environment["AzureOpenAI__ApiKey"].ShouldBeAssignableTo<IAzureKeyVaultSecretReference>($"{service.Name} reads the model's key as a plain value.");
             key.ShouldNotBeNull();
             key.Resource.Name.ShouldBe(KeyVault);
@@ -195,7 +245,9 @@ public class AppHostPublishParametersTests
     public async Task The_mail_server_reaches_the_services_that_send_mail_and_keycloak_as_key_vault_references()
     {
         // Production's relay; staging's Mailpit takes no credentials (AppHostStagingMailTests, #130).
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Production,
+            TestContext.Current.CancellationToken);
         var senders = PublishedAppHost.Services(builder).Where(SendsMail).ToList();
 
         senders.ShouldNotBeEmpty("no service host's project says <SendsMail>true</SendsMail>");
@@ -203,7 +255,9 @@ public class AppHostPublishParametersTests
         {
             var environment = await EnvironmentAsync(builder, service);
 
-            environment.ShouldContainKey("ConnectionStrings__mail", $"{service.Name} sends mail but does not read the mail server.");
+            environment.ShouldContainKey(
+                "ConnectionStrings__mail",
+                $"{service.Name} sends mail but does not read the mail server.");
             var mail = environment["ConnectionStrings__mail"].ShouldBeAssignableTo<IAzureKeyVaultSecretReference>($"{service.Name} reads the mail server as a plain value.");
             mail.ShouldNotBeNull();
             mail.Resource.Name.ShouldBe(KeyVault);
@@ -227,7 +281,9 @@ public class AppHostPublishParametersTests
     [Fact]
     public async Task A_service_that_sends_no_mail_has_no_mail_connection_string_once_published()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var services = PublishedAppHost.Services(builder);
         var silent = services.Where(service => !SendsMail(service)).ToList();
 
@@ -236,16 +292,22 @@ public class AppHostPublishParametersTests
         {
             var environment = await EnvironmentAsync(builder, service);
 
-            environment.ShouldNotContainKey("ConnectionStrings__mail", $"{service.Name} sends no mail but reads the mail server.");
+            environment.ShouldNotContainKey(
+                "ConnectionStrings__mail",
+                $"{service.Name} sends no mail but reads the mail server.");
             environment.ShouldNotContainKey("Mail__From", $"{service.Name} sends no mail but reads Mail:From.");
             if (LinksToFrontend(service))
             {
                 // A host that prints links into the web app without mailing gets its address alone (#50).
-                environment.ShouldContainKey("Frontend__BaseUrl", $"{service.Name} says <LinksToFrontend>true</LinksToFrontend> but does not read Frontend:BaseUrl.");
+                environment.ShouldContainKey(
+                    "Frontend__BaseUrl",
+                    $"{service.Name} says <LinksToFrontend>true</LinksToFrontend> but does not read Frontend:BaseUrl.");
             }
             else
             {
-                environment.ShouldNotContainKey("Frontend__BaseUrl", $"{service.Name} sends no mail and links nowhere but reads Frontend:BaseUrl.");
+                environment.ShouldNotContainKey(
+                    "Frontend__BaseUrl",
+                    $"{service.Name} sends no mail and links nowhere but reads Frontend:BaseUrl.");
             }
         }
 
@@ -256,7 +318,9 @@ public class AppHostPublishParametersTests
 
     private static bool LinksToFrontend(DotnetProjectResource service) => ServiceHostMail.LinksToFrontend(service.GetProjectMetadata().ProjectPath);
 
-    private static ParameterResource Parameter(IDistributedApplicationTestingBuilder builder, string name)
+    private static ParameterResource Parameter(
+        IDistributedApplicationTestingBuilder builder,
+        string name)
     {
         var parameters = builder.Resources.OfType<ParameterResource>().ToList();
         return parameters.SingleOrDefault(parameter => parameter.Name == name)
@@ -264,7 +328,9 @@ public class AppHostPublishParametersTests
     }
 
     /// <summary>Whether a Key Vault secret holds the parameter's value, given as the parameter or an expression of it alone.</summary>
-    private static bool Holds(AzureKeyVaultSecretResource secret, ParameterResource parameter) =>
+    private static bool Holds(
+        AzureKeyVaultSecretResource secret,
+        ParameterResource parameter) =>
         ReferenceEquals(secret.Value, parameter)
             || (secret.Value is ReferenceExpression expression
                 && expression.Format == "{0}"
@@ -272,9 +338,14 @@ public class AppHostPublishParametersTests
                 && ReferenceEquals(expression.ValueProviders[0], parameter));
 
     /// <summary>The service's environment as the publish model sets it, values unresolved.</summary>
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(IDistributedApplicationTestingBuilder builder, IResource service)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        IDistributedApplicationTestingBuilder builder,
+        IResource service)
     {
-        var context = new EnvironmentCallbackContext(builder.ExecutionContext, service, cancellationToken: TestContext.Current.CancellationToken);
+        var context = new EnvironmentCallbackContext(
+            builder.ExecutionContext,
+            service,
+            cancellationToken: TestContext.Current.CancellationToken);
         foreach (var callback in service.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await callback.Callback(context);

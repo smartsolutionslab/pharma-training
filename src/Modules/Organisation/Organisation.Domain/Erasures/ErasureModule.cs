@@ -18,7 +18,9 @@ public sealed partial record ErasureModule : IValueObject<string>
 
     public static ErasureModule From(string value)
     {
-        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Matches(Shape(), "A module's name is lower-case letters only.");
+        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Matches(
+            Shape(),
+            "A module's name is lower-case letters only.");
         return new ErasureModule(value);
     }
 

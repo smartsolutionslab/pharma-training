@@ -40,7 +40,12 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         var here = await ComplianceMembers.StartAsync(store, person, pharmacy, MembershipRole.Employee, "Ada Lovelace");
         await ComplianceMembers.ChangeAsync(store, here, person, pharmacy, 2, MembershipRole.Manager, "Ada Byron");
-        var there = await ComplianceMembers.StartAsync(store, person, otherPharmacy, MembershipRole.Employee, "Ada Lovelace");
+        var there = await ComplianceMembers.StartAsync(
+            store,
+            person,
+            otherPharmacy,
+            MembershipRole.Employee,
+            "Ada Lovelace");
         await ComplianceMembers.EndAsync(store, there, person, otherPharmacy);
         await ComplianceMembers.StartAsync(store, colleague, pharmacy, MembershipRole.Employee, "Grace Hopper");
 
@@ -94,7 +99,9 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         await ComplianceMembers.StartAsync(store, person, pharmacy, MembershipRole.Employee);
         var completed = Seed(person, pharmacy);
-        completed.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+        completed.Complete(
+            CertificateId.From(Guid.CreateVersion7()),
+            Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
         var colleagues = Seed(colleague, pharmacy);
 
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
@@ -110,7 +117,9 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
 
-        store.PersonCalls.ShouldBe(["hold", "is-erased"], "a membership event running at the same time must not commit the name between this read and the tombstone");
+        store.PersonCalls.ShouldBe(
+            ["hold", "is-erased"],
+            "a membership event running at the same time must not commit the name between this read and the tombstone");
     }
 
     [Fact]
@@ -162,7 +171,9 @@ public class PersonErasureRequestedV1ConsumerTests
 
         await Consumer().HandleAsync(requested, TestContext.Current.CancellationToken);
 
-        store.ErasedPersons.ShouldHaveSingleItem().ErasedAt.ShouldBe(Timestamp.From(Monday), "the first tombstone stays as it was");
+        store.ErasedPersons.ShouldHaveSingleItem().ErasedAt.ShouldBe(
+            Timestamp.From(Monday),
+            "the first tombstone stays as it was");
         open.History.ShouldHaveSingleItem().ChangedAt.ShouldBe(Timestamp.From(Monday));
         store.Members.ShouldHaveSingleItem().Name.ShouldBeNull();
         store.Published.Count.ShouldBe(2);
@@ -178,7 +189,9 @@ public class PersonErasureRequestedV1ConsumerTests
             field == nameof(PersonErasureRequestedV1.ErasureId) ? Guid.Empty : erasure,
             field == nameof(PersonErasureRequestedV1.PersonId) ? Guid.Empty : person.Value);
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(requested, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            requested,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         store.Commits.ShouldBe(0);
@@ -188,7 +201,9 @@ public class PersonErasureRequestedV1ConsumerTests
     [Fact]
     public async Task No_message_is_refused_and_nothing_committed()
     {
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -199,9 +214,19 @@ public class PersonErasureRequestedV1ConsumerTests
     private PersonErasureRequestedV1 Requested(PersonId erased) => new(erasure, erased.Value);
 
     /// <summary>An open assignment of a course of its own, stored as if committed earlier.</summary>
-    private Assignment Seed(PersonId learner, PharmacyId at)
+    private Assignment Seed(
+        PersonId learner,
+        PharmacyId at)
     {
-        var assignment = Assignment.Assign(AssignmentId.New(), learner, at, CourseId.From(Guid.CreateVersion7()), EndOfMarch, null, manager, Timestamp.From(Monday)).Value;
+        var assignment = Assignment.Assign(
+            AssignmentId.New(),
+            learner,
+            at,
+            CourseId.From(Guid.CreateVersion7()),
+            EndOfMarch,
+            null,
+            manager,
+            Timestamp.From(Monday)).Value;
         assignments.Stored.Add(assignment);
         return assignment;
     }

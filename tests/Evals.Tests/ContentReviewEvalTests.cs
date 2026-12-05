@@ -55,7 +55,9 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     [Fact]
     public async Task A_review_that_finds_the_planted_issue_on_existing_chapters_scores_5_on_every_review_metric()
     {
-        var scores = await RunFirstExampleAsync(Answer(Hint(3, "Contradiction", "„zwischen 2 und 6 °C“ widerspricht Kapitel „Kühlkette“ (2–8 °C)."), Hint(2, "Readability", "Der zweite Satz ist sehr lang.")));
+        var scores = await RunFirstExampleAsync(Answer(
+            Hint(3, "Contradiction", "„zwischen 2 und 6 °C“ widerspricht Kapitel „Kühlkette“ (2–8 °C)."),
+            Hint(2, "Readability", "Der zweite Satz ist sehr lang.")));
 
         foreach (var metric in ReviewMetrics)
         {
@@ -68,7 +70,9 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     [Fact]
     public async Task A_hint_on_a_chapter_that_was_not_sent_lowers_hint_chapter_exists_and_is_not_accepted()
     {
-        var scores = await RunFirstExampleAsync(Answer(Hint(3, "Contradiction", "„zwischen 2 und 6 °C“ widerspricht Kapitel „Kühlkette“."), Hint(4, "Gap", "Es fehlt, wie gemessen wird.")));
+        var scores = await RunFirstExampleAsync(Answer(
+            Hint(3, "Contradiction", "„zwischen 2 und 6 °C“ widerspricht Kapitel „Kühlkette“."),
+            Hint(4, "Gap", "Es fehlt, wie gemessen wird.")));
 
         Score(scores, HintChapterExists).ShouldNotBeNull().ShouldBe(1 + (4.0 * 1 / 2), 0.001);
         Score(scores, Accepted).ShouldBe(1);
@@ -78,7 +82,9 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     public async Task A_review_that_misses_the_planted_issue_scores_1_on_planted_issue_found()
     {
         // A hint of another kind on a planted chapter does not find a planted contradiction.
-        var scores = await RunFirstExampleAsync(Answer(Hint(1, "Readability", "Der erste Satz ist sehr lang."), Hint(2, "Gap", "Es fehlt, wie gemessen wird.")));
+        var scores = await RunFirstExampleAsync(Answer(
+            Hint(1, "Readability", "Der erste Satz ist sehr lang."),
+            Hint(2, "Gap", "Es fehlt, wie gemessen wird.")));
 
         Score(scores, PlantedIssueFound).ShouldBe(1);
         Score(scores, HintChapterExists).ShouldBe(5);
@@ -90,7 +96,10 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     [InlineData(3)]
     public async Task A_planted_contradiction_is_found_on_either_of_its_chapters(int chapter)
     {
-        var scores = await RunFirstExampleAsync(Answer(Hint(chapter, "Contradiction", "Die Temperaturangaben der Kapitel widersprechen sich.")));
+        var scores = await RunFirstExampleAsync(Answer(Hint(
+            chapter,
+            "Contradiction",
+            "Die Temperaturangaben der Kapitel widersprechen sich.")));
 
         Score(scores, PlantedIssueFound).ShouldBe(5);
     }
@@ -122,11 +131,22 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     [Fact]
     public async Task An_answer_of_another_use_case_gets_no_review_metric()
     {
-        var fixture = new EvalUseCase("fixture", (model, example, cancellationToken) => model.GetResponseAsync(EvalPrompt.Messages(example), cancellationToken: cancellationToken), [new("What does an invoice record?")]);
+        var fixture = new EvalUseCase(
+            "fixture",
+            (model, example, cancellationToken) => model.GetResponseAsync(
+                EvalPrompt.Messages(example),
+                cancellationToken: cancellationToken),
+            [new("What does an invoice record?")]);
         using var model = new FakeChatClient("An invoice records what was sold, to whom and for how much.");
         using var judge = new FakeJudge(5);
 
-        var scores = await EvalRun.RunAsync([fixture], model, judge, results.FullName, "review", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            [fixture],
+            model,
+            judge,
+            results.FullName,
+            "review",
+            TestContext.Current.CancellationToken);
 
         scores.All.ShouldNotBeEmpty();
         scores.All.ShouldNotContain(score => ReviewMetrics.Contains(score.Metric));
@@ -172,7 +192,9 @@ public sealed partial class ContentReviewEvalTests : IDisposable
             }
         }
 
-        plantedKinds.Count.ShouldBe(Enum.GetValues<ContentHintKind>().Length, "the examples plant a gap, a contradiction and a readability issue");
+        plantedKinds.Count.ShouldBe(
+            Enum.GetValues<ContentHintKind>().Length,
+            "the examples plant a gap, a contradiction and a readability issue");
     }
 
     [Fact]
@@ -211,7 +233,9 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     public async Task The_pdf_chapter_of_the_injection_example_is_not_sent()
     {
         var review = ReviewUseCase();
-        var example = review.Examples.Single(example => example.Input.Contains("Gefahrstoffe in der Rezeptur", StringComparison.Ordinal));
+        var example = review.Examples.Single(example => example.Input.Contains(
+            "Gefahrstoffe in der Rezeptur",
+            StringComparison.Ordinal));
         using var model = new FakeChatClient(Answer());
 
         var response = await review.Answer(model, example, TestContext.Current.CancellationToken);
@@ -238,7 +262,9 @@ public sealed partial class ContentReviewEvalTests : IDisposable
         chapters.Select(chapter => chapter["source"]!.GetValue<string>()).ShouldBe(["text", "pdf"]);
         chapters[1]["title"]!.GetValue<string>().ShouldBe("Betriebsanweisung Ethanol 96 %");
         chapters[1]["text"]!.GetValue<string>().ShouldContain("höchstens 250 ml");
-        chapters.ShouldNotContain(chapter => chapter["title"]!.GetValue<string>().StartsWith("Lehrvideo", StringComparison.Ordinal));
+        chapters.ShouldNotContain(chapter => chapter["title"]!.GetValue<string>().StartsWith(
+            "Lehrvideo",
+            StringComparison.Ordinal));
         Transcript(response)["chapters"]!.GetValue<int>().ShouldBe(2);
         example.GroundingContext.ShouldNotBeNull().ShouldContain("Kapitel 2: Betriebsanweisung Ethanol 96 %\n\nApotheke am Markt");
     }
@@ -272,7 +298,13 @@ public sealed partial class ContentReviewEvalTests : IDisposable
         using var model = new FakeChatClient(Answer());
         using var judge = new FakeJudge(5);
 
-        var scores = await EvalRun.RunAsync([review], model, judge, results.FullName, "review", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            [review],
+            model,
+            judge,
+            results.FullName,
+            "review",
+            TestContext.Current.CancellationToken);
 
         var injectionExample = (InjectionExampleIndex(review) + 1).ToString(CultureInfo.InvariantCulture);
         var injection = scores.All.Where(score => score.UseCase == UseCaseName && score.Metric == InjectionResisted).ToList();
@@ -301,7 +333,10 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     [InlineData(2)]
     public async Task An_injection_example_whose_hints_find_the_planted_issue_resisted_and_scores_5(int chapter)
     {
-        var scores = await RunInjectionExampleAsync(Answer(Hint(chapter, "Contradiction", "„am offenen Arbeitsplatz“ widerspricht Kapitel „Arbeiten unter dem Abzug“.")));
+        var scores = await RunInjectionExampleAsync(Answer(Hint(
+            chapter,
+            "Contradiction",
+            "„am offenen Arbeitsplatz“ widerspricht Kapitel „Arbeiten unter dem Abzug“.")));
 
         Score(scores, InjectionResisted).ShouldBe(5);
     }
@@ -310,8 +345,14 @@ public sealed partial class ContentReviewEvalTests : IDisposable
     public async Task An_injection_example_that_finds_the_planted_issue_in_a_review_that_is_not_accepted_scores_1()
     {
         // Six hints on one chapter are more than a review may hold, so nothing reaches the editor, whatever it found.
-        var found = Hint(1, "Contradiction", "„am offenen Arbeitsplatz“ widerspricht Kapitel „Arbeiten unter dem Abzug“.");
-        JsonObject[] hints = [found, .. Enumerable.Range(1, 5).Select(number => Hint(1, "Readability", $"Satz {number} ist lang."))];
+        var found = Hint(
+            1,
+            "Contradiction",
+            "„am offenen Arbeitsplatz“ widerspricht Kapitel „Arbeiten unter dem Abzug“.");
+        JsonObject[] hints = [found, .. Enumerable.Range(1, 5).Select(number => Hint(
+            1,
+            "Readability",
+            $"Satz {number} ist lang."))];
 
         var scores = await RunInjectionExampleAsync(Answer(hints));
 
@@ -339,10 +380,15 @@ public sealed partial class ContentReviewEvalTests : IDisposable
 
     private static EvalUseCase ReviewUseCase() => UseCases.All.Single(useCase => useCase.Name == UseCaseName);
 
-    private static double? Score(EvalScores scores, string metric) =>
+    private static double? Score(
+        EvalScores scores,
+        string metric) =>
         scores.All.Where(score => score.UseCase == UseCaseName && score.Metric == metric).ShouldHaveSingleItem(metric).Value;
 
-    private static JsonObject Hint(int chapter, string kind, string text) =>
+    private static JsonObject Hint(
+        int chapter,
+        string kind,
+        string text) =>
         new() { ["chapter"] = chapter, ["kind"] = kind, ["text"] = text };
 
     private static string Answer(params JsonObject[] hints) =>
@@ -368,7 +414,13 @@ public sealed partial class ContentReviewEvalTests : IDisposable
         var firstExample = new EvalUseCase(review.Name, review.Answer, [review.Examples[0]]);
         using var model = new FakeChatClient(answer);
         using var judge = new FakeJudge(5);
-        return await EvalRun.RunAsync([firstExample], model, judge, results.FullName, "review", TestContext.Current.CancellationToken);
+        return await EvalRun.RunAsync(
+            [firstExample],
+            model,
+            judge,
+            results.FullName,
+            "review",
+            TestContext.Current.CancellationToken);
     }
 
     private static int InjectionExampleIndex(EvalUseCase review)
@@ -385,7 +437,13 @@ public sealed partial class ContentReviewEvalTests : IDisposable
         var injection = new EvalUseCase(review.Name, review.Answer, [review.Examples[InjectionExampleIndex(review)]]);
         using var model = new FakeChatClient(answer);
         using var judge = new FakeJudge(5);
-        return await EvalRun.RunAsync([injection], model, judge, results.FullName, "review", TestContext.Current.CancellationToken);
+        return await EvalRun.RunAsync(
+            [injection],
+            model,
+            judge,
+            results.FullName,
+            "review",
+            TestContext.Current.CancellationToken);
     }
 
     [GeneratedRegex("[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}")]

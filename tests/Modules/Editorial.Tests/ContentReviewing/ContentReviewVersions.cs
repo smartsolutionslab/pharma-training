@@ -12,7 +12,10 @@ internal static class ContentReviewVersions
         var version = Draft("Kurs-Unikat 4711");
         foreach (var title in titles)
         {
-            version.AddChapter(TextChapter(ChapterId.New(), title, $"Inhalt von {title}: was in der Apotheke dazu gilt.")).IsSuccess.ShouldBeTrue();
+            version.AddChapter(TextChapter(
+                ChapterId.New(),
+                title,
+                $"Inhalt von {title}: was in der Apotheke dazu gilt.")).IsSuccess.ShouldBeTrue();
         }
 
         return version;
@@ -33,10 +36,19 @@ internal static class ContentReviewVersions
         [.. version.Chapters.Where(chapter => chapter.Kind == ChapterKind.Text).Select(chapter => chapter.Id)];
 
     public static Chapter PdfChapter(string title) =>
-        Chapter.OfPdf(ChapterId.New(), ChapterTitle.From(title), BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"), PdfTextExtraction.NoText, null);
+        Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From(title),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
+            PdfTextExtraction.NoText,
+            null);
 
     public static Chapter VideoChapter(string title) =>
-        Chapter.OfVideo(ChapterId.New(), ChapterTitle.From(title), BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"), VideoDuration.From(90));
+        Chapter.OfVideo(
+            ChapterId.New(),
+            ChapterTitle.From(title),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
+            VideoDuration.From(90));
 
     private static CourseVersion Superseded()
     {

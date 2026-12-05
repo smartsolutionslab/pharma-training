@@ -113,7 +113,9 @@ public class LearnerProgressCopyTests
     {
         var started = LearningEvents.Started(anna, hygiene, At(2)) with { SessionId = Guid.Empty };
 
-        await Should.ThrowAsync<GuardException>(() => StartedConsumer().HandleAsync(started, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => StartedConsumer().HandleAsync(
+            started,
+            TestContext.Current.CancellationToken));
 
         progress.Starts.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -124,7 +126,9 @@ public class LearnerProgressCopyTests
     {
         var issued = CertificateEvents.Issued(anna, hygiene, At(5)) with { CertificateId = Guid.Empty };
 
-        await Should.ThrowAsync<GuardException>(() => CertificateConsumer().HandleAsync(issued, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => CertificateConsumer().HandleAsync(
+            issued,
+            TestContext.Current.CancellationToken));
 
         progress.Certificates.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -133,12 +137,18 @@ public class LearnerProgressCopyTests
     private static DateTimeOffset At(int hoursAfterMonday) => Monday.AddHours(hoursAfterMonday);
 
     // Compliance's clock reads a week after Monday, later than every event these tests send (docs/adr/0023 clamps later ones).
-    private LearningSessionStartedV1Consumer StartedConsumer() => new(store, progress, store, new FakeTimeProvider(Monday.AddDays(7)));
+    private LearningSessionStartedV1Consumer StartedConsumer() => new(
+        store,
+        progress,
+        store,
+        new FakeTimeProvider(Monday.AddDays(7)));
 
     private CertificateIssuedV1Consumer CertificateConsumer() => new(store, progress, store);
 
     /// <summary>A stored assignment of the learner and course, in a pharmacy of its own, assigned on Monday.</summary>
-    private Assignment Assign(Guid learner, Guid course)
+    private Assignment Assign(
+        Guid learner,
+        Guid course)
     {
         var assignment = Assignment.Assign(
             AssignmentId.New(),

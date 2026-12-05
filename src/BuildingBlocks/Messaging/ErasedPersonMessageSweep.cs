@@ -64,7 +64,9 @@ public sealed partial class ErasedPersonMessageSweep : BackgroundService
         }
     }
 
-    private static bool IsStopping(Exception exception, CancellationToken stoppingToken) =>
+    private static bool IsStopping(
+        Exception exception,
+        CancellationToken stoppingToken) =>
         exception is OperationCanceledException && stoppingToken.IsCancellationRequested;
 
     private async Task PassAsync(CancellationToken stoppingToken)
@@ -84,8 +86,14 @@ public sealed partial class ErasedPersonMessageSweep : BackgroundService
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Count} stored messages of erased persons from {Module}'s message storage.")]
-    private static partial void LogRemoved(ILogger logger, int count, string module);
+    private static partial void LogRemoved(
+        ILogger logger,
+        int count,
+        string module);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A pass of {Module}'s sweep of erased persons' messages failed; the next interval runs it again.")]
-    private static partial void LogFailed(ILogger logger, string module, Exception exception);
+    private static partial void LogFailed(
+        ILogger logger,
+        string module,
+        Exception exception);
 }

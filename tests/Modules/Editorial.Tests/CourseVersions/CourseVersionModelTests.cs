@@ -97,7 +97,9 @@ public sealed class CourseVersionModelTests : IDisposable
     [Fact]
     public void The_model_has_no_change_its_migrations_lack()
     {
-        context.Database.GetMigrations().ShouldContain(migration => migration.EndsWith("_AddChapterPdfText", StringComparison.Ordinal));
+        context.Database.GetMigrations().ShouldContain(migration => migration.EndsWith(
+            "_AddChapterPdfText",
+            StringComparison.Ordinal));
         context.Database.HasPendingModelChanges().ShouldBeFalse();
     }
 

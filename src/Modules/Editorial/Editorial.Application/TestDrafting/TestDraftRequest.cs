@@ -57,25 +57,16 @@ public sealed record TestDraftRequest(
             }
         }
 
-        if (texts.Count == 0)
-        {
-            return Failure(CourseVersionFailures.NoTextChapters());
-        }
+        if (texts.Count == 0) return Failure(CourseVersionFailures.NoTextChapters());
 
         // Every question the draft keeps counts: approved ones, copied or hand-written ones even while unreviewed, and AI-drafted
         // ones an editor edited or approved once (#245).
         var kept = version.Questions.Count(question => !question.IsReplacedByAiDraft());
         var requested = version.Blueprint.Questions.Value - kept;
-        if (requested <= 0)
-        {
-            return Failure(CourseVersionFailures.NothingToDraft());
-        }
+        if (requested <= 0) return Failure(CourseVersionFailures.NothingToDraft());
 
         var fixedCharacters = texts.Sum(chapter => (long)chapter.Title.Value.Length + (chapter.Source == TestDraftSource.Text ? chapter.Text.Length : 0));
-        if (fixedCharacters > MaxCharacters)
-        {
-            return Failure(CourseVersionFailures.TooMuchContentToDraft());
-        }
+        if (fixedCharacters > MaxCharacters) return Failure(CourseVersionFailures.TooMuchContentToDraft());
 
         var allowances = PdfAllowances(texts, MaxCharacters - fixedCharacters);
         List<(ChapterId Id, ChapterTitle Title, TestDraftSource Source, string Text)> sent = [];
@@ -103,10 +94,7 @@ public sealed record TestDraftRequest(
             sent.Add(chapter with { Text = allowed });
         }
 
-        if (sent.Count == 0)
-        {
-            return Failure(CourseVersionFailures.NoTextChapters());
-        }
+        if (sent.Count == 0) return Failure(CourseVersionFailures.NoTextChapters());
 
         texts = sent;
         leftOut = [.. version.Chapters.Select(chapter => chapter.Id).Where(leftOut.Contains)];
@@ -148,12 +136,11 @@ public sealed record TestDraftRequest(
     }
 
     /// <summary>The text up to <paramref name="length"/> characters, never ending in the first half of a surrogate pair.</summary>
-    private static string Cut(string text, int length)
+    private static string Cut(
+        string text,
+        int length)
     {
-        if (length >= text.Length)
-        {
-            return text;
-        }
+        if (length >= text.Length) return text;
 
         if (length > 0 && char.IsHighSurrogate(text[length - 1]))
         {

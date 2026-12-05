@@ -18,7 +18,10 @@ public class ChapterFilesReleasedV1ConsumerTests
 
     public ChapterFilesReleasedV1ConsumerTests()
     {
-        copies.CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied);
+        copies.CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied);
     }
 
     [Fact]
@@ -28,7 +31,9 @@ public class ChapterFilesReleasedV1ConsumerTests
         var pdf = File(ChapterKindV1.Pdf);
         var video = File(ChapterKindV1.Video);
 
-        await new ChapterFilesReleasedV1Consumer(copies).HandleAsync(Released(version, pdf, video), TestContext.Current.CancellationToken);
+        await new ChapterFilesReleasedV1Consumer(copies).HandleAsync(
+            Released(version, pdf, video),
+            TestContext.Current.CancellationToken);
 
         await copies.Received(1).CopyFromAsync(
             new BlobUrl(pdf.ReadUrl, pdf.ExpiresAt),
@@ -47,9 +52,14 @@ public class ChapterFilesReleasedV1ConsumerTests
         var version = Guid.CreateVersion7();
         var first = File(ChapterKindV1.Pdf);
         var second = File(ChapterKindV1.Video);
-        copies.CopyFromAsync(Arg.Is<BlobUrl>(url => url.Url == first.ReadUrl), Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.AlreadyThere);
+        copies.CopyFromAsync(
+            Arg.Is<BlobUrl>(url => url.Url == first.ReadUrl),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.AlreadyThere);
 
-        await new ChapterFilesReleasedV1Consumer(copies).HandleAsync(Released(version, first, second), TestContext.Current.CancellationToken);
+        await new ChapterFilesReleasedV1Consumer(copies).HandleAsync(
+            Released(version, first, second),
+            TestContext.Current.CancellationToken);
 
         await copies.Received(1).CopyFromAsync(
             new BlobUrl(second.ReadUrl, second.ExpiresAt),
@@ -72,16 +82,27 @@ public class ChapterFilesReleasedV1ConsumerTests
         var fresh = File(ChapterKindV1.Pdf) with { ChapterId = chapter, ExpiresAt = ExpiresAt.AddHours(2) };
         var target = BlobName.From($"course-versions/{version:D}/chapters/{chapter:D}.pdf");
         var refused = new InvalidOperationException("The storage service refused the source: it expired.");
-        copies.CopyFromAsync(new BlobUrl(expired.ReadUrl, expired.ExpiresAt), target, Arg.Any<CancellationToken>()).Returns<BlobCopyOutcome>(_ => throw refused);
-        copies.CopyFromAsync(new BlobUrl(fresh.ReadUrl, fresh.ExpiresAt), target, Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied, BlobCopyOutcome.AlreadyThere);
+        copies.CopyFromAsync(
+            new BlobUrl(expired.ReadUrl, expired.ExpiresAt),
+            target,
+            Arg.Any<CancellationToken>()).Returns<BlobCopyOutcome>(_ => throw refused);
+        copies.CopyFromAsync(
+            new BlobUrl(fresh.ReadUrl, fresh.ExpiresAt),
+            target,
+            Arg.Any<CancellationToken>()).Returns(BlobCopyOutcome.Copied, BlobCopyOutcome.AlreadyThere);
         var consumer = new ChapterFilesReleasedV1Consumer(copies);
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        await Should.ThrowAsync<InvalidOperationException>(() => consumer.HandleAsync(Released(version, expired), cancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => consumer.HandleAsync(
+            Released(version, expired),
+            cancellationToken));
         await consumer.HandleAsync(Released(version, fresh), cancellationToken);
         await consumer.HandleAsync(Released(version, fresh), cancellationToken);
 
-        await copies.Received(2).CopyFromAsync(new BlobUrl(fresh.ReadUrl, fresh.ExpiresAt), target, Arg.Any<CancellationToken>());
+        await copies.Received(2).CopyFromAsync(
+            new BlobUrl(fresh.ReadUrl, fresh.ExpiresAt),
+            target,
+            Arg.Any<CancellationToken>());
         copies.ReceivedCalls().Select(call => call.GetArguments()[1]).ShouldAllBe(name => Equals(name, target));
         copies.ReceivedCalls().Count().ShouldBe(3);
     }
@@ -91,10 +112,15 @@ public class ChapterFilesReleasedV1ConsumerTests
     {
         var file = File(ChapterKindV1.Pdf);
         var failure = new InvalidOperationException("The storage service refused the source: it expired.");
-        copies.CopyFromAsync(Arg.Any<BlobUrl>(), Arg.Any<BlobName>(), Arg.Any<CancellationToken>()).Returns<BlobCopyOutcome>(_ => throw failure);
+        copies.CopyFromAsync(
+            Arg.Any<BlobUrl>(),
+            Arg.Any<BlobName>(),
+            Arg.Any<CancellationToken>()).Returns<BlobCopyOutcome>(_ => throw failure);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() =>
-            new ChapterFilesReleasedV1Consumer(copies).HandleAsync(Released(Guid.CreateVersion7(), file), TestContext.Current.CancellationToken));
+            new ChapterFilesReleasedV1Consumer(copies).HandleAsync(
+                Released(Guid.CreateVersion7(), file),
+                TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(failure);
     }
@@ -106,10 +132,14 @@ public class ChapterFilesReleasedV1ConsumerTests
     [InlineData("an empty chapter id", nameof(ReleasedChapterFileV1.ChapterId))]
     [InlineData("a duplicate chapter", nameof(ReleasedChapterFileV1.ChapterId))]
     [InlineData("a text kind", nameof(ReleasedChapterFileV1.Kind))]
-    public async Task An_empty_version_id_an_empty_file_list_a_duplicate_chapter_or_a_text_kind_is_refused_by_name(string malformation, string field)
+    public async Task An_empty_version_id_an_empty_file_list_a_duplicate_chapter_or_a_text_kind_is_refused_by_name(
+        string malformation,
+        string field)
     {
         var refused = await Should.ThrowAsync<GuardException>(() =>
-            new ChapterFilesReleasedV1Consumer(copies).HandleAsync(Malformed(malformation), TestContext.Current.CancellationToken));
+            new ChapterFilesReleasedV1Consumer(copies).HandleAsync(
+                Malformed(malformation),
+                TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         copies.ReceivedCalls().ShouldBeEmpty();
@@ -132,7 +162,9 @@ public class ChapterFilesReleasedV1ConsumerTests
     }
 
     /// <summary>The event as Editorial's unit of work publishes it, so it carries its metadata.</summary>
-    private static ChapterFilesReleasedV1 Released(Guid courseVersionId, params ReleasedChapterFileV1[] files) =>
+    private static ChapterFilesReleasedV1 Released(
+        Guid courseVersionId,
+        params ReleasedChapterFileV1[] files) =>
         new(courseVersionId, files) { Metadata = new EventMetadata(Guid.CreateVersion7(), ExpiresAt.AddMinutes(-15)) };
 
     private static ReleasedChapterFileV1 File(ChapterKindV1 kind)

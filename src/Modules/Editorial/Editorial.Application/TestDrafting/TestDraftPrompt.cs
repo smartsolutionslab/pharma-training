@@ -49,13 +49,19 @@ public static class TestDraftPrompt
         var chapters = JsonSerializer.Serialize(
             request.Chapters.Select(chapter => new { chapter.Number, Title = chapter.Title.Value, Source = SourceOf(chapter.Source), chapter.Text }),
             ChapterJson);
-        var quotas = string.Join(", ", request.Chapters.Select(chapter => string.Create(CultureInfo.InvariantCulture, $"chapter {chapter.Number}: {chapter.Quota.Value}")));
+        var quotas = string.Join(
+            ", ",
+            request.Chapters.Select(chapter => string.Create(
+                CultureInfo.InvariantCulture,
+                $"chapter {chapter.Number}: {chapter.Quota.Value}")));
 
         var user = new StringBuilder()
             .Append("<chapters>\n")
             .Append(chapters)
             .Append("\n</chapters>\n\n")
-            .Append(CultureInfo.InvariantCulture, $"Draft exactly {request.Questions.Value} questions. Questions per chapter: {quotas}.")
+            .Append(
+                CultureInfo.InvariantCulture,
+                $"Draft exactly {request.Questions.Value} questions. Questions per chapter: {quotas}.")
             .ToString();
 
         return [new ChatMessage(ChatRole.System, Instruction), new ChatMessage(ChatRole.User, user)];

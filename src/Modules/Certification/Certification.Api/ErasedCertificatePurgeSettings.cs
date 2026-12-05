@@ -32,10 +32,7 @@ public sealed record ErasedCertificatePurgeSettings
         Ensure.That(configuration).IsNotNull();
 
         var value = configuration[IntervalKey];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return new ErasedCertificatePurgeSettings(DefaultInterval);
-        }
+        if (string.IsNullOrWhiteSpace(value)) return new ErasedCertificatePurgeSettings(DefaultInterval);
 
         if (!SettingDuration.TryParse(value, out var interval) || interval < LeastInterval || interval > MostInterval)
         {

@@ -105,7 +105,12 @@ public class DescriptionRequiredTests
         published.Describe(Teaser).IsSuccess.ShouldBeTrue();
         published.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         published.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         var submitted = next.SubmitForReview(Author);
 
@@ -149,7 +154,9 @@ public class DescriptionRequiredTests
     private static CourseVersion UndescribedReadyToSubmit()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.Description.ShouldBeNull();
@@ -159,7 +166,9 @@ public class DescriptionRequiredTests
     /// <summary>Stands in for EF Core loading a row whose description column is null, past the aggregate's rules.</summary>
     private static void LoadWithoutDescription(CourseVersion version)
     {
-        var description = typeof(CourseVersion).GetProperty(nameof(CourseVersion.Description), BindingFlags.Public | BindingFlags.Instance).ShouldNotBeNull();
+        var description = typeof(CourseVersion).GetProperty(
+            nameof(CourseVersion.Description),
+            BindingFlags.Public | BindingFlags.Instance).ShouldNotBeNull();
         description.SetValue(version, null);
         version.Description.ShouldBeNull();
     }

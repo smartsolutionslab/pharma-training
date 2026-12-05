@@ -9,7 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the end of a job says nothing about the moment it ended; this does. Off Linux, or where a file cannot be read, a part
 /// is empty rather than failing the run.
 /// </summary>
-public sealed record MemorySnapshot(long? AvailableMegabytes, string? Pressure, IReadOnlyList<string> Largest)
+public sealed record MemorySnapshot(
+    long? AvailableMegabytes,
+    string? Pressure,
+    IReadOnlyList<string> Largest)
 {
     private const int LargestCount = 5;
 
@@ -27,24 +30,20 @@ public sealed record MemorySnapshot(long? AvailableMegabytes, string? Pressure, 
     private static string? PressureNow()
     {
         var pressure = ReadOrNull("/proc/pressure/memory");
-        return pressure is null ? null : string.Join("; ", pressure.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return pressure is null ? null : string.Join(
+            "; ",
+            pressure.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
     private static List<string> LargestNow()
     {
-        if (!Directory.Exists("/proc"))
-        {
-            return [];
-        }
+        if (!Directory.Exists("/proc")) return [];
 
         List<(long Kilobytes, string Name, string Pid)> processes = [];
         foreach (var directory in Directory.EnumerateDirectories("/proc"))
         {
             var pid = Path.GetFileName(directory);
-            if (!pid.All(char.IsAsciiDigit))
-            {
-                continue;
-            }
+            if (!pid.All(char.IsAsciiDigit)) continue;
 
             var status = ReadOrNull(Path.Combine(directory, "status"));
             if (KilobytesOf(status, "VmRSS:") is { } kilobytes)
@@ -59,13 +58,17 @@ public sealed record MemorySnapshot(long? AvailableMegabytes, string? Pressure, 
             .Select(process => $"{(process.Kilobytes / 1024).ToString(CultureInfo.InvariantCulture)} MB {process.Name} (pid {process.Pid})")];
     }
 
-    private static long? KilobytesOf(string? text, string key) =>
+    private static long? KilobytesOf(
+        string? text,
+        string key) =>
         ValueOf(text, key)?.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var number, ..]
             && long.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out var kilobytes)
             ? kilobytes
             : null;
 
-    private static string? ValueOf(string? text, string key) =>
+    private static string? ValueOf(
+        string? text,
+        string key) =>
         text?.Split('\n').FirstOrDefault(line => line.StartsWith(key, StringComparison.Ordinal))?[key.Length..].Trim();
 
     private static string? ReadOrNull(string path)

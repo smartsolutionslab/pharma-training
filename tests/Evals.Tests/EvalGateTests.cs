@@ -32,7 +32,13 @@ public sealed class EvalGateTests : IDisposable
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(5);
 
-        var scores = await EvalRun.RunAsync([Fixture()], model, judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            [Fixture()],
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
 
         scores.BelowThreshold(Threshold).ShouldBeEmpty();
         scores.All.ShouldNotBeEmpty();
@@ -46,9 +52,13 @@ public sealed class EvalGateTests : IDisposable
 
         var violations = scores.BelowThreshold(Threshold);
 
-        violations.ShouldContain(violation => violation.StartsWith($"{UseCases.All[0].Name}: {RelevanceEvaluator.RelevanceMetricName} has a mean of 2 over ", StringComparison.Ordinal)
+        violations.ShouldContain(violation => violation.StartsWith(
+            $"{UseCases.All[0].Name}: {RelevanceEvaluator.RelevanceMetricName} has a mean of 2 over ",
+            StringComparison.Ordinal)
             && violation.Contains("below the threshold of 4", StringComparison.Ordinal));
-        violations.ShouldNotContain(violation => violation.Contains(AnsweredEvaluator.AnsweredMetricName, StringComparison.Ordinal));
+        violations.ShouldNotContain(violation => violation.Contains(
+            AnsweredEvaluator.AnsweredMetricName,
+            StringComparison.Ordinal));
     }
 
     [Fact]
@@ -116,22 +126,46 @@ public sealed class EvalGateTests : IDisposable
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(5);
 
-        var scores = await EvalRun.RunAsync([fixture], model, judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            [fixture],
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
 
         received.ShouldBe(examples);
-        model.Requests.ShouldContain(request => request.Any(message => message.Text.Contains(Records, StringComparison.Ordinal)));
+        model.Requests.ShouldContain(request => request.Any(message => message.Text.Contains(
+            Records,
+            StringComparison.Ordinal)));
         scores.BelowThreshold(Threshold).ShouldBeEmpty();
     }
 
     [Fact]
     public async Task A_use_case_without_examples_fails_before_anything_is_evaluated_naming_it()
     {
-        var answered = new EvalUseCase("answered", (model, example, cancellationToken) => model.GetResponseAsync(EvalPrompt.Messages(example), cancellationToken: cancellationToken), [new("What does an invoice record?")]);
-        var empty = new EvalUseCase("without-examples", (model, example, cancellationToken) => model.GetResponseAsync(EvalPrompt.Messages(example), cancellationToken: cancellationToken), []);
+        var answered = new EvalUseCase(
+            "answered",
+            (model, example, cancellationToken) => model.GetResponseAsync(
+                EvalPrompt.Messages(example),
+                cancellationToken: cancellationToken),
+            [new("What does an invoice record?")]);
+        var empty = new EvalUseCase(
+            "without-examples",
+            (model, example, cancellationToken) => model.GetResponseAsync(
+                EvalPrompt.Messages(example),
+                cancellationToken: cancellationToken),
+            []);
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(5);
 
-        var exception = await Should.ThrowAsync<InvalidOperationException>(() => EvalRun.RunAsync([answered, empty], model, judge, results.FullName, "gate", TestContext.Current.CancellationToken));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(() => EvalRun.RunAsync(
+            [answered, empty],
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken));
 
         exception.Message.ShouldContain("'without-examples'");
         model.Requests.ShouldBeEmpty();
@@ -144,7 +178,13 @@ public sealed class EvalGateTests : IDisposable
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(5);
 
-        var exception = await Should.ThrowAsync<InvalidOperationException>(() => EvalRun.RunAsync([], model, judge, results.FullName, "gate", TestContext.Current.CancellationToken));
+        var exception = await Should.ThrowAsync<InvalidOperationException>(() => EvalRun.RunAsync(
+            [],
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken));
 
         exception.Message.ShouldContain("no use cases");
     }
@@ -155,7 +195,13 @@ public sealed class EvalGateTests : IDisposable
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(5);
 
-        await EvalRun.RunAsync([Fixture()], model, judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        await EvalRun.RunAsync(
+            [Fixture()],
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
 
         judge.Options.ShouldNotBeEmpty();
         judge.Options.ShouldAllBe(options => options == null || (options.Temperature == null && options.TopP == null));
@@ -172,9 +218,17 @@ public sealed class EvalGateTests : IDisposable
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(judgement);
 
-        var scores = await EvalRun.RunAsync([Fixture()], model, judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            [Fixture()],
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
 
-        scores.BelowThreshold(1).ShouldContain(violation => violation.StartsWith($"fixture: {RelevanceEvaluator.RelevanceMetricName} has ", StringComparison.Ordinal) && violation.Contains("example 1", StringComparison.Ordinal));
+        scores.BelowThreshold(1).ShouldContain(violation => violation.StartsWith(
+            $"fixture: {RelevanceEvaluator.RelevanceMetricName} has ",
+            StringComparison.Ordinal) && violation.Contains("example 1", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -183,9 +237,15 @@ public sealed class EvalGateTests : IDisposable
     [InlineData(double.NegativeInfinity, "-Infinity")]
     [InlineData(0.5, "0.5")]
     [InlineData(5.5, "5.5")]
-    public void A_score_that_is_not_finite_or_outside_1_to_5_fails_before_the_mean_naming_the_example_and_the_metric(double invalid, string shown)
+    public void A_score_that_is_not_finite_or_outside_1_to_5_fails_before_the_mean_naming_the_example_and_the_metric(
+        double invalid,
+        string shown)
     {
-        var scores = new EvalScores([new("sample", "1", "Relevance", 5), new("sample", "2", "Relevance", invalid), new("sample", "3", "Relevance", 5)]);
+        var scores = new EvalScores([new("sample", "1", "Relevance", 5), new(
+            "sample",
+            "2",
+            "Relevance",
+            invalid), new("sample", "3", "Relevance", 5)]);
 
         scores.BelowThreshold(1).ShouldBe([$"sample: Relevance has an invalid score of {shown} for example 2; a score runs from 1 to 5."]);
     }
@@ -227,7 +287,9 @@ public sealed class EvalGateTests : IDisposable
     [Theory]
     [InlineData("1", 1)]
     [InlineData("5", 5)]
-    public void A_threshold_at_either_end_of_the_range_is_accepted(string value, double threshold)
+    public void A_threshold_at_either_end_of_the_range_is_accepted(
+        string value,
+        double threshold)
     {
         var fabricYaml = Write($"fabric: 1\nname: sample\nproject: \nsettings:\n  backend.llm.extras.evals.threshold: {value}\nmodule-defaults: \nmodules: \n");
 
@@ -237,16 +299,30 @@ public sealed class EvalGateTests : IDisposable
     public void Dispose() => results.Delete(recursive: true);
 
     private static EvalUseCase Fixture() =>
-        new("fixture", (model, example, cancellationToken) => model.GetResponseAsync(EvalPrompt.Messages(example), cancellationToken: cancellationToken), [new("What does an invoice record?")]);
+        new(
+            "fixture",
+            (model, example, cancellationToken) => model.GetResponseAsync(
+                EvalPrompt.Messages(example),
+                cancellationToken: cancellationToken),
+            [new("What does an invoice record?")]);
 
-    private static int Count(EvalScores scores, string useCase, string metric) =>
+    private static int Count(
+        EvalScores scores,
+        string useCase,
+        string metric) =>
         scores.All.Count(score => score.UseCase == useCase && score.Metric == metric);
 
     private async Task<EvalScores> RunAsync(int judgeScore)
     {
         using var model = new FakeChatClient(Answer);
         using var judge = new FakeJudge(judgeScore);
-        return await EvalRun.RunAsync(UseCases.All, model, judge, results.FullName, "gate", TestContext.Current.CancellationToken);
+        return await EvalRun.RunAsync(
+            UseCases.All,
+            model,
+            judge,
+            results.FullName,
+            "gate",
+            TestContext.Current.CancellationToken);
     }
 
     private string Write(string content)

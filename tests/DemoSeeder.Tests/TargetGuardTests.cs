@@ -17,7 +17,9 @@ public class TargetGuardTests
     {
         var harness = new SeederHarness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), LocalSettings.Build(values => values["DemoSeeder:Target"] = target));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            LocalSettings.Build(values => values["DemoSeeder:Target"] = target));
 
         exitCode.ShouldBe(2, $"Target {target ?? "(absent)"} should be refused. Output:\n{harness.Output}");
         harness.App.Requests.ShouldBeEmpty("A refused target makes no call at all.");
@@ -31,7 +33,9 @@ public class TargetGuardTests
     {
         var harness = new SeederHarness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), LocalSettings.Build(values => values["DemoSeeder:EdgeUrl"] = edgeUrl));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            LocalSettings.Build(values => values["DemoSeeder:EdgeUrl"] = edgeUrl));
 
         exitCode.ShouldBe(2, $"Local against {edgeUrl} should be refused. Output:\n{harness.Output}");
         harness.App.Requests.ShouldBeEmpty();
@@ -43,7 +47,9 @@ public class TargetGuardTests
     {
         var harness = new SeederHarness();
 
-        var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), LocalSettings.Build(values => Staging(values, "http://staging.example.com")));
+        var exitCode = await harness.RunAsync(
+            Plans.OnePharmacyOneCourse(),
+            LocalSettings.Build(values => Staging(values, "http://staging.example.com")));
 
         exitCode.ShouldBe(2, $"Staging over http should be refused. Output:\n{harness.Output}");
         harness.App.Requests.ShouldBeEmpty();
@@ -65,11 +71,16 @@ public class TargetGuardTests
         exitCode.ShouldBe(2, $"Staging with a password administrator should be refused. Output:\n{harness.Output}");
         harness.App.Requests.ShouldBeEmpty();
         harness.Output.ToString().ShouldContain("DemoSeeder:AdminPassword");
-        harness.Output.ToString().ShouldNotContain("a-password", Case.Sensitive, "The refusal names the key, never its value.");
+        harness.Output.ToString().ShouldNotContain(
+            "a-password",
+            Case.Sensitive,
+            "The refusal names the key, never its value.");
     }
 
     /// <summary>Settings as the staging workflow sets them (<see cref="StagingSettings"/>), with another edge.</summary>
-    private static void Staging(Dictionary<string, string?> values, string edgeUrl)
+    private static void Staging(
+        Dictionary<string, string?> values,
+        string edgeUrl)
     {
         StagingSettings.Apply(values);
         values["DemoSeeder:EdgeUrl"] = edgeUrl;

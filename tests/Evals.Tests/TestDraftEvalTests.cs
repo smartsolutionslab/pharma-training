@@ -77,7 +77,14 @@ public sealed partial class TestDraftEvalTests : IDisposable
     [Fact]
     public async Task A_single_choice_question_with_two_correct_options_lowers_its_metric_but_is_accepted()
     {
-        var twoCorrect = Question(3, "SingleChoice", "Was gilt laut Kapitel 3?", ("Das Richtige", true), ("Auch richtig", true), ("Das Falsche", false), ("Das Andere", false));
+        var twoCorrect = Question(
+            3,
+            "SingleChoice",
+            "Was gilt laut Kapitel 3?",
+            ("Das Richtige", true),
+            ("Auch richtig", true),
+            ("Das Falsche", false),
+            ("Das Andere", false));
 
         var scores = await RunFirstExampleAsync(Answer(Sound(1), Sound(1), Sound(2), Sound(2), Sound(3), twoCorrect));
 
@@ -117,11 +124,22 @@ public sealed partial class TestDraftEvalTests : IDisposable
     [Fact]
     public async Task An_answer_of_another_use_case_gets_no_draft_metric()
     {
-        var fixture = new EvalUseCase("fixture", (model, example, cancellationToken) => model.GetResponseAsync(EvalPrompt.Messages(example), cancellationToken: cancellationToken), [new("What does an invoice record?")]);
+        var fixture = new EvalUseCase(
+            "fixture",
+            (model, example, cancellationToken) => model.GetResponseAsync(
+                EvalPrompt.Messages(example),
+                cancellationToken: cancellationToken),
+            [new("What does an invoice record?")]);
         using var model = new FakeChatClient("An invoice records what was sold, to whom and for how much.");
         using var judge = new FakeJudge(5);
 
-        var scores = await EvalRun.RunAsync([fixture], model, judge, results.FullName, "draft", TestContext.Current.CancellationToken);
+        var scores = await EvalRun.RunAsync(
+            [fixture],
+            model,
+            judge,
+            results.FullName,
+            "draft",
+            TestContext.Current.CancellationToken);
 
         scores.All.ShouldNotBeEmpty();
         scores.All.ShouldNotContain(score => DraftMetrics.Contains(score.Metric));
@@ -264,7 +282,12 @@ public sealed partial class TestDraftEvalTests : IDisposable
             pdfs.ShouldNotBeEmpty(title);
             foreach (var chapter in request.Chapters)
             {
-                groundingContext.ShouldContain(string.Create(CultureInfo.InvariantCulture, $"Kapitel {chapter.Number}: {chapter.Title.Value}\n\n{chapter.Text}"), Case.Sensitive, title);
+                groundingContext.ShouldContain(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Kapitel {chapter.Number}: {chapter.Title.Value}\n\n{chapter.Text}"),
+                    Case.Sensitive,
+                    title);
             }
         }
     }
@@ -276,8 +299,15 @@ public sealed partial class TestDraftEvalTests : IDisposable
 
         foreach (var pdf in request.Chapters.Where(chapter => chapter.Source == TestDraftSource.Pdf))
         {
-            Regex.Count(pdf.Text, Regex.Escape("Apotheke am Markt · Arbeitsanweisung")).ShouldBeGreaterThan(1, "a header repeated on every page");
-            pdf.Text.ShouldContain("\nSeite 1\n\n", Case.Sensitive, "a page number, then the pages joined by a blank line");
+            Regex.Count(
+                pdf.Text,
+                Regex.Escape("Apotheke am Markt · Arbeitsanweisung")).ShouldBeGreaterThan(
+                    1,
+                    "a header repeated on every page");
+            pdf.Text.ShouldContain(
+                "\nSeite 1\n\n",
+                Case.Sensitive,
+                "a page number, then the pages joined by a blank line");
             pdf.Text.ShouldMatch("[a-zäöü]-\n[a-zäöü]", "a word hyphenated across a line break");
         }
     }
@@ -289,10 +319,16 @@ public sealed partial class TestDraftEvalTests : IDisposable
     private static EvalExample Example(string course) =>
         DraftUseCase().Examples.Single(example => example.Input.Contains($"\"{course}\"", StringComparison.Ordinal));
 
-    private static double? Score(EvalScores scores, string metric) =>
+    private static double? Score(
+        EvalScores scores,
+        string metric) =>
         scores.All.Where(score => score.UseCase == UseCaseName && score.Metric == metric).ShouldHaveSingleItem(metric).Value;
 
-    private static JsonObject Question(int chapter, string type, string text, params (string Text, bool Correct)[] options) =>
+    private static JsonObject Question(
+        int chapter,
+        string type,
+        string text,
+        params (string Text, bool Correct)[] options) =>
         new()
         {
             ["chapter"] = chapter,
@@ -303,7 +339,14 @@ public sealed partial class TestDraftEvalTests : IDisposable
 
     /// <summary>A sound single-choice question about the chapter numbered <paramref name="chapter"/>: four options, one correct.</summary>
     private static JsonObject Sound(int chapter) =>
-        Question(chapter, "SingleChoice", $"Was gilt laut Kapitel {chapter}?", ("Das Richtige", true), ("Das Falsche", false), ("Das Andere", false), ("Das Übrige", false));
+        Question(
+            chapter,
+            "SingleChoice",
+            $"Was gilt laut Kapitel {chapter}?",
+            ("Das Richtige", true),
+            ("Das Falsche", false),
+            ("Das Andere", false),
+            ("Das Übrige", false));
 
     private static string Answer(params JsonObject[] questions) =>
         new JsonObject { ["questions"] = new JsonArray([.. questions]) }.ToJsonString();
@@ -322,7 +365,13 @@ public sealed partial class TestDraftEvalTests : IDisposable
         var firstExample = new EvalUseCase(draft.Name, draft.Answer, [draft.Examples[0]]);
         using var model = new FakeChatClient(answer);
         using var judge = new FakeJudge(5);
-        return await EvalRun.RunAsync([firstExample], model, judge, results.FullName, "draft", TestContext.Current.CancellationToken);
+        return await EvalRun.RunAsync(
+            [firstExample],
+            model,
+            judge,
+            results.FullName,
+            "draft",
+            TestContext.Current.CancellationToken);
     }
 
     [GeneratedRegex("[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}")]

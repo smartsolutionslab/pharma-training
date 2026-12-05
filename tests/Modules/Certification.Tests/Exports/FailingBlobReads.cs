@@ -21,12 +21,11 @@ internal sealed class FailingBlobReads : IBlobReads
     /// <summary>Every blob opens and then fails after its first bytes.</summary>
     public static FailingBlobReads WhileCopying() => new(failsAtOpen: false);
 
-    public Task<Stream> OpenReadAsync(BlobName name, CancellationToken cancellationToken)
+    public Task<Stream> OpenReadAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
-        if (failsAtOpen)
-        {
-            throw new IOException("The blob storage could not be reached.");
-        }
+        if (failsAtOpen) throw new IOException("The blob storage could not be reached.");
 
         return Task.FromResult<Stream>(new FailingReadStream());
     }

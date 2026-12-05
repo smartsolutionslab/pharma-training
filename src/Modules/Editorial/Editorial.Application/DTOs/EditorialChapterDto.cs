@@ -6,4 +6,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// whether a PDF's pages had text to draft from (null for text and video chapters). A PDF's extracted text itself is
 /// not sent.
 /// </summary>
-public sealed record EditorialChapterDto(Guid Id, int Position, string Title, EditorialChapterKind Kind, string? Text, string? File, int? DurationSeconds, EditorialPdfText? PdfText);
+public sealed record EditorialChapterDto(
+    Guid Id,
+    int Position,
+    string Title,
+    EditorialChapterKind Kind,
+    string? Text,
+    string? File,
+    int? DurationSeconds,
+    EditorialPdfText? PdfText);

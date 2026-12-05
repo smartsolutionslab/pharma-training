@@ -14,7 +14,9 @@ public sealed record ScorePercent : IValueObject<int>, IComparable<ScorePercent>
     }
 
     /// <summary>The percentage of <paramref name="correct"/> among <paramref name="total"/> questions, rounded down.</summary>
-    public static ScorePercent Of(QuestionCount correct, QuestionCount total)
+    public static ScorePercent Of(
+        QuestionCount correct,
+        QuestionCount total)
     {
         Ensure.That(correct).IsNotNull();
         Ensure.That(total).IsNotNull();
@@ -25,13 +27,23 @@ public sealed record ScorePercent : IValueObject<int>, IComparable<ScorePercent>
 
     public int CompareTo(ScorePercent? other) => other is null ? 1 : Value.CompareTo(other.Value);
 
-    public static bool operator >=(ScorePercent left, ScorePercent right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        ScorePercent left,
+        ScorePercent right) => Compare(left, right) >= 0;
 
-    public static bool operator <=(ScorePercent left, ScorePercent right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        ScorePercent left,
+        ScorePercent right) => Compare(left, right) <= 0;
 
-    public static bool operator >(ScorePercent left, ScorePercent right) => Compare(left, right) > 0;
+    public static bool operator >(
+        ScorePercent left,
+        ScorePercent right) => Compare(left, right) > 0;
 
-    public static bool operator <(ScorePercent left, ScorePercent right) => Compare(left, right) < 0;
+    public static bool operator <(
+        ScorePercent left,
+        ScorePercent right) => Compare(left, right) < 0;
 
-    private static int Compare(ScorePercent? left, ScorePercent? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+    private static int Compare(
+        ScorePercent? left,
+        ScorePercent? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

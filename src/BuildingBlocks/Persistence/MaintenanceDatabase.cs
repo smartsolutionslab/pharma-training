@@ -63,7 +63,11 @@ public static partial class MaintenanceDatabase
     /// Revokes CONNECT on <see cref="Name"/> from PUBLIC on an administrator session, inside its transaction, and logs a
     /// warning when PUBLIC may still connect there.
     /// </summary>
-    internal static async Task CloseToPublicAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ILogger logger, CancellationToken cancellationToken)
+    internal static async Task CloseToPublicAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         await using (var revoke = new NpgsqlCommand(Revoke, connection, transaction))
         {
@@ -78,5 +82,7 @@ public static partial class MaintenanceDatabase
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "PUBLIC may still connect to the server's maintenance database {Database}: the administrator neither owns it nor is a member of its owner, so revoking CONNECT changed nothing. Every role on the server can connect there (docs/adr/0005).")]
-    private static partial void LogStillOpen(ILogger logger, string database);
+    private static partial void LogStillOpen(
+        ILogger logger,
+        string database);
 }

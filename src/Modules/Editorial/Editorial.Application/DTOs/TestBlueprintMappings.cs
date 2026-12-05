@@ -5,9 +5,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// <summary>A test blueprint as the module's endpoints answer it.</summary>
 public static class TestBlueprintMappings
 {
-    public static EditorialTestBlueprintDto ToDto(this TestBlueprint blueprint)
+    extension(TestBlueprint blueprint)
     {
-        Ensure.That(blueprint).IsNotNull();
-        return new EditorialTestBlueprintDto(blueprint.Questions.Value, blueprint.PassingScore.Value, blueprint.Validity.Value);
+        public EditorialTestBlueprintDto ToDto()
+        {
+            Ensure.That(blueprint).IsNotNull();
+            return new EditorialTestBlueprintDto(
+                blueprint.Questions.Value,
+                blueprint.PassingScore.Value,
+                blueprint.Validity.Value);
+        }
     }
 }

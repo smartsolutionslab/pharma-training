@@ -19,15 +19,19 @@ public static class ExaminationFailures
     public static ApiError ConcurrentSave() => new AssessmentConcurrentSave();
 
     /// <summary>How a save of the stream lost a race: a stream that moved on is the changed code, a deadlock a concurrent save.</summary>
-    public static ApiError LostRace(LostRace race, Guid id) => race switch
-    {
-        VersionMovedOn => Changed(id),
-        SaveDeadlocked => ConcurrentSave(),
-    };
+    public static ApiError LostRace(
+        LostRace race,
+        Guid id) => race switch
+        {
+            VersionMovedOn => Changed(id),
+            SaveDeadlocked => ConcurrentSave(),
+        };
 
     public static ApiError TestDefinitionMissing(Guid courseVersionId) => new TestDefinitionMissing(courseVersionId);
 
-    public static ApiError OptionNotInQuestion(Guid questionId, Guid optionId) => new OptionNotInQuestion(questionId, optionId);
+    public static ApiError OptionNotInQuestion(
+        Guid questionId,
+        Guid optionId) => new OptionNotInQuestion(questionId, optionId);
 
     public static ApiError SingleChoiceTakesOneOption(Guid questionId) => new SingleChoiceTakesOneOption(questionId);
 

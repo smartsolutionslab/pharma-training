@@ -32,7 +32,9 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
     IFrontendLinks links,
     ILogger<CertificateDocumentRequestedV1Consumer> logger)
 {
-    public async Task HandleAsync(CertificateDocumentRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CertificateDocumentRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -52,7 +54,9 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
         // waited removed the certificate unless a pharmacy keeps it. A retained certificate keeps its name and PDF
         // (docs/adr/0036, decision 3), so its render goes on; only a removed one is dropped, and no PDF comes back.
         await erased.HoldAsync(certificate.Holder, cancellationToken);
-        if (await erased.IsErasedAsync(certificate.Holder, cancellationToken) && !await certificates.ExistsAsync(id, cancellationToken))
+        if (await erased.IsErasedAsync(
+            certificate.Holder,
+            cancellationToken) && !await certificates.ExistsAsync(id, cancellationToken))
         {
             HolderErased(logger, message.CertificateId);
             return;
@@ -68,7 +72,11 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
         var link = links.LinkTo($"/verify/{certificate.VerificationCode.Value}");
         var pdf = renderer.Render(certificate.ToContent(link));
         var name = CertificateDocuments.NameFor(id);
-        if (await blobs.CreateAsync(name, BinaryData.FromBytes(pdf), CertificateDocuments.ContentType, cancellationToken) == BlobWriteOutcome.AlreadyThere)
+        if (await blobs.CreateAsync(
+            name,
+            BinaryData.FromBytes(pdf),
+            CertificateDocuments.ContentType,
+            cancellationToken) == BlobWriteOutcome.AlreadyThere)
         {
             KeptEarlierBlob(logger, message.CertificateId);
         }
@@ -79,17 +87,27 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Certificate {Certificate} is no longer stored, an erasure removed it; its document request is dropped.")]
-    private static partial void CertificateGone(ILogger logger, Guid certificate);
+    private static partial void CertificateGone(
+        ILogger logger,
+        Guid certificate);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The holder of certificate {Certificate} was erased and the certificate removed; its document request is dropped.")]
-    private static partial void HolderErased(ILogger logger, Guid certificate);
+    private static partial void HolderErased(
+        ILogger logger,
+        Guid certificate);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The document of certificate {Certificate} is stored already; it is not rendered again.")]
-    private static partial void AlreadyStored(ILogger logger, Guid certificate);
+    private static partial void AlreadyStored(
+        ILogger logger,
+        Guid certificate);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A document of certificate {Certificate} lay in the container already; it is kept and attached.")]
-    private static partial void KeptEarlierBlob(ILogger logger, Guid certificate);
+    private static partial void KeptEarlierBlob(
+        ILogger logger,
+        Guid certificate);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The document of certificate {Certificate} is stored.")]
-    private static partial void Stored(ILogger logger, Guid certificate);
+    private static partial void Stored(
+        ILogger logger,
+        Guid certificate);
 }

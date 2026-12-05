@@ -7,7 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 public interface ILearningSessions
 {
     /// <summary>Every run of the learner on the course version, finished or not.</summary>
-    Task<IReadOnlyList<LearningSessionView>> ListAsync(PersonId learner, CourseVersionId version, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LearningSessionView>> ListAsync(
+        PersonId learner,
+        CourseVersionId version,
+        CancellationToken cancellationToken);
 
-    Task<Option<LearningSessionView>> FindAsync(LearningSessionId id, CancellationToken cancellationToken);
+    Task<Option<LearningSessionView>> FindAsync(
+        LearningSessionId id,
+        CancellationToken cancellationToken);
 }

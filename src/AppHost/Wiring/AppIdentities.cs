@@ -13,34 +13,36 @@ namespace Aspire.Hosting;
 /// </summary>
 public static class AppIdentities
 {
-    public static AzureUserAssignedIdentityResource IdentityOf<T>(this IResourceBuilder<T> app)
+    extension<T>(IResourceBuilder<T> app)
         where T : IComputeResource
     {
-        ArgumentNullException.ThrowIfNull(app);
-
-        if (app.Resource.TryGetLastAnnotation<AppIdentityAnnotation>(out var annotation))
+        public AzureUserAssignedIdentityResource IdentityOf()
         {
-            return annotation.IdentityResource as AzureUserAssignedIdentityResource
-                ?? throw new InvalidOperationException($"{app.Resource.Name} runs under an identity that is not a user-assigned one.");
+            ArgumentNullException.ThrowIfNull(app);
+
+            if (app.Resource.TryGetLastAnnotation<AppIdentityAnnotation>(out var annotation))
+            {
+                return annotation.IdentityResource as AzureUserAssignedIdentityResource
+                    ?? throw new InvalidOperationException($"{app.Resource.Name} runs under an identity that is not a user-assigned one.");
+            }
+
+            var identity = app.ApplicationBuilder.AddResource(new AzureUserAssignedIdentityResource($"{app.Resource.Name}-identity"));
+            app.WithAzureUserAssignedIdentity(identity);
+            return identity.Resource;
         }
 
-        var identity = app.ApplicationBuilder.AddResource(new AzureUserAssignedIdentityResource($"{app.Resource.Name}-identity"));
-        app.WithAzureUserAssignedIdentity(identity);
-        return identity.Resource;
-    }
+        /// <summary>
+        /// A further identity of an app's, <c>&lt;app&gt;-&lt;purpose&gt;-identity</c>, which is not the one it runs under: the
+        /// app's Bicep names it where it is needed (an init container's Key Vault references, <see cref="Migrations"/>).
+        /// </summary>
+        public AzureUserAssignedIdentityResource AdditionalIdentity(string purpose)
+        {
+            ArgumentNullException.ThrowIfNull(app);
+            ArgumentException.ThrowIfNullOrWhiteSpace(purpose);
 
-    /// <summary>
-    /// A further identity of an app's, <c>&lt;app&gt;-&lt;purpose&gt;-identity</c>, which is not the one it runs under: the
-    /// app's Bicep names it where it is needed (an init container's Key Vault references, <see cref="Migrations"/>).
-    /// </summary>
-    public static AzureUserAssignedIdentityResource AdditionalIdentity<T>(this IResourceBuilder<T> app, string purpose)
-        where T : IComputeResource
-    {
-        ArgumentNullException.ThrowIfNull(app);
-        ArgumentException.ThrowIfNullOrWhiteSpace(purpose);
-
-        var name = $"{app.Resource.Name}-{purpose}-identity";
-        return app.ApplicationBuilder.Resources.OfType<AzureUserAssignedIdentityResource>().SingleOrDefault(identity => identity.Name == name)
-            ?? app.ApplicationBuilder.AddResource(new AzureUserAssignedIdentityResource(name)).Resource;
+            var name = $"{app.Resource.Name}-{purpose}-identity";
+            return app.ApplicationBuilder.Resources.OfType<AzureUserAssignedIdentityResource>().SingleOrDefault(identity => identity.Name == name)
+                ?? app.ApplicationBuilder.AddResource(new AzureUserAssignedIdentityResource(name)).Resource;
+        }
     }
 }

@@ -26,7 +26,11 @@ public sealed class AzureBlobWrites : IBlobWrites
         container = new Lazy<BlobContainerClient>(() => ModuleBlobContainer.From(configuration));
     }
 
-    public async Task<BlobWriteOutcome> CreateAsync(BlobName name, BinaryData content, string contentType, CancellationToken cancellationToken)
+    public async Task<BlobWriteOutcome> CreateAsync(
+        BlobName name,
+        BinaryData content,
+        string contentType,
+        CancellationToken cancellationToken)
     {
         Ensure.That(name).IsNotNull();
         Ensure.That(content).IsNotNull();

@@ -17,9 +17,24 @@ public sealed class UnannouncedTestFailures(IDocumentStore store) : IUnannounced
     /// <summary>Marten's stored name of <see cref="AttemptSubmitted"/>.</summary>
     public const string SweptEventType = "attempt_submitted";
 
-    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(DateTimeOffset storedFrom, DateTimeOffset storedUntil, long after, int limit, CancellationToken cancellationToken) =>
-        UnannouncedEvents.FindAsync(store, AssessmentAggregateStore.Schema, SweptEventType, storedFrom, storedUntil, after, limit, cancellationToken);
+    public Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken) =>
+        UnannouncedEvents.FindAsync(
+            store,
+            AssessmentAggregateStore.Schema,
+            SweptEventType,
+            storedFrom,
+            storedUntil,
+            after,
+            limit,
+            cancellationToken);
 
-    public Task<StoredExaminationEvent<AttemptSubmitted>> LoadAsync(UnannouncedEvent found, CancellationToken cancellationToken) =>
+    public Task<StoredExaminationEvent<AttemptSubmitted>> LoadAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken) =>
         StoredExaminationEvents.LoadAsync<AttemptSubmitted>(store, found, cancellationToken);
 }

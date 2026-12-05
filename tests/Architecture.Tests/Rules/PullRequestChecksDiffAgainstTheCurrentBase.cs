@@ -32,13 +32,17 @@ public sealed class PullRequestChecksDiffAgainstTheCurrentBase : IArchitectureRu
                 var steps = Workflows.Steps(node).ToList();
                 for (var index = 0; index < steps.Count; index++)
                 {
-                    foreach (var (variable, value) in Workflows.Env(steps[index]).Where(entry => entry.Value.Contains(EventBase, StringComparison.Ordinal)))
+                    foreach (var (variable, value) in Workflows.Env(steps[index]).Where(entry => entry.Value.Contains(
+                        EventBase,
+                        StringComparison.Ordinal)))
                     {
                         violations.Add($".github/workflows/{name}: job {job}, step {index + 1} ({Workflows.Scalar(steps[index], "name") ?? "unnamed"}) sets {variable} to {value}; use origin/${{{{ github.base_ref }}}}.");
                     }
                 }
 
-                foreach (var (variable, value) in Workflows.Env(node).Where(entry => entry.Value.Contains(EventBase, StringComparison.Ordinal)))
+                foreach (var (variable, value) in Workflows.Env(node).Where(entry => entry.Value.Contains(
+                    EventBase,
+                    StringComparison.Ordinal)))
                 {
                     violations.Add($".github/workflows/{name}: job {job} sets {variable} to {value}; use origin/${{{{ github.base_ref }}}}.");
                 }
@@ -57,10 +61,15 @@ public sealed class PullRequestChecksDiffAgainstTheCurrentBase : IArchitectureRu
             directory = directory.Parent;
         }
 
-        var workflows = Path.Combine(directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory."), ".github", "workflows");
+        var workflows = Path.Combine(
+            directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory."),
+            ".github",
+            "workflows");
         return Directory.Exists(workflows)
             ? Directory.EnumerateFiles(workflows)
-                .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(".yaml", StringComparison.Ordinal))
+                .Where(path => path.EndsWith(".yml", StringComparison.Ordinal) || path.EndsWith(
+                    ".yaml",
+                    StringComparison.Ordinal))
                 .Select(Path.GetFileName)
                 .OfType<string>()
                 .Order(StringComparer.Ordinal)

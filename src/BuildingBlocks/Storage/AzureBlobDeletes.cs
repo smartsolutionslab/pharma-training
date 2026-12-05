@@ -24,13 +24,18 @@ public sealed class AzureBlobDeletes : IBlobDeletes
         container = new Lazy<BlobContainerClient>(() => ModuleBlobContainer.From(configuration));
     }
 
-    public async Task DeleteAsync(BlobName name, CancellationToken cancellationToken)
+    public async Task DeleteAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
         Ensure.That(name).IsNotNull();
 
         try
         {
-            await container.Value.GetBlobClient(name.Value).DeleteAsync(DeleteSnapshotsOption.IncludeSnapshots, conditions: null, cancellationToken);
+            await container.Value.GetBlobClient(name.Value).DeleteAsync(
+                DeleteSnapshotsOption.IncludeSnapshots,
+                conditions: null,
+                cancellationToken);
         }
         catch (RequestFailedException failed) when (failed.Status == NotFound && failed.ErrorCode == BlobErrorCode.BlobNotFound)
         {

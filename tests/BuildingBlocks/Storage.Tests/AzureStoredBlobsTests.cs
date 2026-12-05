@@ -34,10 +34,14 @@ public sealed class AzureStoredBlobsTests : IDisposable
     {
         service.AnswerWith(HttpStatusCode.NotFound, "BlobNotFound");
 
-        var found = await Blobs().FindAsync(BlobName.From("course-versions/handout.pdf"), TestContext.Current.CancellationToken);
+        var found = await Blobs().FindAsync(
+            BlobName.From("course-versions/handout.pdf"),
+            TestContext.Current.CancellationToken);
 
         found.HasValue.ShouldBeFalse();
-        service.Requests.ShouldBe(1, "the storage service was asked, so absence is its answer, not the reader's blindness");
+        service.Requests.ShouldBe(
+            1,
+            "the storage service was asked, so absence is its answer, not the reader's blindness");
     }
 
     [Fact]
@@ -71,7 +75,9 @@ public sealed class AzureStoredBlobsTests : IDisposable
         var start = await Blobs().ReadStartAsync(Found(), 8, TestContext.Current.CancellationToken);
 
         start.Length.ShouldBe(0);
-        service.Requests.ShouldBe(1, "the storage service was asked, so no bytes is its answer, not the reader's blindness");
+        service.Requests.ShouldBe(
+            1,
+            "the storage service was asked, so no bytes is its answer, not the reader's blindness");
     }
 
     [Fact]
@@ -103,12 +109,16 @@ public sealed class AzureStoredBlobsTests : IDisposable
         service.Hold(BlobETag, "%PDF-1.7"u8.ToArray());
         var blobs = Blobs();
 
-        var found = await blobs.FindAsync(BlobName.From("course-versions/handout.pdf"), TestContext.Current.CancellationToken);
+        var found = await blobs.FindAsync(
+            BlobName.From("course-versions/handout.pdf"),
+            TestContext.Current.CancellationToken);
         found.HasValue.ShouldBeTrue("the service holds the blob");
         var start = await blobs.ReadStartAsync(found.Value, 8, TestContext.Current.CancellationToken);
 
         start.ToArray().ShouldBe("%PDF-1.7"u8.ToArray());
-        service.IfMatchOfReads.ShouldBe([BlobETag], "the bytes checked must be the bytes of the blob whose properties were checked, not of one put after it");
+        service.IfMatchOfReads.ShouldBe(
+            [BlobETag],
+            "the bytes checked must be the bytes of the blob whose properties were checked, not of one put after it");
     }
 
     [Fact]
@@ -117,26 +127,40 @@ public sealed class AzureStoredBlobsTests : IDisposable
         service.Hold(BlobETag, "%PDF-1.7"u8.ToArray());
         var blobs = Blobs();
 
-        var found = await blobs.FindAsync(BlobName.From("course-versions/handout.pdf"), TestContext.Current.CancellationToken);
+        var found = await blobs.FindAsync(
+            BlobName.From("course-versions/handout.pdf"),
+            TestContext.Current.CancellationToken);
         found.HasValue.ShouldBeTrue("the service holds the blob");
         // Another PUT under the name between the lookup and the read: the service refuses the read for the old ETag.
         service.AnswerReadsWith(HttpStatusCode.PreconditionFailed, "ConditionNotMet");
         var start = await blobs.ReadStartAsync(found.Value, 8, TestContext.Current.CancellationToken);
 
-        start.Length.ShouldBe(0, "no bytes, so the module refuses the upload rather than check the old version's properties against the new one's bytes");
+        start.Length.ShouldBe(
+            0,
+            "no bytes, so the module refuses the upload rather than check the old version's properties against the new one's bytes");
         service.IfMatchOfReads.ShouldBe([BlobETag]);
     }
 
     [Fact]
     public async Task A_blob_is_found_with_the_content_disposition_and_encoding_its_uploader_set()
     {
-        service.Hold(BlobETag, "%PDF-1.7"u8.ToArray(), contentDisposition: "attachment; filename=handout.html", contentEncoding: "gzip");
+        service.Hold(
+            BlobETag,
+            "%PDF-1.7"u8.ToArray(),
+            contentDisposition: "attachment; filename=handout.html",
+            contentEncoding: "gzip");
 
-        var found = await Blobs().FindAsync(BlobName.From("course-versions/handout.pdf"), TestContext.Current.CancellationToken);
+        var found = await Blobs().FindAsync(
+            BlobName.From("course-versions/handout.pdf"),
+            TestContext.Current.CancellationToken);
 
         found.HasValue.ShouldBeTrue("the service holds the blob");
-        found.Value.ContentDisposition.ShouldBe("attachment; filename=handout.html", "a read URL serves it back, so the module must see it to refuse it");
-        found.Value.ContentEncoding.ShouldBe("gzip", "a read URL serves it back, so the module must see it to refuse it");
+        found.Value.ContentDisposition.ShouldBe(
+            "attachment; filename=handout.html",
+            "a read URL serves it back, so the module must see it to refuse it");
+        found.Value.ContentEncoding.ShouldBe(
+            "gzip",
+            "a read URL serves it back, so the module must see it to refuse it");
     }
 
     [Fact]
@@ -144,7 +168,9 @@ public sealed class AzureStoredBlobsTests : IDisposable
     {
         service.Hold(BlobETag, "%PDF-1.7"u8.ToArray());
 
-        var found = await Blobs().FindAsync(BlobName.From("course-versions/handout.pdf"), TestContext.Current.CancellationToken);
+        var found = await Blobs().FindAsync(
+            BlobName.From("course-versions/handout.pdf"),
+            TestContext.Current.CancellationToken);
 
         found.HasValue.ShouldBeTrue("the service holds the blob");
         found.Value.ContentDisposition.ShouldBeNull();
@@ -233,7 +259,11 @@ public sealed class AzureStoredBlobsTests : IDisposable
             }
         }
 
-        public void Hold(string etag, byte[] content, string? contentDisposition = null, string? contentEncoding = null)
+        public void Hold(
+            string etag,
+            byte[] content,
+            string? contentDisposition = null,
+            string? contentEncoding = null)
         {
             heldETag = etag;
             heldContent = content;
@@ -241,13 +271,17 @@ public sealed class AzureStoredBlobsTests : IDisposable
             heldContentEncoding = contentEncoding;
         }
 
-        public void AnswerReadsWith(HttpStatusCode status, string errorCode)
+        public void AnswerReadsWith(
+            HttpStatusCode status,
+            string errorCode)
         {
             readStatus = status;
             readErrorCode = errorCode;
         }
 
-        public void AnswerWith(HttpStatusCode status, string errorCode)
+        public void AnswerWith(
+            HttpStatusCode status,
+            string errorCode)
         {
             this.status = status;
             this.errorCode = errorCode;

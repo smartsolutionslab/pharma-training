@@ -19,7 +19,9 @@ public sealed record ScorePercent : IValueObject<int>
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would.</summary>
-    public static bool TryFrom(int value, [NotNullWhen(true)] out ScorePercent? result)
+    public static bool TryFrom(
+        int value,
+        [NotNullWhen(true)] out ScorePercent? result)
     {
         result = value is >= Minimum and <= Maximum ? new ScorePercent(value) : null;
         return result is not null;

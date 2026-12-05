@@ -39,7 +39,9 @@ public sealed class KeycloakAccountsResilienceTests
 
         await FindThroughTheHostAsync(keycloak);
 
-        keycloak.Count(HttpMethod.Post, TokenUri).ShouldBe(1, "a POST gets one attempt; Wolverine retries the consumer instead");
+        keycloak.Count(HttpMethod.Post, TokenUri).ShouldBe(
+            1,
+            "a POST gets one attempt; Wolverine retries the consumer instead");
     }
 
     [Fact]
@@ -49,7 +51,9 @@ public sealed class KeycloakAccountsResilienceTests
 
         await FindThroughTheHostAsync(keycloak);
 
-        keycloak.Count(HttpMethod.Get, UserUri).ShouldBe(4, "one attempt plus the standard handler's three retries: the pipeline is attached");
+        keycloak.Count(HttpMethod.Get, UserUri).ShouldBe(
+            4,
+            "one attempt plus the standard handler's three retries: the pipeline is attached");
     }
 
     private async Task FindThroughTheHostAsync(FakeKeycloak keycloak)
@@ -79,7 +83,9 @@ public sealed class KeycloakAccountsResilienceTests
             await using var provider = builder.Services.BuildServiceProvider();
             var accounts = provider.GetRequiredService<IAccounts>();
 
-            await Should.ThrowAsync<AccountsUnavailableException>(() => accounts.FindAsync(person, TestContext.Current.CancellationToken));
+            await Should.ThrowAsync<AccountsUnavailableException>(() => accounts.FindAsync(
+                person,
+                TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -88,11 +94,17 @@ public sealed class KeycloakAccountsResilienceTests
     }
 
     /// <summary>Answers the token request and the user read with fixed statuses, and counts every request by method and URI.</summary>
-    private sealed class FakeKeycloak(string tokenUri, HttpStatusCode token, string userUri, HttpStatusCode user) : HttpMessageHandler
+    private sealed class FakeKeycloak(
+        string tokenUri,
+        HttpStatusCode token,
+        string userUri,
+        HttpStatusCode user) : HttpMessageHandler
     {
         private readonly List<(HttpMethod Method, string Uri)> requests = [];
 
-        public int Count(HttpMethod method, string uri)
+        public int Count(
+            HttpMethod method,
+            string uri)
         {
             lock (requests)
             {
@@ -100,7 +112,9 @@ public sealed class KeycloakAccountsResilienceTests
             }
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             var uri = request.RequestUri?.AbsoluteUri ?? string.Empty;
             lock (requests)
@@ -110,18 +124,31 @@ public sealed class KeycloakAccountsResilienceTests
 
             if (uri == tokenUri)
             {
-                return Task.FromResult(Answer(request, token, """{"access_token":"minted-access-token","token_type":"Bearer"}"""));
+                return Task.FromResult(Answer(
+                    request,
+                    token,
+                    """{"access_token":"minted-access-token","token_type":"Bearer"}"""));
             }
 
             if (uri == userUri)
             {
-                return Task.FromResult(Answer(request, user, """{"username":"someone","email":"someone@example.org","emailVerified":true}"""));
+                return Task.FromResult(Answer(
+                    request,
+                    user,
+                    """{"username":"someone","email":"someone@example.org","emailVerified":true}"""));
             }
 
             return Task.FromResult(Answer(request, HttpStatusCode.NotFound, "{}"));
         }
 
-        private static HttpResponseMessage Answer(HttpRequestMessage request, HttpStatusCode status, string json) =>
-            new(status) { RequestMessage = request, Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        private static HttpResponseMessage Answer(
+            HttpRequestMessage request,
+            HttpStatusCode status,
+            string json) =>
+            new(status)
+            {
+                RequestMessage = request,
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            };
     }
 }

@@ -171,7 +171,11 @@ public class LearningProgressConsumerTests
             CourseVersionId = Emptied(field, nameof(started.CourseVersionId), started.CourseVersionId),
         };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => new LearningSessionStartedV1Consumer(store, progress, store, time).HandleAsync(started, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new LearningSessionStartedV1Consumer(
+            store,
+            progress,
+            store,
+            time).HandleAsync(started, TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         assignment.Status.ShouldBe(AssignmentStatus.Open);
@@ -197,7 +201,10 @@ public class LearningProgressConsumerTests
             CourseVersionId = Emptied(field, nameof(completed.CourseVersionId), completed.CourseVersionId),
         };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => new ContentCompletedV1Consumer(store, store, time).HandleAsync(completed, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new ContentCompletedV1Consumer(
+            store,
+            store,
+            time).HandleAsync(completed, TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         assignment.TestAccess.ShouldBe(TestAccess.LockedAfterFailedAttempts);
@@ -222,7 +229,10 @@ public class LearningProgressConsumerTests
             CourseVersionId = Emptied(field, nameof(exhausted.CourseVersionId), exhausted.CourseVersionId),
         };
 
-        var refused = await Should.ThrowAsync<GuardException>(() => new AttemptsExhaustedV1Consumer(store, store, time).HandleAsync(exhausted, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => new AttemptsExhaustedV1Consumer(
+            store,
+            store,
+            time).HandleAsync(exhausted, TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         assignment.TestAccess.ShouldBe(TestAccess.Available);
@@ -234,9 +244,17 @@ public class LearningProgressConsumerTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        await Should.ThrowAsync<GuardException>(() => new LearningSessionStartedV1Consumer(store, progress, store, time).HandleAsync(null!, cancellationToken));
-        await Should.ThrowAsync<GuardException>(() => new ContentCompletedV1Consumer(store, store, time).HandleAsync(null!, cancellationToken));
-        await Should.ThrowAsync<GuardException>(() => new AttemptsExhaustedV1Consumer(store, store, time).HandleAsync(null!, cancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new LearningSessionStartedV1Consumer(
+            store,
+            progress,
+            store,
+            time).HandleAsync(null!, cancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new ContentCompletedV1Consumer(store, store, time).HandleAsync(
+            null!,
+            cancellationToken));
+        await Should.ThrowAsync<GuardException>(() => new AttemptsExhaustedV1Consumer(store, store, time).HandleAsync(
+            null!,
+            cancellationToken));
 
         store.Commits.ShouldBe(0);
     }
@@ -278,9 +296,16 @@ public class LearningProgressConsumerTests
 
     private static DateTimeOffset At(int hoursAfterMonday) => Monday.AddHours(hoursAfterMonday);
 
-    private static Guid Emptied(string field, string name, Guid value) => field == name ? Guid.Empty : value;
+    private static Guid Emptied(
+        string field,
+        string name,
+        Guid value) => field == name ? Guid.Empty : value;
 
-    private static IntegrationEvent Event(string kind, Guid personId, Guid courseId, DateTimeOffset occurredAt) =>
+    private static IntegrationEvent Event(
+        string kind,
+        Guid personId,
+        Guid courseId,
+        DateTimeOffset occurredAt) =>
         kind switch
         {
             "Started" => LearningEvents.Started(personId, courseId, occurredAt),
@@ -290,7 +315,9 @@ public class LearningProgressConsumerTests
         };
 
     /// <summary>A stored assignment of the learner and course, in a pharmacy of its own, assigned on Monday.</summary>
-    private Assignment Assign(Guid learner, Guid course)
+    private Assignment Assign(
+        Guid learner,
+        Guid course)
     {
         var assignment = Assignment.Assign(
             AssignmentId.New(),
@@ -310,9 +337,17 @@ public class LearningProgressConsumerTests
         var cancellationToken = TestContext.Current.CancellationToken;
         return message switch
         {
-            LearningSessionStartedV1 started => new LearningSessionStartedV1Consumer(store, progress, store, time).HandleAsync(started, cancellationToken),
-            ContentCompletedV1 completed => new ContentCompletedV1Consumer(store, store, time).HandleAsync(completed, cancellationToken),
-            AttemptsExhaustedV1 exhausted => new AttemptsExhaustedV1Consumer(store, store, time).HandleAsync(exhausted, cancellationToken),
+            LearningSessionStartedV1 started => new LearningSessionStartedV1Consumer(
+                store,
+                progress,
+                store,
+                time).HandleAsync(started, cancellationToken),
+            ContentCompletedV1 completed => new ContentCompletedV1Consumer(store, store, time).HandleAsync(
+                completed,
+                cancellationToken),
+            AttemptsExhaustedV1 exhausted => new AttemptsExhaustedV1Consumer(store, store, time).HandleAsync(
+                exhausted,
+                cancellationToken),
             _ => throw new InvalidOperationException($"No consumer takes {message.GetType().Name}."),
         };
     }

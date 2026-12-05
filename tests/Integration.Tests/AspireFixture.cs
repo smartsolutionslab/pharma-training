@@ -105,7 +105,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
         var started = TimeProvider.System.GetTimestamp();
         // The demo seeder (#457) is off for the run: no test sees demo data or waits for it. DemoSeederTests runs it as a
         // process of its own against this run's endpoints.
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(["--DemoSeeder:Enabled=false"], timeout.Token);
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+            ["--DemoSeeder:Enabled=false"],
+            timeout.Token);
 
         // Tests start from empty containers: never a developer's data, never a password a volume remembers. The containers
         // end with the run, never a developer's persistent ones, which run mode keeps between runs (ContainerLifetimes).
@@ -144,7 +146,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
         var editorial = builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "editorial"));
         foreach (var setting in new[] { "ContentReview__PerMinute", "ContentReview__PerDay", "TestDraft__PerMinute", "TestDraft__PerDay" })
         {
-            editorial.WithEnvironment($"Editorial__ModelLimits__{setting}", EditorialModelLimit.ToString(CultureInfo.InvariantCulture));
+            editorial.WithEnvironment(
+                $"Editorial__ModelLimits__{setting}",
+                EditorialModelLimit.ToString(CultureInfo.InvariantCulture));
         }
 
         // The run uses four eyes (docs/adr/0007, #246), so its refusals and another editor's publish are shown end to end
@@ -157,24 +161,34 @@ public sealed partial class AspireFixture : IAsyncLifetime
         // refuses. Every local caller reaches Certification from one address, the edge's, so every call of the run shares
         // one count: only that collection calls /certification/verify, and it leaves the minute's window reset.
         var certification = builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "certification"));
-        certification.WithEnvironment("Certification__VerificationLimits__PerMinute", CertificationVerificationLimit.ToString(CultureInfo.InvariantCulture));
-        certification.WithEnvironment("Certification__VerificationLimits__PerDay", CertificationVerificationDailyLimit.ToString(CultureInfo.InvariantCulture));
+        certification.WithEnvironment(
+            "Certification__VerificationLimits__PerMinute",
+            CertificationVerificationLimit.ToString(CultureInfo.InvariantCulture));
+        certification.WithEnvironment(
+            "Certification__VerificationLimits__PerDay",
+            CertificationVerificationDailyLimit.ToString(CultureInfo.InvariantCulture));
 
         // Certification purges an erased person's retained certificates once no pharmacy keeps them (#115, slice 5), once a
         // day by default; the run purges every ErasedCertificatePurgeInterval, so PersonErasureTests sees a shortened
         // period take effect within seconds.
-        certification.WithEnvironment("Certification__ErasedCertificatePurge__Interval", ErasedCertificatePurgeInterval.ToString("c", CultureInfo.InvariantCulture));
+        certification.WithEnvironment(
+            "Certification__ErasedCertificatePurge__Interval",
+            ErasedCertificatePurgeInterval.ToString("c", CultureInfo.InvariantCulture));
 
         // The accept tests accept as employee-a up to about 15 times in quick succession, more than the default 10 a minute
         // (docs/adr/0004), so the run raises the per-minute accept limit to OrganisationAcceptsPerMinute; every user stays
         // under it, and only OrganisationAcceptLimitTests accepts as visitor, to reach it.
         var organisation = builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "organisation"));
-        organisation.WithEnvironment("Organisation__AcceptLimit__PerMinute", OrganisationAcceptsPerMinute.ToString(CultureInfo.InvariantCulture));
+        organisation.WithEnvironment(
+            "Organisation__AcceptLimit__PerMinute",
+            OrganisationAcceptsPerMinute.ToString(CultureInfo.InvariantCulture));
 
         // Every invite and renewal as owner counts on owner's one sender tally (#265), about 50 a run and growing, more
         // than the default 100 a day would leave room for. The run raises the cap to InvitationMailsPerSenderPerDay, and
         // OrganisationMailRecipientAndSenderLimitsTests reaches it with editor-b, a user only it invites as.
-        organisation.WithEnvironment("Organisation__InvitationLimits__MailsPerSenderPerDay", InvitationMailsPerSenderPerDay.ToString(CultureInfo.InvariantCulture));
+        organisation.WithEnvironment(
+            "Organisation__InvitationLimits__MailsPerSenderPerDay",
+            InvitationMailsPerSenderPerDay.ToString(CultureInfo.InvariantCulture));
 
         // The announcement sweeps (#277) announce a stored ContentCompleted or ExaminationPassed whose announcement never
         // left once it is older than the grace period, every interval. The defaults (a minute, two minutes) would keep
@@ -185,8 +199,12 @@ public sealed partial class AspireFixture : IAsyncLifetime
         foreach (var (service, module) in new[] { ("learning", "Learning"), ("assessment", "Assessment") })
         {
             var sweeping = builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == service));
-            sweeping.WithEnvironment($"{module}__AnnouncementSweep__Interval", AnnouncementSweepInterval.ToString("c", CultureInfo.InvariantCulture));
-            sweeping.WithEnvironment($"{module}__AnnouncementSweep__GracePeriod", AnnouncementGracePeriod.ToString("c", CultureInfo.InvariantCulture));
+            sweeping.WithEnvironment(
+                $"{module}__AnnouncementSweep__Interval",
+                AnnouncementSweepInterval.ToString("c", CultureInfo.InvariantCulture));
+            sweeping.WithEnvironment(
+                $"{module}__AnnouncementSweep__GracePeriod",
+                AnnouncementGracePeriod.ToString("c", CultureInfo.InvariantCulture));
         }
 
         // The sweeps of erased persons' messages (#439) remove the dead letters and handled envelopes of a tombstoned
@@ -196,7 +214,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
         foreach (var (service, module) in new[] { ("compliance", "Compliance"), ("learning", "Learning"), ("certification", "Certification") })
         {
             builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == service))
-                .WithEnvironment($"{module}__ErasedPersonMessageSweep__Interval", ErasedPersonMessageSweepInterval.ToString("c", CultureInfo.InvariantCulture));
+                .WithEnvironment(
+                    $"{module}__ErasedPersonMessageSweep__Interval",
+                    ErasedPersonMessageSweepInterval.ToString("c", CultureInfo.InvariantCulture));
         }
 
         // A service host is every project resource no other resource waits to complete; the migration runners finish by
@@ -251,7 +271,11 @@ public sealed partial class AspireFixture : IAsyncLifetime
         serviceLogs = ServiceLogs.Watch(app, Services, stopWatching.Token);
         if (trace is not null)
         {
-            messagingLog = ResourceLogFile.Write(app, MessagingResource, ServiceBusTrace.MessagingLog(trace), stopWatching.Token);
+            messagingLog = ResourceLogFile.Write(
+                app,
+                MessagingResource,
+                ServiceBusTrace.MessagingLog(trace),
+                stopWatching.Token);
         }
 
         await app.StartAsync(timeout.Token);
@@ -267,11 +291,15 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// Waits until every service host is healthy, so no test meets a service still starting; one that never gets there
     /// fails the start, named with its last state, instead of leaving tests to time out against it one by one (#543).
     /// </summary>
-    private async Task WaitUntilEveryServiceIsHealthyAsync(DistributedApplication application, CancellationToken cancellationToken)
+    private async Task WaitUntilEveryServiceIsHealthyAsync(
+        DistributedApplication application,
+        CancellationToken cancellationToken)
     {
         try
         {
-            await Task.WhenAll(Services.Select(service => application.ResourceNotifications.WaitForResourceHealthyAsync(service, cancellationToken)));
+            await Task.WhenAll(Services.Select(service => application.ResourceNotifications.WaitForResourceHealthyAsync(
+                service,
+                cancellationToken)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -281,7 +309,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
     }
 
     /// <summary>Records and logs each time a service host stops: enters Exited, Finished or FailedToStart from another state.</summary>
-    private async Task WatchServicesAsync(DistributedApplication application, CancellationToken cancellationToken)
+    private async Task WatchServicesAsync(
+        DistributedApplication application,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -289,16 +319,18 @@ public sealed partial class AspireFixture : IAsyncLifetime
             {
                 var service = change.Resource.Name;
                 var state = change.Snapshot.State?.Text;
-                if (state is null || !Services.Contains(service, StringComparer.Ordinal))
-                {
-                    continue;
-                }
+                if (state is null || !Services.Contains(service, StringComparer.Ordinal)) continue;
 
                 var previous = serviceStates.GetValueOrDefault(service);
                 serviceStates[service] = state;
                 if (KnownResourceStates.TerminalStates.Contains(state) && previous != state)
                 {
-                    var stop = new ServiceStop(service, state, change.Snapshot.ExitCode, TimeProvider.System.GetUtcNow(), MemorySnapshot.Take());
+                    var stop = new ServiceStop(
+                        service,
+                        state,
+                        change.Snapshot.ExitCode,
+                        TimeProvider.System.GetUtcNow(),
+                        MemorySnapshot.Take());
                     serviceStops.Enqueue(stop);
                     LogServiceStopped(logger!, stop.Service, stop.State, stop.ExitCode, stop.At, stop.Memory);
                 }
@@ -316,7 +348,13 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// The stop that refuses the request (#580, #584): the edge's while it is stopped, else that of the service the request
     /// names behind the edge, with or without its <c>/api</c> prefix, while that host is stopped (<see cref="StoppedServiceLookup"/>).
     /// </summary>
-    private ServiceStop? StopOf(Uri request) => StoppedServiceLookup.StopFor(request, edge, EdgeResource, Services, serviceStates, serviceStops);
+    private ServiceStop? StopOf(Uri request) => StoppedServiceLookup.StopFor(
+        request,
+        edge,
+        EdgeResource,
+        Services,
+        serviceStates,
+        serviceStops);
 
     /// <summary>A client calling the host as a realm user; local users' passwords equal their names.</summary>
     public async Task<HttpClient> CreateHostClientAsync(string user)
@@ -339,7 +377,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
             ["username"] = user,
             ["password"] = user,
         });
-        using var response = await identity.PostAsync(new Uri("/realms/pharma-training/protocol/openid-connect/token", UriKind.Relative), form);
+        using var response = await identity.PostAsync(
+            new Uri("/realms/pharma-training/protocol/openid-connect/token", UriKind.Relative),
+            form);
         response.EnsureSuccessStatusCode();
         var token = await response.Content.ReadFromJsonAsync<TokenResponse>()
             ?? throw new InvalidOperationException("The realm returned no token.");
@@ -381,10 +421,19 @@ public sealed partial class AspireFixture : IAsyncLifetime
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Service host {Service} stopped: {State}, exit code {ExitCode}, at {At:O}. Memory then: {Memory}. A test may stop one on purpose (ComplianceRestart); any other stop fails its service's requests through the edge at once (#543, #580).")]
-    private static partial void LogServiceStopped(ILogger logger, string service, string state, int? exitCode, DateTimeOffset at, MemorySnapshot? memory);
+    private static partial void LogServiceStopped(
+        ILogger logger,
+        string service,
+        string state,
+        int? exitCode,
+        DateTimeOffset at,
+        MemorySnapshot? memory);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The application started in {Elapsed} (limit {StartupTimeout})")]
-    private static partial void LogStarted(ILogger logger, TimeSpan elapsed, TimeSpan startupTimeout);
+    private static partial void LogStarted(
+        ILogger logger,
+        TimeSpan elapsed,
+        TimeSpan startupTimeout);
 
     private sealed record TokenResponse([property: JsonPropertyName("access_token")] string AccessToken);
 }

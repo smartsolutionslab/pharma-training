@@ -15,7 +15,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
 
 public sealed class CertificationModule : IModule
 {
-    public void AddServices(IServiceCollection services, IConfiguration configuration)
+    public void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddModuleInfrastructure<CertificationModule>(configuration);
 
@@ -37,7 +39,11 @@ public sealed class CertificationModule : IModule
         // Removes the dead letters and handled envelopes of an erased person's membership messages that arrive after the
         // erasure's purge (#439, docs/adr/0036), and those of a membership message its consumers dropped, under
         // Certification:ErasedPersonMessageSweep.
-        services.AddErasedPersonMessageSweep(configuration, "Certification", CertificationDbContext.Schema, PersonalMessages.Types);
+        services.AddErasedPersonMessageSweep(
+            configuration,
+            "Certification",
+            CertificationDbContext.Schema,
+            PersonalMessages.Types);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) =>

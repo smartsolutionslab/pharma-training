@@ -22,7 +22,9 @@ internal static class ModuleBlobContainer
     private static readonly string[] EndpointKeys = ["Endpoint", "BlobEndpoint"];
 
     /// <summary>The container, to read what lies in it, or to write into it, with the client options given.</summary>
-    public static BlobContainerClient From(IConfiguration configuration, BlobClientOptions? options = null)
+    public static BlobContainerClient From(
+        IConfiguration configuration,
+        BlobClientOptions? options = null)
     {
         var location = Locate(configuration);
         var service = location.AccountConnectionString is { } account
@@ -66,7 +68,9 @@ internal static class ModuleBlobContainer
                 $"ConnectionStrings:{ConnectionStringName} names no container ({ContainerNameKey}=...); it must be the module's own '<module>-blobs' resource from the AppHost, not the storage account's.");
         }
 
-        var endpoint = EndpointKeys.Select(key => Value(parts, key)).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        var endpoint = EndpointKeys.Select(key => Value(
+            parts,
+            key)).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
         if (!string.IsNullOrWhiteSpace(Value(parts, AccountKeyKey)))
         {
             var account = string.Join(';', parts.Where(part => !IsKey(part, ContainerNameKey)));
@@ -82,10 +86,16 @@ internal static class ModuleBlobContainer
         return new ModuleBlobLocation(containerName, AccountConnectionString: null, serviceUri);
     }
 
-    private static string? Value(IEnumerable<string> parts, string key) =>
-        parts.Where(part => IsKey(part, key)).Select(part => part[(part.IndexOf('=', StringComparison.Ordinal) + 1)..].Trim()).FirstOrDefault();
+    private static string? Value(
+        IEnumerable<string> parts,
+        string key) =>
+        parts.Where(part => IsKey(part, key)).Select(part => part[(part.IndexOf(
+            '=',
+            StringComparison.Ordinal) + 1)..].Trim()).FirstOrDefault();
 
-    private static bool IsKey(string part, string key) =>
+    private static bool IsKey(
+        string part,
+        string key) =>
         part.IndexOf('=', StringComparison.Ordinal) is var separator and > 0
             && string.Equals(part[..separator].Trim(), key, StringComparison.OrdinalIgnoreCase);
 }

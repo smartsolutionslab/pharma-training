@@ -33,10 +33,7 @@ public static class ErrorCodeCatalog
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "build.proj")))
-            {
-                return directory.FullName;
-            }
+            if (File.Exists(Path.Combine(directory.FullName, "build.proj"))) return directory.FullName;
         }
 
         throw new InvalidOperationException("No build.proj above " + AppContext.BaseDirectory);

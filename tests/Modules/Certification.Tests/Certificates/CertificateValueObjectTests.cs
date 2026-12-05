@@ -67,7 +67,9 @@ public class CertificateValueObjectTests
     [InlineData("", 1)]
     [InlineData("   ", 1)]
     [InlineData("a", 101)]
-    public void A_blank_or_too_long_holder_name_is_refused(string? name, int repeat)
+    public void A_blank_or_too_long_holder_name_is_refused(
+        string? name,
+        int repeat)
     {
         Should.Throw<GuardException>(() => HolderName.From(Repeated(name, repeat)!));
     }
@@ -87,7 +89,9 @@ public class CertificateValueObjectTests
     [InlineData("", 1)]
     [InlineData("   ", 1)]
     [InlineData("a", 151)]
-    public void A_blank_or_too_long_course_title_is_refused(string? title, int repeat)
+    public void A_blank_or_too_long_course_title_is_refused(
+        string? title,
+        int repeat)
     {
         Should.Throw<GuardException>(() => CourseTitle.From(Repeated(title, repeat)!));
     }
@@ -148,7 +152,9 @@ public class CertificateValueObjectTests
     [InlineData("                        ", 1)]
     [InlineData("k", 23)]
     [InlineData("k", 65)]
-    public void Try_from_refuses_a_missing_blank_short_or_long_verification_code_without_throwing(string? value, int repeat)
+    public void Try_from_refuses_a_missing_blank_short_or_long_verification_code_without_throwing(
+        string? value,
+        int repeat)
     {
         var refused = false;
 
@@ -173,7 +179,9 @@ public class CertificateValueObjectTests
     [InlineData("", 1)]
     [InlineData("   ", 1)]
     [InlineData("a", 1025)]
-    public void A_blank_or_too_long_document_reference_is_refused(string? location, int repeat)
+    public void A_blank_or_too_long_document_reference_is_refused(
+        string? location,
+        int repeat)
     {
         Should.Throw<GuardException>(() => DocumentReference.From(Repeated(location, repeat)!));
     }
@@ -244,7 +252,9 @@ public class CertificateValueObjectTests
     [InlineData("2027-03-01T23:30:00Z", "2027-03-02")]
     [InlineData("2027-07-01T21:59:00Z", "2027-07-01")]
     [InlineData("2027-07-01T22:00:00Z", "2027-07-02")]
-    public void The_day_in_germany_follows_german_local_time(string instant, string day)
+    public void The_day_in_germany_follows_german_local_time(
+        string instant,
+        string day)
     {
         var timestamp = Timestamp.From(DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture));
 
@@ -286,11 +296,16 @@ public class CertificateValueObjectTests
     [InlineData("2028-01-31", 1, "2028-02-29")]
     [InlineData("2028-02-29", 12, "2029-02-28")]
     [InlineData("2027-03-02", 24, "2029-03-02")]
-    public void Plus_adds_the_months_and_a_day_the_shorter_month_lacks_becomes_its_last(string day, int months, string expected)
+    public void Plus_adds_the_months_and_a_day_the_shorter_month_lacks_becomes_its_last(
+        string day,
+        int months,
+        string expected)
     {
         var date = CalendarDate.From(DateOnly.Parse(day, CultureInfo.InvariantCulture));
 
-        date.Plus(RecurrenceInterval.From(months)).ShouldBe(CalendarDate.From(DateOnly.Parse(expected, CultureInfo.InvariantCulture)));
+        date.Plus(RecurrenceInterval.From(months)).ShouldBe(CalendarDate.From(DateOnly.Parse(
+            expected,
+            CultureInfo.InvariantCulture)));
     }
 
     [Theory]
@@ -311,6 +326,8 @@ public class CertificateValueObjectTests
         CourseVersionNumber.Minimum.ShouldBe(1);
     }
 
-    private static string? Repeated(string? value, int repeat) =>
+    private static string? Repeated(
+        string? value,
+        int repeat) =>
         value is null ? null : string.Concat(Enumerable.Repeat(value, repeat));
 }

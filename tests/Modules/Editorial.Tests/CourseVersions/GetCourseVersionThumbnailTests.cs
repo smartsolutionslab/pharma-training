@@ -23,14 +23,18 @@ public class GetCourseVersionThumbnailTests
     [InlineData(".png", "image/png")]
     [InlineData(".jpg", "image/jpeg")]
     [InlineData(".webp", "image/webp")]
-    public async Task A_version_with_a_thumbnail_answers_a_fifteen_minute_attachment_url_of_its_type(string extension, string contentType)
+    public async Task A_version_with_a_thumbnail_answers_a_fifteen_minute_attachment_url_of_its_type(
+        string extension,
+        string contentType)
     {
         var version = Draft();
         var thumbnail = CourseVersionThumbnailTests.ThumbnailOf(version, extension);
         version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+            new GetCourseVersion(version.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
@@ -46,7 +50,9 @@ public class GetCourseVersionThumbnailTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(new GetCourseVersion(version.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+            new GetCourseVersion(version.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.IsSuccess.ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
         read.Value.ThumbnailUrl.ShouldBeNull();
@@ -56,7 +62,9 @@ public class GetCourseVersionThumbnailTests
     [Fact]
     public async Task An_unknown_version_signs_nothing()
     {
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(new GetCourseVersion(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+            new GetCourseVersion(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         read.IsFailure.ShouldBeTrue();
         urls.Reads.ShouldBeEmpty();

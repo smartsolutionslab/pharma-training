@@ -17,40 +17,46 @@ public static class ContainerAppsEnvironment
 
     private const string ApiVersion = "2025-07-01";
 
-    public static IDistributedApplicationBuilder AddContainerAppsEnvironment(this IDistributedApplicationBuilder builder)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        if (builder.ExecutionContext.IsPublishMode)
+        public IDistributedApplicationBuilder AddContainerAppsEnvironment()
         {
-            builder.AddAzureContainerAppEnvironment(Name)
-                .WithDashboard(builder.Environment.EnvironmentName == DatabaseServerSize.Staging)
-                .ConfigureInfrastructure(infrastructure =>
-                {
-                    var environment = infrastructure.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single();
-                    environment.ResourceVersion = ApiVersion;
-                    environment.PeerTrafficEncryptionIsEnabled = true;
-                    // In a virtual network of its own, reaching the database server and the Key Vault privately (#149).
-                    PrivateNetwork.InjectInto(infrastructure, environment);
-                });
-        }
+            ArgumentNullException.ThrowIfNull(builder);
 
-        return builder;
+            if (builder.ExecutionContext.IsPublishMode)
+            {
+                builder.AddAzureContainerAppEnvironment(Name)
+                    .WithDashboard(builder.Environment.EnvironmentName == DatabaseServerSize.Staging)
+                    .ConfigureInfrastructure(infrastructure =>
+                    {
+                        var environment = infrastructure.GetProvisionableResources().OfType<ContainerAppManagedEnvironment>().Single();
+                        environment.ResourceVersion = ApiVersion;
+                        environment.PeerTrafficEncryptionIsEnabled = true;
+                        // In a virtual network of its own, reaching the database server and the Key Vault privately (#149).
+                        PrivateNetwork.InjectInto(infrastructure, environment);
+                    });
+            }
+
+            return builder;
+        }
     }
 
-    /// <summary>
-    /// A container that must never run twice at once (the broker, Keycloak with its caches): its Container App keeps one
-    /// replica, never more. Every Container App keeps at least one, so nothing scales to zero.
-    /// </summary>
-    public static IResourceBuilder<T> WithSingleReplica<T>(this IResourceBuilder<T> container)
+    extension<T>(IResourceBuilder<T> container)
         where T : ContainerResource
     {
-        ArgumentNullException.ThrowIfNull(container);
-
-        return container.PublishAsAzureContainerApp((_, app) =>
+        /// <summary>
+        /// A container that must never run twice at once (the broker, Keycloak with its caches): its Container App keeps one
+        /// replica, never more. Every Container App keeps at least one, so nothing scales to zero.
+        /// </summary>
+        public IResourceBuilder<T> WithSingleReplica()
         {
-            app.Template.Scale.MinReplicas = 1;
-            app.Template.Scale.MaxReplicas = 1;
-        });
+            ArgumentNullException.ThrowIfNull(container);
+
+            return container.PublishAsAzureContainerApp((_, app) =>
+            {
+                app.Template.Scale.MinReplicas = 1;
+                app.Template.Scale.MaxReplicas = 1;
+            });
+        }
     }
 }

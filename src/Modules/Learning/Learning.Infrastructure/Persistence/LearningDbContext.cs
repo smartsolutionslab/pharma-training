@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Persistence;
 
-public sealed class LearningDbContext(DbContextOptions<LearningDbContext> options, IServiceProvider services)
+public sealed class LearningDbContext(
+    DbContextOptions<LearningDbContext> options,
+    IServiceProvider services)
     : ModuleDbContext(options, services, Schema)
 {
     /// <summary>The module's tables and its migrations history live in this schema.</summary>

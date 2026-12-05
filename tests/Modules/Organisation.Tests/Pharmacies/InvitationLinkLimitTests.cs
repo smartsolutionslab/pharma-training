@@ -37,7 +37,10 @@ public class InvitationLinkLimitTests
         for (var each = 0; each < Cap; each++)
         {
             var token = Token();
-            pharmacy.IssueInvitationLink(membership, token, Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
+            pharmacy.IssueInvitationLink(
+                membership,
+                token,
+                Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
             issued.Add(token);
         }
 
@@ -64,13 +67,18 @@ public class InvitationLinkLimitTests
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
         for (var each = 0; each < Cap; each++)
         {
-            pharmacy.IssueInvitationLink(membership, Token(), Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
+            pharmacy.IssueInvitationLink(
+                membership,
+                Token(),
+                Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
         }
 
         pharmacy.Stored(store);
 
         var thrown = await Should.ThrowAsync<Exception>(
-            () => Consumer().HandleAsync(new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value), TestContext.Current.CancellationToken),
+            () => Consumer().HandleAsync(
+                new InvitationMailRequestedV1(membership.Value, pharmacy.Id.Value),
+                TestContext.Current.CancellationToken),
             "the consumer returned quietly at the cap, so the message is neither retried nor dead-lettered");
 
         await mails.DidNotReceive().SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>());
@@ -90,8 +98,15 @@ public class InvitationLinkLimitTests
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());
 
-    private bool Accepts(Pharmacy pharmacy, InvitationToken token) =>
-        pharmacy.AcceptInvitation(token, PersonId.From(Guid.CreateVersion7()), DisplayName.From("Anna Berger"), Anna, Now()).IsSuccess;
+    private bool Accepts(
+        Pharmacy pharmacy,
+        InvitationToken token) =>
+        pharmacy.AcceptInvitation(
+            token,
+            PersonId.From(Guid.CreateVersion7()),
+            DisplayName.From("Anna Berger"),
+            Anna,
+            Now()).IsSuccess;
 
     private InvitationMailRequestedV1Consumer Consumer() => BothClocks.Consumer(store, mails, Links(), time, logger);
 }

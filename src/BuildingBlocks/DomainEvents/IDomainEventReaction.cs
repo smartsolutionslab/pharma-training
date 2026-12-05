@@ -9,5 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.DomainEvents;
 public interface IDomainEventReaction<TEvent>
     where TEvent : IDomainEvent
 {
-    Task ReactAsync(TEvent domainEvent, CancellationToken cancellationToken);
+    Task ReactAsync(
+        TEvent domainEvent,
+        CancellationToken cancellationToken);
 }

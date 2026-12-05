@@ -46,7 +46,9 @@ public class CourseDetailsEventMappingsTests
     [InlineData(".png", ThumbnailTypeV1.Png)]
     [InlineData(".jpg", ThumbnailTypeV1.Jpeg)]
     [InlineData(".webp", ThumbnailTypeV1.Webp)]
-    public void A_thumbnail_is_released_with_the_type_its_name_ends_in_the_signed_url_and_its_expiry(string extension, ThumbnailTypeV1 type)
+    public void A_thumbnail_is_released_with_the_type_its_name_ends_in_the_signed_url_and_its_expiry(
+        string extension,
+        ThumbnailTypeV1 type)
     {
         var version = Draft();
         var thumbnail = CourseVersionThumbnailTests.ThumbnailOf(version, extension);

@@ -26,7 +26,9 @@ public class AppHostBicepIdentifiersTests
             .Select(identifier => $"{identifier.File}({identifier.Line}): {identifier.Name.Length} characters, {identifier.Name[..60]}...")
             .ToList();
 
-        identifiers.ShouldContain(identifier => identifier.File == "main.bicep", "No declaration was found in main.bicep; the test reads no identifier at all.");
+        identifiers.ShouldContain(
+            identifier => identifier.File == "main.bicep",
+            "No declaration was found in main.bicep; the test reads no identifier at all.");
         tooLong.ShouldBeEmpty($"Bicep refuses an identifier longer than {MaximumIdentifierLength} characters (BCP024).");
     }
 }

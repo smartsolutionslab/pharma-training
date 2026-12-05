@@ -9,5 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.PdfT
 public interface IPdfTextParser
 {
     /// <summary>The PDF's page text and whether it was whole, cut at a limit or not found; cancellation propagates.</summary>
-    PdfChapterText Extract(ReadOnlyMemory<byte> pdf, CancellationToken cancellationToken);
+    PdfChapterText Extract(
+        ReadOnlyMemory<byte> pdf,
+        CancellationToken cancellationToken);
 }

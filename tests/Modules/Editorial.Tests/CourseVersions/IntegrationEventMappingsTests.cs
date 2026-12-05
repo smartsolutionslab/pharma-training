@@ -111,8 +111,12 @@ public class IntegrationEventMappingsTests
     public void ChapterFilesReleasedV1_lists_each_pdf_and_video_chapter_with_its_read_url_and_expiry()
     {
         var version = PublishedWithEveryKind(out _, out var pdf, out var video);
-        var pdfUrl = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/courses/kuehlkette/merkblatt.pdf?sp=r&sig=pdf"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
-        var videoUrl = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/courses/kuehlkette/praxis.mp4?sp=r&sig=video"), new DateTimeOffset(2027, 3, 1, 9, 14, 59, TimeSpan.Zero));
+        var pdfUrl = new BlobUrl(
+            new Uri("https://blobs.example/editorial-blobs/courses/kuehlkette/merkblatt.pdf?sp=r&sig=pdf"),
+            new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+        var videoUrl = new BlobUrl(
+            new Uri("https://blobs.example/editorial-blobs/courses/kuehlkette/praxis.mp4?sp=r&sig=video"),
+            new DateTimeOffset(2027, 3, 1, 9, 14, 59, TimeSpan.Zero));
         Dictionary<ChapterId, BlobUrl> readUrls = new() { [video] = videoUrl, [pdf] = pdfUrl };
 
         var released = version.ToChapterFileReleasesV1(readUrls).ShouldHaveSingleItem();
@@ -152,7 +156,9 @@ public class IntegrationEventMappingsTests
     public void The_fullest_file_release_serializes_below_64_KiB_however_many_files_the_version_has()
     {
         var version = DraftWithPdfs(301, out var pdfs);
-        var readUrls = pdfs.ToDictionary(pdf => pdf, pdf => new BlobUrl(TwoKilobyteUrl(version, pdf), DateTimeOffset.MaxValue));
+        var readUrls = pdfs.ToDictionary(
+            pdf => pdf,
+            pdf => new BlobUrl(TwoKilobyteUrl(version, pdf), DateTimeOffset.MaxValue));
 
         var releases = version.ToChapterFileReleasesV1(readUrls);
 
@@ -181,7 +187,9 @@ public class IntegrationEventMappingsTests
         var version = PublishedWithEveryKind(out _, out var pdf, out _);
         Dictionary<ChapterId, BlobUrl> onlyThePdf = new()
         {
-            [pdf] = new BlobUrl(new Uri("https://blobs.example/editorial-blobs/merkblatt.pdf?sig=pdf"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero)),
+            [pdf] = new BlobUrl(
+                new Uri("https://blobs.example/editorial-blobs/merkblatt.pdf?sig=pdf"),
+                new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero)),
         };
 
         Should.Throw<GuardException>(() => version.ToChapterFileReleasesV1(onlyThePdf));
@@ -233,7 +241,10 @@ public class IntegrationEventMappingsTests
     public void V3_carries_no_chapter_and_no_chapter_text()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
-        var release = new ContentReleaseV1(new string('b', 64), new Uri("https://blobs.example/editorial-blobs/content.json?sp=r&sig=content"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+        var release = new ContentReleaseV1(
+            new string('b', 64),
+            new Uri("https://blobs.example/editorial-blobs/content.json?sp=r&sig=content"),
+            new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
 
         // An unpublished event's Metadata throws when read; this fills a test copy only, as the unit of work would.
         var announced = version.ToCourseVersionPublishedV3(release) with
@@ -267,7 +278,9 @@ public class IntegrationEventMappingsTests
         document.Questions.Select(question => question.Text).ShouldBe(["Welche Temperatur gilt im Kühlschrank?", "Was gehört zur Kühlkette?"]);
         document.Questions[0].Options.Select(option => option.IsCorrect).ShouldBe([true, false]);
         document.Questions[1].Options.Select(option => option.IsCorrect).ShouldBe([true, true, false]);
-        ContentDocuments.Serialize(document).ShouldBe(ContentDocuments.Serialize(new TestDefinitionContentV1(first.CourseVersionId, first.Questions)));
+        ContentDocuments.Serialize(document).ShouldBe(ContentDocuments.Serialize(new TestDefinitionContentV1(
+            first.CourseVersionId,
+            first.Questions)));
     }
 
     /// <summary>#547: test definition V2 is test definition V1 without its questions, plus the claim check it is given.</summary>
@@ -295,7 +308,10 @@ public class IntegrationEventMappingsTests
     public void Test_definition_v2_carries_no_question_text_or_solution()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
-        var release = new ContentReleaseV1(new string('e', 64), new Uri("https://blobs.example/editorial-blobs/test-definition.json?sp=r&sig=test"), new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
+        var release = new ContentReleaseV1(
+            new string('e', 64),
+            new Uri("https://blobs.example/editorial-blobs/test-definition.json?sp=r&sig=test"),
+            new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
 
         // An unpublished event's Metadata throws when read; this fills a test copy only, as the unit of work would.
         var announced = version.ToTestDefinitionPublishedV2(release) with
@@ -307,7 +323,9 @@ public class IntegrationEventMappingsTests
         var (names, values) = Read(json);
         names.ShouldNotContain(name => SolutionProperties.Contains(name) && name != "questions", json);
         names.ShouldNotContain("text", json);
-        values.ShouldNotContain(value => QuestionAndAnswerTexts.Any(text => value.Contains(text, StringComparison.Ordinal)), json);
+        values.ShouldNotContain(
+            value => QuestionAndAnswerTexts.Any(text => value.Contains(text, StringComparison.Ordinal)),
+            json);
     }
 
     /// <summary>docs/domain/README.md: "höchstens 3 Versuche", later perhaps configurable; fixed for MVP 1.</summary>
@@ -320,46 +338,94 @@ public class IntegrationEventMappingsTests
     /// many as its blueprint asks: a single choice on the text chapter and a multiple choice on the video.
     /// </summary>
     /// <summary>A draft with a text chapter, then the given number of PDF chapters.</summary>
-    private static CourseVersion DraftWithPdfs(int count, out List<ChapterId> pdfs)
+    private static CourseVersion DraftWithPdfs(
+        int count,
+        out List<ChapterId> pdfs)
     {
-        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From("Kühlkette 2027"), Author);
-        version.AddChapter(Chapter.OfText(ChapterId.New(), ChapterTitle.From("Grundlagen"), MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
+        var version = CourseVersion.DraftFirst(
+            CourseVersionId.New(),
+            CourseId.New(),
+            CourseTitle.From("Kühlkette 2027"),
+            Author);
+        version.AddChapter(Chapter.OfText(
+            ChapterId.New(),
+            ChapterTitle.From("Grundlagen"),
+            MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
         pdfs = [];
         for (var index = 0; index < count; index++)
         {
             var pdf = ChapterId.New();
             pdfs.Add(pdf);
-            version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From($"Merkblatt {index + 1}"), BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
+            version.AddChapter(Chapter.OfPdf(
+                pdf,
+                ChapterTitle.From($"Merkblatt {index + 1}"),
+                BlobReference.From($"course-versions/{version.Id.Value:D}/{pdf.Value:D}.pdf"),
+                PdfTextExtraction.NoText,
+                null)).IsSuccess.ShouldBeTrue();
         }
 
         return version;
     }
 
     /// <summary>A read URL on the chapter's file in the shape Editorial signs, padded to 2048 characters.</summary>
-    private static Uri TwoKilobyteUrl(CourseVersion version, ChapterId chapter)
+    private static Uri TwoKilobyteUrl(
+        CourseVersion version,
+        ChapterId chapter)
     {
         var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{version.Id.Value:D}/{chapter.Value:D}.pdf?sp=r&rsct=application%2Fpdf&rscd=inline&sig=";
         return new Uri(prefix + new string('A', 2048 - prefix.Length));
     }
 
-    private static CourseVersion PublishedWithEveryKind(out ChapterId text, out ChapterId pdf, out ChapterId video)
+    private static CourseVersion PublishedWithEveryKind(
+        out ChapterId text,
+        out ChapterId pdf,
+        out ChapterId video)
     {
-        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From("Kühlkette 2027"), Author);
+        var version = CourseVersion.DraftFirst(
+            CourseVersionId.New(),
+            CourseId.New(),
+            CourseTitle.From("Kühlkette 2027"),
+            Author);
         text = ChapterId.New();
         pdf = ChapterId.New();
         video = ChapterId.New();
-        version.AddChapter(Chapter.OfText(text, ChapterTitle.From("Grundlagen"), MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From("Merkblatt"), BlobReference.From("courses/kuehlkette/merkblatt.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(video, ChapterTitle.From("Praxis"), BlobReference.From("courses/kuehlkette/praxis.mp4"), VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(2), ScorePercent.From(70), RecurrenceInterval.From(24)), Author).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfText(
+            text,
+            ChapterTitle.From("Grundlagen"),
+            MarkdownText.From("# Grundlagen"))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            pdf,
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From("courses/kuehlkette/merkblatt.pdf"),
+            PdfTextExtraction.NoText,
+            null)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfVideo(
+            video,
+            ChapterTitle.From("Praxis"),
+            BlobReference.From("courses/kuehlkette/praxis.mp4"),
+            VideoDuration.From(754))).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(2), ScorePercent.From(70), RecurrenceInterval.From(24)),
+            Author).IsSuccess.ShouldBeTrue();
 
         var temperature = version.AddQuestion(
             QuestionId.New(),
-            Drafted(text, "Welche Temperatur gilt im Kühlschrank?", QuestionType.SingleChoice, ("2 bis 8 °C", true), ("12 bis 15 °C", false)),
+            Drafted(
+                text,
+                "Welche Temperatur gilt im Kühlschrank?",
+                QuestionType.SingleChoice,
+                ("2 bis 8 °C", true),
+                ("12 bis 15 °C", false)),
             AnswerOptionId.New).Value;
         var chain = version.AddQuestion(
             QuestionId.New(),
-            Drafted(video, "Was gehört zur Kühlkette?", QuestionType.MultipleChoice, ("Lieferung", true), ("Lagerung", true), ("Verkaufsraum", false)),
+            Drafted(
+                video,
+                "Was gehört zur Kühlkette?",
+                QuestionType.MultipleChoice,
+                ("Lieferung", true),
+                ("Lagerung", true),
+                ("Verkaufsraum", false)),
             AnswerOptionId.New).Value;
         version.ApproveQuestion(temperature, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.ApproveQuestion(chain, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
@@ -379,7 +445,10 @@ public class IntegrationEventMappingsTests
         return (names, values);
     }
 
-    private static void Collect(JsonElement element, List<string> names, List<string> values)
+    private static void Collect(
+        JsonElement element,
+        List<string> names,
+        List<string> values)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {

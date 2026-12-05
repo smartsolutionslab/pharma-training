@@ -61,7 +61,9 @@ public class CourseVersionThumbnailTests
         version.RemoveThumbnail().IsSuccess.ShouldBeTrue();
 
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
-        version.BlueprintChangedBy.ShouldBe(changedBy, "a thumbnail is no test content: it records nobody for four eyes");
+        version.BlueprintChangedBy.ShouldBe(
+            changedBy,
+            "a thumbnail is no test content: it records nobody for four eyes");
     }
 
     [Theory]
@@ -88,30 +90,36 @@ public class CourseVersionThumbnailTests
     {
         var published = InState(CourseVersionStatus.Published, out var thumbnail);
 
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         next.Thumbnail.ShouldBe(thumbnail, "the blob is shared, as copied chapters share their files (ADR 0002)");
         next.Description.ShouldBe(published.Description);
     }
 
-    internal static BlobReference ThumbnailOf(CourseVersion version, string extension) =>
+    internal static BlobReference ThumbnailOf(
+        CourseVersion version,
+        string extension) =>
         BlobReference.From($"course-versions/{version.Id.Value:D}/thumbnails/{Guid.CreateVersion7():D}{extension}");
 
     /// <summary>
     /// A version with a description and a PNG thumbnail, both set while it was a draft, then brought to the state through
     /// the aggregate's own methods.
     /// </summary>
-    private static CourseVersion InState(CourseVersionStatus status, out BlobReference thumbnail)
+    private static CourseVersion InState(
+        CourseVersionStatus status,
+        out BlobReference thumbnail)
     {
         var version = ReadyToSubmit();
         version.Describe(CourseDescription.From("Hygiene in der Apotheke: Hände, Flächen, Geräte.")).IsSuccess.ShouldBeTrue();
         thumbnail = ThumbnailOf(version, ".png");
         version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        if (status == CourseVersionStatus.InReview)
-        {
-            return version;
-        }
+        if (status == CourseVersionStatus.InReview) return version;
 
         version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
         if (status == CourseVersionStatus.Superseded)

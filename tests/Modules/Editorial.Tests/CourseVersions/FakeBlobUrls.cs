@@ -28,18 +28,30 @@ internal sealed class FakeBlobUrls(TimeProvider time) : IBlobUrls
     public IEnumerable<(BlobName Name, BlobUrlLifetime Lifetime, BlobReadHeaders Headers)> TestDefinitionReads =>
         Reads.Where(read => read.Name.Value.Contains("/published/test-definition-", StringComparison.Ordinal));
 
-    public Task<BlobUrl> CreateUploadUrlAsync(BlobName name, BlobUrlLifetime lifetime, CancellationToken cancellationToken)
+    public Task<BlobUrl> CreateUploadUrlAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        CancellationToken cancellationToken)
     {
         Uploads.Add((name, lifetime));
         return Task.FromResult(UrlFor(name, lifetime, "c"));
     }
 
-    public Task<BlobUrl> CreateReadUrlAsync(BlobName name, BlobUrlLifetime lifetime, BlobReadHeaders headers, CancellationToken cancellationToken)
+    public Task<BlobUrl> CreateReadUrlAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        BlobReadHeaders headers,
+        CancellationToken cancellationToken)
     {
         Reads.Add((name, lifetime, headers));
         return Task.FromResult(UrlFor(name, lifetime, "r"));
     }
 
-    public BlobUrl UrlFor(BlobName name, BlobUrlLifetime lifetime, string permission) =>
-        new(new Uri($"https://blobs.example/editorial/{name.Value}?sp={permission}&sig=fake"), time.GetUtcNow().Add(lifetime.Value));
+    public BlobUrl UrlFor(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        string permission) =>
+        new(
+            new Uri($"https://blobs.example/editorial/{name.Value}?sp={permission}&sig=fake"),
+            time.GetUtcNow().Add(lifetime.Value));
 }

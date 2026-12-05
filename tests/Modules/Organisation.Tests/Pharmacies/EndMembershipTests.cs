@@ -44,7 +44,9 @@ public class EndMembershipTests
         var pharmacy = TestPharmacies.Register(Owner).Stored(store);
         var founder = TestPharmacies.FounderOf(pharmacy);
 
-        var refused = await Handler(store).HandleAsync(new EndMembership(pharmacy.Id, founder, Owner), TestContext.Current.CancellationToken);
+        var refused = await Handler(store).HandleAsync(
+            new EndMembership(pharmacy.Id, founder, Owner),
+            TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("organisation.last-manager");
@@ -63,7 +65,9 @@ public class EndMembershipTests
         pharmacy.Stored(store);
         var founder = TestPharmacies.FounderOf(pharmacy);
 
-        var ended = await Handler(store).HandleAsync(new EndMembership(pharmacy.Id, founder, Owner), TestContext.Current.CancellationToken);
+        var ended = await Handler(store).HandleAsync(
+            new EndMembership(pharmacy.Id, founder, Owner),
+            TestContext.Current.CancellationToken);
 
         ended.IsSuccess.ShouldBeTrue();
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Ended);
@@ -81,8 +85,12 @@ public class EndMembershipTests
         var founder = TestPharmacies.FounderOf(pharmacy);
         var handler = Handler(store);
 
-        var others = await handler.HandleAsync(new EndMembership(pharmacy.Id, founder, Anna), TestContext.Current.CancellationToken);
-        var own = await handler.HandleAsync(new EndMembership(pharmacy.Id, anna, Anna), TestContext.Current.CancellationToken);
+        var others = await handler.HandleAsync(
+            new EndMembership(pharmacy.Id, founder, Anna),
+            TestContext.Current.CancellationToken);
+        var own = await handler.HandleAsync(
+            new EndMembership(pharmacy.Id, anna, Anna),
+            TestContext.Current.CancellationToken);
 
         others.Error.Code.ShouldBe("organisation.capability-missing");
         others.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -103,8 +111,12 @@ public class EndMembershipTests
         pharmacy.Stored(store);
         var handler = Handler(store);
 
-        var stranger = await handler.HandleAsync(new EndMembership(pharmacy.Id, anna, Ben), TestContext.Current.CancellationToken);
-        var unknown = await handler.HandleAsync(new EndMembership(PharmacyId.New(), anna, Owner), TestContext.Current.CancellationToken);
+        var stranger = await handler.HandleAsync(
+            new EndMembership(pharmacy.Id, anna, Ben),
+            TestContext.Current.CancellationToken);
+        var unknown = await handler.HandleAsync(
+            new EndMembership(PharmacyId.New(), anna, Owner),
+            TestContext.Current.CancellationToken);
 
         stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
         stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -130,7 +142,9 @@ public class EndMembershipTests
 
         foreach (var membership in notActiveHere)
         {
-            var refused = await handler.HandleAsync(new EndMembership(pharmacy.Id, membership, Owner), TestContext.Current.CancellationToken);
+            var refused = await handler.HandleAsync(
+                new EndMembership(pharmacy.Id, membership, Owner),
+                TestContext.Current.CancellationToken);
 
             refused.Error.Code.ShouldBe("organisation.no-active-membership");
             refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -141,5 +155,8 @@ public class EndMembershipTests
         store.Published.ShouldBeEmpty();
     }
 
-    private static EndMembershipHandler Handler(InMemoryPharmacyStore store) => new(store, store, new FakeTimeProvider(Start));
+    private static EndMembershipHandler Handler(InMemoryPharmacyStore store) => new(
+        store,
+        store,
+        new FakeTimeProvider(Start));
 }

@@ -39,7 +39,9 @@ public partial class AppHostSecretAccessTests
     [Fact]
     public async Task Each_app_reads_the_secrets_it_references_and_no_others()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         // An app may resolve its secrets under more than one identity (a service's init container reads the administrator's
         // connection string under <module>-migrations-identity); each identity is held to the secrets read under it.
         var apps = bicep.ContainerApps
@@ -67,7 +69,10 @@ public partial class AppHostSecretAccessTests
                 .Select(assignment => assignment.ScopeName)
                 .Order(StringComparer.Ordinal)
                 .ToList()
-                .ShouldBe(secrets, ignoreOrder: false, customMessage: $"{name} ({identity}) should be a Key Vault Secrets User on each secret it references, and those alone. It holds: {described}");
+                .ShouldBe(
+                    secrets,
+                    ignoreOrder: false,
+                    customMessage: $"{name} ({identity}) should be a Key Vault Secrets User on each secret it references, and those alone. It holds: {described}");
         }
     }
 
@@ -78,8 +83,12 @@ public partial class AppHostSecretAccessTests
     [Fact]
     public async Task No_service_reads_or_is_granted_a_messaging_secret()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var services = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
         var apps = bicep.ContainerApps;
 
@@ -89,9 +98,15 @@ public partial class AppHostSecretAccessTests
             apps.ShouldContainKey(service);
             var identity = Identity(apps[service]).ShouldNotBeNull($"{service} runs under no identity of its own.");
             PublishedBicep.KeyVaultSecretsReferenced(apps[service])
-                .ShouldNotContain(secret => secret.StartsWith("messaging-", StringComparison.Ordinal), $"{service} still reads a messaging secret.");
+                .ShouldNotContain(
+                    secret => secret.StartsWith("messaging-", StringComparison.Ordinal),
+                    $"{service} still reads a messaging secret.");
             bicep.RoleAssignmentsOf(identity)
-                .ShouldNotContain(assignment => assignment.ScopeType == VaultSecret && assignment.ScopeName.StartsWith("messaging-", StringComparison.Ordinal), $"{service} is still granted a messaging secret.");
+                .ShouldNotContain(
+                    assignment => assignment.ScopeType == VaultSecret && assignment.ScopeName.StartsWith(
+                        "messaging-",
+                        StringComparison.Ordinal),
+                    $"{service} is still granted a messaging secret.");
         }
 
         apps.ShouldNotContainKey("messaging", "A broker of our own still runs.");
@@ -108,10 +123,14 @@ public partial class AppHostSecretAccessTests
     [Fact]
     public async Task Only_init_stages_read_an_administrator_connection_string()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var databases = builder.Resources.OfType<AzurePostgresFlexibleServerResource>().ShouldHaveSingleItem().Databases.Values.ToList();
 
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         var readers = bicep.Identities()
             .SelectMany(identity => bicep.RoleAssignmentsOf(identity)
@@ -137,7 +156,9 @@ public partial class AppHostSecretAccessTests
     [Theory]
     [InlineData(PublishedAppHost.Production, new[] { "keycloak-admin-password", "keycloak-database-password", "keycloak-erasure-client-secret", "smtp-password", "smtp-username" })]
     [InlineData(PublishedAppHost.Staging, new[] { "keycloak-admin-password", "keycloak-database-password", "keycloak-erasure-client-secret" })]
-    public async Task Keycloak_reads_its_administrators_mail_and_database_passwords_alone(string environment, string[] expected)
+    public async Task Keycloak_reads_its_administrators_mail_and_database_passwords_alone(
+        string environment,
+        string[] expected)
     {
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
 
@@ -148,8 +169,14 @@ public partial class AppHostSecretAccessTests
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList()
-            .ShouldBe(expected, ignoreOrder: false, "Keycloak's own container should read exactly its administrator's password, the SMTP user and password, and keycloak-database-password.");
-        Granted(bicep, "keycloak").ShouldBe(expected, ignoreOrder: false, $"keycloak-identity should be a Key Vault Secrets User on exactly these. It holds: {Describe(bicep.RoleAssignmentsOf("keycloak-identity"))}");
+            .ShouldBe(
+                expected,
+                ignoreOrder: false,
+                "Keycloak's own container should read exactly its administrator's password, the SMTP user and password, and keycloak-database-password.");
+        Granted(bicep, "keycloak").ShouldBe(
+            expected,
+            ignoreOrder: false,
+            $"keycloak-identity should be a Key Vault Secrets User on exactly these. It holds: {Describe(bicep.RoleAssignmentsOf("keycloak-identity"))}");
     }
 
     /// <summary>
@@ -170,13 +197,19 @@ public partial class AppHostSecretAccessTests
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        readers.ShouldBe(["keycloak-identity", "organisation-identity"], ignoreOrder: false, "keycloak-erasure-client-secret administers every account: Keycloak and Organisation alone may read it.");
+        readers.ShouldBe(
+            ["keycloak-identity", "organisation-identity"],
+            ignoreOrder: false,
+            "keycloak-erasure-client-secret administers every account: Keycloak and Organisation alone may read it.");
         bicep.ContainerApps.ShouldContainKey("organisation");
         PublishedBicep.SecretEntries(bicep.ContainerApps["organisation"])
             .Where(entry => entry.VaultSecret == "keycloak-erasure-client-secret")
             .Select(entry => entry.Identity)
             .Distinct(StringComparer.Ordinal)
-            .ShouldBe(["organisation-identity"], ignoreOrder: false, "Organisation's own container reads the erasure client's secret, its init stage never.");
+            .ShouldBe(
+                ["organisation-identity"],
+                ignoreOrder: false,
+                "Organisation's own container reads the erasure client's secret, its init stage never.");
     }
 
     /// <summary>
@@ -187,8 +220,12 @@ public partial class AppHostSecretAccessTests
     [Fact]
     public async Task Each_service_and_its_migrations_read_the_modules_role_connection_string()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var modules = PublishedAppHost.Services(builder).Select(service => service.Name).ToList();
 
         modules.ShouldNotBeEmpty();
@@ -221,7 +258,9 @@ public partial class AppHostSecretAccessTests
     [Fact]
     public async Task No_identity_holds_a_role_on_the_whole_vault()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         var onTheVault = bicep.AllRoleAssignments()
             .Where(assignment => assignment.ScopeType == Vault || (KeyVaultDataRoles.Contains(assignment.Role) && assignment.ScopeType != VaultSecret))
@@ -246,7 +285,9 @@ public partial class AppHostSecretAccessTests
     [Fact]
     public async Task Each_app_that_reads_secrets_deploys_after_its_own_secret_grants()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var main = bicep.Files["main.bicep"];
         var apps = bicep.ContainerApps.Where(app => PublishedBicep.KeyVaultSecretsReferenced(app.Value).Count > 0).ToList();
 
@@ -257,9 +298,19 @@ public partial class AppHostSecretAccessTests
             // The app's own grants, <app>-roles-secrets; an app is published as a deployment of its own, so it waits for
             // them only by taking one of their outputs as a parameter, which main.bicep outputs from that module.
             var roles = $"{name.Replace('-', '_')}_roles_secrets";
-            main.ShouldMatch($@"(?m)^module\s+{roles}\s+'", $"{name} reads Key Vault secrets but main.bicep has no module {roles}.");
-            var takesAnOutput = Regex.IsMatch(module, $@"(?mi)^param\s+{roles}_outputs_\w+\s", RegexOptions.None, TimeSpan.FromSeconds(1));
-            var mainOutputsIt = Regex.IsMatch(main, $@"(?m)^output\s+{roles}_\w+\s+\w+\s*=\s*{roles}\.outputs\.\w+", RegexOptions.None, TimeSpan.FromSeconds(1));
+            main.ShouldMatch(
+                $@"(?m)^module\s+{roles}\s+'",
+                $"{name} reads Key Vault secrets but main.bicep has no module {roles}.");
+            var takesAnOutput = Regex.IsMatch(
+                module,
+                $@"(?mi)^param\s+{roles}_outputs_\w+\s",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1));
+            var mainOutputsIt = Regex.IsMatch(
+                main,
+                $@"(?m)^output\s+{roles}_\w+\s+\w+\s*=\s*{roles}\.outputs\.\w+",
+                RegexOptions.None,
+                TimeSpan.FromSeconds(1));
             if (!takesAnOutput || !mainOutputsIt)
             {
                 unordered.Add($"{name} (takes an output of {roles}: {takesAnOutput}; main.bicep outputs one: {mainOutputsIt})");
@@ -277,10 +328,18 @@ public partial class AppHostSecretAccessTests
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
         var aca = bicep.Module("aca");
 
-        var declared = Regex.Match(aca, @"'Microsoft\.App/managedEnvironments@(?<version>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
+        var declared = Regex.Match(
+            aca,
+            @"'Microsoft\.App/managedEnvironments@(?<version>[^']+)'",
+            RegexOptions.None,
+            TimeSpan.FromSeconds(1));
         declared.Success.ShouldBeTrue("The aca module declares no Microsoft.App/managedEnvironments resource.");
-        declared.Groups["version"].Value.ShouldBe("2025-07-01", "The Container Apps environment should be declared with API version 2025-07-01.");
-        PublishedBicep.Block(PublishedBicep.Block(aca, "peerTrafficConfiguration"), "encryption").ShouldMatch(@"\benabled:\s*true\b");
+        declared.Groups["version"].Value.ShouldBe(
+            "2025-07-01",
+            "The Container Apps environment should be declared with API version 2025-07-01.");
+        PublishedBicep.Block(
+            PublishedBicep.Block(aca, "peerTrafficConfiguration"),
+            "encryption").ShouldMatch(@"\benabled:\s*true\b");
     }
 
     [Fact]
@@ -301,7 +360,9 @@ public partial class AppHostSecretAccessTests
 
         bicep.ContainerApps.ShouldContainKey("probe");
         PublishedBicep.KeyVaultSecretsReferenced(bicep.ContainerApps["probe"]).ShouldBe(["early-secret", "late-secret"]);
-        Granted(bicep, "probe").ShouldBe(["early-secret", "late-secret"], customMessage: $"probe should read each secret it references. It holds: {Describe(bicep.RoleAssignmentsOf("probe-identity"))}");
+        Granted(bicep, "probe").ShouldBe(
+            ["early-secret", "late-secret"],
+            customMessage: $"probe should read each secret it references. It holds: {Describe(bicep.RoleAssignmentsOf("probe-identity"))}");
     }
 
     [Fact]
@@ -320,7 +381,9 @@ public partial class AppHostSecretAccessTests
 
         bicep.ContainerApps.ShouldContainKey("probe");
         PublishedBicep.KeyVaultSecretsReferenced(bicep.ContainerApps["probe"]).ShouldBe(["late-secret"]);
-        Granted(bicep, "probe").ShouldBe(["late-secret"], customMessage: $"probe should read the secret it references. It holds: {Describe(bicep.RoleAssignmentsOf("probe-identity"))}");
+        Granted(bicep, "probe").ShouldBe(
+            ["late-secret"],
+            customMessage: $"probe should read the secret it references. It holds: {Describe(bicep.RoleAssignmentsOf("probe-identity"))}");
     }
 
     [Fact]
@@ -338,7 +401,9 @@ public partial class AppHostSecretAccessTests
         var bicep = await PublishAsync(builder, output, TestContext.Current.CancellationToken);
 
         bicep.ContainerApps.ShouldContainKey("probe");
-        Granted(bicep, "probe").ShouldBe(["argument-secret"], customMessage: $"probe is given argument-secret as an argument and should read it. It holds: {Describe(bicep.RoleAssignmentsOf("probe-identity"))}");
+        Granted(bicep, "probe").ShouldBe(
+            ["argument-secret"],
+            customMessage: $"probe is given argument-secret as an argument and should read it. It holds: {Describe(bicep.RoleAssignmentsOf("probe-identity"))}");
     }
 
     [Fact]
@@ -373,7 +438,9 @@ public partial class AppHostSecretAccessTests
     private static string? Identity(string app) =>
         PublishedBicep.SecretEntries(app)
             .Select(entry => entry.Identity)
-            .Where(identity => identity.Length > 0 && !identity.EndsWith("-migrations-identity", StringComparison.Ordinal))
+            .Where(identity => identity.Length > 0 && !identity.EndsWith(
+                "-migrations-identity",
+                StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .SingleOrDefault();
 
@@ -392,7 +459,10 @@ public partial class AppHostSecretAccessTests
     /// Runs a bare application's publish pipeline and returns what it wrote; the directory is removed again. Every
     /// parameter without a value gets a placeholder, so the pipeline never waits for one.
     /// </summary>
-    private static async Task<PublishedBicep> PublishAsync(IDistributedApplicationBuilder builder, string output, CancellationToken cancellationToken)
+    private static async Task<PublishedBicep> PublishAsync(
+        IDistributedApplicationBuilder builder,
+        string output,
+        CancellationToken cancellationToken)
     {
         foreach (var parameter in builder.Resources.OfType<ParameterResource>().Where(parameter => parameter.Default is null))
         {
@@ -418,14 +488,18 @@ public partial class AppHostSecretAccessTests
     }
 
     /// <summary>The vault secrets an app's identity is a Key Vault Secrets User on, one secret at a time, by name.</summary>
-    private static List<string> Granted(PublishedBicep bicep, string app) =>
+    private static List<string> Granted(
+        PublishedBicep bicep,
+        string app) =>
         [.. bicep.RoleAssignmentsOf($"{app}-identity")
             .Where(assignment => assignment.Role == KeyVaultSecretsUser && assignment.ScopeType == VaultSecret)
             .Select(assignment => assignment.ScopeName)
             .Order(StringComparer.Ordinal)];
 
     private static string Describe(IEnumerable<PublishedRoleAssignment> assignments) =>
-        string.Join("; ", assignments.Select(assignment => $"{assignment.Role} on {assignment.ScopeType} '{assignment.ScopeName}' ({assignment.File})"));
+        string.Join(
+            "; ",
+            assignments.Select(assignment => $"{assignment.Role} on {assignment.ScopeType} '{assignment.ScopeName}' ({assignment.File})"));
 
     [GeneratedRegex(@"^connectionstrings--(postgres|.+-database)$")]
     private static partial Regex AdministratorConnectionString();

@@ -87,7 +87,9 @@ public static class CertificateExportIndex
         StoredPdfOf(certificate).HasValue ? EntryNameFor(certificate.Id) : PendingMarker,
     ];
 
-    private static void AppendRow(StringBuilder text, string[] fields)
+    private static void AppendRow(
+        StringBuilder text,
+        string[] fields)
     {
         text.AppendJoin(Separator, fields.Select(Quoted));
         text.Append(LineEnd);
@@ -99,10 +101,7 @@ public static class CertificateExportIndex
 
     private static string Quoted(string value)
     {
-        if (value.AsSpan().IndexOfAny(";\"\r\n") < 0)
-        {
-            return value;
-        }
+        if (value.AsSpan().IndexOfAny(";\"\r\n") < 0) return value;
 
         return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }

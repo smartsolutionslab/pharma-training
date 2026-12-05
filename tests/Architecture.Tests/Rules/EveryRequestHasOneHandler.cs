@@ -11,7 +11,9 @@ public sealed class EveryRequestHasOneHandler : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        foreach (var assembly in model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.EndsWith(".Application", StringComparison.Ordinal)))
+        foreach (var assembly in model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.EndsWith(
+            ".Application",
+            StringComparison.Ordinal)))
         {
             var types = assembly.GetTypes();
             var handled = types

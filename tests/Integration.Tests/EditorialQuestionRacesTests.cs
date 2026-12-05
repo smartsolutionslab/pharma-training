@@ -58,7 +58,13 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             using (edit)
             {
                 var described = $"round {round}, {(removalFirst ? "removal" : "edit")} let through first: DELETE answered {(int)removal.StatusCode}, PUT answered {(int)edit.StatusCode}";
-                var outcome = await OutcomeAsync(removal, edit, HttpStatusCode.OK, HttpStatusCode.OK, [], cancellationToken);
+                var outcome = await OutcomeAsync(
+                    removal,
+                    edit,
+                    HttpStatusCode.OK,
+                    HttpStatusCode.OK,
+                    [],
+                    cancellationToken);
                 if (outcome is not { } removalWon)
                 {
                     wrong.Add($"{described}; expected one 200 and one 409 {Changed} or {ConcurrentSave} ({await CodesAsync(removal, edit, cancellationToken)}).");
@@ -108,7 +114,13 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             using (addition)
             {
                 var described = $"round {round}, {(removalFirst ? "removal" : "addition")} let through first: DELETE chapter answered {(int)removal.StatusCode}, POST question answered {(int)addition.StatusCode}";
-                var outcome = await OutcomeAsync(removal, addition, HttpStatusCode.OK, HttpStatusCode.Created, ["editorial.chapter-not-found"], cancellationToken);
+                var outcome = await OutcomeAsync(
+                    removal,
+                    addition,
+                    HttpStatusCode.OK,
+                    HttpStatusCode.Created,
+                    ["editorial.chapter-not-found"],
+                    cancellationToken);
                 if (outcome is not { } removalWon)
                 {
                     wrong.Add($"{described}; expected one success and the other 409 {Changed} or {ConcurrentSave} (or 404 editorial.chapter-not-found for the POST) ({await CodesAsync(removal, addition, cancellationToken)}).");
@@ -173,12 +185,22 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             using var removal = await removed;
             using var addition = await added;
             var described = $"round {round}: DELETE chapter answered {(int)removal.StatusCode}, POST question answered {(int)addition.StatusCode}";
-            if (await OutcomeAsync(removal, addition, HttpStatusCode.OK, HttpStatusCode.Created, [], [ConcurrentSave], cancellationToken) is null)
+            if (await OutcomeAsync(
+                removal,
+                addition,
+                HttpStatusCode.OK,
+                HttpStatusCode.Created,
+                [],
+                [ConcurrentSave],
+                cancellationToken) is null)
             {
                 wrong.Add($"{described}; expected one success and the other 409 {ConcurrentSave} ({await CodesAsync(removal, addition, cancellationToken)}).");
             }
 
-            await EditorialDatabase.ShouldHaveDeadlockedSinceAsync(connectionString, deadlocksBefore, cancellationToken);
+            await EditorialDatabase.ShouldHaveDeadlockedSinceAsync(
+                connectionString,
+                deadlocksBefore,
+                cancellationToken);
             TestContext.Current.TestOutputHelper?.WriteLine($"{described}; deadlocks {deadlocksBefore} -> {await EditorialDatabase.DeadlocksAsync(connectionString, cancellationToken)}.");
         }
 
@@ -223,12 +245,19 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             using var removal = await removed;
             using var addition = await added;
             var described = $"round {round}: DELETE chapter answered {(int)removal.StatusCode}, POST question answered {(int)addition.StatusCode}";
-            if (removal.StatusCode != HttpStatusCode.OK || !await IsChangedAsync(addition, [], [ConcurrentSave], cancellationToken))
+            if (removal.StatusCode != HttpStatusCode.OK || !await IsChangedAsync(
+                addition,
+                [],
+                [ConcurrentSave],
+                cancellationToken))
             {
                 wrong.Add($"{described}; expected 200 for the removal and 409 {ConcurrentSave} for the addition ({await CodesAsync(removal, addition, cancellationToken)}).");
             }
 
-            await EditorialDatabase.ShouldHaveDeadlockedSinceAsync(connectionString, deadlocksBefore, cancellationToken);
+            await EditorialDatabase.ShouldHaveDeadlockedSinceAsync(
+                connectionString,
+                deadlocksBefore,
+                cancellationToken);
             TestContext.Current.TestOutputHelper?.WriteLine($"{described}; deadlocks {deadlocksBefore} -> {await EditorialDatabase.DeadlocksAsync(connectionString, cancellationToken)}.");
         }
 
@@ -240,7 +269,12 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
     /// and wait on those rows, and releases them by rolling back: the request let through first is first in line.
     /// </summary>
     private static async Task<(HttpResponseMessage Removal, HttpResponseMessage Other)> RaceAsync(
-        string connectionString, Guid id, Func<Task<HttpResponseMessage>> removal, Func<Task<HttpResponseMessage>> other, bool removalFirst, CancellationToken cancellationToken)
+        string connectionString,
+        Guid id,
+        Func<Task<HttpResponseMessage>> removal,
+        Func<Task<HttpResponseMessage>> other,
+        bool removalFirst,
+        CancellationToken cancellationToken)
     {
         Task<HttpResponseMessage> removed;
         Task<HttpResponseMessage> changed;
@@ -272,12 +306,23 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
     /// told the version changed or, for the other request, one of the codes it may also answer; null otherwise.
     /// </summary>
     private static Task<bool?> OutcomeAsync(
-        HttpResponseMessage removal, HttpResponseMessage other, HttpStatusCode removed, HttpStatusCode succeeded, string[] otherMayAnswer, CancellationToken cancellationToken) =>
+        HttpResponseMessage removal,
+        HttpResponseMessage other,
+        HttpStatusCode removed,
+        HttpStatusCode succeeded,
+        string[] otherMayAnswer,
+        CancellationToken cancellationToken) =>
         OutcomeAsync(removal, other, removed, succeeded, otherMayAnswer, LostEitherWay, cancellationToken);
 
     /// <summary>As above, the loser refused with one of the codes in <paramref name="lostWith"/>.</summary>
     private static async Task<bool?> OutcomeAsync(
-        HttpResponseMessage removal, HttpResponseMessage other, HttpStatusCode removed, HttpStatusCode succeeded, string[] otherMayAnswer, string[] lostWith, CancellationToken cancellationToken)
+        HttpResponseMessage removal,
+        HttpResponseMessage other,
+        HttpStatusCode removed,
+        HttpStatusCode succeeded,
+        string[] otherMayAnswer,
+        string[] lostWith,
+        CancellationToken cancellationToken)
     {
         if (removal.StatusCode == removed && await IsChangedAsync(other, otherMayAnswer, lostWith, cancellationToken))
         {
@@ -292,12 +337,13 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
         return null;
     }
 
-    private static async Task<bool> IsChangedAsync(HttpResponseMessage response, string[] mayAnswer, string[] lostWith, CancellationToken cancellationToken)
+    private static async Task<bool> IsChangedAsync(
+        HttpResponseMessage response,
+        string[] mayAnswer,
+        string[] lostWith,
+        CancellationToken cancellationToken)
     {
-        if (response.StatusCode is not (HttpStatusCode.Conflict or HttpStatusCode.NotFound))
-        {
-            return false;
-        }
+        if (response.StatusCode is not (HttpStatusCode.Conflict or HttpStatusCode.NotFound)) return false;
 
         var code = await CodeOfAsync(response, cancellationToken);
         return response.StatusCode == HttpStatusCode.Conflict
@@ -305,77 +351,137 @@ public class EditorialQuestionRacesTests(AspireFixture aspire)
             : mayAnswer.Contains(code);
     }
 
-    private static async Task<string> CodesAsync(HttpResponseMessage first, HttpResponseMessage second, CancellationToken cancellationToken) =>
+    private static async Task<string> CodesAsync(
+        HttpResponseMessage first,
+        HttpResponseMessage second,
+        CancellationToken cancellationToken) =>
         $"bodies: {await first.Content.ReadAsStringAsync(cancellationToken)} | {await second.Content.ReadAsStringAsync(cancellationToken)}";
 
-    private static async Task<long> OptionCountAsync(string connectionString, Guid question, CancellationToken cancellationToken)
+    private static async Task<long> OptionCountAsync(
+        string connectionString,
+        Guid question,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM editorial.course_version_answer_options WHERE question_id = @question", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM editorial.course_version_answer_options WHERE question_id = @question",
+            connection);
         command.Parameters.AddWithValue("question", question);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
     private static Uri Questions(Guid id) => new($"/editorial/course-versions/{id}/questions", UriKind.Relative);
 
-    private static Uri Question(Guid id, Guid question) => new($"/editorial/course-versions/{id}/questions/{question}", UriKind.Relative);
+    private static Uri Question(
+        Guid id,
+        Guid question) => new($"/editorial/course-versions/{id}/questions/{question}", UriKind.Relative);
 
-    private static Uri Chapter(Guid id, Guid chapter) => new($"/editorial/course-versions/{id}/chapters/{chapter}", UriKind.Relative);
+    private static Uri Chapter(
+        Guid id,
+        Guid chapter) => new($"/editorial/course-versions/{id}/chapters/{chapter}", UriKind.Relative);
 
     private static object SingleChoice(Guid chapter) =>
-        Body(chapter, "Wann desinfizieren Sie die Hände?", "SingleChoice", ("Vor der Rezeptur", true), ("Einmal am Tag", false));
+        Body(
+            chapter,
+            "Wann desinfizieren Sie die Hände?",
+            "SingleChoice",
+            ("Vor der Rezeptur", true),
+            ("Einmal am Tag", false));
 
     private static object MultipleChoice(Guid chapter) =>
-        Body(chapter, "Welche Flächen werden desinfiziert?", "MultipleChoice", ("Rezepturtisch", true), ("Waage", true), ("Schaufenster", false));
+        Body(
+            chapter,
+            "Welche Flächen werden desinfiziert?",
+            "MultipleChoice",
+            ("Rezepturtisch", true),
+            ("Waage", true),
+            ("Schaufenster", false));
 
-    private static object Body(Guid chapter, string text, string type, params (string Text, bool Correct)[] options) =>
+    private static object Body(
+        Guid chapter,
+        string text,
+        string type,
+        params (string Text, bool Correct)[] options) =>
         new { chapterId = chapter, text, type, options = options.Select(option => new { text = option.Text, correct = option.Correct }).ToList() };
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddChapterAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<Guid> AddChapterAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative), new { title = "Händehygiene", text = "Vor und nach …" }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
+            new { title = "Händehygiene", text = "Vor und nach …" },
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddQuestionAsync(HttpClient client, Guid id, object question, CancellationToken cancellationToken)
+    private static async Task<Guid> AddQuestionAsync(
+        HttpClient client,
+        Guid id,
+        object question,
+        CancellationToken cancellationToken)
     {
         using var added = await client.PostAsJsonAsync(Questions(id), question, cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<VersionView> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<VersionView> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var version = await response.Content.ReadFromJsonAsync<VersionView>(cancellationToken);
         version.ShouldNotBeNull();
         return version;
     }
 
-    private static async Task<IReadOnlyList<QuestionView>> QuestionsOfAsync(HttpClient client, Guid id, CancellationToken cancellationToken) =>
+    private static async Task<IReadOnlyList<QuestionView>> QuestionsOfAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken) =>
         (await ReadAsync(client, id, cancellationToken)).Questions ?? [];
 
-    private static async Task<string> CodeOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> CodeOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var problem = await response.Content.ReadFromJsonAsync<Problem>(cancellationToken);
         return problem?.Code ?? string.Empty;
     }
 
-    private sealed record VersionView(Guid Id, IReadOnlyList<ChapterView> Chapters, IReadOnlyList<QuestionView>? Questions);
+    private sealed record VersionView(
+        Guid Id,
+        IReadOnlyList<ChapterView> Chapters,
+        IReadOnlyList<QuestionView>? Questions);
 
     private sealed record ChapterView(Guid Id);
 
-    private sealed record QuestionView(Guid Id, Guid ChapterId, string Type, string Text, IReadOnlyList<OptionView> Options);
+    private sealed record QuestionView(
+        Guid Id,
+        Guid ChapterId,
+        string Type,
+        string Text,
+        IReadOnlyList<OptionView> Options);
 
     private sealed record OptionView(string Text);
 

@@ -22,7 +22,13 @@ public class StoppedServiceLookupTests
     {
         var stop = new ServiceStop("compliance", "Finished", -1, At);
 
-        var found = StoppedServiceLookup.StopFor(new Uri(EdgeAddress, path), EdgeAddress, Edge, Services, States(("compliance", "Finished")), [stop]);
+        var found = StoppedServiceLookup.StopFor(
+            new Uri(EdgeAddress, path),
+            EdgeAddress,
+            Edge,
+            Services,
+            States(("compliance", "Finished")),
+            [stop]);
 
         found.ShouldBe(stop);
     }
@@ -35,7 +41,13 @@ public class StoppedServiceLookupTests
     {
         var stop = new ServiceStop(Edge, "Exited", -1, At);
 
-        var found = StoppedServiceLookup.StopFor(new Uri(EdgeAddress, path), EdgeAddress, Edge, Services, States((Edge, "Exited")), [stop]);
+        var found = StoppedServiceLookup.StopFor(
+            new Uri(EdgeAddress, path),
+            EdgeAddress,
+            Edge,
+            Services,
+            States((Edge, "Exited")),
+            [stop]);
 
         found.ShouldBe(stop);
     }
@@ -48,7 +60,13 @@ public class StoppedServiceLookupTests
     {
         var stop = new ServiceStop("compliance", "Finished", -1, At);
 
-        var found = StoppedServiceLookup.StopFor(new Uri(EdgeAddress, path), EdgeAddress, Edge, Services, States(("compliance", "Running")), [stop]);
+        var found = StoppedServiceLookup.StopFor(
+            new Uri(EdgeAddress, path),
+            EdgeAddress,
+            Edge,
+            Services,
+            States(("compliance", "Running")),
+            [stop]);
 
         found.ShouldBeNull();
     }
@@ -58,7 +76,13 @@ public class StoppedServiceLookupTests
     {
         var stop = new ServiceStop(Edge, "Exited", -1, At);
 
-        var found = StoppedServiceLookup.StopFor(new Uri("http://localhost:8080/realms/pharma-training"), EdgeAddress, Edge, Services, States((Edge, "Exited")), [stop]);
+        var found = StoppedServiceLookup.StopFor(
+            new Uri("http://localhost:8080/realms/pharma-training"),
+            EdgeAddress,
+            Edge,
+            Services,
+            States((Edge, "Exited")),
+            [stop]);
 
         found.ShouldBeNull();
     }

@@ -46,7 +46,10 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
         try
         {
             await SendAsync(sent, cancellationToken);
-            await using var receiver = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock });
+            await using var receiver = connection.Client.CreateReceiver(
+                topic,
+                subscription,
+                new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock });
             var first = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(5), cancellationToken);
             var locked = TimeProvider.System.GetTimestamp();
             first.ShouldNotBeNull("The message sent did not arrive.");
@@ -84,7 +87,10 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
             await SendAsync(sent, cancellationToken);
             long locked;
             string taken;
-            await using (var prefetching = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 5, ReceiveMode = ServiceBusReceiveMode.PeekLock }))
+            await using (var prefetching = connection.Client.CreateReceiver(
+                topic,
+                subscription,
+                new ServiceBusReceiverOptions { PrefetchCount = 5, ReceiveMode = ServiceBusReceiveMode.PeekLock }))
             {
                 var first = await prefetching.ReceiveMessagesAsync(1, TimeSpan.FromSeconds(5), cancellationToken);
                 locked = TimeProvider.System.GetTimestamp();
@@ -94,7 +100,10 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
                 await prefetching.CompleteMessageAsync(first[0], cancellationToken);
 
                 // The other two are locked in the prefetching receiver's cache: another receiver gets neither of them.
-                await using (var probe = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock }))
+                await using (var probe = connection.Client.CreateReceiver(
+                    topic,
+                    subscription,
+                    new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock }))
                 {
                     var meanwhile = await probe.ReceiveMessagesAsync(20, TimeSpan.FromSeconds(2), cancellationToken);
                     meanwhile.ShouldBeEmpty($"Another receiver got {string.Join(", ", meanwhile.Select(message => $"{message.MessageId} as delivery {message.DeliveryCount}"))} while the prefetching receiver should have held them locked in its cache.");
@@ -106,13 +115,27 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
             var heldFor = TimeProvider.System.GetElapsedTime(locked);
             var closed = TimeProvider.System.GetTimestamp();
             string[] released = [.. sent.Where(id => id != taken)];
-            await using var receiver = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock });
-            var arrivals = await ReceiveAsync(receiver, released, closed, lockDuration + BeyondTheLock, cancellationToken);
+            await using var receiver = connection.Client.CreateReceiver(
+                topic,
+                subscription,
+                new ServiceBusReceiverOptions { PrefetchCount = 0, ReceiveMode = ServiceBusReceiveMode.PeekLock });
+            var arrivals = await ReceiveAsync(
+                receiver,
+                released,
+                closed,
+                lockDuration + BeyondTheLock,
+                cancellationToken);
 
             var seen = $"{Describe(arrivals, lockDuration)}, timed from the close, {heldFor.TotalSeconds:0.0} s after they were locked";
-            arrivals.Count.ShouldBe(2, $"Of the two messages released on close, only these came back within the lock plus {BeyondTheLock.TotalSeconds} s: {seen}");
-            arrivals.ShouldAllBe(arrival => arrival.DeliveryCount == 1, $"The emulator counted the release as a delivery: {seen}");
-            arrivals.ShouldAllBe(arrival => arrival.After < AtOnce, $"The emulator held the released messages instead of making them available at once: {seen}");
+            arrivals.Count.ShouldBe(
+                2,
+                $"Of the two messages released on close, only these came back within the lock plus {BeyondTheLock.TotalSeconds} s: {seen}");
+            arrivals.ShouldAllBe(
+                arrival => arrival.DeliveryCount == 1,
+                $"The emulator counted the release as a delivery: {seen}");
+            arrivals.ShouldAllBe(
+                arrival => arrival.After < AtOnce,
+                $"The emulator held the released messages instead of making them available at once: {seen}");
         }
         finally
         {
@@ -137,12 +160,21 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
         var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, sent, cancellationToken);
         try
         {
-            var arrival = await SendWhileNoReceiveWaitsAsync(connection, topic, subscription, sent, prefetchCount: 0, lockDuration, cancellationToken);
+            var arrival = await SendWhileNoReceiveWaitsAsync(
+                connection,
+                topic,
+                subscription,
+                sent,
+                prefetchCount: 0,
+                lockDuration,
+                cancellationToken);
 
             var seen = Describe(arrival, lockDuration);
             arrival.ShouldNotBeEmpty($"The message sent while no receive waited did not come back within the lock plus {BeyondTheLock.TotalSeconds} s.");
             arrival[0].DeliveryCount.ShouldBe(1, $"Not outcome (i): {seen}");
-            arrival[0].After.ShouldBeLessThan(NoReceiveWaits + AtOnce, $"Not outcome (i), the next receive did not return it: {seen}");
+            arrival[0].After.ShouldBeLessThan(
+                NoReceiveWaits + AtOnce,
+                $"Not outcome (i), the next receive did not return it: {seen}");
         }
         finally
         {
@@ -163,12 +195,23 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
         var (topic, subscription, lockDuration) = await CreateSubscriptionAsync(connection, sent, cancellationToken);
         try
         {
-            var arrival = await SendWhileNoReceiveWaitsAsync(connection, topic, subscription, sent, prefetchCount: 20, lockDuration, cancellationToken);
+            var arrival = await SendWhileNoReceiveWaitsAsync(
+                connection,
+                topic,
+                subscription,
+                sent,
+                prefetchCount: 20,
+                lockDuration,
+                cancellationToken);
 
             var seen = Describe(arrival, lockDuration);
             arrival.ShouldNotBeEmpty($"The message sent while no receive waited did not come back within the lock plus {BeyondTheLock.TotalSeconds} s.");
-            arrival[0].DeliveryCount.ShouldBe(1, $"The prefetching receiver did not return it on its first delivery: {seen}");
-            arrival[0].After.ShouldBeLessThan(NoReceiveWaits + AtOnce, $"The prefetching receiver did not return it at once: {seen}");
+            arrival[0].DeliveryCount.ShouldBe(
+                1,
+                $"The prefetching receiver did not return it on its first delivery: {seen}");
+            arrival[0].After.ShouldBeLessThan(
+                NoReceiveWaits + AtOnce,
+                $"The prefetching receiver did not return it at once: {seen}");
         }
         finally
         {
@@ -180,9 +223,19 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     /// E1b and E1c: an empty receive, a message sent, 2 s without a receive call, then receives until it comes back or the
     /// lock plus 20 s have passed, timed from the send.
     /// </summary>
-    private async Task<IReadOnlyList<Arrival>> SendWhileNoReceiveWaitsAsync(BrokerConnection connection, string topic, string subscription, string[] sent, int prefetchCount, TimeSpan lockDuration, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Arrival>> SendWhileNoReceiveWaitsAsync(
+        BrokerConnection connection,
+        string topic,
+        string subscription,
+        string[] sent,
+        int prefetchCount,
+        TimeSpan lockDuration,
+        CancellationToken cancellationToken)
     {
-        await using var receiver = connection.Client.CreateReceiver(topic, subscription, new ServiceBusReceiverOptions { PrefetchCount = prefetchCount, ReceiveMode = ServiceBusReceiveMode.PeekLock });
+        await using var receiver = connection.Client.CreateReceiver(
+            topic,
+            subscription,
+            new ServiceBusReceiverOptions { PrefetchCount = prefetchCount, ReceiveMode = ServiceBusReceiveMode.PeekLock });
         var empty = await receiver.ReceiveMessagesAsync(20, ReceiveWait, cancellationToken);
         empty.ShouldBeEmpty("The test's own subscription held a message before the experiment sent one.");
 
@@ -199,26 +252,43 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     /// on the same topic while it runs (Organisation's pharmacy registrations), and a message of theirs would be taken for
     /// the experiment's.
     /// </summary>
-    private static async Task<(string Topic, string Subscription, TimeSpan LockDuration)> CreateSubscriptionAsync(BrokerConnection connection, string[] messageIds, CancellationToken cancellationToken)
+    private static async Task<(string Topic, string Subscription, TimeSpan LockDuration)> CreateSubscriptionAsync(
+        BrokerConnection connection,
+        string[] messageIds,
+        CancellationToken cancellationToken)
     {
         await Broker.WaitForExchangeAsync(connection, PharmacyRegistered, cancellationToken);
         var topic = Broker.Topic(PharmacyRegistered);
         var subscription = $"test-{Guid.CreateVersion7():N}"[..30];
-        var onlyTheseMessages = new CreateRuleOptions("experiment", new SqlRuleFilter($"sys.MessageId IN ({string.Join(", ", messageIds.Select(id => $"'{id}'"))})"));
-        await connection.Administration.CreateSubscriptionAsync(new CreateSubscriptionOptions(topic, subscription) { LockDuration = RequestedLock }, onlyTheseMessages, cancellationToken);
+        var onlyTheseMessages = new CreateRuleOptions(
+            "experiment",
+            new SqlRuleFilter($"sys.MessageId IN ({string.Join(", ", messageIds.Select(id => $"'{id}'"))})"));
+        await connection.Administration.CreateSubscriptionAsync(
+            new CreateSubscriptionOptions(topic, subscription) { LockDuration = RequestedLock },
+            onlyTheseMessages,
+            cancellationToken);
         var created = await connection.Administration.GetSubscriptionAsync(topic, subscription, cancellationToken);
         TestContext.Current.TestOutputHelper?.WriteLine($"Subscription {topic}/{subscription}: lock {created.Value.LockDuration.TotalSeconds} s (asked for {RequestedLock.TotalSeconds} s).");
         return (topic, subscription, created.Value.LockDuration);
     }
 
     /// <summary>The ids of the messages an experiment sends, known before its subscription's rule is made.</summary>
-    private static string[] Ids(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.CreateVersion7().ToString())];
+    private static string[] Ids(int count) => [.. Enumerable.Range(
+        0,
+        count).Select(_ => Guid.CreateVersion7().ToString())];
 
-    private async Task SendAsync(string[] messageIds, CancellationToken cancellationToken)
+    private async Task SendAsync(
+        string[] messageIds,
+        CancellationToken cancellationToken)
     {
         foreach (var id in messageIds)
         {
-            await Broker.SendAsync(aspire, PharmacyRegistered, new Registered(Guid.CreateVersion7(), $"Apotheke {id}"), Guid.Parse(id), cancellationToken);
+            await Broker.SendAsync(
+                aspire,
+                PharmacyRegistered,
+                new Registered(Guid.CreateVersion7(), $"Apotheke {id}"),
+                Guid.Parse(id),
+                cancellationToken);
         }
     }
 
@@ -226,7 +296,12 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
     /// Receives until every wanted message has come or the time is up, completing whatever comes, and answers when each
     /// wanted one came, measured from <paramref name="since"/>, and with which delivery count.
     /// </summary>
-    private static async Task<IReadOnlyList<Arrival>> ReceiveAsync(ServiceBusReceiver receiver, string[] wanted, long since, TimeSpan within, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<Arrival>> ReceiveAsync(
+        ServiceBusReceiver receiver,
+        string[] wanted,
+        long since,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         List<Arrival> arrivals = [];
         while (arrivals.Count < wanted.Length && TimeProvider.System.GetElapsedTime(since) < within)
@@ -236,7 +311,10 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
             {
                 if (wanted.Contains(message.MessageId) && arrivals.TrueForAll(arrival => arrival.MessageId != message.MessageId))
                 {
-                    arrivals.Add(new Arrival(message.MessageId, message.DeliveryCount, TimeProvider.System.GetElapsedTime(since)));
+                    arrivals.Add(new Arrival(
+                        message.MessageId,
+                        message.DeliveryCount,
+                        TimeProvider.System.GetElapsedTime(since)));
                 }
 
                 await receiver.CompleteMessageAsync(message, cancellationToken);
@@ -247,12 +325,21 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
         return arrivals;
     }
 
-    private static string Describe(IReadOnlyList<Arrival> arrivals, TimeSpan lockDuration) =>
+    private static string Describe(
+        IReadOnlyList<Arrival> arrivals,
+        TimeSpan lockDuration) =>
         arrivals.Count == 0
             ? $"none came back (lock {lockDuration.TotalSeconds} s)"
-            : string.Join("; ", arrivals.Select(arrival => $"{arrival.MessageId} as delivery {arrival.DeliveryCount} after {arrival.After.TotalSeconds:0.0} s")) + $" (lock {lockDuration.TotalSeconds} s)";
+            : string.Join(
+                "; ",
+                arrivals.Select(arrival => $"{arrival.MessageId} as delivery {arrival.DeliveryCount} after {arrival.After.TotalSeconds:0.0} s")) + $" (lock {lockDuration.TotalSeconds} s)";
 
-    private sealed record Registered(Guid PharmacyId, string Name);
+    private sealed record Registered(
+        Guid PharmacyId,
+        string Name);
 
-    private sealed record Arrival(string MessageId, int DeliveryCount, TimeSpan After);
+    private sealed record Arrival(
+        string MessageId,
+        int DeliveryCount,
+        TimeSpan After);
 }

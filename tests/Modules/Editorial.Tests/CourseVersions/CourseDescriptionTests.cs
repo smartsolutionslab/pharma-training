@@ -45,7 +45,9 @@ public class CourseDescriptionTests
 
     [Theory]
     [MemberData(nameof(Accepted))]
-    public void A_plain_text_of_one_to_five_hundred_characters_is_a_description_stored_trimmed(string value, string stored)
+    public void A_plain_text_of_one_to_five_hundred_characters_is_a_description_stored_trimmed(
+        string value,
+        string stored)
     {
         CourseDescription.From(value).Value.ShouldBe(stored);
         CourseDescription.TryFrom(value, out var description).ShouldBeTrue();

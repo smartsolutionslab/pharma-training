@@ -43,12 +43,17 @@ public sealed class AzureBlobUrls : IBlobUrls
     private DateTimeOffset pendingExpiresOn;
 
     /// <summary>Signs keyless under the managed identity <c>AZURE_CLIENT_ID</c> names where there is no account key.</summary>
-    public AzureBlobUrls(IConfiguration configuration, TimeProvider time)
+    public AzureBlobUrls(
+        IConfiguration configuration,
+        TimeProvider time)
         : this(configuration, time, new ManagedIdentityUserDelegationKeys(configuration))
     {
     }
 
-    public AzureBlobUrls(IConfiguration configuration, TimeProvider time, IUserDelegationKeySource keys)
+    public AzureBlobUrls(
+        IConfiguration configuration,
+        TimeProvider time,
+        IUserDelegationKeySource keys)
     {
         Ensure.That(configuration).IsNotNull();
         Ensure.That(time).IsNotNull();
@@ -59,16 +64,28 @@ public sealed class AzureBlobUrls : IBlobUrls
         signingContainer = new Lazy<BlobContainerClient>(() => ModuleBlobContainer.ForSigning(location.Value));
     }
 
-    public Task<BlobUrl> CreateUploadUrlAsync(BlobName name, BlobUrlLifetime lifetime, CancellationToken cancellationToken) =>
+    public Task<BlobUrl> CreateUploadUrlAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        CancellationToken cancellationToken) =>
         SignAsync(name, lifetime, BlobSasPermissions.Create, headers: null, cancellationToken);
 
-    public Task<BlobUrl> CreateReadUrlAsync(BlobName name, BlobUrlLifetime lifetime, BlobReadHeaders headers, CancellationToken cancellationToken)
+    public Task<BlobUrl> CreateReadUrlAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        BlobReadHeaders headers,
+        CancellationToken cancellationToken)
     {
         Ensure.That(headers).IsNotNull();
         return SignAsync(name, lifetime, BlobSasPermissions.Read, headers, cancellationToken);
     }
 
-    private async Task<BlobUrl> SignAsync(BlobName name, BlobUrlLifetime lifetime, BlobSasPermissions permissions, BlobReadHeaders? headers, CancellationToken cancellationToken)
+    private async Task<BlobUrl> SignAsync(
+        BlobName name,
+        BlobUrlLifetime lifetime,
+        BlobSasPermissions permissions,
+        BlobReadHeaders? headers,
+        CancellationToken cancellationToken)
     {
         Ensure.That(name).IsNotNull();
         Ensure.That(lifetime).IsNotNull();
@@ -77,7 +94,9 @@ public sealed class AzureBlobUrls : IBlobUrls
         // Whole seconds, rounded down: the signature carries no fractions, and rounding up would outlive the lifetime.
         var now = time.GetUtcNow();
         var expiresAt = now.Add(lifetime.Value);
-        expiresAt = new DateTimeOffset(expiresAt.UtcTicks - (expiresAt.UtcTicks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+        expiresAt = new DateTimeOffset(
+            expiresAt.UtcTicks - (expiresAt.UtcTicks % TimeSpan.TicksPerSecond),
+            TimeSpan.Zero);
 
         var where = location.Value;
         var sas = new BlobSasBuilder(permissions, expiresAt)
@@ -148,21 +167,25 @@ public sealed class AzureBlobUrls : IBlobUrls
     /// one request, which no caller's cancellation stops; a key that arrives keeps its place only while no key kept since
     /// outlives it.
     /// </summary>
-    private async Task<UserDelegationKey> DelegationKeyAsync(Uri serviceUri, DateTimeOffset now, DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    private async Task<UserDelegationKey> DelegationKeyAsync(
+        Uri serviceUri,
+        DateTimeOffset now,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken)
     {
         Lazy<Task<UserDelegationKey>> request;
         lock (gate)
         {
-            if (key is not null && key.SignedExpiresOn >= expiresAt)
-            {
-                return key;
-            }
+            if (key is not null && key.SignedExpiresOn >= expiresAt) return key;
 
             if (pending is null || pendingExpiresOn < expiresAt)
             {
                 var keyExpiresOn = now.Add(KeyLifetime);
                 var asked = keyExpiresOn > expiresAt ? keyExpiresOn : expiresAt;
-                pending = new Lazy<Task<UserDelegationKey>>(() => keys.GetKeyAsync(serviceUri, asked, CancellationToken.None));
+                pending = new Lazy<Task<UserDelegationKey>>(() => keys.GetKeyAsync(
+                    serviceUri,
+                    asked,
+                    CancellationToken.None));
                 pendingExpiresOn = asked;
             }
 

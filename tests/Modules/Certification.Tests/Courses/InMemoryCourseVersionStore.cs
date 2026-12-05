@@ -14,12 +14,16 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICertifi
 
     public int Commits { get; private set; }
 
-    public Task<bool> ExistsAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Versions.Any(stored => stored.Id == version));
 
     public void Add(CourseVersion version) => added.Add(version);
 
-    public Task<Option<CourseVersion>> FindAsync(CourseVersionId version, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersion>> FindAsync(
+        CourseVersionId version,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version) is { } found
             ? Option<CourseVersion>.Some(found)
             : Option<CourseVersion>.None);

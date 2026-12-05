@@ -61,7 +61,9 @@ public class PagingTests
     [Theory]
     [InlineData("1", 1)]
     [InlineData("42", 42)]
-    public void A_query_string_page_is_parsed(string text, int value)
+    public void A_query_string_page_is_parsed(
+        string text,
+        int value)
     {
         Page.TryParse(text, null, out var page).ShouldBeTrue();
         page!.Value.ShouldBe(value);

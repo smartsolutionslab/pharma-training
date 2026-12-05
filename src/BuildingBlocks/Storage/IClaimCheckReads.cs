@@ -11,5 +11,9 @@ public interface IClaimCheckReads
     /// it is not there yet; <see cref="ClaimCheckExpired"/> when it is not there and <paramref name="source"/> expires within
     /// a minute. Bytes whose SHA-256 is not <paramref name="sha256"/> throw <see cref="ClaimCheckMismatchException"/>.
     /// </summary>
-    Task<ClaimCheckRead> ReadAsync(BlobUrl source, string sha256, BlobName copy, CancellationToken cancellationToken);
+    Task<ClaimCheckRead> ReadAsync(
+        BlobUrl source,
+        string sha256,
+        BlobName copy,
+        CancellationToken cancellationToken);
 }

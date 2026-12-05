@@ -31,5 +31,7 @@ public class UserRateSubjectTests
     }
 
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>
-        new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), authenticationType: "Bearer"));
+        new(new ClaimsIdentity(
+            claims.Select(claim => new Claim(claim.Type, claim.Value)),
+            authenticationType: "Bearer"));
 }

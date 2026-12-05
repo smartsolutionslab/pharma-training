@@ -40,75 +40,92 @@ public static class Databases
 
     private const string PasswordSecretSuffix = "-password";
 
-    public static IResourceBuilder<IResourceWithConnectionString> AddDatabaseServer(this IDistributedApplicationBuilder builder, DeploymentSecrets secrets)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(secrets);
-
-        if (!secrets.IsPublishing)
+        public IResourceBuilder<IResourceWithConnectionString> AddDatabaseServer(DeploymentSecrets secrets)
         {
-            // PostgreSQL's default of 100 connections is fewer than every service's pools (EF Core, Marten, Wolverine), Keycloak
-            // and the integration tests open at once (53300: too many clients). Run mode only: the published Flexible Server
-            // keeps the limit its size gives it.
-            return builder.AddPostgres(Name).WithDataVolume().WithArgs("-c", "max_connections=300");
-        }
+            ArgumentNullException.ThrowIfNull(builder);
+            ArgumentNullException.ThrowIfNull(secrets);
 
-        var size = DatabaseServerSize.For(builder.Environment.EnvironmentName);
-        var userName = builder.AddParameter($"{Name}-username");
-        var password = secrets.Secret($"{Name}-password");
-        // Every role's password is guid(database_roles_key, '<module>'): the key is all that stands between a guess and every
-        // role, so publishing refuses one under 32 characters, and main.bicep and the server's module declare @minLength(32).
-        var rolesKey = secrets.Secret(RolesKey).RequireMinimumLength(RolesKeyMinimumLength);
-        var server = builder.AddAzurePostgresFlexibleServer(Name)
-            .WithPasswordAuthentication(secrets.Vault, userName, password)
-            .WithParameter(Infrastructure.NormalizeBicepIdentifier(RolesKey), rolesKey)
-            .ConfigureInfrastructure(infrastructure =>
+            if (!secrets.IsPublishing)
             {
-                var flexibleServer = infrastructure.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
-                size.ApplyTo(flexibleServer);
-                // Reached through its private endpoint alone (Wiring/PrivateNetwork.cs, #149).
-                PrivateNetwork.DenyPublicAccess(infrastructure, flexibleServer);
-                WriteRoleConnectionStrings(infrastructure, flexibleServer);
-            });
-        server.AddDatabase($"{KeycloakDatabase}-database", KeycloakDatabase);
-        return server;
+                // PostgreSQL's default of 100 connections is fewer than every service's pools (EF Core, Marten, Wolverine), Keycloak
+                // and the integration tests open at once (53300: too many clients). Run mode only: the published Flexible Server
+                // keeps the limit its size gives it.
+                return builder.AddPostgres(Name).WithDataVolume().WithArgs("-c", "max_connections=300");
+            }
+
+            var size = DatabaseServerSize.For(builder.Environment.EnvironmentName);
+            var userName = builder.AddParameter($"{Name}-username");
+            var password = secrets.Secret($"{Name}-password");
+            // Every role's password is guid(database_roles_key, '<module>'): the key is all that stands between a guess and every
+            // role, so publishing refuses one under 32 characters, and main.bicep and the server's module declare @minLength(32).
+            var rolesKey = secrets.Secret(RolesKey).RequireMinimumLength(RolesKeyMinimumLength);
+            var server = builder.AddAzurePostgresFlexibleServer(Name)
+                .WithPasswordAuthentication(secrets.Vault, userName, password)
+                .WithParameter(Infrastructure.NormalizeBicepIdentifier(RolesKey), rolesKey)
+                .ConfigureInfrastructure(infrastructure =>
+                {
+                    var flexibleServer = infrastructure.GetProvisionableResources().OfType<PostgreSqlFlexibleServer>().Single();
+                    size.ApplyTo(flexibleServer);
+                    // Reached through its private endpoint alone (Wiring/PrivateNetwork.cs, #149).
+                    PrivateNetwork.DenyPublicAccess(infrastructure, flexibleServer);
+                    WriteRoleConnectionStrings(infrastructure, flexibleServer);
+                });
+            server.AddDatabase($"{KeycloakDatabase}-database", KeycloakDatabase);
+            return server;
+        }
     }
 
-    /// <summary>A module's database on the server, named after the module.</summary>
-    public static IResourceBuilder<IResourceWithConnectionString> AddModuleDatabase(this IResourceBuilder<IResourceWithConnectionString> server, string module)
+    extension(IResourceBuilder<IResourceWithConnectionString> server)
     {
-        ArgumentNullException.ThrowIfNull(server);
-        ArgumentException.ThrowIfNullOrWhiteSpace(module);
-
-        return server switch
+        /// <summary>A module's database on the server, named after the module.</summary>
+        public IResourceBuilder<IResourceWithConnectionString> AddModuleDatabase(string module)
         {
-            IResourceBuilder<AzurePostgresFlexibleServerResource> flexibleServer => flexibleServer.AddDatabase($"{module}-database", module),
-            IResourceBuilder<PostgresServerResource> container => container.AddDatabase($"{module}-database", module),
-            _ => throw new InvalidOperationException($"{server.Resource.Name} is not a PostgreSQL server."),
-        };
+            ArgumentNullException.ThrowIfNull(server);
+            ArgumentException.ThrowIfNullOrWhiteSpace(module);
+
+            return server switch
+            {
+                IResourceBuilder<AzurePostgresFlexibleServerResource> flexibleServer => flexibleServer.AddDatabase(
+                    $"{module}-database",
+                    module),
+                IResourceBuilder<PostgresServerResource> container => container.AddDatabase(
+                    $"{module}-database",
+                    module),
+                _ => throw new InvalidOperationException($"{server.Resource.Name} is not a PostgreSQL server."),
+            };
+        }
     }
 
-    /// <summary>
-    /// Gives a service its module's database as the connection string <c>database</c>: in run mode Aspire's, as it always
-    /// was; published, the module role's from the vault, never the administrator's.
-    /// </summary>
-    public static IResourceBuilder<T> WithModuleDatabase<T>(this IResourceBuilder<T> service, IResourceBuilder<IResourceWithConnectionString> database, DeploymentSecrets secrets)
+    extension<T>(IResourceBuilder<T> service)
         where T : IResourceWithEnvironment
     {
-        ArgumentNullException.ThrowIfNull(service);
-        ArgumentNullException.ThrowIfNull(database);
-        ArgumentNullException.ThrowIfNull(secrets);
+        /// <summary>
+        /// Gives a service its module's database as the connection string <c>database</c>: in run mode Aspire's, as it always
+        /// was; published, the module role's from the vault, never the administrator's.
+        /// </summary>
+        public IResourceBuilder<T> WithModuleDatabase(
+            IResourceBuilder<IResourceWithConnectionString> database,
+            DeploymentSecrets secrets)
+        {
+            ArgumentNullException.ThrowIfNull(service);
+            ArgumentNullException.ThrowIfNull(database);
+            ArgumentNullException.ThrowIfNull(secrets);
 
-        return secrets.IsPublishing
-            ? service.WithEnvironment(ServiceVariable, RoleConnectionString(database, secrets))
-            : service.WithReference(database, "database");
+            return secrets.IsPublishing
+                ? service.WithEnvironment(ServiceVariable, RoleConnectionString(database, secrets))
+                : service.WithReference(database, "database");
+        }
     }
 
     /// <summary>
     /// The vault secret holding the connection string a module's role logs in with, which the server's own module writes;
     /// publish mode only.
     /// </summary>
-    public static IAzureKeyVaultSecretReference RoleConnectionString(IResourceBuilder<IResourceWithConnectionString> database, DeploymentSecrets secrets)
+    public static IAzureKeyVaultSecretReference RoleConnectionString(
+        IResourceBuilder<IResourceWithConnectionString> database,
+        DeploymentSecrets secrets)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(secrets);
@@ -142,7 +159,9 @@ public static class Databases
     /// The vault secret holding the password of a database's role alone, which the server's own module writes for
     /// Keycloak's database (<c>keycloak-database-password</c>); publish mode only.
     /// </summary>
-    public static IAzureKeyVaultSecretReference RolePassword(IResourceBuilder<IResourceWithConnectionString> database, DeploymentSecrets secrets)
+    public static IAzureKeyVaultSecretReference RolePassword(
+        IResourceBuilder<IResourceWithConnectionString> database,
+        DeploymentSecrets secrets)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(secrets);
@@ -162,12 +181,17 @@ public static class Databases
     /// <c>&lt;database&gt;_app</c> with the password derived from <c>database-roles-key</c>, and for Keycloak's, which takes
     /// the password alone, that password too. Nothing is listed per module.
     /// </summary>
-    private static void WriteRoleConnectionStrings(AzureResourceInfrastructure infrastructure, PostgreSqlFlexibleServer flexibleServer)
+    private static void WriteRoleConnectionStrings(
+        AzureResourceInfrastructure infrastructure,
+        PostgreSqlFlexibleServer flexibleServer)
     {
         var server = (AzurePostgresFlexibleServerResource)infrastructure.AspireResource;
         var vault = infrastructure.GetProvisionableResources().OfType<KeyVaultService>().Single();
         // The same floor as main.bicep's (RequireMinimumLength), which Azure enforces however the key arrives.
-        var rolesKey = new MinimumLengthParameter(Infrastructure.NormalizeBicepIdentifier(RolesKey), RolesKeyMinimumLength) { IsSecure = true };
+        var rolesKey = new MinimumLengthParameter(
+            Infrastructure.NormalizeBicepIdentifier(RolesKey),
+            RolesKeyMinimumLength)
+        { IsSecure = true };
         infrastructure.Add(rolesKey);
 
         foreach (var (resourceName, databaseName) in server.Databases)

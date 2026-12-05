@@ -30,23 +30,35 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
     /// <summary>How many times <see cref="FindThumbnailsAsync"/> was asked.</summary>
     public int ThumbnailQueries { get; private set; }
 
-    public Task<bool> ExistsAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public Task<bool> ExistsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(version => version.Id == courseVersionId));
 
     public void Add(CourseVersion version) => addedVersions.Add(version);
 
-    public Task<bool> IsRetiredAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public Task<bool> IsRetiredAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Retirements.Any(retirement => retirement.CourseVersionId == courseVersionId));
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
-    public Task<Option<CourseVersion>> FindAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersion>> FindAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Id == courseVersionId) is { } version ? Option<CourseVersion>.Some(version) : Option<CourseVersion>.None);
 
-    public Task<bool> HasNewerVersionAsync(Guid courseId, int versionNumber, CancellationToken cancellationToken) =>
+    public Task<bool> HasNewerVersionAsync(
+        Guid courseId,
+        int versionNumber,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(version => version.CourseId == courseId && version.VersionNumber > versionNumber));
 
-    public Task<PagedResult<CourseVersion>> ListCurrentAsync(Page page, PageSize pageSize, CancellationToken cancellationToken)
+    public Task<PagedResult<CourseVersion>> ListCurrentAsync(
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
     {
         List<CourseVersion> current = [.. Stored
             .Where(version => !Retirements.Any(retirement => retirement.CourseVersionId == version.Id))
@@ -57,17 +69,23 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
         return Task.FromResult(new PagedResult<CourseVersion>(items, current.Count, page.Value, pageSize.Value));
     }
 
-    public Task<bool> HasThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public Task<bool> HasThumbnailAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Thumbnails.Any(thumbnail => thumbnail.CourseVersionId == courseVersionId));
 
     public void Add(CourseVersionThumbnail thumbnail) => addedThumbnails.Add(thumbnail);
 
-    public Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(Guid courseVersionId, CancellationToken cancellationToken) =>
+    public Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Thumbnails.SingleOrDefault(thumbnail => thumbnail.CourseVersionId == courseVersionId) is { } thumbnail
             ? Option<CourseVersionThumbnail>.Some(thumbnail)
             : Option<CourseVersionThumbnail>.None);
 
-    public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(IReadOnlyCollection<Guid> courseVersionIds, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
+        IReadOnlyCollection<Guid> courseVersionIds,
+        CancellationToken cancellationToken)
     {
         ThumbnailQueries++;
         IReadOnlyList<CourseVersionThumbnail> found = [.. Thumbnails.Where(thumbnail => courseVersionIds.Contains(thumbnail.CourseVersionId))];

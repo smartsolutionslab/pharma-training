@@ -153,7 +153,11 @@ public class TestPassedV1ConsumerTests
     {
         var ended = StoreMembership(personId, "Anna Berger", MembershipEvents.StartedAt.AddDays(10));
         StoreMembership(personId, "Anna Schmidt", MembershipEvents.StartedAt);
-        memberships.Endings.Add(MembershipEnding.Of(ended.Id, ended.Person, ended.Pharmacy, Timestamp.From(MembershipEvents.EndedAt.AddDays(10))));
+        memberships.Endings.Add(MembershipEnding.Of(
+            ended.Id,
+            ended.Person,
+            ended.Pharmacy,
+            Timestamp.From(MembershipEvents.EndedAt.AddDays(10))));
         StoreCourseVersion(courseVersionId, courseId, "Hygiene 2027", 12);
 
         await HandleAsync(TestPassedEvents.Passed(personId, courseId, courseVersionId));
@@ -331,12 +335,25 @@ public class TestPassedV1ConsumerTests
     }
 
     private Task HandleAsync(TestPassedV1 message) =>
-        new TestPassedV1Consumer(certificates, memberships, courseVersions, erased, certificates, logger).HandleAsync(message, TestContext.Current.CancellationToken);
+        new TestPassedV1Consumer(
+            certificates,
+            memberships,
+            courseVersions,
+            erased,
+            certificates,
+            logger).HandleAsync(message, TestContext.Current.CancellationToken);
 
-    private Membership StoreMembership(Guid person, string name, DateTimeOffset startedAt) =>
+    private Membership StoreMembership(
+        Guid person,
+        string name,
+        DateTimeOffset startedAt) =>
         StoreMembership(Guid.CreateVersion7(), person, name, startedAt);
 
-    private Membership StoreMembership(Guid membershipId, Guid person, string name, DateTimeOffset startedAt)
+    private Membership StoreMembership(
+        Guid membershipId,
+        Guid person,
+        string name,
+        DateTimeOffset startedAt)
     {
         var membership = Membership.Started(
             MembershipId.From(membershipId),
@@ -349,11 +366,25 @@ public class TestPassedV1ConsumerTests
         return membership;
     }
 
-    private void StoreCourseVersion(Guid version, Guid course, string title, int validityMonths) =>
+    private void StoreCourseVersion(
+        Guid version,
+        Guid course,
+        string title,
+        int validityMonths) =>
         StoreCourseVersion(version, course, 1, title, validityMonths);
 
-    private void StoreCourseVersion(Guid version, Guid course, int number, string title, int validityMonths) =>
-        courseVersions.Versions.Add(CourseVersion.Published(CourseVersionId.From(version), CourseId.From(course), CourseVersionNumber.From(number), CourseTitle.From(title), RecurrenceInterval.From(validityMonths)));
+    private void StoreCourseVersion(
+        Guid version,
+        Guid course,
+        int number,
+        string title,
+        int validityMonths) =>
+        courseVersions.Versions.Add(CourseVersion.Published(
+            CourseVersionId.From(version),
+            CourseId.From(course),
+            CourseVersionNumber.From(number),
+            CourseTitle.From(title),
+            RecurrenceInterval.From(validityMonths)));
 
     private void NothingSaved()
     {

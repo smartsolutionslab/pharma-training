@@ -32,7 +32,9 @@ public class AccountEmailTests
     [Fact]
     public void A_verified_and_an_unverified_account_of_one_address_are_not_the_same()
     {
-        AccountEmail.From(Anna, verified: true).ShouldBe(AccountEmail.From(EmailAddress.From("Anna@Example.org"), verified: true));
+        AccountEmail.From(Anna, verified: true).ShouldBe(AccountEmail.From(
+            EmailAddress.From("Anna@Example.org"),
+            verified: true));
         AccountEmail.From(Anna, verified: true).ShouldNotBe(AccountEmail.From(Anna, verified: false));
     }
 

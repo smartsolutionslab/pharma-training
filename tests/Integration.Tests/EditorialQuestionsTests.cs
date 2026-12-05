@@ -106,9 +106,15 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         await ApproveAsync(client, id, question, cancellationToken);
-        (await QuestionsOfAsync(client, id, cancellationToken)).ShouldHaveSingleItem().ApprovedByName.ShouldBe(EditorsName);
+        (await QuestionsOfAsync(
+            client,
+            id,
+            cancellationToken)).ShouldHaveSingleItem().ApprovedByName.ShouldBe(EditorsName);
 
-        using var edited = await client.PutAsJsonAsync(Question(id, question), MultipleChoice(chapter), cancellationToken);
+        using var edited = await client.PutAsJsonAsync(
+            Question(id, question),
+            MultipleChoice(chapter),
+            cancellationToken);
 
         edited.StatusCode.ShouldBe(HttpStatusCode.OK);
         var read = (await QuestionsOfAsync(client, id, cancellationToken)).ShouldHaveSingleItem();
@@ -129,9 +135,15 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var aboutKept = await AddQuestionAsync(client, id, MultipleChoice(kept), cancellationToken);
         await ApproveAsync(client, id, aboutChanged, cancellationToken);
         await ApproveAsync(client, id, aboutKept, cancellationToken);
-        (await QuestionsOfAsync(client, id, cancellationToken)).Select(question => question.ApprovedByName).ShouldBe([EditorsName, EditorsName]);
+        (await QuestionsOfAsync(
+            client,
+            id,
+            cancellationToken)).Select(question => question.ApprovedByName).ShouldBe([EditorsName, EditorsName]);
 
-        using var replaced = await client.PutAsJsonAsync(Chapter(id, changed), new { title = "Händehygiene, überarbeitet", text = "Neu." }, cancellationToken);
+        using var replaced = await client.PutAsJsonAsync(
+            Chapter(id, changed),
+            new { title = "Händehygiene, überarbeitet", text = "Neu." },
+            cancellationToken);
 
         replaced.StatusCode.ShouldBe(HttpStatusCode.OK);
         var afterChange = await QuestionsOfAsync(client, id, cancellationToken);
@@ -175,7 +187,10 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
         await ApproveAsync(client, id, question, cancellationToken);
 
-        using var edited = await client.PutAsJsonAsync(Question(id, question), MultipleChoice(chapter), cancellationToken);
+        using var edited = await client.PutAsJsonAsync(
+            Question(id, question),
+            MultipleChoice(chapter),
+            cancellationToken);
 
         edited.StatusCode.ShouldBe(HttpStatusCode.OK);
         var read = (await QuestionsOfAsync(client, id, cancellationToken)).ShouldHaveSingleItem();
@@ -201,7 +216,10 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         await ApproveAsync(client, id, aboutChanged, cancellationToken);
         await ApproveAsync(client, id, aboutKept, cancellationToken);
 
-        using var replaced = await client.PutAsJsonAsync(Chapter(id, changed), new { title = "Händehygiene, überarbeitet", text = "Neu." }, cancellationToken);
+        using var replaced = await client.PutAsJsonAsync(
+            Chapter(id, changed),
+            new { title = "Händehygiene, überarbeitet", text = "Neu." },
+            cancellationToken);
 
         replaced.StatusCode.ShouldBe(HttpStatusCode.OK);
         var afterChange = await QuestionsOfAsync(client, id, cancellationToken);
@@ -228,11 +246,25 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var id = await CreateAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var twoCorrect = await AddQuestionAsync(
-            client, id, Body(chapter, "Wann desinfizieren Sie die Hände?", "SingleChoice", ("Vor der Rezeptur", true), ("Nach der Rezeptur", true)), cancellationToken);
+            client, id, Body(
+                chapter,
+                "Wann desinfizieren Sie die Hände?",
+                "SingleChoice",
+                ("Vor der Rezeptur", true),
+                ("Nach der Rezeptur", true)), cancellationToken);
         var noneCorrect = await AddQuestionAsync(
-            client, id, Body(chapter, "Welche Flächen werden desinfiziert?", "MultipleChoice", ("Schaufenster", false), ("Parkplatz", false)), cancellationToken);
+            client, id, Body(
+                chapter,
+                "Welche Flächen werden desinfiziert?",
+                "MultipleChoice",
+                ("Schaufenster", false),
+                ("Parkplatz", false)), cancellationToken);
         var oneOption = await AddQuestionAsync(
-            client, id, Body(chapter, "Was gehört zur Händehygiene?", "SingleChoice", ("Desinfizieren", true)), cancellationToken);
+            client, id, Body(
+                chapter,
+                "Was gehört zur Händehygiene?",
+                "SingleChoice",
+                ("Desinfizieren", true)), cancellationToken);
 
         using var refusedSingle = await client.PostAsync(Approve(id, twoCorrect), null, cancellationToken);
         using var refusedMultiple = await client.PostAsync(Approve(id, noneCorrect), null, cancellationToken);
@@ -265,7 +297,10 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         removed.StatusCode.ShouldBe(HttpStatusCode.OK);
         removedAgain.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CodeOfAsync(removedAgain, cancellationToken)).ShouldBe("editorial.question-not-found");
-        (await QuestionsOfAsync(client, id, cancellationToken)).Select(question => (question.Id, question.Position)).ShouldBe([(second, 1)]);
+        (await QuestionsOfAsync(
+            client,
+            id,
+            cancellationToken)).Select(question => (question.Id, question.Position)).ShouldBe([(second, 1)]);
     }
 
     [Theory]
@@ -283,7 +318,9 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     [InlineData("{'chapterId':'{chapter}','text':'Wann?','type':'SingleChoice','options':[{'text':'Vor','correct':true},{'text':' ','correct':false}]}", "editorial.invalid-answer-text")]
     [InlineData("{'chapterId':'{chapter}','text':'Wann?','type':'SingleChoice','options':[{'text':'Vor','correct':true},{'correct':false}]}", "editorial.invalid-answer-text")]
     [InlineData("{'chapterId':'{chapter}','text':'Wann?','type':'SingleChoice','options':[{'text':'Vor','correct':true},{'text':'Na\\u0000ch','correct':false}]}", "editorial.invalid-answer-text")]
-    public async Task A_question_the_caller_got_wrong_is_refused_as_the_callers_mistake_whether_added_or_edited(string template, string? code)
+    public async Task A_question_the_caller_got_wrong_is_refused_as_the_callers_mistake_whether_added_or_edited(
+        string template,
+        string? code)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -293,7 +330,10 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var before = await QuestionsOfAsync(client, id, cancellationToken);
         var body = template
             .Replace("{elevenOptions}", OptionsJson(11), StringComparison.Ordinal)
-            .Replace("{options}", "[{'text':'Vor','correct':true},{'text':'Nach','correct':false}]", StringComparison.Ordinal)
+            .Replace(
+                "{options}",
+                "[{'text':'Vor','correct':true},{'text':'Nach','correct':false}]",
+                StringComparison.Ordinal)
             .Replace("{chapter}", chapter.ToString(), StringComparison.Ordinal)
             .Replace("{tooLong}", new string('a', 1001), StringComparison.Ordinal)
             .Replace('\'', '"');
@@ -385,7 +425,10 @@ public class EditorialQuestionsTests(AspireFixture aspire)
             await client.PostAsJsonAsync(Questions(id), SingleChoice(Guid.Empty), cancellationToken),
             await client.PutAsJsonAsync(Question(id, question), SingleChoice(Guid.Empty), cancellationToken),
             await client.PutAsJsonAsync(Question(id, question), SingleChoice(stranger), cancellationToken),
-            await client.PostAsync(Questions(id), Json("{\"text\":\"Wann?\",\"type\":\"SingleChoice\",\"options\":[]}"), cancellationToken),
+            await client.PostAsync(
+                Questions(id),
+                Json("{\"text\":\"Wann?\",\"type\":\"SingleChoice\",\"options\":[]}"),
+                cancellationToken),
         ];
 
         try
@@ -412,17 +455,25 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         var id = await CreateAsync(client, cancellationToken);
         var chapter = await AddChapterAsync(client, id, "Händehygiene", cancellationToken);
         var question = await AddQuestionAsync(client, id, SingleChoice(chapter), cancellationToken);
-        await EditorialDatabase.SeedPublishedAsync(await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken), id, cancellationToken);
+        await EditorialDatabase.SeedPublishedAsync(
+            await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken),
+            id,
+            cancellationToken);
         var before = (await QuestionsOfAsync(client, id, cancellationToken)).ShouldHaveSingleItem();
 
         using var added = await client.PostAsJsonAsync(Questions(id), MultipleChoice(chapter), cancellationToken);
-        using var edited = await client.PutAsJsonAsync(Question(id, question), MultipleChoice(chapter), cancellationToken);
+        using var edited = await client.PutAsJsonAsync(
+            Question(id, question),
+            MultipleChoice(chapter),
+            cancellationToken);
         using var approved = await client.PostAsync(Approve(id, question), null, cancellationToken);
         using var removed = await client.DeleteAsync(Question(id, question), cancellationToken);
 
         foreach (var refused in new[] { added, edited, approved, removed })
         {
-            refused.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"{refused.RequestMessage?.Method} {refused.RequestMessage?.RequestUri}");
+            refused.StatusCode.ShouldBe(
+                HttpStatusCode.Conflict,
+                $"{refused.RequestMessage?.Method} {refused.RequestMessage?.RequestUri}");
             (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.not-a-draft");
         }
 
@@ -457,7 +508,9 @@ public class EditorialQuestionsTests(AspireFixture aspire)
 
         try
         {
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict], ignoreOrder: true);
+            responses.Select(response => response.StatusCode).ShouldBe(
+                [HttpStatusCode.Created, HttpStatusCode.Conflict],
+                ignoreOrder: true);
             var lost = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
             (await CodeOfAsync(lost, cancellationToken)).ShouldBe("editorial.course-version-changed");
             var won = responses.Single(response => response.StatusCode == HttpStatusCode.Created);
@@ -476,19 +529,40 @@ public class EditorialQuestionsTests(AspireFixture aspire)
 
     private static Uri Questions(Guid id) => new($"/editorial/course-versions/{id}/questions", UriKind.Relative);
 
-    private static Uri Question(Guid id, Guid question) => new($"/editorial/course-versions/{id}/questions/{question}", UriKind.Relative);
+    private static Uri Question(
+        Guid id,
+        Guid question) => new($"/editorial/course-versions/{id}/questions/{question}", UriKind.Relative);
 
-    private static Uri Approve(Guid id, Guid question) => new($"/editorial/course-versions/{id}/questions/{question}/approve", UriKind.Relative);
+    private static Uri Approve(
+        Guid id,
+        Guid question) => new($"/editorial/course-versions/{id}/questions/{question}/approve", UriKind.Relative);
 
-    private static Uri Chapter(Guid id, Guid chapter) => new($"/editorial/course-versions/{id}/chapters/{chapter}", UriKind.Relative);
+    private static Uri Chapter(
+        Guid id,
+        Guid chapter) => new($"/editorial/course-versions/{id}/chapters/{chapter}", UriKind.Relative);
 
     private static object SingleChoice(Guid chapter) =>
-        Body(chapter, "Wann desinfizieren Sie die Hände?", "SingleChoice", ("Vor der Rezeptur", true), ("Einmal am Tag", false));
+        Body(
+            chapter,
+            "Wann desinfizieren Sie die Hände?",
+            "SingleChoice",
+            ("Vor der Rezeptur", true),
+            ("Einmal am Tag", false));
 
     private static object MultipleChoice(Guid chapter) =>
-        Body(chapter, "Welche Flächen werden desinfiziert?", "MultipleChoice", ("Rezepturtisch", true), ("Waage", true), ("Schaufenster", false));
+        Body(
+            chapter,
+            "Welche Flächen werden desinfiziert?",
+            "MultipleChoice",
+            ("Rezepturtisch", true),
+            ("Waage", true),
+            ("Schaufenster", false));
 
-    private static object Body(Guid chapter, string text, string type, params (string Text, bool Correct)[] options) =>
+    private static object Body(
+        Guid chapter,
+        string text,
+        string type,
+        params (string Text, bool Correct)[] options) =>
         new { chapterId = chapter, text, type, options = options.Select(option => new { text = option.Text, correct = option.Correct }).ToList() };
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
@@ -497,36 +571,63 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     private static string OptionsJson(int count) =>
         $"[{string.Join(',', Enumerable.Range(1, count).Select(number => $"{{'text':'Fläche {number}','correct':{(number == 1 ? "true" : "false")}}}"))}]";
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddChapterAsync(HttpClient client, Guid id, string title, CancellationToken cancellationToken)
+    private static async Task<Guid> AddChapterAsync(
+        HttpClient client,
+        Guid id,
+        string title,
+        CancellationToken cancellationToken)
     {
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative), new { title, text = "Vor und nach …" }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
+            new { title, text = "Vor und nach …" },
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddQuestionAsync(HttpClient client, Guid id, object question, CancellationToken cancellationToken)
+    private static async Task<Guid> AddQuestionAsync(
+        HttpClient client,
+        Guid id,
+        object question,
+        CancellationToken cancellationToken)
     {
         using var added = await client.PostAsJsonAsync(Questions(id), question, cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Questions(id)} answered {(int)added.StatusCode}.");
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task ApproveAsync(HttpClient client, Guid id, Guid question, CancellationToken cancellationToken)
+    private static async Task ApproveAsync(
+        HttpClient client,
+        Guid id,
+        Guid question,
+        CancellationToken cancellationToken)
     {
         using var approved = await client.PostAsync(Approve(id, question), null, cancellationToken);
-        approved.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {Approve(id, question)} answered {(int)approved.StatusCode}.");
+        approved.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"POST {Approve(id, question)} answered {(int)approved.StatusCode}.");
     }
 
-    private static async Task<IReadOnlyList<QuestionView>> QuestionsOfAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<QuestionView>> QuestionsOfAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var version = await response.Content.ReadFromJsonAsync<VersionView>(cancellationToken);
         version.ShouldNotBeNull();
@@ -534,7 +635,10 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         return version.Questions;
     }
 
-    private static async Task ShouldAllBeNotFoundAsync(IEnumerable<HttpResponseMessage> responses, string code, CancellationToken cancellationToken)
+    private static async Task ShouldAllBeNotFoundAsync(
+        IEnumerable<HttpResponseMessage> responses,
+        string code,
+        CancellationToken cancellationToken)
     {
         foreach (var response in responses)
         {
@@ -544,7 +648,9 @@ public class EditorialQuestionsTests(AspireFixture aspire)
         }
     }
 
-    private static async Task<string> CodeOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> CodeOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var problem = await response.Content.ReadFromJsonAsync<Problem>(cancellationToken);
         problem.ShouldNotBeNull();
@@ -556,15 +662,34 @@ public class EditorialQuestionsTests(AspireFixture aspire)
     {
         var token = await aspire.RequestAccessTokenAsync(user);
         using var payload = JsonDocument.Parse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(token.Split('.')[1])));
-        return Guid.Parse(payload.RootElement.GetProperty("sub").GetString() ?? string.Empty, System.Globalization.CultureInfo.InvariantCulture);
+        return Guid.Parse(
+            payload.RootElement.GetProperty("sub").GetString() ?? string.Empty,
+            System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    private sealed record VersionView(Guid Id, string Status, IReadOnlyList<QuestionView>? Questions);
+    private sealed record VersionView(
+        Guid Id,
+        string Status,
+        IReadOnlyList<QuestionView>? Questions);
 
     private sealed record QuestionView(
-        Guid Id, int Position, Guid ChapterId, string Text, string Type, IReadOnlyList<OptionView> Options, string Provenance, string Review, Guid? ReviewedBy, DateTimeOffset? ReviewedAt, string? ApprovedByName, DateTimeOffset? ApprovedAt);
+        Guid Id,
+        int Position,
+        Guid ChapterId,
+        string Text,
+        string Type,
+        IReadOnlyList<OptionView> Options,
+        string Provenance,
+        string Review,
+        Guid? ReviewedBy,
+        DateTimeOffset? ReviewedAt,
+        string? ApprovedByName,
+        DateTimeOffset? ApprovedAt);
 
-    private sealed record OptionView(Guid Id, string Text, bool Correct);
+    private sealed record OptionView(
+        Guid Id,
+        string Text,
+        bool Correct);
 
     private sealed record Problem(string Code);
 }

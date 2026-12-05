@@ -41,7 +41,9 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     IDatabaseClock clock,
     ILogger<InvitationMailRequestedV1Consumer> logger)
 {
-    public async Task HandleAsync(InvitationMailRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        InvitationMailRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -88,7 +90,11 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         var link = links.LinkTo($"/invitations/accept#token={token.Value}");
         var invited = pharmacy.Memberships.Single(m => m.Id == membership);
         var version = invited.InvitationVersion;
-        var mail = InvitationMails.Compose(pharmacy.Name, invited.Email!, issued.Value, link); // an open invitation holds its address
+        var mail = InvitationMails.Compose(
+            pharmacy.Name,
+            invited.Email!,
+            issued.Value,
+            link); // an open invitation holds its address
 
         // A lost race throws, so Wolverine retries and the retry reloads the pharmacy; nothing is mailed for it.
         await unitOfWork.CommitAsync(cancellationToken);
@@ -100,7 +106,12 @@ public sealed partial class InvitationMailRequestedV1Consumer(
             // copy, and send only while it is still invited at this version with this run's hash among its links; only a
             // change between this read and the server's acceptance of the mail still reaches the invitee (docs/adr/0004).
             // The read sits inside the withdraw path: when it throws, nothing was sent, so its link is taken back too.
-            if (!await StillHoldsThisLinkAsync(pharmacy.Id, membership, version, InvitationTokenHash.Of(token), cancellationToken))
+            if (!await StillHoldsThisLinkAsync(
+                pharmacy.Id,
+                membership,
+                version,
+                InvitationTokenHash.Of(token),
+                cancellationToken))
             {
                 ClosedBeforeSend(logger, message.MembershipId);
                 return;
@@ -122,7 +133,9 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         // changed since.
         try
         {
-            if (pharmacy.RecordInvitationMailed(membership, version).IsFailure || (await unitOfWork.TryCommitAsync(cancellationToken)).IsFailure)
+            if (pharmacy.RecordInvitationMailed(
+                membership,
+                version).IsFailure || (await unitOfWork.TryCommitAsync(cancellationToken)).IsFailure)
             {
                 MailedButNotRecorded(logger, message.MembershipId, version.Value);
             }
@@ -141,7 +154,11 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     /// Takes back this run's link and commits that; a withdrawal that fails is logged, never thrown in the send's place.
     /// It runs to its end even when the caller cancelled, which is one of the failures it cleans up after.
     /// </summary>
-    private async Task WithdrawAsync(Pharmacy pharmacy, MembershipId membership, InvitationVersion version, InvitationToken token)
+    private async Task WithdrawAsync(
+        Pharmacy pharmacy,
+        MembershipId membership,
+        InvitationVersion version,
+        InvitationToken token)
     {
         try
         {
@@ -151,10 +168,7 @@ public sealed partial class InvitationMailRequestedV1Consumer(
                 return;
             }
 
-            if ((await unitOfWork.TryCommitAsync(CancellationToken.None)).IsSuccess)
-            {
-                return;
-            }
+            if ((await unitOfWork.TryCommitAsync(CancellationToken.None)).IsSuccess) return;
 
             // A renewal, accept or revoke that won the race cleared the links itself; anything else left this one stored.
             if (await MovedOnAsync(pharmacy.Id, membership, version))
@@ -173,14 +187,22 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     }
 
     /// <summary>Whether the stored invitation is no longer open at this version, so its links are cleared already.</summary>
-    private async Task<bool> MovedOnAsync(PharmacyId pharmacy, MembershipId membership, InvitationVersion version)
+    private async Task<bool> MovedOnAsync(
+        PharmacyId pharmacy,
+        MembershipId membership,
+        InvitationVersion version)
     {
         var stored = await pharmacies.FindAsync(pharmacy, CancellationToken.None);
         return !stored.HasValue
             || !stored.Value.Memberships.Any(m => m.Id == membership && m.Status == MembershipStatus.Invited && m.InvitationVersion == version);
     }
 
-    private async Task<bool> StillHoldsThisLinkAsync(PharmacyId pharmacy, MembershipId membership, InvitationVersion version, InvitationTokenHash issued, CancellationToken cancellationToken)
+    private async Task<bool> StillHoldsThisLinkAsync(
+        PharmacyId pharmacy,
+        MembershipId membership,
+        InvitationVersion version,
+        InvitationTokenHash issued,
+        CancellationToken cancellationToken)
     {
         var stored = await pharmacies.FindAsync(pharmacy, cancellationToken);
         return stored.HasValue
@@ -191,32 +213,59 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No pharmacy holds membership {Membership}; its invitation mail is dropped.")]
-    private static partial void PharmacyGone(ILogger logger, Guid membership);
+    private static partial void PharmacyGone(
+        ILogger logger,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The invitation of membership {Membership} was mailed for version {Version} already; its mail is not sent again.")]
-    private static partial void AlreadyMailed(ILogger logger, Guid membership, int version);
+    private static partial void AlreadyMailed(
+        ILogger logger,
+        Guid membership,
+        int version);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The invitation mail of membership {Membership} is dropped: {Code}.")]
-    private static partial void NotOpen(ILogger logger, string code, Guid membership);
+    private static partial void NotOpen(
+        ILogger logger,
+        string code,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The invitation of membership {Membership} closed or was renewed after its link was issued; its mail is dropped.")]
-    private static partial void ClosedBeforeSend(ILogger logger, Guid membership);
+    private static partial void ClosedBeforeSend(
+        ILogger logger,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The invitation mail of membership {Membership} arrived after the invitation ran out and is dropped: {Code}.")]
-    private static partial void Expired(ILogger logger, string code, Guid membership);
+    private static partial void Expired(
+        ILogger logger,
+        string code,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The invitation mail of membership {Membership} cannot have been delivered, and a renewal, accept or revoke has cleared its link already.")]
-    private static partial void LinkAlreadyGone(ILogger logger, Guid membership);
+    private static partial void LinkAlreadyGone(
+        ILogger logger,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The invitation mail of membership {Membership} cannot have been delivered, but its link could not be taken back; it counts towards the version's links.")]
-    private static partial void LinkNotWithdrawn(ILogger logger, Guid membership);
+    private static partial void LinkNotWithdrawn(
+        ILogger logger,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The invitation mail of membership {Membership} cannot have been delivered, and taking its link back failed; it counts towards the version's links.")]
-    private static partial void LinkWithdrawalFailed(ILogger logger, Exception exception, Guid membership);
+    private static partial void LinkWithdrawalFailed(
+        ILogger logger,
+        Exception exception,
+        Guid membership);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The invitation mail of membership {Membership} was sent for version {Version}, but recording it failed; a redelivery mails it again.")]
-    private static partial void MailedButNotRecorded(ILogger logger, Guid membership, int version);
+    private static partial void MailedButNotRecorded(
+        ILogger logger,
+        Guid membership,
+        int version);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The invitation mail of membership {Membership} was sent for version {Version}, but recording it failed; a redelivery mails it again.")]
-    private static partial void MailedButRecordingFailed(ILogger logger, Exception exception, Guid membership, int version);
+    private static partial void MailedButRecordingFailed(
+        ILogger logger,
+        Exception exception,
+        Guid membership,
+        int version);
 }

@@ -8,7 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure.Event
 /// <summary>The sessions' views, which <see cref="LearningSessionViewProjection"/> keeps inline with their streams.</summary>
 public sealed class LearningSessions(IDocumentStore store) : ILearningSessions
 {
-    public async Task<IReadOnlyList<LearningSessionView>> ListAsync(PersonId learner, CourseVersionId version, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LearningSessionView>> ListAsync(
+        PersonId learner,
+        CourseVersionId version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(learner).IsNotNull();
         Ensure.That(version).IsNotNull();
@@ -19,7 +22,9 @@ public sealed class LearningSessions(IDocumentStore store) : ILearningSessions
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<Option<LearningSessionView>> FindAsync(LearningSessionId id, CancellationToken cancellationToken)
+    public async Task<Option<LearningSessionView>> FindAsync(
+        LearningSessionId id,
+        CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();
 

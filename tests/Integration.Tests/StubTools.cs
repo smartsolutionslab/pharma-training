@@ -15,7 +15,9 @@ public sealed class StubTools : IDisposable
         System.IO.Directory.CreateDirectory(Directory);
 
         var host = Path.Combine(Directory, "Integration.Tests");
-        Write(host, "#!/usr/bin/env bash\nprintf '%s\\n' SmartSolutionsLab.Stub.FirstTests SmartSolutionsLab.Stub.SecondTests\n");
+        Write(
+            host,
+            "#!/usr/bin/env bash\nprintf '%s\\n' SmartSolutionsLab.Stub.FirstTests SmartSolutionsLab.Stub.SecondTests\n");
         Write(Path.Combine(Directory, "dotnet"), $"#!/usr/bin/env bash\necho \"{DotnetRan} $*\"\n");
 
         Environment = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -33,7 +35,9 @@ public sealed class StubTools : IDisposable
 
     public void Dispose() => System.IO.Directory.Delete(Directory, recursive: true);
 
-    private static void Write(string path, string script)
+    private static void Write(
+        string path,
+        string script)
     {
         File.WriteAllText(path, script);
         // The script runs under bash, so only a Unix runner reaches it; Windows has no execute bit to set.

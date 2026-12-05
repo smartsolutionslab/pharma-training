@@ -186,7 +186,11 @@ public static partial class OwnedSchemaRole
     /// Creates or updates the role <paramref name="application"/> logs in as and makes <paramref name="schema"/> exist in its
     /// database, owned by it, logged in as <paramref name="administrator"/>; both name the same database.
     /// </summary>
-    public static Task EnsureAsync(string administrator, string application, string schema, CancellationToken cancellationToken) =>
+    public static Task EnsureAsync(
+        string administrator,
+        string application,
+        string schema,
+        CancellationToken cancellationToken) =>
         EnsureAsync(administrator, application, schema, NullLogger.Instance, cancellationToken);
 
     /// <summary>
@@ -194,11 +198,18 @@ public static partial class OwnedSchemaRole
     /// database, owned by it, logged in as <paramref name="administrator"/>; both name the same database. What it could not
     /// close, it logs to <paramref name="logger"/>.
     /// </summary>
-    public static async Task EnsureAsync(string administrator, string application, string schema, ILogger logger, CancellationToken cancellationToken)
+    public static async Task EnsureAsync(
+        string administrator,
+        string application,
+        string schema,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         Ensure.That(administrator).IsNotNullOrWhiteSpace();
         Ensure.That(application).IsNotNullOrWhiteSpace();
-        Ensure.That(schema).IsNotNullOrWhiteSpace().Matches(SchemaName(), "The schema must be a lower-case identifier of at most 63 characters, not starting with pg_.");
+        Ensure.That(schema).IsNotNullOrWhiteSpace().Matches(
+            SchemaName(),
+            "The schema must be a lower-case identifier of at most 63 characters, not starting with pg_.");
         Ensure.That(logger).IsNotNull();
 
         var server = new NpgsqlConnectionStringBuilder(administrator);
@@ -206,9 +217,13 @@ public static partial class OwnedSchemaRole
         Ensure.That(role.Username ?? string.Empty, nameof(application)).IsNotNullOrWhiteSpace();
         Ensure.That(role.Password ?? string.Empty, nameof(application)).IsNotNullOrWhiteSpace();
         Ensure.That(role.Database ?? string.Empty, nameof(application))
-            .Satisfies(database => string.Equals(database, server.Database, StringComparison.Ordinal), "The application connection string names another database than the administrator's.");
+            .Satisfies(
+                database => string.Equals(database, server.Database, StringComparison.Ordinal),
+                "The application connection string names another database than the administrator's.");
         Ensure.That(role.Username!, nameof(application))
-            .Satisfies(name => !string.Equals(name, server.Username, StringComparison.Ordinal), "The application connection string logs in as the administrator.");
+            .Satisfies(
+                name => !string.Equals(name, server.Username, StringComparison.Ordinal),
+                "The application connection string logs in as the administrator.");
 
         // A new salt each run, so pg_authid changes on every run while what the role may do does not.
         var verifier = ScramSha256Verifier.Of(role.Password!);

@@ -7,15 +7,22 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.TestDrafting;
 internal static class TestDraftVersions
 {
     /// <summary>A draft whose blueprint asks for <paramref name="questions"/>, with a text chapter per title.</summary>
-    public static CourseVersion WithTextChapters(int questions, params string[] titles)
+    public static CourseVersion WithTextChapters(
+        int questions,
+        params string[] titles)
     {
         var version = Draft("Kurs-Unikat 4711");
         foreach (var title in titles)
         {
-            version.AddChapter(TextChapter(ChapterId.New(), title, $"Inhalt von {title}: was in der Apotheke dazu gilt.")).IsSuccess.ShouldBeTrue();
+            version.AddChapter(TextChapter(
+                ChapterId.New(),
+                title,
+                $"Inhalt von {title}: was in der Apotheke dazu gilt.")).IsSuccess.ShouldBeTrue();
         }
 
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         return version;
     }
 
@@ -28,7 +35,9 @@ internal static class TestDraftVersions
     /// </summary>
     /// <param name="questions">The questions the blueprint asks for.</param>
     /// <param name="leftOutInOrder">The PDF and video chapters' ids in the version's order, written down as they were added.</param>
-    public static CourseVersion WithTextPdfAndVideoChapters(int questions, out IReadOnlyList<ChapterId> leftOutInOrder)
+    public static CourseVersion WithTextPdfAndVideoChapters(
+        int questions,
+        out IReadOnlyList<ChapterId> leftOutInOrder)
     {
         ChapterId[] created = [ChapterId.New(), ChapterId.New(), ChapterId.New()];
         List<ChapterId> fileIds = [.. created.OrderBy(id => id.Value)];
@@ -36,36 +45,66 @@ internal static class TestDraftVersions
         var firstPdf = fileIds[1];
         var secondPdf = fileIds[0];
         var version = Draft("Kurs-Unikat 4711");
-        version.AddChapter(TextChapter(ChapterId.New(), "Händehygiene", "Hände vor und nach der Rezeptur desinfizieren.")).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "Händehygiene",
+            "Hände vor und nach der Rezeptur desinfizieren.")).IsSuccess.ShouldBeTrue();
         version.AddChapter(VideoChapter(video, "Lehrvideo Händedesinfektion")).IsSuccess.ShouldBeTrue();
         version.AddChapter(PdfChapter(firstPdf, "Merkblatt Hautschutz")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(ChapterId.New(), "Flächen", "Rezepturtisch und Waage täglich desinfizieren.")).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "Flächen",
+            "Rezepturtisch und Waage täglich desinfizieren.")).IsSuccess.ShouldBeTrue();
         version.AddChapter(PdfChapter(secondPdf, "Merkblatt Flächendesinfektion")).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         leftOutInOrder = [video, firstPdf, secondPdf];
         return version;
     }
 
     /// <inheritdoc cref="WithTextPdfAndVideoChapters(int, out IReadOnlyList{ChapterId})"/>
-    public static CourseVersion WithTextPdfAndVideoChapters(int questions) => WithTextPdfAndVideoChapters(questions, out _);
+    public static CourseVersion WithTextPdfAndVideoChapters(int questions) => WithTextPdfAndVideoChapters(
+        questions,
+        out _);
 
     public static Chapter PdfChapter(string title) => PdfChapter(ChapterId.New(), title);
 
-    public static Chapter PdfChapter(ChapterId id, string title) =>
-        Chapter.OfPdf(id, ChapterTitle.From(title), BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"), PdfTextExtraction.NoText, null);
+    public static Chapter PdfChapter(
+        ChapterId id,
+        string title) =>
+        Chapter.OfPdf(
+            id,
+            ChapterTitle.From(title),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
+            PdfTextExtraction.NoText,
+            null);
 
     /// <summary>A PDF chapter whose text was extracted when it was recorded: whole, or cut at a limit.</summary>
-    public static Chapter PdfWithText(ChapterId id, string title, string text, PdfTextExtraction extraction = PdfTextExtraction.Complete) =>
-        Chapter.OfPdf(id, ChapterTitle.From(title), BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"), extraction, PdfText.From(text));
+    public static Chapter PdfWithText(
+        ChapterId id,
+        string title,
+        string text,
+        PdfTextExtraction extraction = PdfTextExtraction.Complete) =>
+        Chapter.OfPdf(
+            id,
+            ChapterTitle.From(title),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
+            extraction,
+            PdfText.From(text));
 
     /// <summary>A PDF chapter whose pages held no text, a scan.</summary>
-    public static Chapter PdfWithoutText(ChapterId id, string title) => PdfChapter(id, title);
+    public static Chapter PdfWithoutText(
+        ChapterId id,
+        string title) => PdfChapter(id, title);
 
     /// <summary>
     /// A PDF chapter recorded before #157, as EF Core loads it from a row whose <c>pdf_text_extraction</c> is null: no
     /// method of the domain makes one, so the test clears the property the way the materializer leaves it.
     /// </summary>
-    public static Chapter LegacyPdf(ChapterId id, string title)
+    public static Chapter LegacyPdf(
+        ChapterId id,
+        string title)
     {
         var chapter = PdfChapter(id, title);
         typeof(Chapter).GetProperty(nameof(Chapter.Extraction)).ShouldNotBeNull().SetValue(chapter, null);
@@ -82,7 +121,10 @@ internal static class TestDraftVersions
     /// <param name="questions">The questions the blueprint asks for.</param>
     /// <param name="layout">The chapters' kinds in the version's order.</param>
     /// <param name="ids">The chapters' ids in the version's order.</param>
-    public static CourseVersion WithChapters(int questions, string layout, out IReadOnlyList<ChapterId> ids)
+    public static CourseVersion WithChapters(
+        int questions,
+        string layout,
+        out IReadOnlyList<ChapterId> ids)
     {
         var version = Draft("Kurs-Unikat 4711");
         List<ChapterId> added = [];
@@ -94,7 +136,11 @@ internal static class TestDraftVersions
             {
                 'T' => TextChapter(id, $"Textkapitel {position}", TextOf(layout[index], position)),
                 'P' => PdfWithText(id, $"PDF-Kapitel {position}", TextOf(layout[index], position)),
-                'R' => PdfWithText(id, $"PDF-Kapitel {position}", TextOf(layout[index], position), PdfTextExtraction.Truncated),
+                'R' => PdfWithText(
+                    id,
+                    $"PDF-Kapitel {position}",
+                    TextOf(layout[index], position),
+                    PdfTextExtraction.Truncated),
                 'N' => PdfWithoutText(id, $"Scan {position}"),
                 'L' => LegacyPdf(id, $"Altes PDF {position}"),
                 'V' => VideoChapter(id, $"Video {position}"),
@@ -104,22 +150,32 @@ internal static class TestDraftVersions
             added.Add(id);
         }
 
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(questions), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         ids = added;
         return version;
     }
 
     /// <summary>The text <see cref="WithChapters"/> gives the chapter at <paramref name="position"/> of the kind.</summary>
-    public static string TextOf(char kind, int position) => kind switch
-    {
-        'T' => $"Text {position}: Zytostatika werden getrennt von anderen Arzneimitteln gelagert.",
-        _ => $"PDF {position}: Apotheke am Markt · Arbeitsanweisung\nZytostatika werden ge-\nkennzeichnet.\n\nSeite {position}",
-    };
+    public static string TextOf(
+        char kind,
+        int position) => kind switch
+        {
+            'T' => $"Text {position}: Zytostatika werden getrennt von anderen Arzneimitteln gelagert.",
+            _ => $"PDF {position}: Apotheke am Markt · Arbeitsanweisung\nZytostatika werden ge-\nkennzeichnet.\n\nSeite {position}",
+        };
 
     public static Chapter VideoChapter(string title) => VideoChapter(ChapterId.New(), title);
 
-    public static Chapter VideoChapter(ChapterId id, string title) =>
-        Chapter.OfVideo(id, ChapterTitle.From(title), BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"), VideoDuration.From(90));
+    public static Chapter VideoChapter(
+        ChapterId id,
+        string title) =>
+        Chapter.OfVideo(
+            id,
+            ChapterTitle.From(title),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.mp4"),
+            VideoDuration.From(90));
 
     public static IReadOnlyList<ChapterId> TextChapterIds(CourseVersion version) =>
         [.. version.Chapters.Where(chapter => chapter.Kind == ChapterKind.Text).Select(chapter => chapter.Id)];
@@ -149,8 +205,14 @@ internal static class TestDraftVersions
     private static CourseVersion TooLong()
     {
         var version = Draft();
-        version.AddChapter(TextChapter(ChapterId.New(), "A", new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(ChapterId.New(), "B", new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "A",
+            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "B",
+            new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
         return version;
     }
 }

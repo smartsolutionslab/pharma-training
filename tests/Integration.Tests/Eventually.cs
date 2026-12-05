@@ -7,7 +7,12 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// </summary>
 public static class Eventually
 {
-    public static async Task<T> UntilAsync<T>(Func<CancellationToken, Task<T>> read, Func<T, bool> expected, TimeSpan within, TimeSpan interval, CancellationToken cancellationToken)
+    public static async Task<T> UntilAsync<T>(
+        Func<CancellationToken, Task<T>> read,
+        Func<T, bool> expected,
+        TimeSpan within,
+        TimeSpan interval,
+        CancellationToken cancellationToken)
     {
         Ensure.That(read).IsNotNull();
         Ensure.That(expected).IsNotNull();

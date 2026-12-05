@@ -10,7 +10,9 @@ public class RetentionMappingsTests
     [Fact]
     public void Nothing_stored_is_the_default_of_five_years()
     {
-        Option<PharmacyRetention>.None.ToCertificationRetentionPeriodDto().ShouldBe(new CertificationRetentionPeriodDto(5, true));
+        Option<PharmacyRetention>.None.ToCertificationRetentionPeriodDto().ShouldBe(new CertificationRetentionPeriodDto(
+            5,
+            true));
     }
 
     [Theory]
@@ -18,7 +20,9 @@ public class RetentionMappingsTests
     [InlineData(5)]
     public void A_stored_period_is_its_years_and_no_default(int years)
     {
-        var stored = Option<PharmacyRetention>.Some(PharmacyRetention.Chosen(PharmacyId.From(Guid.CreateVersion7()), RetentionPeriod.From(years)));
+        var stored = Option<PharmacyRetention>.Some(PharmacyRetention.Chosen(
+            PharmacyId.From(Guid.CreateVersion7()),
+            RetentionPeriod.From(years)));
 
         stored.ToCertificationRetentionPeriodDto().ShouldBe(new CertificationRetentionPeriodDto(years, false));
     }

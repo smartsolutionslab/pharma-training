@@ -26,10 +26,18 @@ internal sealed class SeederHarness
     public StringWriter Output { get; } = new();
 
     /// <summary>One run to its end; answers the exit code.</summary>
-    public async Task<int> RunAsync(SeedPlan plan, IConfiguration? configuration = null)
+    public async Task<int> RunAsync(
+        SeedPlan plan,
+        IConfiguration? configuration = null)
     {
         var started = TimeProvider.System.GetTimestamp();
-        var run = SeederRun.RunAsync(configuration ?? LocalSettings.Build(), plan, App, Time, Output, TestContext.Current.CancellationToken);
+        var run = SeederRun.RunAsync(
+            configuration ?? LocalSettings.Build(),
+            plan,
+            App,
+            Time,
+            Output,
+            TestContext.Current.CancellationToken);
         while (!run.IsCompleted)
         {
             if (TimeProvider.System.GetElapsedTime(started) > WallClockLimit)
@@ -48,9 +56,17 @@ internal sealed class SeederHarness
     /// One run to its end on a clock that never moves: a run that waits on its <see cref="TimeProvider"/> never ends, and is
     /// stopped after <paramref name="limit"/> of the wall clock. Answers the exit code.
     /// </summary>
-    public async Task<int> RunOnAStoppedClockAsync(SeedPlan plan, TimeSpan limit)
+    public async Task<int> RunOnAStoppedClockAsync(
+        SeedPlan plan,
+        TimeSpan limit)
     {
-        var run = SeederRun.RunAsync(LocalSettings.Build(), plan, App, Time, Output, TestContext.Current.CancellationToken);
+        var run = SeederRun.RunAsync(
+            LocalSettings.Build(),
+            plan,
+            App,
+            Time,
+            Output,
+            TestContext.Current.CancellationToken);
         try
         {
             return await run.WaitAsync(limit, TimeProvider.System, TestContext.Current.CancellationToken);

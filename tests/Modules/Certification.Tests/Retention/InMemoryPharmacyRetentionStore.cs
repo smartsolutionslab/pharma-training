@@ -9,18 +9,24 @@ internal sealed class InMemoryPharmacyRetentionStore : IPharmacyRetentionStore
 {
     public Dictionary<PharmacyId, PharmacyRetention> Stored { get; } = [];
 
-    public Task<Option<PharmacyRetention>> FindAsync(PharmacyId pharmacy, CancellationToken cancellationToken) =>
+    public Task<Option<PharmacyRetention>> FindAsync(
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Stored.TryGetValue(pharmacy, out var stored)
             ? Option<PharmacyRetention>.Some(stored)
             : Option<PharmacyRetention>.None);
 
-    public Task SetAsync(PharmacyRetention retention, CancellationToken cancellationToken)
+    public Task SetAsync(
+        PharmacyRetention retention,
+        CancellationToken cancellationToken)
     {
         Stored[retention.Id] = retention;
         return Task.CompletedTask;
     }
 
     /// <summary>Stores that the pharmacy keeps certificates for so many years.</summary>
-    public void Keep(PharmacyId pharmacy, int years) =>
+    public void Keep(
+        PharmacyId pharmacy,
+        int years) =>
         Stored[pharmacy] = PharmacyRetention.Chosen(pharmacy, RetentionPeriod.From(years));
 }

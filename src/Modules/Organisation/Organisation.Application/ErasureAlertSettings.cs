@@ -7,11 +7,17 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// <see cref="Window"/>, mailed to <see cref="OwnerAddress"/> where one is set. <see cref="Default"/> is more than 5
 /// within an hour, with no address.
 /// </summary>
-public sealed record ErasureAlertSettings(int Threshold, TimeSpan Window, Option<EmailAddress> OwnerAddress)
+public sealed record ErasureAlertSettings(
+    int Threshold,
+    TimeSpan Window,
+    Option<EmailAddress> OwnerAddress)
 {
     public const int DefaultThreshold = 5;
 
     public static readonly TimeSpan DefaultWindow = TimeSpan.FromHours(1);
 
-    public static ErasureAlertSettings Default { get; } = new(DefaultThreshold, DefaultWindow, Option<EmailAddress>.None);
+    public static ErasureAlertSettings Default { get; } = new(
+        DefaultThreshold,
+        DefaultWindow,
+        Option<EmailAddress>.None);
 }

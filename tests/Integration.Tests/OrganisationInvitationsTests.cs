@@ -40,7 +40,9 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
             () => database.InsertInvitationAsync(pharmacy, address, Hash(), "Invited", cancellationToken));
 
         refused.SqlState.ShouldBe(UniqueViolation);
-        (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(["Invited", "Revoked"], ignoreOrder: true);
+        (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(
+            ["Invited", "Revoked"],
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -66,7 +68,10 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var address = Invitee();
 
-        using var invited = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pka", role = "Manager" }, cancellationToken);
+        using var invited = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address, jobFunction = "Pka", role = "Manager" },
+            cancellationToken);
 
         await ShouldAnswerAsync(invited, HttpStatusCode.Created, cancellationToken);
         var membership = await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
@@ -87,11 +92,25 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var address = Invitee();
         await InviteAsync(owner, pharmacy, address, cancellationToken);
 
-        using var again = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address.ToUpperInvariant(), jobFunction = "Pta", role = "Employee" }, cancellationToken);
-        using var own = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = await database.EmailOfAsync("owner"), jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var again = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address.ToUpperInvariant(), jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
+        using var own = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = await database.EmailOfAsync("owner"), jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
 
-        await ShouldBeRefusedAsync(again, HttpStatusCode.Conflict, "organisation.already-member-or-invited", cancellationToken);
-        await ShouldBeRefusedAsync(own, HttpStatusCode.Conflict, "organisation.already-member-or-invited", cancellationToken);
+        await ShouldBeRefusedAsync(
+            again,
+            HttpStatusCode.Conflict,
+            "organisation.already-member-or-invited",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            own,
+            HttpStatusCode.Conflict,
+            "organisation.already-member-or-invited",
+            cancellationToken);
         (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(["Invited"]);
     }
 
@@ -134,9 +153,17 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         (await database.MembershipAsync(membership, cancellationToken)).Status.ShouldBe("Revoked");
         (await database.TokenHashesAsync(membership, cancellationToken)).ShouldBeEmpty();
         using var renewed = await owner.PostAsync(RenewUri(pharmacy, membership), content: null, cancellationToken);
-        await ShouldBeRefusedAsync(renewed, HttpStatusCode.NotFound, "organisation.no-open-invitation", cancellationToken);
+        await ShouldBeRefusedAsync(
+            renewed,
+            HttpStatusCode.NotFound,
+            "organisation.no-open-invitation",
+            cancellationToken);
         using var revokedAgain = await owner.DeleteAsync(InvitationUri(pharmacy, membership), cancellationToken);
-        await ShouldBeRefusedAsync(revokedAgain, HttpStatusCode.NotFound, "organisation.no-open-invitation", cancellationToken);
+        await ShouldBeRefusedAsync(
+            revokedAgain,
+            HttpStatusCode.NotFound,
+            "organisation.no-open-invitation",
+            cancellationToken);
         // A revoke gives the address's recipient cooldown nothing back (#265): it is re-invited once 10 minutes have passed.
         await database.MoveRecipientMailBackAsync(address, TimeSpan.FromMinutes(10), cancellationToken);
         await InviteAsync(owner, pharmacy, address, cancellationToken, earlierMails: 1);
@@ -159,8 +186,16 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
             using var renewed = await owner.PostAsync(RenewUri(pharmacy, membership), content: null, cancellationToken);
             using var revoked = await owner.DeleteAsync(InvitationUri(pharmacy, membership), cancellationToken);
 
-            await ShouldBeRefusedAsync(renewed, HttpStatusCode.NotFound, "organisation.no-open-invitation", cancellationToken);
-            await ShouldBeRefusedAsync(revoked, HttpStatusCode.NotFound, "organisation.no-open-invitation", cancellationToken);
+            await ShouldBeRefusedAsync(
+                renewed,
+                HttpStatusCode.NotFound,
+                "organisation.no-open-invitation",
+                cancellationToken);
+            await ShouldBeRefusedAsync(
+                revoked,
+                HttpStatusCode.NotFound,
+                "organisation.no-open-invitation",
+                cancellationToken);
         }
 
         (await database.MembershipAsync(elsewhere, cancellationToken)).Status.ShouldBe("Invited");
@@ -179,13 +214,28 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var hashes = await database.TokenHashesAsync(membership, cancellationToken);
         var address = Invitee();
 
-        using var invited = await employee.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await employee.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         using var renewed = await employee.PostAsync(RenewUri(pharmacy, membership), content: null, cancellationToken);
         using var revoked = await employee.DeleteAsync(InvitationUri(pharmacy, membership), cancellationToken);
 
-        await ShouldBeRefusedAsync(invited, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
-        await ShouldBeRefusedAsync(renewed, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
-        await ShouldBeRefusedAsync(revoked, HttpStatusCode.Forbidden, "organisation.capability-missing", cancellationToken);
+        await ShouldBeRefusedAsync(
+            invited,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            renewed,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            revoked,
+            HttpStatusCode.Forbidden,
+            "organisation.capability-missing",
+            cancellationToken);
         (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBeEmpty();
         (await database.MembershipAsync(membership, cancellationToken)).Status.ShouldBe("Invited");
         (await database.TokenHashesAsync(membership, cancellationToken)).ShouldBe(hashes);
@@ -200,13 +250,28 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var (membership, _) = await InviteAsync(owner, pharmacy, Invitee(), cancellationToken);
 
-        using var invited = await visitor.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = Invitee(), jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await visitor.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = Invitee(), jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         using var renewed = await visitor.PostAsync(RenewUri(pharmacy, membership), content: null, cancellationToken);
         using var revoked = await visitor.DeleteAsync(InvitationUri(pharmacy, membership), cancellationToken);
 
-        await ShouldBeRefusedAsync(invited, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(renewed, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(revoked, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            invited,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            renewed,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            revoked,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
         (await database.MembershipAsync(membership, cancellationToken)).Status.ShouldBe("Invited");
     }
 
@@ -218,13 +283,28 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var (membership, _) = await InviteAsync(owner, pharmacy, Invitee(), cancellationToken);
 
-        using var invited = await owner.PostAsJsonAsync(InvitationsUri(Guid.Empty), new { email = Invitee(), jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await owner.PostAsJsonAsync(
+            InvitationsUri(Guid.Empty),
+            new { email = Invitee(), jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         using var renewed = await owner.PostAsync(RenewUri(Guid.Empty, membership), content: null, cancellationToken);
         using var revoked = await owner.DeleteAsync(InvitationUri(Guid.Empty, membership), cancellationToken);
 
-        await ShouldBeRefusedAsync(invited, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(renewed, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
-        await ShouldBeRefusedAsync(revoked, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            invited,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            renewed,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
+        await ShouldBeRefusedAsync(
+            revoked,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Theory]
@@ -240,7 +320,11 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
 
         using var invited = await owner.PostAsync(InvitationsUri(Guid.Empty), body, cancellationToken);
 
-        await ShouldBeRefusedAsync(invited, HttpStatusCode.NotFound, "organisation.pharmacy-not-found", cancellationToken);
+        await ShouldBeRefusedAsync(
+            invited,
+            HttpStatusCode.NotFound,
+            "organisation.pharmacy-not-found",
+            cancellationToken);
     }
 
     [Fact]
@@ -252,7 +336,10 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var (membership, _) = await InviteAsync(owner, pharmacy, Invitee(), cancellationToken);
 
-        using var invited = await anonymous.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = Invitee(), jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await anonymous.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = Invitee(), jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         using var renewed = await anonymous.PostAsync(RenewUri(pharmacy, membership), content: null, cancellationToken);
         using var revoked = await anonymous.DeleteAsync(InvitationUri(pharmacy, membership), cancellationToken);
 
@@ -276,7 +363,9 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     [InlineData("\"email\":\"a\\\\b@example.com\",\"jobFunction\":\"Pta\",\"role\":\"Employee\"", "organisation.invalid-email")]
     [InlineData("\"email\":\"invitee@example.com\",\"jobFunction\":\"Pta\",\"role\":42", "organisation.invalid-membership-role")]
     [InlineData("\"email\":\"invitee@example.com\",\"jobFunction\":42,\"role\":\"Employee\"", "organisation.invalid-job-function")]
-    public async Task An_invitation_with_an_address_role_or_job_function_that_is_no_valid_one_is_the_callers_mistake(string fields, string code)
+    public async Task An_invitation_with_an_address_role_or_job_function_that_is_no_valid_one_is_the_callers_mistake(
+        string fields,
+        string code)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var owner = await aspire.CreateHostClientAsync("owner");
@@ -296,7 +385,10 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var address = $"{new string('a', 255 - "@example.com".Length)}@example.com";
 
-        using var refused = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var refused = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
 
         await ShouldBeRefusedAsync(refused, HttpStatusCode.BadRequest, "organisation.invalid-email", cancellationToken);
     }
@@ -313,7 +405,9 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
 
         using var refused = await owner.PostAsync(InvitationsUri(pharmacy), body, cancellationToken);
 
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync(cancellationToken));
+        refused.StatusCode.ShouldBe(
+            HttpStatusCode.BadRequest,
+            await refused.Content.ReadAsStringAsync(cancellationToken));
     }
 
     /// <summary>
@@ -332,8 +426,14 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         HttpResponseMessage[] responses;
         await using (var gate = await database.LockPharmacyAsync(pharmacy, cancellationToken))
         {
-            var first = owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
-            var second = owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pka", role = "Employee" }, cancellationToken);
+            var first = owner.PostAsJsonAsync(
+                InvitationsUri(pharmacy),
+                new { email = address, jobFunction = "Pta", role = "Employee" },
+                cancellationToken);
+            var second = owner.PostAsJsonAsync(
+                InvitationsUri(pharmacy),
+                new { email = address, jobFunction = "Pka", role = "Employee" },
+                cancellationToken);
             await database.WaitUntilBlockedAsync(gate, 2, cancellationToken);
             await gate.CommitAsync(cancellationToken);
             responses = await Task.WhenAll(first, second);
@@ -342,11 +442,17 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         try
         {
             var described = await DescribeAsync(responses, cancellationToken);
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.Created, HttpStatusCode.TooManyRequests], ignoreOrder: true, described);
+            responses.Select(response => response.StatusCode).ShouldBe(
+                [HttpStatusCode.Created, HttpStatusCode.TooManyRequests],
+                ignoreOrder: true,
+                described);
             var lost = responses.Single(response => response.StatusCode == HttpStatusCode.TooManyRequests);
             (await CodeOfAsync(lost, cancellationToken)).ShouldBe("organisation.recipient-mailed-recently", described);
             (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBe(["Invited"]);
-            (await mailpit.MessagesToAsync(address, 1, cancellationToken)).ShouldHaveSingleItem("the invitation that lost must send no mail");
+            (await mailpit.MessagesToAsync(
+                address,
+                1,
+                cancellationToken)).ShouldHaveSingleItem("the invitation that lost must send no mail");
         }
         finally
         {
@@ -378,9 +484,14 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         HttpResponseMessage invited;
         await using (var gate = await database.LockPharmacyAsync(pharmacy, cancellationToken))
         {
-            var invitation = owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+            var invitation = owner.PostAsJsonAsync(
+                InvitationsUri(pharmacy),
+                new { email = address, jobFunction = "Pta", role = "Employee" },
+                cancellationToken);
             await database.WaitUntilBlockedAsync(gate, 1, cancellationToken);
-            (await database.WaitersHoldingIncomingEnvelopesAsync(gate, cancellationToken)).ShouldBe(1, "the invitation must have stored its mail request before it waited for the pharmacy");
+            (await database.WaitersHoldingIncomingEnvelopesAsync(gate, cancellationToken)).ShouldBe(
+                1,
+                "the invitation must have stored its mail request before it waited for the pharmacy");
             await gate.LockIncomingEnvelopesAsync(cancellationToken);
             invited = await invitation;
         }
@@ -394,7 +505,9 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
 
         await database.ShouldHaveDeadlockedSinceAsync(deadlocksBefore, cancellationToken);
         (await database.StatusesOfAsync(pharmacy, address, cancellationToken)).ShouldBeEmpty();
-        (await database.MailRequestsOfPharmacyAsync(pharmacy, cancellationToken)).ShouldBe(0, "the mail request rolled back with the invitation that lost, so no mail can go out");
+        (await database.MailRequestsOfPharmacyAsync(pharmacy, cancellationToken)).ShouldBe(
+            0,
+            "the mail request rolled back with the invitation that lost, so no mail can go out");
 
         // The same invitation again, with nothing in its way: stored with its one mail request, which the count finds.
         await InviteAsync(owner, pharmacy, address, cancellationToken);
@@ -424,9 +537,16 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         try
         {
             var described = await DescribeAsync(responses, cancellationToken);
-            responses.Select(response => response.StatusCode).ShouldBe([HttpStatusCode.OK, HttpStatusCode.Conflict], ignoreOrder: true, described);
+            responses.Select(response => response.StatusCode).ShouldBe(
+                [HttpStatusCode.OK, HttpStatusCode.Conflict],
+                ignoreOrder: true,
+                described);
             var lost = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
-            await ShouldBeRefusedAsync(lost, HttpStatusCode.Conflict, "organisation.pharmacy-changed", cancellationToken);
+            await ShouldBeRefusedAsync(
+                lost,
+                HttpStatusCode.Conflict,
+                "organisation.pharmacy-changed",
+                cancellationToken);
             var stored = await database.MembershipAsync(membership, cancellationToken);
             stored.Status.ShouldBe(responses[0].StatusCode == HttpStatusCode.OK ? "Invited" : "Revoked");
         }
@@ -485,15 +605,24 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
         var address = Invitee();
-        using var invited = await owner.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await owner.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         await ShouldAnswerAsync(invited, HttpStatusCode.Created, cancellationToken);
         var membership = await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
 
         var envelope = await database.MailRequestEnvelopeAsync(membership, cancellationToken);
 
-        envelope.ReceivedAt.ShouldStartWith("local://", Case.Sensitive, $"the mail request was not routed to the service's local queue: {envelope.ReceivedAt}");
+        envelope.ReceivedAt.ShouldStartWith(
+            "local://",
+            Case.Sensitive,
+            $"the mail request was not routed to the service's local queue: {envelope.ReceivedAt}");
         using var body = JsonDocument.Parse(envelope.Body);
-        body.RootElement.EnumerateObject().Select(property => property.Name).ShouldBe(["membershipId", "metadata", "pharmacyId"], ignoreOrder: true, envelope.Body);
+        body.RootElement.EnumerateObject().Select(property => property.Name).ShouldBe(
+            ["membershipId", "metadata", "pharmacyId"],
+            ignoreOrder: true,
+            envelope.Body);
         body.RootElement.GetProperty("membershipId").GetGuid().ShouldBe(membership);
         body.RootElement.GetProperty("pharmacyId").GetGuid().ShouldBe(pharmacy);
         envelope.Body.ShouldNotContain(address, Case.Insensitive);
@@ -506,11 +635,19 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     /// <summary>A token hash as the domain stores one: 64 lower-case hex characters.</summary>
     private static string Hash() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
-    private static Uri InvitationsUri(Guid pharmacy) => new($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative);
+    private static Uri InvitationsUri(Guid pharmacy) => new(
+        $"/organisation/pharmacies/{pharmacy}/invitations",
+        UriKind.Relative);
 
-    private static Uri InvitationUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}", UriKind.Relative);
+    private static Uri InvitationUri(
+        Guid pharmacy,
+        Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}", UriKind.Relative);
 
-    private static Uri RenewUri(Guid pharmacy, Guid membership) => new($"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew", UriKind.Relative);
+    private static Uri RenewUri(
+        Guid pharmacy,
+        Guid membership) => new(
+            $"/organisation/pharmacies/{pharmacy}/invitations/{membership}/renew",
+            UriKind.Relative);
 
     /// <summary>
     /// Invites the address as an employee through the API, waits until its mail has arrived, and answers the new
@@ -518,9 +655,17 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     /// write the pharmacy, so a test that acts on the pharmacy next waits for it, or the write would race its own.
     /// <paramref name="earlierMails"/> is the number of mails the address already got, so the wait is for a new one.
     /// </summary>
-    private async Task<(Guid Membership, string Token)> InviteAsync(HttpClient client, Guid pharmacy, string address, CancellationToken cancellationToken, int earlierMails = 0)
+    private async Task<(Guid Membership, string Token)> InviteAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string address,
+        CancellationToken cancellationToken,
+        int earlierMails = 0)
     {
-        using var invited = await client.PostAsJsonAsync(InvitationsUri(pharmacy), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await client.PostAsJsonAsync(
+            InvitationsUri(pharmacy),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         await ShouldAnswerAsync(invited, HttpStatusCode.Created, cancellationToken);
         var membership = await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         var mails = await mailpit.MessagesToAsync(address, earlierMails + 1, cancellationToken);
@@ -528,29 +673,49 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
         return (membership, TokenIn(mails[^1]));
     }
 
-    private static async Task<Guid> MembershipOfAsync(HttpClient client, Guid pharmacy, CancellationToken cancellationToken)
+    private static async Task<Guid> MembershipOfAsync(
+        HttpClient client,
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
-        var read = await client.GetFromJsonAsync<MyPharmacy>(new Uri($"/organisation/pharmacies/{pharmacy}", UriKind.Relative), cancellationToken);
+        var read = await client.GetFromJsonAsync<MyPharmacy>(
+            new Uri($"/organisation/pharmacies/{pharmacy}", UriKind.Relative),
+            cancellationToken);
         return read!.MembershipId;
     }
 
-    private static async Task ShouldAnswerAsync(HttpResponseMessage response, HttpStatusCode status, CancellationToken cancellationToken) =>
+    private static async Task ShouldAnswerAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        CancellationToken cancellationToken) =>
         response.StatusCode.ShouldBe(status, await response.Content.ReadAsStringAsync(cancellationToken));
 
-    private static async Task ShouldBeRefusedAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken cancellationToken)
+    private static async Task ShouldBeRefusedAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string code,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(status, body);
-        (await CodeOfAsync(response, cancellationToken)).ShouldBe(code, $"{(int)response.StatusCode} with body: {body}");
+        (await CodeOfAsync(response, cancellationToken)).ShouldBe(
+            code,
+            $"{(int)response.StatusCode} with body: {body}");
     }
 
-    private static async Task<string?> CodeOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string?> CodeOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        return string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(body, JsonSerializerOptions.Web)?.Code;
+        return string.IsNullOrWhiteSpace(body) ? null : JsonSerializer.Deserialize<Problem>(
+            body,
+            JsonSerializerOptions.Web)?.Code;
     }
 
-    private static async Task<string> DescribeAsync(HttpResponseMessage[] responses, CancellationToken cancellationToken)
+    private static async Task<string> DescribeAsync(
+        HttpResponseMessage[] responses,
+        CancellationToken cancellationToken)
     {
         List<string> answers = [];
         foreach (var response in responses)
@@ -568,7 +733,9 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     private string TokenIn(Mailpit.CaughtMail mail)
     {
         var accept = $"{aspire.App.GetEndpoint("web", "http").AbsoluteUri.TrimEnd('/')}/invitations/accept#token=";
-        var line = mail.Text.ReplaceLineEndings("\n").Split('\n').Select(candidate => candidate.Trim()).SingleOrDefault(candidate => candidate.Contains("#token=", StringComparison.Ordinal));
+        var line = mail.Text.ReplaceLineEndings("\n").Split('\n').Select(candidate => candidate.Trim()).SingleOrDefault(candidate => candidate.Contains(
+            "#token=",
+            StringComparison.Ordinal));
         line.ShouldNotBeNull($"the mail holds no link with a token: {mail.Text}");
         line.ShouldStartWith(accept, Case.Sensitive);
         var match = LinkToken().Match(line);
@@ -579,14 +746,21 @@ public partial class OrganisationInvitationsTests(AspireFixture aspire)
     [GeneratedRegex("#token=(?<token>[A-Za-z0-9_-]{43})$")]
     private static partial Regex LinkToken();
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private sealed record MyPharmacy(Guid Id, Guid MembershipId);
+    private sealed record MyPharmacy(
+        Guid Id,
+        Guid MembershipId);
 
     private sealed record Problem(string? Code);
 }

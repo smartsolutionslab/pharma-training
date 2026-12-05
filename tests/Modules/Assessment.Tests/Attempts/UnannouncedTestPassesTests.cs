@@ -20,9 +20,13 @@ public class UnannouncedTestPassesTests
     public async Task A_database_failure_Marten_wraps_while_a_test_pass_is_loaded_arrives_as_the_DbException_it_wraps()
     {
         var dropped = new NpgsqlException("Exception while reading from stream", new EndOfStreamException());
-        var finder = new UnannouncedTestPasses(StoreThatFailsWith(new MartenCommandException(new NpgsqlCommand("select data from mt_events"), dropped)));
+        var finder = new UnannouncedTestPasses(StoreThatFailsWith(new MartenCommandException(
+            new NpgsqlCommand("select data from mt_events"),
+            dropped)));
 
-        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(Found(), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
+            Found(),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(dropped);
     }
@@ -30,10 +34,14 @@ public class UnannouncedTestPassesTests
     [Fact]
     public async Task A_failure_Marten_wraps_that_is_no_database_failure_is_left_as_Marten_threw_it()
     {
-        var wrapped = new MartenCommandException(new NpgsqlCommand("select data from mt_events"), new InvalidOperationException("not a database failure"));
+        var wrapped = new MartenCommandException(
+            new NpgsqlCommand("select data from mt_events"),
+            new InvalidOperationException("not a database failure"));
         var finder = new UnannouncedTestPasses(StoreThatFailsWith(wrapped));
 
-        var thrown = await Should.ThrowAsync<MartenCommandException>(() => finder.LoadAsync(Found(), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<MartenCommandException>(() => finder.LoadAsync(
+            Found(),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(wrapped);
     }

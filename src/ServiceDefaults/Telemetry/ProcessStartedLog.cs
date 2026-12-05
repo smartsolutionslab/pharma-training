@@ -8,7 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.ServiceDefaults.Telemetry;
 /// lines about a killed process name a pid alone, and the orchestrator reports a kill and a stop alike, so this line is
 /// what ties such a kill to a service in a run's log.
 /// </summary>
-public sealed partial class ProcessStartedLog(IHostEnvironment environment, ILogger<ProcessStartedLog> logger) : IHostedService
+public sealed partial class ProcessStartedLog(
+    IHostEnvironment environment,
+    ILogger<ProcessStartedLog> logger) : IHostedService
 {
     private readonly IHostEnvironment environment = environment;
     private readonly ILogger<ProcessStartedLog> logger = logger;
@@ -22,5 +24,8 @@ public sealed partial class ProcessStartedLog(IHostEnvironment environment, ILog
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Application} started as process {ProcessId}.")]
-    private static partial void Started(ILogger logger, string application, int processId);
+    private static partial void Started(
+        ILogger logger,
+        string application,
+        int processId);
 }

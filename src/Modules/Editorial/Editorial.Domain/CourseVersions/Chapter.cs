@@ -5,7 +5,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersio
 /// <summary>One chapter of a course version: Markdown text, a PDF or a video.</summary>
 public sealed class Chapter : Entity<ChapterId>
 {
-    private Chapter(ChapterId id, ChapterTitle title, ChapterKind kind)
+    private Chapter(
+        ChapterId id,
+        ChapterTitle title,
+        ChapterKind kind)
         : base(id)
     {
         Title = title;
@@ -31,10 +34,18 @@ public sealed class Chapter : Entity<ChapterId>
     /// <summary>A PDF chapter's extracted text, present exactly when its extraction is complete or truncated.</summary>
     public PdfText? ExtractedText { get; private set; }
 
-    public static Chapter OfText(ChapterId id, ChapterTitle title, MarkdownText text) => new(id, title, ChapterKind.Text) { Text = text };
+    public static Chapter OfText(
+        ChapterId id,
+        ChapterTitle title,
+        MarkdownText text) => new(id, title, ChapterKind.Text) { Text = text };
 
     /// <summary>A PDF chapter with what was extracted from its pages: a text exactly when the extraction found one.</summary>
-    public static Chapter OfPdf(ChapterId id, ChapterTitle title, BlobReference pdf, PdfTextExtraction extraction, PdfText? text)
+    public static Chapter OfPdf(
+        ChapterId id,
+        ChapterTitle title,
+        BlobReference pdf,
+        PdfTextExtraction extraction,
+        PdfText? text)
     {
         Ensure.That((int)extraction, nameof(extraction)).Satisfies(
             _ => (extraction == PdfTextExtraction.NoText) == (text is null),
@@ -42,10 +53,18 @@ public sealed class Chapter : Entity<ChapterId>
         return new(id, title, ChapterKind.Pdf) { File = pdf, Extraction = extraction, ExtractedText = text };
     }
 
-    public static Chapter OfVideo(ChapterId id, ChapterTitle title, BlobReference video, VideoDuration duration) =>
+    public static Chapter OfVideo(
+        ChapterId id,
+        ChapterTitle title,
+        BlobReference video,
+        VideoDuration duration) =>
         new(id, title, ChapterKind.Video) { File = video, Duration = duration };
 
-    internal Chapter CopyFor(ChapterId id) => new(id, Title, Kind) { Text = Text, File = File, Duration = Duration, Extraction = Extraction, ExtractedText = ExtractedText };
+    internal Chapter CopyFor(ChapterId id) => new(
+        id,
+        Title,
+        Kind)
+    { Text = Text, File = File, Duration = Duration, Extraction = Extraction, ExtractedText = ExtractedText };
 
     /// <summary>
     /// Takes the replacement's content in place, so the stored chapter stays the one instance with its id (EF Core

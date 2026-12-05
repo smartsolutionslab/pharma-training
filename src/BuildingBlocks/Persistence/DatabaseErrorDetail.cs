@@ -21,27 +21,31 @@ public static class DatabaseErrorDetail
     /// in any spelling Npgsql reads (it parses it as Npgsql does). The message names the setting, never the connection
     /// string, which holds a password. A missing connection string is not this check's to refuse.
     /// </summary>
-    public static void RefuseOutsideDevelopment(string? connectionString, IHostEnvironment environment) =>
+    public static void RefuseOutsideDevelopment(
+        string? connectionString,
+        IHostEnvironment environment) =>
         Refuse(Database, connectionString, environment);
 
     /// <summary>
     /// As above, for both connection strings the MigrationRunner reads: the administrator's (<c>database</c>) and the one
     /// the service logs in as (<c>application</c>), whose role it ensures. Called before it connects, in either mode.
     /// </summary>
-    public static void RefuseOutsideDevelopment(IConfiguration configuration, IHostEnvironment environment)
+    public static void RefuseOutsideDevelopment(
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         Ensure.That(configuration).IsNotNull();
         Refuse(Database, configuration.GetConnectionString(Database), environment);
         Refuse(Application, configuration.GetConnectionString(Application), environment);
     }
 
-    private static void Refuse(string name, string? connectionString, IHostEnvironment environment)
+    private static void Refuse(
+        string name,
+        string? connectionString,
+        IHostEnvironment environment)
     {
         Ensure.That(environment).IsNotNull();
-        if (environment.IsDevelopment() || string.IsNullOrWhiteSpace(connectionString))
-        {
-            return;
-        }
+        if (environment.IsDevelopment() || string.IsNullOrWhiteSpace(connectionString)) return;
 
         if (new NpgsqlConnectionStringBuilder(connectionString).IncludeErrorDetail)
         {

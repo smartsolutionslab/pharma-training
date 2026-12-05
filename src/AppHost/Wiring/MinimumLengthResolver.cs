@@ -18,7 +18,9 @@ public sealed class MinimumLengthResolver : InfrastructureResolver
 
     private readonly int minimum;
 
-    public MinimumLengthResolver(string bicepIdentifier, int minimum)
+    public MinimumLengthResolver(
+        string bicepIdentifier,
+        int minimum)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bicepIdentifier);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimum);
@@ -27,25 +29,24 @@ public sealed class MinimumLengthResolver : InfrastructureResolver
         this.minimum = minimum;
     }
 
-    public override void ResolveInfrastructure(Infrastructure infrastructure, ProvisioningBuildOptions options)
+    public override void ResolveInfrastructure(
+        Infrastructure infrastructure,
+        ProvisioningBuildOptions options)
     {
         ArgumentNullException.ThrowIfNull(infrastructure);
 
         base.ResolveInfrastructure(infrastructure, options);
-        if (infrastructure is AzureResourceInfrastructure)
-        {
-            return;
-        }
+        if (infrastructure is AzureResourceInfrastructure) return;
 
         var plain = infrastructure.GetProvisionableResources()
             .OfType<ProvisioningParameter>()
             .SingleOrDefault(parameter => parameter is not MinimumLengthParameter && parameter.BicepIdentifier == bicepIdentifier);
-        if (plain is null)
-        {
-            return;
-        }
+        if (plain is null) return;
 
         infrastructure.Remove(plain);
-        infrastructure.Add(new MinimumLengthParameter(bicepIdentifier, minimum) { IsSecure = plain.IsSecure, Description = plain.Description });
+        infrastructure.Add(new MinimumLengthParameter(
+            bicepIdentifier,
+            minimum)
+        { IsSecure = plain.IsSecure, Description = plain.Description });
     }
 }

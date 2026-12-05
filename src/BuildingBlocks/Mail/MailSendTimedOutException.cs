@@ -15,14 +15,18 @@ public sealed class MailSendTimedOutException : OperationCanceledException
     {
     }
 
-    public MailSendTimedOutException(string message, Exception innerException)
+    public MailSendTimedOutException(
+        string message,
+        Exception innerException)
         : base(message, innerException)
     {
     }
 
     /// <param name="mayHaveBeenDelivered">Whether it fired once the mail was being handed to the server.</param>
     /// <param name="bound">The bound's token, which fired.</param>
-    public MailSendTimedOutException(bool mayHaveBeenDelivered, CancellationToken bound)
+    public MailSendTimedOutException(
+        bool mayHaveBeenDelivered,
+        CancellationToken bound)
         : base(bound) => MayHaveBeenDelivered = mayHaveBeenDelivered;
 
     /// <summary>

@@ -29,7 +29,10 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("owner");
         var name = $"Apotheke {Guid.CreateVersion7()}";
 
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name, jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name, jobFunction = "Pharmacist" },
+            cancellationToken);
 
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var id = await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
@@ -52,7 +55,10 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("unverified");
         var name = $"Apotheke {Guid.CreateVersion7()}";
 
-        using var refused = await client.PostAsJsonAsync(Pharmacies, new { name, jobFunction = "Pharmacist" }, cancellationToken);
+        using var refused = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name, jobFunction = "Pharmacist" },
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await refused.Content.ReadFromJsonAsync<Problem>(cancellationToken))!.Code.ShouldBe("organisation.email-not-verified");
@@ -69,7 +75,9 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         using var visitor = await aspire.CreateHostClientAsync("visitor");
         var id = await RegisterAsync(owner, $"Apotheke {Guid.CreateVersion7()}", cancellationToken);
 
-        using var read = await visitor.GetAsync(new Uri($"/organisation/pharmacies/{id}", UriKind.Relative), cancellationToken);
+        using var read = await visitor.GetAsync(
+            new Uri($"/organisation/pharmacies/{id}", UriKind.Relative),
+            cancellationToken);
         var listed = await visitor.GetFromJsonAsync<MyPharmacyPage>(Mine, cancellationToken);
 
         read.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -83,7 +91,10 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("owner");
 
-        using var refused = await client.PostAsJsonAsync(Pharmacies, new { name = "  ", jobFunction = "Pharmacist" }, cancellationToken);
+        using var refused = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = "  ", jobFunction = "Pharmacist" },
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await refused.Content.ReadFromJsonAsync<Problem>(cancellationToken))!.Code.ShouldBe("organisation.invalid-pharmacy-name");
@@ -99,7 +110,10 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("owner");
 
-        using var refused = await client.PostAsJsonAsync(Pharmacies, new { name, jobFunction = "Pharmacist" }, cancellationToken);
+        using var refused = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name, jobFunction = "Pharmacist" },
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await refused.Content.ReadFromJsonAsync<Problem>(cancellationToken))!.Code.ShouldBe("organisation.invalid-pharmacy-name");
@@ -111,7 +125,10 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("owner");
 
-        using var refused = await client.PostAsJsonAsync(Pharmacies, new { name = "Stadt-Apotheke" }, cancellationToken);
+        using var refused = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = "Stadt-Apotheke" },
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await refused.Content.ReadFromJsonAsync<Problem>(cancellationToken))!.Code.ShouldBe("organisation.invalid-job-function");
@@ -124,7 +141,10 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("owner");
-        using var body = new StringContent($"{{\"name\":\"Stadt-Apotheke\",\"jobFunction\":{jobFunction}}}", System.Text.Encoding.UTF8, "application/json");
+        using var body = new StringContent(
+            $"{{\"name\":\"Stadt-Apotheke\",\"jobFunction\":{jobFunction}}}",
+            System.Text.Encoding.UTF8,
+            "application/json");
 
         using var refused = await client.PostAsync(Pharmacies, body, cancellationToken);
 
@@ -137,7 +157,9 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
     {
         using var client = await aspire.CreateHostClientAsync("owner");
 
-        using var response = await client.GetAsync(new Uri("/organisation/pharmacies/mine?pageSize=101", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(
+            new Uri("/organisation/pharmacies/mine?pageSize=101", UriKind.Relative),
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -148,9 +170,14 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = aspire.CreateHostClient();
 
-        using var registered = await client.PostAsJsonAsync(Pharmacies, new { name = "Anonyme Apotheke", jobFunction = "Pharmacist" }, cancellationToken);
+        using var registered = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = "Anonyme Apotheke", jobFunction = "Pharmacist" },
+            cancellationToken);
         using var listed = await client.GetAsync(Mine, cancellationToken);
-        using var read = await client.GetAsync(new Uri($"/organisation/pharmacies/{Guid.CreateVersion7()}", UriKind.Relative), cancellationToken);
+        using var read = await client.GetAsync(
+            new Uri($"/organisation/pharmacies/{Guid.CreateVersion7()}", UriKind.Relative),
+            cancellationToken);
 
         registered.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         listed.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -169,15 +196,28 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         await Broker.WaitForExchangeAsync(connection, PharmacyRegisteredExchange, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, MembershipStartedExchange, cancellationToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        var pharmacyRegisteredQueue = await Broker.BindQueueAsync(channel, PharmacyRegisteredExchange, cancellationToken);
+        var pharmacyRegisteredQueue = await Broker.BindQueueAsync(
+            channel,
+            PharmacyRegisteredExchange,
+            cancellationToken);
         var membershipStartedQueue = await Broker.BindQueueAsync(channel, MembershipStartedExchange, cancellationToken);
         var name = $"Apotheke {Guid.CreateVersion7()}";
 
         var id = await RegisterAsync(client, name, cancellationToken);
 
-        var pharmacy = await client.GetFromJsonAsync<MyPharmacy>(new Uri($"/organisation/pharmacies/{id}", UriKind.Relative), cancellationToken);
-        var pharmacyRegistered = await Broker.ReceiveAsync<PharmacyRegistered>(channel, pharmacyRegisteredQueue, received => received.PharmacyId == id, cancellationToken);
-        var membershipStarted = await Broker.ReceiveAsync<MembershipStarted>(channel, membershipStartedQueue, received => received.PharmacyId == id, cancellationToken);
+        var pharmacy = await client.GetFromJsonAsync<MyPharmacy>(
+            new Uri($"/organisation/pharmacies/{id}", UriKind.Relative),
+            cancellationToken);
+        var pharmacyRegistered = await Broker.ReceiveAsync<PharmacyRegistered>(
+            channel,
+            pharmacyRegisteredQueue,
+            received => received.PharmacyId == id,
+            cancellationToken);
+        var membershipStarted = await Broker.ReceiveAsync<MembershipStarted>(
+            channel,
+            membershipStartedQueue,
+            received => received.PharmacyId == id,
+            cancellationToken);
         pharmacyRegistered.Name.ShouldBe(name);
         membershipStarted.MembershipId.ShouldBe(pharmacy!.MembershipId);
         membershipStarted.DisplayName.ShouldBe("Olaf Owner");
@@ -185,9 +225,15 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
         membershipStarted.Role.ShouldBe("Manager");
     }
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, string name, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        string name,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name, jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name, jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
@@ -196,29 +242,50 @@ public class OrganisationPharmaciesTests(AspireFixture aspire)
     /// Every pharmacy the caller is a member of, read a page of 100 at a time, so a long list from earlier tests on the same
     /// database does not hide the newest one beyond the first page.
     /// </summary>
-    private static async Task<IReadOnlyList<MyPharmacy>> AllOfMineAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<MyPharmacy>> AllOfMineAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
         List<MyPharmacy> all = [];
         for (var page = 1; ; page++)
         {
-            var mine = await client.GetFromJsonAsync<MyPharmacyPage>(new Uri($"/organisation/pharmacies/mine?page={page}&pageSize=100", UriKind.Relative), cancellationToken);
+            var mine = await client.GetFromJsonAsync<MyPharmacyPage>(
+                new Uri($"/organisation/pharmacies/mine?page={page}&pageSize=100", UriKind.Relative),
+                cancellationToken);
             mine.ShouldNotBeNull();
             mine.PageSize.ShouldBe(100);
             all.AddRange(mine.Items);
-            if (mine.Items.Count == 0 || all.Count >= mine.TotalCount)
-            {
-                return all;
-            }
+            if (mine.Items.Count == 0 || all.Count >= mine.TotalCount) return all;
         }
     }
 
-    private sealed record MyPharmacy(Guid Id, string Name, Guid MembershipId, string Role, string JobFunction, bool CanManageMembers, bool CanAssignCourses);
+    private sealed record MyPharmacy(
+        Guid Id,
+        string Name,
+        Guid MembershipId,
+        string Role,
+        string JobFunction,
+        bool CanManageMembers,
+        bool CanAssignCourses);
 
-    private sealed record MyPharmacyPage(IReadOnlyList<MyPharmacy> Items, int TotalCount, int Page, int PageSize);
+    private sealed record MyPharmacyPage(
+        IReadOnlyList<MyPharmacy> Items,
+        int TotalCount,
+        int Page,
+        int PageSize);
 
     private sealed record Problem(string Code);
 
-    private sealed record PharmacyRegistered(Guid PharmacyId, string Name);
+    private sealed record PharmacyRegistered(
+        Guid PharmacyId,
+        string Name);
 
-    private sealed record MembershipStarted(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt);
+    private sealed record MembershipStarted(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt);
 }

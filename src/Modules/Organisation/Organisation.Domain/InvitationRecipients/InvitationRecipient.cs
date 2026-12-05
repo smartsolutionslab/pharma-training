@@ -10,7 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Invitatio
 /// </summary>
 public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
 {
-    private InvitationRecipient(InvitationRecipientId id, Timestamp lastMailedAt)
+    private InvitationRecipient(
+        InvitationRecipientId id,
+        Timestamp lastMailedAt)
         : base(id) => LastMailedAt = lastMailedAt;
 
     /// <summary>The instant of the address's latest counted invitation mail.</summary>
@@ -34,7 +36,9 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
     /// <paramref name="now"/> is trusted; one a cooldown or more ahead is not, and is replaced by <paramref name="now"/>,
     /// so no faulty instant locks an address out for more than two cooldowns.
     /// </summary>
-    public Result<Unit, DomainError> RequestMail(Timestamp now, RecipientCooldown cooldown)
+    public Result<Unit, DomainError> RequestMail(
+        Timestamp now,
+        RecipientCooldown cooldown)
     {
         Ensure.That(now).IsNotNull();
         Ensure.That(cooldown).IsNotNull();
@@ -44,10 +48,7 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
         if (LastMailedAt < now.Plus(cooldown.Value))
         {
             var retryAt = LastMailedAt.Plus(cooldown.Value);
-            if (now < retryAt)
-            {
-                return Failure(InvitationRecipientErrors.MailedRecently(Id, retryAt, now));
-            }
+            if (now < retryAt) return Failure(InvitationRecipientErrors.MailedRecently(Id, retryAt, now));
         }
 
         LastMailedAt = now;
@@ -59,15 +60,14 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
     /// instance on the database's clock only a hand-edited row, or a database clock that moved back (a failover or a
     /// restore), stores one: it is not trusted and is replaced by <paramref name="now"/>, and the caller reports it.
     /// </summary>
-    public Option<Timestamp> MailedBeyond(Timestamp now, RecipientCooldown cooldown)
+    public Option<Timestamp> MailedBeyond(
+        Timestamp now,
+        RecipientCooldown cooldown)
     {
         Ensure.That(now).IsNotNull();
         Ensure.That(cooldown).IsNotNull();
 
-        if (LastMailedAt >= now.Plus(cooldown.Value))
-        {
-            return Option<Timestamp>.Some(LastMailedAt);
-        }
+        if (LastMailedAt >= now.Plus(cooldown.Value)) return Option<Timestamp>.Some(LastMailedAt);
 
         return Option<Timestamp>.None;
     }

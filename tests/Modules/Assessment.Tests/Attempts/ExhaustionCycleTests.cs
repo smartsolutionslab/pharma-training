@@ -73,5 +73,10 @@ public class ExhaustionCycleTests
         };
 
     private Task DeliverAsync(ContentCompletedV1 completed) =>
-        new ContentCompletedV1Consumer(fixture.Store, handled, handled, fixture.Time, NullLogger<ContentCompletedV1Consumer>.Instance).HandleAsync(completed, Token);
+        new ContentCompletedV1Consumer(
+            fixture.Store,
+            handled,
+            handled,
+            fixture.Time,
+            NullLogger<ContentCompletedV1Consumer>.Instance).HandleAsync(completed, Token);
 }

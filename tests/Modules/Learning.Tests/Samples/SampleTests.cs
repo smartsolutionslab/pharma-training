@@ -19,7 +19,9 @@ public class SampleTests
 
         sample.Id.ShouldBe(id);
         sample.Name.ShouldBe(SampleName.From("Ada"));
-        ((IEventSourced)sample).PendingEvents.ShouldHaveSingleItem().ShouldBe(new SampleCreated(id, SampleName.From("Ada")));
+        ((IEventSourced)sample).PendingEvents.ShouldHaveSingleItem().ShouldBe(new SampleCreated(
+            id,
+            SampleName.From("Ada")));
     }
 
     [Fact]

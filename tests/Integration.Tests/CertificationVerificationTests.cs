@@ -31,11 +31,15 @@ public class CertificationVerificationTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         NoStore(response).ShouldBeTrue("a verification is never cached");
         var json = JsonNode.Parse(body).ShouldNotBeNull().AsObject();
-        json.Select(property => property.Key).ShouldBe(["holderName", "courseTitle", "issuedOn", "validUntil", "validity"], ignoreOrder: true);
+        json.Select(property => property.Key).ShouldBe(
+            ["holderName", "courseTitle", "issuedOn", "validUntil", "validity"],
+            ignoreOrder: true);
         json["holderName"]!.GetValue<string>().ShouldBe(certificate.HolderName);
         json["courseTitle"]!.GetValue<string>().ShouldBe(certificate.CourseTitle);
         json["issuedOn"]!.GetValue<string>().ShouldBe(GermanDay(certificate.IssuedAt));
-        json["validUntil"]!.GetValue<string>().ShouldBe(certificate.ValidUntil.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        json["validUntil"]!.GetValue<string>().ShouldBe(certificate.ValidUntil.ToString(
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture));
         json["validity"]!.GetValue<string>().ShouldBe("Valid");
         body.ShouldNotContain(certificate.VerificationCode);
         body.ShouldNotContain(certificate.Id.ToString());
@@ -45,7 +49,11 @@ public class CertificationVerificationTests(AspireFixture aspire)
     public async Task A_certificate_past_its_last_valid_day_is_shown_expired()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var certificate = await CertificationIssuing.IssueAsync(aspire, 1, new DateTimeOffset(2020, 1, 15, 9, 0, 0, TimeSpan.Zero), cancellationToken);
+        var certificate = await CertificationIssuing.IssueAsync(
+            aspire,
+            1,
+            new DateTimeOffset(2020, 1, 15, 9, 0, 0, TimeSpan.Zero),
+            cancellationToken);
         using var anonymous = aspire.CreateHostClient();
 
         using var response = await anonymous.GetAsync(Verify(certificate.VerificationCode), cancellationToken);
@@ -62,7 +70,11 @@ public class CertificationVerificationTests(AspireFixture aspire)
     public async Task An_unknown_code_a_certificates_id_and_malformed_codes_get_one_and_the_same_404()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var certificate = await CertificationIssuing.IssueAsync(aspire, 12, TimeProvider.System.GetUtcNow().AddDays(-1), cancellationToken);
+        var certificate = await CertificationIssuing.IssueAsync(
+            aspire,
+            12,
+            TimeProvider.System.GetUtcNow().AddDays(-1),
+            cancellationToken);
         using var anonymous = aspire.CreateHostClient();
         string[] codes = [Unknown, certificate.Id.ToString(), "abc", new string('k', 65)];
 
@@ -86,7 +98,9 @@ public class CertificationVerificationTests(AspireFixture aspire)
 
         foreach (var body in bodies.Skip(1))
         {
-            JsonNode.DeepEquals(body, bodies[0]).ShouldBeTrue($"{body.ToJsonString()} differs from {bodies[0].ToJsonString()}");
+            JsonNode.DeepEquals(
+                body,
+                bodies[0]).ShouldBeTrue($"{body.ToJsonString()} differs from {bodies[0].ToJsonString()}");
         }
     }
 
@@ -94,7 +108,11 @@ public class CertificationVerificationTests(AspireFixture aspire)
     public async Task A_signed_in_caller_sees_the_same_answer()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var certificate = await CertificationIssuing.IssueAsync(aspire, 12, TimeProvider.System.GetUtcNow().AddDays(-1), cancellationToken);
+        var certificate = await CertificationIssuing.IssueAsync(
+            aspire,
+            12,
+            TimeProvider.System.GetUtcNow().AddDays(-1),
+            cancellationToken);
         using var anonymous = aspire.CreateHostClient();
         using var developer = await aspire.CreateHostClientAsync("developer");
 
@@ -105,7 +123,9 @@ public class CertificationVerificationTests(AspireFixture aspire)
         var signedInBody = await signedInResponse.Content.ReadAsStringAsync(cancellationToken);
         anonymousResponse.StatusCode.ShouldBe(HttpStatusCode.OK, anonymousBody);
         signedInResponse.StatusCode.ShouldBe(HttpStatusCode.OK, signedInBody);
-        JsonNode.DeepEquals(JsonNode.Parse(signedInBody), JsonNode.Parse(anonymousBody)).ShouldBeTrue($"{signedInBody} differs from {anonymousBody}");
+        JsonNode.DeepEquals(
+            JsonNode.Parse(signedInBody),
+            JsonNode.Parse(anonymousBody)).ShouldBeTrue($"{signedInBody} differs from {anonymousBody}");
     }
 
     /// <summary>
@@ -116,7 +136,11 @@ public class CertificationVerificationTests(AspireFixture aspire)
     public async Task An_address_over_the_limit_gets_429_with_retry_after_until_the_window_ends()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var certificate = await CertificationIssuing.IssueAsync(aspire, 12, TimeProvider.System.GetUtcNow().AddDays(-1), cancellationToken);
+        var certificate = await CertificationIssuing.IssueAsync(
+            aspire,
+            12,
+            TimeProvider.System.GetUtcNow().AddDays(-1),
+            cancellationToken);
         using var anonymous = aspire.CreateHostClient();
 
         TimeSpan? retryAfter = null;
@@ -151,10 +175,16 @@ public class CertificationVerificationTests(AspireFixture aspire)
         served.StatusCode.ShouldBe(HttpStatusCode.OK, await served.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private static Uri Verify(string code) => new($"/certification/verify/{Uri.EscapeDataString(code)}", UriKind.Relative);
+    private static Uri Verify(string code) => new(
+        $"/certification/verify/{Uri.EscapeDataString(code)}",
+        UriKind.Relative);
 
     private static string GermanDay(DateTimeOffset instant) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).DateTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            instant,
+            TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).DateTime).ToString(
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture);
 
     private static bool NoStore(HttpResponseMessage response) => response.Headers.CacheControl?.NoStore == true;
 }

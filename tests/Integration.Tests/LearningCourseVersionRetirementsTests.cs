@@ -25,7 +25,9 @@ public class LearningCourseVersionRetirementsTests(AspireFixture aspire)
 
         await DeliverAsync(aspire, Retired(published), cancellationToken);
 
-        (await RetirementsAsync(published.CourseVersionId, cancellationToken)).ShouldHaveSingleItem().ShouldBe(published.CourseId);
+        (await RetirementsAsync(
+            published.CourseVersionId,
+            cancellationToken)).ShouldHaveSingleItem().ShouldBe(published.CourseId);
     }
 
     [Fact]
@@ -65,7 +67,9 @@ public class LearningCourseVersionRetirementsTests(AspireFixture aspire)
         await DeliverAsync(aspire, Retired(published), cancellationToken);
         using var beforeTheVersion = await StartAsync(learner, published.CourseVersionId, cancellationToken);
 
-        beforeTheVersion.StatusCode.ShouldBe(HttpStatusCode.NotFound, await beforeTheVersion.Content.ReadAsStringAsync(cancellationToken));
+        beforeTheVersion.StatusCode.ShouldBe(
+            HttpStatusCode.NotFound,
+            await beforeTheVersion.Content.ReadAsStringAsync(cancellationToken));
         (await CodeOfAsync(beforeTheVersion, cancellationToken)).ShouldBe("learning.course-version-not-found");
 
         await DeliverAsync(aspire, published, cancellationToken);
@@ -77,10 +81,14 @@ public class LearningCourseVersionRetirementsTests(AspireFixture aspire)
     }
 
     /// <summary>The course of every retirement Learning stored for the version.</summary>
-    private async Task<List<Guid>> RetirementsAsync(Guid courseVersionId, CancellationToken cancellationToken)
+    private async Task<List<Guid>> RetirementsAsync(
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select course_id from learning.course_version_retirements where course_version_id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "select course_id from learning.course_version_retirements where course_version_id = @id",
+            connection);
         command.Parameters.AddWithValue("id", courseVersionId);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         List<Guid> courses = [];

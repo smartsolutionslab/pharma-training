@@ -14,7 +14,9 @@ public sealed class LearningHoldsNoPrimitives : IArchitectureRule
         Ensure.That(model).IsNotNull();
 
         return PrimitiveBoundary.Violations(
-            [.. model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.StartsWith(Module, StringComparison.Ordinal))],
+            [.. model.ModuleAssemblies.Where(assembly => assembly.GetName().Name!.StartsWith(
+                Module,
+                StringComparison.Ordinal))],
             AggregateRoot,
             DomainEvent);
     }

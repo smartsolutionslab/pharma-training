@@ -10,23 +10,22 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// </summary>
 public static class PharmacyAccess
 {
-    /// <summary>The caller's own active membership, when its role grants the capability.</summary>
-    public static Result<Membership, ApiError> Require(this Pharmacy pharmacy, PersonId person, Capability capability)
+    extension(Pharmacy pharmacy)
     {
-        Ensure.That(pharmacy).IsNotNull();
-        Ensure.That(person).IsNotNull();
-
-        var membership = pharmacy.ActiveMembershipOf(person);
-        if (!membership.HasValue)
+        /// <summary>The caller's own active membership, when its role grants the capability.</summary>
+        public Result<Membership, ApiError> Require(
+            PersonId person,
+            Capability capability)
         {
-            return Failure(PharmacyFailures.NotFound(pharmacy.Id.Value));
-        }
+            Ensure.That(pharmacy).IsNotNull();
+            Ensure.That(person).IsNotNull();
 
-        if (!membership.Value.Role.Grants(capability))
-        {
-            return Failure(PharmacyFailures.CapabilityMissing());
-        }
+            var membership = pharmacy.ActiveMembershipOf(person);
+            if (!membership.HasValue) return Failure(PharmacyFailures.NotFound(pharmacy.Id.Value));
 
-        return Success(membership.Value);
+            if (!membership.Value.Role.Grants(capability)) return Failure(PharmacyFailures.CapabilityMissing());
+
+            return Success(membership.Value);
+        }
     }
 }

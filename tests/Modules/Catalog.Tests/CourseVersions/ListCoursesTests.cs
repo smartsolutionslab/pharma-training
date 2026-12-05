@@ -19,7 +19,11 @@ public class ListCoursesTests
 
     public ListCoursesTests()
     {
-        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>())
+        urls.CreateReadUrlAsync(
+            Arg.Any<BlobName>(),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new BlobUrl(SignedFor(call.Arg<BlobName>()), SignedUntil)));
     }
 
@@ -32,9 +36,18 @@ public class ListCoursesTests
         await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Ada");
         await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Bea");
 
-        var page = await Handler().HandleAsync(new ListCourses(PageOf(2), PageSizeOf(2)), TestContext.Current.CancellationToken);
+        var page = await Handler().HandleAsync(
+            new ListCourses(PageOf(2), PageSizeOf(2)),
+            TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldHaveSingleItem().ShouldBe(new CatalogCourseDto(cleo, cleoVersion, 4, "Cleo", 24, "Was Cleo lehrt.", null));
+        page.Value.Items.ShouldHaveSingleItem().ShouldBe(new CatalogCourseDto(
+            cleo,
+            cleoVersion,
+            4,
+            "Cleo",
+            24,
+            "Was Cleo lehrt.",
+            null));
         page.Value.TotalCount.ShouldBe(3);
         page.Value.Page.ShouldBe(2);
         page.Value.PageSize.ShouldBe(2);
@@ -43,7 +56,9 @@ public class ListCoursesTests
     [Fact]
     public async Task Without_courses_the_first_page_is_empty_and_no_thumbnail_is_looked_up_or_signed()
     {
-        var page = await Handler().HandleAsync(new ListCourses(Page.First, PageSize.Default), TestContext.Current.CancellationToken);
+        var page = await Handler().HandleAsync(
+            new ListCourses(Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken);
 
         page.Value.Items.ShouldBeEmpty();
         page.Value.TotalCount.ShouldBe(0);
@@ -59,7 +74,9 @@ public class ListCoursesTests
         var described = await PublishedAsync("Ada", "Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
         var bare = await PublishedAsync("Bea");
 
-        var items = (await Handler().HandleAsync(new ListCourses(Page.First, PageSize.Default), TestContext.Current.CancellationToken)).Value.Items;
+        var items = (await Handler().HandleAsync(
+            new ListCourses(Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken)).Value.Items;
 
         items.Single(item => item.CourseVersionId == described).Description.ShouldBe("Hygiene in der Apotheke:\nHände, Flächen, Geräte.");
         items.Single(item => item.CourseVersionId == bare).Description.ShouldBeNull();
@@ -72,12 +89,18 @@ public class ListCoursesTests
         var bare = await PublishedAsync("Bea");
         Thumbnail(pictured, ThumbnailType.Png);
 
-        var items = (await Handler().HandleAsync(new ListCourses(Page.First, PageSize.Default), TestContext.Current.CancellationToken)).Value.Items;
+        var items = (await Handler().HandleAsync(
+            new ListCourses(Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken)).Value.Items;
 
         var name = BlobName.From($"course-versions/{pictured:D}/thumbnail.png");
         items.Single(item => item.CourseVersionId == pictured).ThumbnailUrl.ShouldBe(SignedFor(name));
         items.Single(item => item.CourseVersionId == bare).ThumbnailUrl.ShouldBeNull();
-        await urls.Received(1).CreateReadUrlAsync(name, BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/png"), Arg.Any<CancellationToken>());
+        await urls.Received(1).CreateReadUrlAsync(
+            name,
+            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+            BlobReadHeaders.Attachment("image/png"),
+            Arg.Any<CancellationToken>());
         urls.ReceivedCalls().Count().ShouldBe(1);
     }
 
@@ -90,13 +113,23 @@ public class ListCoursesTests
         Thumbnail(ada, ThumbnailType.Jpeg);
         Thumbnail(cleo, ThumbnailType.Webp);
 
-        var items = (await Handler().HandleAsync(new ListCourses(Page.First, PageSize.Default), TestContext.Current.CancellationToken)).Value.Items;
+        var items = (await Handler().HandleAsync(
+            new ListCourses(Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken)).Value.Items;
 
         items.Count.ShouldBe(3);
         store.ThumbnailQueries.ShouldBe(1);
         urls.ReceivedCalls().Count().ShouldBe(2);
-        await urls.Received(1).CreateReadUrlAsync(BlobName.From($"course-versions/{ada:D}/thumbnail.jpg"), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/jpeg"), Arg.Any<CancellationToken>());
-        await urls.Received(1).CreateReadUrlAsync(BlobName.From($"course-versions/{cleo:D}/thumbnail.webp"), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/webp"), Arg.Any<CancellationToken>());
+        await urls.Received(1).CreateReadUrlAsync(
+            BlobName.From($"course-versions/{ada:D}/thumbnail.jpg"),
+            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+            BlobReadHeaders.Attachment("image/jpeg"),
+            Arg.Any<CancellationToken>());
+        await urls.Received(1).CreateReadUrlAsync(
+            BlobName.From($"course-versions/{cleo:D}/thumbnail.webp"),
+            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+            BlobReadHeaders.Attachment("image/webp"),
+            Arg.Any<CancellationToken>());
         items.Single(item => item.CourseVersionId == bea).ThumbnailUrl.ShouldBeNull();
     }
 
@@ -108,11 +141,17 @@ public class ListCoursesTests
         Thumbnail(ada, ThumbnailType.Png);
         Thumbnail(bea, ThumbnailType.Png);
 
-        var items = (await Handler().HandleAsync(new ListCourses(PageOf(2), PageSizeOf(1)), TestContext.Current.CancellationToken)).Value.Items;
+        var items = (await Handler().HandleAsync(
+            new ListCourses(PageOf(2), PageSizeOf(1)),
+            TestContext.Current.CancellationToken)).Value.Items;
 
         items.ShouldHaveSingleItem().CourseVersionId.ShouldBe(bea);
         urls.ReceivedCalls().Count().ShouldBe(1);
-        await urls.Received(1).CreateReadUrlAsync(BlobName.From($"course-versions/{bea:D}/thumbnail.png"), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>());
+        await urls.Received(1).CreateReadUrlAsync(
+            BlobName.From($"course-versions/{bea:D}/thumbnail.png"),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>());
     }
 
     /// <summary>A failure to sign is broken infrastructure, not a refusal: it is thrown, and answers 500 (ADR 0051).</summary>
@@ -121,9 +160,15 @@ public class ListCoursesTests
     {
         Thumbnail(await PublishedAsync("Ada"), ThumbnailType.Png);
         var outage = new InvalidOperationException("The identity service did not answer.");
-        urls.CreateReadUrlAsync(Arg.Any<BlobName>(), Arg.Any<BlobUrlLifetime>(), Arg.Any<BlobReadHeaders>(), Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
+        urls.CreateReadUrlAsync(
+            Arg.Any<BlobName>(),
+            Arg.Any<BlobUrlLifetime>(),
+            Arg.Any<BlobReadHeaders>(),
+            Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => Handler().HandleAsync(new ListCourses(Page.First, PageSize.Default), TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => Handler().HandleAsync(
+            new ListCourses(Page.First, PageSize.Default),
+            TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(outage);
     }
@@ -135,12 +180,16 @@ public class ListCoursesTests
         Page.TryFrom(value, out var page) ? page : throw new InvalidOperationException($"{value} is not a page.");
 
     private static PageSize PageSizeOf(int value) =>
-        PageSize.TryFrom(value, out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
+        PageSize.TryFrom(
+            value,
+            out var pageSize) ? pageSize : throw new InvalidOperationException($"{value} is not a page size.");
 
     private ListCoursesHandler Handler() => new(store, urls);
 
     /// <summary>A course of its own at version 1 under the title; answers the version.</summary>
-    private async Task<Guid> PublishedAsync(string title, string? description = null)
+    private async Task<Guid> PublishedAsync(
+        string title,
+        string? description = null)
     {
         var version = Guid.CreateVersion7();
         await PublishedVersions.PublishAsync(store, Guid.CreateVersion7(), version, 1, title, description);
@@ -148,6 +197,8 @@ public class ListCoursesTests
     }
 
     /// <summary>A thumbnail Catalog copied and recorded for the version.</summary>
-    private void Thumbnail(Guid version, ThumbnailType type) =>
+    private void Thumbnail(
+        Guid version,
+        ThumbnailType type) =>
         store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = version, Type = type });
 }

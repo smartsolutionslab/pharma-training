@@ -11,4 +11,8 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 /// <param name="Type">The image's type: PNG, JPEG or WebP.</param>
 /// <param name="ReadUrl">A read URL on Editorial's blob, signed with the type's content type and an attachment disposition; a bearer credential until <paramref name="ExpiresAt"/>.</param>
 /// <param name="ExpiresAt">When the storage service starts refusing <paramref name="ReadUrl"/>, at most 15 minutes after signing.</param>
-public sealed record CourseThumbnailReleasedV1(Guid CourseVersionId, ThumbnailTypeV1 Type, Uri ReadUrl, DateTimeOffset ExpiresAt) : IntegrationEvent;
+public sealed record CourseThumbnailReleasedV1(
+    Guid CourseVersionId,
+    ThumbnailTypeV1 Type,
+    Uri ReadUrl,
+    DateTimeOffset ExpiresAt) : IntegrationEvent;

@@ -83,7 +83,10 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
         var kind = Json.Text(node, "kind");
         return new DemoMedia(
             Id: Json.Text(node, "id") ?? string.Empty,
-            Kind: Enum.TryParse<DemoMediaKind>(kind, ignoreCase: false, out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new JsonException($"A media item's kind '{kind}' is neither Video nor Image."),
+            Kind: Enum.TryParse<DemoMediaKind>(
+                kind,
+                ignoreCase: false,
+                out var parsed) && Enum.IsDefined(parsed) ? parsed : throw new JsonException($"A media item's kind '{kind}' is neither Video nor Image."),
             ContentType: Json.Text(node, "contentType"),
             Title: Json.Text(node, "title"),
             SourcePage: Json.Text(node, "sourcePage"),
@@ -92,7 +95,12 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
             AuthorPage: Json.Text(node, "authorPage"),
             License: Json.Text(node, "license"),
             LicenseUrl: Json.Text(node, "licenseUrl"),
-            CheckedOn: DateOnly.TryParseExact(Json.Text(node, "checkedOn"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var checkedOn) ? checkedOn : null,
+            CheckedOn: DateOnly.TryParseExact(
+                Json.Text(node, "checkedOn"),
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var checkedOn) ? checkedOn : null,
             CheckedBy: Json.Text(node, "checkedBy"),
             Sha256: Json.Text(node, "sha256"),
             Bytes: node["bytes"] is JsonValue bytes && bytes.TryGetValue<long>(out var length) ? length : 0,
@@ -101,11 +109,17 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
             Height: Number(node, "height"));
     }
 
-    private static int? Number(JsonNode node, string name) => node[name] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
+    private static int? Number(
+        JsonNode node,
+        string name) => node[name] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
 
-    private static IEnumerable<DemoMediaProblem> ProblemsOf(DemoMedia item, DateOnly today)
+    private static IEnumerable<DemoMediaProblem> ProblemsOf(
+        DemoMedia item,
+        DateOnly today)
     {
-        DemoMediaProblem Problem(string field, string reason) => new(item.Id, field, reason);
+        DemoMediaProblem Problem(
+            string field,
+            string reason) => new(item.Id, field, reason);
 
         if (!IsId(item.Id))
         {
@@ -120,7 +134,9 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
         var video = item.Kind == DemoMediaKind.Video;
         if (video ? item.ContentType != "video/mp4" : !ImageTypes.Contains(item.ContentType, StringComparer.Ordinal))
         {
-            yield return Problem("contentType", video ? "must be video/mp4 for a video" : "must be image/jpeg, image/png or image/webp for an image");
+            yield return Problem(
+                "contentType",
+                video ? "must be video/mp4 for a video" : "must be image/jpeg, image/png or image/webp for an image");
         }
 
         if (string.IsNullOrWhiteSpace(item.Title))
@@ -135,7 +151,9 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
 
         if (!IsHttpsOn(item.Download, DownloadHosts))
         {
-            yield return Problem("download", "must be an https URL on videos.pexels.com, images.pexels.com or cdn.pixabay.com, without credentials or port");
+            yield return Problem(
+                "download",
+                "must be an https URL on videos.pexels.com, images.pexels.com or cdn.pixabay.com, without credentials or port");
         }
 
         if (string.IsNullOrWhiteSpace(item.Author))
@@ -143,7 +161,10 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
             yield return Problem("author", "must name the item's author");
         }
 
-        if (item.AuthorPage is not null && !(Uri.TryCreate(item.AuthorPage, UriKind.Absolute, out var authorPage) && authorPage.Scheme == Uri.UriSchemeHttps))
+        if (item.AuthorPage is not null && !(Uri.TryCreate(
+            item.AuthorPage,
+            UriKind.Absolute,
+            out var authorPage) && authorPage.Scheme == Uri.UriSchemeHttps))
         {
             yield return Problem("authorPage", "must be an https URL or null");
         }
@@ -201,7 +222,9 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
     /// A video is at most 1080p either way round: its longer side at most <see cref="MostVideoLongSide"/> and its shorter
     /// side at most <see cref="MostVideoShortSide"/>; each side that breaks the rule is named.
     /// </summary>
-    private static IEnumerable<(string Field, string Reason)> SizeProblems(int? width, int? height)
+    private static IEnumerable<(string Field, string Reason)> SizeProblems(
+        int? width,
+        int? height)
     {
         if (width is not >= 1)
         {
@@ -235,19 +258,29 @@ public sealed class DemoMediaManifest(IReadOnlyList<DemoMedia> items)
     private static bool IsId(string id) =>
         id.Length is >= 3 and <= 60 && id.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '-');
 
-    private static bool IsHttpsOn(string? value, string[] hosts) =>
+    private static bool IsHttpsOn(
+        string? value,
+        string[] hosts) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttps
         && uri.IsDefaultPort
         && uri.UserInfo.Length == 0
         && hosts.Contains(uri.Host, StringComparer.Ordinal);
 
-    private void Unique(List<DemoMediaProblem> problems, Func<DemoMedia, string?> field, string name)
+    private void Unique(
+        List<DemoMediaProblem> problems,
+        Func<DemoMedia, string?> field,
+        string name)
     {
-        var repeated = Items.Where(item => field(item) is not null).GroupBy(field, StringComparer.Ordinal).Where(group => group.Count() > 1);
+        var repeated = Items.Where(item => field(item) is not null).GroupBy(
+            field,
+            StringComparer.Ordinal).Where(group => group.Count() > 1);
         foreach (var group in repeated)
         {
-            problems.AddRange(group.Skip(1).Select(item => new DemoMediaProblem(item.Id, name, $"is the {name} of another item too")));
+            problems.AddRange(group.Skip(1).Select(item => new DemoMediaProblem(
+                item.Id,
+                name,
+                $"is the {name} of another item too")));
         }
     }
 }

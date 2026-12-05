@@ -8,19 +8,22 @@ public static class CertificateContents
 {
     private const string DateFormat = "dd.MM.yyyy";
 
-    public static CertificateContent ToContent(this Certificate certificate, Uri verificationLink)
+    extension(Certificate certificate)
     {
-        Ensure.That(certificate).IsNotNull();
-        Ensure.That(verificationLink).IsNotNull();
+        public CertificateContent ToContent(Uri verificationLink)
+        {
+            Ensure.That(certificate).IsNotNull();
+            Ensure.That(verificationLink).IsNotNull();
 
-        return new CertificateContent(
-            certificate.HolderName.Value,
-            certificate.CourseTitle.Value,
-            certificate.CourseVersionNumber.Value,
-            certificate.IssuedAt.DayInGermany().Value.ToString(DateFormat, CultureInfo.InvariantCulture),
-            $"{certificate.Score.Value.ToString(CultureInfo.InvariantCulture)} %",
-            certificate.ValidUntil.Value.ToString(DateFormat, CultureInfo.InvariantCulture),
-            verificationLink,
-            certificate.IssuedAt.Value);
+            return new CertificateContent(
+                certificate.HolderName.Value,
+                certificate.CourseTitle.Value,
+                certificate.CourseVersionNumber.Value,
+                certificate.IssuedAt.DayInGermany().Value.ToString(DateFormat, CultureInfo.InvariantCulture),
+                $"{certificate.Score.Value.ToString(CultureInfo.InvariantCulture)} %",
+                certificate.ValidUntil.Value.ToString(DateFormat, CultureInfo.InvariantCulture),
+                verificationLink,
+                certificate.IssuedAt.Value);
+        }
     }
 }

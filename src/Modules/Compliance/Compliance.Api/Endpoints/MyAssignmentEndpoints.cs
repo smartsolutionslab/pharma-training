@@ -38,23 +38,18 @@ public sealed class MyAssignmentEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue)
-        {
-            return Refused(AssignmentFailures.IdentityIncomplete());
-        }
+        if (!caller.HasValue) return Refused(AssignmentFailures.IdentityIncomplete());
 
-        if (pharmacyId is not { } id)
-        {
-            return Refused(AssignmentFailures.PharmacyMissing());
-        }
+        if (pharmacyId is not { } id) return Refused(AssignmentFailures.PharmacyMissing());
 
         // The empty Guid is no pharmacy Compliance holds; it is not found like any other.
-        if (id == Guid.Empty)
-        {
-            return Refused(AssignmentFailures.PharmacyNotFound(id));
-        }
+        if (id == Guid.Empty) return Refused(AssignmentFailures.PharmacyNotFound(id));
 
-        var query = new ListMyAssignments(caller.Value, PharmacyId.From(id), page ?? Page.First, pageSize ?? PageSize.Default);
+        var query = new ListMyAssignments(
+            caller.Value,
+            PharmacyId.From(id),
+            page ?? Page.First,
+            pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
 

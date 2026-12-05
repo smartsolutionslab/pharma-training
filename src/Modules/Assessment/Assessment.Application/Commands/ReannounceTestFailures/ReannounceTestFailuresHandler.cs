@@ -30,7 +30,9 @@ public sealed class ReannounceTestFailuresHandler(
 {
     private const string EventType = nameof(AttemptSubmitted);
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(ReannounceTestFailures command, CancellationToken cancellationToken)
+    public async Task<Result<Unit, ApiError>> HandleAsync(
+        ReannounceTestFailures command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
@@ -40,13 +42,12 @@ public sealed class ReannounceTestFailuresHandler(
     }
 
     /// <summary>TestFailedV1 for a failed attempt; the marker alone for a passed one, whose announcement is its ExaminationPassed's.</summary>
-    private async Task<SweptEvent> AnnouncementOfAsync(UnannouncedEvent found, CancellationToken cancellationToken)
+    private async Task<SweptEvent> AnnouncementOfAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken)
     {
         var stored = await unannounced.LoadAsync(found, cancellationToken);
-        if (stored.Event.Outcome != AttemptOutcome.Failed)
-        {
-            return SweptEvents.MarkOnly();
-        }
+        if (stored.Event.Outcome != AttemptOutcome.Failed) return SweptEvents.MarkOnly();
 
         return SweptEvents.Announce(stored.Event.ToIntegrationEvent(stored.Examination));
     }

@@ -129,7 +129,10 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         model.Dispose();
     }
 
-    private async Task<Answer> PostAsync(string route, Guid id, string subject)
+    private async Task<Answer> PostAsync(
+        string route,
+        Guid id,
+        string subject)
     {
         var endpoint = ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)
@@ -149,19 +152,24 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         await endpoint.RequestDelegate!(context);
 
         var retryAfter = context.Response.Headers.RetryAfter;
-        return new Answer(context.Response.StatusCode, retryAfter.Count == 0 ? null : retryAfter.ToString(), CodeOf(body));
+        return new Answer(
+            context.Response.StatusCode,
+            retryAfter.Count == 0 ? null : retryAfter.ToString(),
+            CodeOf(body));
     }
 
     private static string? CodeOf(MemoryStream body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
-        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(
+            "code",
+            out var code) ? code.GetString() : null;
     }
 
-    private sealed record Answer(int Status, string? RetryAfter, string? Code);
+    private sealed record Answer(
+        int Status,
+        string? RetryAfter,
+        string? Code);
 }

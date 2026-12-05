@@ -17,7 +17,10 @@ public class AiTestDraftLimitTests
         var version = WithApprovedAndUnreviewed(out var chapter);
         var before = Snapshot(version);
 
-        var applied = version.ApplyAiTestDraft(Drafts(chapter, QuestionCount.Maximum), QuestionId.New, AnswerOptionId.New);
+        var applied = version.ApplyAiTestDraft(
+            Drafts(chapter, QuestionCount.Maximum),
+            QuestionId.New,
+            AnswerOptionId.New);
 
         applied.IsFailure.ShouldBeTrue();
         applied.Error.Code.ShouldBe("editorial.too-many-questions");
@@ -30,7 +33,10 @@ public class AiTestDraftLimitTests
         var version = WithApprovedAndUnreviewed(out var chapter);
         var before = Snapshot(version);
 
-        var applied = Should.NotThrow(() => version.ApplyAiTestDraft(Drafts(chapter, QuestionCount.Maximum + 1), QuestionId.New, AnswerOptionId.New));
+        var applied = Should.NotThrow(() => version.ApplyAiTestDraft(
+            Drafts(chapter, QuestionCount.Maximum + 1),
+            QuestionId.New,
+            AnswerOptionId.New));
 
         applied.IsFailure.ShouldBeTrue();
         applied.Error.Code.ShouldBe("editorial.too-many-questions");
@@ -42,7 +48,10 @@ public class AiTestDraftLimitTests
     {
         var version = WithApprovedAndUnreviewed(out var chapter);
 
-        var applied = version.ApplyAiTestDraft(Drafts(chapter, QuestionCount.Maximum - 1), QuestionId.New, AnswerOptionId.New);
+        var applied = version.ApplyAiTestDraft(
+            Drafts(chapter, QuestionCount.Maximum - 1),
+            QuestionId.New,
+            AnswerOptionId.New);
 
         applied.IsSuccess.ShouldBeTrue();
         version.Questions.Count.ShouldBe(QuestionCount.Maximum);
@@ -57,7 +66,9 @@ public class AiTestDraftLimitTests
         return version;
     }
 
-    private static DraftedQuestion[] Drafts(ChapterId chapter, int count) => [.. Enumerable.Range(0, count).Select(_ => SingleChoice(chapter))];
+    private static DraftedQuestion[] Drafts(
+        ChapterId chapter,
+        int count) => [.. Enumerable.Range(0, count).Select(_ => SingleChoice(chapter))];
 
     private static List<(QuestionId Id, ReviewState Review, Provenance Provenance)> Snapshot(CourseVersion version) =>
         [.. version.Questions.Select(question => (question.Id, question.Review, question.Provenance))];

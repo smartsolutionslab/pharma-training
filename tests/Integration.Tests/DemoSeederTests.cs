@@ -63,21 +63,33 @@ public class DemoSeederTests(AspireFixture aspire)
 
         first.ExitCode.ShouldBe(0, $"The first run failed:\n{first.Output}");
         first.Output.ShouldContain("Demo data: seeding 3 of the 104 catalog courses");
-        Regex.IsMatch(first.Output, @"Demo data: [1-9]\d* created", RegexOptions.None, MatchTimeout).ShouldBeTrue($"The first run's summary line reports what it created:\n{first.Output}");
+        Regex.IsMatch(
+            first.Output,
+            @"Demo data: [1-9]\d* created",
+            RegexOptions.None,
+            MatchTimeout).ShouldBeTrue($"The first run's summary line reports what it created:\n{first.Output}");
         var seeded = await CountAsync(cancellationToken);
         seeded.ShouldSatisfyAllConditions(
             counts => counts.Pharmacies.ShouldBe($"{Rosen}, {Markt}, {Loewen}"),
             counts => counts.Members.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23"),
-            counts => counts.Versions.ShouldBe(8, "Four first versions, the Hygiene's second and the first three catalog courses of #505."),
+            counts => counts.Versions.ShouldBe(
+                8,
+                "Four first versions, the Hygiene's second and the first three catalog courses of #505."),
             counts => counts.Hygiene.ShouldBe("1=Superseded, 2=Published"),
-            counts => counts.CatalogTitles.ShouldBe(ExpectedCatalogTitles, "The four courses of #457 and the first three catalog courses of #505."),
-            counts => counts.MatrixRows.ShouldBe($"{Rosen}=4, {Markt}=5, {Loewen}=23", "The Löwen matrix has two pages at the default size 20."),
+            counts => counts.CatalogTitles.ShouldBe(
+                ExpectedCatalogTitles,
+                "The four courses of #457 and the first three catalog courses of #505."),
+            counts => counts.MatrixRows.ShouldBe(
+                $"{Rosen}=4, {Markt}=5, {Loewen}=23",
+                "The Löwen matrix has two pages at the default size 20."),
             counts => counts.MatrixStates.ShouldContain($"{Rosen}: Completed=1, InProgress=1, Locked=1, Open=3"),
             counts => counts.MatrixStates.ShouldContain($"{Loewen}: Completed=6, InProgress=4, Open=34"),
             counts => counts.Certificates.ShouldBe(10, "Ten certificates, each with its PDF rendered."),
             counts => counts.InvitationMails.ShouldBe(29, "One invitation to each employee's address."));
 
-        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(4, "The first run took the two videos and two images the three catalog courses use from the mirror, each once.");
+        mirror.Requested.Distinct(StringComparer.Ordinal).Count().ShouldBe(
+            4,
+            "The first run took the two videos and two images the three catalog courses use from the mirror, each once.");
 
         var second = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
@@ -114,7 +126,9 @@ public class DemoSeederTests(AspireFixture aspire)
         {
             using var client = await aspire.CreateHostClientAsync(manager);
             var mine = await GetAsync(client, "/organisation/pharmacies/mine?page=1&pageSize=100", cancellationToken);
-            var pharmacy = mine["items"]?.AsArray().Where(item => item?["name"]?.GetValue<string>().StartsWith("Demo-", StringComparison.Ordinal) == true).ToList() ?? [];
+            var pharmacy = mine["items"]?.AsArray().Where(item => item?["name"]?.GetValue<string>().StartsWith(
+                "Demo-",
+                StringComparison.Ordinal) == true).ToList() ?? [];
             pharmacies.AddRange(pharmacy.Select(item => item?["name"]?.GetValue<string>() ?? string.Empty));
             var id = pharmacy.ShouldHaveSingleItem($"{manager} manages one demo pharmacy.")?["id"]?.GetValue<string>();
             members.Add($"{name}={(await GetAsync(client, $"/organisation/pharmacies/{id}/members?page=1&pageSize=100", cancellationToken))["totalCount"]}");
@@ -123,14 +137,14 @@ public class DemoSeederTests(AspireFixture aspire)
             var total = 0;
             for (var page = 1; ; page++)
             {
-                var matrix = await GetAsync(client, $"/compliance/pharmacies/{id}/matrix?page={page}&pageSize=100", cancellationToken);
+                var matrix = await GetAsync(
+                    client,
+                    $"/compliance/pharmacies/{id}/matrix?page={page}&pageSize=100",
+                    cancellationToken);
                 var items = matrix["members"]?["items"]?.AsArray() ?? [];
                 total = matrix["members"]?["totalCount"]?.GetValue<int>() ?? 0;
                 cells.AddRange(items.SelectMany(row => row?["cells"]?.AsArray() ?? []).Select(cell => cell?["state"]?.GetValue<string>() ?? string.Empty));
-                if (page * 100 >= total)
-                {
-                    break;
-                }
+                if (page * 100 >= total) break;
             }
 
             rows.Add($"{name}={total}");
@@ -139,7 +153,9 @@ public class DemoSeederTests(AspireFixture aspire)
 
         using var author = await aspire.CreateHostClientAsync("demo-autorin");
         var versions = await AllAsync(author, "/editorial/course-versions", cancellationToken);
-        var demoVersions = versions.Where(version => version?["title"]?.GetValue<string>().StartsWith("Demo: ", StringComparison.Ordinal) == true).ToList();
+        var demoVersions = versions.Where(version => version?["title"]?.GetValue<string>().StartsWith(
+            "Demo: ",
+            StringComparison.Ordinal) == true).ToList();
         var hygiene = demoVersions.Where(version => version?["title"]?.GetValue<string>() == Hygiene)
             .OrderBy(version => version?["number"]?.GetValue<int>())
             .Select(version => $"{version?["number"]}={version?["status"]}");
@@ -161,7 +177,10 @@ public class DemoSeederTests(AspireFixture aspire)
         foreach (var employee in Employees)
         {
             using var client = await aspire.CreateHostClientAsync(employee);
-            certificates += (await AllAsync(client, "/certification/me/certificates", cancellationToken)).Count(certificate => certificate?["documentReady"]?.GetValue<bool>() == true);
+            certificates += (await AllAsync(
+                client,
+                "/certification/me/certificates",
+                cancellationToken)).Count(certificate => certificate?["documentReady"]?.GetValue<bool>() == true);
             mails += await mailpit.CountToAsync($"{employee}@example.com", cancellationToken);
         }
 
@@ -178,9 +197,14 @@ public class DemoSeederTests(AspireFixture aspire)
     }
 
     private static int DemoTitles(List<JsonNode?> courses) =>
-        courses.Count(course => course?["title"]?.GetValue<string>().StartsWith("Demo: ", StringComparison.Ordinal) == true);
+        courses.Count(course => course?["title"]?.GetValue<string>().StartsWith(
+            "Demo: ",
+            StringComparison.Ordinal) == true);
 
-    private static async Task<JsonNode> GetAsync(HttpClient client, string path, CancellationToken cancellationToken)
+    private static async Task<JsonNode> GetAsync(
+        HttpClient client,
+        string path,
+        CancellationToken cancellationToken)
     {
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
         response.IsSuccessStatusCode.ShouldBeTrue($"GET {path} answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(cancellationToken)}");
@@ -188,17 +212,20 @@ public class DemoSeederTests(AspireFixture aspire)
     }
 
     /// <summary>Every item of a paged list, page by page.</summary>
-    private static async Task<List<JsonNode?>> AllAsync(HttpClient client, string path, CancellationToken cancellationToken)
+    private static async Task<List<JsonNode?>> AllAsync(
+        HttpClient client,
+        string path,
+        CancellationToken cancellationToken)
     {
         List<JsonNode?> items = [];
         for (var page = 1; ; page++)
         {
-            var result = await GetAsync(client, $"{path}?page={page.ToString(CultureInfo.InvariantCulture)}&pageSize=100", cancellationToken);
+            var result = await GetAsync(
+                client,
+                $"{path}?page={page.ToString(CultureInfo.InvariantCulture)}&pageSize=100",
+                cancellationToken);
             items.AddRange(result["items"]?.AsArray() ?? []);
-            if (page * 100 >= (result["totalCount"]?.GetValue<int>() ?? 0))
-            {
-                return items;
-            }
+            if (page * 100 >= (result["totalCount"]?.GetValue<int>() ?? 0)) return items;
         }
     }
 

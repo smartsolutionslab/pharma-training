@@ -23,7 +23,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure;
 /// </summary>
 public sealed class InvitationSenderStore(OrganisationDbContext context) : IInvitationSenderStore
 {
-    public async Task<Result<InvitationSender, LostRace>> LoadForMailAsync(PersonId id, Timestamp now, CancellationToken cancellationToken)
+    public async Task<Result<InvitationSender, LostRace>> LoadForMailAsync(
+        PersonId id,
+        Timestamp now,
+        CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(now).IsNotNull();
@@ -38,19 +41,20 @@ public sealed class InvitationSenderStore(OrganisationDbContext context) : IInvi
             """,
             $"SELECT 1 AS \"Value\" FROM organisation.invitation_senders WHERE person_id = {id.Value} FOR UPDATE",
             cancellationToken);
-        if (held.IsFailure)
-        {
-            return Failure(held.Error);
-        }
+        if (held.IsFailure) return Failure(held.Error);
 
         return Success(await context.Set<InvitationSender>().SingleAsync(sender => sender.Id == id, cancellationToken));
     }
 
-    public async Task RemoveAsync(PersonId id, CancellationToken cancellationToken)
+    public async Task RemoveAsync(
+        PersonId id,
+        CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();
 
-        if (await context.Set<InvitationSender>().SingleOrDefaultAsync(sender => sender.Id == id, cancellationToken) is { } sender)
+        if (await context.Set<InvitationSender>().SingleOrDefaultAsync(
+            sender => sender.Id == id,
+            cancellationToken) is { } sender)
         {
             context.Remove(sender);
         }

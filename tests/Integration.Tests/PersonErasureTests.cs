@@ -72,9 +72,18 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var pharmacy = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(pharmacy, probe.Person, probe.Address, "Active", cancellationToken, probe.Name, "Manager");
+        var membership = await database.InsertMembershipOfPersonAsync(
+            pharmacy,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name,
+            "Manager");
         var ownerSubject = await database.SubjectOfAsync("owner");
-        var ownersMembership = (await database.ActiveMembershipsOfAsync(ownerSubject, cancellationToken)).Single(active => active.PharmacyId == pharmacy);
+        var ownersMembership = (await database.ActiveMembershipsOfAsync(
+            ownerSubject,
+            cancellationToken)).Single(active => active.PharmacyId == pharmacy);
         await database.EndMembershipByHandAsync(ownersMembership.Id, cancellationToken);
 
         using var refused = await support.PostAsJsonAsync(Erasures, new { personId = probe.Person }, cancellationToken);
@@ -99,11 +108,28 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var inviting = await RegisterAsync(owner, cancellationToken);
         // #513: the erasure acts only where the person is or was a member, so they were one here too.
-        await database.InsertMembershipOfPersonAsync(inviting, probe.Person, probe.Address, "Ended", cancellationToken, probe.Name);
-        var invitation = await database.InsertInvitationAsync(inviting, probe.Address, Hash(), "Invited", cancellationToken);
+        await database.InsertMembershipOfPersonAsync(
+            inviting,
+            probe.Person,
+            probe.Address,
+            "Ended",
+            cancellationToken,
+            probe.Name);
+        var invitation = await database.InsertInvitationAsync(
+            inviting,
+            probe.Address,
+            Hash(),
+            "Invited",
+            cancellationToken);
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
 
@@ -142,24 +168,48 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
-        var colleagues = await database.InsertMembershipOfPersonAsync(employer, colleague.Person, colleague.Address, "Ended", cancellationToken, colleague.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
+        var colleagues = await database.InsertMembershipOfPersonAsync(
+            employer,
+            colleague.Person,
+            colleague.Address,
+            "Ended",
+            cancellationToken,
+            colleague.Name);
         var elsewhere = await RegisterAsync(owner, cancellationToken);
         var hash = Hash();
-        var invitation = await database.InsertInvitationAsync(elsewhere, probe.Address, hash, "Invited", cancellationToken);
+        var invitation = await database.InsertInvitationAsync(
+            elsewhere,
+            probe.Address,
+            hash,
+            "Invited",
+            cancellationToken);
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
         var open = await database.MemberAsync(invitation, cancellationToken);
-        open.Status.ShouldBe("Invited", "the person never belonged to that pharmacy, so its invitation to the shared address stays open");
+        open.Status.ShouldBe(
+            "Invited",
+            "the person never belonged to that pharmacy, so its invitation to the shared address stays open");
         open.TokenHashes.ShouldBe([hash]);
         (await database.EmailOfMembershipAsync(invitation, cancellationToken)).ShouldBe(probe.Address);
         var kept = await database.MemberAsync(colleagues, cancellationToken);
         kept.Name.ShouldBe(colleague.Name, "another person's membership is never touched");
-        (await database.EmailOfMembershipAsync(colleagues, cancellationToken)).ShouldBe(probe.Address, "another person's membership is never touched, even one holding the same address");
+        (await database.EmailOfMembershipAsync(colleagues, cancellationToken)).ShouldBe(
+            probe.Address,
+            "another person's membership is never touched, even one holding the same address");
         (await database.EmailOfMembershipAsync(membership, cancellationToken)).ShouldBeNull();
-        (await mailpit.MessagesToAsync(probe.Address, 1, cancellationToken)).ShouldHaveSingleItem().Subject.ShouldBe(ConfirmationSubject);
+        (await mailpit.MessagesToAsync(
+            probe.Address,
+            1,
+            cancellationToken)).ShouldHaveSingleItem().Subject.ShouldBe(ConfirmationSubject);
         (await mailpit.CountToAsync(probe.Address, cancellationToken)).ShouldBe(1, "the confirmation is mailed once");
     }
 
@@ -171,19 +221,37 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var inviting = await RegisterAsync(owner, cancellationToken);
         // #513: the erasure acts only where the person is or was a member, so they were one here too.
-        await database.InsertMembershipOfPersonAsync(inviting, probe.Person, probe.Address, "Ended", cancellationToken, probe.Name);
+        await database.InsertMembershipOfPersonAsync(
+            inviting,
+            probe.Person,
+            probe.Address,
+            "Ended",
+            cancellationToken,
+            probe.Name);
         await database.InsertInvitationAsync(inviting, probe.Address, Hash(), "Invited", cancellationToken);
         var sweep = new PersonalDataSweep(aspire, "organisation-database", "organisation", "wolverine");
-        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldContain("organisation.memberships.name", "the probe was not planted where the sweep looks");
+        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldContain(
+            "organisation.memberships.name",
+            "the probe was not planted where the sweep looks");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
-        (await sweep.ColumnsHoldingAsync(probe.Address, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's address");
+        (await sweep.ColumnsHoldingAsync(
+            probe.Name,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
+        (await sweep.ColumnsHoldingAsync(
+            probe.Address,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's address");
         (await sweep.ColumnsHoldingAsync(probe.Person.ToString(), cancellationToken))
             .Where(column => column.StartsWith("organisation.erasure", StringComparison.Ordinal))
             .ShouldBeEmpty("the erasure log holds the erased person's id");
@@ -197,17 +265,31 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var started = Started(membership, probe, employer);
         await ComplianceDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
         await ComplianceDatabase.DeliverAsync(aspire, ChangedType, Changed(started, 2), cancellationToken);
-        (await ComplianceNamesAsync(probe.Person, cancellationToken)).ShouldBe([probe.Name, probe.Name], "the probe was not planted in Compliance");
+        (await ComplianceNamesAsync(probe.Person, cancellationToken)).ShouldBe(
+            [probe.Name, probe.Name],
+            "the probe was not planted in Compliance");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await ComplianceNamesAsync(probe.Person, cancellationToken)).ShouldBe([null, null], "Compliance still holds the erased person's name");
-        (await ComplianceDatabase.CountAsync(aspire, "select count(*) from compliance.erased_persons where person_id = @id", probe.Person, cancellationToken)).ShouldBe(1);
+        (await ComplianceNamesAsync(probe.Person, cancellationToken)).ShouldBe(
+            [null, null],
+            "Compliance still holds the erased person's name");
+        (await ComplianceDatabase.CountAsync(
+            aspire,
+            "select count(*) from compliance.erased_persons where person_id = @id",
+            probe.Person,
+            cancellationToken)).ShouldBe(1);
     }
 
     [Fact]
@@ -218,20 +300,32 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var started = Started(membership, probe, employer);
         await ComplianceDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
         await ComplianceDatabase.DeliverAsync(aspire, ChangedType, Changed(started, 2), cancellationToken);
         var sweep = new PersonalDataSweep(aspire, "compliance-database", "compliance", "wolverine");
         var planted = await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken);
         planted.ShouldContain("compliance.members.display_name", "the probe was not planted where the sweep looks");
-        planted.ShouldContain("wolverine.wolverine_incoming_envelopes.body", "the delivered envelopes were not kept where the sweep looks");
+        planted.ShouldContain(
+            "wolverine.wolverine_incoming_envelopes.body",
+            "the delivered envelopes were not kept where the sweep looks");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
-        (await sweep.ColumnsHoldingAsync(probe.Address, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's address");
+        (await sweep.ColumnsHoldingAsync(
+            probe.Name,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
+        (await sweep.ColumnsHoldingAsync(
+            probe.Address,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's address");
     }
 
     [Fact]
@@ -242,7 +336,13 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var started = Started(membership, probe, employer);
         await ComplianceDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
@@ -250,14 +350,25 @@ public class PersonErasureTests(AspireFixture aspire)
 
         // The same membership's start and a change again, and a start of another membership of the person, each under a
         // new envelope id so the inbox lets it through to the consumer.
-        await ComplianceDatabase.DeliverAsync(aspire, StartedType, started with { Metadata = NewMetadata() }, cancellationToken);
+        await ComplianceDatabase.DeliverAsync(
+            aspire,
+            StartedType,
+            started with { Metadata = NewMetadata() },
+            cancellationToken);
         await ComplianceDatabase.DeliverAsync(aspire, ChangedType, Changed(started, 3), cancellationToken);
         var another = Started(Guid.CreateVersion7(), probe, employer);
         await ComplianceDatabase.DeliverAsync(aspire, StartedType, another, cancellationToken);
 
-        (await new PersonalDataSweep(aspire, "compliance-database", "compliance").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "compliance-database",
+            "compliance").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .ShouldBeEmpty("a redelivered membership event wrote the erased person's name back");
-        (await ComplianceDatabase.CountAsync(aspire, "select count(*) from compliance.members where id = @id", another.MembershipId, cancellationToken)).ShouldBe(0);
+        (await ComplianceDatabase.CountAsync(
+            aspire,
+            "select count(*) from compliance.members where id = @id",
+            another.MembershipId,
+            cancellationToken)).ShouldBe(0);
     }
 
     [Fact]
@@ -268,13 +379,19 @@ public class PersonErasureTests(AspireFixture aspire)
         using var support = await aspire.CreateHostClientAsync("support");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var draft = await EditorialReturnedAsync(probe, connectionString, cancellationToken);
-        (await EditorialReviewers.ApprovalOfAsync(connectionString, draft.Question, cancellationToken)).ShouldBe((probe.Person, probe.Name), "the probe was not planted in Editorial");
+        (await EditorialReviewers.ApprovalOfAsync(connectionString, draft.Question, cancellationToken)).ShouldBe(
+            (probe.Person, probe.Name),
+            "the probe was not planted in Editorial");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await EditorialReviewers.ApprovalOfAsync(connectionString, draft.Question, cancellationToken)).ShouldBe((probe.Person, null), "Editorial still holds the approver's name");
-        (await EditorialReviewers.ReturnOfAsync(connectionString, draft.Id, cancellationToken)).ShouldBe((probe.Person, null, EditorialReason), "the return keeps its person and reason, not the name");
+        (await EditorialReviewers.ApprovalOfAsync(connectionString, draft.Question, cancellationToken)).ShouldBe(
+            (probe.Person, null),
+            "Editorial still holds the approver's name");
+        (await EditorialReviewers.ReturnOfAsync(connectionString, draft.Id, cancellationToken)).ShouldBe(
+            (probe.Person, null, EditorialReason),
+            "the return keeps its person and reason, not the name");
     }
 
     [Fact]
@@ -288,7 +405,9 @@ public class PersonErasureTests(AspireFixture aspire)
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await EditorialReviewers.TombstonesOfAsync(connectionString, probe.Person, cancellationToken)).ShouldBe(1, "Editorial keeps no tombstone of the erased person");
+        (await EditorialReviewers.TombstonesOfAsync(connectionString, probe.Person, cancellationToken)).ShouldBe(
+            1,
+            "Editorial keeps no tombstone of the erased person");
     }
 
     /// <summary>
@@ -308,7 +427,12 @@ public class PersonErasureTests(AspireFixture aspire)
         var published = await EditorialWorkflow.PublishedAsync(editor, publisher, cancellationToken);
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
-        await EditorialReviewers.AttributeApprovalAsync(connectionString, published.Question, probe.Person, probe.Name, cancellationToken);
+        await EditorialReviewers.AttributeApprovalAsync(
+            connectionString,
+            published.Question,
+            probe.Person,
+            probe.Name,
+            cancellationToken);
 
         var next = await EditorialWorkflow.DraftNextAsync(editor, published.Id, cancellationToken);
 
@@ -326,13 +450,19 @@ public class PersonErasureTests(AspireFixture aspire)
         await EditorialReturnedAsync(probe, connectionString, cancellationToken);
         var sweep = new PersonalDataSweep(aspire, "editorial-database", "editorial", "wolverine");
         var planted = await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken);
-        planted.ShouldContain("editorial.course_version_questions.reviewed_by_name", "the probe was not planted where the sweep looks");
-        planted.ShouldContain("editorial.course_version_returns.returned_by_name", "the probe was not planted where the sweep looks");
+        planted.ShouldContain(
+            "editorial.course_version_questions.reviewed_by_name",
+            "the probe was not planted where the sweep looks");
+        planted.ShouldContain(
+            "editorial.course_version_returns.returned_by_name",
+            "the probe was not planted where the sweep looks");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
+        (await sweep.ColumnsHoldingAsync(
+            probe.Name,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
     }
 
     [Fact]
@@ -343,20 +473,36 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var started = Started(membership, probe, employer);
         await LearningDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
         await LearningDatabase.DeliverAsync(aspire, ChangedType, Changed(started, 2), cancellationToken);
         var sweep = new PersonalDataSweep(aspire, "learning-database", "learning", "wolverine");
         (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken))
-            .ShouldContain("wolverine.wolverine_incoming_envelopes.body", "the delivered envelopes were not kept where the sweep looks");
+            .ShouldContain(
+                "wolverine.wolverine_incoming_envelopes.body",
+                "the delivered envelopes were not kept where the sweep looks");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
-        (await sweep.ColumnsHoldingAsync(probe.Address, cancellationToken)).ShouldBeEmpty("a column still holds the erased person's address");
-        (await LearningDatabase.CountAsync(aspire, "select count(*) from learning.members where person_id = @id", probe.Person, cancellationToken))
+        (await sweep.ColumnsHoldingAsync(
+            probe.Name,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's name");
+        (await sweep.ColumnsHoldingAsync(
+            probe.Address,
+            cancellationToken)).ShouldBeEmpty("a column still holds the erased person's address");
+        (await LearningDatabase.CountAsync(
+            aspire,
+            "select count(*) from learning.members where person_id = @id",
+            probe.Person,
+            cancellationToken))
             .ShouldBe(1, "Learning keeps the membership under the PersonId, the pseudonym");
     }
 
@@ -372,8 +518,17 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
-        using (var changed = await owner.PatchAsJsonAsync(new Uri($"/organisation/pharmacies/{employer}/members/{membership}", UriKind.Relative), new { jobFunction = "Pka", role = "Employee" }, cancellationToken))
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
+        using (var changed = await owner.PatchAsJsonAsync(
+            new Uri($"/organisation/pharmacies/{employer}/members/{membership}", UriKind.Relative),
+            new { jobFunction = "Pka", role = "Employee" },
+            cancellationToken))
         {
             changed.StatusCode.ShouldBe(HttpStatusCode.OK, await changed.Content.ReadAsStringAsync(cancellationToken));
         }
@@ -391,9 +546,15 @@ public class PersonErasureTests(AspireFixture aspire)
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await new PersonalDataSweep(aspire, "compliance-database", "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "compliance-database",
+            "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .ShouldBeEmpty("Compliance still stores the change Organisation sent with the erased person's name");
-        (await new PersonalDataSweep(aspire, "learning-database", "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "learning-database",
+            "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .ShouldBeEmpty("Learning still stores the change Organisation sent with the erased person's name");
     }
 
@@ -411,7 +572,13 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        var membership = await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        var membership = await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var started = Started(membership, probe, employer);
         await ComplianceDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
         await LearningDatabase.DeliverAsync(aspire, StartedType, started, cancellationToken);
@@ -425,18 +592,38 @@ public class PersonErasureTests(AspireFixture aspire)
         await LearningDatabase.DeliverAsync(aspire, ChangedType, Changed(started, 3), cancellationToken);
 
         // Each delivery above waited until the service's inbox marked the envelope handled: the messages were consumed.
-        (await new PersonalDataSweep(aspire, "compliance-database", "compliance").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "compliance-database",
+            "compliance").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .ShouldBeEmpty("a late membership message wrote the erased person's name into a Compliance table");
-        (await new PersonalDataSweep(aspire, "learning-database", "learning").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "learning-database",
+            "learning").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .ShouldBeEmpty("a late membership message wrote the erased person's name into a Learning table");
-        (await new PersonalDataSweep(aspire, "compliance-database", "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "compliance-database",
+            "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .Where(column => column.StartsWith("wolverine.wolverine_dead_letters.", StringComparison.Ordinal))
             .ShouldBeEmpty("a late membership message was dead-lettered in Compliance, not dropped");
-        (await new PersonalDataSweep(aspire, "learning-database", "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "learning-database",
+            "wolverine").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .Where(column => column.StartsWith("wolverine.wolverine_dead_letters.", StringComparison.Ordinal))
             .ShouldBeEmpty("a late membership message was dead-lettered in Learning, not dropped");
-        (await LearningDatabase.CountAsync(aspire, "select count(*) from learning.members where id = @id", late.MembershipId, cancellationToken)).ShouldBe(0);
-        (await LearningDatabase.CountAsync(aspire, "select count(*) from learning.erased_persons where person_id = @id", probe.Person, cancellationToken)).ShouldBe(1);
+        (await LearningDatabase.CountAsync(
+            aspire,
+            "select count(*) from learning.members where id = @id",
+            late.MembershipId,
+            cancellationToken)).ShouldBe(0);
+        (await LearningDatabase.CountAsync(
+            aspire,
+            "select count(*) from learning.erased_persons where person_id = @id",
+            probe.Person,
+            cancellationToken)).ShouldBe(1);
     }
 
     /// <summary>
@@ -458,7 +645,9 @@ public class PersonErasureTests(AspireFixture aspire)
         var blobs = await CertificationBlobsAsync(cancellationToken);
         foreach (var certificate in planted.All)
         {
-            (await blobs.FindAsync(CertificatePdf(certificate.Id), cancellationToken)).HasValue.ShouldBeTrue($"the PDF of {certificate.Id} was not planted");
+            (await blobs.FindAsync(
+                CertificatePdf(certificate.Id),
+                cancellationToken)).HasValue.ShouldBeTrue($"the PDF of {certificate.Id} was not planted");
         }
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
@@ -466,8 +655,14 @@ public class PersonErasureTests(AspireFixture aspire)
 
         foreach (var removed in new[] { planted.Old, planted.Outside })
         {
-            (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.certificates where id = @id", removed.Id, cancellationToken)).ShouldBe(0, $"the row of {removed.Id} is still there");
-            (await blobs.FindAsync(CertificatePdf(removed.Id), cancellationToken)).HasValue.ShouldBeFalse($"the PDF of {removed.Id} is still there");
+            (await CertificationDatabase.CountAsync(
+                aspire,
+                "select count(*) from certification.certificates where id = @id",
+                removed.Id,
+                cancellationToken)).ShouldBe(0, $"the row of {removed.Id} is still there");
+            (await blobs.FindAsync(
+                CertificatePdf(removed.Id),
+                cancellationToken)).HasValue.ShouldBeFalse($"the PDF of {removed.Id} is still there");
             using var refused = await anonymous.GetAsync(Verify(removed.VerificationCode), cancellationToken);
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
             refused.StatusCode.ShouldBe(HttpStatusCode.NotFound, body);
@@ -475,7 +670,9 @@ public class PersonErasureTests(AspireFixture aspire)
             problem.RootElement.GetProperty("code").GetString().ShouldBe(NotVerifiable);
         }
 
-        (await blobs.FindAsync(CertificatePdf(planted.Retained.Id), cancellationToken)).HasValue.ShouldBeTrue("a retained certificate keeps its PDF");
+        (await blobs.FindAsync(
+            CertificatePdf(planted.Retained.Id),
+            cancellationToken)).HasValue.ShouldBeTrue("a retained certificate keeps its PDF");
         using (var verified = await anonymous.GetAsync(Verify(planted.Retained.VerificationCode), cancellationToken))
         {
             var body = await verified.Content.ReadAsStringAsync(cancellationToken);
@@ -484,11 +681,24 @@ public class PersonErasureTests(AspireFixture aspire)
             json.RootElement.GetProperty("holderName").GetString().ShouldBe(probe.Name);
         }
 
-        var exported = await ExportedIdsAsync(developer, planted.Pharmacy, now.AddYears(-1).AddDays(-3), now.AddYears(-1).AddDays(3), cancellationToken);
+        var exported = await ExportedIdsAsync(
+            developer,
+            planted.Pharmacy,
+            now.AddYears(-1).AddDays(-3),
+            now.AddYears(-1).AddDays(3),
+            cancellationToken);
         exported.ShouldBe([planted.Retained.Id]);
-        (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.memberships where person_id = @id and holder_name is null", probe.Person, cancellationToken))
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            "select count(*) from certification.memberships where person_id = @id and holder_name is null",
+            probe.Person,
+            cancellationToken))
             .ShouldBe(1, "the membership's row stays without the name");
-        (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.erased_persons where person_id = @id", probe.Person, cancellationToken)).ShouldBe(1);
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            "select count(*) from certification.erased_persons where person_id = @id",
+            probe.Person,
+            cancellationToken)).ShouldBe(1);
     }
 
     /// <summary>
@@ -508,10 +718,34 @@ public class PersonErasureTests(AspireFixture aspire)
         using var anonymous = aspire.CreateHostClient();
         var now = TimeProvider.System.GetUtcNow();
         var pharmacy = await CertificationIssuing.ManagedPharmacyAsync(aspire, developer, cancellationToken);
-        var membership = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), probe.Person, pharmacy, probe.Name, "Pta", "Employee", now.AddYears(-12), CertificationIssuing.NewMetadata());
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, membership, cancellationToken);
-        var colleaguesMembership = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), colleague.Person, pharmacy, colleague.Name, "Pta", "Employee", now.AddYears(-12), CertificationIssuing.NewMetadata());
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, colleaguesMembership, cancellationToken);
+        var membership = new CertificationIssuing.StartedEvent(
+            Guid.CreateVersion7(),
+            probe.Person,
+            pharmacy,
+            probe.Name,
+            "Pta",
+            "Employee",
+            now.AddYears(-12),
+            CertificationIssuing.NewMetadata());
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            CertificationIssuing.StartedType,
+            membership,
+            cancellationToken);
+        var colleaguesMembership = new CertificationIssuing.StartedEvent(
+            Guid.CreateVersion7(),
+            colleague.Person,
+            pharmacy,
+            colleague.Name,
+            "Pta",
+            "Employee",
+            now.AddYears(-12),
+            CertificationIssuing.NewMetadata());
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            CertificationIssuing.StartedType,
+            colleaguesMembership,
+            cancellationToken);
         var published = CertificationIssuing.Published();
         await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
         var retained = await PassedAsync(membership, published, now.AddYears(-7), cancellationToken);
@@ -523,14 +757,27 @@ public class PersonErasureTests(AspireFixture aspire)
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
-        (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.certificates where id = @id", retained.Id, cancellationToken)).ShouldBe(1, "the erasure retains what a pharmacy still keeps");
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            "select count(*) from certification.certificates where id = @id",
+            retained.Id,
+            cancellationToken)).ShouldBe(1, "the erasure retains what a pharmacy still keeps");
         await ShouldVerifyAsync(anonymous, retained.VerificationCode, cancellationToken);
-        (await blobs.FindAsync(CertificatePdf(retained.Id), cancellationToken)).HasValue.ShouldBeTrue("the retained certificate's PDF was not there before the purge");
+        (await blobs.FindAsync(
+            CertificatePdf(retained.Id),
+            cancellationToken)).HasValue.ShouldBeTrue("the retained certificate's PDF was not there before the purge");
 
         await SetRetentionPeriodAsync(developer, pharmacy, 5, cancellationToken);
 
-        await CertificationDatabase.WaitUntilCountAsync(aspire, "select count(*) from certification.certificates where id = @id", retained.Id, 0, cancellationToken);
-        (await blobs.FindAsync(CertificatePdf(retained.Id), cancellationToken)).HasValue.ShouldBeFalse("the purged certificate's PDF is still there");
+        await CertificationDatabase.WaitUntilCountAsync(
+            aspire,
+            "select count(*) from certification.certificates where id = @id",
+            retained.Id,
+            0,
+            cancellationToken);
+        (await blobs.FindAsync(
+            CertificatePdf(retained.Id),
+            cancellationToken)).HasValue.ShouldBeFalse("the purged certificate's PDF is still there");
         using (var refused = await anonymous.GetAsync(Verify(retained.VerificationCode), cancellationToken))
         {
             var body = await refused.Content.ReadAsStringAsync(cancellationToken);
@@ -539,8 +786,14 @@ public class PersonErasureTests(AspireFixture aspire)
             problem.RootElement.GetProperty("code").GetString().ShouldBe(NotVerifiable);
         }
 
-        (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.certificates where id = @id", colleagues.Id, cancellationToken)).ShouldBe(1, "the colleague was never erased");
-        (await blobs.FindAsync(CertificatePdf(colleagues.Id), cancellationToken)).HasValue.ShouldBeTrue("the colleague's PDF is gone");
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            "select count(*) from certification.certificates where id = @id",
+            colleagues.Id,
+            cancellationToken)).ShouldBe(1, "the colleague was never erased");
+        (await blobs.FindAsync(
+            CertificatePdf(colleagues.Id),
+            cancellationToken)).HasValue.ShouldBeTrue("the colleague's PDF is gone");
         await ShouldVerifyAsync(anonymous, colleagues.VerificationCode, cancellationToken);
     }
 
@@ -555,18 +808,34 @@ public class PersonErasureTests(AspireFixture aspire)
         var probe = Probe.New();
         using var support = await aspire.CreateHostClientAsync("support");
         using var developer = await aspire.CreateHostClientAsync("developer");
-        var planted = await CertificationPlantedAsync(developer, probe, TimeProvider.System.GetUtcNow(), cancellationToken);
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.ChangedType, CertificationIssuing.Changed(planted.Membership, "Employee", 2), cancellationToken);
+        var planted = await CertificationPlantedAsync(
+            developer,
+            probe,
+            TimeProvider.System.GetUtcNow(),
+            cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            CertificationIssuing.ChangedType,
+            CertificationIssuing.Changed(planted.Membership, "Employee", 2),
+            cancellationToken);
         var sweep = new PersonalDataSweep(aspire, "certification-database", "certification", "wolverine");
         var before = await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken);
-        before.ShouldContain("certification.memberships.holder_name", "the probe was not planted where the sweep looks");
-        before.ShouldContain("certification.certificates.holder_name", "the probe was not planted where the sweep looks");
-        before.ShouldContain("wolverine.wolverine_incoming_envelopes.body", "the delivered envelopes were not kept where the sweep looks");
+        before.ShouldContain(
+            "certification.memberships.holder_name",
+            "the probe was not planted where the sweep looks");
+        before.ShouldContain(
+            "certification.certificates.holder_name",
+            "the probe was not planted where the sweep looks");
+        before.ShouldContain(
+            "wolverine.wolverine_incoming_envelopes.body",
+            "the delivered envelopes were not kept where the sweep looks");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldBe(["certification.certificates.holder_name"], "only a retained certificate keeps the erased person's name");
+        (await sweep.ColumnsHoldingAsync(probe.Name, cancellationToken)).ShouldBe(
+            ["certification.certificates.holder_name"],
+            "only a retained certificate keeps the erased person's name");
         (await CertificateIdsNamedAsync(probe.Name, cancellationToken)).ShouldBe([planted.Retained.Id]);
     }
 
@@ -580,23 +849,46 @@ public class PersonErasureTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var probe = Probe.New();
         using var support = await aspire.CreateHostClientAsync("support");
-        var started = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), probe.Person, Guid.CreateVersion7(), probe.Name, "Pta", "Employee", TimeProvider.System.GetUtcNow().AddYears(-1), CertificationIssuing.NewMetadata());
+        var started = new CertificationIssuing.StartedEvent(
+            Guid.CreateVersion7(),
+            probe.Person,
+            Guid.CreateVersion7(),
+            probe.Name,
+            "Pta",
+            "Employee",
+            TimeProvider.System.GetUtcNow().AddYears(-1),
+            CertificationIssuing.NewMetadata());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, started, cancellationToken);
         var published = CertificationIssuing.Published();
         await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, started with { Metadata = CertificationIssuing.NewMetadata() }, cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            CertificationIssuing.StartedType,
+            started with { Metadata = CertificationIssuing.NewMetadata() },
+            cancellationToken);
         var another = started with { MembershipId = Guid.CreateVersion7(), PharmacyId = Guid.CreateVersion7(), Metadata = CertificationIssuing.NewMetadata() };
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, another, cancellationToken);
         var passed = CertificationIssuing.Passed(started, published, TimeProvider.System.GetUtcNow());
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.PassedType, passed, cancellationToken);
 
-        (await new PersonalDataSweep(aspire, "certification-database", "certification").ColumnsHoldingAsync(probe.Name, cancellationToken))
+        (await new PersonalDataSweep(
+            aspire,
+            "certification-database",
+            "certification").ColumnsHoldingAsync(probe.Name, cancellationToken))
             .ShouldBeEmpty("a membership delivered after the erasure wrote the erased person's name back");
-        (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.memberships where id = @id", another.MembershipId, cancellationToken)).ShouldBe(0);
-        (await CertificationDatabase.CountAsync(aspire, "select count(*) from certification.certificates where attempt_id = @id", passed.AttemptId, cancellationToken)).ShouldBe(0);
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            "select count(*) from certification.memberships where id = @id",
+            another.MembershipId,
+            cancellationToken)).ShouldBe(0);
+        (await CertificationDatabase.CountAsync(
+            aspire,
+            "select count(*) from certification.certificates where attempt_id = @id",
+            passed.AttemptId,
+            cancellationToken)).ShouldBe(0);
     }
 
     /// <summary>
@@ -614,18 +906,30 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
-        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(HttpStatusCode.OK, "the account was not planted");
+        await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
+        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(
+            HttpStatusCode.OK,
+            "the account was not planted");
 
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
 
         var read = await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
         read.ConfirmationMailed.ShouldBeTrue();
-        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(HttpStatusCode.NotFound, "the erased person's Keycloak account still exists");
+        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(
+            HttpStatusCode.NotFound,
+            "the erased person's Keycloak account still exists");
         var confirmation = (await mailpit.MessagesToAsync(probe.Address, 1, cancellationToken)).ShouldHaveSingleItem();
         confirmation.Subject.ShouldBe(ConfirmationSubject);
         (await mailpit.CountToAsync(probe.Address, cancellationToken)).ShouldBe(1, "the confirmation is mailed once");
-        (await mailpit.CountToAsync(accountAddress, cancellationToken)).ShouldBe(0, "Organisation held an address, so the account's is not mailed");
+        (await mailpit.CountToAsync(accountAddress, cancellationToken)).ShouldBe(
+            0,
+            "Organisation held an address, so the account's is not mailed");
     }
 
     /// <summary>
@@ -647,7 +951,9 @@ public class PersonErasureTests(AspireFixture aspire)
         var read = await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
         read.ConfirmationMailed.ShouldBeTrue("the account's verified address took the confirmation");
         (await mailpit.CountToAsync(accountAddress, cancellationToken)).ShouldBe(1, "the confirmation is mailed once");
-        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(HttpStatusCode.NotFound, "the erased person's Keycloak account still exists");
+        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(
+            HttpStatusCode.NotFound,
+            "the erased person's Keycloak account still exists");
     }
 
     /// <summary>#115 slice 6, decision B: an address Keycloak did not verify may be a stranger's, so it is not mailed (docs/adr/0014).</summary>
@@ -665,7 +971,9 @@ public class PersonErasureTests(AspireFixture aspire)
         read.ConfirmationMailed.ShouldBeFalse("an unverified address is not mailed");
         read.Confirmation.ShouldBe("NoAddress", "no verified address was held");
         (await mailpit.CountToAsync(accountAddress, cancellationToken)).ShouldBe(0);
-        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(HttpStatusCode.NotFound, "the erased person's Keycloak account still exists");
+        (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(
+            HttpStatusCode.NotFound,
+            "the erased person's Keycloak account still exists");
     }
 
     /// <summary>
@@ -689,7 +997,9 @@ public class PersonErasureTests(AspireFixture aspire)
             var read = await WaitForStepsAsync(support, erasure, StepsButKeycloak, cancellationToken);
             read.Steps.Select(step => step.Module).ShouldNotContain("keycloak");
             await StaysWithoutStepAsync(support, erasure, "keycloak", StaffSettle, cancellationToken);
-            (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(HttpStatusCode.OK, "a staff account must not be deleted by an erasure");
+            (await keycloak.UserStatusAsync(account, cancellationToken)).ShouldBe(
+                HttpStatusCode.OK,
+                "a staff account must not be deleted by an erasure");
         }
         finally
         {
@@ -714,16 +1024,39 @@ public class PersonErasureTests(AspireFixture aspire)
         using var owner = await aspire.CreateHostClientAsync("owner");
         using var support = await aspire.CreateHostClientAsync("support");
         var employer = await RegisterAsync(owner, cancellationToken);
-        await database.InsertMembershipOfPersonAsync(employer, probe.Person, probe.Address, "Active", cancellationToken, probe.Name);
+        await database.InsertMembershipOfPersonAsync(
+            employer,
+            probe.Person,
+            probe.Address,
+            "Active",
+            cancellationToken,
+            probe.Name);
         var erasure = await RequestAsync(support, probe.Person, cancellationToken);
         await WaitForStepsAsync(support, erasure, AllSteps, cancellationToken);
 
         var late = Guid.CreateVersion7();
-        await Broker.SendAsync(aspire, StartedType, Started(Guid.CreateVersion7(), probe, employer), late, cancellationToken);
+        await Broker.SendAsync(
+            aspire,
+            StartedType,
+            Started(Guid.CreateVersion7(), probe, employer),
+            late,
+            cancellationToken);
         var forged = Guid.CreateVersion7();
-        await Broker.SendThroughAsync(aspire, ChangedType, StartedType, Started(Guid.CreateVersion7(), probe, employer), forged, cancellationToken);
+        await Broker.SendThroughAsync(
+            aspire,
+            ChangedType,
+            StartedType,
+            Started(Guid.CreateVersion7(), probe, employer),
+            forged,
+            cancellationToken);
         var barrier = Guid.CreateVersion7();
-        await Broker.SendThroughAsync(aspire, ChangedType, StartedType, Started(Guid.CreateVersion7(), control, employer), barrier, cancellationToken);
+        await Broker.SendThroughAsync(
+            aspire,
+            ChangedType,
+            StartedType,
+            Started(Guid.CreateVersion7(), control, employer),
+            barrier,
+            cancellationToken);
         foreach (var service in SweptServices)
         {
             await WolverineStorageRows.WaitForDeadLetterAsync(aspire, service, barrier, cancellationToken);
@@ -754,14 +1087,22 @@ public class PersonErasureTests(AspireFixture aspire)
         problem.RootElement.GetProperty("code").GetString().ShouldBe("invalid-argument");
     }
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Uri> RequestAsync(HttpClient support, Guid person, CancellationToken cancellationToken)
+    private static async Task<Uri> RequestAsync(
+        HttpClient support,
+        Guid person,
+        CancellationToken cancellationToken)
     {
         using var created = await support.PostAsJsonAsync(Erasures, new { personId = person }, cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(cancellationToken));
@@ -769,7 +1110,11 @@ public class PersonErasureTests(AspireFixture aspire)
     }
 
     /// <summary>Reads the erasure until its steps are <paramref name="modules"/>, the first first and the rest in any order, for at most <see cref="StepWait"/>; fails naming the last read.</summary>
-    private static async Task<ErasureRead> WaitForStepsAsync(HttpClient support, Uri erasure, string[] modules, CancellationToken cancellationToken)
+    private static async Task<ErasureRead> WaitForStepsAsync(
+        HttpClient support,
+        Uri erasure,
+        string[] modules,
+        CancellationToken cancellationToken)
     {
         using var expired = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         expired.CancelAfter(StepWait);
@@ -777,46 +1122,78 @@ public class PersonErasureTests(AspireFixture aspire)
         while (true)
         {
             using var response = await support.GetAsync(erasure, cancellationToken);
-            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
+            response.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await response.Content.ReadAsStringAsync(cancellationToken));
             read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
             if (read is not null && read.Steps.Count > 0 && read.Steps[0].Module == modules[0] && read.Steps.Select(step => step.Module).Order(StringComparer.Ordinal).SequenceEqual(modules.Order(StringComparer.Ordinal)))
             {
                 return read;
             }
 
-            if (expired.IsCancellationRequested)
-            {
-                break;
-            }
+            if (expired.IsCancellationRequested) break;
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
 
         read.ShouldNotBeNull();
-        read.Steps.Select(step => step.Module).ShouldBe(modules, ignoreOrder: true, $"the erasure's steps within {StepWait.TotalSeconds:0} s");
+        read.Steps.Select(step => step.Module).ShouldBe(
+            modules,
+            ignoreOrder: true,
+            $"the erasure's steps within {StepWait.TotalSeconds:0} s");
         read.Steps[0].Module.ShouldBe(modules[0], "Organisation records its own step first");
         return read;
     }
 
     /// <summary>Reads the erasure for <paramref name="settle"/> and fails as soon as it lists <paramref name="module"/>.</summary>
-    private static async Task StaysWithoutStepAsync(HttpClient support, Uri erasure, string module, TimeSpan settle, CancellationToken cancellationToken)
+    private static async Task StaysWithoutStepAsync(
+        HttpClient support,
+        Uri erasure,
+        string module,
+        TimeSpan settle,
+        CancellationToken cancellationToken)
     {
         var until = TimeProvider.System.GetUtcNow() + settle;
         while (TimeProvider.System.GetUtcNow() < until)
         {
             using var response = await support.GetAsync(erasure, cancellationToken);
-            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
+            response.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await response.Content.ReadAsStringAsync(cancellationToken));
             var read = await response.Content.ReadFromJsonAsync<ErasureRead>(cancellationToken);
-            read.ShouldNotBeNull().Steps.Select(step => step.Module).ShouldNotContain(module, $"the erasure recorded the step {module}");
+            read.ShouldNotBeNull().Steps.Select(step => step.Module).ShouldNotContain(
+                module,
+                $"the erasure recorded the step {module}");
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
     }
 
-    private static StartedEvent Started(Guid membership, Probe probe, Guid pharmacy) =>
-        new(membership, probe.Person, pharmacy, probe.Name, "Pta", "Employee", TimeProvider.System.GetUtcNow(), NewMetadata());
+    private static StartedEvent Started(
+        Guid membership,
+        Probe probe,
+        Guid pharmacy) =>
+        new(
+            membership,
+            probe.Person,
+            pharmacy,
+            probe.Name,
+            "Pta",
+            "Employee",
+            TimeProvider.System.GetUtcNow(),
+            NewMetadata());
 
-    private static ChangedEvent Changed(StartedEvent started, int version) =>
-        new(started.MembershipId, started.PersonId, started.PharmacyId, started.DisplayName, "Pka", "Employee", version, NewMetadata());
+    private static ChangedEvent Changed(
+        StartedEvent started,
+        int version) =>
+        new(
+            started.MembershipId,
+            started.PersonId,
+            started.PharmacyId,
+            started.DisplayName,
+            "Pka",
+            "Employee",
+            version,
+            NewMetadata());
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
@@ -825,7 +1202,10 @@ public class PersonErasureTests(AspireFixture aspire)
     /// messages is dead-lettered or still waiting in the inbox, for at most <see cref="StepWait"/>; answers what was left
     /// at the last read, <c>&lt;service&gt;: &lt;column or row&gt;</c>, empty when nothing was.
     /// </summary>
-    private async Task<List<string>> WolverineLeftoversAsync(string name, Guid[] messages, CancellationToken cancellationToken)
+    private async Task<List<string>> WolverineLeftoversAsync(
+        string name,
+        Guid[] messages,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -833,7 +1213,10 @@ public class PersonErasureTests(AspireFixture aspire)
             List<string> left = [];
             foreach (var service in SweptServices)
             {
-                var columns = await new PersonalDataSweep(aspire, $"{service}-database", "wolverine").ColumnsHoldingAsync(name, cancellationToken);
+                var columns = await new PersonalDataSweep(
+                    aspire,
+                    $"{service}-database",
+                    "wolverine").ColumnsHoldingAsync(name, cancellationToken);
                 left.AddRange(columns.Select(column => $"{service}: {column}"));
                 await using var connection = await WolverineStorageRows.OpenAsync(aspire, service, cancellationToken);
                 await using var command = new NpgsqlCommand(
@@ -851,17 +1234,16 @@ public class PersonErasureTests(AspireFixture aspire)
                 }
             }
 
-            if (left.Count == 0 || TimeProvider.System.GetElapsedTime(started) >= StepWait)
-            {
-                return left;
-            }
+            if (left.Count == 0 || TimeProvider.System.GetElapsedTime(started) >= StepWait) return left;
 
             await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
         }
     }
 
     /// <summary>The display names Compliance holds for the person: on their members, then on their membership changes.</summary>
-    private async Task<List<string?>> ComplianceNamesAsync(Guid person, CancellationToken cancellationToken)
+    private async Task<List<string?>> ComplianceNamesAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = await ComplianceDatabase.OpenAsync(aspire, cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -882,18 +1264,31 @@ public class PersonErasureTests(AspireFixture aspire)
     /// A new course's first version, made, submitted and returned by the editor through the API, with the probe planted
     /// as its question's approver and its return's returner.
     /// </summary>
-    private async Task<EditorialWorkflow.WorkflowDraft> EditorialReturnedAsync(Probe probe, string connectionString, CancellationToken cancellationToken)
+    private async Task<EditorialWorkflow.WorkflowDraft> EditorialReturnedAsync(
+        Probe probe,
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         using var editor = await aspire.CreateHostClientAsync("editor");
         var draft = await EditorialWorkflow.ReadyToSubmitAsync(editor, cancellationToken);
         await EditorialWorkflow.SubmitAsync(editor, draft.Id, cancellationToken);
         await EditorialWorkflow.ReturnAsync(editor, draft.Id, EditorialReason, cancellationToken);
-        await EditorialReviewers.AttributeAsync(connectionString, draft.Id, draft.Question, probe.Person, probe.Name, cancellationToken);
+        await EditorialReviewers.AttributeAsync(
+            connectionString,
+            draft.Id,
+            draft.Question,
+            probe.Person,
+            probe.Name,
+            cancellationToken);
         return draft;
     }
 
     /// <summary>Waits until the service's durable inbox holds a handled membership change whose body holds the needle.</summary>
-    private static async Task WaitForHandledBodyAsync(NpgsqlConnection connection, string service, string needle, CancellationToken cancellationToken)
+    private static async Task WaitForHandledBodyAsync(
+        NpgsqlConnection connection,
+        string service,
+        string needle,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -903,10 +1298,7 @@ public class PersonErasureTests(AspireFixture aspire)
                 connection);
             command.Parameters.AddWithValue("type", ChangedType);
             command.Parameters.AddWithValue("needle", needle);
-            if (await command.ExecuteScalarAsync(cancellationToken) is true)
-            {
-                return;
-            }
+            if (await command.ExecuteScalarAsync(cancellationToken) is true) return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= StepWait)
             {
@@ -918,14 +1310,26 @@ public class PersonErasureTests(AspireFixture aspire)
     }
 
     /// <summary>The pharmacy's manager sets how many years it keeps a certificate in its view (#391).</summary>
-    private static async Task SetRetentionPeriodAsync(HttpClient manager, Guid pharmacy, int years, CancellationToken cancellationToken)
+    private static async Task SetRetentionPeriodAsync(
+        HttpClient manager,
+        Guid pharmacy,
+        int years,
+        CancellationToken cancellationToken)
     {
         using var content = new StringContent($$"""{"years":{{years}}}""", Encoding.UTF8, "application/json");
-        using var response = await manager.PutAsync(new Uri($"/certification/pharmacies/{pharmacy:D}/retention-period", UriKind.Relative), content, cancellationToken);
-        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(cancellationToken));
+        using var response = await manager.PutAsync(
+            new Uri($"/certification/pharmacies/{pharmacy:D}/retention-period", UriKind.Relative),
+            content,
+            cancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.NoContent,
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
-    private static async Task ShouldVerifyAsync(HttpClient anonymous, string code, CancellationToken cancellationToken)
+    private static async Task ShouldVerifyAsync(
+        HttpClient anonymous,
+        string code,
+        CancellationToken cancellationToken)
     {
         using var verified = await anonymous.GetAsync(Verify(code), cancellationToken);
         verified.StatusCode.ShouldBe(HttpStatusCode.OK, await verified.Content.ReadAsStringAsync(cancellationToken));
@@ -933,23 +1337,47 @@ public class PersonErasureTests(AspireFixture aspire)
 
     private static string Hash() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
-    private static Uri Verify(string code) => new($"/certification/verify/{Uri.EscapeDataString(code)}", UriKind.Relative);
+    private static Uri Verify(string code) => new(
+        $"/certification/verify/{Uri.EscapeDataString(code)}",
+        UriKind.Relative);
 
     private static BlobName CertificatePdf(Guid certificate) => BlobName.From($"certificates/{certificate:D}.pdf");
 
-    private static string DayOf(DateTimeOffset instant) => instant.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    private static string DayOf(DateTimeOffset instant) => instant.ToString(
+        "yyyy-MM-dd",
+        System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// In Certification, through the events that reach it: the developer manages a fresh pharmacy from now on, and the
     /// probe has worked there under their name for six years. They passed a course version a year ago (retained), five
     /// years and a day ago (no longer kept) and seven years ago (before the membership); every PDF is stored.
     /// </summary>
-    private async Task<CertificationPlanted> CertificationPlantedAsync(HttpClient developer, Probe probe, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<CertificationPlanted> CertificationPlantedAsync(
+        HttpClient developer,
+        Probe probe,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var pharmacy = Guid.CreateVersion7();
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, CertificationIssuing.StartedIn(LearningSessions.SubjectOf(developer), pharmacy, "Manager", now), cancellationToken);
-        var membership = new CertificationIssuing.StartedEvent(Guid.CreateVersion7(), probe.Person, pharmacy, probe.Name, "Pta", "Employee", now.AddYears(-6), CertificationIssuing.NewMetadata());
-        await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.StartedType, membership, cancellationToken);
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            CertificationIssuing.StartedType,
+            CertificationIssuing.StartedIn(LearningSessions.SubjectOf(developer), pharmacy, "Manager", now),
+            cancellationToken);
+        var membership = new CertificationIssuing.StartedEvent(
+            Guid.CreateVersion7(),
+            probe.Person,
+            pharmacy,
+            probe.Name,
+            "Pta",
+            "Employee",
+            now.AddYears(-6),
+            CertificationIssuing.NewMetadata());
+        await CertificationDatabase.DeliverAsync(
+            aspire,
+            CertificationIssuing.StartedType,
+            membership,
+            cancellationToken);
         var published = CertificationIssuing.Published();
         await CertificationIssuing.DeliverPublishedAsync(aspire, published, cancellationToken);
         var retained = await PassedAsync(membership, published, now.AddYears(-1), cancellationToken);
@@ -959,11 +1387,18 @@ public class PersonErasureTests(AspireFixture aspire)
         return new CertificationPlanted(pharmacy, membership, retained, old, outside);
     }
 
-    private async Task<CertificationIssuing.CertificateRow> PassedAsync(CertificationIssuing.StartedEvent membership, CertificationIssuing.PublishedEvent published, DateTimeOffset passedAt, CancellationToken cancellationToken)
+    private async Task<CertificationIssuing.CertificateRow> PassedAsync(
+        CertificationIssuing.StartedEvent membership,
+        CertificationIssuing.PublishedEvent published,
+        DateTimeOffset passedAt,
+        CancellationToken cancellationToken)
     {
         var passed = CertificationIssuing.Passed(membership, published, passedAt);
         await CertificationDatabase.DeliverAsync(aspire, CertificationIssuing.PassedType, passed, cancellationToken);
-        return (await CertificationIssuing.CertificatesAsync(aspire, passed.AttemptId, cancellationToken)).ShouldHaveSingleItem();
+        return (await CertificationIssuing.CertificatesAsync(
+            aspire,
+            passed.AttemptId,
+            cancellationToken)).ShouldHaveSingleItem();
     }
 
     /// <summary>Certification's own container, read as its service reads it.</summary>
@@ -978,24 +1413,39 @@ public class PersonErasureTests(AspireFixture aspire)
     }
 
     /// <summary>The certificate ids of the pharmacy's export for the days of the period, from its <c>index.csv</c>.</summary>
-    private static async Task<List<Guid>> ExportedIdsAsync(HttpClient manager, Guid pharmacy, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    private static async Task<List<Guid>> ExportedIdsAsync(
+        HttpClient manager,
+        Guid pharmacy,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
     {
-        using var response = await manager.GetAsync(new Uri($"/certification/pharmacies/{pharmacy:D}/certificates/export?from={DayOf(from)}&to={DayOf(to)}", UriKind.Relative), cancellationToken);
+        using var response = await manager.GetAsync(
+            new Uri(
+                $"/certification/pharmacies/{pharmacy:D}/certificates/export?from={DayOf(from)}&to={DayOf(to)}",
+                UriKind.Relative),
+            cancellationToken);
         var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, Encoding.UTF8.GetString(bytes));
         using var zip = new ZipArchive(new MemoryStream(bytes, writable: false), ZipArchiveMode.Read);
         var index = zip.GetEntry("index.csv").ShouldNotBeNull();
         await using var content = await index.OpenAsync(cancellationToken);
         using var reader = new StreamReader(content, Encoding.UTF8);
-        var rows = (await reader.ReadToEndAsync(cancellationToken)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var rows = (await reader.ReadToEndAsync(cancellationToken)).Split(
+            "\r\n",
+            StringSplitOptions.RemoveEmptyEntries);
         return [.. rows.Skip(1).Select(row => Guid.Parse(row.Split(';')[0]))];
     }
 
     /// <summary>The ids of the certificates whose holder name is the needle.</summary>
-    private async Task<List<Guid>> CertificateIdsNamedAsync(string name, CancellationToken cancellationToken)
+    private async Task<List<Guid>> CertificateIdsNamedAsync(
+        string name,
+        CancellationToken cancellationToken)
     {
         await using var connection = await CertificationDatabase.OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand("select id from certification.certificates where holder_name = @name", connection);
+        await using var command = new NpgsqlCommand(
+            "select id from certification.certificates where holder_name = @name",
+            connection);
         command.Parameters.AddWithValue("name", name);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         List<Guid> ids = [];
@@ -1008,7 +1458,10 @@ public class PersonErasureTests(AspireFixture aspire)
     }
 
     /// <summary>The person to erase: a fresh id, a name and an address only this test uses.</summary>
-    private sealed record Probe(Guid Person, string Name, string Address)
+    private sealed record Probe(
+        Guid Person,
+        string Name,
+        string Address)
     {
         public static Probe New()
         {
@@ -1018,18 +1471,50 @@ public class PersonErasureTests(AspireFixture aspire)
     }
 
     /// <summary>What <see cref="CertificationPlantedAsync"/> planted: the pharmacy, the probe's membership and their three certificates.</summary>
-    private sealed record CertificationPlanted(Guid Pharmacy, CertificationIssuing.StartedEvent Membership, CertificationIssuing.CertificateRow Retained, CertificationIssuing.CertificateRow Old, CertificationIssuing.CertificateRow Outside)
+    private sealed record CertificationPlanted(
+        Guid Pharmacy,
+        CertificationIssuing.StartedEvent Membership,
+        CertificationIssuing.CertificateRow Retained,
+        CertificationIssuing.CertificateRow Old,
+        CertificationIssuing.CertificateRow Outside)
     {
         public IReadOnlyList<CertificationIssuing.CertificateRow> All => [Retained, Old, Outside];
     }
 
-    private sealed record ErasureRead(Guid Id, DateTimeOffset RequestedAt, Guid RequestedBy, bool ConfirmationMailed, string Confirmation, DateTimeOffset? ConfirmationHandledAt, IReadOnlyList<ErasureStepRead> Steps);
+    private sealed record ErasureRead(
+        Guid Id,
+        DateTimeOffset RequestedAt,
+        Guid RequestedBy,
+        bool ConfirmationMailed,
+        string Confirmation,
+        DateTimeOffset? ConfirmationHandledAt,
+        IReadOnlyList<ErasureStepRead> Steps);
 
-    private sealed record ErasureStepRead(string Module, DateTimeOffset CompletedAt);
+    private sealed record ErasureStepRead(
+        string Module,
+        DateTimeOffset CompletedAt);
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    private sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 
-    private sealed record ChangedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, int Version, EventMetadata Metadata);
+    private sealed record ChangedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        int Version,
+        EventMetadata Metadata);
 }

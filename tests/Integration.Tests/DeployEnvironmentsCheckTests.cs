@@ -17,7 +17,9 @@ public class DeployEnvironmentsCheckTests
     private const string Repository = "owner/repository";
 
     private static readonly string Script = Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(".csproj", StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
+        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(
+            ".csproj",
+            StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
         "..",
         ".github",
         "scripts",
@@ -123,7 +125,10 @@ public class DeployEnvironmentsCheckTests
     [Fact]
     public async Task Without_a_tag_ruleset_for_deploy_tags_the_check_fails()
     {
-        var run = await CheckWithRulesetAsync(null, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            null,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("deploy/*");
@@ -139,7 +144,10 @@ public class DeployEnvironmentsCheckTests
         var rules = ruleset["rules"]!.AsArray();
         rules.Remove(rules.Single(candidate => (string?)candidate!["type"] == rule));
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("deploy/*");
@@ -151,7 +159,10 @@ public class DeployEnvironmentsCheckTests
         var ruleset = DeployTagRuleset();
         ruleset["enforcement"] = "evaluate";
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
     }
@@ -159,7 +170,9 @@ public class DeployEnvironmentsCheckTests
     [Theory]
     [InlineData("refs/tags/v*", "")]
     [InlineData("refs/tags/deploy/*", "refs/tags/deploy/hotfix")]
-    public async Task A_tag_ruleset_that_misses_some_deploy_tags_fails(string include, string exclude)
+    public async Task A_tag_ruleset_that_misses_some_deploy_tags_fails(
+        string include,
+        string exclude)
     {
         var ruleset = DeployTagRuleset();
         ruleset["conditions"]!["ref_name"]!["include"] = new JsonArray(include);
@@ -171,7 +184,10 @@ public class DeployEnvironmentsCheckTests
 
         ruleset["conditions"]!["ref_name"]!["exclude"] = excluded;
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
     }
@@ -182,7 +198,10 @@ public class DeployEnvironmentsCheckTests
         var ruleset = DeployTagRuleset();
         ruleset["conditions"]!["ref_name"]!["include"] = new JsonArray("~ALL");
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldBe(0, run.ToString());
     }
@@ -195,7 +214,10 @@ public class DeployEnvironmentsCheckTests
         var ruleset = DeployTagRuleset();
         ruleset["bypass_actors"]!.AsArray().Add(new JsonObject { ["actor_id"] = role, ["actor_type"] = "RepositoryRole", ["bypass_mode"] = "always" });
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("deploy/*");
@@ -208,7 +230,10 @@ public class DeployEnvironmentsCheckTests
         var ruleset = DeployTagRuleset();
         ruleset["bypass_actors"]!.AsArray().Add(new JsonObject { ["actor_id"] = 1234, ["actor_type"] = "Team", ["bypass_mode"] = "always" });
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldBe(0, run.ToString());
         run.Output.ShouldContain("Team 1234");
@@ -221,8 +246,18 @@ public class DeployEnvironmentsCheckTests
         var staging = Restricted("staging", reviewers: false);
         var production = Restricted("production", reviewers: true);
 
-        var withoutPullRequests = await CheckRepositoryAsync(DeployTagRuleset(), MainRules("non_fast_forward"), null, staging, production);
-        var withForcePushes = await CheckRepositoryAsync(DeployTagRuleset(), MainRules("pull_request"), null, staging, production);
+        var withoutPullRequests = await CheckRepositoryAsync(
+            DeployTagRuleset(),
+            MainRules("non_fast_forward"),
+            null,
+            staging,
+            production);
+        var withForcePushes = await CheckRepositoryAsync(
+            DeployTagRuleset(),
+            MainRules("pull_request"),
+            null,
+            staging,
+            production);
         var unprotected = await CheckRepositoryAsync(DeployTagRuleset(), MainRules(), null, staging, production);
 
         foreach (var run in new[] { withoutPullRequests, withForcePushes, unprotected })
@@ -242,7 +277,10 @@ public class DeployEnvironmentsCheckTests
         var ruleset = DeployTagRuleset();
         ruleset.Remove("bypass_actors");
 
-        var run = await CheckWithRulesetAsync(ruleset, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckWithRulesetAsync(
+            ruleset,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("cannot read who may bypass");
@@ -252,7 +290,12 @@ public class DeployEnvironmentsCheckTests
     [Fact]
     public async Task Main_whose_classic_protection_cannot_be_read_is_reported_as_unreadable_not_as_unprotected()
     {
-        var run = await CheckRepositoryAsync(DeployTagRuleset(), MainRules(), new JsonObject { ["forbidden"] = true }, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckRepositoryAsync(
+            DeployTagRuleset(),
+            MainRules(),
+            new JsonObject { ["forbidden"] = true },
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("main:");
@@ -264,7 +307,12 @@ public class DeployEnvironmentsCheckTests
     {
         var protection = new JsonObject { ["required_pull_request_reviews"] = new JsonObject { ["required_approving_review_count"] = 1 } };
 
-        var run = await CheckRepositoryAsync(DeployTagRuleset(), MainRules(), protection, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckRepositoryAsync(
+            DeployTagRuleset(),
+            MainRules(),
+            protection,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("force pushes");
@@ -279,7 +327,12 @@ public class DeployEnvironmentsCheckTests
             ["allow_force_pushes"] = new JsonObject { ["enabled"] = false },
         };
 
-        var run = await CheckRepositoryAsync(DeployTagRuleset(), MainRules(), protection, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckRepositoryAsync(
+            DeployTagRuleset(),
+            MainRules(),
+            protection,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldBe(0, run.ToString());
     }
@@ -293,7 +346,12 @@ public class DeployEnvironmentsCheckTests
             ["allow_force_pushes"] = new JsonObject { ["enabled"] = true },
         };
 
-        var run = await CheckRepositoryAsync(DeployTagRuleset(), MainRules(), protection, Restricted("staging", reviewers: false), Restricted("production", reviewers: true));
+        var run = await CheckRepositoryAsync(
+            DeployTagRuleset(),
+            MainRules(),
+            protection,
+            Restricted("staging", reviewers: false),
+            Restricted("production", reviewers: true));
 
         run.ExitCode.ShouldNotBe(0, run.ToString());
         run.Output.ShouldContain("main:");
@@ -310,7 +368,10 @@ public class DeployEnvironmentsCheckTests
         {
             ["ref_name"] = new JsonObject { ["include"] = new JsonArray("refs/tags/deploy/*"), ["exclude"] = new JsonArray() },
         },
-        ["rules"] = new JsonArray(new JsonObject { ["type"] = "creation" }, new JsonObject { ["type"] = "update" }, new JsonObject { ["type"] = "deletion" }),
+        ["rules"] = new JsonArray(
+            new JsonObject { ["type"] = "creation" },
+            new JsonObject { ["type"] = "update" },
+            new JsonObject { ["type"] = "deletion" }),
         ["bypass_actors"] = new JsonArray(new JsonObject { ["actor_id"] = 5, ["actor_type"] = "RepositoryRole", ["bypass_mode"] = "always" }),
     };
 
@@ -328,7 +389,9 @@ public class DeployEnvironmentsCheckTests
         run.Output.ShouldNotContain("no such environment");
     }
 
-    private static DeployEnvironment Restricted(string name, bool reviewers)
+    private static DeployEnvironment Restricted(
+        string name,
+        bool reviewers)
     {
         var rules = new JsonArray();
         if (reviewers)
@@ -359,16 +422,22 @@ public class DeployEnvironmentsCheckTests
         var policies = new JsonArray();
         foreach (var policy in list.Split(','))
         {
-            var (type, name) = (policy[..policy.IndexOf(':', StringComparison.Ordinal)], policy[(policy.IndexOf(':', StringComparison.Ordinal) + 1)..]);
+            var (type, name) = (policy[..policy.IndexOf(
+                ':',
+                StringComparison.Ordinal)], policy[(policy.IndexOf(':', StringComparison.Ordinal) + 1)..]);
             policies.Add(new JsonObject { ["name"] = name, ["type"] = type });
         }
 
         return new JsonObject { ["total_count"] = policies.Count, ["branch_policies"] = policies };
     }
 
-    private static Task<CommandRun> CheckAsync(params DeployEnvironment[] environments) => CheckWithRulesetAsync(DeployTagRuleset(), environments);
+    private static Task<CommandRun> CheckAsync(params DeployEnvironment[] environments) => CheckWithRulesetAsync(
+        DeployTagRuleset(),
+        environments);
 
-    private static Task<CommandRun> CheckWithRulesetAsync(JsonObject? tagRuleset, params DeployEnvironment[] environments) =>
+    private static Task<CommandRun> CheckWithRulesetAsync(
+        JsonObject? tagRuleset,
+        params DeployEnvironment[] environments) =>
         CheckRepositoryAsync(tagRuleset, MainRules("pull_request", "non_fast_forward"), null, environments);
 
     /// <summary>What GitHub answers for the rules that apply to <c>main</c> (<c>GET /repos/{repo}/rules/branches/main</c>): these rule types.</summary>
@@ -388,7 +457,11 @@ public class DeployEnvironmentsCheckTests
     /// ruleset given (none without one), and 404 otherwise.
     /// </summary>
     /// <param name="mainProtection">The classic branch protection of <c>main</c>, or null where it has none (404).</param>
-    private static async Task<CommandRun> CheckRepositoryAsync(JsonObject? tagRuleset, JsonArray mainRules, JsonObject? mainProtection, params DeployEnvironment[] environments)
+    private static async Task<CommandRun> CheckRepositoryAsync(
+        JsonObject? tagRuleset,
+        JsonArray mainRules,
+        JsonObject? mainProtection,
+        params DeployEnvironment[] environments)
     {
         var directory = Directory.CreateTempSubdirectory("deploy-environments-");
         try
@@ -398,8 +471,12 @@ public class DeployEnvironmentsCheckTests
             {
                 var path = Path.Combine(answers.FullName, "repos", Repository, "environments", environment.Name);
                 Directory.CreateDirectory(path);
-                await File.WriteAllTextAsync(path + ".json", environment.Unreadable ? "forbidden" : environment.Environment.ToJsonString());
-                await File.WriteAllTextAsync(Path.Combine(path, "deployment-branch-policies.json"), environment.Policies.ToJsonString());
+                await File.WriteAllTextAsync(
+                    path + ".json",
+                    environment.Unreadable ? "forbidden" : environment.Environment.ToJsonString());
+                await File.WriteAllTextAsync(
+                    Path.Combine(path, "deployment-branch-policies.json"),
+                    environment.Policies.ToJsonString());
             }
 
             var rulesets = Directory.CreateDirectory(Path.Combine(answers.FullName, "repos", Repository, "rulesets"));
@@ -407,17 +484,31 @@ public class DeployEnvironmentsCheckTests
             if (tagRuleset is not null)
             {
                 listed.Add(new JsonObject { ["id"] = tagRuleset["id"]!.DeepClone(), ["name"] = tagRuleset["name"]!.DeepClone(), ["target"] = "tag", ["enforcement"] = tagRuleset["enforcement"]!.DeepClone() });
-                await File.WriteAllTextAsync(Path.Combine(rulesets.FullName, $"{tagRuleset["id"]}.json"), tagRuleset.ToJsonString());
+                await File.WriteAllTextAsync(
+                    Path.Combine(rulesets.FullName, $"{tagRuleset["id"]}.json"),
+                    tagRuleset.ToJsonString());
             }
 
             await File.WriteAllTextAsync(rulesets.FullName + ".json", listed.ToJsonString());
 
-            var mainRulesPath = Directory.CreateDirectory(Path.Combine(answers.FullName, "repos", Repository, "rules", "branches"));
+            var mainRulesPath = Directory.CreateDirectory(Path.Combine(
+                answers.FullName,
+                "repos",
+                Repository,
+                "rules",
+                "branches"));
             await File.WriteAllTextAsync(Path.Combine(mainRulesPath.FullName, "main.json"), mainRules.ToJsonString());
             if (mainProtection is not null)
             {
-                var protection = Directory.CreateDirectory(Path.Combine(answers.FullName, "repos", Repository, "branches", "main"));
-                await File.WriteAllTextAsync(Path.Combine(protection.FullName, "protection.json"), mainProtection.ContainsKey("forbidden") ? "forbidden" : mainProtection.ToJsonString());
+                var protection = Directory.CreateDirectory(Path.Combine(
+                    answers.FullName,
+                    "repos",
+                    Repository,
+                    "branches",
+                    "main"));
+                await File.WriteAllTextAsync(
+                    Path.Combine(protection.FullName, "protection.json"),
+                    mainProtection.ContainsKey("forbidden") ? "forbidden" : mainProtection.ToJsonString());
             }
 
             var bin = Directory.CreateDirectory(Path.Combine(directory.FullName, "bin"));
@@ -461,7 +552,10 @@ public class DeployEnvironmentsCheckTests
         }
     }
 
-    private sealed class DeployEnvironment(string name, JsonObject environment, JsonObject policies)
+    private sealed class DeployEnvironment(
+        string name,
+        JsonObject environment,
+        JsonObject policies)
     {
         public string Name { get; } = name;
 

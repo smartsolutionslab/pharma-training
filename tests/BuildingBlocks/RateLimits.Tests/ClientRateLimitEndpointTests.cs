@@ -36,7 +36,10 @@ public sealed class ClientRateLimitEndpointTests : IAsyncDisposable
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.AddFakeLogging();
         builder.Services.AddSingleton<TimeProvider>(time);
-        builder.Services.AddUserRateLimit(UserRateLimit.Of(LimitName, new TestLimitReached(), UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
+        builder.Services.AddUserRateLimit(UserRateLimit.Of(
+            LimitName,
+            new TestLimitReached(),
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
         app = builder.Build();
         app.MapGet(Verify, () =>
         {
@@ -122,12 +125,16 @@ public sealed class ClientRateLimitEndpointTests : IAsyncDisposable
         (await GetAsync(Address)).Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
 
         var records = app.Services.GetFakeLogCollector().GetSnapshot();
-        var refusal = records.Where(record => record.Message.Contains(LimitName, StringComparison.Ordinal)).ShouldHaveSingleItem();
+        var refusal = records.Where(record => record.Message.Contains(
+            LimitName,
+            StringComparison.Ordinal)).ShouldHaveSingleItem();
         foreach (var record in records)
         {
             record.Message.ShouldNotContain("203.0.113.9");
             record.Message.ShouldNotContain("address:");
-            (record.StructuredState ?? []).ShouldNotContain(pair => pair.Value != null && pair.Value.Contains("203.0.113.9", StringComparison.Ordinal));
+            (record.StructuredState ?? []).ShouldNotContain(pair => pair.Value != null && pair.Value.Contains(
+                "203.0.113.9",
+                StringComparison.Ordinal));
         }
 
         refusal.Level.ShouldBe(LogLevel.Information);
@@ -138,7 +145,10 @@ public sealed class ClientRateLimitEndpointTests : IAsyncDisposable
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(time);
-        builder.Services.AddUserRateLimit(UserRateLimit.Of(LimitName, new TestLimitReached(), UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
+        builder.Services.AddUserRateLimit(UserRateLimit.Of(
+            LimitName,
+            new TestLimitReached(),
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1))));
         await using var misnamed = builder.Build();
         misnamed.MapGet("/typo", () => TypedResults.Ok()).AllowAnonymous().RequireClientRateLimit("test.verfiy");
 
@@ -161,14 +171,19 @@ public sealed class ClientRateLimitEndpointTests : IAsyncDisposable
             .OfType<RouteEndpoint>()
             .Single(candidate => candidate.RoutePattern.RawText == Verify);
 
-    private async Task<Answer> GetAsync(IPAddress remote, string? forwardedFor = null, string? subject = null)
+    private async Task<Answer> GetAsync(
+        IPAddress remote,
+        string? forwardedFor = null,
+        string? subject = null)
     {
         await using var scope = app.Services.CreateAsyncScope();
         using var body = new MemoryStream();
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         if (subject is not null)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", subject)], authenticationType: "Bearer"));
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim("sub", subject)],
+                authenticationType: "Bearer"));
         }
 
         context.Connection.RemoteIpAddress = remote;
@@ -191,16 +206,21 @@ public sealed class ClientRateLimitEndpointTests : IAsyncDisposable
             Property(body, "title"));
     }
 
-    private static string? Property(MemoryStream body, string name)
+    private static string? Property(
+        MemoryStream body,
+        string name)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body.ToArray());
-        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(
+            name,
+            out var value) ? value.GetString() : null;
     }
 
-    private sealed record Answer(int Status, string? RetryAfter, string? Code, string? Title);
+    private sealed record Answer(
+        int Status,
+        string? RetryAfter,
+        string? Code,
+        string? Title);
 }

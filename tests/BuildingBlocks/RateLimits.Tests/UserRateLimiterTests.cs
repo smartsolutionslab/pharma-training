@@ -48,7 +48,10 @@ public class UserRateLimiterTests
     public void A_refused_request_counts_against_no_window()
     {
         var limiter = new UserRateLimiter(time);
-        var limit = Limit("test.ask", UserRateWindow.Of(2, TimeSpan.FromMinutes(1)), UserRateWindow.Of(3, TimeSpan.FromDays(1)));
+        var limit = Limit(
+            "test.ask",
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1)),
+            UserRateWindow.Of(3, TimeSpan.FromDays(1)));
         limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeTrue();
         limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeTrue();
         limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeFalse("the minute is full");
@@ -78,7 +81,10 @@ public class UserRateLimiterTests
     public void The_day_window_refuses_after_the_minute_windows_have_passed()
     {
         var limiter = new UserRateLimiter(time);
-        var limit = Limit("test.ask", UserRateWindow.Of(2, TimeSpan.FromMinutes(1)), UserRateWindow.Of(4, TimeSpan.FromDays(1)));
+        var limit = Limit(
+            "test.ask",
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1)),
+            UserRateWindow.Of(4, TimeSpan.FromDays(1)));
         for (var minute = 0; minute < 2; minute++)
         {
             limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeTrue();
@@ -96,7 +102,10 @@ public class UserRateLimiterTests
     public void Retry_after_is_the_longest_wait_of_the_full_windows()
     {
         var limiter = new UserRateLimiter(time);
-        var limit = Limit("test.ask", UserRateWindow.Of(2, TimeSpan.FromMinutes(1)), UserRateWindow.Of(2, TimeSpan.FromHours(1)));
+        var limit = Limit(
+            "test.ask",
+            UserRateWindow.Of(2, TimeSpan.FromMinutes(1)),
+            UserRateWindow.Of(2, TimeSpan.FromHours(1)));
         limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeTrue();
         limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeTrue();
         time.Advance(TimeSpan.FromSeconds(10));
@@ -104,7 +113,9 @@ public class UserRateLimiterTests
         var refused = limiter.TryAcquire(limit, Caller);
 
         refused.IsAdmitted.ShouldBeFalse();
-        refused.RetryAfter.ShouldBe(TimeSpan.FromHours(1) - TimeSpan.FromSeconds(10), "both windows are full; the hour ends last");
+        refused.RetryAfter.ShouldBe(
+            TimeSpan.FromHours(1) - TimeSpan.FromSeconds(10),
+            "both windows are full; the hour ends last");
     }
 
     [Fact]
@@ -137,14 +148,19 @@ public class UserRateLimiterTests
         var limit = Limit("test.ask", UserRateWindow.Of(1, TimeSpan.FromMinutes(1)));
         limiter.TryAcquire(limit, string.Empty).IsAdmitted.ShouldBeTrue();
 
-        limiter.TryAcquire(limit, string.Empty).IsAdmitted.ShouldBeFalse("a second caller without a subject shares the count");
+        limiter.TryAcquire(
+            limit,
+            string.Empty).IsAdmitted.ShouldBeFalse("a second caller without a subject shares the count");
     }
 
     [Fact]
     public async Task Concurrent_requests_admit_exactly_the_permits()
     {
         var limiter = new UserRateLimiter(time);
-        var limit = Limit("test.ask", UserRateWindow.Of(10, TimeSpan.FromMinutes(1)), UserRateWindow.Of(50, TimeSpan.FromDays(1)));
+        var limit = Limit(
+            "test.ask",
+            UserRateWindow.Of(10, TimeSpan.FromMinutes(1)),
+            UserRateWindow.Of(50, TimeSpan.FromDays(1)));
         var admitted = 0;
 
         await Parallel.ForAsync(0, 200, TestContext.Current.CancellationToken, (_, _) =>
@@ -168,7 +184,10 @@ public class UserRateLimiterTests
     public void Counters_whose_windows_have_all_ended_are_forgotten()
     {
         var limiter = new UserRateLimiter(time);
-        var limit = Limit("test.verify", UserRateWindow.Of(30, TimeSpan.FromMinutes(1)), UserRateWindow.Of(500, TimeSpan.FromDays(1)));
+        var limit = Limit(
+            "test.verify",
+            UserRateWindow.Of(30, TimeSpan.FromMinutes(1)),
+            UserRateWindow.Of(500, TimeSpan.FromDays(1)));
         for (var prefix = 0; prefix < 1000; prefix++)
         {
             limiter.TryAcquire(limit, $"address:2001:db8:{prefix:x}::/64").IsAdmitted.ShouldBeTrue();
@@ -186,7 +205,10 @@ public class UserRateLimiterTests
     public void A_counter_with_a_window_still_running_is_kept_with_its_count()
     {
         var limiter = new UserRateLimiter(time);
-        var limit = Limit("test.verify", UserRateWindow.Of(30, TimeSpan.FromMinutes(1)), UserRateWindow.Of(1, TimeSpan.FromDays(1)));
+        var limit = Limit(
+            "test.verify",
+            UserRateWindow.Of(30, TimeSpan.FromMinutes(1)),
+            UserRateWindow.Of(1, TimeSpan.FromDays(1)));
         limiter.TryAcquire(limit, Caller).IsAdmitted.ShouldBeTrue();
         time.Advance(TimeSpan.FromHours(1));
 
@@ -240,6 +262,8 @@ public class UserRateLimiterTests
         limiter.TrackedCallers.ShouldBe(1);
     }
 
-    private static UserRateLimit Limit(string name, params UserRateWindow[] windows) =>
+    private static UserRateLimit Limit(
+        string name,
+        params UserRateWindow[] windows) =>
         UserRateLimit.Of(name, new TestLimitReached(), windows);
 }

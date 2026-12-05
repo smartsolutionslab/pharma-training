@@ -9,11 +9,17 @@ public class LearningSessionIdTests
 
     [Fact]
     public void The_same_learner_version_and_run_derive_the_same_id() =>
-        LearningSessionId.For(Learner, Version, SessionRun.First).ShouldBe(LearningSessionId.For(Learner, Version, SessionRun.First));
+        LearningSessionId.For(
+            Learner,
+            Version,
+            SessionRun.First).ShouldBe(LearningSessionId.For(Learner, Version, SessionRun.First));
 
     [Fact]
     public void Another_run_derives_another_id() =>
-        LearningSessionId.For(Learner, Version, SessionRun.From(1)).ShouldNotBe(LearningSessionId.For(Learner, Version, SessionRun.From(2)));
+        LearningSessionId.For(
+            Learner,
+            Version,
+            SessionRun.From(1)).ShouldNotBe(LearningSessionId.For(Learner, Version, SessionRun.From(2)));
 
     [Fact]
     public void Another_learner_or_another_version_derives_another_id()

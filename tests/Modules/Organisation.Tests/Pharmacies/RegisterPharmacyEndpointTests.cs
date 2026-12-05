@@ -35,7 +35,9 @@ public class RegisterPharmacyEndpointTests
 
         var answer = await PostAsync(Caller(emailVerified: null), store);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.Forbidden, "POST /pharmacies by a caller whose token has no email_verified claim");
+        answer.Status.ShouldBe(
+            (int)HttpStatusCode.Forbidden,
+            "POST /pharmacies by a caller whose token has no email_verified claim");
         CodeOf(answer.Body).ShouldBe("organisation.email-not-verified");
         store.Stored.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
@@ -52,7 +54,9 @@ public class RegisterPharmacyEndpointTests
 
         var answer = await PostAsync(Caller(emailVerified: claim), store);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST /pharmacies by a caller whose email_verified claim is \"{claim}\"");
+        answer.Status.ShouldBe(
+            (int)HttpStatusCode.Forbidden,
+            $"POST /pharmacies by a caller whose email_verified claim is \"{claim}\"");
         CodeOf(answer.Body).ShouldBe("organisation.email-not-verified");
         store.Stored.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
@@ -93,11 +97,15 @@ public class RegisterPharmacyEndpointTests
         var handler = new RegisterPharmacyHandler(store, store, store, new FakeTimeProvider(Start));
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(call => handler.HandleAsync((RegisterPharmacy)call.ArgAt<ICommand<Result<Guid, ApiError>>>(0), call.ArgAt<CancellationToken>(1)));
+            .Returns(call => handler.HandleAsync(
+                (RegisterPharmacy)call.ArgAt<ICommand<Result<Guid, ApiError>>>(0),
+                call.ArgAt<CancellationToken>(1)));
         return dispatcher;
     }
 
-    private static async Task<(int Status, string? Location, byte[] Body)> PostAsync(ClaimsPrincipal user, InMemoryPharmacyStore store)
+    private static async Task<(int Status, string? Location, byte[] Body)> PostAsync(
+        ClaimsPrincipal user,
+        InMemoryPharmacyStore store)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton(Dispatching(store));
@@ -127,10 +135,7 @@ public class RegisterPharmacyEndpointTests
 
     private static string? CodeOf(byte[] body)
     {
-        if (body.Length == 0)
-        {
-            return null;
-        }
+        if (body.Length == 0) return null;
 
         using var document = JsonDocument.Parse(body);
         return document.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;

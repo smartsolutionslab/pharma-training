@@ -38,7 +38,10 @@ public sealed class WebRoot : IDisposable
     /// <summary>A web root without <c>index.html</c>: the edge as run mode starts it, beside the web app's dev server.</summary>
     public static WebRoot Empty()
     {
-        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pharma-training-edge-tests", Guid.CreateVersion7().ToString("N"));
+        var path = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            "pharma-training-edge-tests",
+            Guid.CreateVersion7().ToString("N"));
         Directory.CreateDirectory(path);
         return new WebRoot(path);
     }

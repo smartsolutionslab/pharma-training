@@ -5,4 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// and <c>Content-Type: ContentType</c>, of at most <c>MaxBytes</c>, before <c>ExpiresAt</c>; the chapter then names
 /// <c>BlobName</c> as its file.
 /// </summary>
-public sealed record EditorialChapterUploadDto(string BlobName, Uri UploadUrl, DateTimeOffset ExpiresAt, string ContentType, long MaxBytes);
+public sealed record EditorialChapterUploadDto(
+    string BlobName,
+    Uri UploadUrl,
+    DateTimeOffset ExpiresAt,
+    string ContentType,
+    long MaxBytes);

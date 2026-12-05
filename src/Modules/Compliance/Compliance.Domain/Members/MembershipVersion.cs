@@ -21,13 +21,21 @@ public sealed record MembershipVersion : IValueObject<int>, IComparable<Membersh
         return new MembershipVersion(value);
     }
 
-    public static bool operator <(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) < 0;
+    public static bool operator <(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) < 0;
 
-    public static bool operator <=(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) <= 0;
+    public static bool operator <=(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) <= 0;
 
-    public static bool operator >(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) > 0;
+    public static bool operator >(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) > 0;
 
-    public static bool operator >=(MembershipVersion? left, MembershipVersion? right) => Compare(left, right) >= 0;
+    public static bool operator >=(
+        MembershipVersion? left,
+        MembershipVersion? right) => Compare(left, right) >= 0;
 
     public MembershipVersion Next() => new(Value + 1);
 
@@ -36,6 +44,8 @@ public sealed record MembershipVersion : IValueObject<int>, IComparable<Membersh
 
     public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);
 
-    private static int Compare(MembershipVersion? left, MembershipVersion? right) =>
+    private static int Compare(
+        MembershipVersion? left,
+        MembershipVersion? right) =>
         left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
 }

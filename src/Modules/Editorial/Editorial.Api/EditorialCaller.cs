@@ -37,10 +37,7 @@ public static class EditorialCaller
         var name = new[] { "name", ClaimTypes.Name }
             .Select(type => user.FindFirst(type)?.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        if (ReviewerName.TryFrom(name, out var reviewer))
-        {
-            return Option<ReviewerName>.Some(reviewer);
-        }
+        if (ReviewerName.TryFrom(name, out var reviewer)) return Option<ReviewerName>.Some(reviewer);
 
         return Option<ReviewerName>.None;
     }

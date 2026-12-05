@@ -41,7 +41,10 @@ public class OrganisationInvitationLinkLimitTests(AspireFixture aspire)
 
         for (var link = 1; link < MaxLinksPerVersion; link++)
         {
-            await database.InsertInvitationLinkAsync(membership, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)), cancellationToken);
+            await database.InsertInvitationLinkAsync(
+                membership,
+                Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
+                cancellationToken);
         }
 
         (await database.TokenHashesAsync(membership, cancellationToken)).Count.ShouldBe(MaxLinksPerVersion);
@@ -56,31 +59,52 @@ public class OrganisationInvitationLinkLimitTests(AspireFixture aspire)
 
         deadLetter.Id.ShouldBe(request.Id, "the dead letter is not the redelivered request's envelope");
         deadLetter.ExceptionType.ShouldContain("InvitationLinkLimitReachedException", Case.Sensitive, deadLetter.Row);
-        deadLetter.ExceptionMessage.ShouldContain("organisation.invitation-link-limit-reached", Case.Sensitive, deadLetter.Row);
+        deadLetter.ExceptionMessage.ShouldContain(
+            "organisation.invitation-link-limit-reached",
+            Case.Sensitive,
+            deadLetter.Row);
         deadLetter.Attempts.ShouldBe(1, $"the request was retried before it was dead-lettered: {deadLetter.Row}");
         using (var row = JsonDocument.Parse(deadLetter.Row))
         {
-            row.RootElement.TryGetProperty("replayable", out var replayable).ShouldBeTrue($"the dead letter has no replayable column: {deadLetter.Row}");
+            row.RootElement.TryGetProperty(
+                "replayable",
+                out var replayable).ShouldBeTrue($"the dead letter has no replayable column: {deadLetter.Row}");
             replayable.ValueKind.ShouldBe(JsonValueKind.False, deadLetter.Row);
         }
 
-        (await mailpit.CountToAsync(address, cancellationToken)).ShouldBe(1, "a mail went out for the request at the cap");
-        (await database.TokenHashesAsync(membership, cancellationToken)).Count.ShouldBe(MaxLinksPerVersion, "the request at the cap changed the version's links");
+        (await mailpit.CountToAsync(address, cancellationToken)).ShouldBe(
+            1,
+            "a mail went out for the request at the cap");
+        (await database.TokenHashesAsync(membership, cancellationToken)).Count.ShouldBe(
+            MaxLinksPerVersion,
+            "the request at the cap changed the version's links");
     }
 
     /// <summary>A fresh address per test, so no test sees another's invitation or mail.</summary>
     private static string Invitee() => $"invitee-{Guid.CreateVersion7()}@example.com";
 
-    private static async Task<Guid> RegisterAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> RegisterAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Pharmacies, new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Pharmacies,
+            new { name = $"Apotheke {Guid.CreateVersion7()}", jobFunction = "Pharmacist" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> InviteAsync(HttpClient client, Guid pharmacy, string address, CancellationToken cancellationToken)
+    private static async Task<Guid> InviteAsync(
+        HttpClient client,
+        Guid pharmacy,
+        string address,
+        CancellationToken cancellationToken)
     {
-        using var invited = await client.PostAsJsonAsync(new Uri($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative), new { email = address, jobFunction = "Pta", role = "Employee" }, cancellationToken);
+        using var invited = await client.PostAsJsonAsync(
+            new Uri($"/organisation/pharmacies/{pharmacy}/invitations", UriKind.Relative),
+            new { email = address, jobFunction = "Pta", role = "Employee" },
+            cancellationToken);
         invited.StatusCode.ShouldBe(HttpStatusCode.Created, await invited.Content.ReadAsStringAsync(cancellationToken));
         return await invited.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }

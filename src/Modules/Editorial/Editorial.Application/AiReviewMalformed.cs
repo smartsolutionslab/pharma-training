@@ -9,4 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// the evals read.
 /// </summary>
 public sealed record AiReviewMalformed(ContentReviewDefect Defect)
-    : ApiError("editorial.ai-review-malformed", "The AI review could not be used because the model's answer broke the review's rules. Nothing was changed; try again.", HttpStatusCode.BadGateway);
+    : ApiError(
+        "editorial.ai-review-malformed",
+        "The AI review could not be used because the model's answer broke the review's rules. Nothing was changed; try again.",
+        HttpStatusCode.BadGateway);

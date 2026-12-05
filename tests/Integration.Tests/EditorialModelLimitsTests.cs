@@ -32,7 +32,9 @@ public class EditorialModelLimitsTests(AspireFixture aspire)
         for (var call = 1; call <= AspireFixture.EditorialModelLimit; call++)
         {
             using var counted = await editorB.PostAsync(route(Guid.CreateVersion7()), null, cancellationToken);
-            counted.StatusCode.ShouldNotBe(HttpStatusCode.TooManyRequests, $"call {call} of {AspireFixture.EditorialModelLimit} is within the limit");
+            counted.StatusCode.ShouldNotBe(
+                HttpStatusCode.TooManyRequests,
+                $"call {call} of {AspireFixture.EditorialModelLimit} is within the limit");
         }
 
         using var refused = await editorB.PostAsync(route(Guid.CreateVersion7()), null, cancellationToken);

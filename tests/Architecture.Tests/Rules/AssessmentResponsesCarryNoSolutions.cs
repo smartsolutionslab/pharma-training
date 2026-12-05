@@ -69,7 +69,9 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
 
     public IEnumerable<string> Violations(ArchitectureModel model) => Violations(Roots(model));
 
-    private static IEnumerable<Type> TypesOf(ArchitectureModel model, string assembly) =>
+    private static IEnumerable<Type> TypesOf(
+        ArchitectureModel model,
+        string assembly) =>
         model.ModuleAssemblies.Where(candidate => candidate.GetName().Name == assembly).SelectMany(candidate => candidate.GetTypes());
 
     private static bool IsRequest(Type contract) =>
@@ -77,7 +79,10 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
         && !contract.ContainsGenericParameters
         && (contract.GetGenericTypeDefinition() == typeof(IQuery<>) || contract.GetGenericTypeDefinition() == typeof(ICommand<>));
 
-    private static IEnumerable<string> Walk(Type type, string path, HashSet<Type> onPath)
+    private static IEnumerable<string> Walk(
+        Type type,
+        string path,
+        HashSet<Type> onPath)
     {
         if (type.FullName is { } name && SolutionTypes.Contains(name))
         {
@@ -88,7 +93,9 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0))
         {
             var propertyPath = $"{path}.{property.Name}";
-            if (SolutionWords.FirstOrDefault(word => property.Name.Contains(word, StringComparison.OrdinalIgnoreCase)) is { } word)
+            if (SolutionWords.FirstOrDefault(word => property.Name.Contains(
+                word,
+                StringComparison.OrdinalIgnoreCase)) is { } word)
             {
                 yield return $"{propertyPath} names a solution ({word}); a learner never sees which answer is right.";
                 continue;
@@ -110,17 +117,13 @@ public sealed class AssessmentResponsesCarryNoSolutions : IArchitectureRule
     }
 
     /// <summary>The types a member of this type leads to: itself, a collection's elements (<c>[]</c>) and its generic arguments.</summary>
-    private static IEnumerable<(Type Type, string Path)> Reached(Type type, string path)
+    private static IEnumerable<(Type Type, string Path)> Reached(
+        Type type,
+        string path)
     {
-        if (Nullable.GetUnderlyingType(type) is { } underlying)
-        {
-            return Reached(underlying, path);
-        }
+        if (Nullable.GetUnderlyingType(type) is { } underlying) return Reached(underlying, path);
 
-        if (type.IsArray)
-        {
-            return Reached(type.GetElementType()!, $"{path}[]");
-        }
+        if (type.IsArray) return Reached(type.GetElementType()!, $"{path}[]");
 
         if (type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type) && ElementType(type) is { } element)
         {

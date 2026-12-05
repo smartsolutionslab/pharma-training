@@ -17,7 +17,12 @@ public class EventuallyTests
     {
         var titles = new Queue<int>([6, 6, 7]);
 
-        var read = await Eventually.UntilAsync(_ => Task.FromResult(titles.Dequeue()), count => count == 7, Bound, Interval, TestContext.Current.CancellationToken);
+        var read = await Eventually.UntilAsync(
+            _ => Task.FromResult(titles.Dequeue()),
+            count => count == 7,
+            Bound,
+            Interval,
+            TestContext.Current.CancellationToken);
 
         read.ShouldBe(7);
         titles.ShouldBeEmpty();
@@ -28,7 +33,12 @@ public class EventuallyTests
     {
         var reads = 0;
 
-        var read = await Eventually.UntilAsync(_ => Task.FromResult(++reads), count => count >= 1, Bound, Interval, TestContext.Current.CancellationToken);
+        var read = await Eventually.UntilAsync(
+            _ => Task.FromResult(++reads),
+            count => count >= 1,
+            Bound,
+            Interval,
+            TestContext.Current.CancellationToken);
 
         read.ShouldBe(1);
         reads.ShouldBe(1);
@@ -39,7 +49,12 @@ public class EventuallyTests
     {
         var clock = TimeProvider.System.GetTimestamp();
 
-        var read = await Eventually.UntilAsync(_ => Task.FromResult(6), count => count == 7, TimeSpan.FromMilliseconds(200), Interval, TestContext.Current.CancellationToken);
+        var read = await Eventually.UntilAsync(
+            _ => Task.FromResult(6),
+            count => count == 7,
+            TimeSpan.FromMilliseconds(200),
+            Interval,
+            TestContext.Current.CancellationToken);
 
         read.ShouldBe(6);
         TimeProvider.System.GetElapsedTime(clock).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(200));

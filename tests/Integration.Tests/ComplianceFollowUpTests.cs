@@ -44,12 +44,17 @@ public class ComplianceFollowUpTests(AspireFixture aspire)
         announced.GetProperty("personId").GetGuid().ShouldBe(recurring.Learner);
         announced.GetProperty("pharmacyId").GetGuid().ShouldBe(recurring.Pharmacy);
         announced.GetProperty("courseId").GetGuid().ShouldBe(recurring.Course);
-        DateOnly.Parse(announced.GetProperty("dueDate").GetString().ShouldNotBeNull(), CultureInfo.InvariantCulture).ShouldBe(followUp.DueDate);
+        DateOnly.Parse(
+            announced.GetProperty("dueDate").GetString().ShouldNotBeNull(),
+            CultureInfo.InvariantCulture).ShouldBe(followUp.DueDate);
 
         // The same certificate again under another envelope id, so the inbox lets it through to the consumer, then
         // published again by Certification under an event identifier of its own.
         await followUps.DeliverAsync(ComplianceFollowUps.IssuedType, issued, cancellationToken);
-        await followUps.DeliverAsync(ComplianceFollowUps.IssuedType, issued with { Metadata = ComplianceFollowUps.NewMetadata() }, cancellationToken);
+        await followUps.DeliverAsync(
+            ComplianceFollowUps.IssuedType,
+            issued with { Metadata = ComplianceFollowUps.NewMetadata() },
+            cancellationToken);
         await followUps.WaitUntilNoFollowUpRequestIsPendingAsync(cancellationToken);
 
         (await followUps.FollowUpCountAsync(recurring.Assignment, cancellationToken)).ShouldBe(1);

@@ -40,7 +40,10 @@ internal sealed class OutcomeSessions
 
     public static TestPassedV1 Redelivered(TestPassedV1 passed) => passed with { };
 
-    public static TestPassedV1 Republished(TestPassedV1 passed) => passed with { Metadata = new EventMetadata(Guid.CreateVersion7(), PassedAt) };
+    public static TestPassedV1 Republished(TestPassedV1 passed) => passed with
+    {
+        Metadata = new EventMetadata(Guid.CreateVersion7(), PassedAt)
+    };
 
     /// <summary>The learner's first run of the version, one chapter of each kind, stored as starting it stores it.</summary>
     public async Task<LearningSessionId> StartedAsync()
@@ -57,17 +60,31 @@ internal sealed class OutcomeSessions
         var id = await StartedAsync();
         await ChangeAsync(id, session =>
         {
-            session.RecordProgress(Intro, ProgressPercent.Complete, Option<VideoDuration>.None, Now()).IsSuccess.ShouldBeTrue();
-            session.RecordProgress(Handbook, ProgressPercent.Complete, Option<VideoDuration>.None, Now()).IsSuccess.ShouldBeTrue();
+            session.RecordProgress(
+                Intro,
+                ProgressPercent.Complete,
+                Option<VideoDuration>.None,
+                Now()).IsSuccess.ShouldBeTrue();
+            session.RecordProgress(
+                Handbook,
+                ProgressPercent.Complete,
+                Option<VideoDuration>.None,
+                Now()).IsSuccess.ShouldBeTrue();
             // The film was watched to the end since the session started (ADR 0024).
-            session.RecordProgress(Film, ProgressPercent.Complete, Option<VideoDuration>.Some(FilmDuration), Timestamp.From(Time.GetUtcNow().AddSeconds(FilmDuration.Value))).IsSuccess.ShouldBeTrue();
+            session.RecordProgress(
+                Film,
+                ProgressPercent.Complete,
+                Option<VideoDuration>.Some(FilmDuration),
+                Timestamp.From(Time.GetUtcNow().AddSeconds(FilmDuration.Value))).IsSuccess.ShouldBeTrue();
         });
         (await LoadAsync(id)).Status.ShouldBe(SessionStatus.ContentCompleted);
         return id;
     }
 
     /// <summary>Stores what the learner or another use case did to the session meanwhile.</summary>
-    public async Task ChangeAsync(LearningSessionId id, Action<LearningSession> change)
+    public async Task ChangeAsync(
+        LearningSessionId id,
+        Action<LearningSession> change)
     {
         var session = await LoadAsync(id);
         change(session);
@@ -79,7 +96,9 @@ internal sealed class OutcomeSessions
 
     public IReadOnlyList<IDomainEvent> Stream(LearningSessionId id) => Store.Streams[id.Value];
 
-    public AttemptsExhaustedV1 Exhausted(LearningSessionId id, params ChapterId[] failed) =>
+    public AttemptsExhaustedV1 Exhausted(
+        LearningSessionId id,
+        params ChapterId[] failed) =>
         new(id.Value, Learner.Value, Course.Value, Version.Value, [.. failed.Select(chapter => chapter.Value)])
         {
             Metadata = new EventMetadata(Guid.CreateVersion7(), Time.GetUtcNow()),

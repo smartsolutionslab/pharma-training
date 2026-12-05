@@ -36,7 +36,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
 
-        using var set = await client.PutAsJsonAsync(Blueprint(id), new { questions = 12, passingScorePercent = 75, validityMonths = 24 }, cancellationToken);
+        using var set = await client.PutAsJsonAsync(
+            Blueprint(id),
+            new { questions = 12, passingScorePercent = 75, validityMonths = 24 },
+            cancellationToken);
 
         set.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await ReadAsync(client, id, cancellationToken)).Blueprint.ShouldBe(new BlueprintView(12, 75, 24));
@@ -46,7 +49,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     [InlineData(11, 80, 12)]
     [InlineData(10, 81, 12)]
     [InlineData(10, 80, 13)]
-    public async Task Changing_one_setting_takes_every_questions_approval_away(int questions, int passingScore, int validityMonths)
+    public async Task Changing_one_setting_takes_every_questions_approval_away(
+        int questions,
+        int passingScore,
+        int validityMonths)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -57,7 +63,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         await ApproveAsync(client, id, first, cancellationToken);
         await ApproveAsync(client, id, second, cancellationToken);
 
-        using var set = await client.PutAsJsonAsync(Blueprint(id), new { questions, passingScorePercent = passingScore, validityMonths }, cancellationToken);
+        using var set = await client.PutAsJsonAsync(
+            Blueprint(id),
+            new { questions, passingScorePercent = passingScore, validityMonths },
+            cancellationToken);
 
         set.StatusCode.ShouldBe(HttpStatusCode.OK);
         var version = await ReadAsync(client, id, cancellationToken);
@@ -82,7 +91,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         before.Questions.ShouldNotBeNull();
         before.Questions.ShouldAllBe(read => read.Review == "Approved" && read.ReviewedBy != null && read.ReviewedAt != null);
 
-        using var set = await client.PutAsJsonAsync(Blueprint(id), new { questions = 10, passingScorePercent = 80, validityMonths = 12 }, cancellationToken);
+        using var set = await client.PutAsJsonAsync(
+            Blueprint(id),
+            new { questions = 10, passingScorePercent = 80, validityMonths = 12 },
+            cancellationToken);
 
         set.StatusCode.ShouldBe(HttpStatusCode.OK);
         var version = await ReadAsync(client, id, cancellationToken);
@@ -98,7 +110,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
 
-        using var set = await client.PutAsync(Blueprint(id), Json("""{"questions":"5","passingScorePercent":"70","validityMonths":"24"}"""), cancellationToken);
+        using var set = await client.PutAsync(
+            Blueprint(id),
+            Json("""{"questions":"5","passingScorePercent":"70","validityMonths":"24"}"""),
+            cancellationToken);
 
         set.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await ReadAsync(client, id, cancellationToken)).Blueprint.ShouldBe(new BlueprintView(5, 70, 24));
@@ -121,7 +136,9 @@ public class EditorialBlueprintTests(AspireFixture aspire)
     [InlineData("{'questions':10,'passingScorePercent':80,'validityMonths':null}", "editorial.invalid-validity")]
     [InlineData("{'questions':0,'passingScorePercent':101,'validityMonths':12}", "editorial.invalid-passing-score")]
     [InlineData("{}", "editorial.invalid-question-count")]
-    public async Task A_blueprint_value_out_of_range_is_refused_as_the_callers_mistake(string body, string code)
+    public async Task A_blueprint_value_out_of_range_is_refused_as_the_callers_mistake(
+        string body,
+        string code)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
@@ -148,7 +165,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
 
-        using var refused = await client.PutAsJsonAsync(Blueprint(id), new { questions, passingScorePercent = 80, validityMonths = 12 }, cancellationToken);
+        using var refused = await client.PutAsJsonAsync(
+            Blueprint(id),
+            new { questions, passingScorePercent = 80, validityMonths = 12 },
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(cancellationToken));
@@ -171,7 +191,10 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
-        using var request = new HttpRequestMessage(HttpMethod.Put, Blueprint(id)) { Content = body is null ? null : Json(body.Replace('\'', '"')) };
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put,
+            Blueprint(id))
+        { Content = body is null ? null : Json(body.Replace('\'', '"')) };
 
         using var refused = await client.SendAsync(request, cancellationToken);
 
@@ -201,9 +224,15 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = await aspire.CreateHostClientAsync("editor");
         var id = await CreateAsync(client, cancellationToken);
-        await EditorialDatabase.SeedPublishedAsync(await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken), id, cancellationToken);
+        await EditorialDatabase.SeedPublishedAsync(
+            await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken),
+            id,
+            cancellationToken);
 
-        using var refused = await client.PutAsJsonAsync(Blueprint(id), new { questions = 12, passingScorePercent = 75, validityMonths = 24 }, cancellationToken);
+        using var refused = await client.PutAsJsonAsync(
+            Blueprint(id),
+            new { questions = 12, passingScorePercent = 75, validityMonths = 24 },
+            cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.not-a-draft");
@@ -214,30 +243,50 @@ public class EditorialBlueprintTests(AspireFixture aspire)
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
 
-    private static async Task<Guid> CreateAsync(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<Guid> CreateAsync(
+        HttpClient client,
+        CancellationToken cancellationToken)
     {
-        using var created = await client.PostAsJsonAsync(Courses, new { title = $"Hygiene {Guid.CreateVersion7()}" }, cancellationToken);
+        using var created = await client.PostAsJsonAsync(
+            Courses,
+            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            cancellationToken);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await created.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<VersionView> ReadAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<VersionView> ReadAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(new Uri($"/editorial/course-versions/{id}", UriKind.Relative), cancellationToken);
+        using var response = await client.GetAsync(
+            new Uri($"/editorial/course-versions/{id}", UriKind.Relative),
+            cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var version = await response.Content.ReadFromJsonAsync<VersionView>(cancellationToken);
         version.ShouldNotBeNull();
         return version;
     }
 
-    private static async Task<Guid> AddChapterAsync(HttpClient client, Guid id, CancellationToken cancellationToken)
+    private static async Task<Guid> AddChapterAsync(
+        HttpClient client,
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative), new { title = "Händehygiene", text = "Vor und nach …" }, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/chapters", UriKind.Relative),
+            new { title = "Händehygiene", text = "Vor und nach …" },
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task<Guid> AddQuestionAsync(HttpClient client, Guid id, Guid chapter, CancellationToken cancellationToken)
+    private static async Task<Guid> AddQuestionAsync(
+        HttpClient client,
+        Guid id,
+        Guid chapter,
+        CancellationToken cancellationToken)
     {
         var question = new
         {
@@ -246,19 +295,28 @@ public class EditorialBlueprintTests(AspireFixture aspire)
             type = "SingleChoice",
             options = new[] { new { text = "Vor der Rezeptur", correct = true }, new { text = "Einmal am Tag", correct = false } },
         };
-        using var added = await client.PostAsJsonAsync(new Uri($"/editorial/course-versions/{id}/questions", UriKind.Relative), question, cancellationToken);
+        using var added = await client.PostAsJsonAsync(
+            new Uri($"/editorial/course-versions/{id}/questions", UriKind.Relative),
+            question,
+            cancellationToken);
         added.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
-    private static async Task ApproveAsync(HttpClient client, Guid id, Guid question, CancellationToken cancellationToken)
+    private static async Task ApproveAsync(
+        HttpClient client,
+        Guid id,
+        Guid question,
+        CancellationToken cancellationToken)
     {
         var path = new Uri($"/editorial/course-versions/{id}/questions/{question}/approve", UriKind.Relative);
         using var approved = await client.PostAsync(path, null, cancellationToken);
         approved.StatusCode.ShouldBe(HttpStatusCode.OK, $"POST {path} answered {(int)approved.StatusCode}.");
     }
 
-    private static async Task<string> CodeOfAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<string> CodeOfAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         body.ShouldNotBeNullOrWhiteSpace($"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri} answered {(int)response.StatusCode} without problem details.");
@@ -267,11 +325,22 @@ public class EditorialBlueprintTests(AspireFixture aspire)
         return problem.Code;
     }
 
-    private sealed record VersionView(Guid Id, string Status, BlueprintView? Blueprint, IReadOnlyList<QuestionView>? Questions);
+    private sealed record VersionView(
+        Guid Id,
+        string Status,
+        BlueprintView? Blueprint,
+        IReadOnlyList<QuestionView>? Questions);
 
-    private sealed record QuestionView(Guid Id, string Review, Guid? ReviewedBy, DateTimeOffset? ReviewedAt);
+    private sealed record QuestionView(
+        Guid Id,
+        string Review,
+        Guid? ReviewedBy,
+        DateTimeOffset? ReviewedAt);
 
-    private sealed record BlueprintView(int Questions, int PassingScorePercent, int ValidityMonths);
+    private sealed record BlueprintView(
+        int Questions,
+        int PassingScorePercent,
+        int ValidityMonths);
 
     private sealed record Problem(string Code);
 }

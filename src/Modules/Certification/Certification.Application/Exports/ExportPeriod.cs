@@ -11,7 +11,9 @@ public sealed record ExportPeriod
 {
     public const int MaxYears = 5;
 
-    private ExportPeriod(CalendarDate from, CalendarDate to)
+    private ExportPeriod(
+        CalendarDate from,
+        CalendarDate to)
     {
         From = from;
         To = to;
@@ -27,7 +29,9 @@ public sealed record ExportPeriod
     /// <summary>The first instant after the period: midnight in Germany at the start of the day after <see cref="To"/>.</summary>
     public Timestamp End => Timestamp.StartOfDayInGermany(To.NextDay());
 
-    public static Result<ExportPeriod, ApiError> Of(DateOnly? from, DateOnly? to)
+    public static Result<ExportPeriod, ApiError> Of(
+        DateOnly? from,
+        DateOnly? to)
     {
         if (from is not { } first || to is not { } last || last < first || last > first.AddYears(MaxYears))
         {

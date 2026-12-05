@@ -74,7 +74,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         roles.Authorization.ShouldBe($"Bearer {Token}", "the role mappings are read with the same token");
         var serviceAccount = handler.Requests[3];
         serviceAccount.Method.ShouldBe(HttpMethod.Get);
-        serviceAccount.Uri.ShouldBe(ServiceAccountUri, "realm-management's id comes from the client's own service account, which needs no role to list clients");
+        serviceAccount.Uri.ShouldBe(
+            ServiceAccountUri,
+            "realm-management's id comes from the client's own service account, which needs no role to list clients");
         serviceAccount.Authorization.ShouldBe($"Bearer {Token}");
         var mappings = handler.Requests[4];
         mappings.Method.ShouldBe(HttpMethod.Get);
@@ -122,7 +124,10 @@ public sealed class KeycloakAccountsTests : IDisposable
     [InlineData("account@example.org", null, null)]
     [InlineData("not an address", true, null)]
     [InlineData("Someone <account@example.org>", true, null)]
-    public async Task Only_a_verified_valid_address_is_read(string? email, bool? emailVerified, string? expected)
+    public async Task Only_a_verified_valid_address_is_read(
+        string? email,
+        bool? emailVerified,
+        string? expected)
     {
         handler.Answer(TokenMinted());
         handler.Answer(HttpStatusCode.OK, User(email, emailVerified));
@@ -226,7 +231,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(HttpStatusCode.OK, User(email: "account@example.org", emailVerified: true));
         handler.Answer(status, """{"error":"refused","name":"account@example.org"}""");
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain(((int)status).ToString(System.Globalization.CultureInfo.InvariantCulture));
         thrown.Message.ShouldContain("roles");
@@ -244,7 +251,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(HttpStatusCode.OK, User(email: "account@example.org", emailVerified: true));
         handler.Answer(HttpStatusCode.OK, body);
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain("roles");
     }
@@ -297,7 +306,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(HttpStatusCode.OK, Roles());
         handler.Answer(status, """{"error":"refused"}""");
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain(((int)status).ToString(System.Globalization.CultureInfo.InvariantCulture));
         thrown.Message.ShouldContain("service account");
@@ -319,7 +330,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(HttpStatusCode.OK, Roles());
         handler.Answer(HttpStatusCode.OK, body);
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain("service account");
     }
@@ -336,7 +349,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(HttpStatusCode.OK, ServiceAccountFound());
         handler.Answer(status, """{"error":"refused"}""");
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain(((int)status).ToString(System.Globalization.CultureInfo.InvariantCulture));
         thrown.Message.ShouldContain("service account");
@@ -363,7 +378,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(HttpStatusCode.OK, ServiceAccountFound());
         handler.Answer(HttpStatusCode.OK, body);
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain("service account");
     }
@@ -379,7 +396,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         AnswerRealmManagement();
         handler.Answer(status, """{"error":"refused","name":"account@example.org"}""");
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain(((int)status).ToString(System.Globalization.CultureInfo.InvariantCulture));
         thrown.Message.ShouldContain("client roles");
@@ -398,7 +417,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         AnswerRealmManagement();
         handler.Answer(HttpStatusCode.OK, body);
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldContain("roles");
     }
@@ -435,9 +456,13 @@ public sealed class KeycloakAccountsTests : IDisposable
     [InlineData(HttpStatusCode.Unauthorized, false)]
     [InlineData(HttpStatusCode.BadRequest, false)]
     [InlineData(HttpStatusCode.Unauthorized, true)]
-    public async Task A_refused_token_mint_throws_without_the_secret(HttpStatusCode status, bool deleting)
+    public async Task A_refused_token_mint_throws_without_the_secret(
+        HttpStatusCode status,
+        bool deleting)
     {
-        handler.Answer(status, $$"""{"error":"unauthorized_client","error_description":"Invalid client or Invalid client credentials {{Secret}}"}""");
+        handler.Answer(
+            status,
+            $$"""{"error":"unauthorized_client","error_description":"Invalid client or Invalid client credentials {{Secret}}"}""");
 
         var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Call(deleting));
 
@@ -451,7 +476,9 @@ public sealed class KeycloakAccountsTests : IDisposable
     [Theory]
     [InlineData(false, "read")]
     [InlineData(true, "delete")]
-    public async Task A_forbidden_admin_call_throws(bool deleting, string step)
+    public async Task A_forbidden_admin_call_throws(
+        bool deleting,
+        string step)
     {
         handler.Answer(TokenMinted());
         handler.Answer(HttpStatusCode.Forbidden, """{"error":"HTTP 403 Forbidden"}""");
@@ -467,7 +494,9 @@ public sealed class KeycloakAccountsTests : IDisposable
     [Theory]
     [InlineData(false, "read")]
     [InlineData(true, "delete")]
-    public async Task A_server_error_throws(bool deleting, string step)
+    public async Task A_server_error_throws(
+        bool deleting,
+        string step)
     {
         handler.Answer(TokenMinted());
         handler.Answer(HttpStatusCode.InternalServerError, """{"error":"unknown_error"}""");
@@ -484,7 +513,9 @@ public sealed class KeycloakAccountsTests : IDisposable
         handler.Answer(TokenMinted());
         handler.Answer(HttpStatusCode.BadGateway, """{"email":"account@example.org"}""");
 
-        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(person, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AccountsUnavailableException>(() => Accounts().FindAsync(
+            person,
+            TestContext.Current.CancellationToken));
 
         thrown.Message.ShouldNotContain("account@example.org");
     }
@@ -492,13 +523,20 @@ public sealed class KeycloakAccountsTests : IDisposable
     private static Dictionary<string, string> Form(string body) =>
         body.Split('&', StringSplitOptions.RemoveEmptyEntries)
             .Select(pair => pair.Split('=', 2))
-            .ToDictionary(pair => Uri.UnescapeDataString(pair[0].Replace('+', ' ')), pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')), StringComparer.Ordinal);
+            .ToDictionary(
+                pair => Uri.UnescapeDataString(pair[0].Replace('+', ' ')),
+                pair => Uri.UnescapeDataString(pair[1].Replace('+', ' ')),
+                StringComparer.Ordinal);
 
     private static (HttpStatusCode Status, string Body) TokenMinted() =>
         (HttpStatusCode.OK, $$"""{"access_token":"{{Token}}","expires_in":300,"token_type":"Bearer"}""");
 
     /// <summary>A user as Keycloak's admin API answers it, with each field only where it is given.</summary>
-    private string User(string? email, bool? emailVerified, string? serviceAccountClientId = null, string username = "someone")
+    private string User(
+        string? email,
+        bool? emailVerified,
+        string? serviceAccountClientId = null,
+        string username = "someone")
     {
         var fields = new List<string> { $"\"id\":\"{person.Value:D}\"", $"\"username\":\"{username}\"", "\"enabled\":true" };
         if (email is not null)
@@ -524,7 +562,9 @@ public sealed class KeycloakAccountsTests : IDisposable
     /// its mappings, which name <c>realm-management</c>'s id, and the account's effective roles of that client (none
     /// unless given).
     /// </summary>
-    private void AnswerRoles(string realmRoles, string? clientRoles = null)
+    private void AnswerRoles(
+        string realmRoles,
+        string? clientRoles = null)
     {
         handler.Answer(HttpStatusCode.OK, realmRoles);
         AnswerRealmManagement();
@@ -549,11 +589,15 @@ public sealed class KeycloakAccountsTests : IDisposable
 
     /// <summary>The user's effective roles of the <c>realm-management</c> client: client role representations.</summary>
     private static string ClientRoles(params string[] names) =>
-        "[" + string.Join(',', names.Select(name => $"{{\"id\":\"{Guid.CreateVersion7():D}\",\"name\":\"{name}\",\"composite\":false,\"clientRole\":true,\"containerId\":\"{RealmManagement:D}\"}}")) + "]";
+        "[" + string.Join(
+            ',',
+            names.Select(name => $"{{\"id\":\"{Guid.CreateVersion7():D}\",\"name\":\"{name}\",\"composite\":false,\"clientRole\":true,\"containerId\":\"{RealmManagement:D}\"}}")) + "]";
 
     /// <summary>The user's effective realm roles as Keycloak's admin API answers them: role representations.</summary>
     private static string Roles(params string[] names) =>
-        "[" + string.Join(',', names.Select(name => $"{{\"id\":\"{Guid.CreateVersion7():D}\",\"name\":\"{name}\",\"composite\":false,\"clientRole\":false,\"containerId\":\"{Realm}\"}}")) + "]";
+        "[" + string.Join(
+            ',',
+            names.Select(name => $"{{\"id\":\"{Guid.CreateVersion7():D}\",\"name\":\"{name}\",\"composite\":false,\"clientRole\":false,\"containerId\":\"{Realm}\"}}")) + "]";
 
     private Task Call(bool deleting) =>
         deleting
@@ -574,16 +618,31 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         public void Answer((HttpStatusCode Status, string Body) answer) => answers.Enqueue(answer);
 
-        public void Answer(HttpStatusCode status, string body) => answers.Enqueue((status, body));
+        public void Answer(
+            HttpStatusCode status,
+            string body) => answers.Enqueue((status, body));
 
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
         {
             var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(new RecordedRequest(request.Method, request.RequestUri?.AbsoluteUri ?? string.Empty, request.Headers.Authorization?.ToString(), body));
+            Requests.Add(new RecordedRequest(
+                request.Method,
+                request.RequestUri?.AbsoluteUri ?? string.Empty,
+                request.Headers.Authorization?.ToString(),
+                body));
             var (status, answer) = answers.Count > 0 ? answers.Dequeue() : (HttpStatusCode.InternalServerError, "no answer scripted");
-            return new HttpResponseMessage(status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(answer, Encoding.UTF8, "application/json")
+            };
         }
     }
 
-    private sealed record RecordedRequest(HttpMethod Method, string Uri, string? Authorization, string Body);
+    private sealed record RecordedRequest(
+        HttpMethod Method,
+        string Uri,
+        string? Authorization,
+        string Body);
 }

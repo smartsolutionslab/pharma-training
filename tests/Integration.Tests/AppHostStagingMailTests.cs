@@ -22,8 +22,12 @@ public class AppHostStagingMailTests
     [Fact]
     public async Task Staging_has_a_mailpit_of_its_own_and_production_has_none()
     {
-        await using var staging = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-        await using var production = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+        await using var staging = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
+        await using var production = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Production,
+            TestContext.Current.CancellationToken);
 
         staging.Resources.OfType<ContainerResource>().Select(resource => resource.Name).ShouldContain(Mailpit);
         production.Resources.OfType<ContainerResource>().Select(resource => resource.Name).ShouldNotContain(Mailpit);
@@ -32,14 +36,18 @@ public class AppHostStagingMailTests
     [Fact]
     public async Task Staging_mailpit_reads_its_inbox_password_from_the_key_vault_and_answers_smtp_inside_the_environment_alone()
     {
-        await using var builder = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        await using var builder = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
         var mailpit = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == Mailpit);
 
         var environment = await EnvironmentAsync(builder, mailpit);
 
         var auth = environment["MP_UI_AUTH"].ShouldBeAssignableTo<IAzureKeyVaultSecretReference>("Mailpit reads its inbox's basic auth as a plain value.");
         auth.ShouldNotBeNull().Resource.Name.ShouldBe(KeyVault);
-        var endpoints = mailpit.Annotations.OfType<EndpointAnnotation>().ToDictionary(endpoint => endpoint.Name, StringComparer.Ordinal);
+        var endpoints = mailpit.Annotations.OfType<EndpointAnnotation>().ToDictionary(
+            endpoint => endpoint.Name,
+            StringComparer.Ordinal);
         endpoints["smtp"].IsExternal.ShouldBeFalse("Mailpit's SMTP port must answer inside the environment alone.");
         endpoints["http"].IsExternal.ShouldBeTrue("The staging run reads Mailpit's inbox from outside the environment, behind its basic auth.");
     }
@@ -47,8 +55,12 @@ public class AppHostStagingMailTests
     [Fact]
     public async Task Staging_services_send_to_mailpit_without_tls_and_production_services_through_the_vaulted_relay()
     {
-        await using var staging = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-        await using var production = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+        await using var staging = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
+        await using var production = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Production,
+            TestContext.Current.CancellationToken);
 
         var stagingSenders = Senders(staging);
         stagingSenders.ShouldNotBeEmpty();
@@ -57,7 +69,9 @@ public class AppHostStagingMailTests
             var environment = await EnvironmentAsync(staging, service);
             var mail = environment["ConnectionStrings__mail"].ShouldBeOfType<ReferenceExpression>($"{service.Name} does not send to Mailpit on staging.");
             mail.Format.ShouldStartWith("smtp://", Case.Sensitive);
-            mail.ValueProviders.OfType<EndpointReferenceExpression>().ShouldContain(endpoint => endpoint.Endpoint.Resource.Name == Mailpit, service.Name);
+            mail.ValueProviders.OfType<EndpointReferenceExpression>().ShouldContain(
+                endpoint => endpoint.Endpoint.Resource.Name == Mailpit,
+                service.Name);
             var unencrypted = environment["Mail__UnencryptedHost"].ShouldBeOfType<EndpointReferenceExpression>($"{service.Name} does not name Mailpit as its unencrypted host.");
             unencrypted.Endpoint.Resource.Name.ShouldBe(Mailpit);
         }
@@ -66,14 +80,20 @@ public class AppHostStagingMailTests
         {
             var environment = await EnvironmentAsync(production, service);
             environment["ConnectionStrings__mail"].ShouldBeAssignableTo<IAzureKeyVaultSecretReference>($"{service.Name} reads the relay as a plain value.");
-            environment.ShouldNotContainKey("Mail__UnencryptedHost", $"{service.Name} may send without TLS in production.");
+            environment.ShouldNotContainKey(
+                "Mail__UnencryptedHost",
+                $"{service.Name} may send without TLS in production.");
         }
     }
 
     [Theory]
     [InlineData(PublishedAppHost.Staging, "1025", "false", "false")]
     [InlineData(PublishedAppHost.Production, "587", "true", "true")]
-    public async Task Keycloak_sends_to_its_environments_server_with_the_security_that_server_takes(string name, string port, string starttls, string auth)
+    public async Task Keycloak_sends_to_its_environments_server_with_the_security_that_server_takes(
+        string name,
+        string port,
+        string starttls,
+        string auth)
     {
         await using var builder = await PublishedAppHost.ModelAsync(name, TestContext.Current.CancellationToken);
         var keycloak = builder.Resources.OfType<ContainerResource>().Single(resource => resource.Name == "keycloak");
@@ -96,15 +116,21 @@ public class AppHostStagingMailTests
     [Fact]
     public async Task Staging_needs_no_relay_parameters_and_production_needs_them_all()
     {
-        await using var staging = await PublishedAppHost.ModelAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
-        await using var production = await PublishedAppHost.ModelAsync(PublishedAppHost.Production, TestContext.Current.CancellationToken);
+        await using var staging = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
+        await using var production = await PublishedAppHost.ModelAsync(
+            PublishedAppHost.Production,
+            TestContext.Current.CancellationToken);
         // The sender, smtp-from, stays in both: Mailpit takes any address, and Keycloak and the services send from it.
         string[] relay = ["smtp-host", "smtp-username", "smtp-password"];
 
         var stagingParameters = staging.Resources.OfType<ParameterResource>().Select(parameter => parameter.Name).ToList();
         var productionParameters = production.Resources.OfType<ParameterResource>().Select(parameter => parameter.Name).ToList();
 
-        stagingParameters.ShouldNotContain(name => relay.Contains(name), "Staging sends to its Mailpit; it needs no relay.");
+        stagingParameters.ShouldNotContain(
+            name => relay.Contains(name),
+            "Staging sends to its Mailpit; it needs no relay.");
         stagingParameters.ShouldContain("mailpit-ui-auth");
         relay.ShouldAllBe(name => productionParameters.Contains(name));
         productionParameters.ShouldNotContain("mailpit-ui-auth");
@@ -122,15 +148,23 @@ public class AppHostStagingMailTests
     };
 
     /// <summary>The resource's environment as the publish model sets it, values unresolved.</summary>
-    private static async Task<Dictionary<string, object>> EnvironmentAsync(IDistributedApplicationTestingBuilder builder, IResource resource)
+    private static async Task<Dictionary<string, object>> EnvironmentAsync(
+        IDistributedApplicationTestingBuilder builder,
+        IResource resource)
     {
-        var context = new EnvironmentCallbackContext(builder.ExecutionContext, resource, cancellationToken: TestContext.Current.CancellationToken);
+        var context = new EnvironmentCallbackContext(
+            builder.ExecutionContext,
+            resource,
+            cancellationToken: TestContext.Current.CancellationToken);
         foreach (var callback in resource.Annotations.OfType<EnvironmentCallbackAnnotation>())
         {
             await callback.Callback(context);
         }
 
-        return context.EnvironmentVariables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+        return context.EnvironmentVariables.ToDictionary(
+            variable => variable.Key,
+            variable => variable.Value,
+            StringComparer.Ordinal);
     }
 
     // The SMTP sink takes mail without TLS or credentials, so its port must never reach the internet: pinned in what Azure
@@ -138,13 +172,19 @@ public class AppHostStagingMailTests
     [Fact]
     public async Task Staging_mailpits_smtp_port_is_internal_in_the_published_bicep()
     {
-        var bicep = await PublishedAppHost.PublishAsync(PublishedAppHost.Staging, TestContext.Current.CancellationToken);
+        var bicep = await PublishedAppHost.PublishAsync(
+            PublishedAppHost.Staging,
+            TestContext.Current.CancellationToken);
 
         bicep.ContainerApps.ShouldContainKey(Mailpit);
-        var mappings = PublishedBicep.Objects(PublishedBicep.Array(bicep.ContainerApps[Mailpit], "additionalPortMappings"));
+        var mappings = PublishedBicep.Objects(PublishedBicep.Array(
+            bicep.ContainerApps[Mailpit],
+            "additionalPortMappings"));
         var smtp = mappings.SingleOrDefault(mapping => PublishedBicep.Property(mapping, "targetPort") == "1025");
         smtp.ShouldNotBeNull($"mailpit maps no port 1025: {string.Join(" | ", mappings)}");
-        PublishedBicep.Property(smtp, "external").ShouldBe("false", "Mailpit's SMTP port must not answer outside the environment.");
+        PublishedBicep.Property(smtp, "external").ShouldBe(
+            "false",
+            "Mailpit's SMTP port must not answer outside the environment.");
     }
 
     // A moving tag changes what runs without a change here; run mode and staging run the same exact patch (#442).

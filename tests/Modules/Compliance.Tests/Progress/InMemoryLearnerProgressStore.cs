@@ -18,23 +18,32 @@ internal sealed class InMemoryLearnerProgressStore : ILearnerProgressStore
 
     public List<IssuedCertificate> Certificates { get; } = [];
 
-    public Task<bool> HasSessionStartAsync(LearningSessionId session, CancellationToken cancellationToken) =>
+    public Task<bool> HasSessionStartAsync(
+        LearningSessionId session,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Starts.Any(start => start.Id == session));
 
     public void Add(LearningSessionStart start) => Starts.Add(start);
 
-    public Task<bool> HasCertificateAsync(CertificateId certificate, CancellationToken cancellationToken) =>
+    public Task<bool> HasCertificateAsync(
+        CertificateId certificate,
+        CancellationToken cancellationToken) =>
         Task.FromResult(Certificates.Any(issued => issued.Id == certificate));
 
     public void Add(IssuedCertificate certificate) => Certificates.Add(certificate);
 
-    public Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(IReadOnlyCollection<CertificateId> certificates, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<IssuedCertificate>> FindCertificatesAsync(
+        IReadOnlyCollection<CertificateId> certificates,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<IssuedCertificate> found = [.. Certificates.Where(issued => certificates.Contains(issued.Id))];
         return Task.FromResult(found);
     }
 
-    public Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(PersonId learner, IReadOnlyCollection<CourseId> courses, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<LearnerProgress>> OfLearnerAsync(
+        PersonId learner,
+        IReadOnlyCollection<CourseId> courses,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<LearnerProgress> progress =
         [

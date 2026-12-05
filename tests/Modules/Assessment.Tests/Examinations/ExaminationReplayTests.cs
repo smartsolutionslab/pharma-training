@@ -157,14 +157,18 @@ public class ExaminationReplayTests
             Version,
             Now);
 
-    private static void Attempt(Examination examination, AnswerOptionId chosen)
+    private static void Attempt(
+        Examination examination,
+        AnswerOptionId chosen)
     {
         examination.StartAttempt(AttemptId.New(), [Question], Now).IsSuccess.ShouldBeTrue();
         examination.Answer(Question, [chosen], Now).IsSuccess.ShouldBeTrue();
         examination.Submit(Definition, Now).IsSuccess.ShouldBeTrue();
     }
 
-    private static void Fail(Examination examination, QuestionVersionId wrong)
+    private static void Fail(
+        Examination examination,
+        QuestionVersionId wrong)
     {
         examination.StartAttempt(AttemptId.New(), [HygieneQuestion, GlovesQuestion], Now).IsSuccess.ShouldBeTrue();
         examination.Answer(HygieneQuestion, [wrong == HygieneQuestion ? Wrong : Right], Now).IsSuccess.ShouldBeTrue();

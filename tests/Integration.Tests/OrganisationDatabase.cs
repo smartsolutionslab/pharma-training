@@ -30,7 +30,12 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// accepting itself is tested end to end in <see cref="OrganisationAcceptInvitationTests"/>. The row is the one the
     /// domain writes for an accepted invitation: the realm user's subject, name and address, no token, active since now.
     /// </summary>
-    public async Task<Guid> SeedMemberAsync(Guid pharmacy, string user, string role, string jobFunction, CancellationToken cancellationToken)
+    public async Task<Guid> SeedMemberAsync(
+        Guid pharmacy,
+        string user,
+        string role,
+        string jobFunction,
+        CancellationToken cancellationToken)
     {
         using var claims = await ClaimsOfAsync(user);
         var membership = Guid.CreateVersion7();
@@ -44,9 +49,15 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         command.Parameters.AddWithValue("id", membership);
         command.Parameters.AddWithValue("pharmacy", pharmacy);
         // Trimmed and lower-cased, as EmailAddress.From writes it: the row must be one the domain could have written.
-        command.Parameters.AddWithValue("email", (claims.RootElement.GetProperty("email").GetString() ?? throw new InvalidOperationException($"{user} has no email.")).Trim().ToLowerInvariant());
-        command.Parameters.AddWithValue("person", Guid.Parse(claims.RootElement.GetProperty("sub").GetString() ?? throw new InvalidOperationException($"{user} has no subject.")));
-        command.Parameters.AddWithValue("name", claims.RootElement.GetProperty("name").GetString() ?? throw new InvalidOperationException($"{user} has no name."));
+        command.Parameters.AddWithValue(
+            "email",
+            (claims.RootElement.GetProperty("email").GetString() ?? throw new InvalidOperationException($"{user} has no email.")).Trim().ToLowerInvariant());
+        command.Parameters.AddWithValue(
+            "person",
+            Guid.Parse(claims.RootElement.GetProperty("sub").GetString() ?? throw new InvalidOperationException($"{user} has no subject.")));
+        command.Parameters.AddWithValue(
+            "name",
+            claims.RootElement.GetProperty("name").GetString() ?? throw new InvalidOperationException($"{user} has no name."));
         command.Parameters.AddWithValue("jobFunction", jobFunction);
         command.Parameters.AddWithValue("role", role);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
@@ -86,7 +97,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         command.Parameters.AddWithValue("email", email);
         command.Parameters.AddWithValue("tokenHash", tokenHash);
         command.Parameters.AddWithValue("status", status);
-        command.Parameters.Add(new NpgsqlParameter("expiresAt", NpgsqlDbType.TimestampTz) { Value = expiresAt is { } at ? at.ToUniversalTime() : DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter(
+            "expiresAt",
+            NpgsqlDbType.TimestampTz)
+        { Value = expiresAt is { } at ? at.ToUniversalTime() : DBNull.Value });
         command.Parameters.AddWithValue("jobFunction", jobFunction);
         command.Parameters.AddWithValue("role", role);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
@@ -130,10 +144,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Clears the membership's mailed mark, as if its version had never been mailed, so a mail request that reaches the
     /// consumer afterwards issues a link and mails it instead of being skipped as already mailed.
     /// </summary>
-    public async Task ClearInvitationMailedAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task ClearInvitationMailedAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("UPDATE organisation.memberships SET invitation_mailed_for = NULL WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "UPDATE organisation.memberships SET invitation_mailed_for = NULL WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", membership);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"There is no membership {membership}.");
     }
@@ -142,10 +160,15 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Writes one more link of the membership's current version by hand, past the aggregate, as a run of the mail
     /// consumer whose mail may be out leaves it: the hash alone, as the table keeps it.
     /// </summary>
-    public async Task InsertInvitationLinkAsync(Guid membership, string tokenHash, CancellationToken cancellationToken)
+    public async Task InsertInvitationLinkAsync(
+        Guid membership,
+        string tokenHash,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("INSERT INTO organisation.invitation_links (membership_id, token_hash) VALUES (@membership, @tokenHash)", connection);
+        await using var command = new NpgsqlCommand(
+            "INSERT INTO organisation.invitation_links (membership_id, token_hash) VALUES (@membership, @tokenHash)",
+            connection);
         command.Parameters.AddWithValue("membership", membership);
         command.Parameters.AddWithValue("tokenHash", tokenHash);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
@@ -157,7 +180,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// membership's stored address (#265) moves back by the same span, since that mail was the address's too: its row,
     /// if it has one (an invitation a test inserted directly has none).
     /// </summary>
-    public async Task MoveInvitationRequestBackAsync(Guid membership, TimeSpan by, CancellationToken cancellationToken)
+    public async Task MoveInvitationRequestBackAsync(
+        Guid membership,
+        TimeSpan by,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         string email;
@@ -185,7 +211,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// now (#294), as a hand-edited row or a database clock that moved back leaves it. The membership row only: the
     /// recipient cooldown of its address is left as it is.
     /// </summary>
-    public async Task SetInvitationRequestedAheadAsync(Guid membership, TimeSpan ahead, CancellationToken cancellationToken)
+    public async Task SetInvitationRequestedAheadAsync(
+        Guid membership,
+        TimeSpan ahead,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -193,7 +222,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             connection);
         command.Parameters.AddWithValue("id", membership);
         command.Parameters.AddWithValue("ahead", ahead);
-        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"There is no membership {membership} whose invitation mail was requested.");
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+            1,
+            $"There is no membership {membership} whose invitation mail was requested.");
     }
 
     /// <summary>
@@ -215,7 +246,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>Time travel for the recipient cooldown (#265): moves the instant the address was last mailed an invitation back by the span given.</summary>
-    public async Task MoveRecipientMailBackAsync(string address, TimeSpan by, CancellationToken cancellationToken)
+    public async Task MoveRecipientMailBackAsync(
+        string address,
+        TimeSpan by,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -223,14 +257,19 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             connection);
         command.Parameters.AddWithValue("id", RecipientIdOf(address));
         command.Parameters.AddWithValue("by", by);
-        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"The address {address} was never mailed an invitation.");
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+            1,
+            $"The address {address} was never mailed an invitation.");
     }
 
     /// <summary>
     /// Sets the instant the address was last mailed an invitation (#326) to the instant given, creating its recipient row
     /// when the address was never mailed, as a row edited by hand or a database clock that moved back would store it.
     /// </summary>
-    public async Task SetRecipientLastMailedAtAsync(string address, DateTimeOffset lastMailedAt, CancellationToken cancellationToken)
+    public async Task SetRecipientLastMailedAtAsync(
+        string address,
+        DateTimeOffset lastMailedAt,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -245,28 +284,42 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Forgets that the address was ever mailed an invitation (#265), so a test that mails it again is not refused by
     /// its cooldown because another test of the class mailed it first. Nothing to forget is fine.
     /// </summary>
-    public async Task ForgetRecipientMailAsync(string address, CancellationToken cancellationToken)
+    public async Task ForgetRecipientMailAsync(
+        string address,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("DELETE FROM organisation.invitation_recipients WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "DELETE FROM organisation.invitation_recipients WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", RecipientIdOf(address));
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBeLessThanOrEqualTo(1);
     }
 
     /// <summary>The instant the address was last mailed an invitation (#265), or null while it has no recipient row.</summary>
-    public async Task<DateTimeOffset?> RecipientLastMailedAtAsync(string address, CancellationToken cancellationToken)
+    public async Task<DateTimeOffset?> RecipientLastMailedAtAsync(
+        string address,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT last_mailed_at FROM organisation.invitation_recipients WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT last_mailed_at FROM organisation.invitation_recipients WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", RecipientIdOf(address));
-        return await command.ExecuteScalarAsync(cancellationToken) is DateTime stored ? new DateTimeOffset(stored, TimeSpan.Zero) : null;
+        return await command.ExecuteScalarAsync(cancellationToken) is DateTime stored ? new DateTimeOffset(
+            stored,
+            TimeSpan.Zero) : null;
     }
 
     /// <summary>
     /// Sets the person's tally of invitation mails sent (#265) to the count given, all on the UTC day given, creating the
     /// row when the person has sent none yet. Pass the day the module counts on, the database's (<see cref="TodayUtcAsync"/>).
     /// </summary>
-    public async Task SetSenderMailsAsync(Guid person, DateOnly day, int count, CancellationToken cancellationToken)
+    public async Task SetSenderMailsAsync(
+        Guid person,
+        DateOnly day,
+        int count,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -282,30 +335,42 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>Time travel for the sender cap (#265): moves the day of the person's tally back by one, as if their mails had been sent yesterday (UTC).</summary>
-    public async Task MoveSenderMailDayBackAsync(Guid person, CancellationToken cancellationToken)
+    public async Task MoveSenderMailDayBackAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
             "UPDATE organisation.invitation_senders SET mail_day = mail_day - 1 WHERE person_id = @person",
             connection);
         command.Parameters.AddWithValue("person", person);
-        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"The person {person} has sent no invitation mail.");
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+            1,
+            $"The person {person} has sent no invitation mail.");
     }
 
     /// <summary>Deletes the person's invitation sender row (#265), if any, as if they had never requested a mail.</summary>
-    public async Task ForgetSenderAsync(Guid person, CancellationToken cancellationToken)
+    public async Task ForgetSenderAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("DELETE FROM organisation.invitation_senders WHERE person_id = @person", connection);
+        await using var command = new NpgsqlCommand(
+            "DELETE FROM organisation.invitation_senders WHERE person_id = @person",
+            connection);
         command.Parameters.AddWithValue("person", person);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>The person's stored tally of invitation mails sent on its counted day (#265).</summary>
-    public async Task<int> SenderMailsThatDayAsync(Guid person, CancellationToken cancellationToken)
+    public async Task<int> SenderMailsThatDayAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT mails_that_day FROM organisation.invitation_senders WHERE person_id = @person", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT mails_that_day FROM organisation.invitation_senders WHERE person_id = @person",
+            connection);
         command.Parameters.AddWithValue("person", person);
         return (int)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"The person {person} has sent no invitation mail."));
     }
@@ -314,7 +379,11 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Sets the pharmacy's tally of invitation mails to the count given, all of them requested on the UTC day given. Pass
     /// the day the module counts on, the database's (<see cref="TodayUtcAsync"/>).
     /// </summary>
-    public async Task SetInvitationMailsAsync(Guid pharmacy, DateOnly day, int count, CancellationToken cancellationToken)
+    public async Task SetInvitationMailsAsync(
+        Guid pharmacy,
+        DateOnly day,
+        int count,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -331,7 +400,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand("SELECT clock_timestamp()", connection);
-        return new DateTimeOffset((DateTime)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException("The database answered no instant.")), TimeSpan.Zero);
+        return new DateTimeOffset(
+            (DateTime)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException("The database answered no instant.")),
+            TimeSpan.Zero);
     }
 
     /// <summary>The database's UTC day, which the module counts invitation mails on (docs/adr/0004).</summary>
@@ -343,68 +414,96 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>Time travel for the daily cap: moves the day of the pharmacy's tally back by one, as if its mails had been requested yesterday (UTC).</summary>
-    public async Task MoveInvitationMailDayBackAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task MoveInvitationMailDayBackAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
             "UPDATE organisation.pharmacies SET invitation_mail_day = invitation_mail_day - 1 WHERE id = @id AND invitation_mail_day IS NOT NULL",
             connection);
         command.Parameters.AddWithValue("id", pharmacy);
-        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"There is no pharmacy {pharmacy} that has counted an invitation mail.");
+        (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+            1,
+            $"There is no pharmacy {pharmacy} that has counted an invitation mail.");
     }
 
     /// <summary>The pharmacy's stored tally of invitation mails on its counted day.</summary>
-    public async Task<int> InvitationMailsThatDayAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<int> InvitationMailsThatDayAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT invitation_mails_that_day FROM organisation.pharmacies WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT invitation_mails_that_day FROM organisation.pharmacies WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", pharmacy);
         return (int)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"There is no pharmacy {pharmacy}."));
     }
 
     /// <summary>The UTC day the pharmacy's stored tally of invitation mails counts (#294), or null while it has counted none.</summary>
-    public async Task<DateOnly?> InvitationMailDayAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<DateOnly?> InvitationMailDayAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT invitation_mail_day FROM organisation.pharmacies WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT invitation_mail_day FROM organisation.pharmacies WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", pharmacy);
         var day = await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"There is no pharmacy {pharmacy}.");
         return day is DBNull ? null : (DateOnly)day;
     }
 
     /// <summary>The pharmacy row's version (<c>xmin</c>), which every update of the row moves on.</summary>
-    public async Task<long> PharmacyRowVersionAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<long> PharmacyRowVersionAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT xmin::text::bigint FROM organisation.pharmacies WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT xmin::text::bigint FROM organisation.pharmacies WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", pharmacy);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"There is no pharmacy {pharmacy}."));
     }
 
     /// <summary>The invitation version the membership's mail was recorded for, or null while none was.</summary>
-    public async Task<int?> InvitationMailedForAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task<int?> InvitationMailedForAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT invitation_mailed_for FROM organisation.memberships WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT invitation_mailed_for FROM organisation.memberships WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", membership);
         var mailedFor = await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"There is no membership {membership}.");
         return mailedFor is DBNull ? null : (int)mailedFor;
     }
 
     /// <summary>The number of the pharmacy's memberships, whatever their status.</summary>
-    public async Task<long> MembershipsOfAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<long> MembershipsOfAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM organisation.memberships WHERE pharmacy_id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM organisation.memberships WHERE pharmacy_id = @id",
+            connection);
         command.Parameters.AddWithValue("id", pharmacy);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
     /// <summary>The token hashes of the membership's stored links, in hash order; empty when it keeps none.</summary>
-    public async Task<List<string>> TokenHashesAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task<List<string>> TokenHashesAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand($"SELECT {LinkHashes} FROM organisation.memberships m WHERE m.id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            $"SELECT {LinkHashes} FROM organisation.memberships m WHERE m.id = @id",
+            connection);
         command.Parameters.AddWithValue("id", membership);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         (await reader.ReadAsync(cancellationToken)).ShouldBeTrue($"There is no membership {membership}.");
@@ -412,7 +511,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The statuses of the pharmacy's memberships of the address, oldest first.</summary>
-    public async Task<List<string>> StatusesOfAsync(Guid pharmacy, string email, CancellationToken cancellationToken)
+    public async Task<List<string>> StatusesOfAsync(
+        Guid pharmacy,
+        string email,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -452,7 +554,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The person's active memberships in every pharmacy, oldest first.</summary>
-    public async Task<List<ActiveMembership>> ActiveMembershipsOfAsync(Guid person, CancellationToken cancellationToken)
+    public async Task<List<ActiveMembership>> ActiveMembershipsOfAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -470,7 +574,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The membership's status, person, name and link hashes as stored: what accepting an invitation writes.</summary>
-    public async Task<StoredMember> MemberAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task<StoredMember> MemberAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -487,10 +593,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The membership's address as stored; none once an erasure forgot it (#115).</summary>
-    public async Task<string?> EmailOfMembershipAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task<string?> EmailOfMembershipAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT email FROM organisation.memberships WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT email FROM organisation.memberships WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", membership);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         (await reader.ReadAsync(cancellationToken)).ShouldBeTrue($"There is no membership {membership}.");
@@ -498,10 +608,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The ids of every membership, in any pharmacy and status, whose stored address is <paramref name="address"/>.</summary>
-    public async Task<List<Guid>> MembershipIdsWithEmailAsync(string address, CancellationToken cancellationToken)
+    public async Task<List<Guid>> MembershipIdsWithEmailAsync(
+        string address,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT id FROM organisation.memberships WHERE email = @email ORDER BY id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT id FROM organisation.memberships WHERE email = @email ORDER BY id",
+            connection);
         command.Parameters.AddWithValue("email", address);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         List<Guid> ids = [];
@@ -514,7 +628,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>Ends the membership by hand, past the aggregate, so a test can leave a pharmacy with another manager only.</summary>
-    public async Task EndMembershipByHandAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task EndMembershipByHandAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -525,7 +641,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The membership's status, role, job function and end as stored.</summary>
-    public async Task<StoredMembership> MembershipAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task<StoredMembership> MembershipAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -542,7 +660,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The number of the pharmacy's memberships that are active and hold the role Manager.</summary>
-    public async Task<long> ActiveManagersAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<long> ActiveManagersAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -553,19 +673,27 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The number of pharmacies stored under the name.</summary>
-    public async Task<long> PharmaciesNamedAsync(string name, CancellationToken cancellationToken)
+    public async Task<long> PharmaciesNamedAsync(
+        string name,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM organisation.pharmacies WHERE name = @name", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM organisation.pharmacies WHERE name = @name",
+            connection);
         command.Parameters.AddWithValue("name", name);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
     /// <summary>The pharmacy row's PostgreSQL row version (<c>xmin</c>), which every update of the row moves on.</summary>
-    public async Task<string> RowVersionAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<string> RowVersionAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT xmin::text FROM organisation.pharmacies WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT xmin::text FROM organisation.pharmacies WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", pharmacy);
         return (string)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"There is no pharmacy {pharmacy}."));
     }
@@ -575,19 +703,27 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// waits after it has loaded the pharmacy until the transaction ends. <c>FOR UPDATE</c> locks the rows without
     /// moving their row version, so what the requests loaded stays current. Disposing the lock closes its connection.
     /// </summary>
-    public async Task<PharmacyLock> LockPharmacyAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<PharmacyLock> LockPharmacyAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         var connection = await OpenAsync(cancellationToken);
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var row = new NpgsqlCommand("SELECT 1 FROM organisation.pharmacies WHERE id = @id FOR UPDATE", connection, transaction))
+            await using (var row = new NpgsqlCommand(
+                "SELECT 1 FROM organisation.pharmacies WHERE id = @id FOR UPDATE",
+                connection,
+                transaction))
             {
                 row.Parameters.AddWithValue("id", pharmacy);
                 (await row.ExecuteScalarAsync(cancellationToken)).ShouldNotBeNull();
             }
 
-            await using (var memberships = new NpgsqlCommand("SELECT 1 FROM organisation.memberships WHERE pharmacy_id = @id FOR UPDATE", connection, transaction))
+            await using (var memberships = new NpgsqlCommand(
+                "SELECT 1 FROM organisation.memberships WHERE pharmacy_id = @id FOR UPDATE",
+                connection,
+                transaction))
             {
                 memberships.Parameters.AddWithValue("id", pharmacy);
                 await memberships.ExecuteNonQueryAsync(cancellationToken);
@@ -612,7 +748,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var table = new NpgsqlCommand("LOCK TABLE organisation.invitation_recipients IN SHARE MODE", connection, transaction))
+            await using (var table = new NpgsqlCommand(
+                "LOCK TABLE organisation.invitation_recipients IN SHARE MODE",
+                connection,
+                transaction))
             {
                 await table.ExecuteNonQueryAsync(cancellationToken);
             }
@@ -631,16 +770,23 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// inserts or locks that recipient waits for it until the transaction ends; a request for any other address does
     /// not. Disposing the lock rolls the row back and closes its connection.
     /// </summary>
-    public async Task<PharmacyLock> HoldNewInvitationRecipientAsync(string address, CancellationToken cancellationToken)
+    public async Task<PharmacyLock> HoldNewInvitationRecipientAsync(
+        string address,
+        CancellationToken cancellationToken)
     {
         var connection = await OpenAsync(cancellationToken);
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var row = new NpgsqlCommand("INSERT INTO organisation.invitation_recipients (id, last_mailed_at) VALUES (@id, '-infinity')", connection, transaction))
+            await using (var row = new NpgsqlCommand(
+                "INSERT INTO organisation.invitation_recipients (id, last_mailed_at) VALUES (@id, '-infinity')",
+                connection,
+                transaction))
             {
                 row.Parameters.AddWithValue("id", RecipientIdOf(address));
-                (await row.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1, $"The address {address} has a recipient row already.");
+                (await row.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(
+                    1,
+                    $"The address {address} has a recipient row already.");
             }
 
             return new PharmacyLock(connection, transaction);
@@ -658,13 +804,18 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// transaction ends; a request for any other address does not. The key names the address by its recipient id, never
     /// in clear, and must match <c>ErasureLocks.AddressKey</c>. Disposing the lock releases it and closes its connection.
     /// </summary>
-    public async Task<PharmacyLock> HoldErasureAddressAsync(string address, CancellationToken cancellationToken)
+    public async Task<PharmacyLock> HoldErasureAddressAsync(
+        string address,
+        CancellationToken cancellationToken)
     {
         var connection = await OpenAsync(cancellationToken);
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, transaction))
+            await using (var hold = new NpgsqlCommand(
+                "SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))",
+                connection,
+                transaction))
             {
                 hold.Parameters.AddWithValue("key", ErasureAddressKey(address));
                 await hold.ExecuteNonQueryAsync(cancellationToken);
@@ -684,13 +835,18 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// request, an acceptance and a registration of the person take, so each waits for it until the transaction ends. The
     /// key must match <c>ErasureLocks.PersonKey</c>. Disposing the lock releases it and closes its connection.
     /// </summary>
-    public async Task<PharmacyLock> HoldErasurePersonAsync(Guid person, CancellationToken cancellationToken)
+    public async Task<PharmacyLock> HoldErasurePersonAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var connection = await OpenAsync(cancellationToken);
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, transaction))
+            await using (var hold = new NpgsqlCommand(
+                "SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))",
+                connection,
+                transaction))
             {
                 hold.Parameters.AddWithValue("key", $"organisation.erasure-person:{person:D}");
                 await hold.ExecuteNonQueryAsync(cancellationToken);
@@ -710,13 +866,18 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// that locks that sender waits for it until the transaction ends; a request of any other sender does not. The person
     /// must have a row already. Disposing the lock closes its connection.
     /// </summary>
-    public async Task<PharmacyLock> HoldInvitationSenderAsync(Guid person, CancellationToken cancellationToken)
+    public async Task<PharmacyLock> HoldInvitationSenderAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         var connection = await OpenAsync(cancellationToken);
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var row = new NpgsqlCommand("SELECT 1 FROM organisation.invitation_senders WHERE person_id = @person FOR UPDATE", connection, transaction))
+            await using (var row = new NpgsqlCommand(
+                "SELECT 1 FROM organisation.invitation_senders WHERE person_id = @person FOR UPDATE",
+                connection,
+                transaction))
             {
                 row.Parameters.AddWithValue("person", person);
                 (await row.ExecuteScalarAsync(cancellationToken)).ShouldNotBeNull($"The person {person} has sent no invitation mail.");
@@ -742,7 +903,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         try
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using (var table = new NpgsqlCommand("LOCK TABLE organisation.invitation_senders IN ACCESS EXCLUSIVE MODE", connection, transaction))
+            await using (var table = new NpgsqlCommand(
+                "LOCK TABLE organisation.invitation_senders IN ACCESS EXCLUSIVE MODE",
+                connection,
+                transaction))
             {
                 await table.ExecuteNonQueryAsync(cancellationToken);
             }
@@ -764,23 +928,40 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// row behind the first is blocked by the first, not by the gate. A backend queued on a table, the gate's or a counted
     /// request's, is never counted, whoever sent it.
     /// </summary>
-    public Task WaitUntilBlockedAsync(PharmacyLock gate, int expected, CancellationToken cancellationToken) =>
+    public Task WaitUntilBlockedAsync(
+        PharmacyLock gate,
+        int expected,
+        CancellationToken cancellationToken) =>
         WaitUntilBlockedAsync(gate, expected, TimeSpan.FromSeconds(30), cancellationToken);
 
     /// <summary>As above, failing the test when they do not within <paramref name="within"/>.</summary>
-    public async Task WaitUntilBlockedAsync(PharmacyLock gate, int expected, TimeSpan within, CancellationToken cancellationToken) =>
+    public async Task WaitUntilBlockedAsync(
+        PharmacyLock gate,
+        int expected,
+        TimeSpan within,
+        CancellationToken cancellationToken) =>
         (await TryWaitUntilBlockedAsync(gate, expected, within, cancellationToken)).ShouldBeTrue(NeverWaited);
 
     /// <summary>
     /// As above, answering whether the given number of backends wait for the gate within <paramref name="within"/>
     /// instead of failing the test when they do not.
     /// </summary>
-    public Task<bool> TryWaitUntilBlockedAsync(PharmacyLock gate, int expected, TimeSpan within, CancellationToken cancellationToken) =>
+    public Task<bool> TryWaitUntilBlockedAsync(
+        PharmacyLock gate,
+        int expected,
+        TimeSpan within,
+        CancellationToken cancellationToken) =>
         TryWaitUntilAsync(BehindRowsAndKeys(gate), expected, within, cancellationToken);
 
     /// <summary>Polls until at least one backend waits for the gate's rows or keys, and fails the test when none does within 30 seconds.</summary>
-    public async Task WaitUntilAnyBlockedAsync(PharmacyLock gate, CancellationToken cancellationToken) =>
-        (await BlockedWithinAsync(BehindRowsAndKeys(gate), 1, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
+    public async Task WaitUntilAnyBlockedAsync(
+        PharmacyLock gate,
+        CancellationToken cancellationToken) =>
+        (await BlockedWithinAsync(
+            BehindRowsAndKeys(gate),
+            1,
+            TimeSpan.FromSeconds(30),
+            cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
 
     /// <summary>
     /// For a gate that locks a whole table (<see cref="LockInvitationSendersAsync"/>, <see cref="LockInvitationRecipientsAsync"/>):
@@ -790,20 +971,46 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// (ADR 0036), or when it waits behind one so counted through rows and keys. An invitation of another address,
     /// another test's, waits at the same gate but holds no key of these, so it is not counted.
     /// </summary>
-    public Task WaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, CancellationToken cancellationToken) =>
+    public Task WaitUntilBlockedAsync(
+        PharmacyLock gate,
+        IReadOnlyCollection<string> addresses,
+        int expected,
+        CancellationToken cancellationToken) =>
         WaitUntilBlockedAsync(gate, addresses, expected, TimeSpan.FromSeconds(30), cancellationToken);
 
     /// <summary>As above, failing the test when they do not within <paramref name="within"/>.</summary>
-    public async Task WaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, TimeSpan within, CancellationToken cancellationToken) =>
-        (await TryWaitUntilBlockedAsync(gate, addresses, expected, within, cancellationToken)).ShouldBeTrue(NeverWaited);
+    public async Task WaitUntilBlockedAsync(
+        PharmacyLock gate,
+        IReadOnlyCollection<string> addresses,
+        int expected,
+        TimeSpan within,
+        CancellationToken cancellationToken) =>
+        (await TryWaitUntilBlockedAsync(
+            gate,
+            addresses,
+            expected,
+            within,
+            cancellationToken)).ShouldBeTrue(NeverWaited);
 
     /// <summary>As above, answering whether they wait within <paramref name="within"/> instead of failing the test.</summary>
-    public Task<bool> TryWaitUntilBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, int expected, TimeSpan within, CancellationToken cancellationToken) =>
+    public Task<bool> TryWaitUntilBlockedAsync(
+        PharmacyLock gate,
+        IReadOnlyCollection<string> addresses,
+        int expected,
+        TimeSpan within,
+        CancellationToken cancellationToken) =>
         TryWaitUntilAsync(BehindAddresses(gate, addresses), expected, within, cancellationToken);
 
     /// <summary>Polls until at least one backend of the test's <paramref name="addresses"/> waits for the gate, and fails the test when none does within 30 seconds.</summary>
-    public async Task WaitUntilAnyBlockedAsync(PharmacyLock gate, IReadOnlyCollection<string> addresses, CancellationToken cancellationToken) =>
-        (await BlockedWithinAsync(BehindAddresses(gate, addresses), 1, TimeSpan.FromSeconds(30), cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
+    public async Task WaitUntilAnyBlockedAsync(
+        PharmacyLock gate,
+        IReadOnlyCollection<string> addresses,
+        CancellationToken cancellationToken) =>
+        (await BlockedWithinAsync(
+            BehindAddresses(gate, addresses),
+            1,
+            TimeSpan.FromSeconds(30),
+            cancellationToken)).ShouldBeGreaterThanOrEqualTo(1L, "no request ever waited for the gate");
 
     /// <summary>
     /// The backends that wait directly for a row, transaction or key the gate's backend holds and hold a lock on the
@@ -811,7 +1018,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// their open transaction before they came to wait for the gate's rows. A backend queued on a table the gate holds
     /// is not counted, whatever else it holds (#561).
     /// </summary>
-    public async Task<long> WaitersHoldingIncomingEnvelopesAsync(PharmacyLock gate, CancellationToken cancellationToken)
+    public async Task<long> WaitersHoldingIncomingEnvelopesAsync(
+        PharmacyLock gate,
+        CancellationToken cancellationToken)
     {
         Ensure.That(gate).IsNotNull();
         await using var connection = await OpenAsync(cancellationToken);
@@ -824,7 +1033,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// The mail requests of the pharmacy the service holds, handled or not: the envelopes of InvitationMailRequestedV1 in
     /// its durable inbox and its dead letters whose body names the pharmacy's id.
     /// </summary>
-    public async Task<long> MailRequestsOfPharmacyAsync(Guid pharmacy, CancellationToken cancellationToken)
+    public async Task<long> MailRequestsOfPharmacyAsync(
+        Guid pharmacy,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -844,7 +1055,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     public async Task<long> DeadlocksAsync(CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()",
+            connection);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
 
@@ -859,7 +1072,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         var stableSince = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(stableSince) < TimeSpan.FromSeconds(2))
         {
-            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(TimeSpan.FromSeconds(30), "the organisation database's deadlock count never settled");
+            TimeProvider.System.GetElapsedTime(started).ShouldBeLessThan(
+                TimeSpan.FromSeconds(30),
+                "the organisation database's deadlock count never settled");
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
             var now = await DeadlocksAsync(cancellationToken);
             if (now != deadlocks)
@@ -876,7 +1091,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Polls the organisation database's deadlock count until it rose above the given one, and fails the test when it
     /// does not within 30 seconds. A backend reports its statistics when it goes idle, up to about ten seconds late.
     /// </summary>
-    public async Task ShouldHaveDeadlockedSinceAsync(long before, CancellationToken cancellationToken)
+    public async Task ShouldHaveDeadlockedSinceAsync(
+        long before,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         var deadlocks = await DeadlocksAsync(cancellationToken);
@@ -886,7 +1103,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             deadlocks = await DeadlocksAsync(cancellationToken);
         }
 
-        deadlocks.ShouldBeGreaterThan(before, "the request never ended in a deadlock, so the test never exercised the path it guards");
+        deadlocks.ShouldBeGreaterThan(
+            before,
+            "the request never ended in a deadlock, so the test never exercised the path it guards");
     }
 
     /// <summary>
@@ -895,11 +1114,17 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// the test when there is none within 30 seconds. Wolverine keeps a handled envelope for a while, so it is found also
     /// once the mail is out.
     /// </summary>
-    public Task<MailRequestEnvelope> MailRequestEnvelopeAsync(Guid membership, CancellationToken cancellationToken) =>
+    public Task<MailRequestEnvelope> MailRequestEnvelopeAsync(
+        Guid membership,
+        CancellationToken cancellationToken) =>
         MailRequestEnvelopeAsync(membership, minimumAttempts: 0, TimeSpan.FromSeconds(30), cancellationToken);
 
     /// <summary>As above, once the envelope has been tried at least <paramref name="minimumAttempts"/> times.</summary>
-    public async Task<MailRequestEnvelope> MailRequestEnvelopeAsync(Guid membership, int minimumAttempts, TimeSpan within, CancellationToken cancellationToken)
+    public async Task<MailRequestEnvelope> MailRequestEnvelopeAsync(
+        Guid membership,
+        int minimumAttempts,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
@@ -917,11 +1142,12 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             {
                 if (await reader.ReadAsync(cancellationToken))
                 {
-                    var envelope = new MailRequestEnvelope(reader.GetGuid(0), reader.GetString(1), reader.GetInt32(2), MessageJson(reader.GetFieldValue<byte[]>(3)));
-                    if (envelope.Attempts >= minimumAttempts)
-                    {
-                        return envelope;
-                    }
+                    var envelope = new MailRequestEnvelope(
+                        reader.GetGuid(0),
+                        reader.GetString(1),
+                        reader.GetInt32(2),
+                        MessageJson(reader.GetFieldValue<byte[]>(3)));
+                    if (envelope.Attempts >= minimumAttempts) return envelope;
                 }
             }
 
@@ -939,7 +1165,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// owns it, it was tried, its status moved on, or it left the inbox (dead-lettered or handled and dropped). Fails the
     /// test when it is still waiting after <paramref name="within"/>.
     /// </summary>
-    public async Task WaitUntilTakenAsync(Guid envelope, TimeSpan within, CancellationToken cancellationToken)
+    public async Task WaitUntilTakenAsync(
+        Guid envelope,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
@@ -949,10 +1178,7 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
                 "SELECT count(*) FROM wolverine.wolverine_incoming_envelopes WHERE id = @id AND status = 'Incoming' AND owner_id = 0 AND attempts = 0",
                 connection);
             command.Parameters.AddWithValue("id", envelope);
-            if ((long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L) == 0)
-            {
-                return;
-            }
+            if ((long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L) == 0) return;
 
             if (TimeProvider.System.GetElapsedTime(started) >= within)
             {
@@ -968,7 +1194,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// membership, and answers the row: its id, its exception message, its message's JSON and the whole row as JSON text
     /// with the body escaped. Fails the test when there is none within <paramref name="within"/>.
     /// </summary>
-    public async Task<MailRequestDeadLetter> MailRequestDeadLetterAsync(Guid membership, TimeSpan within, CancellationToken cancellationToken)
+    public async Task<MailRequestDeadLetter> MailRequestDeadLetterAsync(
+        Guid membership,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
@@ -1013,7 +1242,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// The exception message of the membership's dead-lettered mail request, or null while
     /// <c>wolverine.wolverine_dead_letters</c> holds none for it; asks once, without waiting.
     /// </summary>
-    public async Task<string?> MailRequestDeadLetterReasonAsync(Guid membership, CancellationToken cancellationToken)
+    public async Task<string?> MailRequestDeadLetterReasonAsync(
+        Guid membership,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -1033,7 +1264,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// owner 0, no attempts), as a node that died while handling it leaves it; the durability agent recovers it and
     /// delivers it again. Used on a handled mail request, it delivers that request a second time.
     /// </summary>
-    public async Task RedeliverAsync(Guid envelope, CancellationToken cancellationToken)
+    public async Task RedeliverAsync(
+        Guid envelope,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -1047,7 +1280,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Writes a pending erasure of the person by hand (#514), as the request logs it, but without its confirmation mail
     /// request: nothing handles it, so it stays pending for as long as the test needs.
     /// </summary>
-    public async Task<Guid> InsertPendingErasureAsync(Guid person, Guid requestedBy, CancellationToken cancellationToken)
+    public async Task<Guid> InsertPendingErasureAsync(
+        Guid person,
+        Guid requestedBy,
+        CancellationToken cancellationToken)
     {
         var erasure = Guid.CreateVersion7();
         await using var connection = await OpenAsync(cancellationToken);
@@ -1065,10 +1301,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>How many erasures in the log hold the person, that is, are pending for them (#514).</summary>
-    public async Task<long> PendingErasuresOfAsync(Guid person, CancellationToken cancellationToken)
+    public async Task<long> PendingErasuresOfAsync(
+        Guid person,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM organisation.erasures WHERE person_id = @person", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM organisation.erasures WHERE person_id = @person",
+            connection);
         command.Parameters.AddWithValue("person", person);
         return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
     }
@@ -1078,7 +1318,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// its body holding the erasure's id, and answers the dead letter's id. Fails the test when there is none within
     /// <paramref name="within"/>.
     /// </summary>
-    public async Task<Guid> ErasureConfirmationDeadLetterAsync(Guid erasure, TimeSpan within, CancellationToken cancellationToken)
+    public async Task<Guid> ErasureConfirmationDeadLetterAsync(
+        Guid erasure,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         var started = TimeProvider.System.GetTimestamp();
@@ -1093,10 +1336,7 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
                 connection);
             command.Parameters.AddWithValue("type", ErasureConfirmationType);
             command.Parameters.AddWithValue("erasure", erasure.ToString("D"));
-            if (await command.ExecuteScalarAsync(cancellationToken) is Guid deadLetter)
-            {
-                return deadLetter;
-            }
+            if (await command.ExecuteScalarAsync(cancellationToken) is Guid deadLetter) return deadLetter;
 
             if (TimeProvider.System.GetElapsedTime(started) >= within)
             {
@@ -1111,7 +1351,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// The dead letters of the service whose body holds the id in its D form, as Wolverine's JSON writes a Guid, each as
     /// <c>&lt;message type&gt; (replayable: &lt;bool&gt;)</c>; asks once, without waiting.
     /// </summary>
-    public async Task<List<string>> DeadLettersHoldingAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<List<string>> DeadLettersHoldingAsync(
+        Guid id,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -1132,10 +1374,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>Marks the dead letter replayable, so Wolverine delivers it again.</summary>
-    public async Task ReplayAsync(Guid deadLetter, CancellationToken cancellationToken)
+    public async Task ReplayAsync(
+        Guid deadLetter,
+        CancellationToken cancellationToken)
     {
         await using var connection = await OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("UPDATE wolverine.wolverine_dead_letters SET replayable = true WHERE id = @id", connection);
+        await using var command = new NpgsqlCommand(
+            "UPDATE wolverine.wolverine_dead_letters SET replayable = true WHERE id = @id",
+            connection);
         command.Parameters.AddWithValue("id", deadLetter);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);
     }
@@ -1152,7 +1398,10 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     private static string MessageJson(byte[] envelope)
     {
         var end = Array.LastIndexOf(envelope, (byte)'}');
-        for (var start = Array.IndexOf(envelope, (byte)'{'); start >= 0 && start < end; start = Array.IndexOf(envelope, (byte)'{', start + 1))
+        for (var start = Array.IndexOf(envelope, (byte)'{'); start >= 0 && start < end; start = Array.IndexOf(
+            envelope,
+            (byte)'{',
+            start + 1))
         {
             var candidate = envelope.AsMemory(start, end - start + 1);
             try
@@ -1181,14 +1430,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         // The key's length, 8, then the key.
         byte[] key = [8, .. "attempts"u8];
         var at = envelope.AsSpan().IndexOf(key);
-        if (at < 0)
-        {
-            return 0;
-        }
+        if (at < 0) return 0;
 
         var length = envelope[at + key.Length];
         var value = Encoding.UTF8.GetString(envelope, at + key.Length + 1, length);
-        int.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var attempts).ShouldBeTrue($"the envelope's attempts header is no number: {value}");
+        int.TryParse(
+            value,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var attempts).ShouldBeTrue($"the envelope's attempts header is no number: {value}");
         return attempts;
     }
 
@@ -1214,7 +1463,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>The count of the backends of the addresses behind a table gate (<see cref="GateWaiters.BehindAddresses"/>).</summary>
-    private static (string Sql, NpgsqlParameter[] Parameters) BehindAddresses(PharmacyLock gate, IReadOnlyCollection<string> addresses)
+    private static (string Sql, NpgsqlParameter[] Parameters) BehindAddresses(
+        PharmacyLock gate,
+        IReadOnlyCollection<string> addresses)
     {
         Ensure.That(gate).IsNotNull();
         Ensure.That(addresses).IsNotNull();
@@ -1222,7 +1473,9 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
             GateWaiters.BehindAddresses,
             [
                 new NpgsqlParameter("gate", gate.ProcessId),
-                new NpgsqlParameter("keys", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = addresses.Select(ErasureAddressKey).ToArray() },
+                new NpgsqlParameter(
+                    "keys",
+                    NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = addresses.Select(ErasureAddressKey).ToArray() },
             ]);
     }
 
@@ -1230,13 +1483,14 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// Answers whether the query counts <paramref name="expected"/> backends within <paramref name="within"/>, and fails
     /// the test when it counts more.
     /// </summary>
-    private async Task<bool> TryWaitUntilAsync((string Sql, NpgsqlParameter[] Parameters) behind, int expected, TimeSpan within, CancellationToken cancellationToken)
+    private async Task<bool> TryWaitUntilAsync(
+        (string Sql, NpgsqlParameter[] Parameters) behind,
+        int expected,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         var blocked = await BlockedWithinAsync(behind, expected, within, cancellationToken);
-        if (blocked < expected)
-        {
-            return false;
-        }
+        if (blocked < expected) return false;
 
         blocked.ShouldBe(expected);
         return true;
@@ -1246,7 +1500,11 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     /// The number of backends the query counts, polled until it reaches <paramref name="atLeast"/> or
     /// <paramref name="within"/> has passed, whichever comes first.
     /// </summary>
-    private async Task<long> BlockedWithinAsync((string Sql, NpgsqlParameter[] Parameters) behind, int atLeast, TimeSpan within, CancellationToken cancellationToken)
+    private async Task<long> BlockedWithinAsync(
+        (string Sql, NpgsqlParameter[] Parameters) behind,
+        int atLeast,
+        TimeSpan within,
+        CancellationToken cancellationToken)
     {
         var deadline = TimeProvider.System.GetUtcNow() + within;
         await using var connection = await OpenAsync(cancellationToken);
@@ -1256,10 +1514,7 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         while (true)
         {
             var blocked = (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
-            if (blocked >= atLeast || TimeProvider.System.GetUtcNow() >= deadline)
-            {
-                return blocked;
-            }
+            if (blocked >= atLeast || TimeProvider.System.GetUtcNow() >= deadline) return blocked;
 
             await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
         }
@@ -1283,20 +1538,40 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
     }
 
     /// <summary>An envelope of the service's durable inbox as the tests read it: its message's JSON.</summary>
-    internal sealed record MailRequestEnvelope(Guid Id, string ReceivedAt, int Attempts, string Body);
+    internal sealed record MailRequestEnvelope(
+        Guid Id,
+        string ReceivedAt,
+        int Attempts,
+        string Body);
 
     /// <summary>
     /// A dead letter as the tests read it: its message's JSON, the whole row as JSON text with the body escaped, its
     /// exception's type and the attempts its envelope had been tried when it was dead-lettered.
     /// </summary>
-    internal sealed record MailRequestDeadLetter(Guid Id, string ExceptionMessage, string Body, string Row, string ExceptionType, int Attempts);
+    internal sealed record MailRequestDeadLetter(
+        Guid Id,
+        string ExceptionMessage,
+        string Body,
+        string Row,
+        string ExceptionType,
+        int Attempts);
 
     /// <summary>An active membership as the tests read it back: its id and its pharmacy.</summary>
-    internal sealed record ActiveMembership(Guid Id, Guid PharmacyId);
+    internal sealed record ActiveMembership(
+        Guid Id,
+        Guid PharmacyId);
 
     /// <summary>A membership row as the tests read it back after accepting.</summary>
-    internal sealed record StoredMember(string Status, Guid? Person, string? Name, IReadOnlyList<string> TokenHashes);
+    internal sealed record StoredMember(
+        string Status,
+        Guid? Person,
+        string? Name,
+        IReadOnlyList<string> TokenHashes);
 
     /// <summary>A membership row as the tests read it back.</summary>
-    internal sealed record StoredMembership(string Status, string Role, string JobFunction, DateTimeOffset? EndedAt);
+    internal sealed record StoredMembership(
+        string Status,
+        string Role,
+        string JobFunction,
+        DateTimeOffset? EndedAt);
 }

@@ -22,7 +22,10 @@ public class SmtpMailSenderTests
     [Fact]
     public void The_message_has_its_sender_recipient_subject_and_one_plain_text_part()
     {
-        var mail = new OutgoingMail("anna@example.org", "Einladung zu Apotheke am Markt", "Guten Tag,\nein Link: https://app.example/x");
+        var mail = new OutgoingMail(
+            "anna@example.org",
+            "Einladung zu Apotheke am Markt",
+            "Guten Tag,\nein Link: https://app.example/x");
 
         var message = SmtpMailSender.Compose(mail, From);
 
@@ -37,7 +40,9 @@ public class SmtpMailSenderTests
     [Fact]
     public void A_subject_that_carries_a_header_adds_no_header()
     {
-        var message = SmtpMailSender.Compose(new OutgoingMail("anna@example.org", "Einladung\r\nBcc: x@example.org", "Text"), From);
+        var message = SmtpMailSender.Compose(
+            new OutgoingMail("anna@example.org", "Einladung\r\nBcc: x@example.org", "Text"),
+            From);
 
         message.Bcc.ShouldBeEmpty();
         message.Headers.Contains(HeaderId.Bcc).ShouldBeFalse();
@@ -51,9 +56,13 @@ public class SmtpMailSenderTests
     public async Task A_recipient_the_server_refuses_fails_with_its_codes_and_without_the_address()
     {
         await using var server = new SmtpTestServer(refuse: ("RCPT", "550 5.1.1 <{0}>: Recipient address rejected"));
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")));
+        var sender = new SmtpMailSender(Settings.Of(
+            (ServerKey, server.ConnectionString),
+            (FromKey, "noreply@example.com")));
 
-        var refused = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         refused.Message.ShouldContain("550", Case.Sensitive);
         refused.Message.ShouldNotContain("anna@example.org", Case.Insensitive);
@@ -65,9 +74,13 @@ public class SmtpMailSenderTests
     {
         // No status code: MailKit throws SmtpProtocolException, not SmtpCommandException.
         await using var server = new SmtpTestServer(refuse: ("RCPT", "XYZ <{0}>: " + ServerText));
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")));
+        var sender = new SmtpMailSender(Settings.Of(
+            (ServerKey, server.ConnectionString),
+            (FromKey, "noreply@example.com")));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }
@@ -77,9 +90,13 @@ public class SmtpMailSenderTests
     {
         // The reset surfaces as an IOException from the socket's read.
         await using var server = SmtpTestServer.Resetting("RCPT");
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")));
+        var sender = new SmtpMailSender(Settings.Of(
+            (ServerKey, server.ConnectionString),
+            (FromKey, "noreply@example.com")));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
     }
@@ -92,7 +109,9 @@ public class SmtpMailSenderTests
         var tls = server.ConnectionString.Replace("smtp://", "smtps://", StringComparison.Ordinal);
         var sender = new SmtpMailSender(Settings.Of((ServerKey, tls), (FromKey, "noreply@example.com")));
 
-        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(Invitation, TestContext.Current.CancellationToken));
+        var failed = await Should.ThrowAsync<MailNotSentException>(() => sender.SendAsync(
+            Invitation,
+            TestContext.Current.CancellationToken));
 
         ShouldNameNeitherTheServersTextNorTheRecipient(failed);
         failed.Message.ShouldNotContain("test ESMTP", Case.Insensitive);
@@ -101,10 +120,14 @@ public class SmtpMailSenderTests
     [Fact]
     public async Task Without_a_sender_address_sending_fails_naming_the_setting()
     {
-        var sender = new SmtpMailSender(Settings.Of(("ConnectionStrings:mail", "smtp://localhost:1"), ("Mail:From", null)));
+        var sender = new SmtpMailSender(Settings.Of(
+            ("ConnectionStrings:mail", "smtp://localhost:1"),
+            ("Mail:From", null)));
 
         var refused = await Should.ThrowAsync<InvalidOperationException>(
-            () => sender.SendAsync(new OutgoingMail("anna@example.org", "Betreff", "Text"), TestContext.Current.CancellationToken));
+            () => sender.SendAsync(
+                new OutgoingMail("anna@example.org", "Betreff", "Text"),
+                TestContext.Current.CancellationToken));
 
         refused.Message.ShouldContain("Mail:From");
     }
@@ -135,7 +158,9 @@ public class SmtpMailSenderTests
     {
         await using var server = new SmtpTestServer("EHLO", "MAIL", "RCPT");
         var time = new FakeTimeProvider();
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")), time);
+        var sender = new SmtpMailSender(
+            Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")),
+            time);
         var cancellationToken = TestContext.Current.CancellationToken;
 
         var sending = sender.SendAsync(Invitation, CancellationToken.None);
@@ -158,7 +183,9 @@ public class SmtpMailSenderTests
     public async Task A_send_that_has_started_is_not_cancelled_by_the_callers_token()
     {
         await using var server = new SmtpTestServer("EHLO");
-        var sender = new SmtpMailSender(Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")), new FakeTimeProvider());
+        var sender = new SmtpMailSender(
+            Settings.Of((ServerKey, server.ConnectionString), (FromKey, "noreply@example.com")),
+            new FakeTimeProvider());
         var cancellationToken = TestContext.Current.CancellationToken;
         using var caller = new CancellationTokenSource();
 
@@ -168,7 +195,9 @@ public class SmtpMailSenderTests
         await Task.WhenAny(sending, Task.Delay(TimeSpan.FromSeconds(1), cancellationToken));
         server.Release("EHLO");
 
-        await sending.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await sending.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         sending.Status.ShouldBe(TaskStatus.RanToCompletion, "The caller's token cancelled a send that had started.");
         server.Recipients.ShouldBe(["anna@example.org"]);
         server.Messages.ShouldHaveSingleItem();

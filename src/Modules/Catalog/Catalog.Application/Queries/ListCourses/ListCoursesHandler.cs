@@ -5,10 +5,14 @@ using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Thumbnails;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.ListCourses;
 
-public sealed class ListCoursesHandler(ICourseVersionStore versions, IBlobUrls urls)
+public sealed class ListCoursesHandler(
+    ICourseVersionStore versions,
+    IBlobUrls urls)
     : IQueryHandler<ListCourses, Result<PagedResult<CatalogCourseDto>, ApiError>>
 {
-    public async Task<Result<PagedResult<CatalogCourseDto>, ApiError>> HandleAsync(ListCourses query, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<CatalogCourseDto>, ApiError>> HandleAsync(
+        ListCourses query,
+        CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
@@ -17,10 +21,15 @@ public sealed class ListCoursesHandler(ICourseVersionStore versions, IBlobUrls u
         if (page.Items.Count > 0)
         {
             // One lookup for the page, and a URL signed only for a version whose copy is recorded: a row means the copy is there.
-            var thumbnails = await versions.FindThumbnailsAsync([.. page.Items.Select(version => version.Id)], cancellationToken);
+            var thumbnails = await versions.FindThumbnailsAsync(
+                [.. page.Items.Select(version => version.Id)],
+                cancellationToken);
             foreach (var thumbnail in thumbnails)
             {
-                thumbnailUrls[thumbnail.CourseVersionId] = await urls.SignReadUrlAsync(thumbnail.CourseVersionId, thumbnail.Type, cancellationToken);
+                thumbnailUrls[thumbnail.CourseVersionId] = await urls.SignReadUrlAsync(
+                    thumbnail.CourseVersionId,
+                    thumbnail.Type,
+                    cancellationToken);
             }
         }
 

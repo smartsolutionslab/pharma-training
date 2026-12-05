@@ -16,7 +16,10 @@ public sealed class ContentReviewAnswerKindConverter : JsonConverter<ContentRevi
     private static readonly FrozenDictionary<string, ContentReviewAnswerKind> Kinds =
         Enum.GetValues<ContentReviewAnswerKind>().ToFrozenDictionary(kind => kind.ToString(), StringComparer.Ordinal);
 
-    public override ContentReviewAnswerKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override ContentReviewAnswerKind Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String
             || reader.GetString() is not { } name
@@ -29,13 +32,13 @@ public sealed class ContentReviewAnswerKindConverter : JsonConverter<ContentRevi
         return kind;
     }
 
-    public override void Write(Utf8JsonWriter writer, ContentReviewAnswerKind value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        ContentReviewAnswerKind value,
+        JsonSerializerOptions options)
     {
         Ensure.That(writer).IsNotNull();
-        if (!Enum.IsDefined(value))
-        {
-            throw new JsonException("A hint's kind is not one of the defined names.");
-        }
+        if (!Enum.IsDefined(value)) throw new JsonException("A hint's kind is not one of the defined names.");
 
         writer.WriteStringValue(value.ToString());
     }

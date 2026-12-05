@@ -59,7 +59,9 @@ public class PermanentMessageFailuresAreSealedExceptionsTests
     [Fact]
     public void A_marker_outside_the_modules_is_named()
     {
-        var model = ArchitectureModel.Of(moduleAssemblies: [], projectAssemblies: [typeof(ProbeOpenPermanentFailure).Assembly]);
+        var model = ArchitectureModel.Of(
+            moduleAssemblies: [],
+            projectAssemblies: [typeof(ProbeOpenPermanentFailure).Assembly]);
 
         var violations = new PermanentMessageFailuresAreSealedExceptions().Violations(model).ToList();
 

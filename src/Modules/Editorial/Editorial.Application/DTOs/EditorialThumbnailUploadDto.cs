@@ -5,4 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 /// <c>x-ms-blob-type: BlockBlob</c> and <c>Content-Type: ContentType</c>, of at most <c>MaxBytes</c>, before
 /// <c>ExpiresAt</c>; the thumbnail then names <c>BlobName</c> as its file.
 /// </summary>
-public sealed record EditorialThumbnailUploadDto(string BlobName, Uri UploadUrl, DateTimeOffset ExpiresAt, string ContentType, long MaxBytes);
+public sealed record EditorialThumbnailUploadDto(
+    string BlobName,
+    Uri UploadUrl,
+    DateTimeOffset ExpiresAt,
+    string ContentType,
+    long MaxBytes);

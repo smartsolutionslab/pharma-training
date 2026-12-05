@@ -18,7 +18,9 @@ public sealed record VideoDuration : IValueObject<int>
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would; no seconds are no duration.</summary>
-    public static bool TryFrom(int? seconds, [NotNullWhen(true)] out VideoDuration? result)
+    public static bool TryFrom(
+        int? seconds,
+        [NotNullWhen(true)] out VideoDuration? result)
     {
         result = seconds is >= 1 and <= MaxSeconds ? new VideoDuration(seconds.Value) : null;
         return result is not null;

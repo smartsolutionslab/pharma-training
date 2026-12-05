@@ -23,7 +23,9 @@ public sealed record RetentionPeriod : IValueObject<int>
     }
 
     /// <summary>The period of so many years, or false where it lies outside two to thirty: for a caller's input.</summary>
-    public static bool TryFrom(int value, [NotNullWhen(true)] out RetentionPeriod? period)
+    public static bool TryFrom(
+        int value,
+        [NotNullWhen(true)] out RetentionPeriod? period)
     {
         period = value is >= MinimumYears and <= MaximumYears ? new RetentionPeriod(value) : null;
         return period is not null;

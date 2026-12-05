@@ -9,7 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.Kernel;
 /// </summary>
 public sealed record RetryLaterFailure : ApiError
 {
-    internal RetryLaterFailure(DomainError error, DateTimeOffset retryAt, Option<DateTimeOffset> refusedAt)
+    internal RetryLaterFailure(
+        DomainError error,
+        DateTimeOffset retryAt,
+        Option<DateTimeOffset> refusedAt)
         : base(error.Code, error.Message, HttpStatusCode.TooManyRequests)
     {
         Error = error;

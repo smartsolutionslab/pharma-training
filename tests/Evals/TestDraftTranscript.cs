@@ -9,7 +9,11 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// outcome, <c>accepted</c> or the defect's name. It travels as a JSON string in the response's additional properties
 /// under <see cref="PropertyName"/>, so the report stores it without a type of its own.
 /// </summary>
-public sealed record TestDraftTranscript(int Requested, IReadOnlyList<int> Quotas, TestDraftAnswer? Answer, string Outcome)
+public sealed record TestDraftTranscript(
+    int Requested,
+    IReadOnlyList<int> Quotas,
+    TestDraftAnswer? Answer,
+    string Outcome)
 {
     public const string PropertyName = "pharma.test-draft";
 
@@ -19,5 +23,7 @@ public sealed record TestDraftTranscript(int Requested, IReadOnlyList<int> Quota
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    public static TestDraftTranscript? FromJson(string json) => JsonSerializer.Deserialize<TestDraftTranscript>(json, Json);
+    public static TestDraftTranscript? FromJson(string json) => JsonSerializer.Deserialize<TestDraftTranscript>(
+        json,
+        Json);
 }

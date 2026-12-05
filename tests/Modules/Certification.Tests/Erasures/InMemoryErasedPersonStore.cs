@@ -27,7 +27,9 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
     }
 
     /// <summary>A store whose erased holders are those of <paramref name="certificates"/>' stored certificates (#115, slice 5).</summary>
-    public InMemoryErasedPersonStore(List<string> journal, InMemoryCertificateStore certificates)
+    public InMemoryErasedPersonStore(
+        List<string> journal,
+        InMemoryCertificateStore certificates)
     {
         Journal = journal;
         Certificates = certificates;
@@ -41,7 +43,9 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
     public InMemoryCertificateStore? Certificates { get; }
 
     /// <summary>A person erased before the test, stored as if committed earlier.</summary>
-    public void Tombstone(PersonId person, DateTimeOffset erasedAt) => Stored.Add(ErasedPerson.Of(person, Timestamp.From(erasedAt)));
+    public void Tombstone(
+        PersonId person,
+        DateTimeOffset erasedAt) => Stored.Add(ErasedPerson.Of(person, Timestamp.From(erasedAt)));
 
     /// <summary>Runs while the hold is taken, as a concurrent erasure that committed just before it would.</summary>
     public Action? WhileHolding { get; set; }
@@ -52,7 +56,9 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
     /// </summary>
     public bool RefusesNestedHolds { get; set; }
 
-    public Task HoldAsync(PersonId person, CancellationToken cancellationToken)
+    public Task HoldAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         if (RefusesNestedHolds && holding)
         {
@@ -65,7 +71,9 @@ internal sealed class InMemoryErasedPersonStore : IErasedPersonStore
         return Task.CompletedTask;
     }
 
-    public Task<bool> IsErasedAsync(PersonId person, CancellationToken cancellationToken)
+    public Task<bool> IsErasedAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Journal.Add("is-erased");
         return Task.FromResult(Stored.Any(erased => erased.Person == person));

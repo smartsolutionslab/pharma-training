@@ -12,7 +12,11 @@ public static class MigrationRunnerProcess
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
     /// <summary>Runs it to its end; answers its exit code and everything it printed.</summary>
-    public static Task<(int ExitCode, string Output)> RunAsync(string module, string administrator, string application, CancellationToken cancellationToken) =>
+    public static Task<(int ExitCode, string Output)> RunAsync(
+        string module,
+        string administrator,
+        string application,
+        CancellationToken cancellationToken) =>
         RunAsync(module, administrator, application, new Dictionary<string, string>(), cancellationToken);
 
     /// <summary>

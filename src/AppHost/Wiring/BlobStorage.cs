@@ -18,22 +18,22 @@ public static class BlobStorage
     // pins by default (3.35.0) answers it 501 APINotImplemented (docs/adr/0002).
     private const string AzuriteTag = "3.38.0";
 
-    public static IResourceBuilder<AzureStorageResource> AddBlobStorage(this IDistributedApplicationBuilder builder)
+    extension(IDistributedApplicationBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        var storage = builder.AddAzureStorage(Name)
-            .RunAsEmulator(emulator => emulator.WithDataVolume().WithImageTag(AzuriteTag));
-        if (!builder.ExecutionContext.IsPublishMode)
+        public IResourceBuilder<AzureStorageResource> AddBlobStorage()
         {
-            return storage;
-        }
+            ArgumentNullException.ThrowIfNull(builder);
 
-        // An upload URL is a create-only SAS (sp=c), which Azure also takes as the destination of Put Blob From URL and Copy
-        // Blob: its holder could copy a blob from anywhere into the container instead of uploading it. The account accepts
-        // copy sources in its own Entra tenant alone, so a module's own copies (IBlobCopies) still run (#159, docs/adr/0002).
-        return storage.ClearDefaultRoleAssignments()
-            .ConfigureInfrastructure(infrastructure =>
-                infrastructure.GetProvisionableResources().OfType<StorageAccount>().Single().AllowedCopyScope = AllowedCopyScope.Aad);
+            var storage = builder.AddAzureStorage(Name)
+                .RunAsEmulator(emulator => emulator.WithDataVolume().WithImageTag(AzuriteTag));
+            if (!builder.ExecutionContext.IsPublishMode) return storage;
+
+            // An upload URL is a create-only SAS (sp=c), which Azure also takes as the destination of Put Blob From URL and Copy
+            // Blob: its holder could copy a blob from anywhere into the container instead of uploading it. The account accepts
+            // copy sources in its own Entra tenant alone, so a module's own copies (IBlobCopies) still run (#159, docs/adr/0002).
+            return storage.ClearDefaultRoleAssignments()
+                .ConfigureInfrastructure(infrastructure =>
+                    infrastructure.GetProvisionableResources().OfType<StorageAccount>().Single().AllowedCopyScope = AllowedCopyScope.Aad);
+        }
     }
 }

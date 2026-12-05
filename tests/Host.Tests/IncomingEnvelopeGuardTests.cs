@@ -28,10 +28,14 @@ public class IncomingEnvelopeGuardTests
         var id = Guid.CreateVersion7();
         var envelope = new Envelope();
 
-        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(envelope, Received(MembershipStarted, "application/json", id));
+        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(
+            envelope,
+            Received(MembershipStarted, "application/json", id));
 
         envelope.Id.ShouldBe(id);
-        envelope.Data.ShouldBe(System.Text.Encoding.UTF8.GetBytes("{}"), "The inbox cannot store a refused envelope without its body.");
+        envelope.Data.ShouldBe(
+            System.Text.Encoding.UTF8.GetBytes("{}"),
+            "The inbox cannot store a refused envelope without its body.");
         envelope.MessageType.ShouldBe(IncomingEnvelopeGuard.RefusedMessageType);
         envelope.Headers[IncomingEnvelopeGuard.RefusedTypeHeader].ShouldNotBeNull().ShouldContain(failure.Name);
     }
@@ -42,11 +46,15 @@ public class IncomingEnvelopeGuardTests
     [InlineData(MembershipStarted + "\0", "application/json")]
     [InlineData(MembershipStarted, "text/plain")]
     [InlineData(null, "application/json")]
-    public void A_message_that_is_no_modules_event_in_json_gets_a_type_no_handler_has(string? subject, string contentType)
+    public void A_message_that_is_no_modules_event_in_json_gets_a_type_no_handler_has(
+        string? subject,
+        string contentType)
     {
         var envelope = new Envelope();
 
-        new IncomingEnvelopeGuard(Passing(subject)).MapIncomingToEnvelope(envelope, Received(subject, contentType, Guid.CreateVersion7()));
+        new IncomingEnvelopeGuard(Passing(subject)).MapIncomingToEnvelope(
+            envelope,
+            Received(subject, contentType, Guid.CreateVersion7()));
 
         envelope.MessageType.ShouldBe(IncomingEnvelopeGuard.RefusedMessageType);
         envelope.Headers[IncomingEnvelopeGuard.RefusedTypeHeader].ShouldNotBeNull().ShouldNotContain("\0");
@@ -57,7 +65,9 @@ public class IncomingEnvelopeGuardTests
     {
         var envelope = new Envelope();
 
-        new IncomingEnvelopeGuard(Passing(MembershipStarted)).MapIncomingToEnvelope(envelope, Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
+        new IncomingEnvelopeGuard(Passing(MembershipStarted)).MapIncomingToEnvelope(
+            envelope,
+            Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
 
         envelope.MessageType.ShouldBe(MembershipStarted);
         envelope.Headers.ShouldNotContainKey(IncomingEnvelopeGuard.RefusedTypeHeader);
@@ -76,7 +86,9 @@ public class IncomingEnvelopeGuardTests
             });
         var mapped = new Envelope();
 
-        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(mapped, Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
+        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(
+            mapped,
+            Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
 
         mapped.MessageType.ShouldBe(IncomingEnvelopeGuard.RefusedMessageType);
         mapped.Headers.ShouldNotContainKey("reply-uri");
@@ -96,7 +108,9 @@ public class IncomingEnvelopeGuardTests
             });
         var mapped = new Envelope();
 
-        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(mapped, Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
+        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(
+            mapped,
+            Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
 
         mapped.MessageType.ShouldBe(IncomingEnvelopeGuard.RefusedMessageType);
         mapped.ReplyUri.ShouldBeNull();
@@ -115,7 +129,9 @@ public class IncomingEnvelopeGuardTests
             });
         var mapped = new Envelope();
 
-        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(mapped, Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
+        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(
+            mapped,
+            Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
 
         mapped.Source.ShouldBe("pharma\\u0000source");
     }
@@ -145,6 +161,13 @@ public class IncomingEnvelopeGuardTests
         return inner;
     }
 
-    private static ServiceBusReceivedMessage Received(string? subject, string contentType, Guid id) =>
-        ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), messageId: id.ToString(), subject: subject, contentType: contentType);
+    private static ServiceBusReceivedMessage Received(
+        string? subject,
+        string contentType,
+        Guid id) =>
+        ServiceBusModelFactory.ServiceBusReceivedMessage(
+            body: BinaryData.FromString("{}"),
+            messageId: id.ToString(),
+            subject: subject,
+            contentType: contentType);
 }

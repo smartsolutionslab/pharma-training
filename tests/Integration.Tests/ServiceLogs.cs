@@ -30,14 +30,21 @@ public sealed class ServiceLogs : IAsyncDisposable
     }
 
     /// <summary>Starts watching every service's resource log; call it after the app is built and before it starts.</summary>
-    public static ServiceLogs Watch(DistributedApplication app, IReadOnlyList<string> services, CancellationToken stop)
+    public static ServiceLogs Watch(
+        DistributedApplication app,
+        IReadOnlyList<string> services,
+        CancellationToken stop)
     {
         Ensure.That(app).IsNotNull();
         Ensure.That(services).IsNotNull();
 
         var logs = app.Services.GetRequiredService<ResourceLoggerService>();
         var watched = new ServiceLogs();
-        watched.watching = watched.FollowAsync(app.ResourceNotifications, logs, services.ToHashSet(StringComparer.Ordinal), stop);
+        watched.watching = watched.FollowAsync(
+            app.ResourceNotifications,
+            logs,
+            services.ToHashSet(StringComparer.Ordinal),
+            stop);
         return watched;
     }
 
@@ -45,7 +52,9 @@ public sealed class ServiceLogs : IAsyncDisposable
     internal static ServiceLogs Unwatched() => new();
 
     /// <summary>The receipt of the envelope in the service's log, or <c>null</c> where it never logged one.</summary>
-    public Receipt? ReceiptOf(string service, Guid envelopeId) => receipts.GetValueOrDefault((service, envelopeId));
+    public Receipt? ReceiptOf(
+        string service,
+        Guid envelopeId) => receipts.GetValueOrDefault((service, envelopeId));
 
     /// <summary>The last line the service logged, or <c>null</c> where it has logged nothing this run.</summary>
     public LastLine? LastLineOf(string service) => last.GetValueOrDefault(service);
@@ -65,7 +74,11 @@ public sealed class ServiceLogs : IAsyncDisposable
     /// before the start, a log stays empty. The notifications name each instance as soon as it exists, and the log
     /// service replays what an instance logged before it is watched.
     /// </summary>
-    private Task FollowAsync(ResourceNotificationService notifications, ResourceLoggerService logs, HashSet<string> services, CancellationToken stop) => Task.Run(
+    private Task FollowAsync(
+        ResourceNotificationService notifications,
+        ResourceLoggerService logs,
+        HashSet<string> services,
+        CancellationToken stop) => Task.Run(
         async () =>
         {
             try
@@ -85,7 +98,11 @@ public sealed class ServiceLogs : IAsyncDisposable
         },
         CancellationToken.None);
 
-    private Task WatchAsync(ResourceLoggerService logs, string service, string instance, CancellationToken stop) => Task.Run(
+    private Task WatchAsync(
+        ResourceLoggerService logs,
+        string service,
+        string instance,
+        CancellationToken stop) => Task.Run(
         async () =>
         {
             try
@@ -107,7 +124,10 @@ public sealed class ServiceLogs : IAsyncDisposable
         CancellationToken.None);
 
     /// <summary>Indexes one line the service logged, seen at <paramref name="seen"/>.</summary>
-    internal void Record(string service, string content, DateTimeOffset seen)
+    internal void Record(
+        string service,
+        string content,
+        DateTimeOffset seen)
     {
         last[service] = new LastLine(content, seen);
         if (NamesThrottling(content))
@@ -119,17 +139,11 @@ public sealed class ServiceLogs : IAsyncDisposable
         }
 
         var at = content.IndexOf(ReceiptPrefix, StringComparison.Ordinal);
-        if (at < 0)
-        {
-            return;
-        }
+        if (at < 0) return;
 
         var start = at + ReceiptPrefix.Length;
         var length = Math.Min(36, content.Length - start);
-        if (!Guid.TryParse(content.AsSpan(start, length), out var id))
-        {
-            return;
-        }
+        if (!Guid.TryParse(content.AsSpan(start, length), out var id)) return;
 
         receipts.AddOrUpdate(
             (service, id),

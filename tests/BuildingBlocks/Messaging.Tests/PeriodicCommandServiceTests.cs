@@ -97,7 +97,12 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     {
         var lostRace = new DbUpdateException(
             "An error occurred while saving the entity changes.",
-            new PostgresException("duplicate key value violates unique constraint \"pk_announced_events\"", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "pk_announced_events"));
+            new PostgresException(
+                "duplicate key value violates unique constraint \"pk_announced_events\"",
+                "ERROR",
+                "ERROR",
+                PostgresErrorCodes.UniqueViolation,
+                constraintName: "pk_announced_events"));
         var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(lostRace));
         var second = Expect();
         await StartAsync();
@@ -107,7 +112,9 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
         time.Advance(Interval);
         await second;
 
-        Logs().ShouldNotContain(record => record.Level >= LogLevel.Warning, "a pass that lost the race to another writer was logged as a failure");
+        Logs().ShouldNotContain(
+            record => record.Level >= LogLevel.Warning,
+            "a pass that lost the race to another writer was logged as a failure");
         Logs().ShouldContain(record => record.Level == LogLevel.Information);
         Service.ExecuteTask.ShouldNotBeNull().IsCompleted.ShouldBeFalse("the loop ended after a unique violation");
     }
@@ -117,7 +124,12 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     {
         var other = new DbUpdateException(
             "An error occurred while saving the entity changes.",
-            new PostgresException("duplicate key value violates unique constraint \"pk_wolverine_outgoing_envelopes\"", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: "pk_wolverine_outgoing_envelopes"));
+            new PostgresException(
+                "duplicate key value violates unique constraint \"pk_wolverine_outgoing_envelopes\"",
+                "ERROR",
+                "ERROR",
+                PostgresErrorCodes.UniqueViolation,
+                constraintName: "pk_wolverine_outgoing_envelopes"));
         var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(other));
         var second = Expect();
         await StartAsync();
@@ -166,7 +178,9 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
         var loop = Service.ExecuteTask.ShouldNotBeNull();
         loop.IsCompleted.ShouldBeTrue("the loop went on after the host stopped");
         loop.IsFaulted.ShouldBeFalse(loop.Exception?.ToString());
-        Logs().ShouldNotContain(record => record.Level >= LogLevel.Warning, "stopping the host was logged as a failure");
+        Logs().ShouldNotContain(
+            record => record.Level >= LogLevel.Warning,
+            "stopping the host was logged as a failure");
     }
 
     public async ValueTask DisposeAsync()
@@ -199,11 +213,17 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     {
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(call => Send(dispatcher, call.ArgAt<ICommand<Result<Unit, ApiError>>>(0), call.ArgAt<CancellationToken>(1)));
+            .Returns(call => Send(
+                dispatcher,
+                call.ArgAt<ICommand<Result<Unit, ApiError>>>(0),
+                call.ArgAt<CancellationToken>(1)));
         return dispatcher;
     }
 
-    private Task<Result<Unit, ApiError>> Send(IDispatcher dispatcher, ICommand<Result<Unit, ApiError>> command, CancellationToken cancellationToken)
+    private Task<Result<Unit, ApiError>> Send(
+        IDispatcher dispatcher,
+        ICommand<Result<Unit, ApiError>> command,
+        CancellationToken cancellationToken)
     {
         command.ShouldBeOfType<Tick>();
         TaskCompletionSource<Pass> pass;
@@ -230,5 +250,7 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     public sealed record Tick : ICommand<Result<Unit, ApiError>>;
 
     /// <summary>A pass as the dispatcher saw it: when, and through which scope's dispatcher.</summary>
-    private sealed record Pass(DateTimeOffset SentAt, IDispatcher Dispatcher);
+    private sealed record Pass(
+        DateTimeOffset SentAt,
+        IDispatcher Dispatcher);
 }

@@ -23,11 +23,16 @@ public class ProductionGuardTests
         var exitCode = await harness.RunAsync(Plans.OnePharmacyOneCourse(), StagingSettings.Build());
 
         var output = harness.Output.ToString();
-        exitCode.ShouldBe(2, $"An edge reporting {environment ?? "(no environment)"} should be refused with the target Staging. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
+        exitCode.ShouldBe(
+            2,
+            $"An edge reporting {environment ?? "(no environment)"} should be refused with the target Staging. Output:\n{output}\nRequests:\n{string.Join('\n', harness.App.Requests)}");
         harness.App.Requests.Select(request => $"{request.Method} {request.Origin} {request.Path}").ShouldBe(
             ["GET edge /config.json"],
             "The edge's configuration is the one call before the refusal: no token is asked for with the client's secret, no user signs in, no mail is read.");
-        output.ShouldContain("environment", Case.Sensitive, "The refusal names the field of /api/config.json it refused.");
+        output.ShouldContain(
+            "environment",
+            Case.Sensitive,
+            "The refusal names the field of /api/config.json it refused.");
         output.ShouldNotContain(StagingSettings.ClientSecret, Case.Sensitive);
         output.ShouldNotContain(StagingSettings.UserPassword, Case.Sensitive);
         if (!string.IsNullOrEmpty(environment))

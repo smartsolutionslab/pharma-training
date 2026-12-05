@@ -70,7 +70,9 @@ public class ReleaseCourseVersionContentTests
     {
         var unknown = CourseVersionId.New();
 
-        var released = await Handler().HandleAsync(new ReleaseCourseVersionContent(unknown), TestContext.Current.CancellationToken);
+        var released = await Handler().HandleAsync(
+            new ReleaseCourseVersionContent(unknown),
+            TestContext.Current.CancellationToken);
 
         ShouldHaveSentNothing(released, unknown);
     }
@@ -81,7 +83,9 @@ public class ReleaseCourseVersionContentTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var released = await Handler().HandleAsync(new ReleaseCourseVersionContent(version.Id), TestContext.Current.CancellationToken);
+        var released = await Handler().HandleAsync(
+            new ReleaseCourseVersionContent(version.Id),
+            TestContext.Current.CancellationToken);
 
         ShouldHaveSentNothing(released, version.Id);
     }
@@ -90,7 +94,9 @@ public class ReleaseCourseVersionContentTests
     {
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
 
-        var released = await Handler().HandleAsync(new ReleaseCourseVersionContent(version.Id), TestContext.Current.CancellationToken);
+        var released = await Handler().HandleAsync(
+            new ReleaseCourseVersionContent(version.Id),
+            TestContext.Current.CancellationToken);
 
         released.IsSuccess.ShouldBeTrue(released.IsFailure ? released.Error.Code : string.Empty);
         writes.Writes.Count.ShouldBe(2, "the content and the test definition");
@@ -107,20 +113,30 @@ public class ReleaseCourseVersionContentTests
         urls.Reads.ShouldBe(
             [(written.Name, lifetime, BlobReadHeaders.Attachment("application/json")), (test.Name, lifetime, BlobReadHeaders.Attachment("application/json"))],
             ignoreOrder: true);
-        store.Published.Select(announced => announced.GetType()).ShouldBe([typeof(CourseVersionPublishedV3), typeof(TestDefinitionPublishedV2)], ignoreOrder: false);
+        store.Published.Select(announced => announced.GetType()).ShouldBe(
+            [typeof(CourseVersionPublishedV3), typeof(TestDefinitionPublishedV2)],
+            ignoreOrder: false);
         var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
         announced.CourseVersionId.ShouldBe(version.Id.Value);
-        announced.Content.ShouldBe(new ContentReleaseV1(hash, urls.UrlFor(written.Name, lifetime, "r").Url, Start.AddDays(3).AddMinutes(15)));
+        announced.Content.ShouldBe(new ContentReleaseV1(
+            hash,
+            urls.UrlFor(written.Name, lifetime, "r").Url,
+            Start.AddDays(3).AddMinutes(15)));
         var questions = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
         questions.CourseVersionId.ShouldBe(version.Id.Value);
         questions.CourseId.ShouldBe(version.Course.Value);
         questions.MaxAttempts.ShouldBe(3);
-        questions.Questions.ShouldBe(new ContentReleaseV1(testHash, urls.UrlFor(test.Name, lifetime, "r").Url, Start.AddDays(3).AddMinutes(15)));
+        questions.Questions.ShouldBe(new ContentReleaseV1(
+            testHash,
+            urls.UrlFor(test.Name, lifetime, "r").Url,
+            Start.AddDays(3).AddMinutes(15)));
         store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(2, "both in one commit");
         store.Commits.ShouldBe(1);
     }
 
-    private void ShouldHaveSentNothing(Result<Unit, ApiError> released, CourseVersionId version)
+    private void ShouldHaveSentNothing(
+        Result<Unit, ApiError> released,
+        CourseVersionId version)
     {
         released.IsSuccess.ShouldBeTrue("a retry cannot publish a version Editorial never published");
         writes.Writes.ShouldBeEmpty();

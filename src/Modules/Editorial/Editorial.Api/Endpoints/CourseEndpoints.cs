@@ -18,37 +18,45 @@ public sealed class CourseEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/courses", async (CreateEditorialCourseRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            var editor = EditorialCaller.PersonOf(user);
-            if (!editor.HasValue)
+        endpoints.MapPost(
+            "/courses",
+            async (CreateEditorialCourseRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-            }
+                var editor = EditorialCaller.PersonOf(user);
+                if (!editor.HasValue)
+                {
+                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                }
 
-            // A title the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-            if (!CourseTitle.TryFrom(request.Title, out var title))
+                // A title the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
+                if (!CourseTitle.TryFrom(request.Title, out var title))
+                {
+                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.InvalidCourseTitle()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                }
+
+                return (await dispatcher.SendAsync(
+                    new CreateCourse(title, editor.Value),
+                    cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+            }).RequireAuthorization(EditorialPolicyNames.Edit);
+
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/next",
+            async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                return Result<Guid, ApiError>.Failure(CourseVersionFailures.InvalidCourseTitle()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-            }
+                if (id == Guid.Empty)
+                {
+                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                }
 
-            return (await dispatcher.SendAsync(new CreateCourse(title, editor.Value), cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-        }).RequireAuthorization(EditorialPolicyNames.Edit);
+                var editor = EditorialCaller.PersonOf(user);
+                if (!editor.HasValue)
+                {
+                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+                }
 
-        endpoints.MapPost("/course-versions/{id:guid}/next", async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-        {
-            if (id == Guid.Empty)
-            {
-                return Result<Guid, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-            }
-
-            var editor = EditorialCaller.PersonOf(user);
-            if (!editor.HasValue)
-            {
-                return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-            }
-
-            return (await dispatcher.SendAsync(new DraftNextVersion(CourseVersionId.From(id), editor.Value), cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
-        }).RequireAuthorization(EditorialPolicyNames.Edit);
+                return (await dispatcher.SendAsync(
+                    new DraftNextVersion(CourseVersionId.From(id), editor.Value),
+                    cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
+            }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 }

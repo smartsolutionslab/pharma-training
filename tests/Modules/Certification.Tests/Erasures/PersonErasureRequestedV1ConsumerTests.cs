@@ -55,7 +55,10 @@ public class PersonErasureRequestedV1ConsumerTests
     [Theory]
     [InlineData(4, 364, 0)]
     [InlineData(5, 0, -1)]
-    public async Task A_certificate_inside_a_membership_that_pharmacies_still_keep_is_retained_with_its_name_and_pdf(int years, int days, int seconds)
+    public async Task A_certificate_inside_a_membership_that_pharmacies_still_keep_is_retained_with_its_name_and_pdf(
+        int years,
+        int days,
+        int seconds)
     {
         Member(person, pharmacy, MembershipStart);
         var retained = Stored(Issue(person, Issued), withDocument: true);
@@ -64,7 +67,9 @@ public class PersonErasureRequestedV1ConsumerTests
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
 
         certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(retained);
-        retained.HolderName.ShouldBe(HolderName.From("Anna Berger"), "a retained certificate keeps its holder's name (decision 3)");
+        retained.HolderName.ShouldBe(
+            HolderName.From("Anna Berger"),
+            "a retained certificate keeps its holder's name (decision 3)");
         retained.Document.ShouldBe(DocumentState.Stored);
         retained.DocumentLocation.ShouldBe(DocumentReference.From(CertificateDocuments.NameFor(retained.Id).Value));
         blobs.Deleted.ShouldBeEmpty("a retained certificate keeps its PDF");
@@ -123,7 +128,9 @@ public class PersonErasureRequestedV1ConsumerTests
     [Theory]
     [InlineData(3, true)]
     [InlineData(6, false)]
-    public async Task A_certificate_covered_in_two_pharmacies_is_retained_while_either_keeps_it(int yearsLater, bool isRetained)
+    public async Task A_certificate_covered_in_two_pharmacies_is_retained_while_either_keeps_it(
+        int yearsLater,
+        bool isRetained)
     {
         retention.Keep(pharmacy, 2);
         Member(person, pharmacy, MembershipStart);
@@ -148,17 +155,27 @@ public class PersonErasureRequestedV1ConsumerTests
         var first = Member(person, pharmacy, MembershipStart);
         memberships.Endings.Add(MembershipEnding.Of(first.Id, person, pharmacy, Timestamp.From(firstEnd)));
         Member(person, otherPharmacy, new DateTimeOffset(2027, 4, 1, 8, 0, 0, TimeSpan.Zero));
-        var beforeAny = Stored(Issue(person, new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero)), withDocument: true);
+        var beforeAny = Stored(
+            Issue(person, new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero)),
+            withDocument: true);
         var atFirstStart = Stored(Issue(person, MembershipStart), withDocument: true);
         var atFirstEnd = Stored(Issue(person, firstEnd), withDocument: true);
-        var between = Stored(Issue(person, new DateTimeOffset(2027, 3, 1, 10, 0, 0, TimeSpan.Zero)), withDocument: true);
-        var duringSecond = Stored(Issue(person, new DateTimeOffset(2027, 5, 1, 10, 0, 0, TimeSpan.Zero)), withDocument: true);
+        var between = Stored(
+            Issue(person, new DateTimeOffset(2027, 3, 1, 10, 0, 0, TimeSpan.Zero)),
+            withDocument: true);
+        var duringSecond = Stored(
+            Issue(person, new DateTimeOffset(2027, 5, 1, 10, 0, 0, TimeSpan.Zero)),
+            withDocument: true);
         time.SetUtcNow(new DateTimeOffset(2028, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
 
-        certificates.Stored.Select(certificate => certificate.Id).ShouldBe([atFirstStart.Id, duringSecond.Id], ignoreOrder: true);
-        blobs.Deleted.ShouldBe([CertificateDocuments.NameFor(beforeAny.Id), CertificateDocuments.NameFor(atFirstEnd.Id), CertificateDocuments.NameFor(between.Id)], ignoreOrder: true);
+        certificates.Stored.Select(certificate => certificate.Id).ShouldBe(
+            [atFirstStart.Id, duringSecond.Id],
+            ignoreOrder: true);
+        blobs.Deleted.ShouldBe(
+            [CertificateDocuments.NameFor(beforeAny.Id), CertificateDocuments.NameFor(atFirstEnd.Id), CertificateDocuments.NameFor(between.Id)],
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -186,8 +203,12 @@ public class PersonErasureRequestedV1ConsumerTests
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
 
         var deletes = journal.Where(entry => entry.StartsWith("delete:", StringComparison.Ordinal)).ToList();
-        deletes.ShouldBe([$"delete:{CertificateDocuments.NameFor(stored.Id).Value}", $"delete:{CertificateDocuments.NameFor(pending.Id).Value}"], ignoreOrder: true);
-        journal.IndexOf("commit").ShouldBeGreaterThan(journal.FindLastIndex(entry => entry.StartsWith("delete:", StringComparison.Ordinal)), "the rows go only after every PDF");
+        deletes.ShouldBe(
+            [$"delete:{CertificateDocuments.NameFor(stored.Id).Value}", $"delete:{CertificateDocuments.NameFor(pending.Id).Value}"],
+            ignoreOrder: true);
+        journal.IndexOf("commit").ShouldBeGreaterThan(
+            journal.FindLastIndex(entry => entry.StartsWith("delete:", StringComparison.Ordinal)),
+            "the rows go only after every PDF");
         journal.Count(entry => entry == "commit").ShouldBe(1);
         certificates.Stored.ShouldBeEmpty();
     }
@@ -196,9 +217,19 @@ public class PersonErasureRequestedV1ConsumerTests
     public async Task The_holder_name_is_erased_from_every_membership_of_the_person_whose_rows_stay_and_kept_for_everyone_else()
     {
         var ended = Member(person, pharmacy, MembershipStart);
-        memberships.Endings.Add(MembershipEnding.Of(ended.Id, person, pharmacy, Timestamp.From(MembershipStart.AddMonths(1))));
+        memberships.Endings.Add(MembershipEnding.Of(
+            ended.Id,
+            person,
+            pharmacy,
+            Timestamp.From(MembershipStart.AddMonths(1))));
         Member(person, otherPharmacy, MembershipStart.AddMonths(2));
-        var colleagues = Membership.Started(MembershipId.From(Guid.CreateVersion7()), colleague, pharmacy, HolderName.From("Grace Hopper"), MembershipRole.Employee, Timestamp.From(MembershipStart));
+        var colleagues = Membership.Started(
+            MembershipId.From(Guid.CreateVersion7()),
+            colleague,
+            pharmacy,
+            HolderName.From("Grace Hopper"),
+            MembershipRole.Employee,
+            Timestamp.From(MembershipStart));
         memberships.Memberships.Add(colleagues);
 
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
@@ -231,7 +262,9 @@ public class PersonErasureRequestedV1ConsumerTests
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
 
         journal.ShouldNotBeEmpty();
-        journal[0].ShouldBe("hold", "a membership or passed test running at the same time must not slip a name or a certificate between this read and the tombstone");
+        journal[0].ShouldBe(
+            "hold",
+            "a membership or passed test running at the same time must not slip a name or a certificate between this read and the tombstone");
         journal.ShouldContain("read-certificates");
         journal.ShouldContain("read-memberships");
     }
@@ -265,13 +298,23 @@ public class PersonErasureRequestedV1ConsumerTests
     [Fact]
     public async Task An_unknown_person_is_tombstoned_and_still_completes_and_changes_no_one_else()
     {
-        var colleagues = Membership.Started(MembershipId.From(Guid.CreateVersion7()), colleague, pharmacy, HolderName.From("Grace Hopper"), MembershipRole.Employee, Timestamp.From(MembershipStart));
+        var colleagues = Membership.Started(
+            MembershipId.From(Guid.CreateVersion7()),
+            colleague,
+            pharmacy,
+            HolderName.From("Grace Hopper"),
+            MembershipRole.Employee,
+            Timestamp.From(MembershipStart));
         memberships.Memberships.Add(colleagues);
-        var colleaguesCertificate = Stored(Issue(colleague, new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero)), withDocument: true);
+        var colleaguesCertificate = Stored(
+            Issue(colleague, new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero)),
+            withDocument: true);
 
         await Consumer().HandleAsync(Requested(person), TestContext.Current.CancellationToken);
 
-        erased.Stored.ShouldHaveSingleItem().Person.ShouldBe(person, "a membership or passed test arriving late must find the tombstone");
+        erased.Stored.ShouldHaveSingleItem().Person.ShouldBe(
+            person,
+            "a membership or passed test arriving late must find the tombstone");
         certificates.Published.ShouldHaveSingleItem().ShouldBe(new CertificationErasureCompletedV1(erasure));
         certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(colleaguesCertificate);
         colleagues.HolderName.ShouldBe(HolderName.From("Grace Hopper"));
@@ -291,7 +334,9 @@ public class PersonErasureRequestedV1ConsumerTests
 
         await Consumer().HandleAsync(requested, TestContext.Current.CancellationToken);
 
-        erased.Stored.ShouldHaveSingleItem().ErasedAt.ShouldBe(Timestamp.From(AYearLater), "the first tombstone stays as it was");
+        erased.Stored.ShouldHaveSingleItem().ErasedAt.ShouldBe(
+            Timestamp.From(AYearLater),
+            "the first tombstone stays as it was");
         certificates.Stored.ShouldHaveSingleItem().ShouldBeSameAs(retained);
         retained.HolderName.ShouldBe(HolderName.From("Anna Berger"));
         deletedFirst.ShouldBe(1);
@@ -310,7 +355,9 @@ public class PersonErasureRequestedV1ConsumerTests
             field == nameof(PersonErasureRequestedV1.ErasureId) ? Guid.Empty : erasure,
             field == nameof(PersonErasureRequestedV1.PersonId) ? Guid.Empty : person.Value);
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(requested, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            requested,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         NothingDone();
@@ -319,27 +366,50 @@ public class PersonErasureRequestedV1ConsumerTests
     [Fact]
     public async Task No_message_is_refused_and_nothing_done()
     {
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         NothingDone();
     }
 
-    private static Certificate Issue(PersonId holder, DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
+    private static Certificate Issue(
+        PersonId holder,
+        DateTimeOffset issuedAt) => TestCertificates.Issued(holder, "Hygiene 2027", issuedAt);
 
-    private PersonErasureRequestedV1Consumer Consumer() => new(certificates, memberships, retention, erased, blobs, purge, unitOfWork, time);
+    private PersonErasureRequestedV1Consumer Consumer() => new(
+        certificates,
+        memberships,
+        retention,
+        erased,
+        blobs,
+        purge,
+        unitOfWork,
+        time);
 
     private PersonErasureRequestedV1 Requested(PersonId erasedPerson) => new(erasure, erasedPerson.Value);
 
     /// <summary>A membership of the person in the pharmacy from the instant on, stored as if committed earlier.</summary>
-    private Membership Member(PersonId of, PharmacyId at, DateTimeOffset startedAt)
+    private Membership Member(
+        PersonId of,
+        PharmacyId at,
+        DateTimeOffset startedAt)
     {
-        var membership = Membership.Started(MembershipId.From(Guid.CreateVersion7()), of, at, HolderName.From("Anna Berger"), MembershipRole.Employee, Timestamp.From(startedAt));
+        var membership = Membership.Started(
+            MembershipId.From(Guid.CreateVersion7()),
+            of,
+            at,
+            HolderName.From("Anna Berger"),
+            MembershipRole.Employee,
+            Timestamp.From(startedAt));
         memberships.Memberships.Add(membership);
         return membership;
     }
 
     /// <summary>The certificate stored as if committed earlier, its PDF stored at its derived name or still pending.</summary>
-    private Certificate Stored(Certificate certificate, bool withDocument)
+    private Certificate Stored(
+        Certificate certificate,
+        bool withDocument)
     {
         if (withDocument)
         {

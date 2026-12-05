@@ -32,7 +32,10 @@ public class ReturnRecordsTests
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         version.ReturnedBy.ShouldBe(Reviewer);
         version.ReturnedAt.ShouldBe(Later);
-        version.DomainEvents.OfType<CourseVersionReturned>().ShouldHaveSingleItem().ShouldBe(new CourseVersionReturned(version.Id, Reviewer, Reason));
+        version.DomainEvents.OfType<CourseVersionReturned>().ShouldHaveSingleItem().ShouldBe(new CourseVersionReturned(
+            version.Id,
+            Reviewer,
+            Reason));
     }
 
     [Fact]

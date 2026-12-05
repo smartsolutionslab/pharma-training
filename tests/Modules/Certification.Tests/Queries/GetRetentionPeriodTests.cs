@@ -84,14 +84,27 @@ public class GetRetentionPeriodTests
         ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
 
-    private Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(Guid pharmacyId, Guid caller) =>
+    private Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(
+        Guid pharmacyId,
+        Guid caller) =>
         new GetRetentionPeriodHandler(memberships, retention)
             .HandleAsync(new GetRetentionPeriod(pharmacyId, caller), TestContext.Current.CancellationToken);
 
-    private void Start(MembershipRole role, PharmacyId? where = null) =>
-        memberships.Memberships.Add(Membership.Started(MembershipId.From(Guid.CreateVersion7()), manager, where ?? pharmacy, HolderName.From("Anna Berger"), role, Timestamp.From(LongAgo)));
+    private void Start(
+        MembershipRole role,
+        PharmacyId? where = null) =>
+        memberships.Memberships.Add(Membership.Started(
+            MembershipId.From(Guid.CreateVersion7()),
+            manager,
+            where ?? pharmacy,
+            HolderName.From("Anna Berger"),
+            role,
+            Timestamp.From(LongAgo)));
 
-    private static void ShouldBeRefused(Result<CertificationRetentionPeriodDto, ApiError> result, HttpStatusCode status, string code)
+    private static void ShouldBeRefused(
+        Result<CertificationRetentionPeriodDto, ApiError> result,
+        HttpStatusCode status,
+        string code)
     {
         result.IsFailure.ShouldBeTrue(result.IsSuccess ? $"answered {result.Value}" : string.Empty);
         result.Error.Code.ShouldBe(code);

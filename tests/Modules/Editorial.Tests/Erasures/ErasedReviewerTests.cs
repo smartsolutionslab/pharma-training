@@ -34,7 +34,9 @@ public class ErasedReviewerTests
         Tombstone(erased);
 
         var approved = await new ApproveQuestionHandler(store, store, store, time)
-            .HandleAsync(new ApproveQuestion(version.Id, question, erased, ErasedName), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ApproveQuestion(version.Id, question, erased, ErasedName),
+                TestContext.Current.CancellationToken);
 
         approved.IsSuccess.ShouldBeTrue();
         var stored = version.Questions.ShouldHaveSingleItem();
@@ -51,11 +53,15 @@ public class ErasedReviewerTests
         store.Stored.Add(version);
 
         await new ApproveQuestionHandler(store, store, store, time)
-            .HandleAsync(new ApproveQuestion(version.Id, question, Reviewer, ReviewersName), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ApproveQuestion(version.Id, question, Reviewer, ReviewersName),
+                TestContext.Current.CancellationToken);
 
         store.PersonCalls.ShouldBe(["hold", "is-erased"]);
         store.Held.ShouldBe([Reviewer]);
-        version.Questions.ShouldHaveSingleItem().ReviewedByName.ShouldBe(ReviewersName, "a person not erased keeps their name");
+        version.Questions.ShouldHaveSingleItem().ReviewedByName.ShouldBe(
+            ReviewersName,
+            "a person not erased keeps their name");
     }
 
     [Fact]
@@ -66,7 +72,9 @@ public class ErasedReviewerTests
         Tombstone(erased);
 
         var returned = await new ReturnToDraftHandler(store, store, store, time)
-            .HandleAsync(new ReturnToDraft(version.Id, erased, ErasedName, Reason), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ReturnToDraft(version.Id, erased, ErasedName, Reason),
+                TestContext.Current.CancellationToken);
 
         returned.IsSuccess.ShouldBeTrue();
         var record = store.Returns.ShouldHaveSingleItem();
@@ -83,11 +91,15 @@ public class ErasedReviewerTests
         store.Stored.Add(version);
 
         await new ReturnToDraftHandler(store, store, store, time)
-            .HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+                TestContext.Current.CancellationToken);
 
         store.PersonCalls.ShouldBe(["hold", "is-erased"]);
         store.Held.ShouldBe([Reviewer]);
-        store.Returns.ShouldHaveSingleItem().ReturnedByName.ShouldBe(ReviewersName, "a person not erased keeps their name");
+        store.Returns.ShouldHaveSingleItem().ReturnedByName.ShouldBe(
+            ReviewersName,
+            "a person not erased keeps their name");
     }
 
     [Fact]
@@ -119,7 +131,9 @@ public class ErasedReviewerTests
         await new DraftNextVersionHandler(store, store, store)
             .HandleAsync(new DraftNextVersion(source.Id, Author), TestContext.Current.CancellationToken);
 
-        store.Held.ShouldBe([.. new[] { Author, erased }.OrderBy(person => person.Value)], "the holds are taken in the order of the ids, so two drafts holding the same reviewers cannot deadlock");
+        store.Held.ShouldBe(
+            [.. new[] { Author, erased }.OrderBy(person => person.Value)],
+            "the holds are taken in the order of the ids, so two drafts holding the same reviewers cannot deadlock");
     }
 
     /// <summary>
@@ -133,7 +147,9 @@ public class ErasedReviewerTests
         store.Stored.Add(version);
 
         await new ApproveQuestionHandler(store, store, store, time)
-            .HandleAsync(new ApproveQuestion(version.Id, question, Reviewer, ReviewersName), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ApproveQuestion(version.Id, question, Reviewer, ReviewersName),
+                TestContext.Current.CancellationToken);
 
         store.Journal.ShouldBe(["load", "hold", "is-erased"]);
     }
@@ -146,10 +162,14 @@ public class ErasedReviewerTests
         store.Stored.Add(version);
 
         await new ReturnToDraftHandler(store, store, store, time)
-            .HandleAsync(new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new ReturnToDraft(version.Id, Reviewer, ReviewersName, Reason),
+                TestContext.Current.CancellationToken);
 
         store.Journal.ShouldBe(["load", "hold", "is-erased"]);
     }
 
-    private void Tombstone(PersonId person) => store.ErasedPersons.Add(ErasedPerson.Of(person, Timestamp.From(Start.AddDays(-1))));
+    private void Tombstone(PersonId person) => store.ErasedPersons.Add(ErasedPerson.Of(
+        person,
+        Timestamp.From(Start.AddDays(-1))));
 }

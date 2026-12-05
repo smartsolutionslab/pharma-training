@@ -16,14 +16,20 @@ public sealed record AnswerText : IValueObject<string>
 
     public static AnswerText From(string value)
     {
-        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(text => !text.Contains('\0', StringComparison.Ordinal), "A nul character cannot be stored.");
+        Ensure.That(value).IsNotNullOrWhiteSpace().HasMaxLength(MaxLength).Satisfies(
+            text => !text.Contains('\0', StringComparison.Ordinal),
+            "A nul character cannot be stored.");
         return new AnswerText(value.Trim());
     }
 
     /// <summary>Succeeds exactly when <see cref="From"/> would: the length counts before trimming.</summary>
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out AnswerText? result)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out AnswerText? result)
     {
-        result = string.IsNullOrWhiteSpace(value) || value.Length > MaxLength || value.Contains('\0', StringComparison.Ordinal) ? null : new AnswerText(value.Trim());
+        result = string.IsNullOrWhiteSpace(value) || value.Length > MaxLength || value.Contains(
+            '\0',
+            StringComparison.Ordinal) ? null : new AnswerText(value.Trim());
         return result is not null;
     }
 }

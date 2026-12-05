@@ -18,11 +18,18 @@ public interface IUnannouncedExaminationEvents<TEvent>
     /// in the event store's sequence (<see cref="UnannouncedEvent.Sequence"/>), oldest first, at most
     /// <paramref name="limit"/>; their data is not read.
     /// </summary>
-    Task<IReadOnlyList<UnannouncedEvent>> FindAsync(DateTimeOffset storedFrom, DateTimeOffset storedUntil, long after, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<UnannouncedEvent>> FindAsync(
+        DateTimeOffset storedFrom,
+        DateTimeOffset storedUntil,
+        long after,
+        int limit,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// The stored event <paramref name="found"/> names, as Marten stored it, with its examination replayed up to it; throws
     /// when either cannot be read, and hands a database failure over as the <see cref="System.Data.Common.DbException"/> it is.
     /// </summary>
-    Task<StoredExaminationEvent<TEvent>> LoadAsync(UnannouncedEvent found, CancellationToken cancellationToken);
+    Task<StoredExaminationEvent<TEvent>> LoadAsync(
+        UnannouncedEvent found,
+        CancellationToken cancellationToken);
 }

@@ -44,10 +44,7 @@ public static partial class InvitationMailCounting
         // commit, so two requests mailing one address or counting on one sender at once count one after the other, the
         // very first two included (#369, #375).
         var loadedRecipient = await recipients.LoadForMailAsync(to, cancellationToken);
-        if (loadedRecipient.IsFailure)
-        {
-            return Failure(PharmacyFailures.LostRace(loadedRecipient.Error, pharmacy.Value));
-        }
+        if (loadedRecipient.IsFailure) return Failure(PharmacyFailures.LostRace(loadedRecipient.Error, pharmacy.Value));
 
         var recipient = loadedRecipient.Value;
         var mailedAhead = recipient.MailedBeyond(now, limits.RecipientCooldown);
@@ -57,16 +54,10 @@ public static partial class InvitationMailCounting
         }
 
         var mailed = recipient.RequestMail(now, limits.RecipientCooldown);
-        if (mailed.IsFailure)
-        {
-            return Failure(PharmacyFailures.From(mailed.Error));
-        }
+        if (mailed.IsFailure) return Failure(PharmacyFailures.From(mailed.Error));
 
         var loadedSender = await senders.LoadForMailAsync(by, now, cancellationToken);
-        if (loadedSender.IsFailure)
-        {
-            return Failure(PharmacyFailures.LostRace(loadedSender.Error, pharmacy.Value));
-        }
+        if (loadedSender.IsFailure) return Failure(PharmacyFailures.LostRace(loadedSender.Error, pharmacy.Value));
 
         var sender = loadedSender.Value;
         var ahead = sender.MailDayBeyondTomorrow(now);
@@ -76,17 +67,21 @@ public static partial class InvitationMailCounting
         }
 
         var sent = sender.RequestMail(now, limits.MailsPerSenderPerDay);
-        if (sent.IsFailure)
-        {
-            return Failure(PharmacyFailures.From(sent.Error));
-        }
+        if (sent.IsFailure) return Failure(PharmacyFailures.From(sent.Error));
 
         return Success(Unit.Value);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A recipient stored the invitation mail time {LastMailedAt:O}, a cooldown or more beyond now {Now:O}; it is not trusted and the address may be mailed. The row was edited by hand, or the database's clock moved back (a failover or a restore).")]
-    private static partial void LogRecipientMailedAhead(ILogger logger, DateTimeOffset lastMailedAt, DateTimeOffset now);
+    private static partial void LogRecipientMailedAhead(
+        ILogger logger,
+        DateTimeOffset lastMailedAt,
+        DateTimeOffset now);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sender {Person} stored the invitation mail day {StoredDay:yyyy-MM-dd}, beyond tomorrow of today {Today:yyyy-MM-dd}; it is discarded and today's tally starts afresh. The row was edited by hand, or the database's clock moved back (a failover or a restore).")]
-    private static partial void LogSenderDayAhead(ILogger logger, Guid person, DateOnly storedDay, DateOnly today);
+    private static partial void LogSenderDayAhead(
+        ILogger logger,
+        Guid person,
+        DateOnly storedDay,
+        DateOnly today);
 }

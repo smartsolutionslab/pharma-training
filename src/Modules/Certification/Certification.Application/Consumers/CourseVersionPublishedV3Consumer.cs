@@ -11,9 +11,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Con
 /// identifier or payload: a second delivery changes nothing, and the first one wins.
 /// It deduplicates on the version id, not on <c>Metadata.EventIdentifier</c>: for a fact only ever inserted that is stronger, since it also absorbs a re-publish under a new identifier.
 /// </summary>
-public sealed class CourseVersionPublishedV3Consumer(ICourseVersionStore versions, ICertificationUnitOfWork unitOfWork)
+public sealed class CourseVersionPublishedV3Consumer(
+    ICourseVersionStore versions,
+    ICertificationUnitOfWork unitOfWork)
 {
-    public async Task HandleAsync(CourseVersionPublishedV3 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        CourseVersionPublishedV3 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -24,10 +28,7 @@ public sealed class CourseVersionPublishedV3Consumer(ICourseVersionStore version
         Ensure.That(message.ValidityMonths).InRange(RecurrenceInterval.MinimumMonths, RecurrenceInterval.MaximumMonths);
 
         var version = CourseVersionId.From(message.CourseVersionId);
-        if (await versions.ExistsAsync(version, cancellationToken))
-        {
-            return;
-        }
+        if (await versions.ExistsAsync(version, cancellationToken)) return;
 
         versions.Add(CourseVersion.Published(
             version,

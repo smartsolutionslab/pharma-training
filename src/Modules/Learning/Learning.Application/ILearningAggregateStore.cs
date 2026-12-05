@@ -11,5 +11,7 @@ public interface ILearningAggregateStore : IAggregateStore
     /// append landed on the stream since the aggregate was loaded (<see cref="VersionMovedOn"/>), or PostgreSQL ended the
     /// save as a deadlock or a serialization failure (<see cref="SaveDeadlocked"/>) (ADR 0016).
     /// </summary>
-    Task<Result<Unit, LostRace>> TrySaveAsync(IEventSourced aggregate, CancellationToken cancellationToken);
+    Task<Result<Unit, LostRace>> TrySaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken);
 }

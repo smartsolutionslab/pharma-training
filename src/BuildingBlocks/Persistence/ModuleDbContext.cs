@@ -7,7 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 
 /// <summary>The base of every module's DbContext: the module's own schema and its entity configurations.</summary>
-public abstract class ModuleDbContext(DbContextOptions options, IServiceProvider services, string schema) : DbContext(options)
+public abstract class ModuleDbContext(
+    DbContextOptions options,
+    IServiceProvider services,
+    string schema) : DbContext(options)
 {
     /// <summary>The application's services, for conventions that depend on the current request.</summary>
     public IServiceProvider Services { get; } = services;

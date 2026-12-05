@@ -13,13 +13,16 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// </summary>
 public static class ModuleMessagePersistence
 {
-    /// <summary>Keeps Wolverine's envelopes in the module's database named by <paramref name="connectionString"/>.</summary>
-    public static WolverineOptions PersistModuleMessages(this WolverineOptions options, string connectionString)
+    extension(WolverineOptions options)
     {
-        Ensure.That(options).IsNotNull();
-        Ensure.That(connectionString).IsNotNullOrWhiteSpace();
+        /// <summary>Keeps Wolverine's envelopes in the module's database named by <paramref name="connectionString"/>.</summary>
+        public WolverineOptions PersistModuleMessages(string connectionString)
+        {
+            Ensure.That(options).IsNotNull();
+            Ensure.That(connectionString).IsNotNullOrWhiteSpace();
 
-        options.PersistMessagesWithPostgresql(connectionString, ModuleMessageStorage.Schema);
-        return options;
+            options.PersistMessagesWithPostgresql(connectionString, ModuleMessageStorage.Schema);
+            return options;
+        }
     }
 }

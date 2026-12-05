@@ -54,7 +54,9 @@ public sealed class PeriodicCommandsTests
 
             time.Advance(TimeSpan.FromSeconds(1));
 
-            (await sent.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ShouldBe(Start + Interval);
+            (await sent.Task.WaitAsync(
+                TimeSpan.FromSeconds(30),
+                TestContext.Current.CancellationToken)).ShouldBe(Start + Interval);
         }
         finally
         {

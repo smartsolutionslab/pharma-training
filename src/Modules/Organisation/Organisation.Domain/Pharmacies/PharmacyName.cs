@@ -18,11 +18,15 @@ public sealed record PharmacyName : IValueObject<string>
     {
         Ensure.That(value).IsNotNullOrWhiteSpace();
         var trimmed = value.Trim();
-        Ensure.That(trimmed).HasMaxLength(MaxLength).Satisfies(IsPrintable, "Ein Name enthält keine Steuer- oder Richtungszeichen.");
+        Ensure.That(trimmed).HasMaxLength(MaxLength).Satisfies(
+            IsPrintable,
+            "Ein Name enthält keine Steuer- oder Richtungszeichen.");
         return new PharmacyName(trimmed);
     }
 
-    public static bool TryFrom(string? value, [NotNullWhen(true)] out PharmacyName? name)
+    public static bool TryFrom(
+        string? value,
+        [NotNullWhen(true)] out PharmacyName? name)
     {
         var trimmed = value?.Trim();
         name = string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxLength || !IsPrintable(trimmed) ? null : new PharmacyName(trimmed);

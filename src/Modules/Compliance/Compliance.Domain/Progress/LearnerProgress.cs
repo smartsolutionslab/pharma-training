@@ -14,7 +14,11 @@ public sealed class LearnerProgress
     private readonly IReadOnlyList<LearningSessionStart> starts;
     private readonly IReadOnlyList<IssuedCertificate> certificates;
 
-    private LearnerProgress(PersonId learner, CourseId course, IReadOnlyList<LearningSessionStart> starts, IReadOnlyList<IssuedCertificate> certificates)
+    private LearnerProgress(
+        PersonId learner,
+        CourseId course,
+        IReadOnlyList<LearningSessionStart> starts,
+        IReadOnlyList<IssuedCertificate> certificates)
     {
         Learner = learner;
         Course = course;
@@ -40,13 +44,17 @@ public sealed class LearnerProgress
         foreach (var start in starts)
         {
             Ensure.That(start, nameof(starts)).IsNotNull();
-            Ensure.That(start.Id.ToString(), nameof(starts)).Satisfies(_ => start.Learner == learner && start.Course == course, $"session {start.Id} belongs to another learner or course than {learner} in {course}.");
+            Ensure.That(start.Id.ToString(), nameof(starts)).Satisfies(
+                _ => start.Learner == learner && start.Course == course,
+                $"session {start.Id} belongs to another learner or course than {learner} in {course}.");
         }
 
         foreach (var certificate in certificates)
         {
             Ensure.That(certificate, nameof(certificates)).IsNotNull();
-            Ensure.That(certificate.Id.ToString(), nameof(certificates)).Satisfies(_ => certificate.Learner == learner && certificate.Course == course, $"certificate {certificate.Id} belongs to another learner or course than {learner} in {course}.");
+            Ensure.That(certificate.Id.ToString(), nameof(certificates)).Satisfies(
+                _ => certificate.Learner == learner && certificate.Course == course,
+                $"certificate {certificate.Id} belongs to another learner or course than {learner} in {course}.");
         }
 
         return new LearnerProgress(learner, course, [.. starts], [.. certificates]);
@@ -61,10 +69,7 @@ public sealed class LearnerProgress
             .OrderByDescending(start => start.StartedAt)
             .ThenByDescending(start => start.Id.Value)
             .FirstOrDefault();
-        if (running is null)
-        {
-            return Option<LearningSessionStart>.None;
-        }
+        if (running is null) return Option<LearningSessionStart>.None;
 
         return Option<LearningSessionStart>.Some(running);
     }

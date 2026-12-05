@@ -26,10 +26,7 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
 
         var root = RepositoryRoot();
         var path = Path.Combine(root, Solution);
-        if (!File.Exists(path))
-        {
-            return [$"{Solution} is missing; it is what an IDE opens."];
-        }
+        if (!File.Exists(path)) return [$"{Solution} is missing; it is what an IDE opens."];
 
         XDocument solution;
         try
@@ -59,7 +56,10 @@ public sealed class SolutionListsEveryProjectOncePerFolder : IArchitectureRule
 
         var paths = listed.Select(project => project.Path).ToHashSet(StringComparer.Ordinal);
         violations.AddRange(ProjectRoots
-            .SelectMany(directory => Directory.EnumerateFiles(Path.Combine(root, directory), "*.csproj", SearchOption.AllDirectories))
+            .SelectMany(directory => Directory.EnumerateFiles(
+                Path.Combine(root, directory),
+                "*.csproj",
+                SearchOption.AllDirectories))
             .Select(project => Path.GetRelativePath(root, project).Replace('\\', '/'))
             .Where(project => !project.Split('/').Any(segment => segment is "bin" or "obj" or "node_modules"))
             .Where(project => !paths.Contains(project))

@@ -34,7 +34,10 @@ public class EditorialModelLimitsTests
     [InlineData("Editorial:ModelLimits:ContentReview:PerDay", "editorial.content-review", 1)]
     [InlineData("Editorial:ModelLimits:TestDraft:PerMinute", "editorial.test-draft", 0)]
     [InlineData("Editorial:ModelLimits:TestDraft:PerDay", "editorial.test-draft", 1)]
-    public void Each_configured_value_replaces_its_default(string key, string name, int window)
+    public void Each_configured_value_replaces_its_default(
+        string key,
+        string name,
+        int window)
     {
         var limits = EditorialModelLimits.From(Configured(key, "7"));
 
@@ -42,7 +45,9 @@ public class EditorialModelLimitsTests
         {
             var expected = limit.Name == name && window == 0 ? 7 : EditorialModelLimits.DefaultPerMinute;
             var expectedDay = limit.Name == name && window == 1 ? 7 : EditorialModelLimits.DefaultPerDay;
-            Windows(limit).ShouldBe([(expected, TimeSpan.FromMinutes(1)), (expectedDay, TimeSpan.FromDays(1))], $"{key} for {limit.Name}");
+            Windows(limit).ShouldBe(
+                [(expected, TimeSpan.FromMinutes(1)), (expectedDay, TimeSpan.FromDays(1))],
+                $"{key} for {limit.Name}");
         }
     }
 
@@ -96,7 +101,9 @@ public class EditorialModelLimitsTests
     private static List<(int Permits, TimeSpan Length)> Windows(UserRateLimit limit) =>
         [.. limit.Windows.Select(window => (window.Permits, window.Length))];
 
-    private static IConfiguration Configured(string key, string value) =>
+    private static IConfiguration Configured(
+        string key,
+        string value) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
             .Build();

@@ -8,4 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 /// save whose row version moved on is told that instead, to load again first.
 /// </summary>
 public sealed record EditorialConcurrentSave()
-    : ApiError("editorial.concurrent-save", "Another change to the course version was saved at the same moment; try again.", HttpStatusCode.Conflict);
+    : ApiError(
+        "editorial.concurrent-save",
+        "Another change to the course version was saved at the same moment; try again.",
+        HttpStatusCode.Conflict);

@@ -13,7 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 /// </summary>
 public sealed class SweptEventIndex
 {
-    public SweptEventIndex(string schema, string storedType)
+    public SweptEventIndex(
+        string schema,
+        string storedType)
     {
         // Query refuses a schema or type that is not a plain SQL identifier; the index is written from the same two.
         _ = UnannouncedEvents.Query(schema, storedType);

@@ -17,14 +17,20 @@ public class GetErasureTests
     public async Task An_erasure_is_read_with_its_steps_in_order()
     {
         var store = new InMemoryPharmacyStore();
-        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(
+            ErasureId.New(),
+            PersonId.From(Guid.CreateVersion7()),
+            Support,
+            Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start.AddMinutes(1)));
         erasure.CompleteStep(ErasureModule.From("compliance"), Timestamp.From(Start.AddMinutes(5)));
         erasure.CompleteStep(ErasureModule.Organisation, Timestamp.From(Start.AddMinutes(1)));
         erasure.CompleteStep(ErasureModule.From("certification"), Timestamp.From(Start.AddMinutes(1)));
         store.StoredErasures.Add(erasure);
 
-        var read = await new GetErasureHandler(store).HandleAsync(new GetErasure(erasure.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetErasureHandler(store).HandleAsync(
+            new GetErasure(erasure.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.IsSuccess.ShouldBeTrue();
         var dto = read.Value;
@@ -45,11 +51,17 @@ public class GetErasureTests
     public async Task An_erasure_whose_person_had_no_address_was_not_mailed()
     {
         var store = new InMemoryPharmacyStore();
-        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(
+            ErasureId.New(),
+            PersonId.From(Guid.CreateVersion7()),
+            Support,
+            Timestamp.From(Start));
         erasure.ConfirmationHandled(ErasureConfirmation.NoAddress, Timestamp.From(Start.AddMinutes(1)));
         store.StoredErasures.Add(erasure);
 
-        var read = await new GetErasureHandler(store).HandleAsync(new GetErasure(erasure.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetErasureHandler(store).HandleAsync(
+            new GetErasure(erasure.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.Value.ConfirmationMailed.ShouldBeFalse();
         read.Value.ConfirmationHandledAt.ShouldBe(Start.AddMinutes(1));
@@ -62,10 +74,16 @@ public class GetErasureTests
     [InlineData(ErasureConfirmation.Mailed, OrganisationErasureConfirmation.Mailed)]
     [InlineData(ErasureConfirmation.NoAddress, OrganisationErasureConfirmation.NoAddress)]
     [InlineData(ErasureConfirmation.Refused, OrganisationErasureConfirmation.Refused)]
-    public async Task The_confirmation_reads_back_by_its_state(ErasureConfirmation state, OrganisationErasureConfirmation expected)
+    public async Task The_confirmation_reads_back_by_its_state(
+        ErasureConfirmation state,
+        OrganisationErasureConfirmation expected)
     {
         var store = new InMemoryPharmacyStore();
-        var erasure = Erasure.Request(ErasureId.New(), PersonId.From(Guid.CreateVersion7()), Support, Timestamp.From(Start));
+        var erasure = Erasure.Request(
+            ErasureId.New(),
+            PersonId.From(Guid.CreateVersion7()),
+            Support,
+            Timestamp.From(Start));
         if (state != ErasureConfirmation.Pending)
         {
             erasure.ConfirmationHandled(state, Timestamp.From(Start.AddMinutes(1)));
@@ -73,7 +91,9 @@ public class GetErasureTests
 
         store.StoredErasures.Add(erasure);
 
-        var read = await new GetErasureHandler(store).HandleAsync(new GetErasure(erasure.Id.Value), TestContext.Current.CancellationToken);
+        var read = await new GetErasureHandler(store).HandleAsync(
+            new GetErasure(erasure.Id.Value),
+            TestContext.Current.CancellationToken);
 
         read.Value.Confirmation.ShouldBe(expected);
         read.Value.ConfirmationMailed.ShouldBe(state == ErasureConfirmation.Mailed);
@@ -84,7 +104,9 @@ public class GetErasureTests
     {
         var handler = new GetErasureHandler(new InMemoryPharmacyStore());
 
-        var unknown = await handler.HandleAsync(new GetErasure(Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        var unknown = await handler.HandleAsync(
+            new GetErasure(Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
         var empty = await handler.HandleAsync(new GetErasure(Guid.Empty), TestContext.Current.CancellationToken);
 
         unknown.Error.Code.ShouldBe("organisation.erasure-not-found");

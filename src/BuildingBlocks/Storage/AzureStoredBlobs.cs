@@ -26,7 +26,9 @@ public sealed class AzureStoredBlobs : IStoredBlobs
         container = new Lazy<BlobContainerClient>(() => ModuleBlobContainer.From(configuration));
     }
 
-    public async Task<Option<StoredBlob>> FindAsync(BlobName name, CancellationToken cancellationToken)
+    public async Task<Option<StoredBlob>> FindAsync(
+        BlobName name,
+        CancellationToken cancellationToken)
     {
         Ensure.That(name).IsNotNull();
 
@@ -57,7 +59,10 @@ public sealed class AzureStoredBlobs : IStoredBlobs
     /// one, whose range the service cannot satisfy, a missing one and one changed since it was found
     /// (412 <c>ConditionNotMet</c>) answer no bytes.
     /// </summary>
-    public async Task<ReadOnlyMemory<byte>> ReadStartAsync(StoredBlob blob, int count, CancellationToken cancellationToken)
+    public async Task<ReadOnlyMemory<byte>> ReadStartAsync(
+        StoredBlob blob,
+        int count,
+        CancellationToken cancellationToken)
     {
         Ensure.That(blob).IsNotNull();
         Ensure.That(count).AtLeast(1);
@@ -69,7 +74,9 @@ public sealed class AzureStoredBlobs : IStoredBlobs
                 Range = new HttpRange(0, count),
                 Conditions = new BlobRequestConditions { IfMatch = new ETag(blob.ETag) },
             };
-            var downloaded = (await container.Value.GetBlobClient(blob.Name.Value).DownloadContentAsync(options, cancellationToken)).Value;
+            var downloaded = (await container.Value.GetBlobClient(blob.Name.Value).DownloadContentAsync(
+                options,
+                cancellationToken)).Value;
             return downloaded.Content.ToMemory();
         }
         catch (RequestFailedException failed) when (failed.ErrorCode == BlobErrorCode.BlobNotFound

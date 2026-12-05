@@ -51,8 +51,16 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         // Service Bus keeps no order between two sends of the outbox, so the marker's message may come before the
         // version's: receive until both have come (docs/adr/0053). A second announcement of the version sent before the
         // marker's would still be among them.
-        var courses = await Broker.ReceiveUntilAsync<JsonElement>(channel, listener.CourseQueue, Both(published.Id, marker.Id), cancellationToken);
-        var tests = await Broker.ReceiveUntilAsync<JsonElement>(channel, listener.TestQueue, Both(published.Id, marker.Id), cancellationToken);
+        var courses = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            listener.CourseQueue,
+            Both(published.Id, marker.Id),
+            cancellationToken);
+        var tests = await Broker.ReceiveUntilAsync<JsonElement>(
+            channel,
+            listener.TestQueue,
+            Both(published.Id, marker.Id),
+            cancellationToken);
 
         var course = courses.Where(received => VersionOf(received) == published.Id).ShouldHaveSingleItem();
         course.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
@@ -60,7 +68,9 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         course.GetProperty("validityMonths").GetInt32().ShouldBe(12);
         course.TryGetProperty("chapters", out _).ShouldBeFalse(course.GetRawText());
         course.GetProperty("content").GetProperty("sha256").GetString().ShouldNotBeNullOrWhiteSpace();
-        PropertyNamesIn(course).Where(name => SolutionProperties.Contains(name, StringComparer.OrdinalIgnoreCase)).ShouldBeEmpty(course.GetRawText());
+        PropertyNamesIn(course).Where(name => SolutionProperties.Contains(
+            name,
+            StringComparer.OrdinalIgnoreCase)).ShouldBeEmpty(course.GetRawText());
 
         var test = tests.Where(received => VersionOf(received) == published.Id).ShouldHaveSingleItem();
         test.GetProperty("courseId").GetGuid().ShouldBe(published.CourseId);
@@ -109,7 +119,11 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         var signedAfter = TimeProvider.System.GetUtcNow();
         var (versionId, chapterId) = await PublishedWithPdfChapterAsync(client, publisher, SmallPdf, cancellationToken);
 
-        var released = await Broker.ReceiveAsync<JsonElement>(channel, queue, received => VersionOf(received) == versionId, cancellationToken);
+        var released = await Broker.ReceiveAsync<JsonElement>(
+            channel,
+            queue,
+            received => VersionOf(received) == versionId,
+            cancellationToken);
         var file = released.GetProperty("files").EnumerateArray().ShouldHaveSingleItem();
         file.GetProperty("chapterId").GetGuid().ShouldBe(chapterId);
         file.GetProperty("kind").GetString().ShouldBe("Pdf");
@@ -129,7 +143,12 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
     /// Binds a queue to each of the two exchanges. A version of the listener's own is published first, so Editorial has
     /// sent V3 and test definition V2 and Wolverine has declared their exchanges.
     /// </summary>
-    private static async Task<PublishedListener> ListenAsync(HttpClient client, HttpClient publisher, BrokerConnection connection, BrokerChannel channel, CancellationToken cancellationToken)
+    private static async Task<PublishedListener> ListenAsync(
+        HttpClient client,
+        HttpClient publisher,
+        BrokerConnection connection,
+        BrokerChannel channel,
+        CancellationToken cancellationToken)
     {
         await PublishedAsync(client, publisher, cancellationToken);
         await Broker.WaitForExchangeAsync(connection, CourseVersionPublishedExchange, cancellationToken);
@@ -142,7 +161,9 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
     private static Guid VersionOf(JsonElement received) => received.GetProperty("courseVersionId").GetGuid();
 
     /// <summary>True once messages for both versions have been received, in whichever order they came.</summary>
-    private static Func<JsonElement, bool> Both(Guid first, Guid second)
+    private static Func<JsonElement, bool> Both(
+        Guid first,
+        Guid second)
     {
         HashSet<Guid> missing = [first, second];
         return received => missing.Remove(VersionOf(received)) && missing.Count == 0;
@@ -151,7 +172,10 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
     private static Uri CatalogVersionUri(Guid id) => new($"/catalog/course-versions/{id}", UriKind.Relative);
 
     /// <summary>The version is in the catalogue once Catalog answers it.</summary>
-    private static async Task<CatalogVersion> WaitUntilReadableAsync(HttpClient client, Guid courseVersionId, CancellationToken cancellationToken)
+    private static async Task<CatalogVersion> WaitUntilReadableAsync(
+        HttpClient client,
+        Guid courseVersionId,
+        CancellationToken cancellationToken)
     {
         var started = TimeProvider.System.GetTimestamp();
         while (true)
@@ -180,7 +204,9 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         return names;
     }
 
-    private static void Collect(JsonElement element, List<string> names)
+    private static void Collect(
+        JsonElement element,
+        List<string> names)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
@@ -199,9 +225,21 @@ public class EditorialPublishedEventsTests(AspireFixture aspire)
         }
     }
 
-    private sealed record PublishedListener(string CourseQueue, string TestQueue);
+    private sealed record PublishedListener(
+        string CourseQueue,
+        string TestQueue);
 
-    private sealed record CatalogVersion(Guid CourseVersionId, Guid CourseId, int VersionNumber, string Title, int ValidityMonths, IReadOnlyList<CatalogChapter> Chapters);
+    private sealed record CatalogVersion(
+        Guid CourseVersionId,
+        Guid CourseId,
+        int VersionNumber,
+        string Title,
+        int ValidityMonths,
+        IReadOnlyList<CatalogChapter> Chapters);
 
-    private sealed record CatalogChapter(Guid ChapterId, int Position, string Title, string Kind);
+    private sealed record CatalogChapter(
+        Guid ChapterId,
+        int Position,
+        string Title,
+        string Kind);
 }

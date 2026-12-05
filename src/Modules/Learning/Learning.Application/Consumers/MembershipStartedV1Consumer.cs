@@ -31,7 +31,9 @@ public sealed partial class MembershipStartedV1Consumer(
     ILearningUnitOfWork unitOfWork,
     ILogger<MembershipStartedV1Consumer> logger)
 {
-    public async Task HandleAsync(MembershipStartedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipStartedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field. Name,
         // job function and role are not kept, so not checked either.
@@ -49,15 +51,14 @@ public sealed partial class MembershipStartedV1Consumer(
             return;
         }
 
-        if (await memberships.ExistsAsync(MembershipId.From(message.MembershipId), cancellationToken))
-        {
-            return;
-        }
+        if (await memberships.ExistsAsync(MembershipId.From(message.MembershipId), cancellationToken)) return;
 
         memberships.Add(new MemberCopy { Id = message.MembershipId, PersonId = message.PersonId, PharmacyId = message.PharmacyId });
         await unitOfWork.CommitAsync(cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Membership {Membership} belongs to an erased person; its event is dropped.")]
-    private static partial void ErasedPersonDropped(ILogger logger, Guid membership);
+    private static partial void ErasedPersonDropped(
+        ILogger logger,
+        Guid membership);
 }

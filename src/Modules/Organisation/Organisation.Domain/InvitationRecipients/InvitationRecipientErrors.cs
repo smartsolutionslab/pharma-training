@@ -6,5 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Invitatio
 public static class InvitationRecipientErrors
 {
     /// <summary>Mailing the recipient within its cooldown, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
-    public static DomainError MailedRecently(InvitationRecipientId recipient, Timestamp retryAt, Timestamp refusedAt) => new RecipientMailedRecently(recipient, retryAt, refusedAt);
+    public static DomainError MailedRecently(
+        InvitationRecipientId recipient,
+        Timestamp retryAt,
+        Timestamp refusedAt) => new RecipientMailedRecently(recipient, retryAt, refusedAt);
 }

@@ -54,7 +54,9 @@ public class OrganisationLimitsTests
     [InlineData(CapKey, "0")]
     [InlineData(CapKey, "abc")]
     [InlineData(CapKey, "10001")]
-    public void A_value_that_is_no_whole_number_in_range_stops_the_host_naming_the_key(string key, string value)
+    public void A_value_that_is_no_whole_number_in_range_stops_the_host_naming_the_key(
+        string key,
+        string value)
     {
         var stopped = Should.Throw<Exception>(() => LimitsWith((key, value)), $"{key} = \"{value}\" started the host");
 
@@ -86,9 +88,13 @@ public class OrganisationLimitsTests
     [InlineData(AcceptPerMinuteKey, "2.5")]
     [InlineData(AcceptPerDayKey, "0")]
     [InlineData(AcceptPerDayKey, "abc")]
-    public void A_bad_accept_limit_stops_the_host_naming_the_key(string key, string value)
+    public void A_bad_accept_limit_stops_the_host_naming_the_key(
+        string key,
+        string value)
     {
-        var stopped = Should.Throw<Exception>(() => AcceptLimitWith((key, value)), $"{key} = \"{value}\" started the host");
+        var stopped = Should.Throw<Exception>(
+            () => AcceptLimitWith((key, value)),
+            $"{key} = \"{value}\" started the host");
 
         stopped.Message.ShouldContain(key);
     }
@@ -122,9 +128,13 @@ public class OrganisationLimitsTests
     [InlineData(SenderCapKey, "0")]
     [InlineData(SenderCapKey, "abc")]
     [InlineData(SenderCapKey, "10001")]
-    public void A_recipient_or_sender_limit_that_is_no_whole_number_in_range_stops_the_host_naming_the_key(string key, string value)
+    public void A_recipient_or_sender_limit_that_is_no_whole_number_in_range_stops_the_host_naming_the_key(
+        string key,
+        string value)
     {
-        var stopped = Should.Throw<Exception>(() => RecipientAndSenderLimitsWith((key, value)), $"{key} = \"{value}\" started the host");
+        var stopped = Should.Throw<Exception>(
+            () => RecipientAndSenderLimitsWith((key, value)),
+            $"{key} = \"{value}\" started the host");
 
         stopped.Message.ShouldContain(key);
     }
@@ -151,7 +161,10 @@ public class OrganisationLimitsTests
     [Fact]
     public void The_erasure_alert_reads_its_threshold_window_and_owner_address()
     {
-        var settings = ErasureAlertWith((AlertThresholdKey, "12"), (AlertWindowKey, "00:30:00"), (OwnerAddressKey, "Alerts@Example.com"));
+        var settings = ErasureAlertWith(
+            (AlertThresholdKey, "12"),
+            (AlertWindowKey, "00:30:00"),
+            (OwnerAddressKey, "Alerts@Example.com"));
 
         settings.Threshold.ShouldBe(12);
         settings.Window.ShouldBe(TimeSpan.FromMinutes(30));
@@ -174,7 +187,9 @@ public class OrganisationLimitsTests
     [InlineData("10001")]
     public void A_threshold_that_is_no_whole_number_from_1_to_10000_stops_the_host_naming_the_key(string value)
     {
-        var stopped = Should.Throw<InvalidOperationException>(() => ErasureAlertWith((AlertThresholdKey, value)), $"{AlertThresholdKey} = \"{value}\" started the host");
+        var stopped = Should.Throw<InvalidOperationException>(
+            () => ErasureAlertWith((AlertThresholdKey, value)),
+            $"{AlertThresholdKey} = \"{value}\" started the host");
 
         stopped.Message.ShouldContain(AlertThresholdKey);
     }
@@ -186,7 +201,9 @@ public class OrganisationLimitsTests
     [InlineData("abc")]
     public void A_window_outside_one_minute_to_one_day_stops_the_host_naming_the_key(string value)
     {
-        var stopped = Should.Throw<InvalidOperationException>(() => ErasureAlertWith((AlertWindowKey, value)), $"{AlertWindowKey} = \"{value}\" started the host");
+        var stopped = Should.Throw<InvalidOperationException>(
+            () => ErasureAlertWith((AlertWindowKey, value)),
+            $"{AlertWindowKey} = \"{value}\" started the host");
 
         stopped.Message.ShouldContain(AlertWindowKey);
     }
@@ -194,7 +211,9 @@ public class OrganisationLimitsTests
     [Fact]
     public void An_owner_address_that_is_no_address_stops_the_host_naming_the_key()
     {
-        var stopped = Should.Throw<InvalidOperationException>(() => ErasureAlertWith((OwnerAddressKey, "not an address")), $"{OwnerAddressKey} = \"not an address\" started the host");
+        var stopped = Should.Throw<InvalidOperationException>(
+            () => ErasureAlertWith((OwnerAddressKey, "not an address")),
+            $"{OwnerAddressKey} = \"not an address\" started the host");
 
         stopped.Message.ShouldContain(OwnerAddressKey);
     }
@@ -237,7 +256,9 @@ public class OrganisationLimitsTests
 
         var services = new ServiceCollection().AddLogging();
         services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(_ => new SmartSolutionsLab.PharmaTraining.Tests.Fakes.FakeChatClient("unused"));
-        new OrganisationModule().AddServices(services, new ConfigurationBuilder().AddInMemoryCollection(values).Build());
+        new OrganisationModule().AddServices(
+            services,
+            new ConfigurationBuilder().AddInMemoryCollection(values).Build());
         return services.BuildServiceProvider();
     }
 }

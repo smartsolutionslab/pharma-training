@@ -26,7 +26,11 @@ internal static class EditorialPdfs
         using var builder = new PdfDocumentBuilder();
         var font = builder.AddStandard14Font(Standard14Font.Helvetica);
         builder.AddPage(PageSize.A4).AddText(FirstPage, 12, new PdfPoint(50, 750), font);
-        builder.AddPage(PageSize.A4).AddText("Der Schrank traegt das Warnzeichen fuer giftige Stoffe.", 12, new PdfPoint(50, 750), font);
+        builder.AddPage(PageSize.A4).AddText(
+            "Der Schrank traegt das Warnzeichen fuer giftige Stoffe.",
+            12,
+            new PdfPoint(50, 750),
+            font);
         return builder.Build();
     }
 
@@ -64,7 +68,9 @@ internal static class EditorialPdfs
         {
             var form = "/Type /XObject /Subtype /Form /BBox [0 0 595 842] ";
             objects.Add(level < Depth
-                ? Stream(string.Concat(Enumerable.Repeat($"/X{level + 1} Do\n", FanOut)), form + $"/Resources << /XObject << /X{level + 1} {6 + level} 0 R >> >> ")
+                ? Stream(
+                    string.Concat(Enumerable.Repeat($"/X{level + 1} Do\n", FanOut)),
+                    form + $"/Resources << /XObject << /X{level + 1} {6 + level} 0 R >> >> ")
                 : Stream(string.Concat(Enumerable.Repeat("1 w\n", LeafOperations)), form + "/Resources << >> "));
         }
 
@@ -83,10 +89,16 @@ internal static class EditorialPdfs
             pdf.Append(CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
         }
 
-        pdf.Append(CultureInfo.InvariantCulture, $"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{crossReference}\n%%EOF\n");
+        pdf.Append(
+            CultureInfo.InvariantCulture,
+            $"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{crossReference}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());
     }
 
-    private static string Stream(string content, string dictionary) =>
-        string.Create(CultureInfo.InvariantCulture, $"<< {dictionary}/Length {content.Length} >>\nstream\n{content}\nendstream");
+    private static string Stream(
+        string content,
+        string dictionary) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"<< {dictionary}/Length {content.Length} >>\nstream\n{content}\nendstream");
 }

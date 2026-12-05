@@ -44,12 +44,16 @@ public partial class EnsureTests
 
     [Fact]
     public void A_string_that_does_not_match_fails_with_the_message_given() =>
-        Should.Throw<GuardException>(() => Ensure.That("INV-X", "number").Matches(InvoiceNumber(), "must be INV- and digits"))
+        Should.Throw<GuardException>(() => Ensure.That("INV-X", "number").Matches(
+            InvoiceNumber(),
+            "must be INV- and digits"))
             .Message.ShouldStartWith("number: must be INV- and digits");
 
     [Fact]
     public void A_string_that_does_not_satisfy_the_predicate_fails_with_the_message_given() =>
-        Should.Throw<GuardException>(() => Ensure.That("INV-1", "number").Satisfies(text => text.Length == 8, "must be eight characters"))
+        Should.Throw<GuardException>(() => Ensure.That("INV-1", "number").Satisfies(
+            text => text.Length == 8,
+            "must be eight characters"))
             .Message.ShouldStartWith("number: must be eight characters");
 
     [Fact]
@@ -107,7 +111,9 @@ public partial class EnsureTests
         var quantity = 5;
         var amount = 9.5m;
 
-        Should.NotThrow(() => Ensure.That(quantity).AtLeast(1).InRange(1, 10).Satisfies(value => value % 5 == 0, "must be a multiple of five"));
+        Should.NotThrow(() => Ensure.That(quantity).AtLeast(1).InRange(1, 10).Satisfies(
+            value => value % 5 == 0,
+            "must be a multiple of five"));
         Should.NotThrow(() => Ensure.That(amount).AtLeast(0m).InRange(0m, 10m));
     }
 
@@ -132,7 +138,9 @@ public partial class EnsureTests
         var issuedAt = new DateTimeOffset(2027, 3, 31, 12, 0, 0, TimeSpan.Zero);
 
         Should.NotThrow(() => Ensure.That(issuedAt).Satisfies(at => at != default, "must be set"));
-        var refused = Should.Throw<GuardException>(() => Ensure.That(default(DateTimeOffset), "IssuedAt").Satisfies(at => at != default, "must be set"));
+        var refused = Should.Throw<GuardException>(() => Ensure.That(
+            default(DateTimeOffset),
+            "IssuedAt").Satisfies(at => at != default, "must be set"));
         refused.ParamName.ShouldBe("IssuedAt");
         refused.Message.ShouldStartWith("IssuedAt: must be set");
     }

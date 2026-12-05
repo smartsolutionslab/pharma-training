@@ -36,7 +36,11 @@ public class PersonMembershipsTests
     {
         var member = MembershipCopyRows.Started(Anna);
 
-        var memberships = new PersonMemberships(Anna, startArrived ? [member] : [], [], [MembershipCopyRows.EndingOf(member)]);
+        var memberships = new PersonMemberships(
+            Anna,
+            startArrived ? [member] : [],
+            [],
+            [MembershipCopyRows.EndingOf(member)]);
 
         memberships.IsActive.ShouldBeFalse();
     }
@@ -46,7 +50,11 @@ public class PersonMembershipsTests
     {
         var member = MembershipCopyRows.Started(Anna);
 
-        var memberships = new PersonMemberships(Anna, [member], [MembershipCopyRows.ChangeOf(member, 2)], [MembershipCopyRows.EndingOf(member)]);
+        var memberships = new PersonMemberships(
+            Anna,
+            [member],
+            [MembershipCopyRows.ChangeOf(member, 2)],
+            [MembershipCopyRows.EndingOf(member)]);
 
         memberships.IsActive.ShouldBeFalse();
     }

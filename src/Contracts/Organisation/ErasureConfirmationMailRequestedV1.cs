@@ -8,4 +8,6 @@ namespace SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 /// broker), so no other module can consume it. It carries ids only, never an address or a name, so its envelope and its
 /// dead letter hold no personal data.
 /// </summary>
-public sealed record ErasureConfirmationMailRequestedV1(Guid ErasureId, Guid PersonId) : IntegrationEvent;
+public sealed record ErasureConfirmationMailRequestedV1(
+    Guid ErasureId,
+    Guid PersonId) : IntegrationEvent;

@@ -55,7 +55,11 @@ public class RepublishCourseDetailsTests
         var name = BlobName.From(thumbnail.Value);
         urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
         events.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
-            new CourseThumbnailReleasedV1(version.Id.Value, ThumbnailTypeV1.Png, urls.UrlFor(name, lifetime, "r").Url, Start.AddHours(1).AddMinutes(15)),
+            new CourseThumbnailReleasedV1(
+                version.Id.Value,
+                ThumbnailTypeV1.Png,
+                urls.UrlFor(name, lifetime, "r").Url,
+                Start.AddHours(1).AddMinutes(15)),
             "the URL first released expired fifteen minutes after the publish; the republish signs its own");
     }
 
@@ -65,7 +69,9 @@ public class RepublishCourseDetailsTests
         await PublishAsync(PublishCourseDetailsTests.InReviewWithDetails(".png", out _));
         await PublishAsync(PublishCourseDetailsTests.InReviewWithDetails(".webp", out _));
         var plain = DraftWithChapter(out var chapter);
-        plain.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        plain.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = plain.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         plain.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         plain.Describe(CourseDescription.From("Ohne Bild.")).IsSuccess.ShouldBeTrue();
@@ -91,7 +97,9 @@ public class RepublishCourseDetailsTests
     public async Task A_version_published_before_descriptions_is_announced_again_as_v3_without_one()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly), Author).IsSuccess.ShouldBeTrue();
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
         var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
         version.Describe(CourseDescription.From("Wird gleich wieder entfernt.")).IsSuccess.ShouldBeTrue();
@@ -111,13 +119,25 @@ public class RepublishCourseDetailsTests
     }
 
     private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
-        new RepublishCourseVersionsHandler(store, store, urls, writes, new InMemoryRepublishLock(), NullLogger<RepublishCourseVersionsHandler>.Instance)
+        new RepublishCourseVersionsHandler(
+            store,
+            store,
+            urls,
+            writes,
+            new InMemoryRepublishLock(),
+            NullLogger<RepublishCourseVersionsHandler>.Instance)
             .HandleAsync(new RepublishCourseVersions(Author), TestContext.Current.CancellationToken);
 
     private async Task PublishAsync(CourseVersion version)
     {
         store.Stored.Add(version);
-        var published = await new PublishCourseVersionHandler(store, store, publishUrls, writes, ReviewSettings.Default, time)
+        var published = await new PublishCourseVersionHandler(
+            store,
+            store,
+            publishUrls,
+            writes,
+            ReviewSettings.Default,
+            time)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
     }

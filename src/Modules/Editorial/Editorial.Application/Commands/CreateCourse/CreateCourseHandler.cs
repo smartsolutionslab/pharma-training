@@ -3,10 +3,14 @@ using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.CreateCourse;
 
-public sealed class CreateCourseHandler(ICourseVersionStore versions, IEditorialUnitOfWork unitOfWork)
+public sealed class CreateCourseHandler(
+    ICourseVersionStore versions,
+    IEditorialUnitOfWork unitOfWork)
     : ICommandHandler<CreateCourse, Result<Guid, ApiError>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(CreateCourse command, CancellationToken cancellationToken)
+    public async Task<Result<Guid, ApiError>> HandleAsync(
+        CreateCourse command,
+        CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 

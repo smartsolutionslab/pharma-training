@@ -12,7 +12,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class RedFirstCheckTests
 {
     private static readonly string Scripts = Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(".csproj", StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
+        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(
+            ".csproj",
+            StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
         "..",
         ".github",
         "scripts"));
@@ -87,7 +89,10 @@ public class RedFirstCheckTests
         var eventBase = await GitAsync(root, "rev-parse", "HEAD");
 
         await GitAsync(root, "switch", "--quiet", "--create", "pull-request");
-        await WriteAsync(root, pullRequestChangesSource ? "src/Changed.cs" : "docs/readme.md", "changed by the pull request\n");
+        await WriteAsync(
+            root,
+            pullRequestChangesSource ? "src/Changed.cs" : "docs/readme.md",
+            "changed by the pull request\n");
         await GitAsync(root, "add", "--all");
         await GitAsync(root, "commit", "--quiet", "--message", "docs: change the readme");
 
@@ -98,33 +103,51 @@ public class RedFirstCheckTests
         await GitAsync(root, "update-ref", "refs/remotes/origin/main", "main");
 
         await GitAsync(root, "switch", "--quiet", "--detach", "main");
-        await GitAsync(root, "merge", "--quiet", "--no-ff", "--message", "Merge pull-request into main", "pull-request");
+        await GitAsync(
+            root,
+            "merge",
+            "--quiet",
+            "--no-ff",
+            "--message",
+            "Merge pull-request into main",
+            "pull-request");
         var merge = await GitAsync(root, "rev-parse", "HEAD");
         return (root, eventBase, merge);
     }
 
-    private static async Task<CommandRun> RedFirstAsync(string root, string baseRef, string head)
+    private static async Task<CommandRun> RedFirstAsync(
+        string root,
+        string baseRef,
+        string head)
     {
         var body = Path.Combine(root, ".git", "body.md");
         await File.WriteAllTextAsync(body, "## What changed and why\n\nNo test output quoted.\n");
         return await RunAsync(root, "bash", Path.Combine(Scripts, "red-first.sh"), body, baseRef, head, "someone");
     }
 
-    private static async Task WriteAsync(string root, string path, string content)
+    private static async Task WriteAsync(
+        string root,
+        string path,
+        string content)
     {
         var file = Path.Combine(root, path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllTextAsync(file, content);
     }
 
-    private static async Task<string> GitAsync(string root, params string[] arguments)
+    private static async Task<string> GitAsync(
+        string root,
+        params string[] arguments)
     {
         var run = await RunAsync(root, "git", arguments);
         run.ExitCode.ShouldBe(0, $"git {string.Join(' ', arguments)}: {run.Error}");
         return run.Output.Trim();
     }
 
-    private static async Task<CommandRun> RunAsync(string root, string command, params string[] arguments)
+    private static async Task<CommandRun> RunAsync(
+        string root,
+        string command,
+        params string[] arguments)
     {
         var start = new ProcessStartInfo(command)
         {

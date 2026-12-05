@@ -12,7 +12,10 @@ public class PublishedCourseTests
 
     [Fact]
     public void A_course_with_only_a_retirement_and_no_version_is_no_published_course() =>
-        PublishedCourse.Of(course, [], [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).HasValue.ShouldBeFalse();
+        PublishedCourse.Of(
+            course,
+            [],
+            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).HasValue.ShouldBeFalse();
 
     [Fact]
     public void A_course_with_one_version_has_it_as_its_latest_and_current_version()
@@ -76,7 +79,10 @@ public class PublishedCourseTests
     {
         var first = Version(1, "Kühlkette");
 
-        var published = PublishedCourse.Of(course, [first], [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).Value;
+        var published = PublishedCourse.Of(
+            course,
+            [first],
+            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).Value;
 
         published.State.ShouldBe(PublishedCourseState.Available);
         published.CurrentVersion().Value.ShouldBeSameAs(first);
@@ -115,7 +121,12 @@ public class PublishedCourseTests
     [Fact]
     public void A_version_of_another_course_is_refused()
     {
-        var other = CourseVersion.Published(CourseVersionId.From(Guid.CreateVersion7()), CourseId.From(Guid.CreateVersion7()), VersionNumber.From(1), CourseTitle.From("Hygiene"), ValidityMonths.From(12));
+        var other = CourseVersion.Published(
+            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseId.From(Guid.CreateVersion7()),
+            VersionNumber.From(1),
+            CourseTitle.From("Hygiene"),
+            ValidityMonths.From(12));
 
         Should.Throw<GuardException>(() => PublishedCourse.Of(course, [Version(1, "Kühlkette"), other], []));
     }
@@ -123,13 +134,22 @@ public class PublishedCourseTests
     [Fact]
     public void A_retirement_of_another_course_is_refused()
     {
-        var other = CourseVersionRetirement.Of(CourseVersionId.From(Guid.CreateVersion7()), CourseId.From(Guid.CreateVersion7()));
+        var other = CourseVersionRetirement.Of(
+            CourseVersionId.From(Guid.CreateVersion7()),
+            CourseId.From(Guid.CreateVersion7()));
 
         Should.Throw<GuardException>(() => PublishedCourse.Of(course, [Version(1, "Kühlkette")], [other]));
     }
 
-    private CourseVersion Version(int number, string title) =>
-        CourseVersion.Published(CourseVersionId.From(Guid.CreateVersion7()), course, VersionNumber.From(number), CourseTitle.From(title), ValidityMonths.From(24));
+    private CourseVersion Version(
+        int number,
+        string title) =>
+        CourseVersion.Published(
+            CourseVersionId.From(Guid.CreateVersion7()),
+            course,
+            VersionNumber.From(number),
+            CourseTitle.From(title),
+            ValidityMonths.From(24));
 
     private CourseVersionRetirement Retirement(CourseVersionId version) => CourseVersionRetirement.Of(version, course);
 }

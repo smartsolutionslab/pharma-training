@@ -35,12 +35,13 @@ internal sealed class ErasedPersonSweepPause : IAsyncDisposable
     /// Pauses the sweep in the service's database, <c>&lt;service&gt;-database</c>, when the sweep could remove a message of
     /// <paramref name="type"/>; any other type is never swept, and nothing is paused for it.
     /// </summary>
-    public static async Task<ErasedPersonSweepPause> StartAsync(AspireFixture aspire, string service, string type, CancellationToken cancellationToken)
+    public static async Task<ErasedPersonSweepPause> StartAsync(
+        AspireFixture aspire,
+        string service,
+        string type,
+        CancellationToken cancellationToken)
     {
-        if (!SweptTypes.Contains(type, StringComparer.Ordinal))
-        {
-            return new ErasedPersonSweepPause(null);
-        }
+        if (!SweptTypes.Contains(type, StringComparer.Ordinal)) return new ErasedPersonSweepPause(null);
 
         var connectionString = await aspire.App.GetConnectionStringAsync($"{service}-database", cancellationToken)
             ?? throw new InvalidOperationException($"{service}'s database has no connection string.");
@@ -53,10 +54,7 @@ internal sealed class ErasedPersonSweepPause : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (connection is null)
-        {
-            return;
-        }
+        if (connection is null) return;
 
         await using (var command = new NpgsqlCommand($"SELECT pg_advisory_unlock_shared({Key})", connection))
         {

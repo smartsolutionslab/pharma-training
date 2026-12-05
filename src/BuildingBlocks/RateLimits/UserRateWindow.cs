@@ -7,7 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
 /// </summary>
 public sealed class UserRateWindow
 {
-    private UserRateWindow(int permits, TimeSpan length)
+    private UserRateWindow(
+        int permits,
+        TimeSpan length)
     {
         Permits = permits;
         Length = length;
@@ -17,10 +19,14 @@ public sealed class UserRateWindow
 
     public TimeSpan Length { get; }
 
-    public static UserRateWindow Of(int permits, TimeSpan length)
+    public static UserRateWindow Of(
+        int permits,
+        TimeSpan length)
     {
         Ensure.That(permits).AtLeast(1);
-        Ensure.That(length.CompareTo(TimeSpan.Zero), nameof(length)).Satisfies(sign => sign > 0, $"a window lasts some time; got {length}.");
+        Ensure.That(length.CompareTo(TimeSpan.Zero), nameof(length)).Satisfies(
+            sign => sign > 0,
+            $"a window lasts some time; got {length}.");
         return new UserRateWindow(permits, length);
     }
 }

@@ -17,7 +17,9 @@ public class RemoveQuestionTests
         var third = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
         store.Stored.Add(version);
 
-        var removed = await Handler(store).HandleAsync(new RemoveQuestion(version.Id, second), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveQuestion(version.Id, second),
+            TestContext.Current.CancellationToken);
 
         removed.IsSuccess.ShouldBeTrue();
         version.Questions.Select(question => question.Id).ShouldBe([first, third]);
@@ -29,7 +31,9 @@ public class RemoveQuestionTests
     {
         var store = new InMemoryCourseVersionStore();
 
-        var removed = await Handler(store).HandleAsync(new RemoveQuestion(CourseVersionId.New(), QuestionId.New()), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveQuestion(CourseVersionId.New(), QuestionId.New()),
+            TestContext.Current.CancellationToken);
 
         removed.Error.Code.ShouldBe("editorial.course-version-not-found");
         removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -43,7 +47,9 @@ public class RemoveQuestionTests
         var version = DraftWithQuestion(out _, out var question);
         store.Stored.Add(version);
 
-        var removed = await Handler(store).HandleAsync(new RemoveQuestion(version.Id, QuestionId.New()), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveQuestion(version.Id, QuestionId.New()),
+            TestContext.Current.CancellationToken);
 
         removed.Error.Code.ShouldBe("editorial.question-not-found");
         removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -59,7 +65,9 @@ public class RemoveQuestionTests
         var question = version.Questions.ShouldHaveSingleItem().Id;
         store.Stored.Add(version);
 
-        var removed = await Handler(store).HandleAsync(new RemoveQuestion(version.Id, question), TestContext.Current.CancellationToken);
+        var removed = await Handler(store).HandleAsync(
+            new RemoveQuestion(version.Id, question),
+            TestContext.Current.CancellationToken);
 
         removed.Error.Code.ShouldBe("editorial.not-a-draft");
         removed.Error.Status.ShouldBe(HttpStatusCode.Conflict);

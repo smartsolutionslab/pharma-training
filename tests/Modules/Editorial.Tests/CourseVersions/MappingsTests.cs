@@ -72,7 +72,12 @@ public class MappingsTests
     {
         var version = Published(out _);
 
-        version.ToSummaryDto().ShouldBe(new EditorialCourseVersionSummaryDto(version.Id.Value, version.Course.Value, 1, "Hygiene 2027", EditorialCourseVersionStatus.Published));
+        version.ToSummaryDto().ShouldBe(new EditorialCourseVersionSummaryDto(
+            version.Id.Value,
+            version.Course.Value,
+            1,
+            "Hygiene 2027",
+            EditorialCourseVersionStatus.Published));
     }
 
     [Fact]
@@ -81,16 +86,49 @@ public class MappingsTests
         var version = DraftWithChapter(out var first);
         var pdf = ChapterId.New();
         var video = ChapterId.New();
-        version.AddChapter(Chapter.OfPdf(pdf, ChapterTitle.From("Hygieneplan"), BlobReference.From("courses/plan.pdf"), PdfTextExtraction.NoText, null)).IsSuccess.ShouldBeTrue();
-        version.AddChapter(Chapter.OfVideo(video, ChapterTitle.From("Vorführung"), BlobReference.From("courses/demo.mp4"), VideoDuration.From(90))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfPdf(
+            pdf,
+            ChapterTitle.From("Hygieneplan"),
+            BlobReference.From("courses/plan.pdf"),
+            PdfTextExtraction.NoText,
+            null)).IsSuccess.ShouldBeTrue();
+        version.AddChapter(Chapter.OfVideo(
+            video,
+            ChapterTitle.From("Vorführung"),
+            BlobReference.From("courses/demo.mp4"),
+            VideoDuration.From(90))).IsSuccess.ShouldBeTrue();
 
         var dto = version.ToDto();
 
         dto.Chapters.ShouldBe(
         [
-            new EditorialChapterDto(first.Value, 1, "Händehygiene", EditorialChapterKind.Text, "Hände vor und nach …", null, null, null),
-            new EditorialChapterDto(pdf.Value, 2, "Hygieneplan", EditorialChapterKind.Pdf, null, "courses/plan.pdf", null, EditorialPdfText.NoText),
-            new EditorialChapterDto(video.Value, 3, "Vorführung", EditorialChapterKind.Video, null, "courses/demo.mp4", 90, null),
+            new EditorialChapterDto(
+                first.Value,
+                1,
+                "Händehygiene",
+                EditorialChapterKind.Text,
+                "Hände vor und nach …",
+                null,
+                null,
+                null),
+            new EditorialChapterDto(
+                pdf.Value,
+                2,
+                "Hygieneplan",
+                EditorialChapterKind.Pdf,
+                null,
+                "courses/plan.pdf",
+                null,
+                EditorialPdfText.NoText),
+            new EditorialChapterDto(
+                video.Value,
+                3,
+                "Vorführung",
+                EditorialChapterKind.Video,
+                null,
+                "courses/demo.mp4",
+                90,
+                null),
         ]);
     }
 

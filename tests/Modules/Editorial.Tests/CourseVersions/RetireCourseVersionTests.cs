@@ -26,7 +26,9 @@ public class RetireCourseVersionTests
         var version = Published();
         store.Stored.Add(version);
 
-        var retired = await Handler().HandleAsync(new RetireCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
 
         retired.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
@@ -40,7 +42,9 @@ public class RetireCourseVersionTests
         var version = Published();
         store.Stored.Add(version);
 
-        var retired = await Handler().HandleAsync(new RetireCourseVersion(version.Id, Approver), TestContext.Current.CancellationToken);
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(version.Id, Approver),
+            TestContext.Current.CancellationToken);
 
         retired.IsSuccess.ShouldBeTrue();
         version.RetiredBy.ShouldBe(Approver);
@@ -56,7 +60,9 @@ public class RetireCourseVersionTests
         version.SubmittedBy.ShouldBe(Author);
         store.Stored.Add(version);
 
-        var retired = await Handler().HandleAsync(new RetireCourseVersion(version.Id, Author), TestContext.Current.CancellationToken);
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(version.Id, Author),
+            TestContext.Current.CancellationToken);
 
         retired.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
@@ -70,7 +76,9 @@ public class RetireCourseVersionTests
         version.Supersede();
         store.Stored.Add(version);
 
-        var retired = await Handler().HandleAsync(new RetireCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
 
         retired.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Retired);
@@ -84,7 +92,9 @@ public class RetireCourseVersionTests
         var version = DraftWithChapter(out _);
         store.Stored.Add(version);
 
-        var retired = await Handler().HandleAsync(new RetireCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
 
         retired.Error.Code.ShouldBe("editorial.not-published");
         retired.Error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -96,7 +106,9 @@ public class RetireCourseVersionTests
     [Fact]
     public async Task A_version_that_does_not_exist_is_not_found()
     {
-        var retired = await Handler().HandleAsync(new RetireCourseVersion(CourseVersionId.New(), Reviewer), TestContext.Current.CancellationToken);
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(CourseVersionId.New(), Reviewer),
+            TestContext.Current.CancellationToken);
 
         retired.Error.Code.ShouldBe("editorial.course-version-not-found");
         retired.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -116,7 +128,9 @@ public class RetireCourseVersionTests
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
 
-        var retired = await new RetireCourseVersionHandler(store, lostRace, time).HandleAsync(new RetireCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+        var retired = await new RetireCourseVersionHandler(store, lostRace, time).HandleAsync(
+            new RetireCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
 
         retired.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
         retired.Error.Code.ShouldBe("editorial.course-version-changed");

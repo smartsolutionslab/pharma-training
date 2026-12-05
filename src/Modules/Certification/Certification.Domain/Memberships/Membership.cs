@@ -12,7 +12,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Membersh
 /// </summary>
 public sealed class Membership : Entity<MembershipId>
 {
-    private Membership(MembershipId id, PersonId person, PharmacyId pharmacy, HolderName holderName, MembershipRole role, Timestamp startedAt)
+    private Membership(
+        MembershipId id,
+        PersonId person,
+        PharmacyId pharmacy,
+        HolderName holderName,
+        MembershipRole role,
+        Timestamp startedAt)
         : base(id)
     {
         Person = person;
@@ -37,7 +43,13 @@ public sealed class Membership : Entity<MembershipId>
 
     public Timestamp StartedAt { get; }
 
-    public static Membership Started(MembershipId id, PersonId person, PharmacyId pharmacy, HolderName holderName, MembershipRole role, Timestamp startedAt)
+    public static Membership Started(
+        MembershipId id,
+        PersonId person,
+        PharmacyId pharmacy,
+        HolderName holderName,
+        MembershipRole role,
+        Timestamp startedAt)
     {
         Ensure.That(id).IsNotNull();
         Ensure.That(person).IsNotNull();
@@ -54,10 +66,14 @@ public sealed class Membership : Entity<MembershipId>
     /// Whether the membership covers the instant: it started at or before it, and <paramref name="ending"/>, when it has one,
     /// is after it (start inclusive, end exclusive, docs/adr/0032). An ending of another membership is refused.
     /// </summary>
-    public bool Covers(Timestamp instant, MembershipEnding? ending)
+    public bool Covers(
+        Timestamp instant,
+        MembershipEnding? ending)
     {
         Ensure.That(instant).IsNotNull();
-        Ensure.That(ending is null || ending.Id == Id ? 0 : 1, nameof(ending)).Satisfies(others => others == 0, "must be the ending of this membership.");
+        Ensure.That(ending is null || ending.Id == Id ? 0 : 1, nameof(ending)).Satisfies(
+            others => others == 0,
+            "must be the ending of this membership.");
 
         return StartedAt.Value <= instant.Value && (ending is null || ending.EndedAt.Value > instant.Value);
     }
@@ -69,7 +85,9 @@ public sealed class Membership : Entity<MembershipId>
     public MembershipRole CurrentRole(IReadOnlyCollection<MembershipChange> changes)
     {
         Ensure.That(changes).IsNotNull();
-        Ensure.That(changes.Count(change => change.Membership != Id), nameof(changes)).Satisfies(others => others == 0, "must all be changes of this membership.");
+        Ensure.That(
+            changes.Count(change => change.Membership != Id),
+            nameof(changes)).Satisfies(others => others == 0, "must all be changes of this membership.");
 
         return changes.MaxBy(change => change.Version) is { } newest ? newest.Role : Role;
     }

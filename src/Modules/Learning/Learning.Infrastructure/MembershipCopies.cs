@@ -15,7 +15,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Infrastructure;
 /// </summary>
 public sealed class MembershipCopies(LearningDbContext context) : IMembershipCopies
 {
-    public Task<bool> ExistsAsync(MembershipId membership, CancellationToken cancellationToken)
+    public Task<bool> ExistsAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
 
@@ -29,7 +31,9 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
         context.Add(member);
     }
 
-    public Task<bool> IsEndedAsync(MembershipId membership, CancellationToken cancellationToken)
+    public Task<bool> IsEndedAsync(
+        MembershipId membership,
+        CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
 
@@ -43,13 +47,18 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
         context.Add(ending);
     }
 
-    public Task<bool> HasChangeAsync(MembershipId membership, MembershipVersion version, CancellationToken cancellationToken)
+    public Task<bool> HasChangeAsync(
+        MembershipId membership,
+        MembershipVersion version,
+        CancellationToken cancellationToken)
     {
         Ensure.That(membership).IsNotNull();
         Ensure.That(version).IsNotNull();
 
         return context.Set<MembershipChangeCopy>()
-            .AnyAsync(change => change.MembershipId == membership.Value && change.Version == version.Value, cancellationToken);
+            .AnyAsync(
+                change => change.MembershipId == membership.Value && change.Version == version.Value,
+                cancellationToken);
     }
 
     public void Add(MembershipChangeCopy change)
@@ -59,7 +68,9 @@ public sealed class MembershipCopies(LearningDbContext context) : IMembershipCop
         context.Add(change);
     }
 
-    public async Task<PersonMemberships> OfPersonAsync(PersonId person, CancellationToken cancellationToken)
+    public async Task<PersonMemberships> OfPersonAsync(
+        PersonId person,
+        CancellationToken cancellationToken)
     {
         Ensure.That(person).IsNotNull();
 

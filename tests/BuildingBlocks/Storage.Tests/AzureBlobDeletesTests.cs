@@ -49,11 +49,15 @@ public sealed class AzureBlobDeletesTests : IDisposable
     [InlineData(HttpStatusCode.NotFound, "ContainerNotFound")]
     [InlineData(HttpStatusCode.Forbidden, "AuthorizationPermissionMismatch")]
     [InlineData(HttpStatusCode.Conflict, "LeaseIdMissing")]
-    public async Task Any_other_failure_is_thrown(HttpStatusCode status, string errorCode)
+    public async Task Any_other_failure_is_thrown(
+        HttpStatusCode status,
+        string errorCode)
     {
         service.AnswerWith(status, errorCode);
 
-        var thrown = await Should.ThrowAsync<RequestFailedException>(() => Deletes().DeleteAsync(Name, TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<RequestFailedException>(() => Deletes().DeleteAsync(
+            Name,
+            TestContext.Current.CancellationToken));
 
         thrown.Status.ShouldBe((int)status);
         thrown.ErrorCode.ShouldBe(errorCode);
@@ -62,7 +66,9 @@ public sealed class AzureBlobDeletesTests : IDisposable
     [Fact]
     public async Task No_name_is_refused_before_any_request()
     {
-        await Should.ThrowAsync<GuardException>(() => Deletes().DeleteAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Deletes().DeleteAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         service.Requests.ShouldBeEmpty();
     }
@@ -72,7 +78,9 @@ public sealed class AzureBlobDeletesTests : IDisposable
     {
         var deletes = new AzureBlobDeletes(new ConfigurationBuilder().Build());
 
-        var failure = await Should.ThrowAsync<InvalidOperationException>(() => deletes.DeleteAsync(Name, TestContext.Current.CancellationToken));
+        var failure = await Should.ThrowAsync<InvalidOperationException>(() => deletes.DeleteAsync(
+            Name,
+            TestContext.Current.CancellationToken));
 
         failure.Message.ShouldContain("ConnectionStrings:blobs");
     }
@@ -89,7 +97,9 @@ public sealed class AzureBlobDeletesTests : IDisposable
     }
 
     /// <summary>What the blob endpoint was sent: the method and the path.</summary>
-    private sealed record SentRequest(string Method, string Path);
+    private sealed record SentRequest(
+        string Method,
+        string Path);
 
     /// <summary>A blob endpoint on the loopback interface that answers every request with one status and error code.</summary>
     private sealed class RecordingBlobService : IDisposable
@@ -123,7 +133,9 @@ public sealed class AzureBlobDeletesTests : IDisposable
             }
         }
 
-        public void AnswerWith(HttpStatusCode status, string? errorCode)
+        public void AnswerWith(
+            HttpStatusCode status,
+            string? errorCode)
         {
             this.status = status;
             this.errorCode = errorCode;
@@ -158,7 +170,9 @@ public sealed class AzureBlobDeletesTests : IDisposable
 
                 lock (requests)
                 {
-                    requests.Add(new SentRequest(context.Request.HttpMethod, context.Request.Url?.AbsolutePath ?? string.Empty));
+                    requests.Add(new SentRequest(
+                        context.Request.HttpMethod,
+                        context.Request.Url?.AbsolutePath ?? string.Empty));
                 }
 
                 var response = context.Response;

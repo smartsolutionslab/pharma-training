@@ -17,7 +17,9 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     public async Task The_frontends_copy_of_the_openapi_document_is_current()
     {
         using var client = aspire.CreateHostClient();
-        var served = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!.AsObject();
+        var served = JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!.AsObject();
         // Where the host happened to listen is not part of the API; the frontend calls it through /api.
         served.Remove("servers");
         var expected = served.ToJsonString(Indented) + "\n";
@@ -29,7 +31,9 @@ public class OpenApiDocumentTests(AspireFixture aspire)
             await File.WriteAllTextAsync(path, expected, TestContext.Current.CancellationToken);
         }
 
-        actual.ShouldBe(expected, "web/app/openapi.json was stale and has been rewritten: commit it and run pnpm codegen in web/app.");
+        actual.ShouldBe(
+            expected,
+            "web/app/openapi.json was stale and has been rewritten: commit it and run pnpm codegen in web/app.");
     }
 
     /// <summary>
@@ -41,7 +45,9 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     public async Task No_component_schemas_enum_has_null_among_its_values()
     {
         using var client = aspire.CreateHostClient();
-        var served = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!.AsObject();
+        var served = JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!.AsObject();
         var schemas = served["components"]?["schemas"]?.AsObject();
         schemas.ShouldNotBeNull("the document has component schemas");
         List<string> withNull = [];
@@ -63,7 +69,9 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     public async Task The_editorial_upload_requests_kind_allows_exactly_pdf_and_video()
     {
         var served = await ServedAsync();
-        var body = Resolve(served, served["paths"]?["/editorial/course-versions/{id}/uploads"]?["post"]?["requestBody"]?["content"]?["application/json"]?["schema"]);
+        var body = Resolve(
+            served,
+            served["paths"]?["/editorial/course-versions/{id}/uploads"]?["post"]?["requestBody"]?["content"]?["application/json"]?["schema"]);
 
         var kind = Resolve(served, body["properties"]?["kind"]);
 
@@ -85,9 +93,15 @@ public class OpenApiDocumentTests(AspireFixture aspire)
         var required = chapter["required"]?.AsArray().Select(name => name?.GetValue<string>()).ToList() ?? [];
 
         required.ShouldContain("title");
-        required.ShouldNotContain("text", $"a pdf or video chapter is sent without text; required: [{string.Join(", ", required)}]");
-        required.ShouldNotContain("file", $"a text chapter is sent without a file; required: [{string.Join(", ", required)}]");
-        required.ShouldNotContain("durationSeconds", $"only a video has a duration; required: [{string.Join(", ", required)}]");
+        required.ShouldNotContain(
+            "text",
+            $"a pdf or video chapter is sent without text; required: [{string.Join(", ", required)}]");
+        required.ShouldNotContain(
+            "file",
+            $"a text chapter is sent without a file; required: [{string.Join(", ", required)}]");
+        required.ShouldNotContain(
+            "durationSeconds",
+            $"only a video has a duration; required: [{string.Join(", ", required)}]");
     }
 
     /// <summary>
@@ -130,13 +144,17 @@ public class OpenApiDocumentTests(AspireFixture aspire)
         List<string> solutionNames = [];
         HashSet<string> visited = [];
 
-        var assessmentPaths = paths.Where(path => path.Key.StartsWith("/assessment/", StringComparison.Ordinal)).ToList();
+        var assessmentPaths = paths.Where(path => path.Key.StartsWith(
+            "/assessment/",
+            StringComparison.Ordinal)).ToList();
         foreach (var (name, path) in assessmentPaths)
         {
             CollectSolutionNames(served, path, $"paths{name}", solutionNames, visited);
         }
 
-        foreach (var (name, schema) in schemas?.Where(schema => schema.Key.StartsWith("Assessment", StringComparison.Ordinal)) ?? [])
+        foreach (var (name, schema) in schemas?.Where(schema => schema.Key.StartsWith(
+            "Assessment",
+            StringComparison.Ordinal)) ?? [])
         {
             CollectSolutionNames(served, schema, $"{ComponentSchemas}{name}", solutionNames, visited);
         }
@@ -148,11 +166,15 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     private async Task<JsonObject> ServedAsync()
     {
         using var client = aspire.CreateHostClient();
-        return JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!.AsObject();
+        return JsonNode.Parse(await client.GetStringAsync(
+            new Uri("/openapi/v1.json", UriKind.Relative),
+            TestContext.Current.CancellationToken))!.AsObject();
     }
 
     /// <summary>The schema itself, following a <c>$ref</c> to a component schema where it names one.</summary>
-    private static JsonObject Resolve(JsonObject document, JsonNode? schema)
+    private static JsonObject Resolve(
+        JsonObject document,
+        JsonNode? schema)
     {
         schema.ShouldNotBeNull("the document has the schema");
         if (schema["$ref"]?.GetValue<string>() is { } reference)
@@ -164,7 +186,10 @@ public class OpenApiDocumentTests(AspireFixture aspire)
         return schema.AsObject();
     }
 
-    private static void CollectEnumsWithNull(JsonNode? node, string path, List<string> withNull)
+    private static void CollectEnumsWithNull(
+        JsonNode? node,
+        string path,
+        List<string> withNull)
     {
         if (node is JsonObject schema)
         {
@@ -191,23 +216,37 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     /// Every property whose name contains "correct", "solution" or "answerkey", ignoring case, in the node and what its
     /// <c>$ref</c>s name, each component once.
     /// </summary>
-    internal static void CollectSolutionNames(JsonObject document, JsonNode? node, string path, List<string> found, HashSet<string> visited)
+    internal static void CollectSolutionNames(
+        JsonObject document,
+        JsonNode? node,
+        string path,
+        List<string> found,
+        HashSet<string> visited)
     {
         if (node is JsonObject schema)
         {
-            if (schema["$ref"]?.GetValue<string>() is { } reference && reference.StartsWith(ComponentSchemas, StringComparison.Ordinal))
+            if (schema["$ref"]?.GetValue<string>() is { } reference && reference.StartsWith(
+                ComponentSchemas,
+                StringComparison.Ordinal))
             {
                 var name = reference[ComponentSchemas.Length..];
                 if (visited.Add(name))
                 {
-                    CollectSolutionNames(document, document["components"]?["schemas"]?[name], $"{path} -> {reference}", found, visited);
+                    CollectSolutionNames(
+                        document,
+                        document["components"]?["schemas"]?[name],
+                        $"{path} -> {reference}",
+                        found,
+                        visited);
                 }
             }
 
             if (schema["properties"] is JsonObject properties)
             {
                 found.AddRange(properties
-                    .Where(property => SolutionWords.Any(word => property.Key.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                    .Where(property => SolutionWords.Any(word => property.Key.Contains(
+                        word,
+                        StringComparison.OrdinalIgnoreCase)))
                     .Select(property => $"{path}/properties/{property.Key}"));
             }
 
@@ -229,10 +268,7 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "build.proj")))
-            {
-                return directory.FullName;
-            }
+            if (File.Exists(Path.Combine(directory.FullName, "build.proj"))) return directory.FullName;
         }
 
         throw new InvalidOperationException("No build.proj above " + AppContext.BaseDirectory);

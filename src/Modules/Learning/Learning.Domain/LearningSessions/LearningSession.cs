@@ -56,7 +56,15 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
         Ensure.That(now).IsNotNull();
 
         var session = new LearningSession();
-        session.Raise(new SessionStarted(id, learner, course, courseVersion, textChapters, pdfChapters, videoChapters, now));
+        session.Raise(new SessionStarted(
+            id,
+            learner,
+            course,
+            courseVersion,
+            textChapters,
+            pdfChapters,
+            videoChapters,
+            now));
         return session;
     }
 
@@ -66,26 +74,24 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     /// <see cref="ProgressTooFast"/> when watching it at 1.25 times speed does not fit into the time since the session's
     /// last recorded progress in any chapter (ADR 0024); the duration comes from the caller, none for text and PDF.
     /// </summary>
-    public Result<Unit, RecordProgressError> RecordProgress(ChapterId chapter, ProgressPercent reported, Option<VideoDuration> duration, Timestamp now)
+    public Result<Unit, RecordProgressError> RecordProgress(
+        ChapterId chapter,
+        ProgressPercent reported,
+        Option<VideoDuration> duration,
+        Timestamp now)
     {
         Ensure.That(chapter).IsNotNull();
         Ensure.That(reported).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status == SessionStatus.Finished)
-        {
-            return Failure(LearningSessionErrors.FinishedAlready(Id));
-        }
+        if (Status == SessionStatus.Finished) return Failure(LearningSessionErrors.FinishedAlready(Id));
 
         if (!chapters.TryGetValue(chapter, out var kind))
         {
             return Failure(LearningSessionErrors.ChapterNotInCourse(Id, chapter));
         }
 
-        if (reported <= progress[chapter])
-        {
-            return Success(Unit.Value);
-        }
+        if (reported <= progress[chapter]) return Success(Unit.Value);
 
         if (kind == ChapterKind.Video)
         {
@@ -123,7 +129,10 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     /// through again (ADR 0025). A finished session ignores every lock; a lock naming a chapter the session does not have
     /// is refused and changes nothing.
     /// </summary>
-    public Result<Unit, DomainError> ReopenChapters(ExhaustionNotice notice, IReadOnlyList<ChapterId> failedChapters, Timestamp now)
+    public Result<Unit, DomainError> ReopenChapters(
+        ExhaustionNotice notice,
+        IReadOnlyList<ChapterId> failedChapters,
+        Timestamp now)
     {
         Ensure.That(notice).IsNotNull();
         Ensure.That(failedChapters).IsNotNull();
@@ -142,10 +151,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
         }
 
         var outside = failedChapters.FirstOrDefault(chapter => !chapters.ContainsKey(chapter));
-        if (outside is not null)
-        {
-            return Failure(LearningSessionErrors.FailedChapterNotInCourse(Id, outside));
-        }
+        if (outside is not null) return Failure(LearningSessionErrors.FailedChapterNotInCourse(Id, outside));
 
         var toReopen = failedChapters.Where(completed.Contains).Distinct().ToList();
         if (toReopen.Count > 0)

@@ -43,16 +43,16 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
 
     private readonly NpgsqlDataSource dataSource = dataSource;
 
-    public async Task PurgeAsync(Guid personId, IReadOnlyCollection<Type> types, CancellationToken cancellationToken)
+    public async Task PurgeAsync(
+        Guid personId,
+        IReadOnlyCollection<Type> types,
+        CancellationToken cancellationToken)
     {
         Ensure.That(personId).IsNotEmpty();
         Ensure.That(types).IsNotNull();
 
         var names = Names(types);
-        if (names.Length == 0)
-        {
-            return;
-        }
+        if (names.Length == 0) return;
 
         var id = personId.ToString("D");
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -68,7 +68,10 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task<Option<int>> PurgeErasedAsync(string erasedPersonsSchema, IReadOnlyCollection<Type> types, CancellationToken cancellationToken)
+    public async Task<Option<int>> PurgeErasedAsync(
+        string erasedPersonsSchema,
+        IReadOnlyCollection<Type> types,
+        CancellationToken cancellationToken)
     {
         Ensure.That(erasedPersonsSchema)
             .IsNotNullOrWhiteSpace()
@@ -76,10 +79,7 @@ public sealed partial class PersonalMessagePurge(NpgsqlDataSource dataSource) : 
         Ensure.That(types).IsNotNull();
 
         var names = Names(types);
-        if (names.Length == 0)
-        {
-            return Option<int>.Some(0);
-        }
+        if (names.Length == 0) return Option<int>.Some(0);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);

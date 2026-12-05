@@ -7,4 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 /// this one was saved. It names no pharmacy: the caller is not yet a member of it.
 /// </summary>
 public sealed record InvitationChanged()
-    : ApiError("organisation.invitation-changed", "The invitation was changed while you accepted it. Open the link again.", HttpStatusCode.Conflict);
+    : ApiError(
+        "organisation.invitation-changed",
+        "The invitation was changed while you accepted it. Open the link again.",
+        HttpStatusCode.Conflict);

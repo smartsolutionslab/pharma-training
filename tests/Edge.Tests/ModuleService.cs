@@ -25,7 +25,10 @@ public sealed class ModuleService : IAsyncDisposable
 
     private readonly ConcurrentQueue<string> forwardedFor;
 
-    private ModuleService(WebApplication app, ConcurrentQueue<ReceivedRequest> received, ConcurrentQueue<string> forwardedFor)
+    private ModuleService(
+        WebApplication app,
+        ConcurrentQueue<ReceivedRequest> received,
+        ConcurrentQueue<string> forwardedFor)
     {
         this.app = app;
         this.received = received;
@@ -57,7 +60,9 @@ public sealed class ModuleService : IAsyncDisposable
                 context.Request.QueryString.Value ?? string.Empty,
                 context.Request.Headers.Authorization.FirstOrDefault()));
             context.Response.Headers[MarkerHeader] = "stub";
-            await context.Response.WriteAsJsonAsync(new { service = "stub", path = context.Request.Path.Value }, context.RequestAborted);
+            await context.Response.WriteAsJsonAsync(
+                new { service = "stub", path = context.Request.Path.Value },
+                context.RequestAborted);
         });
         await app.StartAsync(cancellationToken);
         return new ModuleService(app, received, forwardedFor);

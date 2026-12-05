@@ -11,7 +11,9 @@ public static class DemoSeederProcess
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(20);
 
     /// <summary>Runs it to its end; answers its exit code and everything it printed.</summary>
-    public static async Task<(int ExitCode, string Output)> RunAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken)
+    public static async Task<(int ExitCode, string Output)> RunAsync(
+        IReadOnlyDictionary<string, string> settings,
+        CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {

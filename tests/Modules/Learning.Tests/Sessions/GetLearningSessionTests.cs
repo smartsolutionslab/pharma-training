@@ -37,11 +37,17 @@ public class GetLearningSessionTests
     public async Task A_learner_reads_their_session_with_chapters_in_reading_order()
     {
         // The copy holds its chapters out of reading order, and their kinds in no order of kind.
-        var version = CourseVersionCopies.Of(Guid.CreateVersion7(), (Handbook, 3, ChapterKind.Pdf), (Film, 1, ChapterKind.Video), (Intro, 2, ChapterKind.Text));
+        var version = CourseVersionCopies.Of(
+            Guid.CreateVersion7(),
+            (Handbook, 3, ChapterKind.Pdf),
+            (Film, 1, ChapterKind.Video),
+            (Intro, 2, ChapterKind.Text));
         copies.Hold(version);
         var started = await StartAsync(version.Id);
 
-        var session = await Handler().HandleAsync(new GetLearningSession(started, learner.Value), TestContext.Current.CancellationToken);
+        var session = await Handler().HandleAsync(
+            new GetLearningSession(started, learner.Value),
+            TestContext.Current.CancellationToken);
 
         session.Value.Id.ShouldBe(started);
         session.Value.CourseId.ShouldBe(version.CourseId);
@@ -64,7 +70,9 @@ public class GetLearningSessionTests
         var reader = PersonId.From(Guid.CreateVersion7());
         memberships.Hold(MembershipCopyRows.Started(reader));
 
-        var session = await Handler().HandleAsync(new GetLearningSession(started, reader.Value), TestContext.Current.CancellationToken);
+        var session = await Handler().HandleAsync(
+            new GetLearningSession(started, reader.Value),
+            TestContext.Current.CancellationToken);
 
         session.Error.Code.ShouldBe("learning.session-not-found");
         session.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -77,7 +85,9 @@ public class GetLearningSessionTests
     {
         var id = empty ? Guid.Empty : Guid.CreateVersion7();
 
-        var session = await Handler().HandleAsync(new GetLearningSession(id, learner.Value), TestContext.Current.CancellationToken);
+        var session = await Handler().HandleAsync(
+            new GetLearningSession(id, learner.Value),
+            TestContext.Current.CancellationToken);
 
         session.Error.Code.ShouldBe("learning.session-not-found");
         session.Error.Status.ShouldBe(HttpStatusCode.NotFound);
@@ -91,7 +101,9 @@ public class GetLearningSessionTests
         var started = await StartAsync(version.Id);
         memberships.Hold(MembershipCopyRows.EndingOf(membership));
 
-        var session = await Handler().HandleAsync(new GetLearningSession(started, learner.Value), TestContext.Current.CancellationToken);
+        var session = await Handler().HandleAsync(
+            new GetLearningSession(started, learner.Value),
+            TestContext.Current.CancellationToken);
 
         session.IsSuccess.ShouldBeTrue();
         session.Value.Id.ShouldBe(started);
@@ -104,7 +116,9 @@ public class GetLearningSessionTests
         copies.Hold(version);
         var started = await StartAsync(version.Id);
 
-        var session = await Handler().HandleAsync(new GetLearningSession(started, Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        var session = await Handler().HandleAsync(
+            new GetLearningSession(started, Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         session.Error.Code.ShouldBe("learning.membership-missing");
         session.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -117,7 +131,9 @@ public class GetLearningSessionTests
     {
         var id = empty ? Guid.Empty : Guid.CreateVersion7();
 
-        var session = await Handler().HandleAsync(new GetLearningSession(id, Guid.CreateVersion7()), TestContext.Current.CancellationToken);
+        var session = await Handler().HandleAsync(
+            new GetLearningSession(id, Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
 
         session.Error.Code.ShouldBe("learning.membership-missing");
         session.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -128,7 +144,9 @@ public class GetLearningSessionTests
     private async Task<Guid> StartAsync(Guid courseVersionId)
     {
         var started = await new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, time)
-            .HandleAsync(new StartLearningSession(learner, CourseVersionId.From(courseVersionId)), TestContext.Current.CancellationToken);
+            .HandleAsync(
+                new StartLearningSession(learner, CourseVersionId.From(courseVersionId)),
+                TestContext.Current.CancellationToken);
         return started.Value.Id;
     }
 }

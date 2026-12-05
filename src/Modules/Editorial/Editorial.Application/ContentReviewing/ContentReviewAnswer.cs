@@ -21,20 +21,14 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
         Ensure.That(request).IsNotNull();
 
         // The reviewer reads only defined names; an answer built otherwise is refused here too, never mapped.
-        if (Hints.Any(hint => !Enum.IsDefined(hint.Kind)))
-        {
-            return Malformed(ContentReviewDefect.Unreadable);
-        }
+        if (Hints.Any(hint => !Enum.IsDefined(hint.Kind))) return Malformed(ContentReviewDefect.Unreadable);
 
         if (Hints.Any(hint => hint.Chapter < 1 || hint.Chapter > request.Chapters.Count))
         {
             return Malformed(ContentReviewDefect.UnknownChapter);
         }
 
-        if (Hints.Any(hint => !IsShowable(hint.Text.Trim())))
-        {
-            return Malformed(ContentReviewDefect.InvalidHintText);
-        }
+        if (Hints.Any(hint => !IsShowable(hint.Text.Trim()))) return Malformed(ContentReviewDefect.InvalidHintText);
 
         if (Hints.GroupBy(hint => hint.Chapter).Any(chapter => chapter.Count() > MaxHintsPerChapter))
         {
@@ -45,10 +39,17 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
         [
             .. Hints
                 .OrderBy(hint => hint.Chapter)
-                .Select(hint => new ContentHint(request.Chapters[hint.Chapter - 1].Id, Kind(hint.Kind), hint.Text.Trim())),
+                .Select(hint => new ContentHint(
+                    request.Chapters[hint.Chapter - 1].Id,
+                    Kind(hint.Kind),
+                    hint.Text.Trim())),
         ];
 
-        return Success(new ContentReview([.. request.Chapters.Select(chapter => chapter.Id)], hints, request.LeftOutChapters, request.TruncatedChapters));
+        return Success(new ContentReview(
+            [.. request.Chapters.Select(chapter => chapter.Id)],
+            hints,
+            request.LeftOutChapters,
+            request.TruncatedChapters));
     }
 
     /// <summary>

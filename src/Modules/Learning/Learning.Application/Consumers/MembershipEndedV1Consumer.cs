@@ -14,9 +14,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// The handler takes the message and a cancellation token only; everything else comes by constructor, since the
 /// AppHost's messaging topology reads every parameter type of a consumer's handler (docs/adr/0011).
 /// </remarks>
-public sealed class MembershipEndedV1Consumer(IMembershipCopies memberships, ILearningUnitOfWork unitOfWork)
+public sealed class MembershipEndedV1Consumer(
+    IMembershipCopies memberships,
+    ILearningUnitOfWork unitOfWork)
 {
-    public async Task HandleAsync(MembershipEndedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        MembershipEndedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();
@@ -24,10 +28,7 @@ public sealed class MembershipEndedV1Consumer(IMembershipCopies memberships, ILe
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        if (await memberships.IsEndedAsync(MembershipId.From(message.MembershipId), cancellationToken))
-        {
-            return;
-        }
+        if (await memberships.IsEndedAsync(MembershipId.From(message.MembershipId), cancellationToken)) return;
 
         memberships.Add(new MembershipEndingCopy { Id = message.MembershipId, PersonId = message.PersonId, PharmacyId = message.PharmacyId });
         await unitOfWork.CommitAsync(cancellationToken);

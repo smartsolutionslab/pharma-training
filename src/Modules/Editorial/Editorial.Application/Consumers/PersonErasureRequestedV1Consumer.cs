@@ -22,14 +22,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consume
 /// each other under the hold, so the second finds the first's tombstone.
 /// </para>
 /// </summary>
-public sealed class PersonErasureRequestedV1Consumer(IReviewerNames names, IErasedPersonStore erased, IEditorialUnitOfWork unitOfWork, TimeProvider time)
+public sealed class PersonErasureRequestedV1Consumer(
+    IReviewerNames names,
+    IErasedPersonStore erased,
+    IEditorialUnitOfWork unitOfWork,
+    TimeProvider time)
 {
     private readonly IReviewerNames names = names;
     private readonly IErasedPersonStore erased = erased;
     private readonly IEditorialUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
 
-    public async Task HandleAsync(PersonErasureRequestedV1 message, CancellationToken cancellationToken)
+    public async Task HandleAsync(
+        PersonErasureRequestedV1 message,
+        CancellationToken cancellationToken)
     {
         // Refused here, each by its name, so a poison message dead-letters with a reason that says which field.
         Ensure.That(message).IsNotNull();

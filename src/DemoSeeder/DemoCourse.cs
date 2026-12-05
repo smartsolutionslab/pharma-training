@@ -6,7 +6,12 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// its card, set while a version is a draft; <see cref="Topic"/> is the topic group of a catalog course (#505), never sent
 /// to the API, and null for the four courses of #457.
 /// </summary>
-public sealed record DemoCourse(string Title, string Description, IReadOnlyList<DemoChapter> Chapters, DemoBlueprint Blueprint, IReadOnlyList<DemoChapter> SecondVersionChapters)
+public sealed record DemoCourse(
+    string Title,
+    string Description,
+    IReadOnlyList<DemoChapter> Chapters,
+    DemoBlueprint Blueprint,
+    IReadOnlyList<DemoChapter> SecondVersionChapters)
 {
     public string? Thumbnail { get; init; }
 

@@ -33,9 +33,13 @@ public sealed class EveryEndpointDeclaresItsAuthorization : IArchitectureRule
     private static List<string> Undeclared(string environment) =>
         [.. ServiceHostEntryPoints.All.SelectMany(entryPoint => Undeclared(entryPoint, environment))];
 
-    private static List<string> Undeclared(Type entryPoint, string environment)
+    private static List<string> Undeclared(
+        Type entryPoint,
+        string environment)
     {
-        using var host = (IMappedHost)Activator.CreateInstance(typeof(MappedHost<>).MakeGenericType(entryPoint), environment)!;
+        using var host = (IMappedHost)Activator.CreateInstance(
+            typeof(MappedHost<>).MakeGenericType(entryPoint),
+            environment)!;
         return [.. host.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null && endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count == 0)

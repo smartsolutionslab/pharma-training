@@ -78,7 +78,12 @@ public class CourseVersionDescriptionTests
         published.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         published.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
 
-        var next = published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).Value;
 
         next.Description.ShouldBe(Teaser);
     }

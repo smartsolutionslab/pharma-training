@@ -4,9 +4,13 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 public interface IAggregateStore
 {
     /// <summary>The aggregate rebuilt from its stream, or none when no event was ever stored for <paramref name="id"/>.</summary>
-    Task<Option<TAggregate>> LoadAsync<TAggregate>(IAggregateId id, CancellationToken cancellationToken)
+    Task<Option<TAggregate>> LoadAsync<TAggregate>(
+        IAggregateId id,
+        CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced;
 
     /// <summary>Appends the aggregate's pending events to its stream; fails if another save appended to it since it was loaded.</summary>
-    Task SaveAsync(IEventSourced aggregate, CancellationToken cancellationToken);
+    Task SaveAsync(
+        IEventSourced aggregate,
+        CancellationToken cancellationToken);
 }

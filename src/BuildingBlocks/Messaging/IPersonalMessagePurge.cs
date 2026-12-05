@@ -7,7 +7,10 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// </summary>
 public interface IPersonalMessagePurge
 {
-    Task PurgeAsync(Guid personId, IReadOnlyCollection<Type> types, CancellationToken cancellationToken);
+    Task PurgeAsync(
+        Guid personId,
+        IReadOnlyCollection<Type> types,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// The sweep of erased persons' messages (#439): deletes, in one transaction, the dead letters and the handled
@@ -16,5 +19,8 @@ public interface IPersonalMessagePurge
     /// of the same database holds the sweep's lock and this pass was skipped (#482: a skipped pass is not a pass that found
     /// nothing). The outbox and envelopes still waiting are never touched.
     /// </summary>
-    Task<Option<int>> PurgeErasedAsync(string erasedPersonsSchema, IReadOnlyCollection<Type> types, CancellationToken cancellationToken);
+    Task<Option<int>> PurgeErasedAsync(
+        string erasedPersonsSchema,
+        IReadOnlyCollection<Type> types,
+        CancellationToken cancellationToken);
 }

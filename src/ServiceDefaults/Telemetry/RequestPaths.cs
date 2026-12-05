@@ -22,7 +22,9 @@ public static class RequestPaths
     public static string FirstSegment(string? path) => Leading(path, 1);
 
     /// <summary>The path's first <paramref name="segments"/> segments, followed by <c>/…</c> where more came after them.</summary>
-    public static string Leading(string? path, int segments)
+    public static string Leading(
+        string? path,
+        int segments)
     {
         Ensure.That(segments).AtLeast(1);
 

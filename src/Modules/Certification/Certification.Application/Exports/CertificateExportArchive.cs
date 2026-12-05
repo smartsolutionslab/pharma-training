@@ -22,7 +22,10 @@ public sealed class CertificateExportArchive
     private readonly ExportPeriod period;
     private readonly IBlobReads blobs;
 
-    public CertificateExportArchive(ExportPeriod period, IReadOnlyList<Certificate> certificates, IBlobReads blobs)
+    public CertificateExportArchive(
+        ExportPeriod period,
+        IReadOnlyList<Certificate> certificates,
+        IBlobReads blobs)
     {
         Ensure.That(period).IsNotNull();
         Ensure.That(certificates).IsNotNull();
@@ -39,14 +42,21 @@ public sealed class CertificateExportArchive
     /// <summary>The certificates in the archive, in the order of the index.</summary>
     public IReadOnlyList<Certificate> Certificates { get; }
 
-    public async Task WriteAsync(Stream target, CancellationToken cancellationToken)
+    public async Task WriteAsync(
+        Stream target,
+        CancellationToken cancellationToken)
     {
         Ensure.That(target).IsNotNull();
 
         // Not `await using`: disposing writes the central directory, which makes the bytes a ZIP. It is disposed only once every
         // entry is complete, so a failure (a blob that cannot be opened or read) leaves no readable archive behind (#367); the
         // exception ends the response, which Kestrel and the edge abort since it has started.
-        var archive = await ZipArchive.CreateAsync(target, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
+        var archive = await ZipArchive.CreateAsync(
+            target,
+            ZipArchiveMode.Create,
+            leaveOpen: true,
+            entryNameEncoding: null,
+            cancellationToken);
 
         var index = archive.CreateEntry(CertificateExportIndex.FileName, CompressionLevel.Fastest);
         index.LastWriteTime = period.Start.Value;
@@ -58,12 +68,11 @@ public sealed class CertificateExportArchive
         foreach (var certificate in Certificates)
         {
             var pdf = CertificateExportIndex.StoredPdfOf(certificate);
-            if (!pdf.HasValue)
-            {
-                continue;
-            }
+            if (!pdf.HasValue) continue;
 
-            var entry = archive.CreateEntry(CertificateExportIndex.EntryNameFor(certificate.Id), CompressionLevel.Fastest);
+            var entry = archive.CreateEntry(
+                CertificateExportIndex.EntryNameFor(certificate.Id),
+                CompressionLevel.Fastest);
             entry.LastWriteTime = certificate.IssuedAt.Value;
             await using var blob = await blobs.OpenReadAsync(pdf.Value, cancellationToken);
             await using var content = await entry.OpenAsync(cancellationToken);

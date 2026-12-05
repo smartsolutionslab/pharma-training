@@ -18,7 +18,10 @@ public class AssignmentFailuresTests
     [InlineData("DueDateInThePast", HttpStatusCode.UnprocessableEntity, "compliance.due-date-in-the-past")]
     [InlineData("AssignmentNotActive", HttpStatusCode.Conflict, "compliance.assignment-not-active")]
     [InlineData("CertificatePredatesAssignment", HttpStatusCode.Conflict, "compliance.certificate-predates-assignment")]
-    public void Each_assignment_error_maps_to_its_status(string name, HttpStatusCode status, string code)
+    public void Each_assignment_error_maps_to_its_status(
+        string name,
+        HttpStatusCode status,
+        string code)
     {
         var error = Case(name);
 
@@ -32,7 +35,9 @@ public class AssignmentFailuresTests
     [Fact]
     public void An_active_assignment_is_a_conflict()
     {
-        var error = AssignmentErrors.AlreadyActive(PersonId.From(Guid.CreateVersion7()), CourseId.From(Guid.CreateVersion7()));
+        var error = AssignmentErrors.AlreadyActive(
+            PersonId.From(Guid.CreateVersion7()),
+            CourseId.From(Guid.CreateVersion7()));
 
         var mapped = AssignmentFailures.AlreadyActive(error);
 
@@ -77,7 +82,9 @@ public class AssignmentFailuresTests
     {
         "DueDateInThePast" => AssignmentErrors.DueDateInThePast(DueDate.From(new DateOnly(2027, 2, 28))),
         "AssignmentNotActive" => AssignmentErrors.NotActive(AssignmentId.New(), AssignmentStatus.Completed),
-        "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(AssignmentId.New(), CertificateId.From(Guid.CreateVersion7())),
+        "CertificatePredatesAssignment" => AssignmentErrors.CertificatePredatesAssignment(
+            AssignmentId.New(),
+            CertificateId.From(Guid.CreateVersion7())),
         _ => throw new InvalidOperationException($"No assignment error is named {name}."),
     };
 

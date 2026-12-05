@@ -10,13 +10,16 @@ public static class ApiPrefix
     /// <summary>The segment the web app's generated client puts before every path.</summary>
     public const string Segment = "/api";
 
-    public static WebApplication UseApiPrefix(this WebApplication app)
+    extension(WebApplication app)
     {
-        Ensure.That(app).IsNotNull();
+        public WebApplication UseApiPrefix()
+        {
+            Ensure.That(app).IsNotNull();
 
-        app.UsePathBase(Segment);
-        // Routing must match the path without the prefix: WebApplication would otherwise route before UsePathBase.
-        app.UseRouting();
-        return app;
+            app.UsePathBase(Segment);
+            // Routing must match the path without the prefix: WebApplication would otherwise route before UsePathBase.
+            app.UseRouting();
+            return app;
+        }
     }
 }

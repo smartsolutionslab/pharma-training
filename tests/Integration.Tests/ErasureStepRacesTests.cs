@@ -52,7 +52,9 @@ public class ErasureStepRacesTests(AspireFixture aspire)
         }
 
         await using var reader = Context(connectionString);
-        var read = await reader.Set<Erasure>().AsNoTracking().SingleAsync(erasure => erasure.Id == id, cancellationToken);
+        var read = await reader.Set<Erasure>().AsNoTracking().SingleAsync(
+            erasure => erasure.Id == id,
+            cancellationToken);
         read.Steps.Select(step => step.Module.Value).Order(StringComparer.Ordinal).ShouldBe(Modules.Order(StringComparer.Ordinal));
     }
 
@@ -101,7 +103,9 @@ public class ErasureStepRacesTests(AspireFixture aspire)
         refused.InnerException.ShouldBeOfType<PostgresException>().SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
 
         await using var reader = Context(connectionString);
-        var read = await reader.Set<Erasure>().AsNoTracking().SingleAsync(erasure => erasure.Id == id, cancellationToken);
+        var read = await reader.Set<Erasure>().AsNoTracking().SingleAsync(
+            erasure => erasure.Id == id,
+            cancellationToken);
         read.Steps.ShouldHaveSingleItem().Module.ShouldBe(editorial);
     }
 
@@ -112,7 +116,9 @@ public class ErasureStepRacesTests(AspireFixture aspire)
         return new OrganisationDbContext(options.Options, NoServices.Instance);
     }
 
-    private static async Task<ErasureId> RequestAsync(string connectionString, CancellationToken cancellationToken)
+    private static async Task<ErasureId> RequestAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         var erasure = Erasure.Request(
             ErasureId.New(),

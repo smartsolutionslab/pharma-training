@@ -19,8 +19,10 @@ public sealed class ContentReviewEndpoints : IEndpoint
     {
         Ensure.That(endpoints).IsNotNull();
 
-        endpoints.MapPost("/course-versions/{id:guid}/content-review", async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-            (await dispatcher.QueryAsync(new ReviewContent(id), cancellationToken)).ToHttpResult())
+        endpoints.MapPost(
+            "/course-versions/{id:guid}/content-review",
+            async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new ReviewContent(id), cancellationToken)).ToHttpResult())
             .RequireAuthorization(EditorialPolicyNames.Edit)
             .RequireUserRateLimit(EditorialModelLimits.ContentReview);
     }

@@ -22,30 +22,35 @@ internal static class StoppedServiceLookup
     {
         if (edgeAddress is null
             || !request.IsAbsoluteUri
-            || Uri.Compare(request, edgeAddress, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0)
+            || Uri.Compare(
+                request,
+                edgeAddress,
+                UriComponents.SchemeAndServer,
+                UriFormat.Unescaped,
+                StringComparison.OrdinalIgnoreCase) != 0)
         {
             return null;
         }
 
-        if (IsStopped(edge, services, states))
-        {
-            return stops.LastOrDefault(stop => stop.Service == edge);
-        }
+        if (IsStopped(edge, services, states)) return stops.LastOrDefault(stop => stop.Service == edge);
 
         // The edge matches its prefix (UsePathBase) and a module's route in any letter case, so the lookup does too, and names
         // the service as the resource is named.
         var segments = request.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var segment = segments.Length > 1 && string.Equals(segments[0], ApiSegment, StringComparison.OrdinalIgnoreCase) ? segments[1] : segments.FirstOrDefault();
+        var segment = segments.Length > 1 && string.Equals(
+            segments[0],
+            ApiSegment,
+            StringComparison.OrdinalIgnoreCase) ? segments[1] : segments.FirstOrDefault();
         var service = services.FirstOrDefault(name => string.Equals(name, segment, StringComparison.OrdinalIgnoreCase));
-        if (service is null || !IsStopped(service, services, states))
-        {
-            return null;
-        }
+        if (service is null || !IsStopped(service, services, states)) return null;
 
         return stops.LastOrDefault(stop => stop.Service == service);
     }
 
-    private static bool IsStopped(string service, IReadOnlyCollection<string> services, IReadOnlyDictionary<string, string> states) =>
+    private static bool IsStopped(
+        string service,
+        IReadOnlyCollection<string> services,
+        IReadOnlyDictionary<string, string> states) =>
         services.Contains(service, StringComparer.Ordinal)
         && states.TryGetValue(service, out var state)
         && KnownResourceStates.TerminalStates.Contains(state);

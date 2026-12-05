@@ -72,7 +72,9 @@ public class DatabaseErrorDetailGuardTests
     [Fact]
     public void A_container_with_logging_alone_validates_the_guard()
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("ConnectionStrings:database", "Host=db")]).Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection([new(
+            "ConnectionStrings:database",
+            "Host=db")]).Build();
         var services = new ServiceCollection().AddLogging().AddDatabaseErrorDetailGuard(configuration);
 
         Should.NotThrow(() => services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }).Dispose());
@@ -82,7 +84,9 @@ public class DatabaseErrorDetailGuardTests
     public void The_migration_runner_refuses_outside_development_a_database_that_includes_error_detail()
     {
         var refused = Should.Throw<InvalidOperationException>(
-            () => DatabaseErrorDetail.RefuseOutsideDevelopment("Host=db;Password=" + Password + ";Include Error Detail=true", Environment(Environments.Staging)));
+            () => DatabaseErrorDetail.RefuseOutsideDevelopment(
+                "Host=db;Password=" + Password + ";Include Error Detail=true",
+                Environment(Environments.Staging)));
 
         refused.Message.ShouldContain("Include Error Detail");
         refused.Message.ShouldNotContain(Password);
@@ -91,7 +95,9 @@ public class DatabaseErrorDetailGuardTests
     [Fact]
     public void The_migration_runner_runs_in_development_with_error_detail_included()
     {
-        Should.NotThrow(() => DatabaseErrorDetail.RefuseOutsideDevelopment("Host=db;Include Error Detail=true", Environment(Environments.Development)));
+        Should.NotThrow(() => DatabaseErrorDetail.RefuseOutsideDevelopment(
+            "Host=db;Include Error Detail=true",
+            Environment(Environments.Development)));
     }
 
     /// <summary>
@@ -105,7 +111,9 @@ public class DatabaseErrorDetailGuardTests
     public void The_migration_runner_refuses_either_of_its_connection_strings_with_error_detail_outside_development(string name)
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection([new($"ConnectionStrings:{name}", "Host=db;Password=" + Password + ";Include Error Detail=true")])
+            .AddInMemoryCollection([new(
+                $"ConnectionStrings:{name}",
+                "Host=db;Password=" + Password + ";Include Error Detail=true")])
             .Build();
 
         var refused = Should.Throw<InvalidOperationException>(
@@ -120,20 +128,30 @@ public class DatabaseErrorDetailGuardTests
     public void The_migration_runner_runs_with_neither_connection_string_setting_error_detail_or_in_development()
     {
         var clean = new ConfigurationBuilder()
-            .AddInMemoryCollection([new("ConnectionStrings:database", "Host=db"), new("ConnectionStrings:application", "Host=db")])
+            .AddInMemoryCollection([new("ConnectionStrings:database", "Host=db"), new(
+                "ConnectionStrings:application",
+                "Host=db")])
             .Build();
         var detailed = new ConfigurationBuilder()
             .AddInMemoryCollection([new("ConnectionStrings:application", "Host=db;Include Error Detail=true")])
             .Build();
 
-        Should.NotThrow(() => DatabaseErrorDetail.RefuseOutsideDevelopment(clean, Environment(Environments.Production)));
-        Should.NotThrow(() => DatabaseErrorDetail.RefuseOutsideDevelopment(detailed, Environment(Environments.Development)));
+        Should.NotThrow(() => DatabaseErrorDetail.RefuseOutsideDevelopment(
+            clean,
+            Environment(Environments.Production)));
+        Should.NotThrow(() => DatabaseErrorDetail.RefuseOutsideDevelopment(
+            detailed,
+            Environment(Environments.Development)));
     }
 
-    private static ServiceProvider ServicesWith(string? connectionString, string environment)
+    private static ServiceProvider ServicesWith(
+        string? connectionString,
+        string environment)
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(connectionString is null ? [] : [new("ConnectionStrings:database", connectionString)])
+            .AddInMemoryCollection(connectionString is null ? [] : [new(
+                "ConnectionStrings:database",
+                connectionString)])
             .Build();
         return new ServiceCollection()
             .AddSingleton<IHostEnvironment>(Environment(environment))

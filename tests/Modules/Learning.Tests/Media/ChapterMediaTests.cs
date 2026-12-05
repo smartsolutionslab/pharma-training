@@ -39,7 +39,9 @@ public class ChapterMediaTests
     [Theory]
     [InlineData(ChapterKind.Pdf, "application/pdf")]
     [InlineData(ChapterKind.Video, "video/mp4")]
-    public void Pdf_and_video_read_inline_with_their_content_type(ChapterKind kind, string contentType)
+    public void Pdf_and_video_read_inline_with_their_content_type(
+        ChapterKind kind,
+        string contentType)
     {
         ChapterMedia.ContentTypeOf(kind).ShouldBe(contentType);
         ChapterMedia.ReadHeadersFor(kind).ShouldBe(BlobReadHeaders.Inline(contentType));

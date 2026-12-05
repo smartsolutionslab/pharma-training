@@ -56,7 +56,9 @@ public class PersonErasureRequestedV1ConsumerTests
 
         await Consumer().HandleAsync(Requested(), TestContext.Current.CancellationToken);
 
-        commitsAtPurge.ShouldBe(0, "a purge that fails must leave the completion unannounced, so the retry purges again");
+        commitsAtPurge.ShouldBe(
+            0,
+            "a purge that fails must leave the completion unannounced, so the retry purges again");
         copies.Commits.ShouldBe(1);
     }
 
@@ -82,7 +84,9 @@ public class PersonErasureRequestedV1ConsumerTests
             field == nameof(PersonErasureRequestedV1.ErasureId) ? Guid.Empty : erasure,
             field == nameof(PersonErasureRequestedV1.PersonId) ? Guid.Empty : person);
 
-        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(requested, TestContext.Current.CancellationToken));
+        var refused = await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            requested,
+            TestContext.Current.CancellationToken));
 
         refused.ParamName.ShouldBe(field);
         await purge.DidNotReceiveWithAnyArgs().PurgeAsync(default, default!, TestContext.Current.CancellationToken);
@@ -93,7 +97,9 @@ public class PersonErasureRequestedV1ConsumerTests
     [Fact]
     public async Task No_message_is_refused_and_nothing_purged_or_committed()
     {
-        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(null!, TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<GuardException>(() => Consumer().HandleAsync(
+            null!,
+            TestContext.Current.CancellationToken));
 
         await purge.DidNotReceiveWithAnyArgs().PurgeAsync(default, default!, TestContext.Current.CancellationToken);
         copies.Commits.ShouldBe(0);
@@ -117,7 +123,9 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         await Consumer().HandleAsync(Requested(), TestContext.Current.CancellationToken);
 
-        copies.PersonCalls.ShouldBe(["hold", "is-erased"], "a membership event running at the same time must not slip between the check and the tombstone");
+        copies.PersonCalls.ShouldBe(
+            ["hold", "is-erased"],
+            "a membership event running at the same time must not slip between the check and the tombstone");
     }
 
     [Fact]

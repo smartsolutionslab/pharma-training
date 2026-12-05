@@ -133,7 +133,10 @@ public class CertificateDocumentRequestedV1ConsumerTests
     [Fact]
     public async Task The_pdf_shows_the_holders_name_the_course_its_version_the_german_day_the_score_the_last_valid_day_and_the_verification_link()
     {
-        var certificate = Stored(TestCertificates.Issued(holder, "Anna Müller-Lüdenscheidt", "Kühlkette in der Apotheke"));
+        var certificate = Stored(TestCertificates.Issued(
+            holder,
+            "Anna Müller-Lüdenscheidt",
+            "Kühlkette in der Apotheke"));
 
         await HandleAsync(Requested(certificate));
 
@@ -169,8 +172,17 @@ public class CertificateDocumentRequestedV1ConsumerTests
         var gone = Guid.CreateVersion7();
         var logger = new FakeLogger<CertificateDocumentRequestedV1Consumer>();
 
-        await new CertificateDocumentRequestedV1Consumer(certificates, erased, certificates, renderer, blobs, Links(), logger)
-            .HandleAsync(new CertificateDocumentRequestedV1(gone) { Metadata = NewMetadata() }, TestContext.Current.CancellationToken);
+        await new CertificateDocumentRequestedV1Consumer(
+            certificates,
+            erased,
+            certificates,
+            renderer,
+            blobs,
+            Links(),
+            logger)
+            .HandleAsync(
+                new CertificateDocumentRequestedV1(gone) { Metadata = NewMetadata() },
+                TestContext.Current.CancellationToken);
 
         NothingDone();
         logger.Collector.GetSnapshot().ShouldHaveSingleItem().Message.ShouldContain(gone.ToString());
@@ -248,8 +260,17 @@ public class CertificateDocumentRequestedV1ConsumerTests
         return certificate;
     }
 
-    private Task HandleAsync(CertificateDocumentRequestedV1 message, IFrontendLinks? links = null) =>
-        new CertificateDocumentRequestedV1Consumer(certificates, erased, certificates, renderer, blobs, links ?? Links(), NullLogger<CertificateDocumentRequestedV1Consumer>.Instance)
+    private Task HandleAsync(
+        CertificateDocumentRequestedV1 message,
+        IFrontendLinks? links = null) =>
+        new CertificateDocumentRequestedV1Consumer(
+            certificates,
+            erased,
+            certificates,
+            renderer,
+            blobs,
+            links ?? Links(),
+            NullLogger<CertificateDocumentRequestedV1Consumer>.Instance)
             .HandleAsync(message, TestContext.Current.CancellationToken);
 
     private void NothingDone()

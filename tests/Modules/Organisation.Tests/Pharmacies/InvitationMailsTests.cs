@@ -34,10 +34,16 @@ public class InvitationMailsTests
 
         text.ShouldContain("Apotheke am Markt", Case.Sensitive);
         text.ShouldContain("gültig bis 05.12.2026, 10:00 Uhr (UTC)", Case.Sensitive);
-        text.ShouldContain("Wird die Einladung erneut gesendet, gilt nur noch der Link aus der neuesten E-Mail.", Case.Sensitive);
+        text.ShouldContain(
+            "Wird die Einladung erneut gesendet, gilt nur noch der Link aus der neuesten E-Mail.",
+            Case.Sensitive);
     }
 
     /// <summary>The mail of an invitation of anna@example.org to "Apotheke am Markt" made at <see cref="Now"/>.</summary>
     private static OutgoingMail Compose() =>
-        InvitationMails.Compose(PharmacyName.From("Apotheke am Markt"), EmailAddress.From("anna@example.org"), Now.PlusDays(Pharmacy.InvitationValidityDays), Link);
+        InvitationMails.Compose(
+            PharmacyName.From("Apotheke am Markt"),
+            EmailAddress.From("anna@example.org"),
+            Now.PlusDays(Pharmacy.InvitationValidityDays),
+            Link);
 }

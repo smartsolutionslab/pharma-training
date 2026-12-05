@@ -46,9 +46,15 @@ public class BrokerPublisherRecoveryTests(AspireFixture aspire)
             startSent = true;
             await WaitUntilComplianceIsHealthyAsync(cancellationToken);
 
-            await ComplianceDatabase.WaitUntilHandledUnlessForgedAsync(aspire, messageId, HandledTimeout, cancellationToken);
+            await ComplianceDatabase.WaitUntilHandledUnlessForgedAsync(
+                aspire,
+                messageId,
+                HandledTimeout,
+                cancellationToken);
             (await ComplianceDatabase.CountAsync(aspire, MembersById, started.MembershipId, cancellationToken))
-                .ShouldBe(1, $"Compliance holds the membership {started.MembershipId} other than once after recovering it.");
+                .ShouldBe(
+                    1,
+                    $"Compliance holds the membership {started.MembershipId} other than once after recovering it.");
         }
         finally
         {
@@ -65,14 +71,20 @@ public class BrokerPublisherRecoveryTests(AspireFixture aspire)
 
     private async Task StopComplianceAsync(CancellationToken cancellationToken)
     {
-        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StopCommand, cancellationToken);
+        var stopped = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+            ComplianceResource,
+            KnownResourceCommands.StopCommand,
+            cancellationToken);
         stopped.Success.ShouldBeTrue($"Compliance did not stop: {stopped.Message}");
     }
 
     /// <summary>Sends Compliance the start command, failing at once with the command's message when it is refused.</summary>
     private async Task SendStartAsync(CancellationToken cancellationToken)
     {
-        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(ComplianceResource, KnownResourceCommands.StartCommand, cancellationToken);
+        var started = await aspire.App.ResourceCommands.ExecuteCommandAsync(
+            ComplianceResource,
+            KnownResourceCommands.StartCommand,
+            cancellationToken);
         started.Success.ShouldBeTrue($"Compliance did not start: {started.Message}");
     }
 
@@ -84,7 +96,17 @@ public class BrokerPublisherRecoveryTests(AspireFixture aspire)
         await aspire.App.ResourceNotifications.WaitForResourceHealthyAsync(ComplianceResource, timeout.Token);
     }
 
-    private sealed record EventMetadata(Guid EventIdentifier, DateTimeOffset OccurredAt);
+    private sealed record EventMetadata(
+        Guid EventIdentifier,
+        DateTimeOffset OccurredAt);
 
-    private sealed record StartedEvent(Guid MembershipId, Guid PersonId, Guid PharmacyId, string DisplayName, string JobFunction, string Role, DateTimeOffset StartedAt, EventMetadata Metadata);
+    private sealed record StartedEvent(
+        Guid MembershipId,
+        Guid PersonId,
+        Guid PharmacyId,
+        string DisplayName,
+        string JobFunction,
+        string Role,
+        DateTimeOffset StartedAt,
+        EventMetadata Metadata);
 }

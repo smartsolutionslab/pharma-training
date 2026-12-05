@@ -15,7 +15,9 @@ public sealed record BlobUrlLifetime : IValueObject<TimeSpan>
     public static BlobUrlLifetime From(TimeSpan value)
     {
         Ensure.That((decimal)value.Ticks, nameof(value))
-            .Satisfies(ticks => ticks > 0 && ticks <= Maximum.Ticks, $"must be more than zero and at most {Maximum.TotalMinutes} minutes; got {value}.");
+            .Satisfies(
+                ticks => ticks > 0 && ticks <= Maximum.Ticks,
+                $"must be more than zero and at most {Maximum.TotalMinutes} minutes; got {value}.");
         return new BlobUrlLifetime(value);
     }
 

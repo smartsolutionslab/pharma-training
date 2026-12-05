@@ -141,7 +141,9 @@ public static class ModuleMessageStorage
     /// Builds, or brings up to date, Wolverine's storage in the database named by <paramref name="administrator"/>, logged in
     /// as the administrator; nothing else of Wolverine runs, and no broker is needed.
     /// </summary>
-    public static async Task BuildAsync(string administrator, CancellationToken cancellationToken)
+    public static async Task BuildAsync(
+        string administrator,
+        CancellationToken cancellationToken)
     {
         Ensure.That(administrator).IsNotNullOrWhiteSpace();
 
@@ -172,13 +174,18 @@ public static class ModuleMessageStorage
         {
             // Wolverine reports a statement the cancellation ended as a failed migration (WolverineSchemaException); it was
             // cancelled, and says so.
-            throw new OperationCanceledException("Building Wolverine's message storage was cancelled while it migrated.", exception, cancellationToken);
+            throw new OperationCanceledException(
+                "Building Wolverine's message storage was cancelled while it migrated.",
+                exception,
+                cancellationToken);
         }
 
         await CheckOwnershipAsync(pinned, cancellationToken);
     }
 
-    private static async Task CheckOwnershipAsync(string administrator, CancellationToken cancellationToken)
+    private static async Task CheckOwnershipAsync(
+        string administrator,
+        CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(administrator);
         await connection.OpenAsync(cancellationToken);

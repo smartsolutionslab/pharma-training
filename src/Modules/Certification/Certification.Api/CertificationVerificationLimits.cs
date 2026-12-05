@@ -34,13 +34,13 @@ public static class CertificationVerificationLimits
             UserRateWindow.Of(PermitsAt(configuration, PerDayKey, DefaultPerDay), TimeSpan.FromDays(1)));
     }
 
-    private static int PermitsAt(IConfiguration configuration, string key, int fallback)
+    private static int PermitsAt(
+        IConfiguration configuration,
+        string key,
+        int fallback)
     {
         var value = configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return fallback;
-        }
+        if (string.IsNullOrWhiteSpace(value)) return fallback;
 
         if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var permits) || permits < 1)
         {

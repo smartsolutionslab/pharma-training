@@ -26,7 +26,9 @@ app.UseServiceDocuments();
 
 app.MapDefaultEndpoints();
 app.MapFrontendConfiguration();
-app.MapGet("/me", (System.Security.Claims.ClaimsPrincipal user) => TypedResults.Ok(new SmartSolutionsLab.PharmaTraining.Host.CurrentUser(user.FindFirst("preferred_username")?.Value)))
+app.MapGet(
+    "/me",
+    (System.Security.Claims.ClaimsPrincipal user) => TypedResults.Ok(new SmartSolutionsLab.PharmaTraining.Host.CurrentUser(user.FindFirst("preferred_username")?.Value)))
     .RequireAuthorization();
 app.MapReverseProxy();
 
