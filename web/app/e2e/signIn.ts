@@ -23,7 +23,8 @@ function withoutSecrets(text: string, password: string) {
  * password and the app has its token, which under load takes longer than an assertion's five seconds (#430). An answer
  * that fails first (a token not yet stored) does not end the wait; the user menu in the header is then named after the
  * user, in German or English, whichever language the app is in. Its name, not its text: on a phone the header shows the
- * avatar alone.
+ * avatar alone. It then waits for the view transition to the page the sign-in left, which takes pointer events while
+ * it runs, to finish.
  *
  * The whole sign-in is bounded by `budget`, and the test's timeout is lengthened by it and the time to report, so the
  * test's own timeout never ends it first, however late in the test it starts (review of #607). A sign-in that does not
@@ -54,6 +55,11 @@ export async function submitSignIn(page: Page, user: string, password = user, bu
     await expect(
       page.getByRole('banner').getByRole('button', { name: new RegExp(`^(Angemeldet als|Signed in as) ${escaped}$`) }),
     ).toBeVisible({ timeout: left() });
+    // The app went back to the page the sign-in left (#601), a navigation after the first and so a view transition,
+    // begun before the menu rendered. Until its cross-fade ends, <html> takes every pointer event: a click is retried,
+    // and Playwright's fourth try scrolls the target's top to the window's (#623). Bounded by the sign-in's budget like
+    // every step before it (review of #626): a transition that never ends fails here, through the catch below.
+    await page.waitForFunction(() => !document.activeViewTransition, undefined, { timeout: left() });
     return answer.request().headers()['authorization'] ?? '';
   } catch (error) {
     // Playwright's error quotes in its call log what a fill typed, the password among it, and where a click navigated,
