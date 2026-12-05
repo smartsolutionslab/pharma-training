@@ -43,6 +43,10 @@ public static class VectorTables
     /// Creates the <c>vector</c> extension, then each schema's <c>embeddings</c> table and its index; what exists
     /// already is left as it is, so running it again changes nothing. One transaction, holding an advisory lock, so two
     /// runs at once do not both try to create the same thing (PostgreSQL's IF NOT EXISTS does not wait for the other).
+    /// The extension goes into <c>public</c>, and its type and operator class are named there: the MigrationRunner's
+    /// administrator session resolves unqualified names in <c>pg_catalog</c> alone (AdministratorSession), where an
+    /// administrator that is no superuser, as Azure's, may create nothing, while the module's role finds the operators
+    /// on its default search_path (docs/adr/0059).
     /// </summary>
     public static async Task CreateAsync(
         string connectionString,
@@ -56,18 +60,18 @@ public static class VectorTables
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await ExecuteAsync(connection, "SELECT pg_advisory_xact_lock(hashtext('vector tables'))", cancellationToken);
-        await ExecuteAsync(connection, "CREATE EXTENSION IF NOT EXISTS vector", cancellationToken);
+        await ExecuteAsync(connection, "CREATE EXTENSION IF NOT EXISTS vector SCHEMA public", cancellationToken);
         foreach (var schema in schemas)
         {
             var table = Table(schema);
             await ExecuteAsync(connection, $"CREATE SCHEMA IF NOT EXISTS {Quote(schema)}", cancellationToken);
             await ExecuteAsync(
                 connection,
-                $"CREATE TABLE IF NOT EXISTS {table} (key text primary key, content text not null, embedding vector({Dimensions}) not null)",
+                $"CREATE TABLE IF NOT EXISTS {table} (key text primary key, content text not null, embedding public.vector({Dimensions}) not null)",
                 cancellationToken);
             await ExecuteAsync(
                 connection,
-                $"CREATE INDEX IF NOT EXISTS embeddings_embedding_hnsw ON {table} USING hnsw (embedding vector_cosine_ops)",
+                $"CREATE INDEX IF NOT EXISTS embeddings_embedding_hnsw ON {table} USING hnsw (embedding public.vector_cosine_ops)",
                 cancellationToken);
         }
 
