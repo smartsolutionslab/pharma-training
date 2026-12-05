@@ -25,15 +25,16 @@ public static class Messaging
 
     // The emulator and the SQL Server it keeps its entities in, as Aspire 17 runs them, by their digests so every machine
     // runs the same and a tag pushed again cannot change it (as RabbitMQ's were, #445). Aspire's default SQL Server tag,
-    // 2022-latest, moves with every update; 2022-CU28-ubuntu-22.04 is what it named on 2026-12-01. To move either, take the
-    // new tag's index digest (docker buildx imagetools inspect mcr.microsoft.com/<image>:<tag>) and name both here.
+    // 2022-latest, moves with every update; 2022-CU27-GDR2-ubuntu-22.04 is what it named on 2026-12-05, after MCR withdrew
+    // 2022-CU28-ubuntu-22.04 and its digest, which then answered 404 (#620). To move either, take the new tag's digest
+    // (docker buildx imagetools inspect mcr.microsoft.com/<image>:<tag>) and name both here.
     private const string EmulatorTag = "2.0.1";
 
     private const string EmulatorDigest = "5a96d893b245031740f7d46e0fe5ff282d24b78c4b7d761dd57590f3f010a9b3";
 
-    private const string SqlServerTag = "2022-CU28-ubuntu-22.04";
+    private const string SqlServerTag = "2022-CU27-GDR2-ubuntu-22.04";
 
-    private const string SqlServerDigest = "4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f";
+    private const string SqlServerDigest = "11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd";
 
     // Azure's built-in roles, by id.
     private const string DataSenderRoleId = "69a216fc-b8fb-44d8-bc22-1f3c2cd27a39";

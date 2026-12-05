@@ -15,10 +15,10 @@ public class AppHostStartupTests
 {
     private const string Keycloak = "keycloak";
 
-    // The Service Bus emulator 2.0.1 and SQL Server 2022 CU28's index digests (docs/adr/0053, src/AppHost/Wiring/Messaging.cs).
+    // The Service Bus emulator 2.0.1 and SQL Server 2022 CU27 GDR2 by their digests (docs/adr/0053, src/AppHost/Wiring/Messaging.cs).
     private const string EmulatorDigest = "5a96d893b245031740f7d46e0fe5ff282d24b78c4b7d761dd57590f3f010a9b3";
 
-    private const string SqlServerDigest = "4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f";
+    private const string SqlServerDigest = "11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd";
 
     private static readonly TimeSpan ModelTimeout = TimeSpan.FromMinutes(1);
 

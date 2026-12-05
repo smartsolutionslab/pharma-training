@@ -147,8 +147,10 @@ secrets have nothing left to test or set, so leaving them for later pull request
     - a type that is no module's event in JSON is replaced by one no handler has;
     - an unreadable message is refused under its sender's id rather than retried without end;
     - a control character in the sender's `source` is escaped before it reaches a text column (#230, #232, #338).
-- **Images by digest.** The emulator 2.0.1 and its SQL Server, `2022-CU28-ubuntu-22.04`, are pinned by their index
-  digests, as the broker was (#445). Aspire's own SQL Server tag, `2022-latest`, moves with every update.
+- **Images by digest.** The emulator 2.0.1 and its SQL Server, `2022-CU27-GDR2-ubuntu-22.04`, are pinned by their
+  digests, as the broker was (#445). Aspire's own SQL Server tag, `2022-latest`, moves with every update. The first
+  pin, `2022-CU28-ubuntu-22.04`, was withdrawn from MCR on 2026-12-05 with its digest, which stopped every run that
+  starts the AppHost (#620); a pin moves to what `2022-latest` names then.
 - **Where the publisher proof holds, and where it does not.**
   - Under RabbitMQ, the proof that an event came from its own module was the AMQP `user_id`, and the broker enforced it
     in run mode and in the integration tests as well.
