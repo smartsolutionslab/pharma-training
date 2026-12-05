@@ -5,7 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// <summary>
 /// A pharmacy and its members through Organisation: the manager registers it unless their pharmacies list it; an employee
 /// who is not a member yet is invited, unless an invitation to their address is open, and accepts with the token of the
-/// newest mail Mailpit holds for them.
+/// newest mail Mailpit holds for them. Organisation records the sent mail on the membership after sending it, so an accept
+/// that commits in between loses with 409 organisation.invitation-changed and saves nothing; the token stays valid, so the
+/// accept is polled with it like any other "not yet" (#610).
 /// </summary>
 internal sealed class PharmacySeeding(
     EdgeClient edge,
@@ -66,7 +68,8 @@ internal sealed class PharmacySeeding(
                 HttpMethod.Post,
                 "/organisation/invitations/accept",
                 new JsonObject { ["token"] = token },
-                cancellationToken);
+                cancellationToken,
+                "organisation.invitation-changed");
             count.Add();
         }
     }
