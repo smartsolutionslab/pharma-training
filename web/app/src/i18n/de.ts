@@ -81,6 +81,29 @@ export const de = {
       title: 'Noch keine Apotheke',
       text: 'Sie sind noch in keiner Apotheke Mitglied. Registrieren Sie Ihre Apotheke, oder bitten Sie deren Apothekenleiter um eine Einladung.',
     },
+    myCourses: {
+      title: 'Meine offenen Schulungen',
+      count: 'Keine offene Schulung | Eine offene Schulung | {count} offene Schulungen',
+      empty: 'Ihnen ist in {pharmacy} keine Schulung offen.',
+      failed: 'Ihre Schulungen konnten nicht geladen werden.',
+    },
+    team: {
+      title: 'Ihr Team',
+      intro: 'Die Pflichtschulungen in {pharmacy}, wie die Team-Matrix sie zählt.',
+      open: 'Offene Pflichtschulungen',
+      overdue: 'Davon überfällig',
+      empty: 'Ihrem Team ist noch keine Pflichtschulung zugewiesen.',
+      failed: 'Der Stand des Teams konnte nicht geladen werden.',
+    },
+    editorial: {
+      title: 'In der Redaktion',
+      drafts: 'Kein Entwurf | Ein Entwurf | {count} Entwürfe',
+      inReview:
+        'Keine wartet auf Prüfung oder Freigabe | Eine wartet auf Prüfung oder Freigabe | {count} warten auf Prüfung oder Freigabe',
+      version: 'Version {number}',
+      empty: 'Gerade ist keine Schulung in Arbeit.',
+      failed: 'Die Schulungen in Arbeit konnten nicht geladen werden.',
+    },
   },
   modules: {
     learning: {

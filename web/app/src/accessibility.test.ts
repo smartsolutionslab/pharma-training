@@ -1,3 +1,4 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { render, screen } from '@testing-library/vue';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -7,6 +8,9 @@ import { signedInAsDeveloper } from './auth/signedInAsDeveloper';
 import { languages, setLanguage, t } from '@/i18n';
 import App from './App.vue';
 import { createAppRouter } from './router';
+
+// The start page's blocks (#614) ask the host through the query client; their answers never come here.
+vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
 
 // The user menu has its own test; here it stands in, so this test checks the start page.
 vi.mock('@/auth/UserMenu.vue', async () => {
@@ -46,7 +50,11 @@ describe.each(languages)('in %s', (language) => {
     const router = createAppRouter(createMemoryHistory());
     await router.push('/');
 
-    const { container } = render(App, { global: { plugins: [router, createPinia(), signedInAsDeveloper] } });
+    const { container } = render(App, {
+      global: {
+        plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInAsDeveloper],
+      },
+    });
     // The start page axe checks is the one in this language.
     expect(screen.getByRole('region', { name: t('shell.pharmacy.region') })).toBeInTheDocument();
 

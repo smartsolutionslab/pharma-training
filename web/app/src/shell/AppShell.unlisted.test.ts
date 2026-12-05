@@ -1,3 +1,4 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { render, screen, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import type { User } from 'oidc-client-ts';
@@ -10,6 +11,9 @@ import App from '@/App.vue';
 import { type Auth, authKey } from '@/auth/useAuth';
 import { createAppRouter } from '@/router';
 import { setLanguage, t } from '@/i18n';
+
+// The start page's blocks (#614) ask the host through the query client; their answers never come here.
+vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
 
 // Assessment is routable without a navigation entry (#506): its tests are reached from the course player, never from
 // the sidebar, the palette or a crumb of its own, and its own address, which has no page, leads to the courses.
@@ -96,7 +100,11 @@ async function renderAt(
   pharmacies.isError.value = false;
   const router = createAppRouter(createMemoryHistory());
   await router.push(path);
-  render(App, { global: { plugins: [router, createPinia(), signedInWith(roles)] } });
+  render(App, {
+    global: {
+      plugins: [router, createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }], signedInWith(roles)],
+    },
+  });
   return router;
 }
 
