@@ -75,6 +75,10 @@ export const de = {
     dark: 'Dunkel',
     system: 'System',
   },
+  build: {
+    version: 'Version {version}',
+    development: 'dev',
+  },
   home: {
     choosePharmacy: 'Wählen Sie Ihre Apotheke',
     noPharmacy: {

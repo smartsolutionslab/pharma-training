@@ -64,6 +64,10 @@ export const en: MessageSchema = {
     dark: 'Dark',
     system: 'System',
   },
+  build: {
+    version: 'Version {version}',
+    development: 'dev',
+  },
   home: {
     choosePharmacy: 'Choose your pharmacy',
     noPharmacy: {
