@@ -4,7 +4,8 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder.Tests;
 
 /// <summary>
 /// The services learn of each other through events, so a call can be refused until a copy arrives: the seeder polls on the
-/// codes that mean "not yet" (404 compliance.course-not-found, 403 learning.membership-missing), waiting on its
+/// codes that mean "not yet" (404 compliance.course-not-found, 403 learning.membership-missing, and 409
+/// organisation.invitation-changed, an accept that lost to the invitation mail being recorded), waiting on its
 /// TimeProvider, and gives up after its limit naming the call and the code. Due dates are days in Germany.
 /// </summary>
 public class PollingTests
@@ -30,6 +31,27 @@ public class PollingTests
             ", ",
             starts.Select(request => request.At)));
         harness.App.Api.CompletedChapters(learner, Plans.Course).ShouldBe(["Kapitel 1"]);
+    }
+
+    [Fact]
+    public async Task An_accept_that_lost_to_the_mail_being_recorded_is_sent_again_with_the_same_token()
+    {
+        var harness = new SeederHarness();
+        harness.App.Api.InvitationChanged = 2;
+
+        await harness.SeedAsync(Plans.OnePharmacyOneCourse());
+
+        var accepts = harness.App.EdgeRequests.Where(request => request.Route == "/organisation/invitations/accept").ToList();
+        var first = accepts.Where(request => request.User == accepts[0].User).ToList();
+        first.Select(request => request.Status).ShouldBe([409, 409, 200]);
+        first.Select(request => request.Body).Distinct().Count().ShouldBe(
+            1,
+            "The token stays valid, so it is sent again as it is.");
+        AreApart(first).ShouldBeTrue("Each retry of the accept waits on the TimeProvider: " + string.Join(
+            ", ",
+            first.Select(request => request.At)));
+        var members = harness.App.Api.MembersOf(Plans.Pharmacy);
+        Plans.Employees.ShouldAllBe(employee => members.Contains(employee));
     }
 
     [Fact]
