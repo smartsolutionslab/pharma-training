@@ -19,7 +19,9 @@ public class BoardJanitorTests
     private const long Now = 1796256000;
 
     private static readonly string Scripts = Path.GetFullPath(Path.Combine(
-        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(".csproj", StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
+        Path.GetDirectoryName(Projects.AppHost.ProjectPath.EndsWith(
+            ".csproj",
+            StringComparison.Ordinal) ? Path.GetDirectoryName(Projects.AppHost.ProjectPath)! : Projects.AppHost.ProjectPath)!,
         "..",
         ".github"));
 
@@ -38,7 +40,11 @@ public class BoardJanitorTests
         writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
         writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
         writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
-        writes.ShouldContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal) && write.Contains("agent/130", StringComparison.Ordinal));
+        writes.ShouldContain(write => write.StartsWith(
+            $"POST repos/{Repository}/issues/130/comments",
+            StringComparison.Ordinal) && write.Contains(
+            "agent/130",
+            StringComparison.Ordinal));
         run.Output.ShouldContain("#130");
     }
 
@@ -53,7 +59,9 @@ public class BoardJanitorTests
         run.ExitCode.ShouldBe(0, run.ToString());
         var writes = board.Writes();
         writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
-        writes.ShouldContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
+        writes.ShouldContain(write => write.StartsWith(
+            $"POST repos/{Repository}/issues/130/comments",
+            StringComparison.Ordinal));
         writes.ShouldNotContain(write => write.StartsWith("project ", StringComparison.Ordinal));
     }
 
@@ -140,7 +148,9 @@ public class BoardJanitorTests
         writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id blocked");
         writes.ShouldNotContain(write => write.Contains("--single-select-option-id todo", StringComparison.Ordinal));
         writes.ShouldNotContain(write => write.Contains("--clear", StringComparison.Ordinal));
-        writes.ShouldContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
+        writes.ShouldContain(write => write.StartsWith(
+            $"POST repos/{Repository}/issues/130/comments",
+            StringComparison.Ordinal));
     }
 
     /// <summary>Unknown is not "none": a lookup that fails leaves the issue as it is, and the run says so.</summary>
@@ -198,7 +208,11 @@ public class BoardJanitorTests
         var writes = board.Writes();
         writes.ShouldContain($"DELETE repos/{Repository}/issues/131/labels/agent%3Aclaimed ");
         writes.ShouldContain("project item-edit --id item-131 --project-id project --field-id status --single-select-option-id todo");
-        writes.ShouldContain(write => write.StartsWith($"POST repos/{Repository}/issues/131/comments", StringComparison.Ordinal) && write.Contains("lapsed", StringComparison.Ordinal));
+        writes.ShouldContain(write => write.StartsWith(
+            $"POST repos/{Repository}/issues/131/comments",
+            StringComparison.Ordinal) && write.Contains(
+            "lapsed",
+            StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -216,7 +230,9 @@ public class BoardJanitorTests
         private readonly JsonArray items = [];
         private readonly JsonArray pullRequests = [];
 
-        private Board(string root, bool project)
+        private Board(
+            string root,
+            bool project)
         {
             this.root = root;
             this.project = project;
@@ -234,7 +250,9 @@ public class BoardJanitorTests
             var origin = Path.Combine(board.root, "origin.git");
             await RunGitAsync(board.root, "init", "--quiet", "--bare", "--initial-branch=main", origin);
             await RunGitAsync(board.root, "init", "--quiet", "--initial-branch=main", board.checkout);
-            CopyDirectory(Path.Combine(Scripts, "scripts", "board"), Path.Combine(board.checkout, ".github", "scripts", "board"));
+            CopyDirectory(
+                Path.Combine(Scripts, "scripts", "board"),
+                Path.Combine(board.checkout, ".github", "scripts", "board"));
             File.Copy(Path.Combine(Scripts, "board.env"), Path.Combine(board.checkout, ".github", "board.env"));
             await board.GitAsync("add", "--all");
             await board.GitAsync("commit", "--quiet", "--message", "chore: start");
@@ -252,9 +270,17 @@ public class BoardJanitorTests
         }
 
         /// <summary>An open issue labelled <c>agent:claimed</c> (and any further labels), listed on the given page, with this Status.</summary>
-        public void Claimed(int number, string status, string? label = null, int page = 1, bool firstPageOfPullRequests = false)
+        public void Claimed(
+            int number,
+            string status,
+            string? label = null,
+            int page = 1,
+            bool firstPageOfPullRequests = false)
         {
-            var labels = new JsonArray(new JsonObject { ["name"] = "agent:claimed" }, new JsonObject { ["name"] = "agent:ready" }, new JsonObject { ["name"] = "lane:backend" });
+            var labels = new JsonArray(
+                new JsonObject { ["name"] = "agent:claimed" },
+                new JsonObject { ["name"] = "agent:ready" },
+                new JsonObject { ["name"] = "lane:backend" });
             if (label is not null)
             {
                 labels.Add(new JsonObject { ["name"] = label });
@@ -310,19 +336,28 @@ public class BoardJanitorTests
         }
 
         /// <summary>Pushes a branch to <c>origin</c> whose last commit, on top of <c>main</c>, has this subject and time.</summary>
-        public async Task PushBranchAsync(string branch, string subject, long time)
+        public async Task PushBranchAsync(
+            string branch,
+            string subject,
+            long time)
         {
             var commit = await CommitAsync(subject, time);
             await GitAsync("push", "--quiet", "origin", $"{commit}:refs/heads/{branch}");
-            Answer($"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}", new JsonArray());
+            Answer(
+                $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
+                new JsonArray());
         }
 
         /// <summary>Pushes the branch the first time anything is deleted through <c>gh api</c>, as a claim racing the janitor would.</summary>
-        public async Task PushBranchOnDeleteAsync(string branch, string subject)
+        public async Task PushBranchOnDeleteAsync(
+            string branch,
+            string subject)
         {
             var commit = await CommitAsync(subject, Now);
             var hook = Path.Combine(answers, "on-delete");
-            await File.WriteAllTextAsync(hook, $"#!/usr/bin/env bash\ngit -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\nrm -f '{hook}'\n");
+            await File.WriteAllTextAsync(
+                hook,
+                $"#!/usr/bin/env bash\ngit -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\nrm -f '{hook}'\n");
             MakeExecutable(hook);
         }
 
@@ -357,7 +392,9 @@ public class BoardJanitorTests
 
         private static string IssuesPage(int page) => $"repos/{Repository}/issues?state=open&labels=agent%3Aclaimed&per_page=100&page={page}";
 
-        private static void CopyDirectory(string from, string to)
+        private static void CopyDirectory(
+            string from,
+            string to)
         {
             Directory.CreateDirectory(to);
             foreach (var file in Directory.GetFiles(from))
@@ -384,7 +421,9 @@ public class BoardJanitorTests
             start.Environment["GIT_COMMITTER_EMAIL"] = "board@example.invalid";
         }
 
-        private static async Task<string> RunGitAsync(string directory, params string[] arguments)
+        private static async Task<string> RunGitAsync(
+            string directory,
+            params string[] arguments)
         {
             var start = new ProcessStartInfo("git")
             {
@@ -416,7 +455,9 @@ public class BoardJanitorTests
 
         private Task<string> GitAsync(params string[] arguments) => RunGitAsync(checkout, arguments);
 
-        private async Task<string> CommitAsync(string subject, long time)
+        private async Task<string> CommitAsync(
+            string subject,
+            long time)
         {
             var date = $"@{time} +0000";
             var start = new ProcessStartInfo("git")
@@ -439,7 +480,9 @@ public class BoardJanitorTests
             return run.Output.Trim();
         }
 
-        private void Answer(string path, JsonNode answer)
+        private void Answer(
+            string path,
+            JsonNode answer)
         {
             var file = Path.Combine(answers, path + ".json");
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
