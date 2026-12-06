@@ -257,6 +257,31 @@ test('a run the host ends with an error event is shown as an alert, and the pane
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
+test('a tool call whose run fails before its result is shown as interrupted, not as running', async () => {
+  const first = eventStream();
+  const second = eventStream();
+  fetchMock.mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response);
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('one two three');
+  first.send(started('run-1'), ...toolCall('call-1', 'one two three', '3').slice(0, 2));
+  const messages = screen.getByRole('list', { name: 'Nachrichten' });
+  await waitFor(() => expect(within(messages).getByText('count_words').closest('li')).toHaveTextContent('Läuft …'));
+
+  first.send({ type: 'RUN_ERROR', message: 'The model is unavailable.' });
+  first.close();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
+  const call = within(messages).getByText('count_words').closest('li');
+  expect(call).toHaveTextContent('Abgebrochen');
+  expect(call).not.toHaveTextContent('Läuft');
+
+  // The next run does not bring the interrupted call back to life.
+  await say('four five');
+  second.send(started('run-2'), { type: 'TEXT_MESSAGE_START', messageId: 'answer-2', role: 'assistant' });
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Antwortet'));
+  expect(within(messages).getByText('count_words').closest('li')).toHaveTextContent('Abgebrochen');
+});
+
 test('a panel given another agent starts a new conversation with it', async () => {
   const run = eventStream();
   fetchMock.mockResolvedValueOnce(run.response).mockResolvedValueOnce(eventStream().response);
@@ -301,4 +326,33 @@ test('the panel with a conversation has no accessibility violations axe can find
   expect(await screen.findByText('The tool said: 3')).toBeInTheDocument();
 
   expect(await axe(container)).toHaveNoViolations();
+});
+
+test("the panel sizes its text with the theme's type scale and lifts its field with an elevation", async () => {
+  const run = eventStream();
+  fetchMock.mockResolvedValueOnce(run.response);
+  const { container } = render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('one two three');
+  run.send(
+    started('run-1'),
+    ...toolCall('call-1', 'one two three', '3'),
+    ...text('answer-1', 'Three'),
+    finished('run-1'),
+  );
+  run.close();
+  expect(await screen.findByText('Three')).toBeInTheDocument();
+
+  // Tailwind's own sizes and shadows, which AGENTS.md replaces with text-caption/text-body and shadow-elevation-*, in
+  // the panel's own markup; the shared components it uses (a data-slot of their own, like Button) are theirs.
+  // The one exception is the message field's 16px below md, as the app's own Input has (ui/input): iOS Safari zooms
+  // into a field whose text is smaller when it takes the focus.
+  const outsideTheTheme = /(^|:)(text-(xs|sm|base|lg)|shadow-(2xs|xs|sm|md|lg|xl))$/;
+  const field = screen.getByRole('textbox', { name: 'Nachricht' });
+  const classes = [...container.querySelectorAll('[class]:not([data-slot])')].flatMap((element) =>
+    [...element.classList].filter((name) => !(element === field && name === 'text-base')),
+  );
+  expect(classes.filter((name) => outsideTheTheme.test(name))).toEqual([]);
+  expect(field).toHaveClass('text-base', 'md:text-body', 'shadow-elevation-1');
+  expect(screen.getByText('Sie')).toHaveClass('text-caption');
 });

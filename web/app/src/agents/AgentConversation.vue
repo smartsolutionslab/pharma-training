@@ -14,7 +14,10 @@ import { useAgent } from './useAgent';
 type Entry =
   | { kind: 'user'; key: string; text: string }
   | { kind: 'answer'; key: string; text: string }
-  | { kind: 'tool-call'; key: string; name: string; arguments: string; result: string | undefined };
+  | { kind: 'tool-call'; key: string; name: string; arguments: string; state: ToolCallState };
+
+/** A tool call has its result, or waits for it while its run is under way, or never got one because its run ended. */
+type ToolCallState = { kind: 'result'; result: string } | { kind: 'running' } | { kind: 'interrupted' };
 
 const { agent } = defineProps<{ agent: string }>();
 const { t } = useI18n();
@@ -60,7 +63,17 @@ const entries = computed(() => {
     ),
   );
 
-  return messages.value.flatMap((each): Entry[] => {
+  // Only a call of the run under way, after the last message the user sent, may still get its result.
+  const current = messages.value.findLastIndex((each) => each.role === 'user');
+  const stateOf = (id: string, index: number): ToolCallState => {
+    const result = results.get(id);
+    if (result !== undefined) {
+      return { kind: 'result', result };
+    }
+    return running.value && index > current ? { kind: 'running' } : { kind: 'interrupted' };
+  };
+
+  return messages.value.flatMap((each, index): Entry[] => {
     if (each.role === 'user') {
       return [{ kind: 'user', key: each.id, text: contentToText(each.content) }];
     }
@@ -77,7 +90,7 @@ const entries = computed(() => {
         key: call.id,
         name: call.function.name,
         arguments: call.function.arguments,
-        result: results.get(call.id),
+        state: stateOf(call.id, index),
       })),
     ];
   });
@@ -89,34 +102,35 @@ const entries = computed(() => {
     <ol :aria-label="t('agents.messages')" class="flex flex-col gap-3">
       <template v-for="entry in entries" :key="entry.key">
         <li v-if="entry.kind === 'user'" class="self-end rounded-md bg-primary px-3 py-2 text-primary-foreground">
-          <p class="text-xs font-medium">{{ t('agents.you') }}</p>
+          <p class="text-caption font-medium">{{ t('agents.you') }}</p>
           <p class="whitespace-pre-wrap">{{ entry.text }}</p>
         </li>
         <li v-else-if="entry.kind === 'answer'" class="rounded-md bg-muted px-3 py-2">
-          <p class="text-xs font-medium text-muted-foreground">{{ agent }}</p>
+          <p class="text-caption font-medium text-muted-foreground">{{ agent }}</p>
           <p class="whitespace-pre-wrap">{{ entry.text }}</p>
         </li>
-        <li v-else class="rounded-md border px-3 py-2 text-sm">
-          <p class="text-xs font-medium text-muted-foreground">{{ t('agents.toolCall') }}</p>
+        <li v-else class="rounded-md border px-3 py-2 text-body">
+          <p class="text-caption font-medium text-muted-foreground">{{ t('agents.toolCall') }}</p>
           <p>
             <code>{{ entry.name }}</code> <code class="break-all">{{ entry.arguments }}</code>
           </p>
-          <p v-if="entry.result === undefined">{{ t('agents.running') }}</p>
+          <p v-if="entry.state.kind === 'running'">{{ t('agents.running') }}</p>
+          <p v-else-if="entry.state.kind === 'interrupted'">{{ t('agents.interrupted') }}</p>
           <i18n-t v-else keypath="agents.result" tag="p" scope="global">
             <template #result>
-              <code>{{ entry.result }}</code>
+              <code>{{ entry.state.result }}</code>
             </template>
           </i18n-t>
         </li>
       </template>
     </ol>
-    <p role="status" class="text-sm text-muted-foreground">
+    <p role="status" class="text-body text-muted-foreground">
       <template v-if="running">{{ t('agents.answering') }}</template>
       <span v-else class="sr-only">{{ announcement }}</span>
     </p>
-    <p v-if="failure" role="alert" class="text-sm text-destructive">{{ messageText(failure) }}</p>
+    <p v-if="failure" role="alert" class="text-body text-destructive">{{ messageText(failure) }}</p>
     <form novalidate class="flex flex-col gap-2" @submit="submit">
-      <label :for="field" class="text-sm font-medium">{{ t('agents.message') }}</label>
+      <label :for="field" class="text-body font-medium">{{ t('agents.message') }}</label>
       <textarea
         :id="field"
         v-model="message"
@@ -124,9 +138,9 @@ const entries = computed(() => {
         rows="3"
         :aria-invalid="errors.message ? true : undefined"
         :aria-describedby="errors.message ? `${field}-error` : undefined"
-        class="flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs motion-safe:transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+        class="flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-body shadow-elevation-1 motion-safe:transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
       />
-      <p v-if="errors.message" :id="`${field}-error`" role="alert" class="text-sm text-destructive">
+      <p v-if="errors.message" :id="`${field}-error`" role="alert" class="text-body text-destructive">
         {{ t(errors.message) }}
       </p>
       <div class="flex justify-end gap-2">

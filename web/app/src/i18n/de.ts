@@ -163,6 +163,7 @@ export const de = {
     you: 'Sie',
     toolCall: 'Werkzeugaufruf',
     running: 'Läuft …',
+    interrupted: 'Abgebrochen, ohne Ergebnis',
     result: 'Ergebnis: {result}',
     answering: 'Antwortet …',
     answered: 'Antwort von {agent}: {answer}',

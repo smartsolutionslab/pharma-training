@@ -22,8 +22,9 @@ public static class AssistantUseCase
         Ensure.That(model).IsNotNull();
         Ensure.That(example).IsNotNull();
 
+        var text = AssistantExamples.Text(example);
         var expected = await new CountWordsHandler().HandleAsync(
-            new CountWords(AssistantExamples.Text(example)),
+            new CountWords(text),
             cancellationToken);
         if (expected.IsFailure)
         {
@@ -36,7 +37,7 @@ public static class AssistantUseCase
             [new ChatMessage(ChatRole.User, example.Input)],
             cancellationToken: cancellationToken);
 
-        var transcript = new AssistantTranscript(expected.Value, [.. dispatcher.Counts]);
+        var transcript = new AssistantTranscript(text, expected.Value, [.. dispatcher.Counts]);
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, answer.Text))
         {
             AdditionalProperties = new() { [AssistantTranscript.PropertyName] = transcript.ToJson() },

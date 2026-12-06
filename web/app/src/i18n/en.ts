@@ -151,6 +151,7 @@ export const en: MessageSchema = {
     you: 'You',
     toolCall: 'Tool call',
     running: 'Running…',
+    interrupted: 'Interrupted, no result',
     result: 'Result: {result}',
     answering: 'Answering…',
     answered: 'Answer from {agent}: {answer}',
