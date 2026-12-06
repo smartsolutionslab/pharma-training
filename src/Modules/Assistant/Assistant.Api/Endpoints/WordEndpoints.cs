@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Routing;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api.Endpoints;
 
 /// <summary>
-/// Counting a text's words: the endpoint that sends the assistant's tool <c>count_words</c>, so the tool requires of its
-/// caller what this endpoint requires. It stays out of the OpenAPI document; the panel reaches it through the assistant.
+/// Counting a text's words: the endpoint that sends the assistant's tool <c>count_words</c>, so the tool requires
+/// of its caller what this endpoint requires. It is an ordinary query, described in the OpenAPI document like any
+/// other.
 /// </summary>
 public sealed class WordEndpoints : IEndpoint
 {
@@ -21,7 +22,6 @@ public sealed class WordEndpoints : IEndpoint
             "/words/count",
             async (string text, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(new CountWords(text), cancellationToken)).ToHttpResult())
-            .Sends<CountWords>()
-            .ExcludeFromDescription();
+            .Sends<CountWords>();
     }
 }
