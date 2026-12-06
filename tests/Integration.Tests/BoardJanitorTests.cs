@@ -127,8 +127,10 @@ public class BoardJanitorTests
         var writes = board.Writes();
         writes.ShouldContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
         writes[^2].ShouldBe("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
-        writes[^1].ShouldBe("project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend");
-        writes.ShouldNotContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
+        writes[^1].ShouldBe(
+            "project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend");
+        writes.ShouldNotContain(
+            write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -148,8 +150,10 @@ public class BoardJanitorTests
         var writes = board.Writes();
         writes.ShouldContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
         writes[^2].ShouldBe("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
-        writes[^1].ShouldBe("project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend");
-        writes.ShouldNotContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
+        writes[^1].ShouldBe(
+            "project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend");
+        writes.ShouldNotContain(
+            write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -408,11 +412,15 @@ public class BoardJanitorTests
         }
 
         /// <summary>Pushes the branch the first time a board field is written, as a claim racing the janitor's writes would.</summary>
-        public async Task PushBranchOnEditAsync(string branch, string subject)
+        public async Task PushBranchOnEditAsync(
+            string branch,
+            string subject)
         {
             var commit = await CommitAsync(subject, Now);
             var hook = Path.Combine(answers, "on-edit");
-            await File.WriteAllTextAsync(hook, $"#!/usr/bin/env bash\ngit -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\nrm -f '{hook}'\n");
+            await File.WriteAllTextAsync(
+                hook,
+                $"#!/usr/bin/env bash\ngit -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\nrm -f '{hook}'\n");
             MakeExecutable(hook);
         }
 
