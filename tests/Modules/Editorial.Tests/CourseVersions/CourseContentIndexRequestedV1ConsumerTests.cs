@@ -77,7 +77,9 @@ public class CourseContentIndexRequestedV1ConsumerTests
     {
         var published = Published("Hygiene 2027");
         store.Stored.Add(published);
-        index.Failure = new ModelNotConfiguredException("AzureOpenAI:EmbeddingDeployment", "azure-openai-embedding-deployment");
+        index.Failure = new ModelNotConfiguredException(
+            "AzureOpenAI:EmbeddingDeployment",
+            "azure-openai-embedding-deployment");
 
         await HandleAsync(published.Course);
 
