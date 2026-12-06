@@ -25,6 +25,12 @@ status_of() {
   jq -r --arg url "https://github.com/$repo/issues/$1" '[.items[] | select(.content.url == $url) | .status // empty][0] // empty' <<< "$items"
 }
 
+# The issue's Executor on the board, or nothing without a board.
+executor_of() {
+  [ -n "$items" ] || return 0
+  jq -r --arg url "https://github.com/$repo/issues/$1" '[.items[] | select(.content.url == $url) | .executor // empty][0] // empty' <<< "$items"
+}
+
 board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { sub("refs/heads/", "", $2); print $2 }' | while read -r branch; do
   issue="${branch#agent/}"
   # A lock is agent/<issue>, or agent/<issue>-<slug> from before; anything else under agent/ is not a claim.
@@ -92,6 +98,24 @@ board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { 
     board_executor "$issue" ""
     board_comment "$issue" "The claim on \`$branch\` lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request. Back to Todo; the work so far stays on the branch."
     echo "Returned #$issue to Todo."
+  else
+    # Alive: the claim holds. A run that failed half-way through restoring a claim that raced it (the second pass below)
+    # can have left it without its label, in Todo or without an executor, and no other run would mend that, as the
+    # branch keeps both passes away. Only what a janitor can leave is mended: a missing label, a Status of Todo or
+    # none, an empty Executor; a Status or an Executor anyone else set stays.
+    issue_state="$(board_issue "$issue")" || continue
+    if ! jq -e 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state" > /dev/null; then
+      board_add_label "$issue" agent:claimed || continue
+    fi
+    read_items || continue
+    status="$(status_of "$issue")" || continue
+    if [ -n "$items" ] && { [ -z "$status" ] || [ "$status" = Todo ]; }; then
+      board_status "$issue" Claimed || continue
+    fi
+    executor="$(board_executor_of "$head")"
+    if [ -n "$items" ] && [ -z "$(executor_of "$issue")" ] && [ -n "$executor" ]; then
+      board_executor "$issue" "$executor" || continue
+    fi
   fi
 done
 
