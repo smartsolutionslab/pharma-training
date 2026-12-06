@@ -58,6 +58,10 @@ as they do to chat.
   - The MigrationRunner creates the `vector` extension and each module's `embeddings` table as the administrator,
     after the module's migrations (`CreateVectorTablesAsync`). The module's role then gets its grants as for every
     other table.
+- **A module's index holds only what every caller of its agents may see (#639).** A search returns any record of the
+  module's `embeddings` table to whoever asks, and every signed-in user may call every module's agents. A class that
+  indexes carries `[IndexesWhatEveryCallerMaySee("…")]` saying why; `VectorIndexesHoldWhatEveryCallerMaySee` fails one
+  without it. Content some callers may not see needs a filter first, which is a decision of its own.
 - **The edge has a client of its own in the realm, `pharma-training-edge`.** It uses it to ask every service for its
   agents at startup, when it holds no user's token.
   - Its secret is the AppHost's secret parameter `keycloak-edge-client-secret`, built like the erasure client's (ADR

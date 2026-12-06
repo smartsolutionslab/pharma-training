@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 /// One module's vectors: the <c>embeddings</c> table in the schema of the module's own DbContext,
 /// <typeparamref name="TContext"/>, which the MigrationRunner creates. A record is indexed under its key with the text
 /// the embedding was made from, and a search returns the records nearest to a question by cosine distance. Every index
-/// and every search sends its text to the embeddings provider. A module uses this only with its own DbContext.
+/// and every search sends its text to the embeddings provider. A module uses this only with its own DbContext. A search
+/// returns any record of the table to whoever asks: index only what every caller of the module's agents may see
+/// (docs/adr/0059), and say so with <see cref="IndexesWhatEveryCallerMaySeeAttribute"/> on the class that indexes.
 /// </summary>
 /// <typeparam name="TContext">The module's DbContext, whose <c>Schema</c> holds the table.</typeparam>
 public sealed class ModuleVectorIndex<TContext>(
