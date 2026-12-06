@@ -36,6 +36,7 @@ jobs:
       Parameters__database-roles-key: placeholder-database-roles-key-32-characters
       Parameters__keycloak-admin-password: placeholder
       Parameters__keycloak-erasure-client-secret: placeholder
+      Parameters__keycloak-edge-client-secret: placeholder
       Parameters__smtp-from: placeholder
       Parameters__owner-address: placeholder@example.com
       Parameters__frontend-url: https://placeholder.example

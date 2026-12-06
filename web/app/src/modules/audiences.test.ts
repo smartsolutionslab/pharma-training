@@ -6,6 +6,7 @@ import { moduleRoutes } from '@/modules';
 test("every module's route declares the audience its page is for", () => {
   expect(Object.fromEntries(moduleRoutes.map((route) => [route.path, route.audience]))).toEqual({
     assessment: 'employee',
+    assistant: 'signed-in',
     catalog: 'manager',
     certification: 'signed-in',
     compliance: 'manager',
@@ -20,6 +21,7 @@ test("every module's route declares the audience its page is for", () => {
 test("every module's route names its title by its key in the catalogs", () => {
   expect(Object.fromEntries(moduleRoutes.map((route) => [route.path, route.titleKey]))).toEqual({
     assessment: 'modules.assessment.title',
+    assistant: 'modules.assistant.title',
     catalog: 'modules.catalog.title',
     certification: 'modules.certification.title',
     compliance: 'modules.compliance.title',
@@ -36,6 +38,7 @@ test("every module's title is in the catalogs, in German and in English", () => 
 
   expect(titles).toEqual({
     assessment: 'Tests',
+    assistant: 'Assistent',
     catalog: 'Schulungskatalog',
     certification: 'Meine Teilnahmebestätigungen',
     compliance: 'Team-Matrix',
@@ -45,6 +48,7 @@ test("every module's title is in the catalogs, in German and in English", () => 
   });
   expect(english).toEqual({
     assessment: 'Tests',
+    assistant: 'Assistant',
     catalog: 'Course catalogue',
     certification: 'My certificates',
     compliance: 'Team matrix',

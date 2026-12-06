@@ -15,9 +15,15 @@ builder.Services.AddKeycloakRoles();
 builder.Services.AddUniqueConstraintResponses();
 builder.Services.AddErrorResponses();
 builder.Services.AddAzureOpenAIChatClient(builder.Configuration);
+builder.Services.AddAzureOpenAIEmbeddingGenerator(builder.Configuration);
+builder.Services.AddModuleVectorIndexes(builder.Configuration);
 builder.Services.AddDispatcher();
 builder.Services.AddDuplicateStreamResponses();
 builder.Services.AddMessaging(builder.Configuration, modules);
+// An agent's tool reads the HTTP request it runs in, to check its caller against the endpoints that send its request.
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddAgentUi(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
@@ -31,7 +37,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapDefaultEndpoints();
-
+app.MapAgentUi();
 foreach (var module in modules)
 {
     module.MapEndpoints(app);

@@ -47,7 +47,8 @@ public static class EvalRun
             new RelevanceEvaluator(),
             new AnsweredEvaluator(),
             new TestDraftEvaluator(),
-            new ContentReviewEvaluator());
+            new ContentReviewEvaluator(),
+            new AssistantEvaluator());
         var withContext = Reporting(
             resultsDirectory,
             executionName,
@@ -56,7 +57,8 @@ public static class EvalRun
             new GroundednessEvaluator(),
             new AnsweredEvaluator(),
             new TestDraftEvaluator(),
-            new ContentReviewEvaluator());
+            new ContentReviewEvaluator(),
+            new AssistantEvaluator());
 
         List<EvalScore> scores = [];
         foreach (var useCase in useCases)

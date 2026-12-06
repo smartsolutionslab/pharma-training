@@ -75,6 +75,8 @@ await using (await MigrationGate.EnterAsync(
         await ((ModuleDbContext)scope.ServiceProvider.GetRequiredService(context)).MigrateModuleAsync();
     }
 
+    await host.Services.CreateVectorTablesAsync(contexts);
+
     await host.Services.ApplyEventStoreSchemasAsync(infrastructure, indexLockTimeout);
 
     // Wolverine's inbox, outbox and dead letters, with the service hosts' own configuration, owned by the administrator;

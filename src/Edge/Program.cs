@@ -7,6 +7,7 @@ builder.Services.AddModuleRoutes(builder.Configuration);
 builder.Services.AddOpenApi(options => options.DescribeAsOpenApi31().DescribePaging());
 builder.Services.AddKeycloakAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddKeycloakRoles();
+builder.Services.AddAgentRoutes(builder.Configuration);
 
 var app = builder.Build();
 
@@ -30,6 +31,7 @@ app.MapGet(
     "/me",
     (System.Security.Claims.ClaimsPrincipal user) => TypedResults.Ok(new SmartSolutionsLab.PharmaTraining.Host.CurrentUser(user.FindFirst("preferred_username")?.Value)))
     .RequireAuthorization();
+app.MapAgentRoutes();
 app.MapReverseProxy();
 
 app.Run();

@@ -22,12 +22,15 @@
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="WolverineFx.Postgresql" />
     <PackageReference Include="WolverineFx.AzureServiceBus" />
+    <PackageReference Include="AGUI.Formatting" />
+    <PackageReference Include="AGUI.Server" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- The emulator's fixed, public connection string, shared rather than copied into each test (docs/adr/0053). -->
     <Compile Include="../Fakes/ServiceBusEmulator.cs" Link="Fakes/ServiceBusEmulator.cs" />
+    <Compile Include="../Fakes/FakeChatClient.cs" Link="Fakes/FakeChatClient.cs" />
   </ItemGroup>
 
 </Project>

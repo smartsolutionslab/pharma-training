@@ -1,0 +1,27 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.CountWords;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api.Endpoints;
+
+/// <summary>
+/// Counting a text's words: the endpoint that sends the assistant's tool <c>count_words</c>, so the tool requires
+/// of its caller what this endpoint requires. It is an ordinary query, described in the OpenAPI document like any
+/// other.
+/// </summary>
+public sealed class WordEndpoints : IEndpoint
+{
+    public void Map(IEndpointRouteBuilder endpoints)
+    {
+        Ensure.That(endpoints).IsNotNull();
+
+        endpoints.MapGet(
+            "/words/count",
+            async (string text, IDispatcher dispatcher, CancellationToken cancellationToken) =>
+                (await dispatcher.QueryAsync(new CountWords(text), cancellationToken)).ToHttpResult())
+            .Sends<CountWords>();
+    }
+}

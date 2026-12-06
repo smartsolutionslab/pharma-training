@@ -32,6 +32,12 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// <summary>How many invitations one user may accept a minute in this run (docs/adr/0004), raised from the default 10.</summary>
     public const int OrganisationAcceptsPerMinute = 30;
 
+    /// <summary>
+    /// The run's per-user limit on agent runs, a minute and a day alike (docs/adr/0059): AgentUiTests reaches it as
+    /// visitor, whom no other test runs an agent as; every other caller stays far below it.
+    /// </summary>
+    public const int AgentRunLimit = 10;
+
     /// <summary>How many invitation mails one user may send a UTC day in this run (#265), raised from the default 100.</summary>
     public const int InvitationMailsPerSenderPerDay = 1000;
 
@@ -54,6 +60,14 @@ public sealed partial class AspireFixture : IAsyncLifetime
     private ILogger? logger;
 
     private TimeSpan startedIn;
+
+    private readonly FakeEmbeddingsServer embeddings = new();
+
+    /// <summary>
+    /// The host's model, embeddings and chat on one endpoint: a stand-in on this machine, which a test can hold an
+    /// embeddings answer back from and give a chat answer.
+    /// </summary>
+    public FakeEmbeddingsServer Embeddings => embeddings;
 
     public DistributedApplication App => app ?? throw new InvalidOperationException("The application has not started.");
 
@@ -218,6 +232,20 @@ public sealed partial class AspireFixture : IAsyncLifetime
                     $"{module}__ErasedPersonMessageSweep__Interval",
                     ErasedPersonMessageSweepInterval.ToString("c", CultureInfo.InvariantCulture));
         }
+
+        // The assistant alone indexes and searches the project's records and runs agents, so it alone gets a model: the
+        // fixture's embeddings stand-in, which ends in /v1 and is used as is, with a key-shaped value Azure does not accept.
+        // It answers embeddings, and a chat request with the FakeChatClient a test gave it, else a 404; every other service
+        // keeps the run's missing model, so their model endpoints still answer 503 model-not-configured (docs/adr/0059).
+        builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "assistant"))
+            .WithEnvironment("AzureOpenAI__Endpoint", embeddings.Endpoint)
+            .WithEnvironment("AzureOpenAI__ApiKey", "not-a-real-key")
+            // Its agents answer through the host's stand-in model (Development only), as the AppHost's model-stand-in would
+            // have every host's: the other services keep the run's missing model.
+            .WithEnvironment("Agents__ModelStandIn", "true")
+            // AgentUiTests reaches the per-user run limit as visitor in AgentRunLimit runs; developer's few runs stay below it.
+            .WithEnvironment("Agents__Limits__PerMinute", AgentRunLimit.ToString(CultureInfo.InvariantCulture))
+            .WithEnvironment("Agents__Limits__PerDay", AgentRunLimit.ToString(CultureInfo.InvariantCulture));
 
         // A service host is every project resource no other resource waits to complete; the migration runners finish by
         // design and are waited on that way (#543).
@@ -416,6 +444,7 @@ public sealed partial class AspireFixture : IAsyncLifetime
         }
 
         stopWatching.Dispose();
+        await embeddings.DisposeAsync();
     }
 
     [LoggerMessage(

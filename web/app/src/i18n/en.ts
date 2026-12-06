@@ -126,6 +126,7 @@ export const en: MessageSchema = {
         assign: { title: 'Assign a course' },
       },
     },
+    assistant: { title: 'Assistant' },
     catalog: { title: 'Course catalogue' },
     organisation: {
       title: 'Members',
@@ -143,6 +144,25 @@ export const en: MessageSchema = {
         test: { title: 'Test' },
       },
     },
+  },
+  agents: {
+    conversation: 'Conversation with {agent}',
+    messages: 'Messages',
+    you: 'You',
+    toolCall: 'Tool call',
+    running: 'Running…',
+    result: 'Result: {result}',
+    answering: 'Answering…',
+    answered: 'Answer from {agent}: {answer}',
+    failed: 'The agent could not answer.',
+    message: 'Message',
+    messageRequired: 'Write a message first.',
+    send: 'Send',
+    newConversation: 'New conversation',
+  },
+  assistant: {
+    manage: 'Manage',
+    permissionsFailed: 'The permissions for the assistant could not be loaded.',
   },
   catalog: {
     courses: {
@@ -1053,6 +1073,10 @@ export const en: MessageSchema = {
     'already-exists': 'This was just created already. Reload the page and check its current state.',
     'model-not-configured':
       "No language model is set up, so AI features are not available. Contact the platform's operators.",
+    agents: {
+      'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
+      'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+    },
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',
       'concurrent-save': 'Another change to your test was saved at the same moment; nothing was saved. Try again.',
@@ -1064,6 +1088,9 @@ export const en: MessageSchema = {
       'question-not-in-attempt': 'This question does not belong to your current test attempt. Reload the page.',
       'single-choice-takes-one-option': 'This question takes exactly one answer option: choose one.',
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
+    },
+    assistant: {
+      'nothing-to-count': 'There are no words to count.',
     },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',

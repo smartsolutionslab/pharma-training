@@ -1,0 +1,51 @@
+using System.Text.RegularExpressions;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+
+namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
+
+/// <summary>The agents <c>POST /agents/{name}</c> reaches, by name, and what keeps one from being reached.</summary>
+public sealed partial class AgentConversations
+{
+    private readonly Dictionary<string, AgentConversation> byName;
+
+    private AgentConversations(
+        Dictionary<string, AgentConversation> byName,
+        IReadOnlyList<string> problems)
+    {
+        this.byName = byName;
+        Problems = problems;
+    }
+
+    /// <summary>Each name two queries share, and each name that is not lower kebab-case, in words; empty when none.</summary>
+    public IReadOnlyList<string> Problems { get; }
+
+    public static AgentConversations From(IReadOnlyList<AgentConversation> registered)
+    {
+        Ensure.That(registered).IsNotNull();
+
+        List<string> problems = [];
+        Dictionary<string, AgentConversation> byName = [with(StringComparer.Ordinal)];
+        foreach (var conversation in registered)
+        {
+            if (!KebabCase().IsMatch(conversation.AgentName))
+            {
+                problems.Add($"{conversation.Query.FullName} names its agent '{conversation.AgentName}'; an agent's name is lower kebab-case.");
+            }
+            else if (!byName.TryAdd(conversation.AgentName, conversation))
+            {
+                problems.Add($"{conversation.Query.FullName} and {byName[conversation.AgentName].Query.FullName} both name their agent '{conversation.AgentName}'; each agent's name is its own.");
+            }
+        }
+
+        return new AgentConversations(byName, problems);
+    }
+
+    /// <summary>The names of the agents this host's module registers, in order: what the edge routes to this service.</summary>
+    public IReadOnlyList<string> Names => [.. byName.Keys.Order(StringComparer.Ordinal)];
+
+    /// <summary>The agent of that name, or null when no module registers one.</summary>
+    public AgentConversation? Find(string agentName) => byName.GetValueOrDefault(agentName);
+
+    [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")]
+    private static partial Regex KebabCase();
+}

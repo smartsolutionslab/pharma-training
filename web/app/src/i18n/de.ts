@@ -138,6 +138,7 @@ export const de = {
         assign: { title: 'Schulung zuweisen' },
       },
     },
+    assistant: { title: 'Assistent' },
     catalog: { title: 'Schulungskatalog' },
     organisation: {
       title: 'Mitglieder',
@@ -155,6 +156,25 @@ export const de = {
         test: { title: 'Test' },
       },
     },
+  },
+  agents: {
+    conversation: 'Gespräch mit {agent}',
+    messages: 'Nachrichten',
+    you: 'Sie',
+    toolCall: 'Werkzeugaufruf',
+    running: 'Läuft …',
+    result: 'Ergebnis: {result}',
+    answering: 'Antwortet …',
+    answered: 'Antwort von {agent}: {answer}',
+    failed: 'Der Assistent konnte nicht antworten.',
+    message: 'Nachricht',
+    messageRequired: 'Schreiben Sie zuerst eine Nachricht.',
+    send: 'Senden',
+    newConversation: 'Neues Gespräch',
+  },
+  assistant: {
+    manage: 'Verwalten',
+    permissionsFailed: 'Die Berechtigungen für den Assistenten konnten nicht geladen werden.',
   },
   catalog: {
     courses: {
@@ -1075,6 +1095,10 @@ export const de = {
     'already-exists': 'Das wurde gerade schon angelegt. Laden Sie die Seite neu und prüfen Sie den aktuellen Stand.',
     'model-not-configured':
       'Es ist kein Sprachmodell eingerichtet; KI-Funktionen stehen nicht zur Verfügung. Wenden Sie sich an den Betrieb der Plattform.',
+    agents: {
+      'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
+      'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+    },
     assessment: {
       'examination-changed':
         'Ihr Test wurde inzwischen geändert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
@@ -1091,6 +1115,9 @@ export const de = {
       'single-choice-takes-one-option': 'Bei dieser Frage wählen Sie genau eine Antwortoption.',
       'test-definition-missing':
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',
+    },
+    assistant: {
+      'nothing-to-count': 'Es gibt keine Wörter zum Zählen.',
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',

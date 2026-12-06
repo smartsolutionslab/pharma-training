@@ -1178,7 +1178,10 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
 
     /// <summary>
     /// An administrator as Azure Database for PostgreSQL Flexible Server's is: no superuser, CREATEROLE and CREATEDB, owner
-    /// of a database of the test's own, which it logs in to; both dropped after the test.
+    /// of a database of the test's own, which it logs in to; both dropped after the test. Azure lets that administrator create
+    /// an extension the server allowlists (<c>azure.extensions</c>), as the published server does <c>vector</c>; plain
+    /// PostgreSQL has no allowlist, so the superuser creates it in the database, and the runner's
+    /// <c>CREATE EXTENSION IF NOT EXISTS vector</c> finds it there (docs/adr/0059).
     /// </summary>
     private async Task<string> ManagedAdministratorAsync()
     {
@@ -1192,6 +1195,9 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
         var database = $"probe_{Guid.CreateVersion7():N}";
         await ExecuteAsync(server, $"CREATE DATABASE {database} OWNER {name}");
         databases.Add(database);
+        await ExecuteAsync(
+            new NpgsqlConnectionStringBuilder(server) { Database = database }.ConnectionString,
+            "CREATE EXTENSION IF NOT EXISTS vector");
         return new NpgsqlConnectionStringBuilder(server) { Database = database, Username = name, Password = password }.ConnectionString;
     }
 

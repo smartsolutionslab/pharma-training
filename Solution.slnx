@@ -17,6 +17,12 @@
     <Project Path="src/Modules/Assessment/Assessment.Domain/Assessment.Domain.csproj" />
     <Project Path="src/Modules/Assessment/Assessment.Infrastructure/Assessment.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Assistant/">
+    <Project Path="src/Modules/Assistant/Assistant.Api/Assistant.Api.csproj" />
+    <Project Path="src/Modules/Assistant/Assistant.Application/Assistant.Application.csproj" />
+    <Project Path="src/Modules/Assistant/Assistant.Domain/Assistant.Domain.csproj" />
+    <Project Path="src/Modules/Assistant/Assistant.Infrastructure/Assistant.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Catalog/">
     <Project Path="src/Modules/Catalog/Catalog.Api/Catalog.Api.csproj" />
     <Project Path="src/Modules/Catalog/Catalog.Application/Catalog.Application.csproj" />
@@ -56,6 +62,9 @@
   <Folder Name="/src/Services/Assessment/">
     <Project Path="src/Services/Assessment/Host/Host.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Assistant/">
+    <Project Path="src/Services/Assistant/Host/Host.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Catalog/">
     <Project Path="src/Services/Catalog/Host/Host.csproj" />
   </Folder>
@@ -76,6 +85,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+    <Project Path="tests/Agents.Tests/Agents.Tests.csproj" />
     <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
     <Project Path="tests/DemoSeeder.Tests/DemoSeeder.Tests.csproj" />
     <Project Path="tests/Edge.Tests/Edge.Tests.csproj" />
@@ -83,6 +93,7 @@
     <Project Path="tests/Evals/Evals.csproj" />
     <Project Path="tests/Host.Tests/Host.Tests.csproj" />
     <Project Path="tests/Integration.Tests/Integration.Tests.csproj" />
+    <Project Path="tests/Rag.Tests/Rag.Tests.csproj" />
     <Project Path="tests/ServiceDefaults.Tests/ServiceDefaults.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/BuildingBlocks/">
@@ -102,6 +113,7 @@
   </Folder>
   <Folder Name="/tests/Modules/">
     <Project Path="tests/Modules/Assessment.Tests/Assessment.Tests.csproj" />
+    <Project Path="tests/Modules/Assistant.Tests/Assistant.Tests.csproj" />
     <Project Path="tests/Modules/Catalog.Tests/Catalog.Tests.csproj" />
     <Project Path="tests/Modules/Certification.Tests/Certification.Tests.csproj" />
     <Project Path="tests/Modules/Compliance.Tests/Compliance.Tests.csproj" />

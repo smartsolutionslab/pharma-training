@@ -22,8 +22,9 @@ project:
   backend.authorization: [roles]
   backend.tenancy: none
   backend.llm: azure-openai
-  backend.llm.agents: none
-  backend.llm.extras: [evals]
+  backend.llm.agents: agent-framework
+  backend.llm.extras: [rag, evals]
+  backend.llm.embeddings: azure-openai
   backend.mcp: []
   backend.test.framework: xunit
   backend.test.assertions: shouldly
@@ -46,6 +47,7 @@ project:
   frontend.charts: echarts
   frontend.dashboards: []
   frontend.realtime: none
+  frontend.agent-ui: ag-ui
   frontend.auth-client: oidc-client-ts
   frontend.pwa: "no"
   frontend.test.extras: [accessibility]
@@ -60,6 +62,10 @@ module-defaults:
   module.cqrs: logical
   module.communication: [integration-events]
 modules:
+  assistant:
+    module.style: crud
+    module.cqrs: logical
+    module.communication: [integration-events]
   organisation:
     module.style: ddd
     module.ddd-depth: strict
