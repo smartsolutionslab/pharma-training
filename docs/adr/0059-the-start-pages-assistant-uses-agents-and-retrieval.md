@@ -77,18 +77,30 @@ as they do to chat.
   acting (`PersonId By`, `RequestedBy`) is marked `[ActingPerson]` (`src/BuildingBlocks/Agents`). Over a tool,
   `DispatcherTool` leaves it out of the schema the model sees and sets it on every call from the caller's access token
   (`sub`, else `ClaimTypes.NameIdentifier`, a Guid other than the empty one), whatever the model sent; with no such
-  caller (outside an HTTP request, or a token without a subject) the call is refused and nothing is sent. Its type is a
-  value object over a Guid with `From(Guid)`, or the tool cannot be made. The architecture rule
-  `ToolRequestsTakeTheActorFromTheCaller` fails a tool request whose member named `By`, or ending in `By` and holding
-  an id, lacks the attribute. It also fails any other person id the request holds unless it is `[ActingPerson]` (a "my"
-  query reads the caller's own data: `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person`
-  are marked so) or `[ChosenPerson]` (the caller may name someone else, a learner a manager assigns a course to, and the
-  handler checks that), so a person the model would pick is always a choice the request declares.
+  caller (outside an HTTP request, or a token without a subject) the call is refused and nothing is sent. It is one of
+  the request's own properties, and its type is a `Guid` or a value object over one with `From(Guid)`, or the tool
+  cannot be made: an `[ActingPerson]` inside a value the request holds is refused, since the caller's subject is
+  written only into the request's own members. The architecture rule `ToolRequestsTakeTheActorFromTheCaller` walks
+  every member of a tool request and of the project's own types it holds, at any depth, through `Option<T>`,
+  nullables, arrays, collections and dictionaries' values, each type once (a request that holds another of itself is
+  walked once more, not forever). A member is a person when its type, so unwrapped, is named `…PersonId`
+  (`IReadOnlyList<PersonId> Learners`, `Option<PersonId> Caller`), or when that type is a `Guid` or a value object over
+  one and the member's name, less a trailing `Id` or `Ids` (and a collection's plural `s`), is or ends in one of the
+  roles this domain gives a person or the words that name one: `Learner`, `Person`, `People`, `Member`, `Employee`,
+  `Owner`, `Caller`, `User`, `Manager`, `Editor`, `Reviewer`, `Approver`, `Author`, `Founder`, `By` or `For`
+  (`Guid Learner`, `Guid ContactPerson`, `IReadOnlyList<Guid> OwnerIds`) (#639, #642). An id of something else
+  (`PharmacyId`, `SessionId`), a name as text (`string Learner`) or a count (`int MemberCount`) is not. The rule fails
+  a request's own member named `By`, or ending in `By` and holding an id, without `[ActingPerson]` (`[ChosenPerson]`
+  does not excuse it), and any other person without `[ActingPerson]` (a "my" query reads the caller's own data:
+  `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person` are marked so) or `[ChosenPerson]`
+  (the caller may name someone else, a learner a manager assigns a course to, and the handler checks that), naming its
+  path and shape, so a person the model would pick is always a choice the request declares. A person id held under any
+  other name over a bare `Guid` is not caught; name it after the person.
   - `[ChosenPerson]` names its reason, which names the request's handler and what it checks
     (`[ChosenPerson("AssignCourseHandler checks the caller manages the learner's pharmacy")]`);
     `ToolRequestsTakeTheActorFromTheCaller` fails a blank reason, one that does not name the handler (the one type in
     the request's assembly implementing `ICommandHandler` or `IQueryHandler` for it), and a request with no handler,
-    and quotes the reason in every message (#639).
+    for a chosen person at any depth, and quotes the reason in every message (#639).
   - A chosen person comes from the request: every endpoint that sends the request takes it from its route, query or
     body; an endpoint that fills it from the token makes it the caller's own, so it is `[ActingPerson]`.
     `ChosenPersonsComeFromTheRequest` reads each host's API descriptions (a parameter bound from the path, query, form
@@ -97,22 +109,15 @@ as they do to chat.
     of the OpenAPI document, whose parameters cannot be read. It shows the endpoint *can* take the person from the
     request, not that its lambda does: an endpoint that binds `{learner}` and then uses the token anyway is not caught,
     and review checks it (#639).
-  - The rule catches a person by its name as well as its type: besides a member whose type (unwrapped from `Option`
-    and a collection) ends in `PersonId`, a `Guid`, a Guid value object, an `Option` or a collection of either is a
-    person when its name, less a trailing `Id` or `Ids` (and a collection's plural `s`), is one of the roles this domain
-    gives a person, `Learner`, `Person`, `People`, `Member`, `Employee`, `Owner`, `Caller`, `User`, `Manager`, `Editor`,
-    `Approver`, `Author` or `Founder`, or ends in `Person` or `Member` (`ContactPerson`, `PharmacyMember`). An id of
-    something else (`PharmacyId`, `SessionId`), a name as text (`string Learner`) or a count (`int MemberCount`) is not
-    (#639).
   - Chosen persons in production, each with its reason (a pull request that adds a `[ChosenPerson]` adds its row):
 
     | Request | Member | Reason |
     |---|---|---|
     | none yet | | |
 - **Agents' tools only read until the panel can confirm (#628).** A tool's request is a query; the architecture rule
-  `OnlyQueriesAreAgentTools` fails a command made a tool. A command changes state for the user on the model's word, so
-  it needs a confirmation step in the agent panel first; #616 adds that step if it makes a command a tool, and changes
-  this rule with it.
+  `OnlyQueriesAreAgentTools` fails a command made a tool, and `DispatcherTool` refuses one when the agent is created.
+  A command changes state for the user on the model's word, so it needs a confirmation step in the agent panel first;
+  #616 adds that step if it makes a command a tool, and changes this rule and `DispatcherTool` with it.
 - **Every user has a budget of agent runs** (as the editorial model endpoints do, ADR 0020). One run may call the model
   several times through its tools, so `POST /<module>/agents/{name}` counts each run against the caller's limit,
   `agents.run`: 20 a minute and 300 a day unless `Agents:Limits:PerMinute` and `Agents:Limits:PerDay` say otherwise. A

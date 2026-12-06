@@ -24,5 +24,12 @@ public static class ProbeAgentTools
             dispatcher,
             "Asks for people the model names by a value object or a list."),
         DispatcherTool.For<ProbeToolQueryNamingNoOne>(dispatcher, "Asks for things that only look like people."),
+        DispatcherTool.For<ProbeToolQueryHoldingTheLearnersGuid>(dispatcher, "Asks for a learner held as a Guid."),
+        DispatcherTool.For<ProbeToolQueryListingLearners>(dispatcher, "Asks for learners the model names."),
+        DispatcherTool.For<ProbeToolQueryWithAnOptionalCaller>(dispatcher, "Asks for an optional caller."),
+        DispatcherTool.For<ProbeToolQueryNestingAPerson>(dispatcher, "Asks with a person inside a filter."),
+        DispatcherTool.For<ProbeToolQueryMarkingEveryPerson>(dispatcher, "Asks for the caller and chosen colleagues."),
+        DispatcherTool.For<ProbeToolQueryChoosingWhoActs>(dispatcher, "Asks for whoever the model says acts."),
+        DispatcherTool.For<ProbeToolQueryHoldingItself>(dispatcher, "Asks with another of itself inside."),
     ];
 }

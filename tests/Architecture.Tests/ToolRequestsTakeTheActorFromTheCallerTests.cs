@@ -98,21 +98,21 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
     }
 
     [Theory]
-    [InlineData("Learner")]
-    [InlineData("Person")]
-    [InlineData("Member")]
-    [InlineData("Employee")]
-    [InlineData("Owner")]
-    [InlineData("ContactPerson")]
-    [InlineData("PharmacyMember")]
-    [InlineData("LearnerId")]
-    [InlineData("Caller")]
-    [InlineData("Approver")]
-    [InlineData("UserId")]
-    [InlineData("Manager")]
-    [InlineData("Editor")]
-    [InlineData("Author")]
-    [InlineData("Founder")]
+    [InlineData("Learner (Guid)")]
+    [InlineData("Person (Guid)")]
+    [InlineData("Member (Guid)")]
+    [InlineData("Employee (Guid)")]
+    [InlineData("Owner (Guid)")]
+    [InlineData("ContactPerson (Guid)")]
+    [InlineData("PharmacyMember (Guid)")]
+    [InlineData("LearnerId (Guid)")]
+    [InlineData("Caller (Guid)")]
+    [InlineData("Approver (Option<Guid>)")]
+    [InlineData("UserId (Guid)")]
+    [InlineData("Manager (Guid)")]
+    [InlineData("Editor (Guid)")]
+    [InlineData("Author (Guid)")]
+    [InlineData("Founder (Guid)")]
     public void A_guid_named_for_a_person_fails_the_rule(string member)
     {
         var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
@@ -123,10 +123,10 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
     }
 
     [Theory]
-    [InlineData("Learner")]
-    [InlineData("Members")]
-    [InlineData("OwnerIds")]
-    [InlineData("People")]
+    [InlineData("Learner (ProbeLearnerRef)")]
+    [InlineData("Members (IReadOnlyList<Guid>)")]
+    [InlineData("OwnerIds (IReadOnlyList<Guid>)")]
+    [InlineData("People (IReadOnlyList<ProbeLearnerRef>)")]
     public void A_guid_value_object_or_a_list_named_for_a_person_fails_the_rule(string member)
     {
         var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
@@ -143,6 +143,43 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
 
         violations.ShouldNotContain(violation => violation.Contains(
             nameof(ProbeToolQueryNamingNoOne),
+            StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(nameof(ProbeToolQueryChoosingWhoActs) + ".By (Guid) names who acts")]
+    [InlineData(nameof(ProbeToolQueryChoosingWhoActs) + ".ApprovedBy (ProbePersonId) names who acts")]
+    public void Who_acts_marked_as_a_chosen_person_still_fails_the_rule(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            member,
+            StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(nameof(ProbeToolQueryHoldingTheLearnersGuid) + ".Learner (Guid)")]
+    [InlineData(nameof(ProbeToolQueryListingLearners) + ".Learners (IReadOnlyList<ProbePersonId>)")]
+    [InlineData(nameof(ProbeToolQueryWithAnOptionalCaller) + ".Caller (Option<ProbePersonId>)")]
+    [InlineData(nameof(ProbeToolQueryNestingAPerson) + ".Filter.Person (ProbePersonId)")]
+    [InlineData(nameof(ProbeToolQueryHoldingItself) + ".Earlier.By (Guid)")]
+    public void A_person_held_as_a_guid_in_a_collection_an_option_or_a_nested_value_fails_the_rule_naming_its_path_and_shape(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            member,
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_tool_request_whose_guid_learner_is_bound_from_the_caller_and_whose_colleagues_are_chosen_passes_the_rule()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes());
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeToolQueryMarkingEveryPerson),
             StringComparison.Ordinal));
     }
 
