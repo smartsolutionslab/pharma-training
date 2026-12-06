@@ -1093,6 +1093,10 @@ export const de = {
     'already-exists': 'Das wurde gerade schon angelegt. Laden Sie die Seite neu und prüfen Sie den aktuellen Stand.',
     'model-not-configured':
       'Es ist kein Sprachmodell eingerichtet; KI-Funktionen stehen nicht zur Verfügung. Wenden Sie sich an den Betrieb der Plattform.',
+    agents: {
+      'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
+      'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+    },
     assessment: {
       'examination-changed':
         'Ihr Test wurde inzwischen geändert; es wurde nichts gespeichert. Versuchen Sie es erneut.',

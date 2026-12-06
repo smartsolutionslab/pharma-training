@@ -32,6 +32,12 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// <summary>How many invitations one user may accept a minute in this run (docs/adr/0004), raised from the default 10.</summary>
     public const int OrganisationAcceptsPerMinute = 30;
 
+    /// <summary>
+    /// The run's per-user limit on agent runs, a minute and a day alike (docs/adr/0059): AgentUiTests reaches it as
+    /// visitor, whom no other test runs an agent as; every other caller stays far below it.
+    /// </summary>
+    public const int AgentRunLimit = 10;
+
     /// <summary>How many invitation mails one user may send a UTC day in this run (#265), raised from the default 100.</summary>
     public const int InvitationMailsPerSenderPerDay = 1000;
 
@@ -236,7 +242,10 @@ public sealed partial class AspireFixture : IAsyncLifetime
             .WithEnvironment("AzureOpenAI__ApiKey", "not-a-real-key")
             // Its agents answer through the host's stand-in model (Development only), as the AppHost's model-stand-in would
             // have every host's: the other services keep the run's missing model.
-            .WithEnvironment("Agents__ModelStandIn", "true");
+            .WithEnvironment("Agents__ModelStandIn", "true")
+            // AgentUiTests reaches the per-user run limit as visitor in AgentRunLimit runs; developer's few runs stay below it.
+            .WithEnvironment("Agents__Limits__PerMinute", AgentRunLimit.ToString(CultureInfo.InvariantCulture))
+            .WithEnvironment("Agents__Limits__PerDay", AgentRunLimit.ToString(CultureInfo.InvariantCulture));
 
         // A service host is every project resource no other resource waits to complete; the migration runners finish by
         // design and are waited on that way (#543).

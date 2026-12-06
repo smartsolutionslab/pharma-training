@@ -93,6 +93,53 @@ public class AgentUiTests(AspireFixture aspire)
     }
 
     [Fact]
+    public async Task A_caller_over_the_run_limit_gets_429_with_retry_after_while_another_is_served()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var visitor = await aspire.CreateHostClientAsync("visitor");
+
+        // Only this test runs the agent as visitor, so the run's whole budget is theirs (AspireFixture.AgentRunLimit).
+        for (var run = 1; run <= AspireFixture.AgentRunLimit; run++)
+        {
+            using var counted = await PostAsync(visitor, "/agents/assistant", Run, cancellationToken);
+            counted.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                $"run {run} of {AspireFixture.AgentRunLimit} is within the limit");
+        }
+
+        using var refused = await PostAsync(visitor, "/agents/assistant", Run, cancellationToken);
+        var body = await refused.Content.ReadAsStringAsync(cancellationToken);
+        refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests, body);
+        refused.Headers.RetryAfter?.Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
+        body.ShouldContain("agents.limit-reached");
+
+        using var developer = await aspire.CreateHostClientAsync("developer");
+        using var served = await PostAsync(developer, "/agents/assistant", Run, cancellationToken);
+        served.StatusCode.ShouldBe(HttpStatusCode.OK, "another user has a budget of their own");
+    }
+
+    [Fact]
+    public async Task A_conversation_longer_than_the_bound_is_refused_before_the_model_sees_it()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var caller = await aspire.CreateHostClientAsync("developer");
+        var messages = new JsonArray([.. Enumerable.Range(0, 101).Select(index => (JsonNode)new JsonObject
+        {
+            ["id"] = $"message-{index}",
+            ["role"] = "user",
+            ["content"] = "one two three",
+        })]);
+        var run = JsonNode.Parse(Run)!.AsObject();
+        run["messages"] = messages;
+
+        using var response = await PostAsync(caller, "/agents/assistant", run.ToJsonString(), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge, body);
+        body.ShouldContain("agents.run-too-large");
+    }
+
+    [Fact]
     public async Task An_anonymous_caller_is_refused()
     {
         using var anonymous = aspire.CreateHostClient();

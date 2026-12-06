@@ -1,5 +1,15 @@
 [
   {
+    "code": "agents.limit-reached",
+    "status": 429,
+    "message": "You have reached your limit of requests to the assistant; try again later."
+  },
+  {
+    "code": "agents.run-too-large",
+    "status": 413,
+    "message": "The conversation is too long for the assistant; start a new one."
+  },
+  {
     "code": "already-exists",
     "status": 409,
     "message": "Something with that name or key already exists."

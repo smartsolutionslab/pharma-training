@@ -1071,6 +1071,10 @@ export const en: MessageSchema = {
     'already-exists': 'This was just created already. Reload the page and check its current state.',
     'model-not-configured':
       "No language model is set up, so AI features are not available. Contact the platform's operators.",
+    agents: {
+      'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
+      'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+    },
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',
       'concurrent-save': 'Another change to your test was saved at the same moment; nothing was saved. Try again.',

@@ -63,6 +63,13 @@ as they do to chat.
   - Its secret is the AppHost's secret parameter `keycloak-edge-client-secret`, built like the erasure client's (ADR
     0041). In run mode it is generated once into the user secrets; published, it is a Key Vault secret.
   - Both realms (`realms/realm.json` and `keycloak/realm.json`) declare the client identically.
+- **Every user has a budget of agent runs** (as the editorial model endpoints do, ADR 0020). One run may call the model
+  several times through its tools, so `POST /<module>/agents/{name}` counts each run against the caller's limit,
+  `agents.run`: 20 a minute and 300 a day unless `Agents:Limits:PerMinute` and `Agents:Limits:PerDay` say otherwise. A
+  caller over it gets 429 `agents.limit-reached` with `Retry-After`. A run whose conversation holds more than 100
+  messages or 32,000 characters (text, tool arguments and tool results alike) is refused with 413
+  `agents.run-too-large` before the model sees it; the panel sends the whole conversation every turn, so a long one
+  must start over.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.

@@ -61,6 +61,11 @@ public static class AgentRuns
         // and neither are the tools it declares, so the model reaches data only through the module's use cases.
         var context = input.ToChatRequestContext(Json);
         List<ChatMessage> messages = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
+        if (AgentRunLimits.TooLarge(messages) is { HasValue: true } tooLarge)
+        {
+            return Problem(tooLarge.Value.Code, tooLarge.Value.Message, tooLarge.Value.Status);
+        }
+
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);
         if (!result.IsSuccess) return Problem(result.Error.Code, result.Error.Message, result.Error.Status);
 
