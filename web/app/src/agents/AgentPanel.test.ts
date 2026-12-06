@@ -327,3 +327,29 @@ test('the panel with a conversation has no accessibility violations axe can find
 
   expect(await axe(container)).toHaveNoViolations();
 });
+
+test("the panel sizes its text with the theme's type scale and lifts its field with an elevation", async () => {
+  const run = eventStream();
+  fetchMock.mockResolvedValueOnce(run.response);
+  const { container } = render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('one two three');
+  run.send(
+    started('run-1'),
+    ...toolCall('call-1', 'one two three', '3'),
+    ...text('answer-1', 'Three'),
+    finished('run-1'),
+  );
+  run.close();
+  expect(await screen.findByText('Three')).toBeInTheDocument();
+
+  // Tailwind's own sizes and shadows, which AGENTS.md replaces with text-caption/text-body and shadow-elevation-*, in
+  // the panel's own markup; the shared components it uses (a data-slot of their own, like Button) are theirs.
+  const outsideTheTheme = /(^|:)(text-(xs|sm|base|lg)|shadow-(2xs|xs|sm|md|lg|xl))$/;
+  const classes = [...container.querySelectorAll('[class]:not([data-slot])')].flatMap((element) => [
+    ...element.classList,
+  ]);
+  expect(classes.filter((name) => outsideTheTheme.test(name))).toEqual([]);
+  expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveClass('text-body', 'shadow-elevation-1');
+  expect(screen.getByText('Sie')).toHaveClass('text-caption');
+});
