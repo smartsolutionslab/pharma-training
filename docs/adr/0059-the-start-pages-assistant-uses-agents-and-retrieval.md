@@ -58,6 +58,10 @@ as they do to chat.
   - The MigrationRunner creates the `vector` extension and each module's `embeddings` table as the administrator,
     after the module's migrations (`CreateVectorTablesAsync`). The module's role then gets its grants as for every
     other table.
+- **A module's index holds only what every caller of its agents may see (#639).** A search returns any record of the
+  module's `embeddings` table to whoever asks, and every signed-in user may call every module's agents. A class that
+  indexes carries `[IndexesWhatEveryCallerMaySee("…")]` saying why; `VectorIndexesHoldWhatEveryCallerMaySee` fails one
+  without it. Content some callers may not see needs a filter first, which is a decision of its own.
 - **The edge has a client of its own in the realm, `pharma-training-edge`.** It uses it to ask every service for its
   agents at startup, when it holds no user's token.
   - Its secret is the AppHost's secret parameter `keycloak-edge-client-secret`, built like the erasure client's (ADR
@@ -78,15 +82,40 @@ as they do to chat.
   cannot be made: an `[ActingPerson]` inside a value the request holds is refused, since the caller's subject is
   written only into the request's own members. The architecture rule `ToolRequestsTakeTheActorFromTheCaller` walks
   every member of a tool request and of the project's own types it holds, at any depth, through `Option<T>`,
-  nullables, arrays, collections and dictionaries' values. A member is a person when its type, so unwrapped, is named
-  `…PersonId` (`IReadOnlyList<PersonId> Learners`, `Option<PersonId> Caller`), or when that type is a `Guid` or a value
-  object over one and the member's name is or ends in Learner, Person, Member, Caller, Employee, Owner, Manager,
-  Editor, Reviewer, Approver, By or For (`Guid Learner`). The rule fails a request's own member named `By`, or ending
-  in `By` and holding an id, without `[ActingPerson]`, and any other person without `[ActingPerson]` (a "my" query
-  reads the caller's own data: `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person` are
-  marked so) or `[ChosenPerson]` (the caller may name someone else, a learner a manager assigns a course to, and the
-  handler checks that), naming its path and shape, so a person the model would pick is always a choice the request
-  declares. A person id held under any other name over a bare `Guid` is not caught; name it after the person.
+  nullables, arrays, collections and dictionaries' values, each type once (a request that holds another of itself is
+  walked once more, not forever). A member is a person when its type, so unwrapped, is named `…PersonId`
+  (`IReadOnlyList<PersonId> Learners`, `Option<PersonId> Caller`), or when that type is a `Guid` or a value object over
+  one and the member's name, less a trailing `Id` or `Ids` (and a collection's plural `s`), is or ends in one of the
+  roles this domain gives a person or the words that name one: `Learner`, `Person`, `People`, `Member`, `Employee`,
+  `Owner`, `Caller`, `User`, `Manager`, `Editor`, `Reviewer`, `Approver`, `Author`, `Founder`, `By` or `For`
+  (`Guid Learner`, `Guid ContactPerson`, `IReadOnlyList<Guid> OwnerIds`) (#639, #642). An id of something else
+  (`PharmacyId`, `SessionId`), a name as text (`string Learner`) or a count (`int MemberCount`) is not. The rule fails
+  a request's own member named `By`, or ending in `By` and holding an id, without `[ActingPerson]` (`[ChosenPerson]`
+  does not excuse it), and any other person without `[ActingPerson]` (a "my" query reads the caller's own data:
+  `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person` are marked so) or `[ChosenPerson]`
+  (the caller may name someone else, a learner a manager assigns a course to, and the handler checks that), naming its
+  path and shape, so a person the model would pick is always a choice the request declares. A person id held under any
+  other name over a bare `Guid` is not caught; name it after the person.
+  - `[ChosenPerson]` names its reason, which names the request's handler and what it checks
+    (`[ChosenPerson("AssignCourseHandler checks the caller manages the learner's pharmacy")]`);
+    `ToolRequestsTakeTheActorFromTheCaller` fails a blank reason, one that does not name the handler (the one type in
+    the request's assembly implementing `ICommandHandler` or `IQueryHandler` for it), and a request with no handler,
+    for a chosen person at any depth, and quotes the reason in every message (#639).
+  - A chosen person comes from the request: every endpoint that sends the request takes it from its route, query or
+    body; an endpoint that fills it from the token makes it the caller's own, so it is `[ActingPerson]`.
+    `ChosenPersonsComeFromTheRequest` checks a chosen person at any depth of the request, walked as
+    `ToolRequestsTakeTheActorFromTheCaller` walks it, and names a nested one by its path (`Assignment.Learner`). It
+    reads each host's API descriptions (a parameter bound from the path, query, form or body named like the member,
+    ignoring case and a trailing `Id`, or a property of the body so named at any depth; a header, a service, the
+    `ClaimsPrincipal` or a type that binds itself does not count) and fails an endpoint left out of the OpenAPI
+    document, whose parameters cannot be read. It shows the endpoint *can* take the person from the
+    request, not that its lambda does: an endpoint that binds `{learner}` and then uses the token anyway is not caught,
+    and review checks it (#639).
+  - Chosen persons in production, each with its reason (a pull request that adds a `[ChosenPerson]` adds its row):
+
+    | Request | Member | Reason |
+    |---|---|---|
+    | none yet | | |
 - **Agents' tools only read until the panel can confirm (#628).** A tool's request is a query; the architecture rule
   `OnlyQueriesAreAgentTools` fails a command made a tool, and `DispatcherTool` refuses one when the agent is created.
   A command changes state for the user on the model's word, so it needs a confirmation step in the agent panel first;

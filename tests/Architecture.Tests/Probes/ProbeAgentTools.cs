@@ -13,6 +13,17 @@ public static class ProbeAgentTools
         DispatcherTool.For<ProbeToolQueryTakingTheActorFromTheModel>(dispatcher, "Asks for someone the model names."),
         DispatcherTool.For<ProbeToolQueryTakingTheActorFromTheCaller>(dispatcher, "Asks for the caller."),
         DispatcherTool.For<ProbeToolQueryNamingALearner>(dispatcher, "Asks for a learner the model names."),
+        DispatcherTool.For<ProbeToolQueryChoosingWithoutAReason>(
+            dispatcher,
+            "Asks for a learner chosen without a reason."),
+        DispatcherTool.For<ProbeToolQueryChoosingForAnotherHandler>(
+            dispatcher,
+            "Asks for a learner chosen for another handler."),
+        DispatcherTool.For<ProbeToolQueryNamingPeopleByGuid>(dispatcher, "Asks for people the model names by a Guid."),
+        DispatcherTool.For<ProbeToolQueryNamingPeopleByValueObject>(
+            dispatcher,
+            "Asks for people the model names by a value object or a list."),
+        DispatcherTool.For<ProbeToolQueryNamingNoOne>(dispatcher, "Asks for things that only look like people."),
         DispatcherTool.For<ProbeToolQueryHoldingTheLearnersGuid>(dispatcher, "Asks for a learner held as a Guid."),
         DispatcherTool.For<ProbeToolQueryListingLearners>(dispatcher, "Asks for learners the model names."),
         DispatcherTool.For<ProbeToolQueryWithAnOptionalCaller>(dispatcher, "Asks for an optional caller."),
