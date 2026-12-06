@@ -10,8 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.
 /// Lays out a certificate's PDF with PDFsharp (#50, docs/adr/0030): one A4 page in portrait, German, set in Inter, which
 /// is embedded. From the top: the heading, the holder's name, the statement naming the course and its version, the day
 /// of issue, the result and the last valid day, and at the foot the verification link's QR code, drawn as vector
-/// rectangles so no image is decoded, with the link printed below it. The name and the statement wrap, so a title and a
-/// name as long as they may be still fit the page. Titled "Teilnahmebestätigung", created by "PharmaTraining" at the
+/// rectangles so no image is decoded, with the link printed below it, whole on a line of its own (#631). The name and the
+/// statement wrap, so a title and a name as long as they may be still fit the page. Titled "Teilnahmebestätigung", created by "PharmaTraining" at the
 /// instant the certificate was issued.
 /// </summary>
 public sealed class CertificatePdfRenderer : ICertificateRenderer
@@ -23,6 +23,12 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
     private const double Margin = 64;
 
     private const double QrCodeSide = 35 / 25.4 * 72;
+
+    private const double LinkSize = 8.5;
+
+    private const double SmallestLinkSize = 6;
+
+    private const double LinkSizeStep = 0.25;
 
     // GlobalFontSettings.FontResolver may be set once per process; every renderer shares this one setting.
     private static readonly Lazy<bool> Fonts = new(() =>
@@ -119,14 +125,30 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
             }
         }
 
-        Centered(
-            graphics,
-            $"Echtheit prüfen: {content.VerificationLink.AbsoluteUri}",
-            small,
-            Muted,
-            width,
-            top + QrCodeSide + 6,
-            column);
+        // The link on a line of its own, never broken: someone without a QR scanner types or copies it, and a deployed
+        // host makes it wider than the column at the small size (#631).
+        var link = content.VerificationLink.AbsoluteUri;
+        var below = Centered(graphics, "Echtheit prüfen:", small, Muted, width, top + QrCodeSide + 6, column);
+        Centered(graphics, link, LinkFont(graphics, link, column), Muted, width, below, column);
+    }
+
+    /// <summary>
+    /// The font of the verification link: the largest size from <see cref="LinkSize"/> down to
+    /// <see cref="SmallestLinkSize"/> at which the link fits the column on one line. A link wider than the column even at
+    /// the smallest size, far longer than a deployed host and token make it, is wrapped by characters as any other word.
+    /// </summary>
+    private static XFont LinkFont(
+        XGraphics graphics,
+        string link,
+        double column)
+    {
+        for (var size = LinkSize; size > SmallestLinkSize; size -= LinkSizeStep)
+        {
+            var font = new XFont(InterFontResolver.Family, size, XFontStyleEx.Regular);
+            if (graphics.MeasureString(link, font).Width <= column) return font;
+        }
+
+        return new XFont(InterFontResolver.Family, SmallestLinkSize, XFontStyleEx.Regular);
     }
 
     /// <summary>One line centred on <paramref name="center"/>, its top at <paramref name="top"/>.</summary>

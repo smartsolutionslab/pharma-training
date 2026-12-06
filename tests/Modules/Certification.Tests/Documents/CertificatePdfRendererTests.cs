@@ -7,6 +7,8 @@ using PdfSharp.Pdf.IO;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Documents;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Documents;
 
+using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
+
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Tests.Documents;
 
 /// <summary>
@@ -104,6 +106,21 @@ public partial class CertificatePdfRendererTests
         CertificateQrCode.QuietZoneModules.ShouldBe(4);
     }
 
+    [Theory]
+    [InlineData("https://app.example/verify/k7Qp2xV9mL4rT8wZ1nB6cY3hD5fG0jA2")]
+    [InlineData("https://host.graysky-ab6bdaf7.northeurope.azurecontainerapps.io/verify/WNGQ121my4xxaYs2NwtEPESAQwvjwK05")]
+    [InlineData("https://host.wonderfulmeadow-0123abcd.germanywestcentral.azurecontainerapps.io/verify/WNGQ121my4xxaYs2NwtEPESAQwvjwK05")]
+    public void The_printed_verification_link_is_the_whole_link_unbroken(string link)
+    {
+        var content = Content() with { VerificationLink = new Uri(link) };
+
+        var text = Text(new CertificatePdfRenderer().Render(content));
+
+        var printed = PrintedLink().Match(text);
+        printed.Success.ShouldBeTrue($"no verification link in the PDF's text: {text}");
+        printed.Groups["link"].Value.ShouldBe(link, $"the PDF's text: {text}");
+    }
+
     [Fact]
     public void A_title_and_a_name_as_long_as_they_may_be_still_fit_on_one_page()
     {
@@ -143,6 +160,13 @@ public partial class CertificatePdfRendererTests
     private static CertificateContent Content() =>
         new("Anna Berger", "Hygiene in der Apotheke", 3, "02.03.2027", "85 %", "02.03.2028", Link, IssuedAt);
 
+    /// <summary>The page's text in reading order, a line break between lines, as the e2e test reads it with pdf.js.</summary>
+    private static string Text(byte[] bytes)
+    {
+        using var document = UglyToad.PdfPig.PdfDocument.Open(bytes);
+        return ContentOrderTextExtractor.GetText(document.GetPage(1));
+    }
+
     private static PdfDocument Read(byte[] bytes) => PdfReader.Open(
         new MemoryStream(bytes),
         PdfDocumentOpenMode.Import);
@@ -167,6 +191,9 @@ public partial class CertificatePdfRendererTests
         };
         return new DateTimeOffset(local, offset);
     }
+
+    [GeneratedRegex(@"Echtheit prüfen:\s*(?<link>\S+)")]
+    private static partial Regex PrintedLink();
 
     [GeneratedRegex("^D:(?<local>[0-9]{14})(?:(?<sign>Z)|(?<sign>[+-])(?<hours>[0-9]{2})'(?<minutes>[0-9]{2})'?)?$")]
     private static partial Regex PdfDatePattern();
