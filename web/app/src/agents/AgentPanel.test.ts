@@ -345,11 +345,14 @@ test("the panel sizes its text with the theme's type scale and lifts its field w
 
   // Tailwind's own sizes and shadows, which AGENTS.md replaces with text-caption/text-body and shadow-elevation-*, in
   // the panel's own markup; the shared components it uses (a data-slot of their own, like Button) are theirs.
+  // The one exception is the message field's 16px below md, as the app's own Input has (ui/input): iOS Safari zooms
+  // into a field whose text is smaller when it takes the focus.
   const outsideTheTheme = /(^|:)(text-(xs|sm|base|lg)|shadow-(2xs|xs|sm|md|lg|xl))$/;
-  const classes = [...container.querySelectorAll('[class]:not([data-slot])')].flatMap((element) => [
-    ...element.classList,
-  ]);
+  const field = screen.getByRole('textbox', { name: 'Nachricht' });
+  const classes = [...container.querySelectorAll('[class]:not([data-slot])')].flatMap((element) =>
+    [...element.classList].filter((name) => !(element === field && name === 'text-base')),
+  );
   expect(classes.filter((name) => outsideTheTheme.test(name))).toEqual([]);
-  expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveClass('text-body', 'shadow-elevation-1');
+  expect(field).toHaveClass('text-base', 'md:text-body', 'shadow-elevation-1');
   expect(screen.getByText('Sie')).toHaveClass('text-caption');
 });
