@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
@@ -19,7 +20,7 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     {
         await VectorTables.CreateAsync(
             database.ConnectionString,
-            [SampleNotesDbContext.Schema, SampleDraftsDbContext.Schema, SampleShelfDbContext.Schema, SampleLibraryDbContext.Schema],
+            [SampleNotesDbContext.Schema, SampleDraftsDbContext.Schema, SampleShelfDbContext.Schema, SampleLibraryDbContext.Schema, SampleCoursesDbContext.Schema],
             TestContext.Current.CancellationToken);
         dataSource = VectorTables.DataSource(database.ConnectionString);
     }
@@ -107,6 +108,116 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         passages.Select(passage => passage.Key).ShouldBe(["atlas", "novel", "lunch", "blank-1", "blank-2"]);
     }
 
+    [Fact]
+    public async Task Replacing_the_records_under_a_prefix_leaves_the_records_of_other_prefixes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        await courses.IndexAsync("others/b/1", "a passage about storage", cancellationToken);
+
+        await courses.ReplaceAsync(
+            "others/a/",
+            [
+                new IndexedText("others/a/1", "a passage about labels"),
+                new IndexedText("others/a/2", "a passage about doses"),
+            ],
+            cancellationToken);
+
+        (await RecordsUnderAsync("others/", cancellationToken)).ShouldBe(
+        [
+            ("others/a/1", "a passage about labels"),
+            ("others/a/2", "a passage about doses"),
+            ("others/b/1", "a passage about storage"),
+        ]);
+    }
+
+    [Fact]
+    public async Task Replacing_the_records_under_a_prefix_again_leaves_only_the_new_records()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        await courses.ReplaceAsync(
+            "again/",
+            [
+                new IndexedText("again/1", "the first passage"),
+                new IndexedText("again/2", "the second passage"),
+            ],
+            cancellationToken);
+
+        await courses.ReplaceAsync(
+            "again/",
+            [
+                new IndexedText("again/2", "the second passage rewritten"),
+                new IndexedText("again/3", "the third passage"),
+            ],
+            cancellationToken);
+
+        (await RecordsUnderAsync("again/", cancellationToken)).ShouldBe(
+        [
+            ("again/2", "the second passage rewritten"),
+            ("again/3", "the third passage"),
+        ]);
+        (await courses.SearchAsync("first passage", 5, cancellationToken))
+            .Select(passage => passage.Key)
+            .ShouldNotContain("again/1");
+    }
+
+    [Fact]
+    public async Task Replacing_the_records_under_a_prefix_with_none_removes_them()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        await courses.ReplaceAsync(
+            "emptied/",
+            [
+                new IndexedText("emptied/1", "a passage to remove"),
+                new IndexedText("emptied/2", "another passage to remove"),
+            ],
+            cancellationToken);
+
+        await courses.ReplaceAsync("emptied/", [], cancellationToken);
+
+        (await RecordsUnderAsync("emptied/", cancellationToken)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Replacing_with_a_key_outside_the_prefix_throws_before_the_model_is_asked_anything()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var model = Substitute.For<IEmbeddingGenerator<string, Embedding<float>>>();
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, model);
+
+        await Should.ThrowAsync<GuardException>(() => courses.ReplaceAsync(
+            "inside/",
+            [
+                new IndexedText("inside/1", "a passage inside"),
+                new IndexedText("outside/1", "a passage outside"),
+            ],
+            cancellationToken));
+
+        model.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Replacing_under_a_prefix_holding_an_underscore_or_a_percent_sign_matches_them_literally()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        await courses.IndexAsync("literal/under_/1", "a passage under an underscore", cancellationToken);
+        await courses.IndexAsync("literal/underX/1", "a passage under a letter", cancellationToken);
+        await courses.IndexAsync("literal/percent%/1", "a passage under a percent sign", cancellationToken);
+        await courses.IndexAsync("literal/percentile/1", "a passage under a word", cancellationToken);
+
+        await courses.ReplaceAsync("literal/under_/", [], cancellationToken);
+        await courses.ReplaceAsync("literal/percent%/", [], cancellationToken);
+
+        (await RecordsUnderAsync("literal/", cancellationToken)).ShouldBe(
+        [
+            ("literal/percentile/1", "a passage under a word"),
+            ("literal/underX/1", "a passage under a letter"),
+        ]);
+    }
+
     public async ValueTask DisposeAsync()
     {
         generator.Dispose();
@@ -114,5 +225,23 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         {
             await dataSource.DisposeAsync();
         }
+    }
+
+    /// <summary>The keys and texts stored under the prefix in the replacing tests' table, by key.</summary>
+    private async Task<IReadOnlyList<(string Key, string Text)>> RecordsUnderAsync(
+        string prefix,
+        CancellationToken cancellationToken)
+    {
+        await using var command = DataSource.CreateCommand(
+            $"SELECT key, content FROM {VectorTables.Table(SampleCoursesDbContext.Schema)} WHERE starts_with(key, $1) ORDER BY key COLLATE \"C\"");
+        command.Parameters.Add(new Npgsql.NpgsqlParameter { Value = prefix });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<(string Key, string Text)> records = [];
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            records.Add((reader.GetString(0), reader.GetString(1)));
+        }
+
+        return records;
     }
 }
