@@ -10,6 +10,11 @@
     <PackageReference Include="Aspire.Hosting.Azure.Storage" />
     <!-- The publish-mode resource types (the Container Apps environment, Key Vault, the Flexible Server), read from the
          AppHost's publish model (PublishedAppHost). -->
+    <!-- The fake embeddings server answers with FakeEmbeddingGenerator's vectors, of the vector tables' size. -->
+    <ProjectReference Include="../../src/BuildingBlocks/BuildingBlocks.csproj" />
+    <Compile Include="../Fakes/FakeEmbeddingGenerator.cs" Link="Fakes/FakeEmbeddingGenerator.cs" />
+    <!-- The chat model shares the embeddings' endpoint: the fake server answers chat with the FakeChatClient a test gives it. -->
+    <Compile Include="../Fakes/FakeChatClient.cs" Link="Fakes/FakeChatClient.cs" />
     <PackageReference Include="Aspire.Hosting.Azure.AppContainers" />
     <PackageReference Include="Aspire.Hosting.Azure.KeyVault" />
     <PackageReference Include="Aspire.Hosting.Azure.PostgreSQL" />

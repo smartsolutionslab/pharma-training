@@ -10,5 +10,6 @@ public static class UseCases
     [
         new(TestDraftUseCase.Name, TestDraftUseCase.AnswerAsync, TestDraftExamples.All),
         new(ContentReviewUseCase.Name, ContentReviewUseCase.AnswerAsync, ContentReviewExamples.All),
+        new(AssistantUseCase.Name, AssistantUseCase.AnswerAsync, AssistantExamples.All),
     ];
 }

@@ -85,14 +85,14 @@ const inOrder = (wanted: string[]) => paths(moduleRoutes).filter((path) => wante
 test('a member of a pharmacy sees the pages for employees', () => {
   answer([employee]);
 
-  expect(paths(visibleTo([]).value)).toEqual(inOrder(['certification', 'learning']));
+  expect(paths(visibleTo([]).value)).toEqual(inOrder(['assistant', 'certification', 'learning']));
 });
 
 test('a member who may manage the pharmacy sees the pages for managers too', () => {
   answer([manager]);
 
   expect(paths(visibleTo([]).value)).toEqual(
-    inOrder(['catalog', 'certification', 'compliance', 'learning', 'organisation']),
+    inOrder(['assistant', 'catalog', 'certification', 'compliance', 'learning', 'organisation']),
   );
 });
 
@@ -100,31 +100,31 @@ test('a member who may manage the pharmacy sees the pages for managers too', () 
 test('the realm role manager alone shows no page for managers', () => {
   answer([employee]);
 
-  expect(paths(visibleTo(['manager']).value)).toEqual(inOrder(['certification', 'learning']));
+  expect(paths(visibleTo(['manager']).value)).toEqual(inOrder(['assistant', 'certification', 'learning']));
 });
 
 // Certification's page (#296) is every signed-in user's: a certificate is the person's, whatever their pharmacy.
 test('an editor without a pharmacy sees the editorial pages and their certificates only', () => {
   answer([]);
 
-  expect(paths(visibleTo(['editor']).value)).toEqual(inOrder(['certification', 'editorial']));
+  expect(paths(visibleTo(['editor']).value)).toEqual(inOrder(['assistant', 'certification', 'editorial']));
 });
 
 test('an editor who is a member of a pharmacy sees both', () => {
   answer([employee]);
 
-  expect(paths(visibleTo(['editor']).value)).toEqual(inOrder(['certification', 'editorial', 'learning']));
+  expect(paths(visibleTo(['editor']).value)).toEqual(inOrder(['assistant', 'certification', 'editorial', 'learning']));
 });
 
 test('while the memberships load no pharmacy page is visible, the editorial ones and the certificates are', () => {
-  expect(paths(visibleTo([]).value)).toEqual(['certification']);
-  expect(paths(visibleTo(['editor']).value)).toEqual(inOrder(['certification', 'editorial']));
+  expect(paths(visibleTo([]).value)).toEqual(['assistant', 'certification']);
+  expect(paths(visibleTo(['editor']).value)).toEqual(inOrder(['assistant', 'certification', 'editorial']));
 });
 
 test('with several memberships and none chosen no pharmacy page is visible, the certificates are', () => {
   answer([manager, employee]);
 
-  expect(paths(visibleTo([]).value)).toEqual(['certification']);
+  expect(paths(visibleTo([]).value)).toEqual(['assistant', 'certification']);
 });
 
 test('the visible pages follow the chosen pharmacy', () => {

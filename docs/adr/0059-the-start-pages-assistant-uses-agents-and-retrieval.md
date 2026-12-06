@@ -1,0 +1,107 @@
+# 0059: The start page's assistant uses agents and retrieval
+
+**Status:** Accepted (owner, 2026-12-05, #615). Changes four choices in `fabric.yaml`: `backend.llm.agents` from `none`
+to `agent-framework`, `backend.llm.extras` from `[evals]` to `[rag, evals]`, `backend.llm.embeddings` (new) to
+`azure-openai`, and `frontend.agent-ui` (new) to `ag-ui`. The packs bring the module `assistant`, its service host, the
+agent wiring on the edge and in every host, the vector index and the agent panel. ADRs 0001 and 0006 apply to embeddings
+as they do to chat.
+
+## Context
+
+- The owner decided that the start page's main element is an AI assistant that can:
+  1. answer general questions;
+  2. answer from the project's own course content (retrieval);
+  3. act for the signed-in user through the modules' use cases ("what is overdue for me?", "assign course X to Y"),
+     with that user's rights.
+- That needs an agent framework and retrieval. AGENTS.md says only a decision may change those choices, and
+  `backend.llm.agents: none` and `backend.llm.extras: [evals]` were the project's.
+- **`fabric change` refuses all four choices.** Generator 0.10.0's ADR-0016 C2 lets it change only presentation-only
+  dimensions: the colour scheme and the font, plus blob storage and email on the generator's main branch. Its catalog
+  lint refuses to mark a dimension that another dimension names, and `frontend.agent-ui` is active only when
+  `backend.llm.agents == agent-framework`, so no newer generator will allow these either.
+
+  ```
+  error: backend.llm.agents cannot be changed after generation: the catalog does not mark it changeable (ADR-0016 C2).
+  ```
+
+- **The catalog offers `frontend.agent-ui: ag-ui` for this profile** (`saas-services-vue`). It is tier supported and
+  requires only `frontend.architecture == spa`. `backend.llm.extras: rag` and `backend.llm.embeddings: azure-openai`
+  are tier experimental: generated, not yet passing the generator's test matrix.
+
+## Decision
+
+- **The choices are applied as `fabric change` would, without its guard** (the owner's route (a) on #615):
+  1. `fabric` 0.10.0, built from software-fabric's tag `v0.10.0` (its catalog hash is `fabric.yaml`'s), renders the
+     project twice. Both renders use `fabric new --choices` with `fabric.yaml`'s recorded choices, settings and module
+     defaults, then add the seven modules in their recorded order with their recorded settings, as
+     `docs/domain/reference/generate-pharma-training.sh` does. The second render adds the four new choices.
+  2. The difference between the two is merged into the project three-way: a commit of the second render on top of the
+     first, cherry-picked without committing, with the first render as the common ancestor.
+  3. `fabric.yaml` records the new choices and the module `assistant` as the second render writes them, so a later
+     `fabric upgrade` treats the result as generated.
+- **The conflicts were resolved by hand, keeping the project's own edits:**
+  - The deployment wiring of the AppHost (Key Vault secrets, the Flexible Server, the published realm) stays.
+  - The Service Bus transport (ADR 0053) stays: the assistant's host references `WolverineFx.AzureServiceBus`, not the
+    RabbitMQ package the generator still writes.
+  - The project's code style (ADRs 0057 and 0058) applies to the generated files too.
+- **Embeddings come from the same EU resource, with its own deployment.**
+  - The AppHost's parameter `azure-openai-embedding-deployment` (`text-embedding-3-small`, 1536 dimensions, by
+    default) must name a deployment in the Azure OpenAI resource the chat model uses, with the same key.
+  - Course text is sent to it as it is to the chat model, so ADR 0001's EU deployment types and ADR 0006's limits
+    apply to it too.
+  - A model of another size needs vector tables of that size.
+- **The vectors live in PostgreSQL with pgvector, in each module's schema.**
+  - In run mode the server is the `pgvector/pgvector:0.8.7-pg18` image. That is PostgreSQL 18, like Aspire's own
+    18.6, and its data volume keeps the same name and path (`/var/lib/postgresql`), so an existing local volume
+    starts unchanged.
+  - Published, the Flexible Server allowlists the extension (`azure.extensions = VECTOR`).
+  - The MigrationRunner creates the `vector` extension and each module's `embeddings` table as the administrator,
+    after the module's migrations (`CreateVectorTablesAsync`). The module's role then gets its grants as for every
+    other table.
+- **The edge has a client of its own in the realm, `pharma-training-edge`.** It uses it to ask every service for its
+  agents at startup, when it holds no user's token.
+  - Its secret is the AppHost's secret parameter `keycloak-edge-client-secret`, built like the erasure client's (ADR
+    0041). In run mode it is generated once into the user secrets; published, it is a Key Vault secret.
+  - Both realms (`realms/realm.json` and `keycloak/realm.json`) declare the client identically.
+- **Every user has a budget of agent runs** (as the editorial model endpoints do, ADR 0020). One run may call the model
+  several times through its tools, so `POST /<module>/agents/{name}` counts each run against the caller's limit,
+  `agents.run`: 20 a minute and 300 a day unless `Agents:Limits:PerMinute` and `Agents:Limits:PerDay` say otherwise. A
+  caller over it gets 429 `agents.limit-reached` with `Retry-After`. A run whose conversation holds more than 100
+  messages or 32,000 characters (text, tool arguments and tool results alike) is refused with 413
+  `agents.run-too-large` before the model sees it; the panel sends the whole conversation every turn, so a long one
+  must start over.
+- **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
+  The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
+  cannot read a server-sent event stream; lint refuses any other.
+- **Tests never call a model:**
+  - The integration tests keep running every service without a model, so their model endpoints still answer
+    `503 model-not-configured` (ADR 0001).
+  - The assistant alone gets the fixture's local embeddings and chat stand-in as its endpoint, so it can index and
+    search, and `Agents:ModelStandIn`, so its agents answer through `StandInChatClient`.
+  - The AppHost parameter `model-stand-in` passes the same switch to every host; only `.github/scripts/e2e.sh` sets it,
+    and published it is always `false`.
+  - The stand-in replaces the model in Development of a host that runs agents alone. As generated it replaced every
+    host's, which would have taken the other services' 503 away in the end-to-end tests. A host without agents keeps
+    its model.
+- **No use case beyond what the packs generate.** The module `assistant` has the packs' sample agent and its tools;
+  the assistant's own use cases (general answers, answers from the course content, acting in the modules for the
+  user) are their own issues.
+
+## Consequences
+
+- **Staging and production need the following before they deploy this:**
+  - An embedding deployment in each environment's Azure OpenAI resource, with an EU deployment type (ADR 0001). Name
+    it `text-embedding-3-small`, or set the parameter `azure-openai-embedding-deployment` to its name.
+  - The GitHub environment secret `KEYCLOAK_EDGE_CLIENT_SECRET`: 32 or more letters and digits
+    (`openssl rand -hex 32`). `deploy.yml` refuses to deploy without it, as for the erasure client's.
+  - **The client `pharma-training-edge` in the environment's realm.** Keycloak imports a realm once, so a realm
+    imported before this change lacks it, refuses the edge's token and the edge does not start. Create it first with
+    the README's runbook (kcadm.sh, then the secret it shows set as `KEYCLOAK_EDGE_CLIENT_SECRET`), as ADR 0041 did
+    for the erasure client. Locally, remove the Keycloak volume.
+  - Nothing for pgvector: publishing writes the allowlist into the server's Bicep.
+- **Two choices are experimental.** `rag` and `azure-openai` embeddings are not yet in the generator's test matrix.
+  The project's own tests cover them: `tests/Rag.Tests` and `AssistantRoleTests`.
+- **A later `fabric upgrade` merges these packs like any other.** The Service Bus parts of the assistant's host need
+  the same hand-merge as every other host's (ADR 0053).
+- **Another choice the catalog does not mark changeable goes the same way:** render twice, merge three-way, and
+  record it in an ADR.

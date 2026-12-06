@@ -1,0 +1,140 @@
+<script setup lang="ts">
+import { contentToText } from '@ag-ui/client';
+import { useForm } from 'vee-validate';
+import { computed, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { toTypedSchema } from '@/forms/toTypedSchema';
+import type { MessageKey } from '@/i18n';
+import { messageText } from '@/i18n/errorText';
+import { useAgent } from './useAgent';
+
+/** What the panel shows of one message: the user's text, or the agent's text and tool calls; tool results go with their calls. */
+type Entry =
+  | { kind: 'user'; key: string; text: string }
+  | { kind: 'answer'; key: string; text: string }
+  | { kind: 'tool-call'; key: string; name: string; arguments: string; result: string | undefined };
+
+const { agent } = defineProps<{ agent: string }>();
+const { t } = useI18n();
+
+const messageSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, { error: 'agents.messageRequired' satisfies MessageKey }),
+});
+
+const { messages, running, failure, send, restart } = useAgent(agent);
+const { defineField, errors, handleSubmit, resetForm } = useForm({
+  validationSchema: toTypedSchema(messageSchema),
+  initialValues: { message: '' },
+});
+const [message, messageAttributes] = defineField('message');
+const field = useId();
+
+// A screen reader hears each answer once, when its run has ended: the status region says "Answering…" while the answer
+// streams, then the whole answer, never each streamed piece. A run that failed is announced by its alert instead.
+const announcement = ref('');
+watch(running, (now, before) => {
+  if (now) {
+    announcement.value = '';
+    return;
+  }
+  const answer = entries.value.findLast((entry) => entry.kind === 'answer');
+  if (before && !failure.value && answer?.kind === 'answer') {
+    announcement.value = t('agents.answered', { agent, answer: answer.text });
+  }
+});
+
+const submit = handleSubmit(async (values) => {
+  resetForm();
+  await send(values.message);
+});
+
+const entries = computed(() => {
+  const results = new Map(
+    messages.value.flatMap((each) =>
+      each.role === 'tool' ? [[each.toolCallId, contentToText(each.content)] as const] : [],
+    ),
+  );
+
+  return messages.value.flatMap((each): Entry[] => {
+    if (each.role === 'user') {
+      return [{ kind: 'user', key: each.id, text: contentToText(each.content) }];
+    }
+
+    if (each.role !== 'assistant') {
+      return [];
+    }
+
+    const text = contentToText(each.content);
+    return [
+      ...(text ? [{ kind: 'answer', key: each.id, text } as const] : []),
+      ...(each.toolCalls ?? []).map((call) => ({
+        kind: 'tool-call' as const,
+        key: call.id,
+        name: call.function.name,
+        arguments: call.function.arguments,
+        result: results.get(call.id),
+      })),
+    ];
+  });
+});
+</script>
+
+<template>
+  <section :aria-label="t('agents.conversation', { agent })" class="flex max-w-3xl flex-col gap-4 p-4">
+    <ol :aria-label="t('agents.messages')" class="flex flex-col gap-3">
+      <template v-for="entry in entries" :key="entry.key">
+        <li v-if="entry.kind === 'user'" class="self-end rounded-md bg-primary px-3 py-2 text-primary-foreground">
+          <p class="text-xs font-medium">{{ t('agents.you') }}</p>
+          <p class="whitespace-pre-wrap">{{ entry.text }}</p>
+        </li>
+        <li v-else-if="entry.kind === 'answer'" class="rounded-md bg-muted px-3 py-2">
+          <p class="text-xs font-medium text-muted-foreground">{{ agent }}</p>
+          <p class="whitespace-pre-wrap">{{ entry.text }}</p>
+        </li>
+        <li v-else class="rounded-md border px-3 py-2 text-sm">
+          <p class="text-xs font-medium text-muted-foreground">{{ t('agents.toolCall') }}</p>
+          <p>
+            <code>{{ entry.name }}</code> <code class="break-all">{{ entry.arguments }}</code>
+          </p>
+          <p v-if="entry.result === undefined">{{ t('agents.running') }}</p>
+          <i18n-t v-else keypath="agents.result" tag="p" scope="global">
+            <template #result>
+              <code>{{ entry.result }}</code>
+            </template>
+          </i18n-t>
+        </li>
+      </template>
+    </ol>
+    <p role="status" class="text-sm text-muted-foreground">
+      <template v-if="running">{{ t('agents.answering') }}</template>
+      <span v-else class="sr-only">{{ announcement }}</span>
+    </p>
+    <p v-if="failure" role="alert" class="text-sm text-destructive">{{ messageText(failure) }}</p>
+    <form novalidate class="flex flex-col gap-2" @submit="submit">
+      <label :for="field" class="text-sm font-medium">{{ t('agents.message') }}</label>
+      <textarea
+        :id="field"
+        v-model="message"
+        v-bind="messageAttributes"
+        rows="3"
+        :aria-invalid="errors.message ? true : undefined"
+        :aria-describedby="errors.message ? `${field}-error` : undefined"
+        class="flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs motion-safe:transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+      />
+      <p v-if="errors.message" :id="`${field}-error`" role="alert" class="text-sm text-destructive">
+        {{ t(errors.message) }}
+      </p>
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="outline" :disabled="running" @click="restart">{{
+          t('agents.newConversation')
+        }}</Button>
+        <Button type="submit" :disabled="running">{{ t('agents.send') }}</Button>
+      </div>
+    </form>
+  </section>
+</template>

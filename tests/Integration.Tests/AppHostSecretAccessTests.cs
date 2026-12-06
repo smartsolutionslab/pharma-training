@@ -149,13 +149,14 @@ public partial class AppHostSecretAccessTests
     }
 
     /// <summary>
-    /// K5: Keycloak's own identity reads its administrator's password, the SMTP user and password, and its role's database
-    /// password, and nothing else; never a connection string.
+    /// K5: Keycloak's own identity reads its administrator's password, the SMTP user and password, its role's database
+    /// password and the secrets of the realm's confidential clients the import reads (erasure, edge), and nothing else;
+    /// never a connection string.
     /// </summary>
     // Staging's Keycloak sends to Mailpit without credentials, so it reads no SMTP secret there (#130).
     [Theory]
-    [InlineData(PublishedAppHost.Production, new[] { "keycloak-admin-password", "keycloak-database-password", "keycloak-erasure-client-secret", "smtp-password", "smtp-username" })]
-    [InlineData(PublishedAppHost.Staging, new[] { "keycloak-admin-password", "keycloak-database-password", "keycloak-erasure-client-secret" })]
+    [InlineData(PublishedAppHost.Production, new[] { "keycloak-admin-password", "keycloak-database-password", "keycloak-edge-client-secret", "keycloak-erasure-client-secret", "smtp-password", "smtp-username" })]
+    [InlineData(PublishedAppHost.Staging, new[] { "keycloak-admin-password", "keycloak-database-password", "keycloak-edge-client-secret", "keycloak-erasure-client-secret" })]
     public async Task Keycloak_reads_its_administrators_mail_and_database_passwords_alone(
         string environment,
         string[] expected)

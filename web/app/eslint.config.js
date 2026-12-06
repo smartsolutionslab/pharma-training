@@ -53,6 +53,10 @@ const libraryBans = [
     message: 'Use the shadcn-vue components in src/components/ui (docs/adr).',
   },
   {
+    group: ['@copilotkit/*'],
+    message: 'Talk to the agents through the AgentPanel in src/agents, on @ag-ui/client (docs/adr).',
+  },
+  {
     group: ['@formkit/*', '@tanstack/vue-form', '@vee-validate/zod'],
     message: 'Use vee-validate with toTypedSchema from src/forms/toTypedSchema (docs/adr).',
   },
@@ -69,6 +73,26 @@ const toastBan = {
   name: 'vue-sonner',
   importNames: ['toast'],
   message: 'Report with notify.success or notify.failure from @/lib/notify, which gives the toast its role.',
+};
+
+/** The selectors that keep a toast's text and a formatted value in the catalogs (docs/adr/0007). */
+const i18nSyntax = [
+  {
+    selector: "CallExpression[callee.object.name='notify'] > :matches(Literal, TemplateLiteral)",
+    message: 'notify takes t(...)',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/], NewExpression[callee.object.name='Intl'], " +
+      "CallExpression[callee.object.name='Intl']",
+    message: 'format with d()/n() (src/i18n/formats.ts)',
+  },
+];
+
+/** AG-UI's HttpAgent is made in src/agents/connectAgent.ts alone, the one call to the host written by hand (docs/adr/0059). */
+const agentTransport = {
+  selector: "ImportSpecifier[imported.name='HttpAgent']",
+  message: 'Talk to an agent through connectAgent; only src/agents/connectAgent.ts calls the host by hand.',
 };
 
 export default defineConfigWithVueTs(
@@ -120,6 +144,63 @@ export default defineConfigWithVueTs(
           message:
             'A settle may not immediately precede an assertion: it assumes the work finished in time. ' +
             'Wait for the condition: findBy* or waitFor.',
+        },
+      ],
+    },
+  },
+  {
+    // AG-UI's run is a server-sent event stream the generated client cannot make, so connectAgent is the one call to
+    // the host written by hand (docs/adr). Everywhere else a call goes through src/api, which sets the token. Lint bans
+    // the names a call is made with, not the shapes of calls.
+    files: ['src/**/*.{ts,vue}'],
+    // uploadToStorage PUTs a chapter's file to the signed storage URL the host issued, not to the host (ADR 0002).
+    ignores: [
+      'src/api/baseApi.ts',
+      'src/agents/connectAgent.ts',
+      'src/modules/editorial/uploadToStorage.ts',
+      '**/*.test.*',
+    ],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['fetch', 'XMLHttpRequest', 'Headers', 'EventSource'].map((name) => ({
+          name,
+          message: 'Call the host through src/api; only src/agents/connectAgent.ts calls the host by hand.',
+        })),
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          ['fetch', 'XMLHttpRequest', 'Headers', 'HttpAgent', 'EventSource'].map((property) => ({
+            object,
+            property,
+            message: 'Call the host through src/api; only src/agents/connectAgent.ts calls the host by hand.',
+          })),
+        ),
+        {
+          property: 'HttpAgent',
+          message: 'Talk to an agent through connectAgent; only src/agents/connectAgent.ts calls the host by hand.',
+        },
+      ],
+      // The HttpAgent import ban is in no-restricted-syntax's last block below: a later block that sets a rule replaces
+      // the earlier one whole, so the ban lives with the i18n selectors.
+    },
+  },
+  {
+    // eslint's own rules do not read a template, whose expressions reach what <script setup> exposes.
+    files: ['src/**/*.vue'],
+    rules: {
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'Identifier[name=/^(fetch|XMLHttpRequest|Headers|HttpAgent|EventSource)$/]' +
+            ':not(MemberExpression[computed=false] > .property, Property[shorthand=false] > .key), ' +
+            'MemberExpression[object.name=/^(window|globalThis|self)$/]' +
+            ':matches([property.name=/^(fetch|XMLHttpRequest|Headers|HttpAgent|EventSource)$/], ' +
+            '[property.value=/^(fetch|XMLHttpRequest|Headers|HttpAgent|EventSource)$/]), ' +
+            "MemberExpression[property.name='HttpAgent'], MemberExpression[property.value='HttpAgent']",
+          message: 'Call the host through src/api; only src/agents/connectAgent.ts calls the host by hand.',
         },
       ],
     },
@@ -190,22 +271,15 @@ export default defineConfigWithVueTs(
     files: ['src/**/*.{ts,vue}'],
     ignores: ['**/*.test.*'],
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "CallExpression[callee.object.name='notify'] > :matches(Literal, TemplateLiteral)",
-          message: 'notify takes t(...)',
-        },
-        {
-          selector:
-            "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/], NewExpression[callee.object.name='Intl'], " +
-            "CallExpression[callee.object.name='Intl']",
-          message: 'format with d()/n() (src/i18n/formats.ts)',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...i18nSyntax, agentTransport],
       // The library bans stay: a rule's options in a later block replace the earlier ones whole.
       'no-restricted-imports': ['error', { patterns: libraryBans, paths: [toastBan] }],
     },
+  },
+  {
+    // connectAgent is the one place that makes an HttpAgent (docs/adr/0059); the i18n selectors still hold there.
+    files: ['src/agents/connectAgent.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...i18nSyntax] },
   },
   {
     // notify is the one place that calls vue-sonner's toast.
