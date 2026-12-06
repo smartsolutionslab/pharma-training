@@ -1,4 +1,5 @@
 using Aspire.Hosting;
+using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -115,6 +116,20 @@ public class MessagingTopologyTests
         published.ShouldBe(
             [ChapterFilesReleased, CourseThumbnailReleased, CourseVersionPublished, CourseVersionPublishedV2, CourseVersionPublishedV3, CourseVersionRetired, EditorialErasureCompleted, TestDefinitionPublished, TestDefinitionPublishedV2],
             ignoreOrder: false);
+    }
+
+    /// <summary>
+    /// #616 (D5): Editorial's request to index a course is its own work item, which it both publishes and consumes, so it
+    /// stays on the host's durable local queue (docs/adr/0026) and has no topic: it is in neither list.
+    /// </summary>
+    [Fact]
+    public void Editorial_keeps_its_course_content_index_requests_off_the_broker()
+    {
+        const string indexRequested = Contracts + "Editorial." + nameof(CourseContentIndexRequestedV1);
+        var (consumed, published) = MessagingTopology.Of("editorial");
+
+        consumed.ShouldNotContain(indexRequested);
+        published.ShouldNotContain(indexRequested);
     }
 
     /// <summary>
