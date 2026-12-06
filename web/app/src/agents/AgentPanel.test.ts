@@ -208,6 +208,21 @@ test('a conversation over the bound is told so, and a new conversation starts em
   expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'four five' })]);
 });
 
+test('a new conversation cannot start while an answer streams, only once the run has ended', async () => {
+  const run = eventStream();
+  fetchMock.mockResolvedValueOnce(run.response);
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('one two three');
+  run.send(started('run-1'), { type: 'TEXT_MESSAGE_START', messageId: 'answer-1', role: 'assistant' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeDisabled());
+  expect(screen.getByRole('button', { name: 'Neues Gespräch' })).toBeDisabled();
+
+  run.send({ type: 'TEXT_MESSAGE_END', messageId: 'answer-1' }, finished('run-1'));
+  run.close();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Neues Gespräch' })).toBeEnabled());
+});
+
 test('a run the host ends with an error event is shown as an alert, and the panel can send again', async () => {
   const run = eventStream();
   fetchMock.mockResolvedValueOnce(run.response);

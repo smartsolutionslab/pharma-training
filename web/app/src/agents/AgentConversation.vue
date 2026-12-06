@@ -115,7 +115,9 @@ const entries = computed(() => {
         {{ t(errors.message) }}
       </p>
       <div class="flex justify-end gap-2">
-        <Button type="button" variant="outline" @click="restart">{{ t('agents.newConversation') }}</Button>
+        <Button type="button" variant="outline" :disabled="running" @click="restart">{{
+          t('agents.newConversation')
+        }}</Button>
         <Button type="submit" :disabled="running">{{ t('agents.send') }}</Button>
       </div>
     </form>

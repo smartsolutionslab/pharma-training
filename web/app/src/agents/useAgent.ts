@@ -47,12 +47,16 @@ export function useAgent(name: string, state?: () => unknown) {
     }
   }
 
-  /** Ends the conversation and starts an empty one, as after one the host refused as too long. */
+  /**
+   * Starts an empty conversation, as after one the host refused as too long. Only between runs: a run under way would
+   * still report into the new conversation, so the panel offers it once the run has ended.
+   */
   function restart() {
-    agent.abortRun();
+    if (running.value) {
+      return;
+    }
     agent.setMessages([]);
     failure.value = undefined;
-    running.value = false;
   }
 
   return { messages, running, failure, send, restart };
