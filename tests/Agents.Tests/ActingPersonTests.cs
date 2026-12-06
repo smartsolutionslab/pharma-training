@@ -119,6 +119,16 @@ public sealed class ActingPersonTests
     }
 
     [Fact]
+    public void An_acting_person_inside_another_of_the_request_itself_cannot_become_a_tool()
+    {
+        var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<WordsReadEarlier>(
+            Dispatcher(),
+            "Reads words."));
+
+        refused.Message.ShouldContain("WordsReadEarlier has the acting person Earlier.ReadBy");
+    }
+
+    [Fact]
     public void A_command_cannot_become_a_tool()
     {
         var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<RecountWords>(

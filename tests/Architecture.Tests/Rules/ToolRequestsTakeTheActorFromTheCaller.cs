@@ -30,7 +30,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
         Ensure.That(model).IsNotNull();
 
         return [.. EveryAgentToolRequestIsValid.AllToolRequests(model)
-            .SelectMany(request => Members(request, request.FullName!, []))
+            .SelectMany(request => Members(request, request.FullName!, [], own: true))
             .SelectMany(Violation)
             .Order(StringComparer.Ordinal)];
     }
@@ -42,14 +42,15 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     private static IEnumerable<(PropertyInfo Property, string Path, bool Own)> Members(
         Type type,
         string path,
-        HashSet<Type> seen)
+        HashSet<Type> seen,
+        bool own)
     {
-        if (!seen.Add(type))
+        // The request itself is not marked seen: another of it inside (Earlier) is walked once, as a value it holds.
+        if (!own && !seen.Add(type))
         {
             yield break;
         }
 
-        var own = seen.Count == 1;
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0))
         {
             var memberPath = $"{path}.{property.Name}";
@@ -57,7 +58,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
 
             foreach (var inner in Within(property.PropertyType).Where(inner => IsOwn(inner) && !IsId(inner) && !IsPersonType(inner)))
             {
-                foreach (var nested in Members(inner, memberPath, seen))
+                foreach (var nested in Members(inner, memberPath, seen, own: false))
                 {
                     yield return nested;
                 }

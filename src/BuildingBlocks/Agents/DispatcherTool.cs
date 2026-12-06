@@ -148,7 +148,8 @@ public static class DispatcherTool
         string path,
         HashSet<Type> seen)
     {
-        if (!seen.Add(type))
+        // The request itself is not marked seen: another of it inside (Earlier) is walked once, its acting person nested.
+        if (path.Length > 0 && !seen.Add(type))
         {
             yield break;
         }

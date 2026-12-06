@@ -61,6 +61,7 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
     [InlineData(nameof(ProbeToolQueryListingLearners) + ".Learners (IReadOnlyList<ProbePersonId>)")]
     [InlineData(nameof(ProbeToolQueryWithAnOptionalCaller) + ".Caller (Option<ProbePersonId>)")]
     [InlineData(nameof(ProbeToolQueryNestingAPerson) + ".Filter.Person (ProbePersonId)")]
+    [InlineData(nameof(ProbeToolQueryHoldingItself) + ".Earlier.By (Guid)")]
     public void A_person_held_as_a_guid_in_a_collection_an_option_or_a_nested_value_fails_the_rule_naming_its_path_and_shape(string member)
     {
         var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
