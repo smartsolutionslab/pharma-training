@@ -80,6 +80,16 @@ as they do to chat.
   query reads the caller's own data: `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person`
   are marked so) or `[ChosenPerson]` (the caller may name someone else, a learner a manager assigns a course to, and the
   handler checks that), so a person the model would pick is always a choice the request declares.
+  - `[ChosenPerson]` names its reason, which names the request's handler and what it checks
+    (`[ChosenPerson("AssignCourseHandler checks the caller manages the learner's pharmacy")]`);
+    `ToolRequestsTakeTheActorFromTheCaller` fails a blank reason, one that does not name the handler (the one type in
+    the request's assembly implementing `ICommandHandler` or `IQueryHandler` for it), and a request with no handler,
+    and quotes the reason in every message (#639).
+  - Chosen persons in production, each with its reason (a pull request that adds a `[ChosenPerson]` adds its row):
+
+    | Request | Member | Reason |
+    |---|---|---|
+    | none yet | | |
 - **Agents' tools only read until the panel can confirm (#628).** A tool's request is a query; the architecture rule
   `OnlyQueriesAreAgentTools` fails a command made a tool. A command changes state for the user on the model's word, so
   it needs a confirmation step in the agent panel first; #616 adds that step if it makes a command a tool, and changes

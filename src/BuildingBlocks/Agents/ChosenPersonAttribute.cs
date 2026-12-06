@@ -7,5 +7,17 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 /// <see cref="ActingPersonAttribute"/> instead. The architecture rule ToolRequestsTakeTheActorFromTheCaller fails a tool
 /// request whose person id carries neither.
 /// </summary>
+/// <remarks>
+/// The reason is required: it names the request's handler and what it checks for the chosen person
+/// (<c>[ChosenPerson("AssignCourseHandler checks the caller manages the learner's pharmacy")]</c>).
+/// ToolRequestsTakeTheActorFromTheCaller fails a blank reason or one that does not name the handler. The constructor
+/// does not guard it: it runs when reflection reads the attribute, where a throw would crash the rule instead of naming
+/// the member.
+/// </remarks>
+/// <param name="reason">Which handler checks what for the chosen person.</param>
 [AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property)]
-public sealed class ChosenPersonAttribute : Attribute;
+public sealed class ChosenPersonAttribute(string reason) : Attribute
+{
+    /// <summary>Gets which handler checks what for the chosen person, as given.</summary>
+    public string Reason { get; } = reason;
+}

@@ -1,5 +1,6 @@
 using System.Reflection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -8,13 +9,16 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// property of a tool request named <c>By</c> or ending in <c>By</c> (<c>RequestedBy</c>, <c>ApprovedBy</c>) carries
 /// <see cref="ActingPersonAttribute"/>, on itself or on the record's parameter, so the tool leaves it out of its schema and
 /// sets it from the caller's subject (#628). The requests are found in the compiled code as EveryAgentToolRequestIsValid
-/// finds them.
+/// finds them. A person the model may choose is <see cref="ChosenPersonAttribute"/> with a reason that names the request's
+/// handler (the one type in the request's assembly implementing ICommandHandler or IQueryHandler for it) and what it
+/// checks; the rule fails a blank reason, one that does not name that handler, and a request with no handler, and every
+/// message about a chosen person quotes its reason (#639).
 /// </summary>
 public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
 {
     private const string Actor = "By";
 
-    public string Description => "Every property of an agent's tool request named By, or ending in By and holding an id, is marked [ActingPerson], and every person id it holds is [ActingPerson] or [ChosenPerson], so the caller, not the model, is who acts.";
+    public string Description => "Every property of an agent's tool request named By, or ending in By and holding an id, is marked [ActingPerson], and every person id it holds is [ActingPerson] or [ChosenPerson(\"<Handler> checks …\")] with a reason naming the request's handler, so the caller, not the model, is who acts.";
 
     private const string PersonId = "PersonId";
 
@@ -38,27 +42,76 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
         || (property.Name.EndsWith(Actor, StringComparison.Ordinal)
             && (property.PropertyType == typeof(Guid) || DispatcherTool.IsGuidValueObject(property.PropertyType)));
 
-    /// <summary>What is wrong with a property that is not [ActingPerson]: it names who acts, or it is a person the request does not say the model may choose.</summary>
+    /// <summary>What is wrong with a property that is not [ActingPerson]: it names who acts, it is a chosen person whose reason does not name its handler, or it is a person the request does not say the model may choose.</summary>
     private static IEnumerable<string> Violation(
         Type request,
         PropertyInfo property)
     {
+        var handler = HandlerOf(request);
+        var chosen = ChosenPersonOf(property);
+
         if (NamesWhoActs(property))
         {
             yield return $"{request.FullName}.{property.Name} names who acts, but is not marked [ActingPerson]: over an agent's tool the model would choose it. Mark it [ActingPerson], so the tool takes it from the signed-in caller.";
         }
-        else if (property.PropertyType.Name.EndsWith(PersonId, StringComparison.Ordinal) && !IsChosenPerson(property))
+        else if (chosen is not null)
         {
-            yield return $"{request.FullName}.{property.Name} is a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query), or [ChosenPerson] if the caller may name someone else and the handler checks that.";
+            var problem = ChosenPersonProblem(request, property, chosen.Reason, handler);
+            if (problem is not null)
+            {
+                yield return problem;
+            }
+        }
+        else if (property.PropertyType.Name.EndsWith(PersonId, StringComparison.Ordinal))
+        {
+            var named = handler?.Name ?? "its handler";
+            yield return $"{request.FullName}.{property.Name} is a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query), or [ChosenPerson(\"{named} checks …\")] if the caller may name someone else and {named} checks that.";
         }
     }
 
-    /// <summary>The property, or the constructor parameter of its name, carries [ChosenPerson].</summary>
-    private static bool IsChosenPerson(PropertyInfo property) =>
-        property.IsDefined(typeof(ChosenPersonAttribute), inherit: true)
-        || (property.DeclaringType?.GetConstructors() ?? [])
+    /// <summary>What is wrong with a [ChosenPerson]'s reason, quoting it: blank, the request has no handler, or it does not name the handler.</summary>
+    private static string? ChosenPersonProblem(
+        Type request,
+        PropertyInfo property,
+        string? reason,
+        Type? handler)
+    {
+        var member = $"{request.FullName}.{property.Name}";
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return $"{member} is [ChosenPerson] without a reason: say which handler checks what for the chosen person, [ChosenPerson(\"{handler?.Name ?? "<Handler>"} checks …\")].";
+        }
+
+        if (handler is null)
+        {
+            return $"{member} is [ChosenPerson(\"{reason}\")], but {request.Name} has no handler in its assembly to check it.";
+        }
+
+        if (!reason.Contains(handler.Name, StringComparison.Ordinal))
+        {
+            return $"{member} is [ChosenPerson(\"{reason}\")], which does not name {handler.Name}, the handler that checks it: say what {handler.Name} checks for the chosen person.";
+        }
+
+        return null;
+    }
+
+    /// <summary>The one type in the request's assembly implementing ICommandHandler or IQueryHandler for it, if any.</summary>
+    private static Type? HandlerOf(Type request) =>
+        request.Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && !type.IsInterface && type.GetInterfaces().Any(contract =>
+                contract.IsGenericType
+                && (contract.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)
+                    || contract.GetGenericTypeDefinition() == typeof(IQueryHandler<,>))
+                && contract.GetGenericArguments()[0] == request))
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+    /// <summary>The [ChosenPerson] on the property, or on the constructor parameter of its name, if either carries one.</summary>
+    private static ChosenPersonAttribute? ChosenPersonOf(PropertyInfo property) =>
+        property.GetCustomAttribute<ChosenPersonAttribute>(inherit: true)
+        ?? (property.DeclaringType?.GetConstructors() ?? [])
             .SelectMany(constructor => constructor.GetParameters())
-            .Any(parameter => parameter.Name == property.Name && parameter.IsDefined(
-                typeof(ChosenPersonAttribute),
-                inherit: true));
+            .Where(parameter => parameter.Name == property.Name)
+            .Select(parameter => parameter.GetCustomAttribute<ChosenPersonAttribute>(inherit: true))
+            .FirstOrDefault(attribute => attribute is not null);
 }
