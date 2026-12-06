@@ -44,5 +44,29 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
             StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(nameof(ProbeToolQueryHoldingTheLearnersGuid) + ".Learner (Guid)")]
+    [InlineData(nameof(ProbeToolQueryListingLearners) + ".Learners (IReadOnlyList<ProbePersonId>)")]
+    [InlineData(nameof(ProbeToolQueryWithAnOptionalCaller) + ".Caller (Option<ProbePersonId>)")]
+    [InlineData(nameof(ProbeToolQueryNestingAPerson) + ".Filter.Person (ProbePersonId)")]
+    public void A_person_held_as_a_guid_in_a_collection_an_option_or_a_nested_value_fails_the_rule_naming_its_path_and_shape(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            member,
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_tool_request_whose_guid_learner_is_bound_from_the_caller_and_whose_colleagues_are_chosen_passes_the_rule()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes());
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeToolQueryMarkingEveryPerson),
+            StringComparison.Ordinal));
+    }
+
     private static ArchitectureModel Probes() => ArchitectureModel.Of([typeof(ProbeAgentTools).Assembly], []);
 }

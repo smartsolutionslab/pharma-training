@@ -91,8 +91,47 @@ public sealed class ActingPersonTests
         refused.Message.ShouldContain("ReadAsText has the acting person ReadBy");
     }
 
+    [Fact]
+    public async Task An_acting_person_held_as_a_guid_is_left_out_of_the_schema_and_bound_from_the_callers_subject()
+    {
+        var subject = Guid.CreateVersion7();
+        using var caller = AgentCaller.SignedIn("developer", subject, AgentCaller.Sending<WordsReadByGuid>());
+        var dispatcher = Dispatcher();
+        var tool = DispatcherTool.For<WordsReadByGuid>(dispatcher, "Reads words.");
+
+        var answer = await tool.InvokeAsync(
+            [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() })],
+            TestContext.Current.CancellationToken);
+
+        tool.JsonSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name).ShouldBe(["text"]);
+        answer?.ToString().ShouldBe($"{subject} read a b");
+        dispatcher.Requests.OfType<WordsReadByGuid>().ShouldHaveSingleItem().ReadBy.ShouldBe(subject);
+    }
+
+    [Fact]
+    public void An_acting_person_inside_a_value_the_request_holds_cannot_become_a_tool()
+    {
+        var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<WordsOfAReading>(
+            Dispatcher(),
+            "Reads words."));
+
+        refused.Message.ShouldContain("WordsOfAReading has the acting person Reading.ReadBy");
+    }
+
+    [Fact]
+    public void A_command_cannot_become_a_tool()
+    {
+        var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<RecountWords>(
+            Dispatcher(),
+            "Recounts words."));
+
+        refused.Message.ShouldContain("RecountWords is a command");
+        refused.Message.ShouldContain("docs/adr/0059");
+    }
+
     private static RecordingDispatcher Dispatcher() =>
         new(new Dispatcher(new ServiceCollection()
             .AddScoped<IQueryHandler<WordsReadBy, Result<string, ApiError>>, WordsReadByHandler>()
+            .AddScoped<IQueryHandler<WordsReadByGuid, Result<string, ApiError>>, WordsReadByGuidHandler>()
             .BuildServiceProvider()));
 }

@@ -4,29 +4,87 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
-/// Who acts in a request an agent's tool sends is the signed-in caller, never what the model (or text it read) says: a
-/// property of a tool request named <c>By</c> or ending in <c>By</c> (<c>RequestedBy</c>, <c>ApprovedBy</c>) carries
-/// <see cref="ActingPersonAttribute"/>, on itself or on the record's parameter, so the tool leaves it out of its schema and
-/// sets it from the caller's subject (#628). The requests are found in the compiled code as EveryAgentToolRequestIsValid
-/// finds them.
+/// Who acts in a request an agent's tool sends is the signed-in caller, never what the model (or text it read) says
+/// (#628). The rule walks every member of a tool request, and of the project's own types it holds, at any depth, through
+/// <see cref="Option{T}"/>, nullables, arrays, collections and dictionaries' values. A member is a person when its type,
+/// so unwrapped, has a name ending in <c>PersonId</c>, or when that type is a <see cref="Guid"/> or a value object over
+/// one and the member's name is or ends in Learner, Person, Member, Caller, Employee, Owner, Manager, Editor, Reviewer,
+/// Approver, By or For. A request's own member named <c>By</c>, or ending in <c>By</c> over an id, names who acts and is
+/// <see cref="ActingPersonAttribute"/>; any other person is <see cref="ActingPersonAttribute"/> (a request's own member
+/// only: DispatcherTool refuses one nested deeper) or <see cref="ChosenPersonAttribute"/>, on itself or on the record's
+/// parameter. The requests are found in the compiled code as EveryAgentToolRequestIsValid finds them.
 /// </summary>
 public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
 {
     private const string Actor = "By";
 
-    public string Description => "Every property of an agent's tool request named By, or ending in By and holding an id, is marked [ActingPerson], and every person id it holds is [ActingPerson] or [ChosenPerson], so the caller, not the model, is who acts.";
-
     private const string PersonId = "PersonId";
+
+    /// <summary>The ends of a member's name that name a person, over a Guid or a value object over one.</summary>
+    private static readonly string[] PersonNames = ["Learner", "Person", "Member", "Caller", "Employee", "Owner", "Manager", "Editor", "Reviewer", "Approver", "By", "For"];
+
+    public string Description => "Every person a tool request holds, at any depth and through options, nullables and collections, is marked [ActingPerson] or [ChosenPerson]: a member whose type is named …PersonId, or a Guid or value object over one named Learner, Person, Member, Caller, Employee, Owner, Manager, Editor, Reviewer, Approver, …By or …For; and a request's own By, or …By over an id, is [ActingPerson], so the caller, not the model, is who acts.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         return [.. EveryAgentToolRequestIsValid.AllToolRequests(model)
-            .SelectMany(request => request.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(property => !DispatcherTool.IsActingPerson(property))
-                .SelectMany(property => Violation(request, property)))
+            .SelectMany(request => Members(request, request.FullName!, []))
+            .SelectMany(Violation)
             .Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Every property of the type, by path from the request (<c>Request.Filter.Person</c>), then those of the project's own
+    /// types it holds, each type once; a person's own type is not walked.
+    /// </summary>
+    private static IEnumerable<(PropertyInfo Property, string Path, bool Own)> Members(
+        Type type,
+        string path,
+        HashSet<Type> seen)
+    {
+        if (!seen.Add(type))
+        {
+            yield break;
+        }
+
+        var own = seen.Count == 1;
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0))
+        {
+            var memberPath = $"{path}.{property.Name}";
+            yield return (property, memberPath, own);
+
+            foreach (var inner in Within(property.PropertyType).Where(inner => IsOwn(inner) && !IsId(inner) && !IsPersonType(inner)))
+            {
+                foreach (var nested in Members(inner, memberPath, seen))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    /// <summary>What is wrong with a member: it names who acts, or it is a person the request does not mark.</summary>
+    private static IEnumerable<string> Violation((PropertyInfo Property, string Path, bool Own) member)
+    {
+        var (property, path, own) = member;
+        if ((own && DispatcherTool.IsActingPerson(property)) || DispatcherTool.IsMarked<ChosenPersonAttribute>(property))
+        {
+            yield break;
+        }
+
+        var shape = Shape(property.PropertyType);
+        if (own && NamesWhoActs(property))
+        {
+            yield return $"{path} ({shape}) names who acts, but is not marked [ActingPerson]: over an agent's tool the model would choose it. Mark it [ActingPerson], so the tool takes it from the signed-in caller.";
+        }
+        else if (IsPerson(property))
+        {
+            yield return own
+                ? $"{path} ({shape}) is a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query), or [ChosenPerson] if the caller may name someone else and the handler checks that."
+                : $"{path} ({shape}) is a person inside a value the request holds, which the model would choose over an agent's tool. Mark it [ChosenPerson] if the caller may name someone else and the handler checks that, or make the caller one of the request's own members, marked [ActingPerson].";
+        }
     }
 
     /// <summary>
@@ -35,30 +93,65 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     /// </summary>
     private static bool NamesWhoActs(PropertyInfo property) =>
         property.Name == Actor
-        || (property.Name.EndsWith(Actor, StringComparison.Ordinal)
-            && (property.PropertyType == typeof(Guid) || DispatcherTool.IsGuidValueObject(property.PropertyType)));
+        || (property.Name.EndsWith(Actor, StringComparison.Ordinal) && Within(property.PropertyType).Any(IsId));
 
-    /// <summary>What is wrong with a property that is not [ActingPerson]: it names who acts, or it is a person the request does not say the model may choose.</summary>
-    private static IEnumerable<string> Violation(
-        Type request,
-        PropertyInfo property)
+    /// <summary>Its type, unwrapped, is named …PersonId; or it is a Guid, or a value object over one, under a name that names a person.</summary>
+    private static bool IsPerson(PropertyInfo property) =>
+        IsPersonType(property.PropertyType)
+        || (Within(property.PropertyType).Any(IsId) && NamesAPerson(property.Name));
+
+    private static bool NamesAPerson(string name) =>
+        PersonNames.Any(end => name.EndsWith(end, StringComparison.Ordinal));
+
+    private static bool IsPersonType(Type type) =>
+        Within(type).Any(inner => inner.Name.EndsWith(PersonId, StringComparison.Ordinal));
+
+    private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
+
+    private static bool IsId(Type type) => type == typeof(Guid) || DispatcherTool.IsGuidValueObject(type);
+
+    private static IEnumerable<Type> Within(Type type) => Within(type, []);
+
+    /// <summary>
+    /// The types a value of the type holds: an option's or a nullable's value, an array's or a collection's elements, a
+    /// dictionary's values, unwrapped at any depth; the type itself for anything else.
+    /// </summary>
+    private static IEnumerable<Type> Within(
+        Type type,
+        HashSet<Type> seen)
     {
-        if (NamesWhoActs(property))
-        {
-            yield return $"{request.FullName}.{property.Name} names who acts, but is not marked [ActingPerson]: over an agent's tool the model would choose it. Mark it [ActingPerson], so the tool takes it from the signed-in caller.";
-        }
-        else if (property.PropertyType.Name.EndsWith(PersonId, StringComparison.Ordinal) && !IsChosenPerson(property))
-        {
-            yield return $"{request.FullName}.{property.Name} is a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query), or [ChosenPerson] if the caller may name someone else and the handler checks that.";
-        }
+        if (!seen.Add(type)) return [];
+
+        if (IsOption(type)) return Within(type.GetGenericArguments()[0], seen);
+
+        if (Nullable.GetUnderlyingType(type) is { } underlying) return Within(underlying, seen);
+
+        if (type == typeof(string)) return [type];
+
+        var elements = (type.IsInterface ? type.GetInterfaces().Prepend(type) : type.GetInterfaces())
+            .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            .Select(contract => contract.GetGenericArguments()[0])
+            .Select(element => element.IsGenericType && element.GetGenericTypeDefinition() == typeof(KeyValuePair<,>) ? element.GetGenericArguments()[1] : element)
+            .Distinct()
+            .ToList();
+        return elements.Count == 0 ? [type] : elements.SelectMany(element => Within(element, seen));
     }
 
-    /// <summary>The property, or the constructor parameter of its name, carries [ChosenPerson].</summary>
-    private static bool IsChosenPerson(PropertyInfo property) =>
-        property.IsDefined(typeof(ChosenPersonAttribute), inherit: true)
-        || (property.DeclaringType?.GetConstructors() ?? [])
-            .SelectMany(constructor => constructor.GetParameters())
-            .Any(parameter => parameter.Name == property.Name && parameter.IsDefined(
-                typeof(ChosenPersonAttribute),
-                inherit: true));
+    /// <summary>A type of the project's own, whose members the rule walks too.</summary>
+    private static bool IsOwn(Type type) =>
+        !type.IsPrimitive && !type.IsEnum && type.Namespace?.StartsWith(
+            "System",
+            StringComparison.Ordinal) != true;
+
+    /// <summary>The type as C# writes it, without namespaces: <c>IReadOnlyList&lt;PersonId&gt;</c>, <c>Option&lt;PersonId&gt;</c>.</summary>
+    private static string Shape(Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } underlying) return $"{Shape(underlying)}?";
+
+        if (type.IsArray) return $"{Shape(type.GetElementType()!)}[]";
+
+        if (!type.IsGenericType) return type.Name;
+
+        return $"{type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)]}<{string.Join(", ", type.GetGenericArguments().Select(Shape))}>";
+    }
 }

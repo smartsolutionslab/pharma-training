@@ -40,14 +40,21 @@ public static class DispatcherTool
         Ensure.That(request).IsNotNull();
 
         List<string> problems = [];
-        if (request.IsAbstract || Contracts(request).Count != 1)
+        var contracts = Contracts(request);
+        if (request.IsAbstract || contracts.Count != 1)
         {
             problems.Add($"{request.FullName} is not a command or a query; an agent's tool is a record that implements ICommand<T> or IQuery<T>.");
         }
+        else if (contracts[0].GetGenericTypeDefinition() == typeof(ICommand<>))
+        {
+            problems.Add($"{request.FullName} is a command: only queries are tools until the agent panel confirms a command first (docs/adr/0059).");
+        }
 
         problems.AddRange(ActingPersons(request)
-            .Where(property => !IsGuidValueObject(property.PropertyType))
-            .Select(property => $"{request.FullName} has the acting person {property.Name} of type {property.PropertyType.Name}, which no caller's subject can become: an acting person is a value object over a Guid, IValueObject<Guid> with public static {property.PropertyType.Name} From(Guid value)."));
+            .Where(property => property.PropertyType != typeof(Guid) && !IsGuidValueObject(property.PropertyType))
+            .Select(property => $"{request.FullName} has the acting person {property.Name} of type {property.PropertyType.Name}, which no caller's subject can become: an acting person is a Guid or a value object over one, IValueObject<Guid> with public static {property.PropertyType.Name} From(Guid value)."));
+        problems.AddRange(NestedActingPersons(request, string.Empty, [])
+            .Select(path => $"{request.FullName} has the acting person {path} inside a value it holds, where the tool cannot write the caller's subject, so the model would choose it: an acting person is one of the request's own properties. Move it there, or mark it [ChosenPerson] if the caller may name someone else and the handler checks that."));
         problems.AddRange(OptionsInCollections(request, string.Empty, [])
             .Select(property => $"{request.FullName} has an Option inside a collection or dictionary at {property}: a tool's schema describes an absent value only as a property of its own (required, null when absent), so make it one or leave the Option out."));
         return problems;
@@ -57,18 +64,25 @@ public static class DispatcherTool
     /// Whether the property names the person the request acts for: it, or the constructor parameter of its name (a
     /// record's positional parameter), is marked <see cref="ActingPersonAttribute"/>.
     /// </summary>
-    public static bool IsActingPerson(PropertyInfo property)
+    public static bool IsActingPerson(PropertyInfo property) => IsMarked<ActingPersonAttribute>(property);
+
+    /// <summary>
+    /// Whether the property, or a constructor parameter of its declaring type with its name (a record's positional parameter, the
+    /// name compared ignoring case), carries <typeparamref name="TAttribute"/>.
+    /// </summary>
+    public static bool IsMarked<TAttribute>(PropertyInfo property)
+        where TAttribute : Attribute
     {
         Ensure.That(property).IsNotNull();
 
-        return property.IsDefined(typeof(ActingPersonAttribute), inherit: true)
+        return property.IsDefined(typeof(TAttribute), inherit: true)
             || (property.DeclaringType?.GetConstructors() ?? [])
                 .SelectMany(constructor => constructor.GetParameters())
                 .Any(parameter => string.Equals(
                     parameter.Name,
                     property.Name,
                     StringComparison.OrdinalIgnoreCase) && parameter.IsDefined(
-                        typeof(ActingPersonAttribute),
+                        typeof(TAttribute),
                         inherit: true));
     }
 
@@ -123,6 +137,56 @@ public static class DispatcherTool
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The properties, by path (<c>Filter.ReadBy</c>), marked <see cref="ActingPersonAttribute"/> inside a value the
+    /// request holds, through options, nullables, collections and dictionaries, at any depth; never the request's own.
+    /// </summary>
+    private static IEnumerable<string> NestedActingPersons(
+        Type type,
+        string path,
+        HashSet<Type> seen)
+    {
+        if (!seen.Add(type))
+        {
+            yield break;
+        }
+
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0).OrderBy(property => property.MetadataToken))
+        {
+            var name = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
+            if (path.Length > 0 && IsActingPerson(property))
+            {
+                yield return name;
+            }
+
+            foreach (var inner in Within(property.PropertyType, []).Where(IsOwn))
+            {
+                foreach (var nested in NestedActingPersons(inner, name, seen))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The types a value of the type holds, as a tool's schema describes them: an option's or a nullable's value, a
+    /// collection's elements, a dictionary's keys and values, unwrapped at any depth; the type itself for anything else.
+    /// </summary>
+    private static IEnumerable<Type> Within(
+        Type type,
+        HashSet<Type> seen)
+    {
+        if (!seen.Add(type)) return [];
+
+        if (IsOption(type)) return Within(type.GetGenericArguments()[0], seen);
+
+        if (Nullable.GetUnderlyingType(type) is { } underlying) return Within(underlying, seen);
+
+        var parts = Parts(type);
+        return parts.Length == 0 ? [type] : parts.SelectMany(part => Within(part, seen));
     }
 
     /// <summary>
