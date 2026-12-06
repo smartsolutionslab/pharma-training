@@ -93,6 +93,13 @@ as they do to chat.
     of the OpenAPI document, whose parameters cannot be read. It shows the endpoint *can* take the person from the
     request, not that its lambda does: an endpoint that binds `{learner}` and then uses the token anyway is not caught,
     and review checks it (#639).
+  - The rule catches a person by its name as well as its type: besides a member whose type (unwrapped from `Option`
+    and a collection) ends in `PersonId`, a `Guid`, a Guid value object, an `Option` or a collection of either is a
+    person when its name, less a trailing `Id` or `Ids` (and a collection's plural `s`), is one of the roles this domain
+    gives a person, `Learner`, `Person`, `People`, `Member`, `Employee`, `Owner`, `Caller`, `User`, `Manager`, `Editor`,
+    `Approver`, `Author` or `Founder`, or ends in `Person` or `Member` (`ContactPerson`, `PharmacyMember`). An id of
+    something else (`PharmacyId`, `SessionId`), a name as text (`string Learner`) or a count (`int MemberCount`) is not
+    (#639).
   - Chosen persons in production, each with its reason (a pull request that adds a `[ChosenPerson]` adds its row):
 
     | Request | Member | Reason |
