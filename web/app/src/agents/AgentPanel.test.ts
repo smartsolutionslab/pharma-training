@@ -257,6 +257,31 @@ test('a run the host ends with an error event is shown as an alert, and the pane
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
+test('a tool call whose run fails before its result is shown as interrupted, not as running', async () => {
+  const first = eventStream();
+  const second = eventStream();
+  fetchMock.mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response);
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('one two three');
+  first.send(started('run-1'), ...toolCall('call-1', 'one two three', '3').slice(0, 2));
+  const messages = screen.getByRole('list', { name: 'Nachrichten' });
+  await waitFor(() => expect(within(messages).getByText('count_words').closest('li')).toHaveTextContent('Läuft …'));
+
+  first.send({ type: 'RUN_ERROR', message: 'The model is unavailable.' });
+  first.close();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
+  const call = within(messages).getByText('count_words').closest('li');
+  expect(call).toHaveTextContent('Abgebrochen');
+  expect(call).not.toHaveTextContent('Läuft');
+
+  // The next run does not bring the interrupted call back to life.
+  await say('four five');
+  second.send(started('run-2'), { type: 'TEXT_MESSAGE_START', messageId: 'answer-2', role: 'assistant' });
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Antwortet'));
+  expect(within(messages).getByText('count_words').closest('li')).toHaveTextContent('Abgebrochen');
+});
+
 test('a panel given another agent starts a new conversation with it', async () => {
   const run = eventStream();
   fetchMock.mockResolvedValueOnce(run.response).mockResolvedValueOnce(eventStream().response);

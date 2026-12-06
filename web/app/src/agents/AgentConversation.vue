@@ -14,7 +14,10 @@ import { useAgent } from './useAgent';
 type Entry =
   | { kind: 'user'; key: string; text: string }
   | { kind: 'answer'; key: string; text: string }
-  | { kind: 'tool-call'; key: string; name: string; arguments: string; result: string | undefined };
+  | { kind: 'tool-call'; key: string; name: string; arguments: string; state: ToolCallState };
+
+/** A tool call has its result, or waits for it while its run is under way, or never got one because its run ended. */
+type ToolCallState = { kind: 'result'; result: string } | { kind: 'running' } | { kind: 'interrupted' };
 
 const { agent } = defineProps<{ agent: string }>();
 const { t } = useI18n();
@@ -60,7 +63,17 @@ const entries = computed(() => {
     ),
   );
 
-  return messages.value.flatMap((each): Entry[] => {
+  // Only a call of the run under way, after the last message the user sent, may still get its result.
+  const current = messages.value.findLastIndex((each) => each.role === 'user');
+  const stateOf = (id: string, index: number): ToolCallState => {
+    const result = results.get(id);
+    if (result !== undefined) {
+      return { kind: 'result', result };
+    }
+    return running.value && index > current ? { kind: 'running' } : { kind: 'interrupted' };
+  };
+
+  return messages.value.flatMap((each, index): Entry[] => {
     if (each.role === 'user') {
       return [{ kind: 'user', key: each.id, text: contentToText(each.content) }];
     }
@@ -77,7 +90,7 @@ const entries = computed(() => {
         key: call.id,
         name: call.function.name,
         arguments: call.function.arguments,
-        result: results.get(call.id),
+        state: stateOf(call.id, index),
       })),
     ];
   });
@@ -101,10 +114,11 @@ const entries = computed(() => {
           <p>
             <code>{{ entry.name }}</code> <code class="break-all">{{ entry.arguments }}</code>
           </p>
-          <p v-if="entry.result === undefined">{{ t('agents.running') }}</p>
+          <p v-if="entry.state.kind === 'running'">{{ t('agents.running') }}</p>
+          <p v-else-if="entry.state.kind === 'interrupted'">{{ t('agents.interrupted') }}</p>
           <i18n-t v-else keypath="agents.result" tag="p" scope="global">
             <template #result>
-              <code>{{ entry.result }}</code>
+              <code>{{ entry.state.result }}</code>
             </template>
           </i18n-t>
         </li>
