@@ -80,7 +80,7 @@ public class AgentRunHistoryTests
             .Select(message => $"{message!["tool_call_id"]}: {message["content"]}")];
         toolMessages.Count.ShouldBe(2, request.ToJsonString());
         toolMessages[0].ShouldBe("call-1: 1");
-        toolMessages[1].ShouldStartWith("call-2: ");
+        toolMessages[1].ShouldBe($"call-2: {InterruptedToolCalls.Result}");
         stream.ShouldContain("Two words.");
     }
 
