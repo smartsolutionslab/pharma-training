@@ -69,17 +69,18 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     private static IEnumerable<string> Violation((PropertyInfo Property, string Path, bool Own) member)
     {
         var (property, path, own) = member;
-        if ((own && DispatcherTool.IsActingPerson(property)) || DispatcherTool.IsMarked<ChosenPersonAttribute>(property))
+        if (own && DispatcherTool.IsActingPerson(property))
         {
             yield break;
         }
 
+        // Who acts is the caller's alone: [ChosenPerson] would leave it to the model, so it excuses no By.
         var shape = Shape(property.PropertyType);
         if (own && NamesWhoActs(property))
         {
             yield return $"{path} ({shape}) names who acts, but is not marked [ActingPerson]: over an agent's tool the model would choose it. Mark it [ActingPerson], so the tool takes it from the signed-in caller.";
         }
-        else if (IsPerson(property))
+        else if (IsPerson(property) && !DispatcherTool.IsMarked<ChosenPersonAttribute>(property))
         {
             yield return own
                 ? $"{path} ({shape}) is a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query), or [ChosenPerson] if the caller may name someone else and the handler checks that."

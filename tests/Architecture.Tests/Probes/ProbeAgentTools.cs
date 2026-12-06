@@ -18,5 +18,6 @@ public static class ProbeAgentTools
         DispatcherTool.For<ProbeToolQueryWithAnOptionalCaller>(dispatcher, "Asks for an optional caller."),
         DispatcherTool.For<ProbeToolQueryNestingAPerson>(dispatcher, "Asks with a person inside a filter."),
         DispatcherTool.For<ProbeToolQueryMarkingEveryPerson>(dispatcher, "Asks for the caller and chosen colleagues."),
+        DispatcherTool.For<ProbeToolQueryChoosingWhoActs>(dispatcher, "Asks for whoever the model says acts."),
     ];
 }

@@ -45,6 +45,18 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
     }
 
     [Theory]
+    [InlineData(nameof(ProbeToolQueryChoosingWhoActs) + ".By (Guid) names who acts")]
+    [InlineData(nameof(ProbeToolQueryChoosingWhoActs) + ".ApprovedBy (ProbePersonId) names who acts")]
+    public void Who_acts_marked_as_a_chosen_person_still_fails_the_rule(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            member,
+            StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(nameof(ProbeToolQueryHoldingTheLearnersGuid) + ".Learner (Guid)")]
     [InlineData(nameof(ProbeToolQueryListingLearners) + ".Learners (IReadOnlyList<ProbePersonId>)")]
     [InlineData(nameof(ProbeToolQueryWithAnOptionalCaller) + ".Caller (Option<ProbePersonId>)")]
