@@ -35,9 +35,14 @@ board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { 
 
   # Unknown is not "none": a failed lookup leaves the branch alone, as an open pull request would.
   pulls="$(gh api "repos/$repo/pulls?state=open&head=$(board_uri "${repo%%/*}:$branch")" | jq length)" || continue
-  [ "$pulls" -eq 0 ] || continue
 
   head="$(board_fetch "$branch")" || continue
+  # A parked branch holds no claim whether or not its pull request is open, so it is finished below either way. An open
+  # pull request keeps only an active claim from the lease (#632): skipped before, a parked branch with an open pull
+  # request kept a label left on its issue for good, as the second pass skips any issue whose branch exists.
+  if ! board_parked "$head" && [ "$pulls" -gt 0 ]; then
+    continue
+  fi
   if board_parked "$head"; then
     # Parked, but still labelled agent:claimed: a release, escalation or lapse stopped half-way. Neither next.sh nor
     # this loop would ever take the issue again, so finish it. Parked, but shown as Claimed: the same, or a stale write
@@ -138,8 +143,12 @@ for issue in $(jq -r 'map(select(has("pull_request") | not)) | .[].number' <<< "
     continue
   fi
   if [ -n "$branch" ]; then
-    board_add_label "$issue" agent:claimed
-    if head="$(board_fetch "$branch")" && ! board_parked "$head"; then
+    # A branch that appeared parked, a release racing this run, holds no claim: the label stays off (#632). One whose
+    # head cannot be fetched may hold one: the label goes back on, and the first pass decides on the next run.
+    if ! head="$(board_fetch "$branch")"; then
+      board_add_label "$issue" agent:claimed
+    elif ! board_parked "$head"; then
+      board_add_label "$issue" agent:claimed
       board_status "$issue" Claimed
       board_executor "$issue" "$(board_executor_of "$head")"
     fi

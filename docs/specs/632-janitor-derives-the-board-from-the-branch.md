@@ -412,3 +412,10 @@ write lag on Projects.
 ## Note after the draft (2026-12-06)
 
 The janitor's last run on main (run 47647174332) had `BOARD_PROJECT_OWNER` and `BOARD_PROJECT_NUMBER` empty: no GitHub Project is configured, so today the janitor runs on labels and comments alone and writes no Status or Executor. Of the four gaps, only the label part (gap 2) has an effect until a board is configured. The owner decides the scope.
+
+## Owner decision (2026-12-06): labels only
+
+- **#632 fixes the label part of gap 2 alone**, as two changes to `janitor.sh`:
+  - The first pass finishes a parked branch whether or not its pull request is open. An open pull request now keeps only an active claim from the lease.
+  - The second pass puts `agent:claimed` back only on a branch that appears holding a claim (not parked). A branch whose head cannot be fetched still gets the label back, and the first pass decides on the next run.
+- **The rest of this spec is #635:** the derivation of Status and Executor from the branch, the fresh reads, ADR 0060, and gaps 1, 3 and 4. It applies once a board is configured. The owner answered Q1 (yes, Blocked belongs to the scripts) and Q2 (yes, accept the read-to-write window) there.
