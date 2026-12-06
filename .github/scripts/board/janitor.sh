@@ -120,23 +120,34 @@ for issue in $(jq -r 'map(select(has("pull_request") | not)) | .[].number' <<< "
   fi
   read_items || continue
   status="$(status_of "$issue")" || continue
-  # The label goes first and the fields after it, as for a lapse: a claim that pushes the branch meanwhile writes its
-  # own label and fields after the branch, and the label goes back on here.
+  # The fields go first and the label last: a write that fails leaves the label on, so the next run finds the claim
+  # again and finishes it. The label gone first, a failed write left an issue with neither label nor branch, which no
+  # run looks at again. An escalation keeps its executor for the developer and shows Blocked, as a parked branch's does.
+  if [ "$escalated" = false ]; then
+    board_status "$issue" Todo || continue
+    board_executor "$issue" "" || continue
+  elif [ "$status" = Claimed ]; then
+    board_status "$issue" Blocked || continue
+  fi
   board_unclaim "$issue" || continue
-  # A branch that appeared meanwhile is a claim; one that cannot be looked up may be: either way the label stays.
-  if ! branch="$(board_branch_for "$issue")" || [ -n "$branch" ]; then
+  # A branch that appeared meanwhile is a claim, and next.sh may have written its label and fields before this run's
+  # own writes: the label goes back on, with Claimed and the executor its claim commit names. One that cannot be looked
+  # up may be a claim: the label goes back on, and the next run decides.
+  if ! branch="$(board_branch_for "$issue")"; then
     board_add_label "$issue" agent:claimed
     continue
   fi
-  # An escalation keeps its executor for the developer and shows Blocked, as a parked branch's does above.
+  if [ -n "$branch" ]; then
+    board_add_label "$issue" agent:claimed
+    if head="$(board_fetch "$branch")" && ! board_parked "$head"; then
+      board_status "$issue" Claimed
+      board_executor "$issue" "$(board_executor_of "$head")"
+    fi
+    continue
+  fi
   if [ "$escalated" = false ]; then
-    board_status "$issue" Todo
-    board_executor "$issue" ""
     board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended. Back to Todo."
   else
-    if [ "$status" = Claimed ]; then
-      board_status "$issue" Blocked
-    fi
     board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended; the issue stays escalated."
   fi
   echo "Freed #$issue: its branch is gone."
