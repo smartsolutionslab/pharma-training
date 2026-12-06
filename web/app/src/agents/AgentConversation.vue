@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
+import { messageText } from '@/i18n/errorText';
 import { useAgent } from './useAgent';
 
 /** What the panel shows of one message: the user's text, or the agent's text and tool calls; tool results go with their calls. */
@@ -25,7 +26,7 @@ const messageSchema = z.object({
     .min(1, { error: 'agents.messageRequired' satisfies MessageKey }),
 });
 
-const { messages, running, failure, send } = useAgent(agent);
+const { messages, running, failure, send, restart } = useAgent(agent);
 const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(messageSchema),
   initialValues: { message: '' },
@@ -98,7 +99,7 @@ const entries = computed(() => {
     <p role="status" class="text-sm text-muted-foreground">
       <template v-if="running">{{ t('agents.answering') }}</template>
     </p>
-    <p v-if="failure" role="alert" class="text-sm text-destructive">{{ t('agents.failed', { failure }) }}</p>
+    <p v-if="failure" role="alert" class="text-sm text-destructive">{{ messageText(failure) }}</p>
     <form novalidate class="flex flex-col gap-2" @submit="submit">
       <label :for="field" class="text-sm font-medium">{{ t('agents.message') }}</label>
       <textarea
@@ -113,7 +114,10 @@ const entries = computed(() => {
       <p v-if="errors.message" :id="`${field}-error`" role="alert" class="text-sm text-destructive">
         {{ t(errors.message) }}
       </p>
-      <Button type="submit" :disabled="running" class="self-end">{{ t('agents.send') }}</Button>
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="outline" @click="restart">{{ t('agents.newConversation') }}</Button>
+        <Button type="submit" :disabled="running">{{ t('agents.send') }}</Button>
+      </div>
     </form>
   </section>
 </template>

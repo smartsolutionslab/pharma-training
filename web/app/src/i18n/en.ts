@@ -153,10 +153,11 @@ export const en: MessageSchema = {
     running: 'Running…',
     result: 'Result: {result}',
     answering: 'Answering…',
-    failed: 'The agent could not answer: {failure}',
+    failed: 'The agent could not answer.',
     message: 'Message',
     messageRequired: 'Write a message first.',
     send: 'Send',
+    newConversation: 'New conversation',
   },
   assistant: {
     manage: 'Manage',

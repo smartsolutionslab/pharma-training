@@ -165,10 +165,11 @@ export const de = {
     running: 'Läuft …',
     result: 'Ergebnis: {result}',
     answering: 'Antwortet …',
-    failed: 'Der Assistent konnte nicht antworten: {failure}',
+    failed: 'Der Assistent konnte nicht antworten.',
     message: 'Nachricht',
     messageRequired: 'Schreiben Sie zuerst eine Nachricht.',
     send: 'Senden',
+    newConversation: 'Neues Gespräch',
   },
   assistant: {
     manage: 'Verwalten',

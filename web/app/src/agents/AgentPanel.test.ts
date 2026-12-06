@@ -165,6 +165,49 @@ test('a run the host refuses is shown as an alert, and the panel can send again'
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
+const problem = (status: number, code: string, title: string) =>
+  new Response(JSON.stringify({ status, title, code }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  });
+
+test('a caller over the run limit is told so in the catalog text of agents.limit-reached', async () => {
+  fetchMock.mockResolvedValueOnce(
+    problem(429, 'agents.limit-reached', 'You have reached your limit of requests to the assistant; try again later.'),
+  );
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('hello');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
+  );
+  expect(screen.getByRole('alert')).not.toHaveTextContent('try again later');
+});
+
+test('a conversation over the bound is told so, and a new conversation starts empty and can be sent', async () => {
+  const run = eventStream();
+  fetchMock
+    .mockResolvedValueOnce(
+      problem(413, 'agents.run-too-large', 'The conversation is too long for the assistant; start a new one.'),
+    )
+    .mockResolvedValueOnce(run.response);
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('hello');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+  );
+
+  await userEvent.click(screen.getByRole('button', { name: 'Neues Gespräch' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.queryByText('hello')).not.toBeInTheDocument();
+
+  await say('four five');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'four five' })]);
+});
+
 test('a run the host ends with an error event is shown as an alert, and the panel can send again', async () => {
   const run = eventStream();
   fetchMock.mockResolvedValueOnce(run.response);
@@ -174,7 +217,8 @@ test('a run the host ends with an error event is shown as an alert, and the pane
   run.send(started('run-1'), { type: 'RUN_ERROR', message: 'The model is unavailable.' });
   run.close();
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('The model is unavailable.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Der Assistent konnte nicht antworten.');
+  expect(screen.getByRole('alert')).not.toHaveTextContent('The model is unavailable.');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 });
 
