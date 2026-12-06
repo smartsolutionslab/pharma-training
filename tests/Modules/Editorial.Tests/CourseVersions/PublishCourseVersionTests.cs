@@ -331,6 +331,48 @@ public class PublishCourseVersionTests
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
     }
 
+    /// <summary>#616: the course's published content changed, so its passages are indexed again, in the publish's save.</summary>
+    [Fact]
+    public async Task Publishing_requests_the_course_content_index_with_the_course_id_in_the_same_commit()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(
+            new PublishCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var commit = store.PublishedPerCommit.ShouldHaveSingleItem();
+        commit.OfType<CourseContentIndexRequestedV1>().ShouldHaveSingleItem().CourseId.ShouldBe(version.Course.Value);
+        commit.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+    }
+
+    /// <summary>#616: the request goes to the unit of work like the announcements, so a lost race sends it neither.</summary>
+    [Fact]
+    public async Task A_publish_that_lost_a_race_requests_no_course_content_index()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        var lostRace = Substitute.For<IEditorialUnitOfWork>();
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+
+        var published = await new PublishCourseVersionHandler(
+            store,
+            lostRace,
+            urls,
+            writes,
+            ReviewSettings.Default,
+            time)
+            .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        await lostRace.Received(1).PublishAsync(
+            Arg.Is<CourseContentIndexRequestedV1>(requested => requested.CourseId == version.Course.Value));
+        await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+        store.Published.ShouldBeEmpty();
+    }
+
     /// <summary>The events go to the unit of work, never around it, so a lost race saves and sends neither (ADR 0002).</summary>
     [Fact]
     public async Task A_publish_that_lost_a_race_announces_nothing()

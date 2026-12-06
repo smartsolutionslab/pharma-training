@@ -200,6 +200,36 @@ public class RepublishCourseVersionsTests
         }
     }
 
+    /// <summary>
+    /// #616: a republish run requests each course's index once, in the commit of the course's last version in the run,
+    /// so every published course is indexed again; a draft's course, never announced, is not.
+    /// </summary>
+    [Fact]
+    public async Task A_republish_run_requests_the_course_content_index_once_per_course()
+    {
+        var first = await PublishedAsync("Hygiene 2027");
+        var next = await PublishedNextAsync(first);
+        await RetiredAsync(first);
+        var storage = await PublishedAsync("Lagerung 2027");
+        var draft = Draft("Entwurf 2027");
+        store.Stored.Add(draft);
+        var commitsBefore = store.Commits;
+
+        await RepublishAsync();
+
+        var commits = store.PublishedPerCommit.Skip(commitsBefore).ToList();
+        var requests = commits.SelectMany(events => events.OfType<CourseContentIndexRequestedV1>()).ToList();
+        requests.Select(requested => requested.CourseId).ShouldBe(
+            [first.Course.Value, storage.Course.Value],
+            ignoreOrder: true);
+        foreach (var last in new[] { next, storage })
+        {
+            var commit = commits.Single(events =>
+                events.OfType<CourseVersionPublishedV3>().Any(announced => announced.CourseVersionId == last.Id.Value));
+            commit.OfType<CourseContentIndexRequestedV1>().ShouldHaveSingleItem().CourseId.ShouldBe(last.Course.Value);
+        }
+    }
+
     [Fact]
     public async Task The_answer_counts_the_versions_test_definitions_and_retirements_announced()
     {

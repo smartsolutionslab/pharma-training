@@ -140,6 +140,23 @@ public class RetireCourseVersionTests
         store.Commits.ShouldBe(0);
     }
 
+    /// <summary>#616: the retired version's content leaves what is published, so the course is indexed again, in the same save.</summary>
+    [Fact]
+    public async Task Retiring_requests_the_course_content_index_with_the_course_id_in_the_same_commit()
+    {
+        var version = Published();
+        store.Stored.Add(version);
+
+        var retired = await Handler().HandleAsync(
+            new RetireCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
+
+        retired.IsSuccess.ShouldBeTrue();
+        var commit = store.PublishedPerCommit.ShouldHaveSingleItem();
+        commit.OfType<CourseContentIndexRequestedV1>().ShouldHaveSingleItem().CourseId.ShouldBe(version.Course.Value);
+        commit.OfType<CourseVersionRetiredV1>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+    }
+
     private RetireCourseVersionHandler Handler() => new(store, store, time);
 
     private void ShouldBeAnnounced(CourseVersion version)
