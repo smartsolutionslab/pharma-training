@@ -44,5 +44,58 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
             StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_chosen_person_without_a_reason_fails_the_rule()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryChoosingWithoutAReason)}.Learner is [ChosenPerson] without a reason",
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_chosen_persons_reason_names_its_handler()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryChoosingForAnotherHandler)}.Learner ",
+            StringComparison.Ordinal)
+            && violation.Contains(
+                $"does not name {nameof(ProbeToolQueryChoosingForAnotherHandlerHandler)}",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Every_message_about_a_chosen_person_quotes_its_reason()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations
+            .Where(violation => violation.Contains(
+                $"{nameof(ProbeToolQueryChoosingForAnotherHandler)}.Learner ",
+                StringComparison.Ordinal))
+            .ShouldAllBe(violation => violation.Contains(
+                "[ChosenPerson(\"SomeOtherHandler checks the learner\")]",
+                StringComparison.Ordinal));
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryChoosingForAnotherHandler)}.Learner ",
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_rule_suggests_a_reason_naming_the_handler()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryNamingALearner)}.Learner ",
+            StringComparison.Ordinal)
+            && violation.Contains(
+                $"[ChosenPerson(\"{nameof(ProbeToolQueryNamingALearnerHandler)} checks …\")]",
+                StringComparison.Ordinal));
+    }
+
     private static ArchitectureModel Probes() => ArchitectureModel.Of([typeof(ProbeAgentTools).Assembly], []);
 }
