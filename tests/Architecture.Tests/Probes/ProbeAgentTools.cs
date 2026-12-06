@@ -12,5 +12,6 @@ public static class ProbeAgentTools
         DispatcherTool.For<ProbeToolCommand>(dispatcher, "Changes something."),
         DispatcherTool.For<ProbeToolQueryTakingTheActorFromTheModel>(dispatcher, "Asks for someone the model names."),
         DispatcherTool.For<ProbeToolQueryTakingTheActorFromTheCaller>(dispatcher, "Asks for the caller."),
+        DispatcherTool.For<ProbeToolQueryNamingALearner>(dispatcher, "Asks for a learner the model names."),
     ];
 }

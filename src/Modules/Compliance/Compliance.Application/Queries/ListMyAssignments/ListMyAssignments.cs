@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
@@ -9,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Querie
 /// course version to open; asked by the learner, who must be a member there, whatever their role.
 /// </summary>
 public sealed record ListMyAssignments(
-    PersonId Learner,
+    [ActingPerson] PersonId Learner,
     PharmacyId Pharmacy,
     Page Page,
     PageSize PageSize)

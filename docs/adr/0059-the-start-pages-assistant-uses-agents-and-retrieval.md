@@ -75,8 +75,11 @@ as they do to chat.
   (`sub`, else `ClaimTypes.NameIdentifier`, a Guid other than the empty one), whatever the model sent; with no such
   caller (outside an HTTP request, or a token without a subject) the call is refused and nothing is sent. Its type is a
   value object over a Guid with `From(Guid)`, or the tool cannot be made. The architecture rule
-  `ToolRequestsTakeTheActorFromTheCaller` fails a tool request whose member named `By`, or ending in `By`, lacks the
-  attribute.
+  `ToolRequestsTakeTheActorFromTheCaller` fails a tool request whose member named `By`, or ending in `By` and holding
+  an id, lacks the attribute. It also fails any other person id the request holds unless it is `[ActingPerson]` (a "my"
+  query reads the caller's own data: `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person`
+  are marked so) or `[ChosenPerson]` (the caller may name someone else, a learner a manager assigns a course to, and the
+  handler checks that), so a person the model would pick is always a choice the request declares.
 - **Agents' tools only read until the panel can confirm (#628).** A tool's request is a query; the architecture rule
   `OnlyQueriesAreAgentTools` fails a command made a tool. A command changes state for the user on the model's word, so
   it needs a confirmation step in the agent panel first; #616 adds that step if it makes a command a tool, and changes

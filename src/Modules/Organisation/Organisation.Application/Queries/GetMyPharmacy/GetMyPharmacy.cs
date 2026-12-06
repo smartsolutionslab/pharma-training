@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
@@ -10,4 +11,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 /// </summary>
 public sealed record GetMyPharmacy(
     Guid Id,
-    PersonId Person) : IQuery<Result<MyPharmacyDto, ApiError>>;
+    [ActingPerson] PersonId Person) : IQuery<Result<MyPharmacyDto, ApiError>>;
