@@ -63,6 +63,27 @@ as they do to chat.
   - Its secret is the AppHost's secret parameter `keycloak-edge-client-secret`, built like the erasure client's (ADR
     0041). In run mode it is generated once into the user secrets; published, it is a Key Vault secret.
   - Both realms (`realms/realm.json` and `keycloak/realm.json`) declare the client identically.
+  - **Its token reaches the list of agents and nothing else (#628).** The client has `fullScopeAllowed: false`, so its
+    token carries no role, and one audience mapper, which puts the custom audience `pharma-training-agents` into the
+    access token, never `pharma-training-api`. Every host accepts both audiences when it validates a token, but its
+    default policy, which every module route and every endpoint without a policy of its own requires, demands an
+    authenticated user with the audience `pharma-training-api`. Only `GET /<module>/agents` takes the policy
+    `host.list-agents` (`ApiAudiences.ListAgentsPolicy`, `src/Host`), which admits either audience.
+- **A tool acts for the caller, never for whom the model names (#628).** A request's member that names the person
+  acting (`PersonId By`, `RequestedBy`) is marked `[ActingPerson]` (`src/BuildingBlocks/Agents`). Over a tool,
+  `DispatcherTool` leaves it out of the schema the model sees and sets it on every call from the caller's access token
+  (`sub`, else `ClaimTypes.NameIdentifier`, a Guid other than the empty one), whatever the model sent; with no such
+  caller (outside an HTTP request, or a token without a subject) the call is refused and nothing is sent. Its type is a
+  value object over a Guid with `From(Guid)`, or the tool cannot be made. The architecture rule
+  `ToolRequestsTakeTheActorFromTheCaller` fails a tool request whose member named `By`, or ending in `By` and holding
+  an id, lacks the attribute. It also fails any other person id the request holds unless it is `[ActingPerson]` (a "my"
+  query reads the caller's own data: `ListMyAssignments`' `Learner`, `GetMyPharmacy`'s and `ListMyPharmacies`' `Person`
+  are marked so) or `[ChosenPerson]` (the caller may name someone else, a learner a manager assigns a course to, and the
+  handler checks that), so a person the model would pick is always a choice the request declares.
+- **Agents' tools only read until the panel can confirm (#628).** A tool's request is a query; the architecture rule
+  `OnlyQueriesAreAgentTools` fails a command made a tool. A command changes state for the user on the model's word, so
+  it needs a confirmation step in the agent panel first; #616 adds that step if it makes a command a tool, and changes
+  this rule with it.
 - **Every user has a budget of agent runs** (as the editorial model endpoints do, ADR 0020). One run may call the model
   several times through its tools, so `POST /<module>/agents/{name}` counts each run against the caller's limit,
   `agents.run`: 20 a minute and 300 a day unless `Agents:Limits:PerMinute` and `Agents:Limits:PerDay` say otherwise. A
@@ -98,6 +119,10 @@ as they do to chat.
     imported before this change lacks it, refuses the edge's token and the edge does not start. Create it first with
     the README's runbook (kcadm.sh, then the secret it shows set as `KEYCLOAK_EDGE_CLIENT_SECRET`), as ADR 0041 did
     for the erasure client. Locally, remove the Keycloak volume.
+  - **A client created before #628** carries the audience `pharma-training-api` and the full scope. Narrow it right
+    after #628 is deployed with the same runbook (`fullScopeAllowed=false`, the `agents-audience` mapper in place of
+    `api-audience`); until then its token still passes every endpoint's audience check. Locally, remove the Keycloak
+    volume.
   - Nothing for pgvector: publishing writes the allowlist into the server's Bicep.
 - **Two choices are experimental.** `rag` and `azure-openai` embeddings are not yet in the generator's test matrix.
   The project's own tests cover them: `tests/Rag.Tests` and `AssistantRoleTests`.

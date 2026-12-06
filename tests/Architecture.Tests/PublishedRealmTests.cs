@@ -18,6 +18,9 @@ public class PublishedRealmTests
     // The confidential client Organisation deletes an erased person's account with (#115 slice 6), and its service account.
     private const string ErasureClient = "pharma-training-erasure";
 
+    // The confidential client the edge asks every service for its agents with (#615, #628).
+    private const string EdgeClient = "pharma-training-edge";
+
     private const string ErasureServiceAccount = "service-account-pharma-training-erasure";
 
     // Keycloak's own command-line client, which every realm gets on import unless the realm declares it: public, with the
@@ -145,6 +148,32 @@ public class PublishedRealmTests
         Value(mapping, "roles").ShouldBe(
             """["manage-users"]""",
             $"{relativePath} must map realm-management's manage-users alone into {ErasureClient}'s scope.");
+    }
+
+    /// <summary>
+    /// #628: the edge's client asks every service for its agents' names at startup, and its token must reach nothing
+    /// else. It holds no role (<c>fullScopeAllowed</c> off) and carries the audience <c>pharma-training-agents</c> alone, never
+    /// <c>pharma-training-api</c>, which every other endpoint of a service requires.
+    /// </summary>
+    [Theory]
+    [InlineData("src/AppHost/keycloak/realm.json")]
+    [InlineData("src/AppHost/realms/realm.json")]
+    public void Both_realms_scope_the_edge_clients_token_to_the_agents_audience_alone(string relativePath)
+    {
+        var client = Client(Read(relativePath), EdgeClient);
+
+        client.ShouldNotBeNull($"{relativePath} has no client {EdgeClient}.");
+        Value(
+            client,
+            "fullScopeAllowed").ShouldBe(
+            "false",
+            $"{relativePath}'s {EdgeClient} must not have the full scope.");
+        var mapper = (client["protocolMappers"] as JsonArray ?? []).OfType<JsonObject>().ShouldHaveSingleItem(
+            $"{relativePath}'s {EdgeClient} must have exactly one protocol mapper, its audience.");
+        Value(mapper, "protocolMapper").ShouldBe("oidc-audience-mapper");
+        Value(mapper, "config").ShouldBe(
+            """{"included.custom.audience":"pharma-training-agents","access.token.claim":"true","id.token.claim":"false"}""",
+            $"{relativePath}'s {EdgeClient} must put the audience pharma-training-agents alone into its access token.");
     }
 
     [Fact]

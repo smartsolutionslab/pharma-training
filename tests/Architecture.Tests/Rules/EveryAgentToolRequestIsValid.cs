@@ -25,15 +25,20 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        return model.ModuleAssemblies
-            .SelectMany(assembly => assembly.GetTypes())
-            .SelectMany(type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
-            .SelectMany(ToolRequests)
-            .Distinct()
+        return AllToolRequests(model)
             .SelectMany(DispatcherTool.Problems)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
     }
+
+    /// <summary>The <c>TRequest</c> of every <c>DispatcherTool.For&lt;TRequest&gt;</c> the modules call, each once.</summary>
+    internal static IReadOnlyList<Type> AllToolRequests(ArchitectureModel model) =>
+        [.. model.ModuleAssemblies
+            .SelectMany(assembly => assembly.GetTypes())
+            .SelectMany(type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
+            .SelectMany(ToolRequests)
+            .Distinct()
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)];
 
     /// <summary>The <c>TRequest</c> of every <c>DispatcherTool.For&lt;TRequest&gt;</c> a method body calls.</summary>
     internal static IEnumerable<Type> ToolRequests(MethodBase method)
