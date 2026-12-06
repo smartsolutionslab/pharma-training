@@ -116,11 +116,57 @@ public class BoardJanitorTests
         var run = await board.JanitorAsync();
 
         run.ExitCode.ShouldBe(0, run.ToString());
-        board.Writes().ShouldBe(
-        [
-            $"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ",
-            $"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed",
-        ]);
+        var writes = board.Writes();
+        writes.ShouldContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
+        writes[^2].ShouldBe("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
+        writes[^1].ShouldBe("project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend");
+        writes.ShouldNotContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #592 review: a claim that pushes its branch while the janitor writes the board's fields is a claim too. Its label,
+    /// its Claimed and its executor, read from the claim commit, go back on after the janitor's own writes.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_that_appears_while_the_fields_are_written_gets_its_label_status_and_executor_back()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.PushBranchOnEditAsync("agent/130", "chore(board): claim #130");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
+        writes[^2].ShouldBe("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
+        writes[^1].ShouldBe("project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend");
+        writes.ShouldNotContain(write => write.StartsWith($"POST repos/{Repository}/issues/130/comments", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #592 review: a board write that fails leaves the label on, so the next run finds the branchless claim again and
+    /// finishes. Before, the label went first, and a claim with neither label nor branch was never looked at again.
+    /// </summary>
+    [Fact]
+    public async Task A_board_write_that_fails_keeps_the_label_so_the_next_run_finishes_the_cleanup()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        board.BoardWritesFail(true);
+
+        await board.JanitorAsync();
+
+        board.Writes().ShouldNotContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+
+        board.BoardWritesFail(false);
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
+        writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
     }
 
     /// <summary>An escalation stays with its developer: it is not put back in Todo and keeps its executor, as the lease does.</summary>
@@ -326,6 +372,29 @@ public class BoardJanitorTests
             MakeExecutable(hook);
         }
 
+        /// <summary>Pushes the branch the first time a board field is written, as a claim racing the janitor's writes would.</summary>
+        public async Task PushBranchOnEditAsync(string branch, string subject)
+        {
+            var commit = await CommitAsync(subject, Now);
+            var hook = Path.Combine(answers, "on-edit");
+            await File.WriteAllTextAsync(hook, $"#!/usr/bin/env bash\ngit -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\nrm -f '{hook}'\n");
+            MakeExecutable(hook);
+        }
+
+        /// <summary>Makes every board field write fail, as GitHub's project API does on a server error, or work again.</summary>
+        public void BoardWritesFail(bool fail)
+        {
+            var marker = Path.Combine(answers, "item-edit-fails");
+            if (fail)
+            {
+                File.WriteAllText(marker, string.Empty);
+            }
+            else
+            {
+                File.Delete(marker);
+            }
+        }
+
         public async Task<string> HeadSubjectAsync(string branch) =>
             await GitAsync("--git-dir", Path.Combine(root, "origin.git"), "log", "-1", "--format=%s", branch);
 
@@ -479,7 +548,12 @@ public class BoardJanitorTests
                       item-list) answer project/items ;;
                       field-list) answer project/fields ;;
                       view) echo '{"id":"project"}' ;;
-                      item-edit) shift 2; echo "project item-edit $*" >> "$GH_STUB_LOG" ;;
+                      item-edit)
+                        shift 2
+                        if [ -f "$GH_STUB_ANSWERS/item-edit-fails" ]; then echo "gh: Server Error (HTTP 502): item-edit" >&2; exit 1; fi
+                        echo "project item-edit $*" >> "$GH_STUB_LOG"
+                        if [ -x "$GH_STUB_ANSWERS/on-edit" ]; then "$GH_STUB_ANSWERS/on-edit"; fi
+                        ;;
                       *) echo "stub gh: not answered: $*" >&2; exit 2 ;;
                     esac
                     ;;
