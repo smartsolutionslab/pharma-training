@@ -97,5 +97,54 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
                 StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("Learner")]
+    [InlineData("Person")]
+    [InlineData("Member")]
+    [InlineData("Employee")]
+    [InlineData("Owner")]
+    [InlineData("ContactPerson")]
+    [InlineData("PharmacyMember")]
+    [InlineData("LearnerId")]
+    [InlineData("Caller")]
+    [InlineData("Approver")]
+    [InlineData("UserId")]
+    [InlineData("Manager")]
+    [InlineData("Editor")]
+    [InlineData("Author")]
+    [InlineData("Founder")]
+    public void A_guid_named_for_a_person_fails_the_rule(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryNamingPeopleByGuid)}.{member} names a person",
+            StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Learner")]
+    [InlineData("Members")]
+    [InlineData("OwnerIds")]
+    [InlineData("People")]
+    public void A_guid_value_object_or_a_list_named_for_a_person_fails_the_rule(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryNamingPeopleByValueObject)}.{member} names a person",
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_guid_not_named_for_a_person_passes_the_rule()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes());
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeToolQueryNamingNoOne),
+            StringComparison.Ordinal));
+    }
+
     private static ArchitectureModel Probes() => ArchitectureModel.Of([typeof(ProbeAgentTools).Assembly], []);
 }

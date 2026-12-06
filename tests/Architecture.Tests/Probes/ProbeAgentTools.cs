@@ -19,5 +19,10 @@ public static class ProbeAgentTools
         DispatcherTool.For<ProbeToolQueryChoosingForAnotherHandler>(
             dispatcher,
             "Asks for a learner chosen for another handler."),
+        DispatcherTool.For<ProbeToolQueryNamingPeopleByGuid>(dispatcher, "Asks for people the model names by a Guid."),
+        DispatcherTool.For<ProbeToolQueryNamingPeopleByValueObject>(
+            dispatcher,
+            "Asks for people the model names by a value object or a list."),
+        DispatcherTool.For<ProbeToolQueryNamingNoOne>(dispatcher, "Asks for things that only look like people."),
     ];
 }
