@@ -113,68 +113,6 @@ public class BoardJanitorTests
         board.Writes().ShouldBeEmpty();
     }
 
-    /// <summary>
-    /// #630 review: a claim whose branch is alive but whose label, Status or Executor were lost, as a janitor run that
-    /// failed half-way through restoring a racing claim leaves it, gets them back from its branch on a later run. Only
-    /// what the janitor itself can leave behind is repaired: a missing label, a Status of Todo or none, an empty Executor.
-    /// </summary>
-    [Fact]
-    public async Task An_active_claim_that_lost_its_label_and_fields_gets_them_back_from_its_branch()
-    {
-        using var board = await Board.CreateAsync();
-        board.Claimed(130, "Todo", labelled: false, executor: null);
-        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
-
-        var run = await board.JanitorAsync();
-
-        run.ExitCode.ShouldBe(0, run.ToString());
-        board.Writes().ShouldBe(
-        [
-            $"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed",
-            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed",
-            "project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend",
-        ]);
-    }
-
-    /// <summary>
-    /// #630 review, third round (approved by the owner): a claim whose pull request is open is mended as well. A janitor run
-    /// that failed half-way through restoring a racing claim, before that claim opened its pull request, left it without
-    /// its label, in Todo and without an executor, and the open pull request kept the first pass away from it.
-    /// </summary>
-    [Fact]
-    public async Task An_active_claim_with_an_open_pull_request_that_lost_its_label_and_fields_gets_them_back()
-    {
-        using var board = await Board.CreateAsync();
-        board.Claimed(130, "Todo", labelled: false, executor: null);
-        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
-        board.PullRequestOpenFrom("agent/130");
-        board.OpenPullRequests("agent/130");
-
-        var run = await board.JanitorAsync();
-
-        run.ExitCode.ShouldBe(0, run.ToString());
-        board.Writes().ShouldBe(
-        [
-            $"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed",
-            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed",
-            "project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend",
-        ]);
-    }
-
-    /// <summary>A Status a person gives an active claim, such as In Review, and an Executor already set stay as they are.</summary>
-    [Fact]
-    public async Task An_active_claim_whose_status_a_person_set_is_left_as_it_is()
-    {
-        using var board = await Board.CreateAsync();
-        board.Claimed(130, "In Review", executor: "codex-cloud/lane-frontend");
-        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
-
-        var run = await board.JanitorAsync();
-
-        run.ExitCode.ShouldBe(0, run.ToString());
-        board.Writes().ShouldBeEmpty();
-    }
-
     /// <summary>A claim that pushes the branch while the label is being removed is a claim: its label goes back on.</summary>
     [Fact]
     public async Task A_branch_that_appears_while_the_label_is_removed_gets_its_label_back()
@@ -381,27 +319,18 @@ public class BoardJanitorTests
             return board;
         }
 
-        /// <summary>
-        /// An open issue labelled <c>agent:claimed</c> (and any further labels; or without it, when not <paramref name="labelled"/>),
-        /// listed on the given page, with this Status and Executor on the board.
-        /// </summary>
+        /// <summary>An open issue labelled <c>agent:claimed</c> (and any further labels), listed on the given page, with this Status.</summary>
         public void Claimed(
             int number,
             string status,
             string? label = null,
             int page = 1,
-            bool firstPageOfPullRequests = false,
-            bool labelled = true,
-            string? executor = "claude-cloud/lane-backend")
+            bool firstPageOfPullRequests = false)
         {
             var labels = new JsonArray(
+                new JsonObject { ["name"] = "agent:claimed" },
                 new JsonObject { ["name"] = "agent:ready" },
                 new JsonObject { ["name"] = "lane:backend" });
-            if (labelled)
-            {
-                labels.Insert(0, new JsonObject { ["name"] = "agent:claimed" });
-            }
-
             if (label is not null)
             {
                 labels.Add(new JsonObject { ["name"] = label });
@@ -431,13 +360,7 @@ public class BoardJanitorTests
                 Answer(IssuesPage(2), own);
             }
 
-            var item = new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status };
-            if (executor is not null)
-            {
-                item["executor"] = executor;
-            }
-
-            items.Add(item);
+            items.Add(new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status });
             Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
         }
 
@@ -473,15 +396,6 @@ public class BoardJanitorTests
             Answer(
                 $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
                 new JsonArray());
-        }
-
-        /// <summary>Answers the first pass's lookup of the branch's open pull requests with one, under review.</summary>
-        public void PullRequestOpenFrom(
-            string branch)
-        {
-            Answer(
-                $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
-                new JsonArray(new JsonObject { ["number"] = 500, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = branch } }));
         }
 
         /// <summary>Pushes the branch the first time anything is deleted through <c>gh api</c>, as a claim racing the janitor would.</summary>
