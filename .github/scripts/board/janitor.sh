@@ -31,6 +31,28 @@ executor_of() {
   jq -r --arg url "https://github.com/$repo/issues/$1" '[.items[] | select(.content.url == $url) | .executor // empty][0] // empty' <<< "$items"
 }
 
+# Mends an active claim, a branch neither parked nor lapsed, whether or not its pull request is open. A run that failed
+# half-way through restoring a claim that raced it (the second pass below) can have left it without its label, in Todo or
+# without an executor, and no other run would mend that, as the branch keeps both passes away. Only what a janitor can
+# leave is mended: a missing label, a Status of Todo or none, an empty Executor; a Status or an Executor anyone else set,
+# such as In Review, stays.
+mend_claim() {
+  local issue="$1" head="$2" issue_state status executor
+  issue_state="$(board_issue "$issue")" || return 1
+  if ! jq -e 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state" > /dev/null; then
+    board_add_label "$issue" agent:claimed || return 1
+  fi
+  read_items || return 1
+  status="$(status_of "$issue")" || return 1
+  if [ -n "$items" ] && { [ -z "$status" ] || [ "$status" = Todo ]; }; then
+    board_status "$issue" Claimed || return 1
+  fi
+  executor="$(board_executor_of "$head")"
+  if [ -n "$items" ] && [ -z "$(executor_of "$issue")" ] && [ -n "$executor" ]; then
+    board_executor "$issue" "$executor" || return 1
+  fi
+}
+
 board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { sub("refs/heads/", "", $2); print $2 }' | while read -r branch; do
   issue="${branch#agent/}"
   # A lock is agent/<issue>, or agent/<issue>-<slug> from before; anything else under agent/ is not a claim.
@@ -41,7 +63,14 @@ board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { 
 
   # Unknown is not "none": a failed lookup leaves the branch alone, as an open pull request would.
   pulls="$(gh api "repos/$repo/pulls?state=open&head=$(board_uri "${repo%%/*}:$branch")" | jq length)" || continue
-  [ "$pulls" -eq 0 ] || continue
+  if [ "$pulls" -gt 0 ]; then
+    # Under review, the claim holds whatever its age; only lost fields are mended.
+    head="$(board_fetch "$branch")" || continue
+    if ! board_parked "$head"; then
+      mend_claim "$issue" "$head" || continue
+    fi
+    continue
+  fi
 
   head="$(board_fetch "$branch")" || continue
   if board_parked "$head"; then
@@ -99,23 +128,7 @@ board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { 
     board_comment "$issue" "The claim on \`$branch\` lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request. Back to Todo; the work so far stays on the branch."
     echo "Returned #$issue to Todo."
   else
-    # Alive: the claim holds. A run that failed half-way through restoring a claim that raced it (the second pass below)
-    # can have left it without its label, in Todo or without an executor, and no other run would mend that, as the
-    # branch keeps both passes away. Only what a janitor can leave is mended: a missing label, a Status of Todo or
-    # none, an empty Executor; a Status or an Executor anyone else set stays.
-    issue_state="$(board_issue "$issue")" || continue
-    if ! jq -e 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state" > /dev/null; then
-      board_add_label "$issue" agent:claimed || continue
-    fi
-    read_items || continue
-    status="$(status_of "$issue")" || continue
-    if [ -n "$items" ] && { [ -z "$status" ] || [ "$status" = Todo ]; }; then
-      board_status "$issue" Claimed || continue
-    fi
-    executor="$(board_executor_of "$head")"
-    if [ -n "$items" ] && [ -z "$(executor_of "$issue")" ] && [ -n "$executor" ]; then
-      board_executor "$issue" "$executor" || continue
-    fi
+    mend_claim "$issue" "$head" || continue
   fi
 done
 
