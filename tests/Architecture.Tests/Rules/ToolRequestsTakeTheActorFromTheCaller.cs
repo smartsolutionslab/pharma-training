@@ -50,7 +50,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     /// Every property of the type, by path from the request (<c>Request.Filter.Person</c>), then those of the project's own
     /// types it holds, each type once; a person's own type is not walked.
     /// </summary>
-    private static IEnumerable<(PropertyInfo Property, string Path, bool Own)> Members(
+    internal static IEnumerable<(PropertyInfo Property, string Path, bool Own)> Members(
         Type type,
         string path,
         HashSet<Type> seen,
@@ -169,7 +169,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
             .Any(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEnumerable<>));
     }
 
-    private static IEnumerable<Type> Within(Type type) => Within(type, []);
+    internal static IEnumerable<Type> Within(Type type) => Within(type, []);
 
     /// <summary>
     /// The types a value of the type holds: an option's or a nullable's value, an array's or a collection's elements, a
@@ -197,7 +197,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     }
 
     /// <summary>A type of the project's own, whose members the rule walks too.</summary>
-    private static bool IsOwn(Type type) =>
+    internal static bool IsOwn(Type type) =>
         !type.IsPrimitive && !type.IsEnum && type.Namespace?.StartsWith(
             "System",
             StringComparison.Ordinal) != true;
@@ -254,7 +254,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     /// The [ChosenPerson] on the property, or on a constructor parameter of its declaring type with its name (compared
     /// ignoring case, as <see cref="DispatcherTool.IsMarked{TAttribute}(PropertyInfo)"/> does), if either carries one.
     /// </summary>
-    private static ChosenPersonAttribute? ChosenPersonOf(PropertyInfo property) =>
+    internal static ChosenPersonAttribute? ChosenPersonOf(PropertyInfo property) =>
         property.GetCustomAttribute<ChosenPersonAttribute>(inherit: true)
         ?? (property.DeclaringType?.GetConstructors() ?? [])
             .SelectMany(constructor => constructor.GetParameters())

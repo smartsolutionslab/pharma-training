@@ -17,11 +17,14 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// A person a request marks <see cref="ChosenPersonAttribute"/> is one the caller names, so every endpoint that sends the
 /// request (<c>.Sends&lt;TRequest&gt;()</c>) takes that person from its route, query, form or body: an endpoint whose only
 /// source for the person is the caller's token makes it the caller's own, which is <see cref="ActingPersonAttribute"/>.
+/// A chosen person at any depth of the request counts, found by the walk <see cref="ToolRequestsTakeTheActorFromTheCaller"/>
+/// makes (the project's own types, through options, nullables, arrays, collections and dictionaries' values, each type
+/// once), and is named by its path from the request (<c>Assignment.Learner</c>) and matched by its own name.
 /// It reads the parameters and binding sources each service host's API descriptions give the endpoint, matching a
-/// parameter (or a top-level property of a body) by name, ignoring case and one trailing <c>Id</c>; a header, a service,
-/// a <c>ClaimsPrincipal</c> or a type that binds itself does not count, and an endpoint left out of the OpenAPI document
-/// cannot be read and fails. It shows the endpoint can take the person from the request, not that its lambda does:
-/// review checks that. With no <see cref="ChosenPersonAttribute"/> in any module it starts no host.
+/// parameter (or a property of a body at any depth, each type once) by name, ignoring case and one trailing <c>Id</c>; a
+/// header, a service, a <c>ClaimsPrincipal</c> or a type that binds itself does not count, and an endpoint left out of
+/// the OpenAPI document cannot be read and fails. It shows the endpoint can take the person from the request, not that
+/// its lambda does: review checks that. With no <see cref="ChosenPersonAttribute"/> in any module it starts no host.
 /// </summary>
 public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
 {
@@ -62,11 +65,11 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
         {
             foreach (var sends in endpoint.Metadata.GetOrderedMetadata<SendsRequest>())
             {
-                foreach (var (member, reason) in ChosenMembers(sends.Request))
+                foreach (var (path, member, reason) in ChosenMembers(sends.Request))
                 {
                     var description = descriptions.FirstOrDefault(candidate => candidate.ActionDescriptor.EndpointMetadata
                         .Any(metadata => ReferenceEquals(metadata, sends)));
-                    var named = $"{Name(endpoint)} sends {sends.Request.Name}, whose {member} is [ChosenPerson(\"{reason}\")]";
+                    var named = $"{Name(endpoint)} sends {sends.Request.Name}, whose {path} is [ChosenPerson(\"{reason}\")]";
                     if (description is null)
                     {
                         yield return $"{named}, but is left out of the OpenAPI document, so where it takes {member} from cannot be read: describe it.";
@@ -121,10 +124,42 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
 
         return parameter.Source == BindingSource.Body
             && parameter.Type is not null
-            && parameter.Type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Any(property => Matches(
-                property.Name,
-                member));
+            && Within(parameter.Type).Any(body => HasProperty(
+                body,
+                member,
+                []));
     }
+
+    /// <summary>Whether the type, or one of the project's own types it holds at any depth (each type once), has a property named like the member.</summary>
+    private static bool HasProperty(
+        Type type,
+        string member,
+        HashSet<Type> seen)
+    {
+        if (!seen.Add(type)) return false;
+
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0))
+        {
+            if (Matches(
+                property.Name,
+                member))
+            {
+                return true;
+            }
+
+            if (Within(property.PropertyType).Where(ToolRequestsTakeTheActorFromTheCaller.IsOwn).Any(inner => HasProperty(
+                inner,
+                member,
+                seen)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<Type> Within(Type type) => ToolRequestsTakeTheActorFromTheCaller.Within(type);
 
     /// <summary>Equal ignoring case once one trailing <c>Id</c> is taken off each: <c>Learner</c> matches <c>learner</c>, <c>learnerId</c> and <c>LearnerId</c>.</summary>
     private static bool Matches(
@@ -143,19 +178,16 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
         return endsInId ? name[..^IdSuffix.Length] : name;
     }
 
-    /// <summary>The request's members marked [ChosenPerson], on the property or on the constructor parameter of its name, with their reasons.</summary>
-    private static List<(string Member, string Reason)> ChosenMembers(Type request)
-    {
-        var parameters = request.GetConstructors().SelectMany(constructor => constructor.GetParameters()).ToList();
-        return [.. request.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Select(property => (property.Name, Attribute: property.GetCustomAttribute<ChosenPersonAttribute>(inherit: true)
-                ?? parameters
-                    .Where(parameter => parameter.Name == property.Name)
-                    .Select(parameter => parameter.GetCustomAttribute<ChosenPersonAttribute>(inherit: true))
-                    .FirstOrDefault(attribute => attribute is not null)))
+    /// <summary>
+    /// The request's members marked [ChosenPerson], on the property or on the constructor parameter of its name, at any
+    /// depth as <see cref="ToolRequestsTakeTheActorFromTheCaller"/> walks it: each with its path from the request
+    /// (<c>Learner</c>, <c>Assignment.Learner</c>), its own name and its reason.
+    /// </summary>
+    private static List<(string Path, string Member, string Reason)> ChosenMembers(Type request) =>
+        [.. ToolRequestsTakeTheActorFromTheCaller.Members(request, request.Name, [], own: true)
+            .Select(member => (member.Property, member.Path, Attribute: ToolRequestsTakeTheActorFromTheCaller.ChosenPersonOf(member.Property)))
             .Where(member => member.Attribute is not null)
-            .Select(member => (member.Name, member.Attribute!.Reason))];
-    }
+            .Select(member => (member.Path[(request.Name.Length + 1)..], member.Property.Name, member.Attribute!.Reason))];
 
     private interface IMappedHost : IDisposable
     {
