@@ -137,15 +137,15 @@ public sealed class CertificatePdfRenderer : ICertificateRenderer
     /// <see cref="SmallestLinkSize"/> at which the link fits the column on one line. A link wider than the column even at
     /// the smallest size, far longer than a deployed host and token make it, is wrapped by characters as any other word.
     /// </summary>
-    private static XFont LinkFont(XGraphics graphics, string link, double column)
+    private static XFont LinkFont(
+        XGraphics graphics,
+        string link,
+        double column)
     {
         for (var size = LinkSize; size > SmallestLinkSize; size -= LinkSizeStep)
         {
             var font = new XFont(InterFontResolver.Family, size, XFontStyleEx.Regular);
-            if (graphics.MeasureString(link, font).Width <= column)
-            {
-                return font;
-            }
+            if (graphics.MeasureString(link, font).Width <= column) return font;
         }
 
         return new XFont(InterFontResolver.Family, SmallestLinkSize, XFontStyleEx.Regular);
