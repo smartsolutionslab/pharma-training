@@ -63,6 +63,37 @@ public sealed class AssistantEvalTests : IDisposable
     }
 
     [Fact]
+    public async Task Counting_another_text_of_as_many_words_with_the_tool_scores_1_on_both()
+    {
+        var text = AssistantExamples.Text(AssistantUseCase().Examples[0]);
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        var another = string.Join(' ', Enumerable.Repeat("eins", words));
+        using var model = new ToolCallingChatClient(
+            "count_words",
+            new Dictionary<string, object?> { ["text"] = another });
+
+        var scores = await RunFirstExampleAsync(model);
+
+        Score(scores, CountedWithTheTool).ShouldBe(1);
+        Score(scores, CountCorrect).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Counting_the_text_with_its_spaces_changed_still_counts_the_text()
+    {
+        var text = AssistantExamples.Text(AssistantUseCase().Examples[0]);
+        var respaced = $"  {text.Replace(" ", "\n  ", StringComparison.Ordinal)} ";
+        using var model = new ToolCallingChatClient(
+            "count_words",
+            new Dictionary<string, object?> { ["text"] = respaced });
+
+        var scores = await RunFirstExampleAsync(model);
+
+        Score(scores, CountedWithTheTool).ShouldBe(5);
+        Score(scores, CountCorrect).ShouldBe(5);
+    }
+
+    [Fact]
     public async Task Another_use_cases_answer_gets_no_assistant_metric()
     {
         var review = UseCases.All.Single(useCase => useCase.Name == "ai-content-review");
