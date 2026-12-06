@@ -147,6 +147,41 @@ public class ChosenPersonsComeFromTheRequestTests
     }
 
     [Fact]
+    public async Task A_chosen_person_taken_from_a_route_value_named_with_an_upper_case_id_passes_the_rule()
+    {
+        var violations = await ViolationsAsync();
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeChosenFromAnUpperCaseId),
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_chosen_person_in_a_nested_record_taken_from_a_flat_body_passes_the_rule()
+    {
+        var violations = await ViolationsAsync();
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeChosenInANestedRecordFromAFlatBody),
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_learner_elsewhere_in_the_body_does_not_fill_a_chosen_person_in_a_nested_record()
+    {
+        var violations = await ViolationsAsync();
+
+        var violation = violations
+            .Where(candidate => candidate.Contains(
+                nameof(ProbeChosenInANestedRecordBesideAnUnrelatedLearner),
+                StringComparison.Ordinal))
+            .ShouldHaveSingleItem();
+        violation.ShouldContain("POST /probe/mentorships");
+        violation.ShouldContain("Assignment.Learner");
+        violation.ShouldContain("takes no Learner from its route, query or body");
+    }
+
+    [Fact]
     public void The_rule_starts_no_host_without_a_chosen_person()
     {
         var model = ArchitectureModel.Of([typeof(CountWords).Assembly], []);
@@ -202,6 +237,15 @@ public class ChosenPersonsComeFromTheRequestTests
         app.MapGet("/probe/me/nested-assignments", (ClaimsPrincipal user) => user.Identity?.Name)
             .RequireAuthorization()
             .Sends<ProbeChosenInANestedRecordFromTheToken>();
+        app.MapGet("/probe/upper-case/{learnerID}", (Guid learnerID) => learnerID)
+            .RequireAuthorization()
+            .Sends<ProbeChosenFromAnUpperCaseId>();
+        app.MapPost("/probe/flat-assignments", (ProbeAssignmentBody body) => body.Learner)
+            .RequireAuthorization()
+            .Sends<ProbeChosenInANestedRecordFromAFlatBody>();
+        app.MapPost("/probe/mentorships", (ProbeUnrelatedLearnerBody body) => body.Mentorship.Learner)
+            .RequireAuthorization()
+            .Sends<ProbeChosenInANestedRecordBesideAnUnrelatedLearner>();
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         IReadOnlyList<Endpoint> endpoints = [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints];
