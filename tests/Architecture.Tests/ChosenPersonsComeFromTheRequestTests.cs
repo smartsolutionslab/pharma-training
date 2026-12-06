@@ -110,6 +110,43 @@ public class ChosenPersonsComeFromTheRequestTests
     }
 
     [Fact]
+    public async Task A_chosen_person_in_a_nested_record_taken_from_the_route_passes_the_rule()
+    {
+        var violations = await ViolationsAsync();
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeChosenInANestedRecordFromTheRoute),
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_chosen_person_in_a_nested_record_taken_from_a_record_nested_in_the_body_passes_the_rule()
+    {
+        var violations = await ViolationsAsync();
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeChosenInANestedRecordFromTheBody),
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_chosen_person_in_a_nested_record_only_the_token_can_fill_fails_the_rule_naming_its_path()
+    {
+        var violations = await ViolationsAsync();
+
+        var violation = violations
+            .Where(candidate => candidate.Contains(
+                nameof(ProbeChosenInANestedRecordFromTheToken),
+                StringComparison.Ordinal))
+            .ShouldHaveSingleItem();
+        violation.ShouldContain("GET /probe/me/nested-assignments");
+        violation.ShouldContain($"sends {nameof(ProbeChosenInANestedRecordFromTheToken)}");
+        violation.ShouldContain("Assignment.Learner");
+        violation.ShouldContain("takes no Learner from its route, query or body");
+        violation.ShouldContain($"[ChosenPerson(\"{nameof(ProbeChosenInANestedRecordFromTheTokenHandler)} {Reason}\")]");
+    }
+
+    [Fact]
     public void The_rule_starts_no_host_without_a_chosen_person()
     {
         var model = ArchitectureModel.Of([typeof(CountWords).Assembly], []);
@@ -156,6 +193,15 @@ public class ChosenPersonsComeFromTheRequestTests
         app.MapGet("/probe/headers", ([FromHeader] Guid learner) => learner)
             .RequireAuthorization()
             .Sends<ProbeChosenFromAHeader>();
+        app.MapGet("/probe/learners/{learner}/assignments", (Guid learner) => learner)
+            .RequireAuthorization()
+            .Sends<ProbeChosenInANestedRecordFromTheRoute>();
+        app.MapPost("/probe/nested-assignments", (ProbeNestedAssignmentBody body) => body.Assignment.Learner)
+            .RequireAuthorization()
+            .Sends<ProbeChosenInANestedRecordFromTheBody>();
+        app.MapGet("/probe/me/nested-assignments", (ClaimsPrincipal user) => user.Identity?.Name)
+            .RequireAuthorization()
+            .Sends<ProbeChosenInANestedRecordFromTheToken>();
 
         await app.StartAsync(TestContext.Current.CancellationToken);
         IReadOnlyList<Endpoint> endpoints = [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints];
