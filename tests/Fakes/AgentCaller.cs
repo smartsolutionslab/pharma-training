@@ -47,6 +47,20 @@ public sealed class AgentCaller : IDisposable
         params Endpoint[] endpoints) =>
         new(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, name)], "Test")), endpoints);
 
+    /// <summary>
+    /// A request of the signed-in user <paramref name="name"/>, whose access token's subject (<c>sub</c>) is
+    /// <paramref name="subject"/>, to a host with these endpoints.
+    /// </summary>
+    public static AgentCaller SignedIn(
+        string name,
+        Guid subject,
+        params Endpoint[] endpoints) =>
+        new(
+            new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.Name, name), new Claim("sub", subject.ToString())],
+                "Test")),
+            endpoints);
+
     /// <summary>A request of no one signed in to a host with these endpoints.</summary>
     public static AgentCaller Anonymous(params Endpoint[] endpoints) => new(
         new ClaimsPrincipal(new ClaimsIdentity()),

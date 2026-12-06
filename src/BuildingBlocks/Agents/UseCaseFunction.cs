@@ -2,7 +2,9 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using Microsoft.Extensions.AI;
 
@@ -25,19 +27,22 @@ internal sealed class UseCaseFunction : AIFunction
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
         Converters = { new PageJsonConverter(), new PageSizeJsonConverter(), new OptionJsonConverterFactory() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OptionsAreRequired } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OptionsAreRequired, ActingPersonsFromTheirGuid } },
     };
 
     /// <summary>The same options for the schema, which describe an <see cref="Option{T}"/> property as its value's type.</summary>
     private static readonly JsonSerializerOptions SchemaJson = new(Json)
     {
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OptionsAreRequired, OptionsAsTheirValues } },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OptionsAreRequired, OptionsAsTheirValues, ActingPersonsLeftOut } },
     };
 
     private readonly Type request;
     private readonly Type result;
     private readonly bool readsOnly;
     private readonly IDispatcher dispatcher;
+
+    /// <summary>The JSON names of the request's acting persons (<see cref="ActingPersonAttribute"/>), which the caller fills.</summary>
+    private readonly IReadOnlyList<string> actingPersons;
 
     public UseCaseFunction(
         Type request,
@@ -53,6 +58,7 @@ internal sealed class UseCaseFunction : AIFunction
         this.dispatcher = dispatcher;
         result = contracts[0].GetGenericArguments()[0];
         readsOnly = contracts[0].GetGenericTypeDefinition() == typeof(IQuery<>);
+        actingPersons = [.. Json.GetTypeInfo(request).Properties.Where(IsActingPerson).Select(property => property.Name)];
         Name = SnakeCase(request.Name);
         Description = description;
         JsonSchema = Schema(request);
@@ -72,11 +78,34 @@ internal sealed class UseCaseFunction : AIFunction
     {
         Ensure.That(arguments).IsNotNull();
 
+        var values = new Dictionary<string, object?>(arguments);
+        if (actingPersons.Count > 0)
+        {
+            var subject = ToolAccess.Subject();
+            if (!subject.HasValue)
+            {
+                return $"Refused: {request.Name} acts for the signed-in caller, and this call has no caller whose access token names a person, so it is not sent.";
+            }
+
+            // The acting person is the caller, whatever the model sent under that name, in whatever case.
+            foreach (var key in values.Keys.Where(key => actingPersons.Contains(
+                key,
+                StringComparer.OrdinalIgnoreCase)).ToList())
+            {
+                values.Remove(key);
+            }
+
+            foreach (var name in actingPersons)
+            {
+                values[name] = subject.Value;
+            }
+        }
+
         object? message;
         try
         {
             message = JsonSerializer.SerializeToElement(
-                new Dictionary<string, object?>(arguments),
+                values,
                 Json).Deserialize(
                 request,
                 Json);
@@ -191,6 +220,38 @@ internal sealed class UseCaseFunction : AIFunction
             property.IsRequired = true;
         }
     }
+
+    /// <summary>
+    /// Reads an acting person (<see cref="ActingPersonAttribute"/>) from the Guid the caller's subject is written as,
+    /// through the value object's own <c>From(Guid)</c>.
+    /// </summary>
+    private static void ActingPersonsFromTheirGuid(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
+
+        foreach (var property in typeInfo.Properties.Where(property => IsActingPerson(property) && DispatcherTool.IsGuidValueObject(property.PropertyType)))
+        {
+            property.CustomConverter = (JsonConverter)Activator.CreateInstance(typeof(ValueObjectJsonConverter<,>).MakeGenericType(
+                property.PropertyType,
+                typeof(Guid)))!;
+        }
+    }
+
+    /// <summary>Leaves every acting person (<see cref="ActingPersonAttribute"/>) out of the schema: the model never fills one.</summary>
+    private static void ActingPersonsLeftOut(JsonTypeInfo typeInfo)
+    {
+        if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
+
+        for (var index = typeInfo.Properties.Count - 1; index >= 0; index--)
+        {
+            if (IsActingPerson(typeInfo.Properties[index]))
+            {
+                typeInfo.Properties.RemoveAt(index);
+            }
+        }
+    }
+
+    private static bool IsActingPerson(JsonPropertyInfo property) => property.AttributeProvider is PropertyInfo info && DispatcherTool.IsActingPerson(info);
 
     /// <summary>Describes an <see cref="Option{T}"/> property as a property of its value's type, for the schema only.</summary>
     private static void OptionsAsTheirValues(JsonTypeInfo typeInfo)

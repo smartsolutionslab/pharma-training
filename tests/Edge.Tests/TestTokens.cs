@@ -31,11 +31,16 @@ public static class TestTokens
     }
 
     /// <summary>An access token for a user of the realm, by name.</summary>
-    public static string For(string username) =>
+    public static string For(string username) => For(username, Audience);
+
+    /// <summary>An access token for a user of the realm, by name, for another audience (the edge's own client's, say).</summary>
+    public static string For(
+        string username,
+        string audience) =>
         new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = EdgeHost.Authority,
-            Audience = Audience,
+            Audience = audience,
             Subject = new ClaimsIdentity([new Claim("preferred_username", username)]),
             Expires = TimeProvider.System.GetUtcNow().AddMinutes(5).UtcDateTime,
             SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.HmacSha256),
