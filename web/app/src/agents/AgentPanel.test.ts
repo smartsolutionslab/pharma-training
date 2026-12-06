@@ -92,7 +92,7 @@ test('the answer appears while it streams, after the tool call the agent made an
 
   expect(await within(messages).findByText('The tool said: 3')).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
-  expect(screen.getByRole('status')).toHaveTextContent('');
+  expect(screen.getByRole('status')).toHaveTextContent('Antwort von assistant: The tool said: 3');
   expect(screen.getByRole('textbox', { name: 'Nachricht' })).toHaveValue('');
 }, 20_000);
 
@@ -221,6 +221,26 @@ test('a new conversation cannot start while an answer streams, only once the run
   run.send({ type: 'TEXT_MESSAGE_END', messageId: 'answer-1' }, finished('run-1'));
   run.close();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Neues Gespräch' })).toBeEnabled());
+});
+
+test('a completed answer is announced once in the status region, not while it streams', async () => {
+  const run = eventStream();
+  fetchMock.mockResolvedValueOnce(run.response);
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('one two three');
+  run.send(started('run-1'), { type: 'TEXT_MESSAGE_START', messageId: 'answer-1', role: 'assistant' });
+  run.send({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer-1', delta: 'Three ' });
+  expect(await screen.findByText('Three')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('Antwortet …');
+  expect(screen.getByRole('status')).not.toHaveTextContent('Three');
+
+  run.send({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer-1', delta: 'words.' });
+  run.send({ type: 'TEXT_MESSAGE_END', messageId: 'answer-1' }, finished('run-1'));
+  run.close();
+
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Antwort von assistant: Three words.'));
+  expect(screen.getByRole('status')).not.toHaveTextContent('Antwortet');
 });
 
 test('a run the host ends with an error event is shown as an alert, and the panel can send again', async () => {

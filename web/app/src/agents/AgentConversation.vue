@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { contentToText } from '@ag-ui/client';
 import { useForm } from 'vee-validate';
-import { computed, useId } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,20 @@ const { defineField, errors, handleSubmit, resetForm } = useForm({
 });
 const [message, messageAttributes] = defineField('message');
 const field = useId();
+
+// A screen reader hears each answer once, when its run has ended: the status region says "Answering…" while the answer
+// streams, then the whole answer, never each streamed piece. A run that failed is announced by its alert instead.
+const announcement = ref('');
+watch(running, (now, before) => {
+  if (now) {
+    announcement.value = '';
+    return;
+  }
+  const answer = entries.value.findLast((entry) => entry.kind === 'answer');
+  if (before && !failure.value && answer?.kind === 'answer') {
+    announcement.value = t('agents.answered', { agent, answer: answer.text });
+  }
+});
 
 const submit = handleSubmit(async (values) => {
   resetForm();
@@ -98,6 +112,7 @@ const entries = computed(() => {
     </ol>
     <p role="status" class="text-sm text-muted-foreground">
       <template v-if="running">{{ t('agents.answering') }}</template>
+      <span v-else class="sr-only">{{ announcement }}</span>
     </p>
     <p v-if="failure" role="alert" class="text-sm text-destructive">{{ messageText(failure) }}</p>
     <form novalidate class="flex flex-col gap-2" @submit="submit">

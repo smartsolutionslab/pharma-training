@@ -165,6 +165,7 @@ export const de = {
     running: 'Läuft …',
     result: 'Ergebnis: {result}',
     answering: 'Antwortet …',
+    answered: 'Antwort von {agent}: {answer}',
     failed: 'Der Assistent konnte nicht antworten.',
     message: 'Nachricht',
     messageRequired: 'Schreiben Sie zuerst eine Nachricht.',
