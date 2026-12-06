@@ -136,6 +136,31 @@ public class BoardJanitorTests
         ]);
     }
 
+    /// <summary>
+    /// #630 review, third round (approved by the owner): a claim whose pull request is open is mended as well. A janitor run
+    /// that failed half-way through restoring a racing claim, before that claim opened its pull request, left it without
+    /// its label, in Todo and without an executor, and the open pull request kept the first pass away from it.
+    /// </summary>
+    [Fact]
+    public async Task An_active_claim_with_an_open_pull_request_that_lost_its_label_and_fields_gets_them_back()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", labelled: false, executor: null);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+        board.PullRequestOpenFrom("agent/130");
+        board.OpenPullRequests("agent/130");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBe(
+        [
+            $"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed",
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed",
+            "project item-edit --id item-130 --project-id project --field-id executor --text claude-cloud/lane-backend",
+        ]);
+    }
+
     /// <summary>A Status a person gives an active claim, such as In Review, and an Executor already set stay as they are.</summary>
     [Fact]
     public async Task An_active_claim_whose_status_a_person_set_is_left_as_it_is()
@@ -448,6 +473,15 @@ public class BoardJanitorTests
             Answer(
                 $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
                 new JsonArray());
+        }
+
+        /// <summary>Answers the first pass's lookup of the branch's open pull requests with one, under review.</summary>
+        public void PullRequestOpenFrom(
+            string branch)
+        {
+            Answer(
+                $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
+                new JsonArray(new JsonObject { ["number"] = 500, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = branch } }));
         }
 
         /// <summary>Pushes the branch the first time anything is deleted through <c>gh api</c>, as a claim racing the janitor would.</summary>
