@@ -113,6 +113,45 @@ public class BoardJanitorTests
         board.Writes().ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// #632: a parked branch whose pull request is still open is not a claim, so a label left on its issue comes off. A
+    /// release or escalation that stopped between parking and unlabelling, or a label put back by a run that raced the
+    /// release, left it on for good: the open pull request kept the first pass away, the branch the second.
+    /// </summary>
+    [Fact]
+    public async Task A_parked_branch_with_an_open_pull_request_loses_the_label_left_on_its_issue()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.PushBranchAsync("agent/130", "chore(board): release #130", Now - 600);
+        board.PullRequestOpenFrom("agent/130");
+        board.OpenPullRequests("agent/130");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        board.Writes().ShouldNotContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
+    }
+
+    /// <summary>
+    /// #632: a branch that appears while the second pass frees a claim gets the label back only if it holds a claim. One
+    /// that appears parked, a release racing the janitor, holds none.
+    /// </summary>
+    [Fact]
+    public async Task A_branch_that_appears_parked_while_the_label_is_removed_does_not_get_the_label_back()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.PushBranchOnDeleteAsync("agent/130", "chore(board): release #130");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        board.Writes().ShouldNotContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
+    }
+
     /// <summary>A claim that pushes the branch while the label is being removed is a claim: its label goes back on.</summary>
     [Fact]
     public async Task A_branch_that_appears_while_the_label_is_removed_gets_its_label_back()
@@ -396,6 +435,15 @@ public class BoardJanitorTests
             Answer(
                 $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
                 new JsonArray());
+        }
+
+        /// <summary>Answers the first pass's lookup of the branch's open pull requests with one, under review.</summary>
+        public void PullRequestOpenFrom(
+            string branch)
+        {
+            Answer(
+                $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
+                new JsonArray(new JsonObject { ["number"] = 500, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = branch } }));
         }
 
         /// <summary>Pushes the branch the first time anything is deleted through <c>gh api</c>, as a claim racing the janitor would.</summary>
