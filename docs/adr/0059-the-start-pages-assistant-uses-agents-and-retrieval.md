@@ -85,6 +85,14 @@ as they do to chat.
     `ToolRequestsTakeTheActorFromTheCaller` fails a blank reason, one that does not name the handler (the one type in
     the request's assembly implementing `ICommandHandler` or `IQueryHandler` for it), and a request with no handler,
     and quotes the reason in every message (#639).
+  - A chosen person comes from the request: every endpoint that sends the request takes it from its route, query or
+    body; an endpoint that fills it from the token makes it the caller's own, so it is `[ActingPerson]`.
+    `ChosenPersonsComeFromTheRequest` reads each host's API descriptions (a parameter bound from the path, query, form
+    or body named like the member, ignoring case and a trailing `Id`, or a top-level property of the body so named; a
+    header, a service, the `ClaimsPrincipal` or a type that binds itself does not count) and fails an endpoint left out
+    of the OpenAPI document, whose parameters cannot be read. It shows the endpoint *can* take the person from the
+    request, not that its lambda does: an endpoint that binds `{learner}` and then uses the token anyway is not caught,
+    and review checks it (#639).
   - Chosen persons in production, each with its reason (a pull request that adds a `[ChosenPerson]` adds its row):
 
     | Request | Member | Reason |
