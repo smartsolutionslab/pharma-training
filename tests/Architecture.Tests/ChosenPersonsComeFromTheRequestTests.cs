@@ -157,6 +157,16 @@ public class ChosenPersonsComeFromTheRequestTests
     }
 
     [Fact]
+    public async Task A_chosen_person_in_a_nested_record_taken_from_a_flat_body_passes_the_rule()
+    {
+        var violations = await ViolationsAsync();
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeChosenInANestedRecordFromAFlatBody),
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_learner_elsewhere_in_the_body_does_not_fill_a_chosen_person_in_a_nested_record()
     {
         var violations = await ViolationsAsync();
@@ -230,6 +240,9 @@ public class ChosenPersonsComeFromTheRequestTests
         app.MapGet("/probe/upper-case/{learnerID}", (Guid learnerID) => learnerID)
             .RequireAuthorization()
             .Sends<ProbeChosenFromAnUpperCaseId>();
+        app.MapPost("/probe/flat-assignments", (ProbeAssignmentBody body) => body.Learner)
+            .RequireAuthorization()
+            .Sends<ProbeChosenInANestedRecordFromAFlatBody>();
         app.MapPost("/probe/mentorships", (ProbeUnrelatedLearnerBody body) => body.Mentorship.Learner)
             .RequireAuthorization()
             .Sends<ProbeChosenInANestedRecordBesideAnUnrelatedLearner>();

@@ -21,7 +21,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// makes (the project's own types, through options, nullables, arrays, collections and dictionaries' values, each type
 /// once), and is named by its path from the request (<c>Assignment.Learner</c>).
 /// It reads the parameters and binding sources each service host's API descriptions give the endpoint, matching a route,
-/// query or form parameter by the member's own name, and a body by the member's path from the request, each name ignoring
+/// query or form parameter by the member's own name, and a body by a trailing part of the member's path from the request
+/// (<c>assignment.learner</c> or a flat <c>learner</c>, never <c>mentorship.learner</c>), each name ignoring
 /// case and one trailing <c>Id</c> in any case; a
 /// header, a service, a <c>ClaimsPrincipal</c> or a type that binds itself does not count, and an endpoint left out of
 /// the OpenAPI document cannot be read and fails. It shows the endpoint can take the person from the request, not that
@@ -114,8 +115,9 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
     }
 
     /// <summary>
-    /// A route, query or form parameter named like the member, or a body holding the member at its path from the request
-    /// (<c>Assignment.Learner</c> as <c>assignment.learner</c>), so a learner elsewhere in the body does not count.
+    /// A route, query or form parameter named like the member, or a body holding the member at a trailing part of its path
+    /// from the request: <c>Assignment.Learner</c> as <c>assignment.learner</c>, or as a flat body's <c>learner</c> the
+    /// endpoint builds the assignment from. A learner elsewhere in the body (<c>mentorship.learner</c>) does not count.
     /// </summary>
     private static bool TakesFromTheRequest(
         ApiParameterDescription parameter,
@@ -129,12 +131,17 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
                 member);
         }
 
+        var segments = path.Split('.');
         return parameter.Source == BindingSource.Body
             && parameter.Type is not null
-            && Within(parameter.Type).Any(body => HasPath(
-                body,
-                path.Split('.')));
+            && Within(parameter.Type).Any(body => HoldsATrailingPart(body, segments));
     }
+
+    /// <summary>Whether the body has, from its root, the whole path or a trailing part of it (<c>Learner</c> of <c>Assignment.Learner</c>).</summary>
+    private static bool HoldsATrailingPart(
+        Type body,
+        string[] segments) =>
+        Enumerable.Range(0, segments.Length).Any(start => HasPath(body, segments.AsSpan(start)));
 
     /// <summary>Whether the type has a property named like the path's first segment, and its value, through options and collections, the rest.</summary>
     private static bool HasPath(
