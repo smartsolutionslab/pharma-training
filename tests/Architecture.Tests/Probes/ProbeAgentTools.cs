@@ -1,0 +1,16 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using Microsoft.Extensions.AI;
+
+namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes;
+
+/// <summary>An agent's tools as a module makes them, for the rules that read tool requests from compiled code.</summary>
+public static class ProbeAgentTools
+{
+    public static IReadOnlyList<AIFunction> All(IDispatcher dispatcher) =>
+    [
+        DispatcherTool.For<ProbeToolCommand>(dispatcher, "Changes something."),
+        DispatcherTool.For<ProbeToolQueryTakingTheActorFromTheModel>(dispatcher, "Asks for someone the model names."),
+        DispatcherTool.For<ProbeToolQueryTakingTheActorFromTheCaller>(dispatcher, "Asks for the caller."),
+    ];
+}

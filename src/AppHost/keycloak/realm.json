@@ -114,13 +114,14 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
       "protocolMappers": [
         {
-          "name": "api-audience",
+          "name": "agents-audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "config": {
-            "included.client.audience": "pharma-training-api",
+            "included.custom.audience": "pharma-training-agents",
             "access.token.claim": "true",
             "id.token.claim": "false"
           }

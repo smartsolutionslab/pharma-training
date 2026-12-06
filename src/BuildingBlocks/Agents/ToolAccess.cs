@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -12,6 +13,24 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 /// </summary>
 internal static class ToolAccess
 {
+    /// <summary>
+    /// The signed-in caller's subject, the person a request's <see cref="ActingPersonAttribute"/> member names: the access
+    /// token's <c>sub</c>, or <see cref="ClaimTypes.NameIdentifier"/> where the handler mapped it, a Guid other than the
+    /// empty one. None outside an HTTP request, for a caller not signed in, or for a subject that is no such Guid.
+    /// </summary>
+    public static Option<Guid> Subject()
+    {
+        var user = new HttpContextAccessor().HttpContext?.User;
+        if (user?.Identity?.IsAuthenticated != true) return Option<Guid>.None;
+
+        var subject = new[] { "sub", ClaimTypes.NameIdentifier }
+            .Select(type => user.FindFirst(type)?.Value)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        if (Guid.TryParse(subject, out var person) && person != Guid.Empty) return Option<Guid>.Some(person);
+
+        return Option<Guid>.None;
+    }
+
     /// <summary>Why the request may not be sent for this caller, or null when it may.</summary>
     public static async Task<string?> RefusalAsync(Type request)
     {

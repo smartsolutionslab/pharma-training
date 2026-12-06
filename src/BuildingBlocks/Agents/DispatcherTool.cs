@@ -1,3 +1,4 @@
+using System.Reflection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using Microsoft.Extensions.AI;
 
@@ -44,10 +45,45 @@ public static class DispatcherTool
             problems.Add($"{request.FullName} is not a command or a query; an agent's tool is a record that implements ICommand<T> or IQuery<T>.");
         }
 
+        problems.AddRange(ActingPersons(request)
+            .Where(property => !IsGuidValueObject(property.PropertyType))
+            .Select(property => $"{request.FullName} has the acting person {property.Name} of type {property.PropertyType.Name}, which no caller's subject can become: an acting person is a value object over a Guid, IValueObject<Guid> with public static {property.PropertyType.Name} From(Guid value)."));
         problems.AddRange(OptionsInCollections(request, string.Empty, [])
             .Select(property => $"{request.FullName} has an Option inside a collection or dictionary at {property}: a tool's schema describes an absent value only as a property of its own (required, null when absent), so make it one or leave the Option out."));
         return problems;
     }
+
+    /// <summary>
+    /// Whether the property names the person the request acts for: it, or the constructor parameter of its name (a
+    /// record's positional parameter), is marked <see cref="ActingPersonAttribute"/>.
+    /// </summary>
+    public static bool IsActingPerson(PropertyInfo property)
+    {
+        Ensure.That(property).IsNotNull();
+
+        return property.IsDefined(typeof(ActingPersonAttribute), inherit: true)
+            || (property.DeclaringType?.GetConstructors() ?? [])
+                .SelectMany(constructor => constructor.GetParameters())
+                .Any(parameter => string.Equals(
+                    parameter.Name,
+                    property.Name,
+                    StringComparison.OrdinalIgnoreCase) && parameter.IsDefined(
+                        typeof(ActingPersonAttribute),
+                        inherit: true));
+    }
+
+    /// <summary>The request's own properties that name the person it acts for, which a tool binds from its caller.</summary>
+    internal static IReadOnlyList<PropertyInfo> ActingPersons(Type request) =>
+        [.. request.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0 && IsActingPerson(property))];
+
+    /// <summary>A value object over a Guid that a caller's subject can become: a class with <c>public static T From(Guid value)</c>.</summary>
+    public static bool IsGuidValueObject(Type type) =>
+        type.IsClass
+        && typeof(IValueObject<Guid>).IsAssignableFrom(type)
+        && type.GetMethod(
+            "From",
+            BindingFlags.Public | BindingFlags.Static,
+            [typeof(Guid)])?.ReturnType == type;
 
     /// <summary>The <c>ICommand&lt;T&gt;</c> or <c>IQuery&lt;T&gt;</c> the type implements.</summary>
     internal static IReadOnlyList<Type> Contracts(Type request) =>
@@ -64,7 +100,7 @@ public static class DispatcherTool
             yield break;
         }
 
-        foreach (var property in type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0).OrderBy(property => property.MetadataToken))
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0).OrderBy(property => property.MetadataToken))
         {
             var name = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
             var propertyType = IsOption(property.PropertyType) ? property.PropertyType.GetGenericArguments()[0] : property.PropertyType;
