@@ -6,7 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// <summary>
 /// Editorial and Compliance as the assistant's handlers reach them in the evals, without the edge: the search answers
 /// the example's own passages whatever the model asked, and Compliance answers the records of
-/// <see cref="AssistantExamples.Pharmacy"/>, refusing any other pharmacy as a non-member's (<c>module-not-found</c>).
+/// <see cref="AssistantExamples.Pharmacy"/> a page at a time, as the host does, refusing any other pharmacy as a
+/// non-member's (<c>module-not-found</c>).
 /// </summary>
 public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto> passages)
     : ICourseContent, IMyAssignments, ITeamCompliance
@@ -33,7 +34,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         {
             var courses = AssistantExamples.OpenCourses;
             result = Success(new PagedResult<AssistantOpenCourseDto>(
-                courses,
+                [.. courses.Skip(page.Skip(pageSize)).Take(pageSize.Value)],
                 courses.Count,
                 page.Value,
                 pageSize.Value));
@@ -55,7 +56,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         if (pharmacy == AssistantExamples.Pharmacy)
         {
             var members = new PagedResult<AssistantOverdueMemberDto>(
-                AssistantExamples.OverdueMembers,
+                [.. AssistantExamples.OverdueMembers.Skip(page.Skip(pageSize)).Take(pageSize.Value)],
                 AssistantExamples.TeamMembers,
                 page.Value,
                 pageSize.Value);
