@@ -559,6 +559,33 @@ describe('a call the agent asks the user to confirm', () => {
     expect(within(confirmation).getAllByRole('list')).toHaveLength(1);
   });
 
+  // #661: a confirmation that appears takes the focus, so a keyboard or screen reader user lands on it; once it is
+  // answered, the focus goes back to the message field rather than falling to the page's body.
+  test('a confirmation that appears takes the focus', async () => {
+    await askedToConfirm();
+
+    const confirmation = await screen.findByRole('region', { name: 'Confirm assign_course' });
+    await waitFor(() => expect(confirmation).toContainElement(document.activeElement as HTMLElement | null));
+  });
+
+  test.each(['Confirm assign_course', 'Decline assign_course'])(
+    'after %s the focus goes back to the message field',
+    async (button) => {
+      const resumed = eventStream();
+      await askedToConfirm(JSON.stringify(assignment), resumed.response);
+
+      await userEvent.click(await screen.findByRole('button', { name: button }));
+      resumed.send(started('run-2'), ...text('answer-2', 'Done.'), finished('run-2'));
+      resumed.close();
+
+      expect(await screen.findByText('Done.')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Confirm assign_course' })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+    },
+  );
+
   test('Confirm posts a run whose resume approves that call with its name and arguments, then shows its result and answer', async () => {
     const resumed = eventStream();
     await askedToConfirm(JSON.stringify(assignment), resumed.response);
