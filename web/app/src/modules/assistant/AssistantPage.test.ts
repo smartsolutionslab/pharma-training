@@ -20,6 +20,26 @@ vi.mock('@/auth/accessToken', () => ({ accessToken: () => 'token-of-developer' }
 
 const fetchMock = vi.fn<typeof fetch>();
 
+/** The developer's memberships, as GET /organisation/pharmacies/mine answers them. */
+const markt: MyPharmacyDto = {
+  id: '0198c1a0-0000-7000-8000-0000000000a1',
+  name: 'Apotheke am Markt',
+  membershipId: '0198c1a0-0000-7000-8000-0000000000b1',
+  role: 'Manager',
+  jobFunction: 'Pharmacist',
+  canManageMembers: true,
+  canAssignCourses: true,
+};
+const dom: MyPharmacyDto = {
+  id: '0198c1a0-0000-7000-8000-0000000000a2',
+  name: 'Apotheke am Dom',
+  membershipId: '0198c1a0-0000-7000-8000-0000000000b2',
+  role: 'Manager',
+  jobFunction: 'Pharmacist',
+  canManageMembers: true,
+  canAssignCourses: true,
+};
+
 /** A run as the host streams it when it has nothing to say: started and finished. */
 function emptyRun() {
   const events = [
@@ -29,6 +49,29 @@ function emptyRun() {
   return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
     headers: { 'Content-Type': 'text/event-stream' },
   });
+}
+
+/**
+ * The host: the user's memberships at GET /organisation/pharmacies/mine, and every run of the assistant as `run` streams
+ * it.
+ */
+function host(memberships: MyPharmacyDto[], run: () => Response): typeof fetch {
+  return (input) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/organisation/pharmacies/mine') {
+      return Promise.resolve(
+        Response.json({ items: memberships, totalCount: memberships.length, page: 1, pageSize: 100 }),
+      );
+    }
+    return Promise.resolve(run());
+  };
+}
+
+/** The states the runs of the assistant posted, in order; other requests (the memberships) are left out. */
+function runStates(): unknown[] {
+  return fetchMock.mock.calls
+    .filter(([input]) => new URL(String(input), 'http://localhost').pathname === '/api/agents/assistant')
+    .map(([, init]) => (JSON.parse(String(init?.body)) as { state?: unknown }).state);
 }
 
 /** The state the n-th run posted. */
@@ -55,6 +98,7 @@ afterEach(() => {
 });
 
 test('the panel sends the selected pharmacy as its state, and no pharmacy once none is selected', async () => {
+  fetchMock.mockImplementation(host([{ ...markt, id: '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b' }, dom], emptyRun));
   const pinia = createPinia();
   const selected = useSelectedPharmacyStore(pinia);
   selected.choose('019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b');
@@ -75,25 +119,6 @@ test('the panel sends the selected pharmacy as its state, and no pharmacy once n
 // page describes the argument to its panel: the selected pharmacy by its name, any other value as a warning that it is
 // not the selected pharmacy, with Decline only. The memberships come from GET /organisation/pharmacies/mine.
 describe('the confirmation of assign_course names the pharmacy it assigns in', () => {
-  const markt: MyPharmacyDto = {
-    id: '0198c1a0-0000-7000-8000-0000000000a1',
-    name: 'Apotheke am Markt',
-    membershipId: '0198c1a0-0000-7000-8000-0000000000b1',
-    role: 'Manager',
-    jobFunction: 'Pharmacist',
-    canManageMembers: true,
-    canAssignCourses: true,
-  };
-  const dom: MyPharmacyDto = {
-    id: '0198c1a0-0000-7000-8000-0000000000a2',
-    name: 'Apotheke am Dom',
-    membershipId: '0198c1a0-0000-7000-8000-0000000000b2',
-    role: 'Manager',
-    jobFunction: 'Pharmacist',
-    canManageMembers: true,
-    canAssignCourses: true,
-  };
-
   /** A run that ends asking the user to confirm assign_course in the given pharmacy. */
   function askingToConfirm(pharmacy: string) {
     const args = {
@@ -120,22 +145,21 @@ describe('the confirmation of assign_course names the pharmacy it assigns in', (
     });
   }
 
-  /** The host: the user's memberships, and a run of the assistant that asks to confirm assign_course there. */
-  function hostAsking(pharmacy: string): typeof fetch {
-    return (input) => {
-      const url = new URL(String(input), 'http://localhost');
-      if (url.pathname === '/api/organisation/pharmacies/mine') {
-        return Promise.resolve(Response.json({ items: [markt, dom], totalCount: 2, page: 1, pageSize: 100 }));
-      }
-      return Promise.resolve(askingToConfirm(pharmacy));
-    };
-  }
-
-  async function renderAsked(pharmacy: string) {
+  /**
+   * Renders the page for a member of the pharmacies, with the one chosen in the store (none: nothing stored), and asks
+   * the assistant, whose run asks to confirm assign_course in the pharmacy.
+   */
+  async function renderAsked(
+    pharmacy: string,
+    memberships: MyPharmacyDto[] = [markt, dom],
+    chosen: string | null = markt.id,
+  ) {
     setLanguage('en-GB', { remember: false });
-    fetchMock.mockImplementation(hostAsking(pharmacy));
+    fetchMock.mockImplementation(host(memberships, () => askingToConfirm(pharmacy)));
     const pinia = createPinia();
-    useSelectedPharmacyStore(pinia).choose(markt.id);
+    if (chosen !== null) {
+      useSelectedPharmacyStore(pinia).choose(chosen);
+    }
     render(AssistantPage, {
       global: { plugins: [pinia, [VueQueryPlugin, { queryClient: new QueryClient() }]] },
     });
@@ -165,5 +189,50 @@ describe('the confirmation of assign_course names the pharmacy it assigns in', (
     await waitFor(() => expect(pharmacyShown(confirmation)).toMatch(/not the selected pharmacy/i));
     expect(within(confirmation).queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
     expect(within(confirmation).getByRole('button', { name: 'Decline assign_course' })).toBeInTheDocument();
+  });
+
+  // #654 review round 2: a user with one membership works in it without choosing (useCurrentPharmacy), so the store
+  // holds nothing; the confirmation still names that pharmacy and offers Confirm.
+  test('a user with one pharmacy, which they never chose, sees it by its name and can confirm', async () => {
+    const confirmation = await renderAsked(markt.id, [markt], null);
+
+    await waitFor(() => expect(pharmacyShown(confirmation)).toBe('Apotheke am Markt'));
+    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course' })).toBeInTheDocument();
+  });
+
+  test('a member of several pharmacies sees the one they chose by its name and can confirm, as before', async () => {
+    const confirmation = await renderAsked(dom.id, [markt, dom], dom.id);
+
+    await waitFor(() => expect(pharmacyShown(confirmation)).toBe('Apotheke am Dom'));
+    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course' })).toBeInTheDocument();
+  });
+});
+
+// #654 review round 2: the run's state names the pharmacy the user works in, the current one of useCurrentPharmacy:
+// their only membership, which nothing writes to the store, or the one they chose among several.
+describe('the run carries the pharmacy the user works in', () => {
+  async function renderAndSay(memberships: MyPharmacyDto[], chosen: string | null) {
+    setLanguage('en-GB', { remember: false });
+    fetchMock.mockImplementation(host(memberships, emptyRun));
+    const pinia = createPinia();
+    if (chosen !== null) {
+      useSelectedPharmacyStore(pinia).choose(chosen);
+    }
+    render(AssistantPage, { global: { plugins: [pinia, [VueQueryPlugin, { queryClient: new QueryClient() }]] } });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Which courses are overdue?');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(runStates()).toHaveLength(1));
+  }
+
+  test('a user with one pharmacy, which they never chose, sends it as the run state', async () => {
+    await renderAndSay([markt], null);
+
+    expect(runStates()[0]).toEqual({ pharmacyId: markt.id });
+  });
+
+  test('a member of several pharmacies sends the one they chose as the run state, as before', async () => {
+    await renderAndSay([markt, dom], dom.id);
+
+    expect(runStates()[0]).toEqual({ pharmacyId: dom.id });
   });
 });
