@@ -1,4 +1,4 @@
-# 0061: Rollback is a redeploy of an earlier commit
+# 0062: Rollback is a redeploy of an earlier commit
 
 **Status:** Accepted (owner, B12 on #114, 2026-11-21; written for #451). The steps below are to be tried against staging
 (#451); what production adds is checked once #129 has deployed it.

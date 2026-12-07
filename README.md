@@ -452,7 +452,7 @@ The first deploy with Service Bus ([ADR 0053](docs/adr/0053-deployed-messaging-r
 
 ### Roll back
 
-A deploy replaces every Container App's revision; the previous ones stay listed and can be activated, but the database stays where the newer revision left it. The decision, what a rollback does to Keycloak's realm and to messages in flight, and the steps with their checks are [ADR 0061](docs/adr/0061-rollback-is-a-redeploy-of-an-earlier-commit.md).
+A deploy replaces every Container App's revision; the previous ones stay listed and can be activated, but the database stays where the newer revision left it. The decision, what a rollback does to Keycloak's realm and to messages in flight, and the steps with their checks are [ADR 0062](docs/adr/0062-rollback-is-a-redeploy-of-an-earlier-commit.md).
 
 - **Deploy an earlier commit:** tag it and run `deploy.yml` at that tag, `git tag deploy/<name> <commit> && git push origin deploy/<name> && gh workflow run deploy.yml --ref deploy/<name>`. The commit must already have `deploy.yml`. It goes through staging and production's approval like any deploy.
 - **One app, at once:** `az containerapp revision list -g <resource group> -n <app> -o table`, then `az containerapp revision copy -g <resource group> -n <app> --from-revision <revision>` makes a new revision from the earlier one. The next deploy replaces it again.
