@@ -1,5 +1,6 @@
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { cleanup, render, screen, within } from '@testing-library/vue';
+import userEvent from '@testing-library/user-event';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -65,10 +66,20 @@ vi.mock('@/api/generated', async (importOriginal) => {
   );
 });
 
-const { examples, emptyExamples } = data;
+const { examples, emptyExamples, assistantRun } = data;
 
 // Whatever else asks the host waits for an answer that never comes.
-vi.stubGlobal('fetch', () => new Promise<Response>(() => undefined));
+const never = () => new Promise<Response>(() => undefined);
+vi.stubGlobal('fetch', never);
+afterEach(() => {
+  vi.stubGlobal('fetch', never);
+});
+
+/** The assistant's run of the example data, as the host streams it: one server-sent event per AG-UI event. */
+const conversation = () =>
+  new Response(assistantRun.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
 
 // Without Vitest's globals, Testing Library does not unmount between tests by itself.
 afterEach(cleanup);
@@ -119,6 +130,14 @@ const showsTheBlocks = () => {
   );
   expect(within(screen.getByRole('region', { name: t('home.team.title') })).getAllByRole('term')).toHaveLength(2);
 };
+// The assistant (#617) heads the page once the memberships are known; its conversation streams over AG-UI, outside
+// the generated client, and starts empty.
+const showsTheAssistant = () =>
+  expect(
+    within(screen.getByRole('region', { name: t('home.assistant.title') })).getByRole('textbox', {
+      name: t('agents.message'),
+    }),
+  ).toBeInTheDocument();
 const showsTheEditorsBlock = () =>
   expect(within(screen.getByRole('region', { name: t('home.editorial.title') })).getAllByRole('listitem')).toHaveLength(
     4,
@@ -154,6 +173,19 @@ describe.each(languages)('in %s', (language) => {
     shown.examples = examples;
     const container = await renderPage();
     showsTheBlocks();
+    showsTheAssistant();
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  // The conversation itself: a message sent, the run of the example data played back as the host streams it.
+  test('the start page passes axe with a conversation with the assistant', async () => {
+    shown.examples = examples;
+    vi.stubGlobal('fetch', async () => conversation());
+    const container = await renderPage();
+    await userEvent.type(screen.getByRole('textbox', { name: t('agents.message') }), 'Was ist offen?');
+    await userEvent.click(screen.getByRole('button', { name: t('agents.send') }));
+    expect(await screen.findByText(/vier Schulungen offen/)).toBeInTheDocument();
 
     expect(await axe(container)).toHaveNoViolations();
   });

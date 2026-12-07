@@ -92,3 +92,28 @@ export const emptyExamples: Record<string, unknown> = {
   useGetCompliancePharmaciesIdMatrix: matrix(0, 0, 0),
   useGetEditorialCourseVersions: { items: [], totalCount: 0, page: 1, pageSize: 5 },
 };
+
+/**
+ * A conversation with the assistant (#617), as POST /agents/assistant streams it over AG-UI, outside the generated
+ * client: the agent calls a tool, reads its result and answers. The axe check sends a message and plays these events back.
+ */
+export const assistantRun: object[] = [
+  { type: 'RUN_STARTED', threadId: 'thread-1', runId: 'run-1' },
+  {
+    type: 'TOOL_CALL_START',
+    toolCallId: 'call-1',
+    toolCallName: 'search_course_content',
+    parentMessageId: 'message-1',
+  },
+  { type: 'TOOL_CALL_ARGS', toolCallId: 'call-1', delta: JSON.stringify({ question: 'Was ist offen?' }) },
+  { type: 'TOOL_CALL_END', toolCallId: 'call-1' },
+  { type: 'TOOL_CALL_RESULT', messageId: 'result-1', toolCallId: 'call-1', content: '{"passages":[]}', role: 'tool' },
+  { type: 'TEXT_MESSAGE_START', messageId: 'answer-1', role: 'assistant' },
+  {
+    type: 'TEXT_MESSAGE_CONTENT',
+    messageId: 'answer-1',
+    delta: 'Ihnen sind vier Schulungen offen; Hygiene in der Apotheke ist überfällig.',
+  },
+  { type: 'TEXT_MESSAGE_END', messageId: 'answer-1' },
+  { type: 'RUN_FINISHED', threadId: 'thread-1', runId: 'run-1' },
+];

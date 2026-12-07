@@ -413,19 +413,6 @@ test('a block the host fails says so, and the others still show', async () => {
   await vi.waitFor(() => expect(courses.getAllByRole('listitem')).toHaveLength(3));
 });
 
-// The top of the page is the AI assistant's (#617): the heading, then the place kept for it, empty until it comes.
-test('the top of the start page is kept free for the assistant, with nothing shown in it yet', async () => {
-  answer([managerOfMarkt]);
-  renderHome('developer');
-  await screen.findByRole('region', { name: t('home.team.title') });
-
-  const main = screen.getByRole('main');
-  const kept = main.querySelector('[data-slot="assistant"]');
-  expect(kept).not.toBeNull();
-  expect(kept?.previousElementSibling).toBe(screen.getByRole('heading', { level: 1 }));
-  expect(kept?.textContent).toBe('');
-});
-
 test('in English the role blocks speak English', async () => {
   setLanguage('en-GB', { remember: false });
   answer([managerOfMarkt]);
@@ -445,4 +432,210 @@ test('in English the role blocks speak English', async () => {
   const editorial = within(await screen.findByRole('region', { name: 'In editing' }));
   expect(await editorial.findByRole('region', { name: '2 drafts' })).toBeInTheDocument();
   expect(editorial.getByRole('region', { name: 'One awaiting review or release' })).toBeInTheDocument();
+});
+
+// The start page's main element is the AI assistant (#617): the same agent panel as the assistant's page, over AG-UI at
+// POST /api/agents/assistant, which a test answers with a stream it sends itself. Its runs carry the pharmacy the user
+// works in as their state, as on the assistant's page; what the agent may do the host's policies decide.
+
+const assistant = () => screen.queryByRole('region', { name: 'KI-Assistent' });
+
+/** The host's side of a run, as POST /agents/{name} streams it: AG-UI events, one server-sent event each. */
+function eventStream() {
+  const encoder = new TextEncoder();
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      stream = controller;
+    },
+  });
+  return {
+    response: new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+    send: (...events: object[]) => {
+      events.forEach((event) => stream?.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)));
+    },
+    close: () => stream?.close(),
+  };
+}
+
+const started = { type: 'RUN_STARTED', threadId: 'thread-1', runId: 'run-1' };
+const finished = { type: 'RUN_FINISHED', threadId: 'thread-1', runId: 'run-1' };
+
+const isRun = (input: RequestInfo | URL) =>
+  new URL(String(input), 'http://localhost').pathname === '/api/agents/assistant';
+
+/** The host: the role blocks' requests as answering(host) answers them, and each run of the assistant as `run` streams it. */
+function withAssistant(run: () => Response) {
+  fetch.mockImplementation(async (input, init) => (isRun(input) ? run() : answering(host)(input, init)));
+}
+
+/** The states the runs of the assistant posted, in order. */
+const runStates = () =>
+  fetch.mock.calls
+    .filter(([input]) => isRun(input))
+    .map(([, init]) => (JSON.parse(String(init?.body)) as { state?: unknown }).state);
+
+async function say(message: string, field = 'Nachricht', send = 'Senden') {
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('textbox', { name: field }), message);
+  await user.click(screen.getByRole('button', { name: send }));
+}
+
+test("the assistant is the start page's main element, after its heading and above the role blocks", async () => {
+  answer([managerOfMarkt]);
+  renderHome('developer');
+
+  const region = await screen.findByRole('region', { name: 'KI-Assistent' });
+  const team = await screen.findByRole('region', { name: t('home.team.title') });
+  const slot = screen.getByRole('main').querySelector('[data-slot="assistant"]');
+  expect(slot?.previousElementSibling).toBe(screen.getByRole('heading', { level: 1 }));
+  expect(slot).toContainElement(region);
+  expect(within(region).getByRole('heading', { level: 2, name: 'KI-Assistent' })).toBeInTheDocument();
+  expect(within(region).getByRole('textbox', { name: 'Nachricht' })).toBeInTheDocument();
+  expect(region.compareDocumentPosition(team) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('a message goes to the assistant with the pharmacy the user works in, which answers in text, announced', async () => {
+  const run = eventStream();
+  withAssistant(() => run.response);
+  answer([managerOfMarkt]);
+  renderHome('developer');
+  await screen.findByRole('region', { name: 'KI-Assistent' });
+
+  await say('Was ist offen?');
+  run.send(started, { type: 'TEXT_MESSAGE_START', messageId: 'answer-1', role: 'assistant' });
+  run.send({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer-1', delta: '<b>Drei</b> ' });
+
+  // While the model answers, the panel says so and takes no second message.
+  const region = within(await screen.findByRole('region', { name: 'KI-Assistent' }));
+  await vi.waitFor(() => expect(region.getByRole('status')).toHaveTextContent('Antwortet'));
+  expect(region.getByRole('button', { name: 'Senden' })).toBeDisabled();
+
+  run.send({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer-1', delta: 'Schulungen.' });
+  run.send({ type: 'TEXT_MESSAGE_END', messageId: 'answer-1' }, finished);
+  run.close();
+
+  // The answer is untrusted text: its markup shows as characters, never as an element.
+  const messages = region.getByRole('list', { name: 'Nachrichten' });
+  expect(await within(messages).findByText('<b>Drei</b> Schulungen.')).toBeInTheDocument();
+  expect(messages.querySelector('b')).toBeNull();
+  await vi.waitFor(() =>
+    expect(region.getByRole('status')).toHaveTextContent('Antwort von assistant: <b>Drei</b> Schulungen.'),
+  );
+  expect(runStates()).toEqual([{ pharmacyId: managerOfMarkt.id }]);
+});
+
+test('with several pharmacies and none chosen the assistant starts once one is chosen, and acts in it', async () => {
+  const user = userEvent.setup();
+  withAssistant(() => eventStream().response);
+  answer([markt, dom]);
+  renderHome('developer');
+
+  const choices = within(await screen.findByRole('region', { name: t('home.choosePharmacy') }));
+  expect(assistant()).not.toBeInTheDocument();
+
+  await user.click(choices.getByRole('button', { name: /Apotheke am Dom/ }));
+
+  expect(await screen.findByRole('region', { name: 'KI-Assistent' })).toBeInTheDocument();
+  await say('Was ist offen?');
+  await vi.waitFor(() => expect(runStates()).toEqual([{ pharmacyId: dom.id }]));
+});
+
+test('while the memberships load the assistant does not start yet', async () => {
+  renderHome('developer');
+  await screen.findByRole('heading', { level: 1 });
+
+  expect(assistant()).not.toBeInTheDocument();
+  answer([dom]);
+  expect(await screen.findByRole('region', { name: 'KI-Assistent' })).toBeInTheDocument();
+});
+
+// Shown to every signed-in user: nothing is hidden in the page, the host's policies decide what the agent may do.
+test.each<[LocalUser, MyPharmacyDto[]]>([
+  ['employee-a', [employeeOfDom]],
+  ['developer', [managerOfMarkt]],
+  ['editor', []],
+  ['visitor', []],
+])('%s has the assistant on the start page', async (user, memberships) => {
+  answer(memberships);
+  renderHome(user);
+
+  const region = within(await screen.findByRole('region', { name: 'KI-Assistent' }));
+  expect(region.getByRole('textbox', { name: 'Nachricht' })).toBeInTheDocument();
+});
+
+test('a user of no pharmacy talks to the assistant without one: the runs carry no pharmacy', async () => {
+  withAssistant(() => eventStream().response);
+  answer([]);
+  renderHome('visitor');
+  await screen.findByRole('region', { name: 'KI-Assistent' });
+
+  await say('Was kann ich tun?');
+
+  await vi.waitFor(() => expect(runStates()).toEqual([{}]));
+});
+
+// #654 review: the model chooses assign_course's pharmacy, so the confirmation names it, as on the assistant's page.
+test("the confirmation of assign_course names the user's pharmacy, not its id", async () => {
+  const run = eventStream();
+  withAssistant(() => run.response);
+  answer([managerOfMarkt]);
+  renderHome('developer');
+  await screen.findByRole('region', { name: 'KI-Assistent' });
+
+  await say('Weise Hygiene zu');
+  const args = { pharmacy: managerOfMarkt.id, courseTitle: 'Hygiene', learners: ['Lena Lernt'], dueDate: '2027-01-31' };
+  run.send(
+    started,
+    { type: 'TOOL_CALL_START', toolCallId: 'call-1', toolCallName: 'assign_course', parentMessageId: 'message-1' },
+    { type: 'TOOL_CALL_ARGS', toolCallId: 'call-1', delta: JSON.stringify(args) },
+    { type: 'TOOL_CALL_END', toolCallId: 'call-1' },
+    {
+      ...finished,
+      outcome: { type: 'interrupt', interrupts: [{ id: 'interrupt-1', reason: 'tool_call', toolCallId: 'call-1' }] },
+    },
+  );
+  run.close();
+
+  const confirmation = await screen.findByRole('region', { name: 'assign_course bestätigen' });
+  const definitions = within(confirmation).getAllByRole('definition');
+  expect(definitions[0]).toHaveTextContent('Apotheke am Markt');
+  expect(confirmation).not.toHaveTextContent(managerOfMarkt.id);
+});
+
+// ADR 0001: without a model the host answers 503 model-not-configured; the start page says calmly that the assistant
+// is unavailable, asks nothing again, and the role blocks stay.
+test('without a model the start page says calmly that the assistant is unavailable, and the blocks stay', async () => {
+  withAssistant(() =>
+    Response.json(
+      { title: 'The AI model is not configured.', status: 503, code: 'model-not-configured' },
+      { status: 503, headers: { 'Content-Type': 'application/problem+json' } },
+    ),
+  );
+  answer([managerOfMarkt]);
+  renderHome('developer');
+  await screen.findByRole('region', { name: 'KI-Assistent' });
+
+  await say('Was ist offen?');
+
+  const region = within(screen.getByRole('region', { name: 'KI-Assistent' }));
+  await vi.waitFor(() => expect(region.getByRole('status')).toHaveTextContent('Der Assistent ist nicht verfügbar.'));
+  expect(region.queryByRole('alert')).not.toBeInTheDocument();
+  expect(region.queryByRole('textbox', { name: 'Nachricht' })).not.toBeInTheDocument();
+  expect(runStates()).toHaveLength(1);
+  expect(screen.getByRole('region', { name: t('home.team.title') })).toBeInTheDocument();
+});
+
+test('in English the assistant speaks English', async () => {
+  setLanguage('en-GB', { remember: false });
+  const run = eventStream();
+  withAssistant(() => run.response);
+  answer([managerOfMarkt]);
+  renderHome('developer');
+
+  const region = within(await screen.findByRole('region', { name: 'AI assistant' }));
+  expect(region.getByRole('heading', { level: 2, name: 'AI assistant' })).toBeInTheDocument();
+  await say('What is open?', 'Message', 'Send');
+  run.send(started, { type: 'TEXT_MESSAGE_START', messageId: 'answer-1', role: 'assistant' });
+  await vi.waitFor(() => expect(region.getByRole('status')).toHaveTextContent('Answering'));
 });
