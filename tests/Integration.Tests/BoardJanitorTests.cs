@@ -15,6 +15,9 @@ public class BoardJanitorTests
 {
     private const string Repository = "owner/repository";
 
+    // The executor every claim commit of the stub names (its Agent-Executor trailer), and the board shows by default.
+    private const string Executor = "claude-cloud/lane-backend";
+
     // 2026-12-03T00:00:00Z, the janitor's "now" in every test (BOARD_NOW).
     private const long Now = 1796256000;
 
@@ -305,6 +308,312 @@ public class BoardJanitorTests
     }
 
     /// <summary>
+    /// #635, gap 3 of #632: each write is decided from a read of that issue taken just before it, never from the board
+    /// read at the start of the run. A Status a person sets meanwhile is theirs and stays.
+    /// </summary>
+    [Fact]
+    public async Task A_status_a_person_sets_during_the_run_is_not_overwritten()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        board.Claimed(131, "Claimed", "needs:decision");
+        await board.ParkedBranchAsync("agent/130", 130, Now - 600);
+        await board.ParkedBranchAsync("agent/131", 131, Now - 600);
+        board.SetStatusOnFirstEdit(131, "In Review");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldNotContain(
+            "project item-edit --id item-131 --project-id project --field-id status --single-select-option-id blocked");
+        board.Field(131, "status").ShouldBe("In Review");
+    }
+
+    /// <summary>#635: In Progress, In Review and Done are a person's; the janitor frees the claim and leaves the Status.</summary>
+    [Fact]
+    public async Task A_branchless_claim_keeps_a_status_a_person_set()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "In Review");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        writes.ShouldNotContain(write => write.Contains("--single-select-option-id todo", StringComparison.Ordinal));
+        board.Field(130, "status").ShouldBe("In Review");
+    }
+
+    /// <summary>#635: an Executor no claim of the issue named was set by someone else and stays.</summary>
+    [Fact]
+    public async Task A_branchless_claim_keeps_an_executor_no_claim_named()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", executor: "alice");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldNotContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
+        board.Field(130, "executor").ShouldBe("alice");
+    }
+
+    /// <summary>#635: a parked claim gives the label back but leaves a Status a person set.</summary>
+    [Fact]
+    public async Task A_parked_claim_keeps_a_status_a_person_set()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "In Review");
+        await board.ParkedBranchAsync("agent/130", 130, Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        writes.ShouldNotContain(
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        board.Field(130, "status").ShouldBe("In Review");
+    }
+
+    /// <summary>
+    /// #635, gap 1 of #632: a claim that appears while the janitor frees the issue, whose restore then fails half-way, is
+    /// left active but shown as Todo. The next run derives every active claim, so it gets Claimed and its executor back.
+    /// </summary>
+    [Fact]
+    public async Task A_racing_claim_whose_restore_failed_gets_Claimed_and_its_executor_on_the_next_run()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.PushBranchOnEditAsync("agent/130", "chore(board): claim #130");
+        board.BoardWritesFailFrom(3);
+
+        await board.JanitorAsync();
+        board.BoardWritesFail(false);
+        board.ForgetWrites();
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
+        writes.ShouldContain($"project item-edit --id item-130 --project-id project --field-id executor --text {Executor}");
+        board.Labels(130).ShouldContain("agent:claimed");
+    }
+
+    /// <summary>
+    /// #635, gap 4 of #632: a claim recorded while the janitor frees the issue (next.sh writes Claimed and its executor),
+    /// whose Todo then lands after it and whose next write fails, is left active and shown as Todo. The next run gives it
+    /// Claimed back. The janitor clears the executor first and writes Todo second, so the write that fails is the third.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_recorded_while_the_janitor_frees_it_is_repaired_after_a_failed_cleanup_write()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.ClaimOnFirstEditAsync("agent/130", 130);
+        board.BoardWritesFailFrom(3);
+
+        await board.JanitorAsync();
+        board.BoardWritesFail(false);
+        board.ForgetWrites();
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        board.Writes().ShouldContain(
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
+        board.Field(130, "status").ShouldBe("Claimed");
+    }
+
+    /// <summary>#635: an active claim whose Status and Executor a person set keeps both.</summary>
+    [Fact]
+    public async Task An_active_claim_whose_status_and_executor_a_person_set_is_left_as_it_is()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "In Review", executor: "alice");
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>#635: an active claim that is escalated (escalate.sh in flight) or assigned to a person gets no write.</summary>
+    [Theory]
+    [InlineData("needs:decision", null)]
+    [InlineData(null, "alice")]
+    public async Task An_escalated_or_assigned_active_claim_gets_no_write(
+        string? escalation,
+        string? assignee)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", escalation, executor: string.Empty, labelled: false, assignee: assignee);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// #635: an active claim missing its label gets it back; a release that parks the branch while the label goes on is
+    /// seen when the janitor reads the branch again, and the issue ends without the label, in Todo.
+    /// </summary>
+    [Fact]
+    public async Task A_release_racing_an_active_repair_leaves_no_label_on_the_parked_branch()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+        await board.ReleaseOnFirstLabelAsync("agent/130", 130);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
+        board.Labels(130).ShouldNotContain("agent:claimed");
+        board.Field(130, "status").ShouldBe("Todo");
+    }
+
+    /// <summary>#635: an issue without the label and without a branch, still shown as Claimed, is shown as Todo again.</summary>
+    [Fact]
+    public async Task A_branchless_issue_shown_as_Claimed_without_its_label_returns_to_Todo()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
+        writes.ShouldNotContain(write => write.Contains("/labels", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #653 review: an issue that is a candidate only because it shows Claimed keeps showing it until its cleanup is done.
+    /// The executor is cleared first, so a run that stops after one write leaves Claimed, and the next run finishes.
+    /// </summary>
+    [Fact]
+    public async Task A_branchless_issue_whose_cleanup_stopped_half_way_is_finished_on_the_next_run()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+        board.BoardWritesFailFrom(2);
+
+        await board.JanitorAsync();
+        board.BoardWritesFail(false);
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        board.Field(130, "status").ShouldBe("Todo");
+        board.Field(130, "executor").ShouldBeNull();
+    }
+
+    /// <summary>
+    /// #653 review: an issue with a person assigned belongs to that person (AGENTS.md, without exception). Whatever its
+    /// branch, parked, gone or lapsed, the janitor neither parks it nor writes its label or fields. escalate.sh assigns
+    /// last, so a half-done escalation is not assigned yet and is still finished as escalated.
+    /// </summary>
+    [Theory]
+    [InlineData("parked")]
+    [InlineData("gone")]
+    [InlineData("lapsed")]
+    public async Task An_issue_assigned_to_a_person_is_left_to_them(string branch)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", assignee: "alice");
+        if (branch == "parked")
+        {
+            await board.ParkedBranchAsync("agent/130", 130, Now - 600);
+        }
+        else if (branch == "lapsed")
+        {
+            await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - (3 * 3600));
+        }
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+        board.Labels(130).ShouldContain("agent:claimed");
+        if (branch == "lapsed")
+        {
+            (await board.HeadSubjectAsync("agent/130")).ShouldBe("chore(board): claim #130");
+        }
+    }
+
+    /// <summary>
+    /// #653 review: two overlapping runs can leave an issue with no branch, no label and Todo, but a claim's executor: the
+    /// slower run writes the executor it planned after the faster one freed the issue. An executor on a Todo item makes
+    /// the issue a candidate, so the next run clears it.
+    /// </summary>
+    [Fact]
+    public async Task A_claims_executor_left_on_an_issue_in_Todo_is_cleared()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBe(["project item-edit --id item-130 --project-id project --field-id executor --clear"]);
+        board.Field(130, "executor").ShouldBeNull();
+    }
+
+    /// <summary>
+    /// #653 review: the same overlapping runs can leave a claim's executor on an issue whose Status a person set. The person's
+    /// Status stays; an executor on any item makes the issue a candidate, so the next run clears the claim's.
+    /// </summary>
+    [Theory]
+    [InlineData("In Review")]
+    [InlineData("In Progress")]
+    [InlineData("Done")]
+    public async Task A_claims_executor_left_on_an_issue_whose_status_a_person_set_is_cleared(string status)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, status, labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBe(["project item-edit --id item-130 --project-id project --field-id executor --clear"]);
+        board.Field(130, "status").ShouldBe(status);
+        board.Field(130, "executor").ShouldBeNull();
+    }
+
+    /// <summary>#653 review: an executor no claim of the issue named stays, Todo or not.</summary>
+    [Fact]
+    public async Task An_executor_a_person_set_on_an_issue_in_Todo_stays()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", executor: "alice", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>#635 (Q1: Blocked belongs to the scripts): Blocked without an escalation label is shown as Todo again.</summary>
+    [Fact]
+    public async Task A_branchless_issue_left_Blocked_without_an_escalation_returns_to_Todo()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Blocked", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldContain(
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        board.Field(130, "status").ShouldBe("Todo");
+    }
+
+    /// <summary>
     /// A repository holding the board scripts, its bare <c>origin</c> with a <c>main</c> branch, and a stub <c>gh</c> that
     /// answers <c>gh api &lt;path&gt;</c> and <c>gh project ...</c> reads from files (404 where none, 500 for
     /// "unavailable") and appends every write to a log, one line each.
@@ -358,24 +667,41 @@ public class BoardJanitorTests
             return board;
         }
 
-        /// <summary>An open issue labelled <c>agent:claimed</c> (and any further labels), listed on the given page, with this Status.</summary>
+        /// <summary>
+        /// An open issue labelled <c>agent:claimed</c> unless told otherwise (and any further labels and an assignee),
+        /// listed on the given page, with this Status and Executor on the board, and the claim comment <c>next.sh</c> wrote
+        /// naming the stub's claim executor.
+        /// </summary>
         public void Claimed(
             int number,
             string status,
             string? label = null,
             int page = 1,
-            bool firstPageOfPullRequests = false)
+            bool firstPageOfPullRequests = false,
+            string executor = Executor,
+            bool labelled = true,
+            string? assignee = null)
         {
             var labels = new JsonArray(
-                new JsonObject { ["name"] = "agent:claimed" },
                 new JsonObject { ["name"] = "agent:ready" },
                 new JsonObject { ["name"] = "lane:backend" });
+            if (labelled)
+            {
+                labels.Insert(0, new JsonObject { ["name"] = "agent:claimed" });
+            }
+
             if (label is not null)
             {
                 labels.Add(new JsonObject { ["name"] = label });
             }
 
-            var issue = new JsonObject { ["number"] = number, ["state"] = "open", ["labels"] = labels, ["assignees"] = new JsonArray() };
+            var assignees = new JsonArray();
+            if (assignee is not null)
+            {
+                assignees.Add(new JsonObject { ["login"] = assignee });
+            }
+
+            var issue = new JsonObject { ["number"] = number, ["state"] = "open", ["labels"] = labels, ["assignees"] = assignees };
             Answer($"repos/{Repository}/issues/{number}", issue);
 
             JsonArray first = [];
@@ -388,7 +714,7 @@ public class BoardJanitorTests
                 }
             }
 
-            JsonArray own = [issue.DeepClone()];
+            JsonArray own = labelled ? [issue.DeepClone()] : [];
             if (page == 1)
             {
                 Answer(IssuesPage(1), own);
@@ -399,9 +725,29 @@ public class BoardJanitorTests
                 Answer(IssuesPage(2), own);
             }
 
-            items.Add(new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status });
+            items.Add(new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status, ["executor"] = executor });
             Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
+            Answer(
+                $"repos/{Repository}/issues/{number}/comments?per_page=100&page=1",
+                new JsonArray(new JsonObject { ["body"] = $"<!-- board:claim -->\nClaimed by `{Executor}` on branch `agent/{number}`." }));
         }
+
+        /// <summary>The labels the issue holds now, after every write the stub applied.</summary>
+        public string[] Labels(int number)
+        {
+            var issue = Path.Combine(answers, $"repos/{Repository}/issues/{number}.json");
+            return [.. JsonNode.Parse(File.ReadAllText(issue))!["labels"]!.AsArray().Select(label => label!["name"]!.GetValue<string>())];
+        }
+
+        /// <summary>A board field of the issue's item now (<c>status</c> or <c>executor</c>), after every write the stub applied.</summary>
+        public string? Field(
+            int number,
+            string name) =>
+            JsonNode.Parse(File.ReadAllText(Path.Combine(answers, "project/items.json")))!["items"]!.AsArray()
+                .Single(item => item!["id"]!.GetValue<string>() == $"item-{number}")![name]?.GetValue<string>();
+
+        /// <summary>Forgets the writes logged so far, so a second run's are read alone.</summary>
+        public void ForgetWrites() => File.WriteAllText(log, string.Empty);
 
         /// <summary>The repository's open pull requests, by head branch (any repository's, a fork's included).</summary>
         public void OpenPullRequests(params string[] heads)
@@ -472,6 +818,60 @@ public class BoardJanitorTests
             MakeExecutable(hook);
         }
 
+        /// <summary>Pushes a parked branch: a claim commit, then <c>release.sh</c>'s release commit on top, at this time.</summary>
+        public async Task ParkedBranchAsync(
+            string branch,
+            int number,
+            long time)
+        {
+            var claim = await CommitAsync($"chore(board): claim #{number}", time);
+            var release = await CommitAsync($"chore(board): release #{number}", time, claim);
+            await GitAsync("push", "--quiet", "origin", $"{release}:refs/heads/{branch}");
+            Answer(
+                $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
+                new JsonArray());
+        }
+
+        /// <summary>Sets an issue's Status on the board the first time a board field is written, as a person would meanwhile.</summary>
+        public void SetStatusOnFirstEdit(
+            int number,
+            string status) =>
+            RunOnFirst(
+                "on-edit",
+                SetFields(number, status, executor: null));
+
+        /// <summary>
+        /// Pushes the issue's branch with a claim commit the first time a board field is written and records what
+        /// <c>next.sh</c> writes for it (Claimed and its executor), before the janitor's own write lands.
+        /// </summary>
+        public async Task ClaimOnFirstEditAsync(
+            string branch,
+            int number)
+        {
+            var commit = await CommitAsync($"chore(board): claim #{number}", Now);
+            RunOnFirst(
+                "on-edit",
+                $"git -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\n{SetFields(number, "Claimed", Executor)}");
+        }
+
+        /// <summary>Pushes a release commit on top of the branch the first time a label is added, as a release racing the janitor would.</summary>
+        public async Task ReleaseOnFirstLabelAsync(
+            string branch,
+            int number)
+        {
+            var head = await GitAsync("ls-remote", "origin", $"refs/heads/{branch}");
+            var release = await CommitAsync($"chore(board): release #{number}", Now, head.Split('\t')[0]);
+            RunOnFirst(
+                "on-label",
+                $"git -C '{checkout}' push --quiet origin '{release}:refs/heads/{branch}'");
+        }
+
+        /// <summary>Makes the board's field writes fail from the nth on (1 for every one), as GitHub's project API does on a server error.</summary>
+        public void BoardWritesFailFrom(int nth) =>
+            File.WriteAllText(
+                Path.Combine(answers, "item-edit-fails-from"),
+                nth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
         /// <summary>Makes every board field write fail, as GitHub's project API does on a server error, or work again.</summary>
         public void BoardWritesFail(bool fail)
         {
@@ -483,6 +883,7 @@ public class BoardJanitorTests
             else
             {
                 File.Delete(marker);
+                File.Delete(Path.Combine(answers, "item-edit-fails-from"));
             }
         }
 
@@ -582,7 +983,8 @@ public class BoardJanitorTests
 
         private async Task<string> CommitAsync(
             string subject,
-            long time)
+            long time,
+            string parent = "main")
         {
             var date = $"@{time} +0000";
             var start = new ProcessStartInfo("git")
@@ -592,7 +994,7 @@ public class BoardJanitorTests
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
-            foreach (var argument in new[] { "commit-tree", "main^{tree}", "-p", "main", "-m", $"{subject}\n\nAgent-Executor: claude-cloud/lane-backend" })
+            foreach (var argument in new[] { "commit-tree", "main^{tree}", "-p", parent, "-m", $"{subject}\n\nAgent-Executor: {Executor}" })
             {
                 start.ArgumentList.Add(argument);
             }
@@ -603,6 +1005,27 @@ public class BoardJanitorTests
             var run = await RunAsync(start);
             run.ExitCode.ShouldBe(0, run.Error);
             return run.Output.Trim();
+        }
+
+        /// <summary>A shell line that sets the issue's item's Status, and its Executor unless null, on the board's answers.</summary>
+        private string SetFields(
+            int number,
+            string status,
+            string? executor)
+        {
+            var items = Path.Combine(answers, "project", "items.json");
+            var executorSet = executor is null ? string.Empty : $" | .executor = \"{executor}\"";
+            return $"jq '.items |= map(if .id == \"item-{number}\" then .status = \"{status}\"{executorSet} else . end)' '{items}' > '{items}.new' && mv '{items}.new' '{items}'";
+        }
+
+        /// <summary>Runs these shell lines the first time the stub reaches the hook (on-edit, on-delete, on-label), then never again.</summary>
+        private void RunOnFirst(
+            string hook,
+            string lines)
+        {
+            var file = Path.Combine(answers, hook);
+            File.WriteAllText(file, $"#!/usr/bin/env bash\nset -e\n{lines}\nrm -f '{file}'\n");
+            MakeExecutable(file);
         }
 
         private void Answer(
@@ -620,7 +1043,55 @@ public class BoardJanitorTests
             var gh = Path.Combine(bin.FullName, "gh");
             File.WriteAllText(gh, """
                 #!/usr/bin/env bash
-                # Reads answer from $GH_STUB_ANSWERS/<path>.json; writes are appended to $GH_STUB_LOG as "<METHOD> <path> <fields>".
+                # Reads answer from $GH_STUB_ANSWERS/<path>.json; writes are appended to $GH_STUB_LOG as "<METHOD> <path> <fields>",
+                # then applied to the answers, so a later read sees them: labels on the issue and in the agent:claimed list,
+                # Status and Executor on the board's item. A hook (on-delete, on-edit) runs after the log, before the write lands.
+                set -euo pipefail
+                update() {
+                  local file="$1" filter="$2"
+                  shift 2
+                  [ -f "$file" ] || return 0
+                  jq "$@" "$filter" "$file" > "$file.new" && mv "$file.new" "$file"
+                }
+                label_issue() {
+                  local number="$1" label="$2" add="$3" issue="$GH_STUB_ANSWERS/repos/$GITHUB_REPOSITORY/issues/$1.json" page
+                  if [ "$add" = true ]; then
+                    update "$issue" 'if any(.labels[]; .name == $label) then . else .labels += [{name: $label}] end' --arg label "$label"
+                  else
+                    update "$issue" '.labels |= map(select(.name != $label))' --arg label "$label"
+                  fi
+                  [ "$label" = agent:claimed ] || return 0
+                  for page in "$GH_STUB_ANSWERS/repos/$GITHUB_REPOSITORY/issues?state=open&labels=agent%3Aclaimed&per_page=100&page="*.json; do
+                    [ -f "$page" ] || continue
+                    update "$page" 'map(select(.number != $number))' --argjson number "$number"
+                  done
+                  if [ "$add" = true ] && [ -f "$issue" ]; then
+                    page="$GH_STUB_ANSWERS/repos/$GITHUB_REPOSITORY/issues?state=open&labels=agent%3Aclaimed&per_page=100&page=1.json"
+                    [ -f "$page" ] || echo '[]' > "$page"
+                    update "$page" '. + [$issue[0]]' --slurpfile issue "$issue"
+                  fi
+                }
+                edit_item() {
+                  local id="" field="" option="" text="" clear=false items="$GH_STUB_ANSWERS/project/items.json"
+                  while [ $# -gt 0 ]; do
+                    case "$1" in
+                      --id) id="$2"; shift 2 ;;
+                      --field-id) field="$2"; shift 2 ;;
+                      --single-select-option-id) option="$2"; shift 2 ;;
+                      --text) text="$2"; shift 2 ;;
+                      --clear) clear=true; shift ;;
+                      *) shift ;;
+                    esac
+                  done
+                  if [ -n "$option" ]; then
+                    text="$(jq -r --arg field "$field" --arg option "$option" '.fields[] | select(.id == $field) | .options[] | select(.id == $option) | .name' "$GH_STUB_ANSWERS/project/fields.json")"
+                  fi
+                  if [ "$clear" = true ]; then
+                    update "$items" '.items |= map(if .id == $id then del(.[$field]) else . end)' --arg id "$id" --arg field "$field"
+                  else
+                    update "$items" '.items |= map(if .id == $id then .[$field] = $value else . end)' --arg id "$id" --arg field "$field" --arg value "$text"
+                  fi
+                }
                 answer() {
                   local file="$GH_STUB_ANSWERS/$1.json"
                   [ -f "$file" ] || { echo "gh: Not Found (HTTP 404): $1" >&2; exit 1; }
@@ -641,6 +1112,12 @@ public class BoardJanitorTests
                     fi
                     echo "$method $path $*" >> "$GH_STUB_LOG"
                     if [ "$method" = DELETE ] && [ -x "$GH_STUB_ANSWERS/on-delete" ]; then "$GH_STUB_ANSWERS/on-delete"; fi
+                    if [ "$method" = POST ] && [ -x "$GH_STUB_ANSWERS/on-label" ] && [[ "$path" == */labels ]]; then "$GH_STUB_ANSWERS/on-label"; fi
+                    if [[ "$path" =~ /issues/([0-9]+)/labels/(.+)$ ]] && [ "$method" = DELETE ]; then
+                      label_issue "${BASH_REMATCH[1]}" "$(printf '%b' "${BASH_REMATCH[2]//%/\\x}")" false
+                    elif [[ "$path" =~ /issues/([0-9]+)/labels$ ]] && [ "$method" = POST ] && [[ "${2:-}" == labels\[\]=* ]]; then
+                      label_issue "${BASH_REMATCH[1]}" "${2#labels\[\]=}" true
+                    fi
                     ;;
                   project)
                     case "$2" in
@@ -650,8 +1127,14 @@ public class BoardJanitorTests
                       item-edit)
                         shift 2
                         if [ -f "$GH_STUB_ANSWERS/item-edit-fails" ]; then echo "gh: Server Error (HTTP 502): item-edit" >&2; exit 1; fi
+                        count=$(( $(cat "$GH_STUB_ANSWERS/item-edit-count" 2>/dev/null || echo 0) + 1 ))
+                        echo "$count" > "$GH_STUB_ANSWERS/item-edit-count"
+                        if [ -f "$GH_STUB_ANSWERS/item-edit-fails-from" ] && [ "$count" -ge "$(cat "$GH_STUB_ANSWERS/item-edit-fails-from")" ]; then
+                          echo "gh: Server Error (HTTP 502): item-edit" >&2; exit 1
+                        fi
                         echo "project item-edit $*" >> "$GH_STUB_LOG"
                         if [ -x "$GH_STUB_ANSWERS/on-edit" ]; then "$GH_STUB_ANSWERS/on-edit"; fi
+                        edit_item "$@"
                         ;;
                       *) echo "stub gh: not answered: $*" >&2; exit 2 ;;
                     esac

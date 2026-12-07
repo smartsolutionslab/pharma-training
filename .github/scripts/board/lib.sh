@@ -133,14 +133,15 @@ board_issue() {
   gh api "repos/$repo/issues/$1"
 }
 
-# Every page of a list endpoint ("repos/.../issues?state=open"), joined into one array, read page by page with
-# per_page=100 until a page comes back short: --paginate can stop after the first page without saying so. Fails when any
-# page cannot be read, so a partial list is never taken for the whole.
+# Every page of a list endpoint ("repos/.../issues?state=open", or one without a query), joined into one array, read
+# page by page with per_page=100 until a page comes back short: --paginate can stop after the first page without saying
+# so. Fails when any page cannot be read, so a partial list is never taken for the whole.
 # The pages go to jq on stdin: a page of pull requests is too long for an argument.
 board_pages() {
-  local page=1 answer pages="" count
+  local page=1 answer pages="" count separator='&'
+  [[ "$1" == *'?'* ]] || separator='?'
   while :; do
-    answer="$(gh api "$1&per_page=100&page=$page")" || return 1
+    answer="$(gh api "$1${separator}per_page=100&page=$page")" || return 1
     count="$(jq length <<< "$answer")" || return 1
     pages+="$answer"$'\n'
     [ "$count" -eq 100 ] || break
@@ -219,28 +220,57 @@ board_project_configured() {
   [ -n "${BOARD_PROJECT_NUMBER:-}" ] && [ -n "${BOARD_PROJECT_OWNER:-}" ]
 }
 
+# Every item on the board, as gh prints them (.items[]: .id, .content.url, .status, .executor), in one read.
+board_items() {
+  gh project item-list "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json --limit 1000
+}
+
+# The issue's item as read now: {id, status, executor}, empty strings where the item or a value is missing.
+board_item_state() {
+  local items
+  items="$(board_items)" || return 1
+  jq -c --arg url "https://github.com/$repo/issues/$1" \
+    '[.items[] | select(.content.url == $url) | {id, status: (.status // ""), executor: (.executor // "")}][0]
+      // {id: "", status: "", executor: ""}' <<< "$items"
+}
+
 board_item() {
   local issue="$1" url item
   url="https://github.com/$repo/issues/$issue"
-  item="$(gh project item-list "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json --limit 1000 \
-    | jq -r --arg url "$url" '.items[] | select(.content.url == $url) | .id' | head -n1)" || return 1
+  item="$(board_items | jq -r --arg url "$url" '.items[] | select(.content.url == $url) | .id' | head -n1)" || return 1
   if [ -z "$item" ]; then
     item="$(gh project item-add "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --url "$url" --format json | jq -r .id)" || return 1
   fi
   echo "$item"
 }
 
-board_field() {
-  local issue="$1" field="$2" value="$3" project fields field_id item
-  board_project_configured || return 0
+# The board's id and fields are its schema, not its state: read once per process.
+board_schema_project=""
+board_schema_fields=""
+board_schema() {
+  [ -z "$board_schema_project" ] || return 0
+  local project fields
   project="$(gh project view "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json | jq -r .id)" || return 1
   fields="$(gh project field-list "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json)" || return 1
+  board_schema_project="$project"
+  board_schema_fields="$fields"
+}
+
+# Writes one field of the issue's item; given the item's id (from a read the caller just made), without looking it up.
+board_field() {
+  local issue="$1" field="$2" value="$3" item="${4:-}" project fields field_id
+  board_project_configured || return 0
+  board_schema || return 1
+  project="$board_schema_project"
+  fields="$board_schema_fields"
   field_id="$(jq -r --arg name "$field" '.fields[] | select(.name == $name) | .id' <<< "$fields")" || return 1
   if [ -z "$field_id" ]; then
     echo "The board has no field '$field'; run .github/scripts/board/setup.sh." >&2
     return 1
   fi
-  item="$(board_item "$issue")" || return 1
+  if [ -z "$item" ]; then
+    item="$(board_item "$issue")" || return 1
+  fi
   if jq -e --arg name "$field" '.fields[] | select(.name == $name) | has("options")' <<< "$fields" > /dev/null; then
     local option
     option="$(jq -r --arg name "$field" --arg value "$value" '.fields[] | select(.name == $name) | .options[] | select(.name == $value) | .id' <<< "$fields")" || return 1
@@ -257,9 +287,9 @@ board_field() {
 }
 
 board_status() {
-  board_field "$1" Status "$2"
+  board_field "$1" Status "$2" "${3:-}"
 }
 
 board_executor() {
-  board_field "$1" Executor "$2"
+  board_field "$1" Executor "$2" "${3:-}"
 }
