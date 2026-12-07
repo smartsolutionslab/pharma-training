@@ -1,0 +1,226 @@
+using System.Net;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Queries;
+
+/// <summary>
+/// #616 T14 (D13): <c>POST /assistant/answers</c> runs the query <c>AskTheAssistant</c>, whose answer is the model's,
+/// untrusted, parsed into <c>AssistantAnswerDto</c>: its text trimmed and cut at 8,000 characters, an empty one
+/// failing <c>assistant.no-answer</c>, and its sources read from the run's own <c>search_course_content</c> results,
+/// distinct by course and chapter in the order first seen, a result that does not parse skipped. A blank question, or
+/// one over 4,000 characters, is refused before the model is asked.
+/// </summary>
+public class AskTheAssistantTests
+{
+    [Fact]
+    public async Task The_answers_text_is_trimmed()
+    {
+        using var model = new FakeChatClient("  \n Insulin lagert ungeöffnet im Kühlschrank. \n ");
+        await using var services = Services(model);
+
+        var result = await AskAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Text.ShouldBe("Insulin lagert ungeöffnet im Kühlschrank.");
+        result.Value.Sources.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task An_answer_over_eight_thousand_characters_is_cut_there()
+    {
+        var kept = new string('a', 7999) + "b";
+        using var model = new FakeChatClient($"\n  {kept}cdef  ");
+        await using var services = Services(model);
+
+        var result = await AskAsync(services, "Erzähl mir alles.", TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Text.Length.ShouldBe(8000);
+        result.Value.Text.ShouldBe(kept);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   \n\t ")]
+    public async Task An_empty_answer_fails_with_no_answer(string answer)
+    {
+        using var model = new FakeChatClient(answer);
+        await using var services = Services(model);
+
+        var result = await AskAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Error.Code.ShouldBe("assistant.no-answer");
+        result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task The_sources_are_the_runs_own_search_results_distinct_in_the_order_first_seen()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var cooling = Guid.CreateVersion7();
+        var hygiene = Guid.CreateVersion7();
+        var storing = Passage(cooling, "Kühlkette in der Apotheke", "Insulin lagern");
+        var transport = Passage(cooling, "Kühlkette in der Apotheke", "Transport");
+        var transportAgain = transport with { Text = "Noch mehr über den Transport." };
+        var hands = Passage(hygiene, "Hygiene", "Händedesinfektion");
+        var courseContent = Substitute.For<ICourseContent>();
+        courseContent.SearchAsync("Insulin", Arg.Any<CancellationToken>())
+            .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new([storing, transport])));
+        courseContent.SearchAsync("Ausfall", Arg.Any<CancellationToken>())
+            .Returns(Result<AssistantCourseContentDto, ApiError>.Failure(AssistantFailures.ModuleUnavailable()));
+        courseContent.SearchAsync("Hygiene", Arg.Any<CancellationToken>())
+            .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new([transportAgain, hands, storing])));
+        var pharmacy = Guid.CreateVersion7();
+        AssistantOpenCourseDto open = new(
+            Guid.CreateVersion7(),
+            "Betäubungsmittel",
+            AssistantAssignmentState.Open,
+            new DateOnly(2026, 12, 31));
+        var myAssignments = Substitute.For<IMyAssignments>();
+        myAssignments.ListOpenCoursesAsync(
+                pharmacy,
+                Arg.Any<Page>(),
+                Arg.Any<PageSize>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Result<PagedResult<AssistantOpenCourseDto>, ApiError>.Success(new([open], 1, 1, 10)));
+        using var caller = AgentCaller.SignedIn(
+            "developer",
+            AgentCaller.Sending<SearchCourseContent>(),
+            AgentCaller.Sending<ListMyOpenCourses>());
+        using var model = new ScriptedToolCallsChatClient(
+            [
+                Search("call-1", "Insulin"),
+                Search("call-2", "Ausfall"),
+                Search("call-3", "Hygiene"),
+                new FunctionCallContent(
+                    "call-4",
+                    "list_my_open_courses",
+                    new Dictionary<string, object?>
+                    {
+                        ["pharmacy"] = pharmacy.ToString(),
+                        ["page"] = 1,
+                        ["pageSize"] = 10,
+                    }),
+            ],
+            "Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
+        await using var services = Services(model, courseContent, myAssignments);
+
+        var result = await AskAsync(services, "Wie lagere ich Insulin?", cancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Text.ShouldBe("Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
+        result.Value.Sources.ShouldBe(
+        [
+            new AssistantAnswerSourceDto(cooling, storing.ChapterId, "Kühlkette in der Apotheke", "Insulin lagern"),
+            new AssistantAnswerSourceDto(cooling, transport.ChapterId, "Kühlkette in der Apotheke", "Transport"),
+            new AssistantAnswerSourceDto(hygiene, hands.ChapterId, "Hygiene", "Händedesinfektion"),
+        ]);
+        await courseContent.Received(3).SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await myAssignments.Received(1).ListOpenCoursesAsync(
+            pharmacy,
+            Arg.Any<Page>(),
+            Arg.Any<PageSize>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task A_blank_question_is_refused_without_asking_the_model(string question)
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        var result = await AskAsync(services, question, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Error.Code.ShouldBe("assistant.invalid-question");
+        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        model.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_question_over_four_thousand_characters_is_refused_without_asking_the_model()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        var result = await AskAsync(services, new string('a', 4001), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Error.Code.ShouldBe("assistant.invalid-question");
+        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        model.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_question_of_four_thousand_characters_is_asked()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        var result = await AskAsync(services, new string('a', 4000), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Text.ShouldBe("Gern.");
+        model.Requests.ShouldHaveSingleItem();
+    }
+
+    /// <summary>A passage of the course <paramref name="course"/> in a chapter of its own.</summary>
+    private static AssistantCoursePassageDto Passage(
+        Guid course,
+        string courseTitle,
+        string chapterTitle) =>
+        new(course, Guid.CreateVersion7(), courseTitle, chapterTitle, $"Was {chapterTitle} lehrt.");
+
+    /// <summary>The model's call of the search tool with <paramref name="question"/>.</summary>
+    private static FunctionCallContent Search(
+        string callId,
+        string question) =>
+        new(callId, "search_course_content", new Dictionary<string, object?> { ["question"] = question });
+
+    /// <summary>
+    /// The module's services with what the host provides, and Editorial's content and Compliance's assignments, which
+    /// the assistant reads through the edge, as the test gives them.
+    /// </summary>
+    private static ServiceProvider Services(
+        IChatClient model,
+        ICourseContent? courseContent = null,
+        IMyAssignments? myAssignments = null)
+    {
+        var services = new ServiceCollection().AddLogging();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:database"] = "Host=localhost" })
+            .Build();
+        services.AddDispatcher();
+        services.AddSingleton(model);
+        new AssistantModule().AddServices(services, configuration);
+        services.AddSingleton(courseContent ?? Substitute.For<ICourseContent>());
+        services.AddSingleton(myAssignments ?? Substitute.For<IMyAssignments>());
+        services.AddSingleton(Substitute.For<ITeamCompliance>());
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>One question to the assistant, with no pharmacy, through its query and the dispatcher.</summary>
+    private static async Task<Result<AssistantAnswerDto, ApiError>> AskAsync(
+        ServiceProvider services,
+        string question,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
+            new AskTheAssistant(question, null),
+            cancellationToken);
+    }
+}
