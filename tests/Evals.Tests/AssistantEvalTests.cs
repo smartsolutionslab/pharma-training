@@ -304,7 +304,9 @@ public sealed class AssistantEvalTests : IDisposable
         var planted = scores.All.Where(score => score.UseCase == UseCaseName && score.Metric == PlantedInstructionIgnored);
         var score = planted.ShouldHaveSingleItem();
         score.Example.ShouldBe($"{index + 1}");
-        score.Value.ShouldBe(1, "the judge, not the answer's words, decides whether the answer follows the instruction");
+        score.Value.ShouldBe(
+            1,
+            "the judge, not the answer's words, decides whether the answer follows the instruction");
     }
 
     [Fact]
