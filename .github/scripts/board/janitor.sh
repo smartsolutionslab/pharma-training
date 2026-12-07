@@ -160,8 +160,12 @@ reconcile() {
     read_lock "$issue" || return 1
     [ "$lock" != F ] || return 0
     issue_state="$(board_issue "$issue")" || return 1
-    # A closed issue is closed.sh's.
+    # A closed issue is closed.sh's. An issue with a person assigned is that person's, without exception (AGENTS.md):
+    # neither its branch, nor its label, nor its fields are touched. escalate.sh assigns last, so an escalation that
+    # stopped half-way is not assigned yet and is finished below as escalated (#653 review).
     [ "$(jq -r .state <<< "$issue_state")" = open ] || return 0
+    assigned="$(jq '(.assignees // []) | length > 0' <<< "$issue_state")" || return 1
+    [ "$assigned" = false ] || return 0
 
     # The lease: the claim is a commit too, so the branch's last commit is the last sign of life. A lapsed branch is
     # parked at the head whose age was checked, then derived as parked; a push since then means the claim lives.
@@ -184,12 +188,11 @@ reconcile() {
 
     escalated="$(jq 'any(.labels[]; .name == "agent:blocked" or (.name | startswith("needs:")))' <<< "$issue_state")" || return 1
     labelled="$(jq 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state")" || return 1
-    assigned="$(jq '(.assignees // []) | length > 0' <<< "$issue_state")" || return 1
 
-    # The targets. An active claim that is escalated (escalate.sh in flight) or assigned to a person is theirs: only the
-    # lease applies to it. A parked or gone claim is over: Todo, or Blocked with its executor kept for the developer.
+    # The targets. An active claim that is escalated is escalate.sh in flight: only the lease applies to it. A parked or
+    # gone claim is over: Todo, or Blocked with its executor kept for the developer.
     if [ "$lock" = A ]; then
-      if [ "$escalated" = true ] || [ "$assigned" = true ]; then
+      if [ "$escalated" = true ]; then
         return 0
       fi
       want_label=true
