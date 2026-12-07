@@ -161,7 +161,7 @@ public class RetireCourseVersionTests
 
     private void ShouldBeAnnounced(CourseVersion version)
     {
-        var announced = store.Published.ShouldHaveSingleItem().ShouldBeOfType<CourseVersionRetiredV1>();
+        var announced = store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).ShouldHaveSingleItem().ShouldBeOfType<CourseVersionRetiredV1>();
         announced.CourseId.ShouldBe(version.Course.Value);
         announced.CourseVersionId.ShouldBe(version.Id.Value);
     }

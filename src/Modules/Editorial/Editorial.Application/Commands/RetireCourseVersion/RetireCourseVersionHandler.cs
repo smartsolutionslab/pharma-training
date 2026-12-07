@@ -7,7 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 
 /// <summary>
 /// Retires the version and announces it with <see cref="CourseVersionRetiredV1"/> through the unit of work, so the
-/// event is sent only with a commit that succeeds (ADR 0002: a lost race sends nothing).
+/// event is sent only with a commit that succeeds (ADR 0002: a lost race sends nothing). In the same save it requests the
+/// course's content index (<see cref="CourseContentIndexRequestedV1"/>, #616), since the retired content leaves it.
 /// </summary>
 public sealed class RetireCourseVersionHandler(
     ICourseVersionStore versions,
@@ -29,6 +30,7 @@ public sealed class RetireCourseVersionHandler(
         if (retired.IsFailure) return Failure(CourseVersionFailures.From(retired.Error));
 
         await unitOfWork.PublishAsync(version.ToCourseVersionRetiredV1());
+        await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));

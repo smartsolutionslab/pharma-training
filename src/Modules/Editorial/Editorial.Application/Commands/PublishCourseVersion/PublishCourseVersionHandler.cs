@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.Extensions.Logging;
@@ -21,7 +22,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// (#41, ADR 0002); a refused publish signs nothing. It releases its thumbnail, when it has one, last, with a
 /// fifteen-minute attachment read URL (<c>CourseThumbnailReleasedV1</c>, #503, docs/adr/0051). It signs and writes the
 /// documents before the first publish, which opens the outbox's transaction, so none of that runs while the version's
-/// rows are held; a publish that loses its race may leave the documents written, and sends nothing.
+/// rows are held; a publish that loses its race may leave the documents written, and sends nothing. Last, it requests the
+/// course's content index (<c>CourseContentIndexRequestedV1</c>, #616) in the same save, so the published content is
+/// indexed again.
 /// </summary>
 public sealed class PublishCourseVersionHandler(
     ICourseVersionStore versions,
@@ -74,6 +77,8 @@ public sealed class PublishCourseVersionHandler(
         {
             await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
         }
+
+        await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));

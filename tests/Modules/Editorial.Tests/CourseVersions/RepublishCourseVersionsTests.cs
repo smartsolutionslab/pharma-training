@@ -66,7 +66,9 @@ public class RepublishCourseVersionsTests
             [hygiene.Id.Value, storage.Id.Value],
             ignoreOrder: true);
         events.OfType<CourseVersionRetiredV1>().ShouldBeEmpty();
-        events.Count.ShouldBe(4, "V3 and test definition V2 (#547) of each, and nothing unbounded (#553)");
+        events.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
+            4,
+            "V3 and test definition V2 (#547) of each, and nothing unbounded (#553)");
     }
 
     [Fact]
@@ -98,7 +100,7 @@ public class RepublishCourseVersionsTests
         await RepublishAsync();
 
         var events = store.Published.Skip(before).ToList();
-        events.Select(Describe).ShouldBe(
+        events.Where(announced => announced is not CourseContentIndexRequestedV1).Select(Describe).ShouldBe(
         [
             (nameof(CourseVersionPublishedV3), version.Id.Value),
             (nameof(TestDefinitionPublishedV2), version.Id.Value),
@@ -117,7 +119,7 @@ public class RepublishCourseVersionsTests
 
         await RepublishAsync();
 
-        store.Published.Skip(before).Select(announced => Describe(announced).Version).Distinct().ShouldBe([published.Id.Value]);
+        store.Published.Skip(before).Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => Describe(announced).Version).Distinct().ShouldBe([published.Id.Value]);
     }
 
     /// <summary>
@@ -150,7 +152,7 @@ public class RepublishCourseVersionsTests
 
         await RepublishAsync();
 
-        store.Published.Skip(before).Select(Describe).ShouldBe(expected);
+        store.Published.Skip(before).Where(announced => announced is not CourseContentIndexRequestedV1).Select(Describe).ShouldBe(expected);
     }
 
     /// <summary>
@@ -164,11 +166,12 @@ public class RepublishCourseVersionsTests
         await PublishedNextAsync(first);
         await RetiredAsync(first);
         await PublishedAsync("Lagerung 2027");
-        List<IntegrationEvent> originals = [.. store.Published];
+        List<IntegrationEvent> sent = [.. store.Published];
+        List<IntegrationEvent> originals = [.. sent.Where(announced => announced is not CourseContentIndexRequestedV1)];
 
         await RepublishAsync();
 
-        var republished = store.Published.Skip(originals.Count).ToList();
+        var republished = store.Published.Skip(sent.Count).Where(announced => announced is not CourseContentIndexRequestedV1).ToList();
         republished.Count.ShouldBe(originals.Count);
         foreach (var announced in republished)
         {
@@ -196,7 +199,7 @@ public class RepublishCourseVersionsTests
         commits.ShouldAllBe(events => events.Count > 0);
         foreach (var events in commits)
         {
-            events.Select(announced => Describe(announced).Version).Distinct().ShouldHaveSingleItem();
+            events.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => Describe(announced).Version).Distinct().ShouldHaveSingleItem();
         }
     }
 
@@ -328,7 +331,7 @@ public class RepublishCourseVersionsTests
 
         await RepublishAsync();
 
-        store.Published.Skip(before).Select(Describe).ShouldBe(
+        store.Published.Skip(before).Where(announced => announced is not CourseContentIndexRequestedV1).Select(Describe).ShouldBe(
         [
             (nameof(CourseVersionPublishedV3), version.Id.Value),
             (nameof(TestDefinitionPublishedV2), version.Id.Value),
