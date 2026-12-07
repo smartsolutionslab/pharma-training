@@ -564,6 +564,27 @@ public class BoardJanitorTests
         board.Field(130, "executor").ShouldBeNull();
     }
 
+    /// <summary>
+    /// #653 review: the same overlapping runs can leave a claim's executor on an issue whose Status a person set. The person's
+    /// Status stays; an executor on any item makes the issue a candidate, so the next run clears the claim's.
+    /// </summary>
+    [Theory]
+    [InlineData("In Review")]
+    [InlineData("In Progress")]
+    [InlineData("Done")]
+    public async Task A_claims_executor_left_on_an_issue_whose_status_a_person_set_is_cleared(string status)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, status, labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBe(["project item-edit --id item-130 --project-id project --field-id executor --clear"]);
+        board.Field(130, "status").ShouldBe(status);
+        board.Field(130, "executor").ShouldBeNull();
+    }
+
     /// <summary>#653 review: an executor no claim of the issue named stays, Todo or not.</summary>
     [Fact]
     public async Task An_executor_a_person_set_on_an_issue_in_Todo_stays()
