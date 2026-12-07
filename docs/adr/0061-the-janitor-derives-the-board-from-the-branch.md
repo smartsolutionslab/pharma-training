@@ -16,7 +16,7 @@ Each left a state that no later run looked at again. #632 fixed the label part; 
 ## Decision
 
 - **The branch `agent/<issue>` is the only truth.** It is active (its last commit is not a release), parked, or gone with no open pull request from `agent/<issue>`. That decides the label and the fields; nothing else does.
-- **Every run derives, for every open issue that has such a branch, the label `agent:claimed`, the Status Claimed or Blocked on the board, or an Executor on an item with no Status or Todo (two overlapping runs can leave a claim's executor there):**
+- **Every run derives, for every open issue that has such a branch, the label `agent:claimed`, the Status Claimed or Blocked on the board, or any Executor on the board, whatever the item's Status (two overlapping runs can leave a claim's executor behind, under Todo or under a Status a person set; only an executor a claim named is cleared):**
   - active: labelled, Claimed, and the executor of the newest claim commit;
   - parked or gone: no label, and Todo with no executor, or Blocked with its executor kept when escalated;
   - an active claim that is escalated (`escalate.sh` in flight) is left to the lease;
