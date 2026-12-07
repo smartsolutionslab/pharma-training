@@ -67,7 +67,8 @@
      fi
      [ -n "$deployments" ] || { echo "no successful deploy.yml deployment of $TARGET to $ENV: unsafe"; break; }
      while read -r id sha created; do
-       if ! status="$(gh api "repos/$REPO/deployments/$id/statuses?per_page=1" --jq '.[0] | "\(.state) \(.log_url)"')"; then
+       if ! status="$(gh api "repos/$REPO/deployments/$id/statuses?per_page=100" \
+       --jq '((map(select(.state == "success")) | first) // .[0]) | "\(.state) \(.log_url)"')"; then
          echo "$sha could not read deployment $id: unsafe"; continue
        fi
        read -r state log <<< "$status"
@@ -85,7 +86,8 @@
    done
    ```
 
-   It reads the deployments a page at a time until the newest successful one of `<commit>` that a `deploy.yml` run
+   A deployment counts as successful if any of its statuses was `success`, not only its latest: GitHub marks a
+   superseded deployment `inactive`. It reads the deployments a page at a time until the newest successful one of `<commit>` that a `deploy.yml` run
    made, the last line; the environment's other jobs (x1-staging, demo-seed-staging) leave deployments too, which only
    add commits to check. A target never deployed that way ends it with `unsafe`, and so does a listing it could not
    read: a commit it cannot see is never taken as safe. Every commit listed above the last line, failed ones included,
