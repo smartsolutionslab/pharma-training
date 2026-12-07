@@ -280,8 +280,10 @@ reconcile() {
   return 1
 }
 
-# The candidates: every open issue with a branch agent/<issue> or agent/<issue>-<slug>, the label agent:claimed, or the
-# Status Claimed or Blocked on the board. A listing that fails is reported, and the run ends failed after the rest.
+# The candidates: every open issue with a branch agent/<issue> or agent/<issue>-<slug>, the label agent:claimed, the
+# Status Claimed or Blocked on the board, or an Executor left on an item with no Status or Todo: two overlapping runs can
+# leave a claim's executor there after the faster one freed the issue (#653 review). A listing that fails is reported,
+# and the run ends failed after the rest.
 candidates=""
 if heads="$(board_git ls-remote --heads origin)"; then
   candidates+="$(awk 'index($2, "refs/heads/agent/") == 1 { sub("refs/heads/agent/", "", $2); print $2 }' <<< "$heads" |
@@ -298,7 +300,9 @@ else
 fi
 if [ -n "$snapshot" ]; then
   candidates+="$(jq -r --arg prefix "https://github.com/$repo/issues/" '.items[]
-    | select((.status == "Claimed" or .status == "Blocked") and ((.content.url // "") | startswith($prefix)))
+    | select(((.content.url // "") | startswith($prefix))
+        and (.status == "Claimed" or .status == "Blocked"
+          or ((.executor // "") != "" and ((.status // "") == "" or .status == "Todo"))))
     | .content.url | ltrimstr($prefix)' <<< "$snapshot")"$'\n'
 fi
 
