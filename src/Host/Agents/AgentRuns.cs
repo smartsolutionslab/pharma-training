@@ -57,12 +57,17 @@ public static class AgentRuns
             return Problem("agents.invalid-input", "The body is not an AG-UI run.", HttpStatusCode.BadRequest);
         }
 
-        // The agent's own instructions are its module's: the browser's system and developer messages are not passed on,
-        // and neither are the tools it declares, so the model reaches data only through the module's use cases. A tool call
-        // an earlier run left unanswered gets a result saying it was interrupted, or the provider refuses the history.
-        var context = input.ToChatRequestContext(Json);
+        // A confirmation in resume is verified against the history before the model or any tool sees the run, and the
+        // browser's declared tools are dropped, so the model reaches data only through the module's use cases.
+        var confirmed = AgentConfirmations.Verify(input, request.HttpContext);
+        if (!confirmed.IsSuccess) return Problem(confirmed.Error.Code, confirmed.Error.Message, confirmed.Error.Status);
+
+        // The agent's own instructions are its module's: the browser's system and developer messages are not passed on.
+        // A tool call an earlier run left unanswered gets a result saying it was interrupted, or that the user did not
+        // confirm it, or the provider refuses the history.
+        var context = confirmed.Value.Input.ToChatRequestContext(Json);
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
-        var messages = sent.WithInterruptedCallsAnswered();
+        var messages = sent.WithInterruptedCallsAnswered(confirmed.Value.Results);
         if (AgentRunLimits.TooLarge(messages) is { HasValue: true } tooLarge)
         {
             return Problem(tooLarge.Value.Code, tooLarge.Value.Message, tooLarge.Value.Status);

@@ -1099,6 +1099,10 @@ export const de = {
     agents: {
       'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
       'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+      'invalid-confirmation':
+        'Ihre Antwort auf die Bestätigung passt nicht zum Gespräch; es wurde nichts gesendet. Beginnen Sie ein neues Gespräch.',
+      'confirmation-mismatch':
+        'Der bestätigte Aufruf ist nicht der, nach dem der Assistent gefragt hat; es wurde nichts gesendet. Lehnen Sie ihn ab oder beginnen Sie ein neues Gespräch.',
     },
     assessment: {
       'examination-changed':

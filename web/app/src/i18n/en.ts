@@ -1077,6 +1077,10 @@ export const en: MessageSchema = {
     agents: {
       'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
       'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+      'invalid-confirmation':
+        'Your answer to the confirmation does not fit the conversation; nothing was sent. Start a new conversation.',
+      'confirmation-mismatch':
+        'The call you confirmed is not the one the assistant asked about; nothing was sent. Decline it or start a new conversation.',
     },
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',

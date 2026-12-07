@@ -1,5 +1,15 @@
 [
   {
+    "code": "agents.confirmation-mismatch",
+    "status": 409,
+    "message": "The confirmed call is not the one the assistant asked you to confirm; nothing was sent."
+  },
+  {
+    "code": "agents.invalid-confirmation",
+    "status": 400,
+    "message": "The answer to the assistant's request for confirmation does not fit the conversation; nothing was sent."
+  },
+  {
     "code": "agents.limit-reached",
     "status": 429,
     "message": "You have reached your limit of requests to the assistant; try again later."
