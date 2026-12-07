@@ -59,6 +59,10 @@ jobs:
           E2E_MAILPIT_URL: ${{ vars.X1_MAILPIT_URL }}
           E2E_MAILPIT_AUTH: ${{ secrets.MAILPIT_UI_AUTH }}
           E2E_X1_CLIENT_SECRET: ${{ secrets.X1_RUNNER_SECRET }}
+          # The run starts within seconds of the deploy, while staging's new revisions settle: twice the 30 s a step waits
+          # for an integration event locally and in CI ran out, although a run minutes later passed (#650). Staging's
+          # steps wait up to three minutes; locally and in CI the wait stays 30 s (StagingEndToEndRunWaitsLongerForEvents).
+          E2E_EVENT_WAIT_SECONDS: "180"
         run: |
           missing=0
           for name in E2E_BASE_URL E2E_KEYCLOAK_URL E2E_MAILPIT_URL E2E_MAILPIT_AUTH E2E_X1_CLIENT_SECRET; do
