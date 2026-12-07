@@ -1118,7 +1118,15 @@ export const de = {
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',
     },
     assistant: {
-      'nothing-to-count': 'Es gibt keine Wörter zum Zählen.',
+      'answer-limit-reached': 'Sie haben dem Assistenten zu viele Fragen gestellt. Versuchen Sie es später erneut.',
+      'invalid-question': 'Die Frage ist leer oder zu lang.',
+      'module-limit-reached': 'Sie haben zu oft nachgefragt. Versuchen Sie es später erneut.',
+      'module-not-found': 'Dazu wurde nichts gefunden.',
+      'module-refused': 'Sie haben keinen Zugriff auf diese Angaben.',
+      'module-rejected': 'Diese Anfrage wurde abgelehnt.',
+      'module-unavailable': 'Diese Angaben sind gerade nicht verfügbar. Versuchen Sie es später erneut.',
+      'no-answer': 'Der Assistent hat keine Antwort gegeben. Versuchen Sie es erneut.',
+      'no-caller': 'Dafür müssen Sie angemeldet sein.',
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',

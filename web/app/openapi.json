@@ -175,6 +175,45 @@
         }
       }
     },
+    "/assistant/answers": {
+      "post": {
+        "tags": [
+          "Host"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskTheAssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/assistant/permissions/manage": {
       "get": {
         "tags": [
@@ -194,16 +233,15 @@
         }
       }
     },
-    "/assistant/words/count": {
+    "/assistant/course-content": {
       "get": {
         "tags": [
           "Host"
         ],
         "parameters": [
           {
-            "name": "text",
+            "name": "question",
             "in": "query",
-            "required": true,
             "schema": {
               "type": "string"
             }
@@ -215,12 +253,107 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "pattern": "^-?(?:0|[1-9]\\d*)$",
-                  "type": [
-                    "integer",
-                    "string"
-                  ],
-                  "format": "int32"
+                  "$ref": "#/components/schemas/AssistantCourseContentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/my-open-courses": {
+      "get": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "pharmacyId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "maximum": 21474837,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfAssistantOpenCourseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/pharmacies/{pharmacyId}/overdue-courses": {
+      "get": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "pharmacyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "maximum": 21474837,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantTeamOverdueDto"
                 }
               }
             }
@@ -2693,6 +2826,28 @@
           }
         }
       },
+      "AskTheAssistantRequest": {
+        "required": [
+          "question",
+          "pharmacyId"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pharmacyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "AssessmentAnswerOptionDto": {
         "required": [
           "id",
@@ -2966,6 +3121,193 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "AssistantAnswerDto": {
+        "required": [
+          "text",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantAnswerSourceDto"
+            }
+          }
+        }
+      },
+      "AssistantAnswerSourceDto": {
+        "required": [
+          "courseId",
+          "chapterId",
+          "courseTitle",
+          "chapterTitle"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "chapterTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistantAssignmentState": {
+        "enum": [
+          "Open",
+          "InProgress",
+          "Locked",
+          "Overdue"
+        ]
+      },
+      "AssistantCourseContentDto": {
+        "required": [
+          "passages"
+        ],
+        "type": "object",
+        "properties": {
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantCoursePassageDto"
+            }
+          }
+        }
+      },
+      "AssistantCoursePassageDto": {
+        "required": [
+          "courseId",
+          "chapterId",
+          "courseTitle",
+          "chapterTitle",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "chapterTitle": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistantOpenCourseDto": {
+        "required": [
+          "courseId",
+          "courseTitle",
+          "state",
+          "dueDate"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssistantAssignmentState"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "AssistantOverdueCourseDto": {
+        "required": [
+          "courseId",
+          "courseTitle",
+          "dueDate"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "AssistantOverdueMemberDto": {
+        "required": [
+          "name",
+          "courses"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantOverdueCourseDto"
+            }
+          }
+        }
+      },
+      "AssistantTeamOverdueDto": {
+        "required": [
+          "overdueAssignments",
+          "assignments",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "overdueAssignments": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "assignments": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "members": {
+            "$ref": "#/components/schemas/PagedResultOfAssistantOverdueMemberDto"
           }
         }
       },
@@ -4905,6 +5247,88 @@
           "Manager",
           "Employee"
         ]
+      },
+      "PagedResultOfAssistantOpenCourseDto": {
+        "required": [
+          "items",
+          "totalCount",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantOpenCourseDto"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResultOfAssistantOverdueMemberDto": {
+        "required": [
+          "items",
+          "totalCount",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantOverdueMemberDto"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
       },
       "PagedResultOfCatalogCourseDto": {
         "required": [

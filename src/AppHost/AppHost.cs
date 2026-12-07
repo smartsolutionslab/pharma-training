@@ -181,6 +181,14 @@ foreach (var (module, project) in builder.ServiceHosts())
         service.ManagesAccounts(keycloak, erasureClientSecret, secrets);
     }
 
+    // A service whose project says <ActsThroughTheEdge>true</ActsThroughTheEdge> calls other modules through the edge, as
+    // the caller, so it is given the edge's address, internal once published; it does not wait for the edge, which waits
+    // for every service (Wiring/EdgeCallers.cs).
+    if (ServiceHostProjects.ActsThroughTheEdge(project))
+    {
+        service.ReachesTheEdge(host);
+    }
+
     // The edge routes /<module>/... to the service it finds under the module's name, listed under Edge:Modules.
     host.WithReference(service)
         .WithEnvironment($"Edge__Modules__{module}", module)

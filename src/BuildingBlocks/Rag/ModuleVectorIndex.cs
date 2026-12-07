@@ -60,8 +60,10 @@ public sealed class ModuleVectorIndex<TContext>(
     /// never a mix. Every text is embedded first, in batches, outside any transaction; then one transaction deletes the
     /// prefix's records and stores the new ones. An empty list only removes the prefix's records. Every key must start
     /// with the prefix and be distinct, and no key or text may be blank; a violation throws <see cref="GuardException"/>
-    /// before anything is embedded. Like <see cref="IndexAsync"/>, this stores what every caller of the module's agents
-    /// may find: the class that calls it carries <see cref="IndexesWhatEveryCallerMaySeeAttribute"/> (docs/adr/0059).
+    /// before anything is embedded, and a batch the provider answers with another number of embeddings than texts
+    /// throws <see cref="InvalidOperationException"/> before the database is touched. Like <see cref="IndexAsync"/>,
+    /// this stores what every caller of the module's agents may find: the class that calls it carries
+    /// <see cref="IndexesWhatEveryCallerMaySeeAttribute"/> (docs/adr/0059).
     /// Two replacements of one prefix at once are serialized in the database: the transaction first takes a
     /// transaction-scoped advisory lock on a 64-bit hash of the table and the prefix, so the second waits until the first
     /// commits and then deletes what the first stored, and the prefix ends with the records of one of them, never both.
@@ -92,6 +94,14 @@ public sealed class ModuleVectorIndex<TContext>(
             var generated = await generator.GenerateAsync(
                 batch.Select(record => record.Text),
                 cancellationToken: cancellationToken);
+
+            // Fewer would fail on a missing index inside the transaction, more would store vectors under wrong keys.
+            if (generated.Count != batch.Length)
+            {
+                throw new InvalidOperationException(
+                    $"The embeddings provider was asked for {batch.Length} embeddings and returned {generated.Count}.");
+            }
+
             embeddings.AddRange(generated.Select(embedding => new Vector(embedding.Vector)));
         }
 
@@ -120,16 +130,21 @@ public sealed class ModuleVectorIndex<TContext>(
             await delete.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        for (var index = 0; index < records.Count; index++)
+        // Every record in one round trip, while the prefix's lock is held.
+        if (records.Count > 0)
         {
-            await using var insert = new NpgsqlCommand(
-                $"INSERT INTO {Table} (key, content, embedding) VALUES ($1, $2, $3)",
-                connection,
-                transaction);
-            insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Key });
-            insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Text });
-            insert.Parameters.Add(new NpgsqlParameter { Value = embeddings[index] });
-            await insert.ExecuteNonQueryAsync(cancellationToken);
+            await using var inserts = new NpgsqlBatch(connection, transaction);
+            for (var index = 0; index < records.Count; index++)
+            {
+                var insert = new NpgsqlBatchCommand(
+                    $"INSERT INTO {Table} (key, content, embedding) VALUES ($1, $2, $3)");
+                insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Key });
+                insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Text });
+                insert.Parameters.Add(new NpgsqlParameter { Value = embeddings[index] });
+                inserts.BatchCommands.Add(insert);
+            }
+
+            await inserts.ExecuteNonQueryAsync(cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

@@ -201,6 +201,47 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         model.ReceivedCalls().ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public async Task Replacing_when_the_model_returns_another_number_of_embeddings_than_texts_fails_by_name_and_changes_nothing(
+        int difference)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var prefix = $"miscounted/{difference}/";
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, generator);
+        await courses.ReplaceAsync(
+            prefix,
+            [new IndexedText($"{prefix}kept", "a passage that stays")],
+            cancellationToken);
+        var model = Substitute.For<IEmbeddingGenerator<string, Embedding<float>>>();
+        model.GenerateAsync(
+            Arg.Any<IEnumerable<string>>(),
+            Arg.Any<EmbeddingGenerationOptions?>(),
+            Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var texts = call.Arg<IEnumerable<string>>().ToList();
+                var embeddings = await generator.GenerateAsync(texts, cancellationToken: cancellationToken);
+                GeneratedEmbeddings<Embedding<float>> miscounted = [.. embeddings.Concat(embeddings).Take(texts.Count + difference)];
+                return miscounted;
+            });
+        var miscounting = new ModuleVectorIndex<SampleCoursesDbContext>(DataSource, model);
+
+        var failure = await Should.ThrowAsync<InvalidOperationException>(() => miscounting.ReplaceAsync(
+            prefix,
+            [
+                new IndexedText($"{prefix}1", "a secret passage about labels"),
+                new IndexedText($"{prefix}2", "a secret passage about doses"),
+            ],
+            cancellationToken));
+
+        failure.Message.ShouldContain("asked for 2 embeddings");
+        failure.Message.ShouldContain($"returned {2 + difference}");
+        failure.Message.ShouldNotContain("secret");
+        (await RecordsUnderAsync(prefix, cancellationToken)).ShouldBe([($"{prefix}kept", "a passage that stays")]);
+    }
+
     [Fact]
     public async Task Replacing_under_a_prefix_holding_an_underscore_or_a_percent_sign_matches_them_literally()
     {

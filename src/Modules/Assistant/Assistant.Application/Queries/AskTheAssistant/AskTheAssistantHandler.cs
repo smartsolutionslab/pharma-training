@@ -1,0 +1,40 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Agents;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using Microsoft.Extensions.AI;
+
+namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
+
+/// <summary>
+/// Refuses a blank question, or one over <see cref="AskTheAssistant.MaximumQuestionLength"/> characters, before the
+/// model is asked; otherwise runs the assistant on the question alone, with the pharmacy's context message before it
+/// (#616 D12), and answers what the run said, parsed into <see cref="AssistantAnswerDto"/>. An empty answer is the
+/// model's failure, <c>assistant.no-answer</c>.
+/// </summary>
+public sealed class AskTheAssistantHandler(
+    IChatClient model,
+    IDispatcher dispatcher)
+    : IQueryHandler<AskTheAssistant, Result<AssistantAnswerDto, ApiError>>
+{
+    public async Task<Result<AssistantAnswerDto, ApiError>> HandleAsync(
+        AskTheAssistant query,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(query).IsNotNull();
+
+        if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > AskTheAssistant.MaximumQuestionLength)
+        {
+            return Failure(AssistantFailures.InvalidQuestion());
+        }
+
+        var pharmacy = query.Pharmacy is { } selected ? Option<Guid>.Some(selected) : Option<Guid>.None;
+        var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, query.Question)]);
+        var response = await AssistantAgent.Create(model, dispatcher).RunAsync(
+            messages,
+            cancellationToken: cancellationToken);
+        var answer = response.ToAssistantAnswerDto();
+        if (answer.Text.Length == 0) return Failure(AssistantFailures.NoAnswer());
+
+        return Success(answer);
+    }
+}

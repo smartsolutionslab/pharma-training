@@ -65,9 +65,49 @@
     "message": "The test of this course version has not arrived yet; try again later."
   },
   {
-    "code": "assistant.nothing-to-count",
+    "code": "assistant.answer-limit-reached",
+    "status": 429,
+    "message": "You have reached your limit of questions to the assistant; try again later."
+  },
+  {
+    "code": "assistant.invalid-question",
     "status": 400,
-    "message": "There are no words to count."
+    "message": "The question is blank or too long."
+  },
+  {
+    "code": "assistant.module-limit-reached",
+    "status": 429,
+    "message": "The caller has asked the module that owns this information too often; try again later."
+  },
+  {
+    "code": "assistant.module-not-found",
+    "status": 404,
+    "message": "The module that owns this information found nothing for it."
+  },
+  {
+    "code": "assistant.module-refused",
+    "status": 403,
+    "message": "The module that owns this information refused the caller."
+  },
+  {
+    "code": "assistant.module-rejected",
+    "status": 400,
+    "message": "The module that owns this information rejected the request."
+  },
+  {
+    "code": "assistant.module-unavailable",
+    "status": 503,
+    "message": "The module that owns this information is not available right now."
+  },
+  {
+    "code": "assistant.no-answer",
+    "status": 502,
+    "message": "The assistant gave no answer; try again."
+  },
+  {
+    "code": "assistant.no-caller",
+    "status": 401,
+    "message": "Only a signed-in caller's request can ask another module; there is none."
   },
   {
     "code": "catalog.course-version-not-found",

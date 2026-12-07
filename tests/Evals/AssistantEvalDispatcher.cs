@@ -1,19 +1,25 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.CountWords;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
 
 /// <summary>
-/// The dispatcher the assistant's tools are sent through in the evals: <see cref="CountWords"/> goes to the module's
-/// own handler, which needs no database, and every count it returns is kept with the text it counted. Anything else is
-/// a tool the evals do not know yet, and fails the run.
+/// The dispatcher the assistant's three tools are sent through in the evals: each request goes to the module's own
+/// handler, which reaches Editorial and Compliance through <see cref="AssistantEvalModules"/>, the example's fakes of
+/// their records. Every tool the agent called is kept by name, in the order it called them. A command, or a query the
+/// evals do not know, fails the run.
 /// </summary>
-public sealed class AssistantEvalDispatcher : IDispatcher
+public sealed class AssistantEvalDispatcher(IReadOnlyList<AssistantCoursePassageDto> passages) : IDispatcher
 {
-    private readonly List<AssistantToolCount> counts = [];
+    private readonly AssistantEvalModules modules = new(passages);
 
-    /// <summary>Every count the tool returned, with the text the agent gave it, in the order the agent asked.</summary>
-    public IReadOnlyList<AssistantToolCount> Counts => counts;
+    private readonly List<string> toolsCalled = [];
+
+    /// <summary>The tools the agent called, by their names as the model sees them, in the order it called them.</summary>
+    public IReadOnlyList<string> ToolsCalled => toolsCalled;
 
     public Task<TResult> SendAsync<TResult>(
         ICommand<TResult> command,
@@ -24,17 +30,25 @@ public sealed class AssistantEvalDispatcher : IDispatcher
         IQuery<TResult> query,
         CancellationToken cancellationToken)
     {
-        if (query is not CountWords countWords)
+        switch (query)
         {
-            throw new InvalidOperationException($"The assistant's evals answer CountWords alone, but the agent asked {query?.GetType().Name}.");
+            case SearchCourseContent search:
+                toolsCalled.Add(AssistantExamples.SearchCourseContentTool);
+                return (TResult)(object)await new SearchCourseContentHandler(modules).HandleAsync(
+                    search,
+                    cancellationToken);
+            case ListMyOpenCourses mine:
+                toolsCalled.Add(AssistantExamples.ListMyOpenCoursesTool);
+                return (TResult)(object)await new ListMyOpenCoursesHandler(modules).HandleAsync(
+                    mine,
+                    cancellationToken);
+            case ListTeamOverdueCourses team:
+                toolsCalled.Add(AssistantExamples.ListTeamOverdueCoursesTool);
+                return (TResult)(object)await new ListTeamOverdueCoursesHandler(modules).HandleAsync(
+                    team,
+                    cancellationToken);
+            default:
+                throw new InvalidOperationException($"The assistant's evals answer its three tools alone, but the agent asked {query?.GetType().Name}.");
         }
-
-        var result = await new CountWordsHandler().HandleAsync(countWords, cancellationToken);
-        if (result.IsSuccess)
-        {
-            counts.Add(new AssistantToolCount(countWords.Text, result.Value));
-        }
-
-        return (TResult)(object)result;
     }
 }

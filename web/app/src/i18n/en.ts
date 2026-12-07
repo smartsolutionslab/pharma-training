@@ -1091,7 +1091,15 @@ export const en: MessageSchema = {
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
     },
     assistant: {
-      'nothing-to-count': 'There are no words to count.',
+      'answer-limit-reached': 'You have asked the assistant too many questions. Try again later.',
+      'invalid-question': 'The question is blank or too long.',
+      'module-limit-reached': 'You have asked too often. Try again later.',
+      'module-not-found': 'Nothing was found for this.',
+      'module-refused': 'You do not have access to this information.',
+      'module-rejected': 'This request was rejected.',
+      'module-unavailable': 'This information is not available right now. Try again later.',
+      'no-answer': 'The assistant gave no answer. Try again.',
+      'no-caller': 'You need to be signed in for this.',
     },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',

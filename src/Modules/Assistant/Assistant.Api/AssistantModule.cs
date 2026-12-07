@@ -10,8 +10,14 @@ public sealed class AssistantModule : IModule
 {
     public void AddServices(
         IServiceCollection services,
-        IConfiguration configuration) =>
+        IConfiguration configuration)
+    {
         services.AddModuleInfrastructure<AssistantModule>(configuration);
+        services.AddEdgeModules();
+
+        // The per-user limit on the questions to the assistant, read once here (docs/adr/0020, #616 D13).
+        services.AddUserRateLimit(AssistantLimits.From(configuration));
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGroup("/assistant").MapModuleEndpoints<AssistantModule>();

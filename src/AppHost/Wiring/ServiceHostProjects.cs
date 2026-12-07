@@ -50,6 +50,14 @@ public static class ServiceHostProjects
     /// </summary>
     public static bool ManagesAccounts(string projectPath) => Flag(projectPath, "ManagesAccounts");
 
+    /// <summary>
+    /// Whether the service host at <paramref name="projectPath"/> calls other modules' endpoints through the edge, as the
+    /// caller, as its project says: <c>&lt;ActsThroughTheEdge&gt;true&lt;/ActsThroughTheEdge&gt;</c>, read like
+    /// <c>&lt;SendsMail&gt;</c>. Only such a host is given the edge's address by service discovery (#616, D10); it does not
+    /// wait for the edge, which waits for every service.
+    /// </summary>
+    public static bool ActsThroughTheEdge(string projectPath) => Flag(projectPath, "ActsThroughTheEdge");
+
     private static bool Flag(
         string projectPath,
         string name)
