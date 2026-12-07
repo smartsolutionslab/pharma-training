@@ -5,6 +5,8 @@
     <AssemblyName>SmartSolutionsLab.PharmaTraining.Services.Assistant.Host</AssemblyName>
     <!-- The AppHost names this service's resource after its module. -->
     <ModuleName>assistant</ModuleName>
+    <!-- Its tools call the owning modules' endpoints through the edge, as the caller; the AppHost gives it the edge's address. -->
+    <ActsThroughTheEdge>true</ActsThroughTheEdge>
   </PropertyGroup>
 
   <ItemGroup>
