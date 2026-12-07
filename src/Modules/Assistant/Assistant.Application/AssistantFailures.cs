@@ -32,4 +32,6 @@ public static class AssistantFailures
     public static ApiError CourseAmbiguous() => new CourseAmbiguous();
 
     public static ApiError TooManyRecords() => new TooManyRecords();
+
+    public static ApiError NotTheSelectedPharmacy() => new NotTheSelectedPharmacy();
 }

@@ -73,6 +73,47 @@ public sealed class ConfirmedCommandTests
     }
 
     [Fact]
+    public async Task An_approved_call_with_a_key_the_request_does_not_have_is_refused_naming_it_and_sends_nothing()
+    {
+        using var caller = Caller();
+        var handler = new RecordWordsHandler();
+        var arguments = new Dictionary<string, object?> { ["text"] = "one two three", ["unknown"] = "four" };
+        using var model = Model(arguments);
+        var agent = Agent(model, handler);
+        var first = await AskAsync(agent);
+        ConfirmedToolCalls.Confirm(CurrentRequest(), CallId, ToolName, JsonSerializer.SerializeToElement(arguments));
+
+        var answer = await agent.RunAsync(
+            Approved(first, approved: true),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        handler.Received.ShouldBeEmpty("the confirmation showed a key that would not bind");
+        answer.Text.ShouldStartWith("The tool said: Refused: ");
+        answer.Text.ShouldContain("unknown", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task An_approved_call_with_two_keys_that_differ_only_in_case_is_refused_naming_them_and_sends_nothing()
+    {
+        using var caller = Caller();
+        var handler = new RecordWordsHandler();
+        var arguments = new Dictionary<string, object?> { ["text"] = "one two three", ["Text"] = "four" };
+        using var model = Model(arguments);
+        var agent = Agent(model, handler);
+        var first = await AskAsync(agent);
+        ConfirmedToolCalls.Confirm(CurrentRequest(), CallId, ToolName, JsonSerializer.SerializeToElement(arguments));
+
+        var answer = await agent.RunAsync(
+            Approved(first, approved: true),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        handler.Received.ShouldBeEmpty("the confirmation showed both, but only one would bind");
+        answer.Text.ShouldStartWith("The tool said: Refused: ");
+        answer.Text.ShouldContain("text", Case.Sensitive);
+        answer.Text.ShouldContain("Text", Case.Sensitive);
+    }
+
+    [Fact]
     public async Task An_approved_call_the_host_did_not_confirm_is_refused_and_sends_nothing()
     {
         using var caller = Caller();
@@ -262,7 +303,11 @@ public sealed class ConfirmedCommandTests
         AgentCaller.SignedIn("developer", subject, AgentCaller.Sending<RecordWords>());
 
     private static ToolCallingChatClient Model() =>
-        new(ToolName, new Dictionary<string, object?> { ["text"] = "one two three" });
+        Model(new Dictionary<string, object?> { ["text"] = "one two three" });
+
+    private static ToolCallingChatClient Model(IReadOnlyDictionary<string, object?> arguments) => new(
+        ToolName,
+        arguments);
 
     private static ChatClientAgent Agent(
         IChatClient model,

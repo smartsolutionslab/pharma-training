@@ -11,9 +11,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Command
 /// Compliance's member list, which refuses a caller who may not assign courses in the pharmacy; resolves the title to
 /// exactly one course of the catalog; and only then assigns. A name or title matches when it is equal after trimming,
 /// collapsing inner whitespace, Unicode normalisation (NFC) and case, never in part. The due date and the recurrence are
-/// Compliance's to check. The answer names each learner as the user did.
+/// Compliance's to check. The answer names each learner as the user did. Sent by the panel's agent, it first refuses a
+/// pharmacy other than the one the panel selected, or any when none is selected (<see cref="AssistantRun"/>, #662).
 /// </summary>
 public sealed class AssignCourseHandler(
+    AssistantRun run,
     IPharmacyMembers members,
     ICourseCatalog catalog,
     ICourseAssignments assignments)
@@ -34,6 +36,7 @@ public sealed class AssignCourseHandler(
     {
         Ensure.That(command).IsNotNull();
 
+        if (!run.Allows(command.Pharmacy)) return Failure(AssistantFailures.NotTheSelectedPharmacy());
         if (!IsValid(command)) return Failure(AssistantFailures.InvalidAssignment());
 
         var people = await ResolveLearnersAsync(command, cancellationToken);

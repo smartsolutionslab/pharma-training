@@ -436,6 +436,10 @@ place (D23), since that ADR names #616 as where it changes.
   `Refused: <Command> changes state and runs only after the user confirmed this exact call in the agent panel; nothing was sent.`
   and sends nothing. Each confirmation runs once. So an approval that reached FICC any other way (a library change, a
   message that somehow became an approval) still sends nothing.
+- **What the confirmation shows is what binds (#662).** After consuming the confirmation, the tool refuses a call whose
+  arguments hold a key that is not exactly one of its schema's properties, or two keys that differ only in case, with
+  `Refused: <Command> …` naming each such key, and sends nothing: the web JSON defaults drop unknown keys and bind in
+  any case, so either could show in the panel without binding. The schema says `additionalProperties: false`.
 - Every other step of a call is a query's: acting persons from the caller, `ToolAccess.RefusalAsync` (the `.Sends<>()`
   endpoint's requirements), then `IDispatcher.SendAsync`, and a `Result` failure becomes `Failed: <code>: <message>`.
 
@@ -630,6 +634,17 @@ panel.
 >   /assistant/answers`) is given queries only.
 
 and the chosen-persons table's first row: `AssignCourse` (Assistant) | `Learners` (names) | the reason of D20.
+
+**D24. An agent's assignment stays in the selected pharmacy (#662).** The check belongs to the assistant, not the host:
+the host would have to learn `assign_course`'s argument name (`pharmacy`) and read meaning into the panel's `state`. A
+scoped `AssistantRun` in the assistant's Application project (registered in `AssistantModule`) holds what the request
+knows about its run. `TalkToTheAssistantHandler` records on it that the request runs the panel's agent, with
+`SelectedPharmacy(state)` (D12's reading: an object whose `pharmacyId` is a non-empty Guid, else none). The agent's
+tools send through the same request scope's dispatcher, so `AssignCourseHandler` sees that `AssistantRun` and, in such
+a run, fails first, before it reads the member list or the catalog and before it assigns, with **409
+`assistant.not-the-selected-pharmacy`** when the command's `Pharmacy` is not the selected one or none is selected. The
+state is untrusted, so it only narrows: it can stop an assignment, never allow one Compliance would refuse. Sent
+outside a panel run (the endpoint, D20), the command is unchanged.
 
 ## 4. Questions for the owner
 

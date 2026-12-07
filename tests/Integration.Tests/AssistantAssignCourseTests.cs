@@ -15,8 +15,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// conversation holds and the command assigns through Compliance's endpoint as the caller; declined or cancelled, nothing
 /// is sent. Each test has a pharmacy of its own in Compliance (its manager, a learner with a distinctive name and an
 /// employee who may not assign) and a course of its own announced to Compliance and Catalog. The agent's run budget is
-/// <see cref="AspireFixture.AgentRunLimit"/> a user, so the runs are spread: developer (two tests) and owner (two tests)
-/// manage, employee-a is the member who may not assign, employee-b sends the one run with a stray resume.
+/// <see cref="AspireFixture.AgentRunLimit"/> a user, so the runs are spread: developer (two tests) and owner (three tests)
+/// manage, employee-a is the member who may not assign, employee-b sends the one run with a stray resume. #662: a call
+/// for another pharmacy than the one the panel's state selected fails in the assistant, though the caller manages it.
 /// </summary>
 public class AssistantAssignCourseTests(AspireFixture aspire)
 {
@@ -115,6 +116,26 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict, body);
         body.ShouldContain("agents.confirmation-mismatch");
         (await CountAsync(setting.Pharmacy, cancellationToken)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_confirmed_call_for_another_pharmacy_than_the_selected_one_fails_and_nothing_is_assigned()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var setting = await ArrangeAsync("owner", cancellationToken);
+        using var manager = await aspire.CreateHostClientAsync("owner");
+        var selected = Guid.CreateVersion7();
+        var first = FirstRun(setting, [setting.LearnerName]);
+        first["state"] = new JsonObject { ["pharmacyId"] = selected.ToString() };
+        var call = Interrupted(await RunAsync(manager, first, cancellationToken));
+        call.Arguments["pharmacy"]!.GetValue<string>().ShouldBe(setting.Pharmacy.ToString());
+
+        var confirmed = await RunAsync(manager, Resolved(first, call, approved: true), cancellationToken);
+
+        // The owner manages the pharmacy the call names, so only the selected pharmacy stands in its way.
+        ToolResult(confirmed, call.CallId).ShouldStartWith("Failed: assistant.not-the-selected-pharmacy: ");
+        (await CountAsync(setting.Pharmacy, cancellationToken)).ShouldBe(0);
+        (await CountAsync(selected, cancellationToken)).ShouldBe(0);
     }
 
     [Fact]

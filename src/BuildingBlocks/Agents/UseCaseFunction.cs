@@ -50,6 +50,9 @@ internal sealed class UseCaseFunction : AIFunction
     /// <summary>The JSON names of the request's acting persons (<see cref="ActingPersonAttribute"/>), which the caller fills.</summary>
     private readonly IReadOnlyList<string> actingPersons;
 
+    /// <summary>The argument names the schema gives the model, exactly as it names them: the request's own, less its acting persons.</summary>
+    private readonly HashSet<string> keys;
+
     public UseCaseFunction(
         Type request,
         IDispatcher dispatcher,
@@ -69,7 +72,12 @@ internal sealed class UseCaseFunction : AIFunction
         actingPersons = [.. Json.GetTypeInfo(request).Properties.Where(IsActingPerson).Select(property => property.Name)];
         Name = SnakeCase(request.Name);
         Description = description;
-        JsonSchema = Schema(request);
+        JsonSchema = Schema(
+            request,
+            confirmed);
+        keys = JsonSchema.TryGetProperty("properties", out var properties)
+            ? properties.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal)
+            : [];
     }
 
     public override string Name { get; }
@@ -89,6 +97,16 @@ internal sealed class UseCaseFunction : AIFunction
         if (confirmed && !IsConfirmedCall())
         {
             return $"Refused: {request.Name} changes state and runs only after the user confirmed this exact call in the agent panel; nothing was sent.";
+        }
+
+        // What the panel showed must be what binds: binding ignores a key the request does not have and reads keys in
+        // any case, so the user could have confirmed a value that is never sent, or one of two that differ only in case.
+        if (confirmed && Unbound(arguments.Keys) is { Count: > 0 } unbound)
+        {
+            var named = string.Join(", ", keys.Order(StringComparer.Ordinal));
+            var held = string.Join(", ", unbound);
+            return $"Refused: {request.Name} takes each of its arguments ({named}) once and under its exact name, and this "
+                + $"call's {held} would not bind as the user confirmed them; nothing was sent.";
         }
 
         var values = new Dictionary<string, object?>(arguments);
@@ -161,6 +179,19 @@ internal sealed class UseCaseFunction : AIFunction
             Name,
             call.Arguments ?? new Dictionary<string, object?>());
 
+    /// <summary>
+    /// The keys of a call that do not bind as written, in the call's order: each that is not exactly one of the request's
+    /// argument names, and each of two or more that differ only in case.
+    /// </summary>
+    private List<string> Unbound(ICollection<string> called)
+    {
+        var byCase = called.GroupBy(key => key, StringComparer.OrdinalIgnoreCase).ToDictionary(
+            group => group.Key,
+            group => group.Count(),
+            StringComparer.OrdinalIgnoreCase);
+        return [.. called.Where(key => !keys.Contains(key) || byCase[key] > 1)];
+    }
+
     /// <summary>The arguments did not become the request: the model is told why, and the request is not sent.</summary>
     private string Refused(Exception exception) => $"The arguments are not a {request.Name}: {exception.Message}";
 
@@ -204,9 +235,12 @@ internal sealed class UseCaseFunction : AIFunction
     /// <summary>
     /// The record's schema, in one pass: an <see cref="Option{T}"/> property is written as its value's schema (the
     /// converter is opaque to schema generation), then made <c>anyOf: [value, {"type": "null"}]</c>. Wrapping moves the
-    /// value one level down, so every <c>$ref</c> into it is rebased to where it now is.
+    /// value one level down, so every <c>$ref</c> into it is rebased to where it now is. A confirmed command's schema
+    /// allows no other argument (<c>additionalProperties: false</c>), since a call with one is refused.
     /// </summary>
-    private static JsonElement Schema(Type request)
+    private static JsonElement Schema(
+        Type request,
+        bool confirmed)
     {
         List<string[]> optional = [];
         var inference = new AIJsonSchemaCreateOptions
@@ -228,6 +262,11 @@ internal sealed class UseCaseFunction : AIFunction
             serializerOptions: SchemaJson,
             inferenceOptions: inference))!;
         Rebase(schema, optional);
+        if (confirmed && schema is JsonObject closed)
+        {
+            closed["additionalProperties"] = false;
+        }
+
         return JsonSerializer.SerializeToElement(schema);
     }
 

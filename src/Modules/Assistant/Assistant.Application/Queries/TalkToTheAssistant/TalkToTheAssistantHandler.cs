@@ -11,11 +11,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// Runs the assistant on the conversation and hands back its updates as they come: text, tool calls and their results.
 /// Every update is the model's output, untrusted input: the panel shows it as text and never executes it. The panel's
 /// state is untrusted too: only a <c>pharmacyId</c> that parses as a non-empty Guid is read from it, and it reaches the
-/// model as one user-role context message before the conversation, never in the instructions (#616 D12).
+/// model as one user-role context message before the conversation, never in the instructions (#616 D12), and it bounds
+/// where the run may assign (<see cref="AssistantRun"/>, #662).
 /// </summary>
 public sealed partial class TalkToTheAssistantHandler(
     IChatClient model,
     IDispatcher dispatcher,
+    AssistantRun run,
     ILogger<TalkToTheAssistantHandler> logger)
     : IQueryHandler<TalkToTheAssistant, Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>
 {
@@ -27,7 +29,10 @@ public sealed partial class TalkToTheAssistantHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        var messages = PharmacyContext.Before(SelectedPharmacy(query.State), query.Messages);
+        // The tools this run sends stay in the selected pharmacy: the request's AssistantRun is the one they see (#662).
+        var pharmacy = SelectedPharmacy(query.State);
+        run.StartPanelRun(pharmacy);
+        var messages = PharmacyContext.Before(pharmacy, query.Messages);
         var updates = AssistantAgent.Create(
             model,
             dispatcher).RunStreamingAsync(
