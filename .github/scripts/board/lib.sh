@@ -220,9 +220,19 @@ board_project_configured() {
   [ -n "${BOARD_PROJECT_NUMBER:-}" ] && [ -n "${BOARD_PROJECT_OWNER:-}" ]
 }
 
-# Every item on the board, as gh prints them (.items[]: .id, .content.url, .status, .executor), in one read.
+# Every item on the board, as gh prints them (.items[]: .id, .content.url, .status, .executor), in one read. gh reads at
+# most --limit items and drops the rest without a word, so a read that holds fewer items than the board (totalCount), or
+# fills the limit, is a failed read: an item past the limit would read as not on the board, with no Status (#660).
+board_items_limit=1000
 board_items() {
-  gh project item-list "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json --limit 1000
+  local items
+  items="$(gh project item-list "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json --limit "$board_items_limit")" || return 1
+  if jq -e --argjson limit "$board_items_limit" \
+    '(.items | length) as $read | $read >= $limit or (.totalCount // 0) > $read' <<< "$items" > /dev/null; then
+    echo "The board holds more than the $board_items_limit items one read returns; archive items in Done or raise board_items_limit in .github/scripts/board/lib.sh." >&2
+    return 1
+  fi
+  echo "$items"
 }
 
 # The issue's item as read now: {id, status, executor}, empty strings where the item or a value is missing.

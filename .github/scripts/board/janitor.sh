@@ -17,10 +17,14 @@ failed=false
 
 # The board, read once per run. It decides only whether to look at an issue (class 3 of the candidates) and whether its
 # fields need a fresh read; every write is decided from a read of that issue taken just before it (#632, gap 3).
+# A board that cannot be read (no BOARD_TOKEN, an outage) stops the field writes alone: the labels and comments are still
+# derived from the branches, so next.sh does not skip an ended claim for as long as the board is broken (#656).
 snapshot=""
+fields_readable=true
 if board_project_configured && ! snapshot="$(board_items)"; then
-  echo "Reading the board failed (above): issues shown as Claimed or Blocked without a branch or the label were not checked." >&2
+  echo "Reading the board failed (above): no field was written, and issues shown as Claimed or Blocked without a branch or the label were not checked. The labels were still derived from the branches." >&2
   snapshot=""
+  fields_readable=false
   failed=true
 fi
 
@@ -66,7 +70,18 @@ claim_executors() {
     return 0
   fi
   comments="$(board_pages "repos/$repo/issues/$issue/comments")" || return 1
-  jq -r '.[].body // "" | select(startswith("<!-- board:claim -->")) | capture("Claimed by `(?<executor>[^`]+)`").executor' <<< "$comments"
+  # Only a claim comment by someone who can push names a claim's executor: anyone who can comment could otherwise add a
+  # person's own Executor to the set the janitor may clear (#660). next.sh posts as whoever runs it, so that is the test.
+  local login permission
+  for login in $(jq -r '.[] | select((.body // "") | startswith("<!-- board:claim -->")) | .user.login // empty' <<< "$comments" | sort -u); do
+    permission="$(gh api "repos/$repo/collaborators/$(board_uri "$login")/permission" | jq -r .permission)" || return 1
+    case "$permission" in
+      admin | maintain | write)
+        jq -r --arg login "$login" '.[] | select(.user.login == $login) | .body // ""
+          | select(startswith("<!-- board:claim -->")) | capture("Claimed by `(?<executor>[^`]+)`").executor' <<< "$comments"
+        ;;
+    esac
+  done
 }
 
 # The executor of the newest claim reachable from the head; the head's own without a claim commit.
@@ -79,8 +94,8 @@ claim_executor() {
   echo "$executor"
 }
 
-# The field writes that bring the item $4's Status $2 and Executor $3 of issue $1 to the targets (want_status,
-# want_executor), one per line in the order to apply them: "status <value>", "executor <value>", or "executor" to clear
+# The field writes that bring the item $4's Status $2 and Executor $3 of issue $1 to the targets (want_status, and
+# executor_target: keep, clear, or set to want_executor), one per line in the order to apply them: "status <value>", "executor <value>", or "executor" to clear
 # it. Only what the scripts own is written: a Status of none, Todo, Claimed or Blocked (In Progress, In Review, Done and
 # anything else are a person's), and an Executor that is empty or one a claim of this issue named. An issue not on the
 # board is put there only by a claim, as next.sh does: an ended claim without an item needs none.
@@ -110,7 +125,7 @@ field_writes() {
 # The Executor write field_writes needs for Executor $2 of issue $1, or nothing.
 executor_write() {
   local issue="$1" executor="$2" owned
-  case "$want_executor" in
+  case "$executor_target" in
     keep) ;;
     clear)
       if [ -n "$executor" ]; then
@@ -120,7 +135,7 @@ executor_write() {
         fi
       fi
       ;;
-    *)
+    set)
       if [ "$executor" != "$want_executor" ]; then
         if [ -z "$executor" ]; then
           echo "executor $want_executor"
@@ -153,10 +168,11 @@ apply_writes() {
 # Derives the issue's label and fields from its lock. Returns 0 when settled, 1 when it left the issue to the next run (a
 # read or write failed, or the branch kept moving), never ending the run.
 reconcile() {
-  local issue="$1" round issue_state escalated labelled assigned want_label want_status want_executor
+  local issue="$1" round issue_state escalated labelled assigned want_label want_status want_executor executor_target
   local writes known state item status executor pulls outcome lapsed=false lapsed_branch="" freed=false
-  local before_branch before_head before_lock wrote
+  local before_branch before_head before_lock wrote fields_failed
   for round in 1 2 3; do
+    fields_failed=false
     read_lock "$issue" || return 1
     [ "$lock" != F ] || return 0
     issue_state="$(board_issue "$issue")" || return 1
@@ -197,34 +213,41 @@ reconcile() {
       fi
       want_label=true
       want_status=Claimed
+      # The executor is a value, never an instruction: one named keep or clear is written as any other (#660).
       want_executor="$(claim_executor "$issue" "$head")" || return 1
-      [ -n "$want_executor" ] || want_executor=keep
+      executor_target=set
+      [ -n "$want_executor" ] || executor_target=keep
     else
       want_label=false
       if [ "$escalated" = true ]; then
         want_status=Blocked
-        want_executor=keep
+        executor_target=keep
       else
         want_status=Todo
-        want_executor=clear
+        executor_target=clear
       fi
     fi
 
-    # The fields, read now; skipped only when the run's snapshot shows nothing to write in the first round.
+    # The fields, read now; skipped when the run's snapshot shows nothing to write in the first round, and when the board
+    # cannot be read: the label is still derived, and the issue left failed for its fields (#656).
     writes=""
     item=""
-    if board_project_configured; then
+    if board_project_configured && [ "$fields_readable" = true ]; then
       known=""
       if [ "$round" -eq 1 ] && [ -n "$snapshot" ]; then
         known="$(snapshot_fields "$issue")" || return 1
         known="$(field_writes "$issue" "$(jq -r .status <<< "$known")" "$(jq -r .executor <<< "$known")" "$(jq -r .id <<< "$known")")" || return 1
       fi
       if [ "$round" -gt 1 ] || [ -z "$snapshot" ] || [ -n "$known" ]; then
-        state="$(board_item_state "$issue")" || return 1
-        item="$(jq -r .id <<< "$state")"
-        status="$(jq -r .status <<< "$state")"
-        executor="$(jq -r .executor <<< "$state")"
-        writes="$(field_writes "$issue" "$status" "$executor" "$item")" || return 1
+        if state="$(board_item_state "$issue")"; then
+          item="$(jq -r .id <<< "$state")"
+          status="$(jq -r .status <<< "$state")"
+          executor="$(jq -r .executor <<< "$state")"
+          writes="$(field_writes "$issue" "$status" "$executor" "$item")" || return 1
+        else
+          echo "Reading #$issue's fields failed (above): its label is derived, its fields are left to the next run." >&2
+          fields_failed=true
+        fi
       fi
     fi
 
@@ -246,7 +269,8 @@ reconcile() {
       fi
     fi
     if [ "$wrote" = false ] && [ "$lapsed" = false ]; then
-      return 0
+      [ "$fields_failed" = false ]
+      return
     fi
 
     # Write, then check the lock: a claim, release or escalation that moved the branch meanwhile is derived again.
@@ -272,7 +296,8 @@ reconcile() {
       else
         echo "Derived #$issue from \`${branch:-no branch}\`."
       fi
-      return 0
+      [ "$fields_failed" = false ]
+      return
     fi
     freed=false
   done
