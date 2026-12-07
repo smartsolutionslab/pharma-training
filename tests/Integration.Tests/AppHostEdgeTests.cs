@@ -23,6 +23,9 @@ public partial class AppHostEdgeTests
     /// <summary>The edge's address by service discovery, as a service referencing the edge's <c>http</c> endpoint is given it.</summary>
     private const string EdgeAddress = "services__host__http__0";
 
+    /// <summary>The edge's <c>https</c> address by service discovery, as Aspire writes it for a reference to the edge.</summary>
+    private const string EdgeSecureAddress = "services__host__https__0";
+
     /// <summary>The Container Apps environment's default domain, as the published Bicep names it.</summary>
     private const string DefaultDomain = "${aca_outputs_azure_container_apps_environment_default_domain}";
 
@@ -325,24 +328,32 @@ public partial class AppHostEdgeTests
     }
 
     /// <summary>
-    /// #616 (T9, D10): published, the assistant's container app is given the edge's internal address, as the edge is given
-    /// each service's, and the edge's reference to every service and the assistant's to the edge publish without a cycle.
+    /// #616 (T9, D10, review round 3): published, the assistant's container app is given the edge's address as Aspire writes
+    /// it for a reference to the edge, <c>https://host.&lt;default domain&gt;</c>: the edge has external ingress, so that is its
+    /// Container Apps FQDN, and a call from inside the environment stays inside it; <c>host.internal.</c> names an app with
+    /// internal ingress only. The edge's reference to every service and the assistant's to the edge publish without a cycle.
     /// </summary>
     [Theory]
     [InlineData(PublishedAppHost.Staging)]
     [InlineData(PublishedAppHost.Production)]
-    public async Task Published_the_assistant_is_given_the_edges_internal_address(string environment)
+    public async Task Published_the_assistant_is_given_the_edges_address(string environment)
     {
         var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
 
         bicep.ContainerApps.ShouldContainKey(Assistant);
         var main = PublishedBicep.Objects(PublishedBicep.Array(bicep.ContainerApps[Assistant], "containers"))
             .Single(container => PublishedBicep.Property(container, "name") == Assistant);
-        var address = PublishedBicep.EnvironmentOf(main).SingleOrDefault(entry => entry.Name == EdgeAddress);
+        var variables = PublishedBicep.EnvironmentOf(main).ToList();
+        var address = variables.SingleOrDefault(entry => entry.Name == EdgeAddress);
         address.ShouldNotBeNull($"Published ({environment}), '{Assistant}' is not given the edge's address ({EdgeAddress}).");
+        var aspires = variables.SingleOrDefault(entry => entry.Name == EdgeSecureAddress);
+        aspires.ShouldNotBeNull($"Published ({environment}), '{Assistant}' is not given Aspire's own address for the edge ({EdgeSecureAddress}).");
+        Flatten(aspires.Value).ShouldBe(
+            $"https://host.{DefaultDomain}",
+            $"Published ({environment}), Aspire's reference to the edge should name its external-ingress FQDN.");
         Flatten(address.Value).ShouldBe(
-            $"https://host.internal.{DefaultDomain}",
-            $"Published ({environment}), '{Assistant}' should reach the edge at its internal address, inside the environment.");
+            $"https://host.{DefaultDomain}",
+            $"Published ({environment}), '{Assistant}' should reach the edge at the address Aspire writes for a reference to it ({EdgeSecureAddress}), its external-ingress FQDN; host.internal. names an app with internal ingress only.");
     }
 
     /// <summary>A Bicep value with its interpolations unwrapped: <c>${'x'}</c> becomes <c>x</c>.</summary>
