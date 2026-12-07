@@ -412,6 +412,57 @@ public sealed class EdgeModulesTests : IDisposable
         result.Value.Members.Items.SelectMany(member => member.Courses).ShouldBeEmpty();
     }
 
+    /// <summary>Every state Compliance's matrix names (its <c>ComplianceAssignmentState</c>) is read, overdue or not.</summary>
+    [Theory]
+    [InlineData("Open")]
+    [InlineData("InProgress")]
+    [InlineData("Locked")]
+    [InlineData("Overdue")]
+    [InlineData("Completed")]
+    [InlineData("CompletedLate")]
+    public async Task Each_state_of_a_matrix_cell_compliance_knows_is_read(string answered)
+    {
+        var insulin = Guid.CreateVersion7();
+        var courses = new[]
+        {
+            Column(insulin, "Insulin"),
+        };
+        var members = new[] { Row(Guid.CreateVersion7(), "Clara", Cell(insulin, answered, "2026-10-01")) };
+        edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 1));
+
+        var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue($"'{answered}' is one of Compliance's states");
+    }
+
+    [Theory]
+    [InlineData("Paused")]
+    [InlineData("overdue")]
+    [InlineData("")]
+    public async Task A_matrix_cell_in_a_state_compliance_does_not_name_fails_as_the_module_unavailable(string answered)
+    {
+        var insulin = Guid.CreateVersion7();
+        var courses = new[]
+        {
+            Column(insulin, "Insulin"),
+        };
+        var members = new[] { Row(Guid.CreateVersion7(), "Clara", Cell(insulin, answered, "2026-10-01")) };
+        edge.Answer(HttpStatusCode.OK, Matrix(courses, members, totalCount: 1));
+
+        var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        result.IsFailure.ShouldBeTrue("the contract broke; the assistant never takes an unknown state for not overdue");
+        result.Error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
     [Fact]
     public async Task A_null_passage_of_the_search_fails_as_the_module_unavailable()
     {
