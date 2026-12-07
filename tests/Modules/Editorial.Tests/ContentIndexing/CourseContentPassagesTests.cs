@@ -1,3 +1,4 @@
+using System.Text;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentIndexing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions.CourseVersionBuilder;
@@ -52,6 +53,20 @@ public class CourseContentPassagesTests
             .ToList();
         pieces.ShouldAllBe(piece => piece.All(part => part == word), "no word is cut in two");
         pieces.Sum(piece => piece.Length).ShouldBe(words, "nothing is lost and nothing overlaps");
+    }
+
+    [Fact]
+    public void A_cut_without_whitespace_never_splits_a_character_in_two()
+    {
+        var paragraph = new string('a', Limit - 1) + "\U0001F9EAb";
+        var version = PublishedWith("Hygiene 2027", TextChapter(ChapterId.New(), "Laborsicherheit", paragraph));
+        var strict = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+        var passages = CourseContentPassages.Of(version);
+
+        passages.ShouldAllBe(passage => Body(passage.Text).Length <= Limit);
+        passages.ShouldAllBe(passage => strict.GetByteCount(passage.Text) > 0, "every passage is valid UTF-8");
+        string.Concat(passages.Select(passage => Body(passage.Text))).ShouldBe(paragraph, "nothing is lost");
     }
 
     [Fact]
