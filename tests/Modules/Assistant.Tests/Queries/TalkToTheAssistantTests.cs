@@ -30,6 +30,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Queries;
 /// tool's result; without a caller it is refused before the handler, and Catalog is not asked. #616 T21 (D17, D20): the
 /// command <c>assign_course</c> is offered as an <see cref="ApprovalRequiredAIFunction"/>, and the model's call to it ends
 /// the run with an approval request for that call: nothing is dispatched, so neither Compliance nor Catalog is asked.
+/// #616 T22 (D21): the panel's agent alone holds <c>assign_course</c>, and its instructions name it and say the user
+/// confirms the call in the panel.
 /// </summary>
 public class TalkToTheAssistantTests
 {
@@ -61,6 +63,21 @@ public class TalkToTheAssistantTests
         instructions.ShouldContain("list_team_overdue_courses");
         instructions.ShouldContain("HTML");
         instructions.ShouldNotContain("words of a text");
+    }
+
+    [Fact]
+    public async Task The_instructions_name_assign_course_and_confirming_it_in_the_panel()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await TalkAsync(services, "Weise Lena Lernt den Kurs Hygiene zu.", TestContext.Current.CancellationToken);
+
+        var instructions = SystemText(model.Requests.ShouldHaveSingleItem(), model.Options.ShouldHaveSingleItem());
+        instructions.ShouldContain("assign_course");
+        instructions.ShouldContain("list_courses");
+        instructions.ShouldContain("confirm", Case.Insensitive);
+        instructions.ShouldContain("panel", Case.Insensitive);
     }
 
     [Theory]
