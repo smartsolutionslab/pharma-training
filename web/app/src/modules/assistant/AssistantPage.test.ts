@@ -74,12 +74,6 @@ function runStates(): unknown[] {
     .map(([, init]) => (JSON.parse(String(init?.body)) as { state?: unknown }).state);
 }
 
-/** The state the n-th run posted. */
-function postedState(call: number): unknown {
-  const init = fetchMock.mock.calls[call]?.[1];
-  return (JSON.parse(String(init?.body)) as { state?: unknown }).state;
-}
-
 async function say(message: string) {
   await userEvent.type(screen.getByRole('textbox', { name: 'Nachricht' }), message);
   await userEvent.click(screen.getByRole('button', { name: 'Senden' }));
@@ -105,14 +99,14 @@ test('the panel sends the selected pharmacy as its state, and no pharmacy once n
   render(AssistantPage, { global: { plugins: [pinia, [VueQueryPlugin, { queryClient: new QueryClient() }]] } });
 
   await say('Which courses are overdue?');
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-  expect(postedState(0)).toEqual({ pharmacyId: '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b' });
+  await waitFor(() => expect(runStates()).toHaveLength(1));
+  expect(runStates()[0]).toEqual({ pharmacyId: '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
 
   selected.forget();
   await say('And without a pharmacy?');
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-  expect(postedState(1) ?? {}).toEqual({});
+  await waitFor(() => expect(runStates()).toHaveLength(2));
+  expect(runStates()[1] ?? {}).toEqual({});
 });
 
 // #654 review: the model chooses assign_course's pharmacy, so the confirmation must not show the user a bare id. The
