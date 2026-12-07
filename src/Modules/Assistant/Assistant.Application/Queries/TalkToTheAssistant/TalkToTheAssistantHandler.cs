@@ -27,16 +27,7 @@ public sealed partial class TalkToTheAssistantHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        List<ChatMessage> messages = [];
-        var pharmacy = SelectedPharmacy(query.State);
-        if (pharmacy.HasValue)
-        {
-            messages.Add(new ChatMessage(
-                ChatRole.User,
-                $"<context>\nselected-pharmacy: {pharmacy.Value:D}\n</context>"));
-        }
-
-        messages.AddRange(query.Messages);
+        var messages = PharmacyContext.Before(SelectedPharmacy(query.State), query.Messages);
         var updates = AssistantAgent.Create(
             model,
             dispatcher).RunStreamingAsync(

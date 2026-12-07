@@ -65,9 +65,14 @@
     "message": "The test of this course version has not arrived yet; try again later."
   },
   {
+    "code": "assistant.answer-limit-reached",
+    "status": 429,
+    "message": "You have reached your limit of questions to the assistant; try again later."
+  },
+  {
     "code": "assistant.invalid-question",
     "status": 400,
-    "message": "A question is 1 to 1000 characters and not blank."
+    "message": "The question is blank or too long."
   },
   {
     "code": "assistant.module-limit-reached",
@@ -93,6 +98,11 @@
     "code": "assistant.module-unavailable",
     "status": 503,
     "message": "The module that owns this information is not available right now."
+  },
+  {
+    "code": "assistant.no-answer",
+    "status": 502,
+    "message": "The assistant gave no answer; try again."
   },
   {
     "code": "assistant.no-caller",

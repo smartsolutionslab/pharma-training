@@ -7,6 +7,10 @@ public static class AssistantFailures
 
     public static ApiError InvalidQuestion() => new InvalidQuestion();
 
+    public static ApiError NoAnswer() => new NoAnswer();
+
+    public static ApiError AnswerLimitReached() => new AnswerLimitReached();
+
     public static ApiError ModuleRefused() => new ModuleRefused();
 
     public static ApiError ModuleNotFound() => new ModuleNotFound();

@@ -175,6 +175,45 @@
         }
       }
     },
+    "/assistant/answers": {
+      "post": {
+        "tags": [
+          "Host"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskTheAssistantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/assistant/permissions/manage": {
       "get": {
         "tags": [
@@ -2787,6 +2826,28 @@
           }
         }
       },
+      "AskTheAssistantRequest": {
+        "required": [
+          "question",
+          "pharmacyId"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pharmacyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "AssessmentAnswerOptionDto": {
         "required": [
           "id",
@@ -3060,6 +3121,49 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "AssistantAnswerDto": {
+        "required": [
+          "text",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantAnswerSourceDto"
+            }
+          }
+        }
+      },
+      "AssistantAnswerSourceDto": {
+        "required": [
+          "courseId",
+          "chapterId",
+          "courseTitle",
+          "chapterTitle"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "chapterTitle": {
+            "type": "string"
           }
         }
       },
