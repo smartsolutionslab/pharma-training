@@ -593,12 +593,14 @@ panel.
   (new `ToolCallState` `{ kind: 'confirming' }`). Below the messages, for each pending confirmation, a `section`
   labelled by its heading (an `h2`, one below the page's `h1`, "Confirm `assign_course`", `text-body font-medium`), a sentence
   saying nothing happens until the user confirms, a `<dl>` with each argument's name (`<dt>`, as the tool names it) and
-  value (`<dd>`, a string as it is, anything else `JSON.stringify`, an array of strings joined with ", "), all as
+  value (`<dd>`, a string as it is, anything else `JSON.stringify`, an array of strings as a `<ul>`, one item per value (#661)), all as
   interpolated text, never `v-html`; and two shadcn `Button`s, "Confirm" (default variant) and "Decline" (outline),
-  whose accessible names name the tool (`Confirm assign_course`, `Decline assign_course`). A call whose arguments did not
+  whose accessible names name the tool (`Confirm assign_course`, `Decline assign_course`), and what it acts on when the
+  page marks an argument so (`actsOn`, assign_course's course title: `Confirm assign_course: Hygiene`); with several
+  pending, each intro says answering one cancels the others (#661). A call whose arguments did not
   parse shows them raw and offers Decline only. Both buttons and the form's Send are disabled while a run is under way.
   When a confirmation appears, the status region announces it ("The assistant asks you to confirm assign_course.");
-  focus stays where it is. Opaque card surface (`bg-card`, `shadow-elevation-1`), theme tokens only, `motion-safe:` on
+  focus moves into the first confirmation, and back to the message field once it is answered (#661). Opaque card surface (`bg-card`, `shadow-elevation-1`), theme tokens only, `motion-safe:` on
   any transition, no `<style>`.
 - After confirming or declining, the run streams as any other (the tool result, then the answer). A refused resume
   (`agents.invalid-confirmation`, `agents.confirmation-mismatch`) shows as an alert by its code, and the confirmation
