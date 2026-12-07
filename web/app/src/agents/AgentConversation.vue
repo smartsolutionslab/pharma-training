@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { contentToText } from '@ag-ui/client';
 import { useForm } from 'vee-validate';
-import { computed, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -46,8 +46,12 @@ const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(messageSchema),
   initialValues: { message: '' },
 });
-const [message, messageAttributes] = defineField('message');
+// The field is checked as the user types and when they send, not when it loses the focus: the panel moves the focus
+// through it after a confirmation is answered, and an untouched field left that way is no mistake of the user's (#661).
+const [message, messageAttributes] = defineField('message', { validateOnBlur: false });
 const field = useId();
+const conversation = useTemplateRef<HTMLElement>('conversation');
+const messageField = useTemplateRef<HTMLTextAreaElement>('messageField');
 
 // A screen reader hears each answer once, when its run has ended: the status region says "Answering…" while the answer
 // streams, then the whole answer, never each streamed piece. A run that failed is announced by its alert instead.
@@ -57,10 +61,12 @@ watch(running, (now, before) => {
     announcement.value = '';
     return;
   }
-  // A run that ends asking for a confirmation says so; focus stays where it is.
+  // A run that ends asking for a confirmation says so, and the first confirmation takes the focus, so the keyboard and
+  // a screen reader are where the answer is given (#661).
   const asked = confirmations.value[0];
   if (before && asked) {
     announcement.value = t('agents.confirmationAsked', { tool: asked.name });
+    void nextTick(() => conversation.value?.querySelector<HTMLElement>('[data-confirmation]')?.focus());
     return;
   }
   const answer = entries.value.findLast((entry) => entry.kind === 'answer');
@@ -73,6 +79,16 @@ const submit = handleSubmit(async (values) => {
   resetForm();
   await send(values.message);
 });
+
+/**
+ * Answers a confirmation, Confirm or Decline. Its section goes once the run ends, so the focus goes back to the message
+ * field rather than falling to the page's body; a run that asks again, or a resume the host refuses, which keeps the
+ * confirmation, brings it back to the confirmation when the run ends.
+ */
+async function answer(reply: (toolCallId: string) => Promise<void>, toolCallId: string) {
+  messageField.value?.focus();
+  await reply(toolCallId);
+}
 
 const confirming = computed(() => new Set(confirmations.value.map((each) => each.toolCallId)));
 
@@ -152,7 +168,11 @@ const entries = computed(() => {
 </script>
 
 <template>
-  <section :aria-label="t('agents.conversation', { agent })" class="flex max-w-3xl flex-col gap-4 p-4">
+  <section
+    ref="conversation"
+    :aria-label="t('agents.conversation', { agent })"
+    class="flex max-w-3xl flex-col gap-4 p-4"
+  >
     <ol :aria-label="t('agents.messages')" class="flex flex-col gap-3">
       <template v-for="entry in entries" :key="entry.key">
         <li v-if="entry.kind === 'user'" class="self-end rounded-md bg-primary px-3 py-2 text-primary-foreground">
@@ -183,7 +203,9 @@ const entries = computed(() => {
       v-for="confirmation in confirmations"
       :key="confirmation.toolCallId"
       :aria-labelledby="`${field}-confirm-${confirmation.toolCallId}`"
-      class="flex flex-col gap-3 rounded-md border bg-card p-4 text-card-foreground shadow-elevation-1"
+      data-confirmation
+      tabindex="-1"
+      class="flex flex-col gap-3 rounded-md border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 p-4 text-card-foreground shadow-elevation-1"
     >
       <h2 :id="`${field}-confirm-${confirmation.toolCallId}`" class="text-body font-medium">
         {{ t('agents.confirmTitle', { tool: confirmation.name }) }}
@@ -204,14 +226,14 @@ const entries = computed(() => {
       </dl>
       <pre v-else class="text-body break-all whitespace-pre-wrap"><code>{{ confirmation.raw }}</code></pre>
       <div class="flex justify-end gap-2">
-        <Button type="button" variant="outline" :disabled="running" @click="decline(confirmation.toolCallId)">{{
+        <Button type="button" variant="outline" :disabled="running" @click="answer(decline, confirmation.toolCallId)">{{
           t('agents.decline', { tool: confirmation.name })
         }}</Button>
         <Button
           v-if="confirmation.arguments && !blocked(confirmation.name, confirmation.arguments)"
           type="button"
           :disabled="running"
-          @click="confirm(confirmation.toolCallId)"
+          @click="answer(confirm, confirmation.toolCallId)"
           >{{ t('agents.confirm', { tool: confirmation.name }) }}</Button
         >
       </div>
@@ -228,6 +250,7 @@ const entries = computed(() => {
       <label :for="field" class="text-body font-medium">{{ t('agents.message') }}</label>
       <textarea
         :id="field"
+        ref="messageField"
         v-model="message"
         v-bind="messageAttributes"
         rows="3"
