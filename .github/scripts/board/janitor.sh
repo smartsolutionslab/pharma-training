@@ -1,163 +1,315 @@
 #!/usr/bin/env bash
-# Returns lapsed claims to Todo (board protocol, docs/adr). Run on a schedule.
-# A claim lapses when its agent/ branch has no open pull request and no commit (the claim is one) within the lease.
-# A second pass frees agent:claimed where the claim's branch is gone, which the first, starting from branches, never sees.
+# Keeps agent:claimed and the board's Status and Executor in line with each claim's branch (board protocol,
+# docs/adr/0060). Run on a schedule.
+# The branch agent/<issue> is the only lock: active (its last commit is not a release), parked (it is), or gone. Labels
+# and board fields have no compare-and-swap, so a stale or failed write, a crash or a racing writer can leave them
+# disagreeing with it. Every run derives them again from the branch, for every open issue that has a branch, the label,
+# or Claimed or Blocked on the board, from reads of that issue taken just before it writes; it writes only what differs
+# and only what the scripts own, then reads the branch again and derives again if it moved. Whatever a run leaves, the
+# next run that finds the branch standing still derives the same values.
+# The lease is the one transition left: a branch without a push for longer than the lease, and without an open pull
+# request, is parked at the head whose age was checked, then derived as parked.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 now="$(board_now)"
 lease=$((BOARD_LEASE_HOURS * 3600))
+failed=false
 
-# The board's items, read once per run and only when a parked branch needs them: a Status read early only decides
-# whether to look again; the branch is fetched afresh before anything is written.
-items=""
-items_read=false
-read_items() {
-  [ "$items_read" = false ] || return 0
-  if board_project_configured; then
-    items="$(gh project item-list "$BOARD_PROJECT_NUMBER" --owner "$BOARD_PROJECT_OWNER" --format json --limit 1000)" || return 1
-  fi
-  items_read=true
-}
-
-# The issue's Status on the board, or nothing without a board.
-status_of() {
-  [ -n "$items" ] || return 0
-  jq -r --arg url "https://github.com/$repo/issues/$1" '[.items[] | select(.content.url == $url) | .status // empty][0] // empty' <<< "$items"
-}
-
-board_git ls-remote --heads origin | awk 'index($2, "refs/heads/agent/") == 1 { sub("refs/heads/", "", $2); print $2 }' | while read -r branch; do
-  issue="${branch#agent/}"
-  # A lock is agent/<issue>, or agent/<issue>-<slug> from before; anything else under agent/ is not a claim.
-  [[ "$issue" =~ ^[0-9]+(-.*)?$ ]] || continue
-  issue="${issue%%-*}"
-  # A stray agent/ branch without an open issue is not a claim: a merged pull request leaves its branch behind.
-  [ "$(board_issue "$issue" 2>/dev/null | jq -r .state)" = open ] || continue
-
-  # Unknown is not "none": a failed lookup leaves the branch alone, as an open pull request would.
-  pulls="$(gh api "repos/$repo/pulls?state=open&head=$(board_uri "${repo%%/*}:$branch")" | jq length)" || continue
-
-  head="$(board_fetch "$branch")" || continue
-  # A parked branch holds no claim whether or not its pull request is open, so it is finished below either way. An open
-  # pull request keeps only an active claim from the lease (#632): skipped before, a parked branch with an open pull
-  # request kept a label left on its issue for good, as the second pass skips any issue whose branch exists.
-  if ! board_parked "$head" && [ "$pulls" -gt 0 ]; then
-    continue
-  fi
-  if board_parked "$head"; then
-    # Parked, but still labelled agent:claimed: a release, escalation or lapse stopped half-way. Neither next.sh nor
-    # this loop would ever take the issue again, so finish it. Parked, but shown as Claimed: the same, or a stale write
-    # marked an ended claim again; labels and fields have no compare-and-swap, so only the branch is a lock and the
-    # rest is repaired here. An escalation keeps its executor for the developer and shows Blocked; anything else is
-    # back in Todo. A claim pushed meanwhile has moved the branch: its label goes back on, and the fields are its own.
-    issue_state="$(board_issue "$issue")" || continue
-    labelled=false
-    if jq -e 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state" > /dev/null; then
-      labelled=true
-    fi
-    escalated=false
-    if jq -e 'any(.labels[]; .name == "agent:blocked" or (.name | startswith("needs:")))' <<< "$issue_state" > /dev/null; then
-      escalated=true
-    fi
-    read_items || continue
-    status="$(status_of "$issue")" || continue
-    if [ "$labelled" = true ] || [ "$status" = Claimed ]; then
-      if [ "$labelled" = true ]; then
-        board_unclaim "$issue" || continue
-      fi
-      head="$(board_fetch "$branch")" || continue
-      if ! board_parked "$head"; then
-        if [ "$labelled" = true ]; then
-          board_add_label "$issue" agent:claimed
-        fi
-        continue
-      fi
-      if [ "$escalated" = false ]; then
-        board_status "$issue" Todo
-        board_executor "$issue" ""
-      elif [ "$status" = Claimed ]; then
-        board_status "$issue" Blocked
-      fi
-      echo "Finished giving back #$issue."
-    fi
-    continue
-  fi
-
-  # The claim is a commit too, so the branch's last commit is the last sign of life.
-  if [ $((now - $(board_git log -1 --format=%ct "$head"))) -gt "$lease" ]; then
-    # Parks the head whose age was checked; a push since then means the claim is alive after all.
-    board_park "$issue" "The claim lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request." "$head" || continue
-    board_unclaim "$issue"
-    # A claim that took the parked branch meanwhile keeps its label and its board fields.
-    head="$(board_fetch "$branch")" || continue
-    if ! board_parked "$head"; then
-      board_add_label "$issue" agent:claimed
-      continue
-    fi
-    board_status "$issue" Todo
-    board_executor "$issue" ""
-    board_comment "$issue" "The claim on \`$branch\` lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request. Back to Todo; the work so far stays on the branch."
-    echo "Returned #$issue to Todo."
-  fi
-done
-
-# A claim whose branch is gone: an issue labelled agent:claimed with neither agent/<issue> nor agent/<issue>-<slug> on the
-# remote, nor an open pull request from such a branch. The branch is the lock, so the label holds nothing, yet next.sh
-# skips the issue for good, and the loop above, which starts from the branches, never sees it. GitHub deletes a branch
-# once its pull request merges, and an issue that merge did not close ("Part of #130") stays open with the label.
-# A pull request from a branch of another name holds no claim, as it holds none for the lease: the lock is the name. One
-# from agent/<issue> in any repository, a fork's included, is the claim's work under review and keeps it.
-# Unknown is not "none": a lookup that fails leaves the issue as it is until the next run.
-if ! claimed="$(board_pages "repos/$repo/issues?state=open&labels=$(board_uri agent:claimed)")" ||
-  ! open_pulls="$(board_pages "repos/$repo/pulls?state=open")"; then
-  echo "Listing the claimed issues or the open pull requests failed (above); claims without a branch were not checked." >&2
-  exit 1
+# The board, read once per run. It decides only whether to look at an issue (class 3 of the candidates) and whether its
+# fields need a fresh read; every write is decided from a read of that issue taken just before it (#632, gap 3).
+snapshot=""
+if board_project_configured && ! snapshot="$(board_items)"; then
+  echo "Reading the board failed (above): issues shown as Claimed or Blocked without a branch or the label were not checked." >&2
+  snapshot=""
+  failed=true
 fi
-for issue in $(jq -r 'map(select(has("pull_request") | not)) | .[].number' <<< "$claimed"); do
-  branch="$(board_branch_for "$issue")" || continue
-  [ -z "$branch" ] || continue
-  held="$(jq --arg issue "$issue" 'any(.[]; .head.ref | test("^agent/" + $issue + "(-.*)?$"))' <<< "$open_pulls")" || continue
-  [ "$held" = false ] || continue
 
-  issue_state="$(board_issue "$issue")" || continue
-  escalated=false
-  if jq -e 'any(.labels[]; .name == "agent:blocked" or (.name | startswith("needs:")))' <<< "$issue_state" > /dev/null; then
-    escalated=true
-  fi
-  read_items || continue
-  status="$(status_of "$issue")" || continue
-  # The fields go first and the label last: a write that fails leaves the label on, so the next run finds the claim
-  # again and finishes it. The label gone first, a failed write left an issue with neither label nor branch, which no
-  # run looks at again. An escalation keeps its executor for the developer and shows Blocked, as a parked branch's does.
-  if [ "$escalated" = false ]; then
-    board_status "$issue" Todo || continue
-    board_executor "$issue" "" || continue
-  elif [ "$status" = Claimed ]; then
-    board_status "$issue" Blocked || continue
-  fi
-  board_unclaim "$issue" || continue
-  # A branch that appeared meanwhile is a claim, and next.sh may have written its label and fields before this run's
-  # own writes: the label goes back on, with Claimed and the executor its claim commit names. One that cannot be looked
-  # up may be a claim: the label goes back on, and the next run decides.
-  if ! branch="$(board_branch_for "$issue")"; then
-    board_add_label "$issue" agent:claimed
-    continue
-  fi
+# The issue's item in the run's snapshot, as {id, status, executor}; nothing without a snapshot.
+snapshot_fields() {
+  [ -n "$snapshot" ] || return 0
+  jq -c --arg url "https://github.com/$repo/issues/$1" \
+    '[.items[] | select(.content.url == $url) | {id, status: (.status // ""), executor: (.executor // "")}][0]
+      // {id: "", status: "", executor: ""}' <<< "$snapshot"
+}
+
+# The lock, read now: sets lock to A (active), P (parked), F (no branch, but an open pull request from agent/<issue> in
+# any repository, a fork's included: the claim's work under review) or N (no claim), with branch and head. Unknown is not
+# "none": a lookup that fails returns 1.
+read_lock() {
+  local issue="$1" pulls held
+  branch="$(board_branch_for "$issue")" || return 1
+  head=""
   if [ -n "$branch" ]; then
-    # A branch that appeared parked, a release racing this run, holds no claim: the label stays off (#632). One whose
-    # head cannot be fetched may hold one: the label goes back on, and the first pass decides on the next run.
-    if ! head="$(board_fetch "$branch")"; then
-      board_add_label "$issue" agent:claimed
-    elif ! board_parked "$head"; then
-      board_add_label "$issue" agent:claimed
-      board_status "$issue" Claimed
-      board_executor "$issue" "$(board_executor_of "$head")"
+    head="$(board_fetch "$branch")" || return 1
+    if board_parked "$head"; then
+      lock=P
+    else
+      lock=A
     fi
-    continue
+    return 0
   fi
-  if [ "$escalated" = false ]; then
-    board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended. Back to Todo."
+  pulls="$(board_pages "repos/$repo/pulls?state=open")" || return 1
+  held="$(jq --arg issue "$issue" 'any(.[]; .head.ref | test("^agent/" + $issue + "(-.*)?$"))' <<< "$pulls")" || return 1
+  if [ "$held" = true ]; then
+    lock=F
   else
-    board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended; the issue stays escalated."
+    lock=N
   fi
-  echo "Freed #$issue: its branch is gone."
+}
+
+# The executors the claims of the issue named, one per line: from its claim commits reachable from the branch's head, or,
+# without a branch, from the claim comments next.sh wrote. These are the only executors the janitor may write over.
+claim_executors() {
+  local issue="$1" at="$2" comments
+  if [ -n "$at" ]; then
+    board_git log --format='%(trailers:key=Agent-Executor,valueonly)' --grep="^chore(board): claim #$issue\$" "$at" | sed '/^$/d'
+    return 0
+  fi
+  comments="$(board_pages "repos/$repo/issues/$issue/comments")" || return 1
+  jq -r '.[].body // "" | select(startswith("<!-- board:claim -->")) | capture("Claimed by `(?<executor>[^`]+)`").executor' <<< "$comments"
+}
+
+# The executor of the newest claim reachable from the head; the head's own without a claim commit.
+claim_executor() {
+  local issue="$1" at="$2" executor
+  executor="$(board_git log -1 --format='%(trailers:key=Agent-Executor,valueonly)' --grep="^chore(board): claim #$issue\$" "$at" | sed '/^$/d' | head -n1)" || return 1
+  if [ -z "$executor" ]; then
+    executor="$(board_executor_of "$at")" || return 1
+  fi
+  echo "$executor"
+}
+
+# The field writes that bring the item $4's Status $2 and Executor $3 of issue $1 to the targets (want_status,
+# want_executor), one per line in the order to apply them: "status <value>", "executor <value>", or "executor" to clear
+# it. Only what the scripts own is written: a Status of none, Todo, Claimed or Blocked (In Progress, In Review, Done and
+# anything else are a person's), and an Executor that is empty or one a claim of this issue named. An issue not on the
+# board is put there only by a claim, as next.sh does: an ended claim without an item needs none.
+# An ended claim's Status goes last: it may be all that keeps the issue a candidate (no branch, no label, Claimed), so a
+# run that stops after the first write leaves it Claimed, and the next run finishes the cleanup (#653 review).
+field_writes() {
+  local issue="$1" status="$2" executor="$3" item="$4" status_write="" executor_write
+  if [ -z "$item" ] && [ "$want_status" != Claimed ]; then
+    return 0
+  fi
+  case "$status" in
+    "" | Todo | Claimed | Blocked)
+      if [ "$status" != "$want_status" ]; then
+        status_write="status $want_status"
+      fi
+      ;;
+  esac
+  executor_write="$(executor_write "$issue" "$executor")" || return 1
+  if [ "$want_status" = Claimed ]; then
+    printf '%s\n' "$status_write" "$executor_write" | sed '/^$/d'
+  else
+    printf '%s\n' "$executor_write" "$status_write" | sed '/^$/d'
+  fi
+  return 0
+}
+
+# The Executor write field_writes needs for Executor $2 of issue $1, or nothing.
+executor_write() {
+  local issue="$1" executor="$2" owned
+  case "$want_executor" in
+    keep) ;;
+    clear)
+      if [ -n "$executor" ]; then
+        owned="$(claim_executors "$issue" "$head")" || return 1
+        if grep -qxF -- "$executor" <<< "$owned"; then
+          echo "executor"
+        fi
+      fi
+      ;;
+    *)
+      if [ "$executor" != "$want_executor" ]; then
+        if [ -z "$executor" ]; then
+          echo "executor $want_executor"
+        else
+          owned="$(claim_executors "$issue" "$head")" || return 1
+          if grep -qxF -- "$executor" <<< "$owned"; then
+            echo "executor $want_executor"
+          fi
+        fi
+      fi
+      ;;
+  esac
+  return 0
+}
+
+# Applies field_writes' lines to the issue's item. Stops at the first write that fails.
+apply_writes() {
+  local issue="$1" item="$2" writes="$3" field value
+  while read -r field value; do
+    [ -n "$field" ] || continue
+    if [ "$field" = status ]; then
+      board_status "$issue" "$value" "$item" || return 1
+    else
+      board_executor "$issue" "$value" "$item" || return 1
+    fi
+    wrote=true
+  done <<< "$writes"
+}
+
+# Derives the issue's label and fields from its lock. Returns 0 when settled, 1 when it left the issue to the next run (a
+# read or write failed, or the branch kept moving), never ending the run.
+reconcile() {
+  local issue="$1" round issue_state escalated labelled assigned want_label want_status want_executor
+  local writes known state item status executor pulls outcome lapsed=false lapsed_branch="" freed=false
+  local before_branch before_head before_lock wrote
+  for round in 1 2 3; do
+    read_lock "$issue" || return 1
+    [ "$lock" != F ] || return 0
+    issue_state="$(board_issue "$issue")" || return 1
+    # A closed issue is closed.sh's. An issue with a person assigned is that person's, without exception (AGENTS.md):
+    # neither its branch, nor its label, nor its fields are touched. escalate.sh assigns last, so an escalation that
+    # stopped half-way is not assigned yet and is finished below as escalated (#653 review).
+    [ "$(jq -r .state <<< "$issue_state")" = open ] || return 0
+    assigned="$(jq '(.assignees // []) | length > 0' <<< "$issue_state")" || return 1
+    [ "$assigned" = false ] || return 0
+
+    # The lease: the claim is a commit too, so the branch's last commit is the last sign of life. A lapsed branch is
+    # parked at the head whose age was checked, then derived as parked; a push since then means the claim lives.
+    if [ "$lock" = A ] && [ $((now - $(board_git log -1 --format=%ct "$head"))) -gt "$lease" ]; then
+      pulls="$(gh api "repos/$repo/pulls?state=open&head=$(board_uri "${repo%%/*}:$branch")" | jq length)" || return 1
+      if [ "$pulls" -eq 0 ]; then
+        outcome=0
+        board_park "$issue" "The claim lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request." "$head" || outcome=$?
+        case "$outcome" in
+          0)
+            lapsed=true
+            lapsed_branch="$branch"
+            continue
+            ;;
+          2) continue ;;
+          *) return 1 ;;
+        esac
+      fi
+    fi
+
+    escalated="$(jq 'any(.labels[]; .name == "agent:blocked" or (.name | startswith("needs:")))' <<< "$issue_state")" || return 1
+    labelled="$(jq 'any(.labels[]; .name == "agent:claimed")' <<< "$issue_state")" || return 1
+
+    # The targets. An active claim that is escalated is escalate.sh in flight: only the lease applies to it. A parked or
+    # gone claim is over: Todo, or Blocked with its executor kept for the developer.
+    if [ "$lock" = A ]; then
+      if [ "$escalated" = true ]; then
+        return 0
+      fi
+      want_label=true
+      want_status=Claimed
+      want_executor="$(claim_executor "$issue" "$head")" || return 1
+      [ -n "$want_executor" ] || want_executor=keep
+    else
+      want_label=false
+      if [ "$escalated" = true ]; then
+        want_status=Blocked
+        want_executor=keep
+      else
+        want_status=Todo
+        want_executor=clear
+      fi
+    fi
+
+    # The fields, read now; skipped only when the run's snapshot shows nothing to write in the first round.
+    writes=""
+    item=""
+    if board_project_configured; then
+      known=""
+      if [ "$round" -eq 1 ] && [ -n "$snapshot" ]; then
+        known="$(snapshot_fields "$issue")" || return 1
+        known="$(field_writes "$issue" "$(jq -r .status <<< "$known")" "$(jq -r .executor <<< "$known")" "$(jq -r .id <<< "$known")")" || return 1
+      fi
+      if [ "$round" -gt 1 ] || [ -z "$snapshot" ] || [ -n "$known" ]; then
+        state="$(board_item_state "$issue")" || return 1
+        item="$(jq -r .id <<< "$state")"
+        status="$(jq -r .status <<< "$state")"
+        executor="$(jq -r .executor <<< "$state")"
+        writes="$(field_writes "$issue" "$status" "$executor" "$item")" || return 1
+      fi
+    fi
+
+    # The label first for a claim, last for an ended one: a write that fails leaves an ended claim labelled, so it stays
+    # a candidate and the next run finishes it.
+    wrote=false
+    if [ "$want_label" = true ]; then
+      if [ "$labelled" = false ]; then
+        board_add_label "$issue" agent:claimed || return 1
+        wrote=true
+      fi
+      apply_writes "$issue" "$item" "$writes" || return 1
+    else
+      apply_writes "$issue" "$item" "$writes" || return 1
+      if [ "$labelled" = true ]; then
+        board_remove_label "$issue" agent:claimed || return 1
+        wrote=true
+        [ "$lock" != N ] || freed=true
+      fi
+    fi
+    if [ "$wrote" = false ] && [ "$lapsed" = false ]; then
+      return 0
+    fi
+
+    # Write, then check the lock: a claim, release or escalation that moved the branch meanwhile is derived again.
+    before_branch="$branch"
+    before_head="$head"
+    before_lock="$lock"
+    read_lock "$issue" || return 1
+    if [ "$lock" = "$before_lock" ] && [ "$branch" = "$before_branch" ] && [ "$head" = "$before_head" ]; then
+      if [ "$lapsed" = true ]; then
+        if [ "$escalated" = true ]; then
+          board_comment "$issue" "The claim on \`$lapsed_branch\` lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request. The issue stays escalated; the work so far stays on the branch." || true
+        else
+          board_comment "$issue" "The claim on \`$lapsed_branch\` lapsed: no push for ${BOARD_LEASE_HOURS} h and no open pull request. Back to Todo; the work so far stays on the branch." || true
+        fi
+        echo "Returned #$issue to Todo."
+      elif [ "$freed" = true ] && [ "$lock" = N ]; then
+        if [ "$escalated" = false ]; then
+          board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended. Back to Todo." || true
+        else
+          board_comment "$issue" "\`agent:claimed\` held nothing: \`agent/$issue\` is gone (GitHub deletes a branch once its pull request merges) and no open pull request comes from it. The branch is the lock, so the claim has ended; the issue stays escalated." || true
+        fi
+        echo "Freed #$issue: its branch is gone."
+      else
+        echo "Derived #$issue from \`${branch:-no branch}\`."
+      fi
+      return 0
+    fi
+    freed=false
+  done
+  echo "#$issue's branch kept moving; the next run derives it." >&2
+  return 1
+}
+
+# The candidates: every open issue with a branch agent/<issue> or agent/<issue>-<slug>, the label agent:claimed, the
+# Status Claimed or Blocked on the board, or any Executor on the board, whatever the item's Status: two overlapping runs
+# can leave a claim's executor after the faster one freed the issue, under Todo or under a Status a person set (#653
+# review). The derivation clears only an executor a claim of the issue named. A listing that fails is reported, and the
+# run ends failed after the rest.
+candidates=""
+if heads="$(board_git ls-remote --heads origin)"; then
+  candidates+="$(awk 'index($2, "refs/heads/agent/") == 1 { sub("refs/heads/agent/", "", $2); print $2 }' <<< "$heads" |
+    sed -nE 's/^([0-9]+)(-.*)?$/\1/p')"$'\n'
+else
+  echo "Listing the branches failed (above); claims were checked from the label and the board alone." >&2
+  failed=true
+fi
+if claimed="$(board_pages "repos/$repo/issues?state=open&labels=$(board_uri agent:claimed)")"; then
+  candidates+="$(jq -r 'map(select(has("pull_request") | not)) | .[].number' <<< "$claimed")"$'\n'
+else
+  echo "Listing the claimed issues failed (above); claims were checked from the branches and the board alone." >&2
+  failed=true
+fi
+if [ -n "$snapshot" ]; then
+  candidates+="$(jq -r --arg prefix "https://github.com/$repo/issues/" '.items[]
+    | select(((.content.url // "") | startswith($prefix))
+        and (.status == "Claimed" or .status == "Blocked" or (.executor // "") != ""))
+    | .content.url | ltrimstr($prefix)' <<< "$snapshot")"$'\n'
+fi
+
+for issue in $(sed -nE '/^[0-9]+$/p' <<< "$candidates" | sort -nu); do
+  if ! reconcile "$issue"; then
+    echo "Left #$issue to the next run: a read or a write failed (above), or its branch kept moving." >&2
+    failed=true
+  fi
 done
+[ "$failed" = false ] || exit 1

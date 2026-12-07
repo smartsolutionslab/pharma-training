@@ -1,0 +1,37 @@
+# 0061: The janitor derives the board from the branch
+
+**Status:** Accepted (#632, #635). Amends the board protocol (`docs/adr/fabric/base-fabric.md`).
+
+## Context
+
+The janitor repaired claims by writing `agent:claimed`, `Status` and `Executor`, none of which has a compare-and-swap. On #630 each repair added for one race opened the next:
+
+- a failed restore left a live claim in Todo;
+- a repair put the label back on a claim being released;
+- decisions used a board read taken at the start of the run, so a Status a person set meanwhile was overwritten;
+- a failed cleanup write left a racing claim in Todo.
+
+Each left a state that no later run looked at again. #632 fixed the label part; this decision covers the fields. The design is `docs/specs/632-janitor-derives-the-board-from-the-branch.md`.
+
+## Decision
+
+- **The branch `agent/<issue>` is the only truth.** It is active (its last commit is not a release), parked, or gone with no open pull request from `agent/<issue>`. That decides the label and the fields; nothing else does.
+- **Every run derives, for every open issue that has such a branch, the label `agent:claimed`, the Status Claimed or Blocked on the board, or any Executor on the board, whatever the item's Status (two overlapping runs can leave a claim's executor behind, under Todo or under a Status a person set; only an executor a claim named is cleared):**
+  - active: labelled, Claimed, and the executor of the newest claim commit;
+  - parked or gone: no label, and Todo with no executor, or Blocked with its executor kept when escalated;
+  - an active claim that is escalated (`escalate.sh` in flight) is left to the lease;
+  - an issue with a person assigned is theirs, without exception (AGENTS.md): its branch, label and fields are not touched, not even by the lease. `escalate.sh` assigns last, so an escalation that stopped half-way is not assigned yet and is still finished as escalated;
+  - a closed issue is left to `closed.sh`.
+- **It writes only differences, decided from reads of that issue taken just before the write**, never from the read of the whole run, which only decides whether to look. After writing, it reads the branch again and derives again if it moved (at most three rounds). A read or write that fails leaves the issue to the next run, which derives it from scratch.
+- **An ended claim's Status is written last.** A branchless issue without the label is a candidate only while it shows Claimed or Blocked, so its executor is cleared first: a run that stops after one write leaves it a candidate, and the next run finishes the cleanup.
+- **It writes only what the scripts own:** a Status of none, Todo, Claimed or Blocked, and an Executor that is empty or was named by a claim of the issue (its claim commits, or without a branch its claim comments). In Progress, In Review, Done and any Executor someone else set are never written. Blocked belongs to the scripts (owner, 2026-12-06): one without an escalation label goes back to Todo or Claimed.
+- **The lease is the one transition:** the janitor parks the head whose age it checked, then derives as for any parked branch.
+- **The board is named in the repository variables `BOARD_PROJECT_OWNER` and `BOARD_PROJECT_NUMBER`, which the workflows pass, and never in `.github/board.env`.** Board fields are a GitHub Project, which only GraphQL reaches (`gh project`), and Claude Code's cloud sessions refuse GraphQL. With the project in `board.env`, every `next.sh`, `release.sh` and `escalate.sh` in such a session would fail on its field write. With it in the variables alone, agents work on labels and comments, and the janitor brings the fields in line within the hour.
+
+## Consequences
+
+- Whatever a crash, a failed call or a racing writer leaves, the next run that finds the branch standing still derives the same values: the board converges within an hour.
+- A person's write in the moment between the janitor's read and its write of the same field can still be lost: neither the labels API nor Projects offer a compare-and-swap. The owner accepted that window (2026-12-06).
+- A person who sets a script-owned value by hand sees it reverted: release, escalate or add a `needs:*` label instead.
+- Each run reads the board once and each issue to repair once more; each field write is one call, since the board's id and fields are read once per run.
+- Without a board, the run is labels and comments only, as before.
