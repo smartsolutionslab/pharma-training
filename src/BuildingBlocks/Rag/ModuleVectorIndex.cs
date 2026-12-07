@@ -130,16 +130,21 @@ public sealed class ModuleVectorIndex<TContext>(
             await delete.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        for (var index = 0; index < records.Count; index++)
+        // Every record in one round trip, while the prefix's lock is held.
+        if (records.Count > 0)
         {
-            await using var insert = new NpgsqlCommand(
-                $"INSERT INTO {Table} (key, content, embedding) VALUES ($1, $2, $3)",
-                connection,
-                transaction);
-            insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Key });
-            insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Text });
-            insert.Parameters.Add(new NpgsqlParameter { Value = embeddings[index] });
-            await insert.ExecuteNonQueryAsync(cancellationToken);
+            await using var inserts = new NpgsqlBatch(connection, transaction);
+            for (var index = 0; index < records.Count; index++)
+            {
+                var insert = new NpgsqlBatchCommand(
+                    $"INSERT INTO {Table} (key, content, embedding) VALUES ($1, $2, $3)");
+                insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Key });
+                insert.Parameters.Add(new NpgsqlParameter { Value = records[index].Text });
+                insert.Parameters.Add(new NpgsqlParameter { Value = embeddings[index] });
+                inserts.BatchCommands.Add(insert);
+            }
+
+            await inserts.ExecuteNonQueryAsync(cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
