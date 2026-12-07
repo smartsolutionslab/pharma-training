@@ -129,24 +129,6 @@ public class OpenApiDocumentTests(AspireFixture aspire)
     }
 
     /// <summary>
-    /// The endpoint that sends the assistant's tool count_words is an ordinary REST query and is described like any
-    /// other (docs/adr/0059): its text parameter and its count, so the generated client has it. Only the AG-UI stream and
-    /// the edge's agent list stay out of the document.
-    /// </summary>
-    [Fact]
-    public async Task The_document_describes_the_assistants_word_count()
-    {
-        var count = (await ServedAsync())["paths"]?["/assistant/words/count"]?["get"];
-        count.ShouldNotBeNull("GET /assistant/words/count is missing from the document");
-
-        count["parameters"]?.AsArray().Select(parameter => parameter?["name"]?.GetValue<string>()).ShouldContain("text");
-        // A number is written as an integer that may also be read from a string, as every int32 in the document is.
-        var schema = count["responses"]?["200"]?["content"]?["application/json"]?["schema"];
-        schema?["format"]?.GetValue<string>().ShouldBe("int32");
-        schema?["type"]?.AsArray().Select(type => type?.GetValue<string>()).ShouldContain("integer");
-    }
-
-    /// <summary>
     /// The solutions go to Assessment and never to the frontend (docs/domain/README.md): no schema an assessment path
     /// answers or takes, and no component schema of Assessment's, has a property that names correctness, a solution or an
     /// answer key, however deep.

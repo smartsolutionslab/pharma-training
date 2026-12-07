@@ -7,7 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>
 /// The agent panel's endpoint, POST /agents/{name}, against the running application: the assistant's answer arrives as
 /// AG-UI events, its text in several chunks, after a tool call its query ran through the dispatcher. The host answers
-/// with its stand-in model, which the fixture switches on; no test calls a model.
+/// with its stand-in model, which the fixture switches on; no test calls a model. Since #616 T13 (D14) the assistant's
+/// first tool is <c>search_course_content</c>, which the stand-in calls with the user's message as the question: its
+/// result is Editorial's search through the edge, whatever passages the run's other tests have published.
 /// </summary>
 public class AgentUiTests(AspireFixture aspire)
 {
@@ -35,10 +37,10 @@ public class AgentUiTests(AspireFixture aspire)
             {
               "id": "message-2",
               "role": "assistant",
-              "toolCalls": [{ "id": "call-1", "type": "function", "function": { "name": "count_words", "arguments": "{\"text\":\"one two three\"}" } }]
+              "toolCalls": [{ "id": "call-1", "type": "function", "function": { "name": "search_course_content", "arguments": "{\"question\":\"one two three\"}" } }]
             },
-            { "id": "message-3", "role": "tool", "toolCallId": "call-1", "content": "3" },
-            { "id": "message-4", "role": "assistant", "content": "The tool said: 3" },
+            { "id": "message-3", "role": "tool", "toolCallId": "call-1", "content": "{\"passages\":[]}" },
+            { "id": "message-4", "role": "assistant", "content": "The tool said: {\"passages\":[]}" },
             { "id": "message-5", "role": "user", "content": "four five" }
           ],
           "tools": [],
@@ -61,14 +63,16 @@ public class AgentUiTests(AspireFixture aspire)
         Types(events).First().ShouldBe("RUN_STARTED");
         Types(events).Last().ShouldBe("RUN_FINISHED");
 
-        // The stand-in model asks for the first tool it is offered, count_words, with the user's message; the dispatcher
-        // sends the tool's query to its handler, which counts three words.
-        events.Single(agUiEvent => Type(agUiEvent) == "TOOL_CALL_START")["toolCallName"]!.GetValue<string>().ShouldBe("count_words");
-        events.Single(agUiEvent => Type(agUiEvent) == "TOOL_CALL_RESULT")["content"]!.GetValue<string>().ShouldBe("3");
+        // The stand-in model asks for the first tool it is offered, search_course_content, with the user's message as the
+        // question; the dispatcher sends the tool's query to its handler, which searches Editorial's content, and the
+        // answer is that result.
+        events.Single(agUiEvent => Type(agUiEvent) == "TOOL_CALL_START")["toolCallName"]!.GetValue<string>().ShouldBe("search_course_content");
+        Arguments(events)["question"]!.GetValue<string>().ShouldBe("one two three");
+        var result = SearchResult(events);
 
         List<string> chunks = [.. events.Where(agUiEvent => Type(agUiEvent) == "TEXT_MESSAGE_CONTENT").Select(agUiEvent => agUiEvent["delta"]!.GetValue<string>())];
         chunks.Count.ShouldBeGreaterThan(1);
-        string.Concat(chunks).ShouldBe("The tool said: 3");
+        Answered(string.Concat(chunks), result);
     }
 
     [Fact]
@@ -83,13 +87,15 @@ public class AgentUiTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.OK, stream);
         var events = Events(stream);
 
-        // The first turn's result belongs to the first message: the stand-in model asks for the tool again, which counts
-        // the two words of the new message, and answers from that result alone.
+        // The first turn's result belongs to the first message: the stand-in model asks for the tool again, which searches
+        // for the new message, and answers from that result alone.
         events.Count(agUiEvent => Type(agUiEvent) == "TOOL_CALL_START").ShouldBe(1, stream);
-        events.Single(agUiEvent => Type(agUiEvent) == "TOOL_CALL_RESULT")["content"]!.GetValue<string>().ShouldBe("2");
+        events.Single(agUiEvent => Type(agUiEvent) == "TOOL_CALL_START")["toolCallName"]!.GetValue<string>().ShouldBe("search_course_content");
+        Arguments(events)["question"]!.GetValue<string>().ShouldBe("four five");
+        var result = SearchResult(events);
         List<string> chunks = [.. events.Where(agUiEvent => Type(agUiEvent) == "TEXT_MESSAGE_CONTENT").Select(agUiEvent => agUiEvent["delta"]!.GetValue<string>())];
         chunks.Count.ShouldBeGreaterThan(1, stream);
-        string.Concat(chunks).ShouldBe("The tool said: 2");
+        Answered(string.Concat(chunks), result);
     }
 
     [Fact]
@@ -173,6 +179,30 @@ public class AgentUiTests(AspireFixture aspire)
     {
         using var content = new StringContent(run, Encoding.UTF8, "application/json");
         return await caller.PostAsync(new Uri(path, UriKind.Relative), content, cancellationToken);
+    }
+
+    /// <summary>The arguments of the run's one tool call, from its <c>TOOL_CALL_ARGS</c> deltas.</summary>
+    private static JsonObject Arguments(IEnumerable<JsonObject> events) =>
+        JsonNode.Parse(string.Concat(events
+            .Where(agUiEvent => Type(agUiEvent) == "TOOL_CALL_ARGS")
+            .Select(agUiEvent => agUiEvent["delta"]!.GetValue<string>())))!.AsObject();
+
+    /// <summary>The search tool's result: the course content Editorial found, an object holding its passages.</summary>
+    private static JsonObject SearchResult(IEnumerable<JsonObject> events)
+    {
+        var content = events.Single(agUiEvent => Type(agUiEvent) == "TOOL_CALL_RESULT")["content"]!.GetValue<string>();
+        var result = JsonNode.Parse(content).ShouldBeOfType<JsonObject>(content);
+        result["passages"].ShouldBeOfType<JsonArray>(content);
+        return result;
+    }
+
+    /// <summary>The stand-in's answer is <c>The tool said: </c> and the tool's result, as JSON.</summary>
+    private static void Answered(
+        string answer,
+        JsonObject result)
+    {
+        answer.ShouldStartWith("The tool said: ");
+        JsonNode.DeepEquals(JsonNode.Parse(answer["The tool said: ".Length..]), result).ShouldBeTrue(answer);
     }
 
     /// <summary>The events of a server-sent event stream, one per <c>data:</c> line.</summary>

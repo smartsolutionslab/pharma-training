@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.Architecture.Tests.Probes.ChosenPersons;
 using SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
-using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.CountWords;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests;
 
@@ -184,7 +184,7 @@ public class ChosenPersonsComeFromTheRequestTests
     [Fact]
     public void The_rule_starts_no_host_without_a_chosen_person()
     {
-        var model = ArchitectureModel.Of([typeof(CountWords).Assembly], []);
+        var model = ArchitectureModel.Of([typeof(SearchCourseContent).Assembly], []);
 
         var violations = new ChosenPersonsComeFromTheRequest().Violations(model);
 
