@@ -58,17 +58,27 @@
    how it ended:
 
    ```bash
-   REPO=<owner>/<repository> ENV=<env>
-   for run in $(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?per_page=50" --jq '.workflow_runs[].id'); do
-     gh api "repos/$REPO/actions/runs/$run/jobs" \
-       --jq ".jobs[] | select(.name == \"$ENV\" and .conclusion != null and .conclusion != \"skipped\") | \"$run \(.conclusion) \(.started_at)\""
-   done | while read -r run conclusion started; do
-     echo "$(gh api "repos/$REPO/actions/runs/$run" --jq .head_sha) $conclusion $started"
+   REPO=<owner>/<repository> ENV=<env> TARGET=$(git rev-parse <commit>)
+   page=1 found=
+   until [ -n "$found" ]; do
+     runs="$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?per_page=100&page=$page" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')"
+     [ -n "$runs" ] || { echo "no successful $ENV deploy of $TARGET in the run history: unsafe"; break; }
+     while read -r run sha; do
+       while read -r conclusion started; do
+         echo "$sha $conclusion $started"
+         [ "$sha" = "$TARGET" ] && [ "$conclusion" = success ] && found=1
+       done < <(gh api "repos/$REPO/actions/runs/$run/jobs?filter=all&per_page=100" \
+         --jq ".jobs[] | select(.name == \"$ENV\" and .conclusion != null and .conclusion != \"skipped\") | \"\(.conclusion) \(.started_at)\"")
+       [ -z "$found" ] || break
+     done <<< "$runs"
+     page=$((page + 1))
    done
    ```
 
-   Every commit listed above `<commit>`'s own successful run, failed ones included, is one the environment may run
-   parts of; call them `<deployed…>`.
+   It reads every run, a page at a time, and every attempt of each (`filter=all`; a re-run's earlier attempt may have
+   deployed too), until it reaches `<commit>`'s own successful deploy of the environment, the last line; a target the
+   history never deployed successfully ends it with `unsafe`. Every commit listed above that line, failed ones included,
+   is one the environment may run parts of; call them `<deployed…>`.
 2. **Can it go back that far?** For each of them, no migration added since `<commit>` may contract what `<commit>` still
    reads, and Keycloak's image, tag or pinned digest may not have changed. The migrations are read from each commit in
    Git, never from the working tree, which may be checked out anywhere; a commit or file that cannot be read counts as
