@@ -200,6 +200,19 @@ describe('the confirmation of assign_course names the pharmacy it assigns in', (
     await waitFor(() => expect(pharmacyShown(confirmation)).toBe('Apotheke am Dom'));
     expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course' })).toBeInTheDocument();
   });
+
+  // #661: the third case, no pharmacy current: no membership at all, or several with none chosen. Whatever the model
+  // names, the confirmation warns that it is not the selected pharmacy and offers Decline only.
+  test.each([
+    ['no membership', [], null],
+    ['several memberships, none chosen', [markt, dom], null],
+  ])('with %s, the pharmacy is shown as a warning, with Decline only', async (_, memberships, chosen) => {
+    const confirmation = await renderAsked(markt.id, memberships, chosen);
+
+    await waitFor(() => expect(pharmacyShown(confirmation)).toMatch(/not the selected pharmacy/i));
+    expect(within(confirmation).queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
+    expect(within(confirmation).getByRole('button', { name: 'Decline assign_course' })).toBeInTheDocument();
+  });
 });
 
 // #654 review round 2: the run's state names the pharmacy the user works in, the current one of useCurrentPharmacy:
@@ -228,5 +241,15 @@ describe('the run carries the pharmacy the user works in', () => {
     await renderAndSay([markt, dom], dom.id);
 
     expect(runStates()[0]).toEqual({ pharmacyId: dom.id });
+  });
+
+  // #661: with no pharmacy current (no membership, or several with none chosen), the run carries none.
+  test.each([
+    ['no membership', [], null],
+    ['several memberships, none chosen', [markt, dom], null],
+  ])('a user with %s sends no pharmacy as the run state', async (_, memberships, chosen) => {
+    await renderAndSay(memberships, chosen);
+
+    expect(runStates()[0]).toEqual({});
   });
 });
