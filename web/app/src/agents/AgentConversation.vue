@@ -38,7 +38,10 @@ const messageSchema = z.object({
     .min(1, { error: 'agents.messageRequired' satisfies MessageKey }),
 });
 
-const { messages, confirmations, running, failure, send, confirm, decline, restart } = useAgent(agent, state);
+const { messages, confirmations, running, failure, unavailable, send, confirm, decline, restart } = useAgent(
+  agent,
+  state,
+);
 const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(messageSchema),
   initialValues: { message: '' },
@@ -147,7 +150,7 @@ const entries = computed(() => {
           <p class="whitespace-pre-wrap">{{ entry.text }}</p>
         </li>
         <li v-else-if="entry.kind === 'answer'" class="rounded-md bg-muted px-3 py-2">
-          <p class="text-caption font-medium text-muted-foreground">{{ agent }}</p>
+          <p class="text-caption font-medium">{{ agent }}</p>
           <p class="whitespace-pre-wrap">{{ entry.text }}</p>
         </li>
         <li v-else class="rounded-md border px-3 py-2 text-body">
@@ -198,12 +201,15 @@ const entries = computed(() => {
         >
       </div>
     </section>
+    <!-- Without a model the conversation is unavailable: said calmly in the status region, not as an alert, and the field
+         goes, since sending again would only be refused again (ADR 0001). -->
     <p role="status" class="text-body text-muted-foreground">
       <template v-if="running">{{ t('agents.answering') }}</template>
+      <template v-else-if="unavailable">{{ t('agents.unavailable') }} {{ messageText(unavailable) }}</template>
       <span v-else class="sr-only">{{ announcement }}</span>
     </p>
     <p v-if="failure" role="alert" class="text-body text-destructive">{{ messageText(failure) }}</p>
-    <form novalidate class="flex flex-col gap-2" @submit="submit">
+    <form v-if="!unavailable" novalidate class="flex flex-col gap-2" @submit="submit">
       <label :for="field" class="text-body font-medium">{{ t('agents.message') }}</label>
       <textarea
         :id="field"

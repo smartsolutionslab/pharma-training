@@ -212,6 +212,73 @@ test('a conversation over the bound is told so, and a new conversation starts em
   expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'four five' })]);
 });
 
+// ADR 0001 (#617): without a model the host answers 503 model-not-configured, which stays so until an operator sets one.
+// The panel says calmly that the assistant is unavailable, in its status region rather than as an alert, and offers no
+// way to send the run again: the message field goes, and nothing is retried.
+const modelNotConfigured = () => problem(503, 'model-not-configured', 'The AI model is not configured.');
+
+test('a host without a model is a calm notice that the assistant is unavailable, and nothing is sent again', async () => {
+  fetchMock.mockResolvedValue(modelNotConfigured());
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('hello');
+
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Der Assistent ist nicht verfügbar. Es ist kein Sprachmodell eingerichtet; KI-Funktionen stehen nicht zur Verfügung.',
+    ),
+  );
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Nachricht' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Senden' })).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).not.toHaveTextContent('The AI model is not configured.');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test('a run the host ends with the error event model-not-configured is the same calm notice', async () => {
+  const run = eventStream();
+  fetchMock.mockResolvedValueOnce(run.response);
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('hello');
+  run.send(started('run-1'), {
+    type: 'RUN_ERROR',
+    message: 'The AI model is not configured.',
+    code: 'model-not-configured',
+  });
+  run.close();
+
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Der Assistent ist nicht verfügbar.'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Nachricht' })).not.toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test('in English the notice that the assistant is unavailable is English', async () => {
+  setLanguage('en-GB', { remember: false });
+  fetchMock.mockResolvedValue(modelNotConfigured());
+  render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'hello');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The assistant is unavailable. No language model is set up, so AI features are not available.',
+    ),
+  );
+});
+
+test('the panel saying the assistant is unavailable has no accessibility violations axe can find', async () => {
+  fetchMock.mockResolvedValue(modelNotConfigured());
+  const { container } = render(AgentPanel, { props: { agent: 'assistant' } });
+
+  await say('hello');
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Nachricht' })).not.toBeInTheDocument());
+
+  expect(await axe(container)).toHaveNoViolations();
+});
+
 test('a new conversation cannot start while an answer streams, only once the run has ended', async () => {
   const run = eventStream();
   fetchMock.mockResolvedValueOnce(run.response);

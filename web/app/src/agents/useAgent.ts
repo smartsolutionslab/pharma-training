@@ -1,6 +1,7 @@
 import { buildResumeArray, randomUUID, type Interrupt, type Message, type ResumeEntry } from '@ag-ui/client';
 import { onScopeDispose, ref, shallowRef } from 'vue';
 import { z } from 'zod';
+import { ApiError } from '@/api/baseApi';
 import { codeMessage, errorMessage, type ErrorMessage } from '@/i18n/errorText';
 import { connectAgent } from './connectAgent';
 
@@ -15,6 +16,12 @@ export interface Confirmation {
   arguments: Record<string, unknown> | undefined;
   raw: string;
 }
+
+/**
+ * The host's answer when no model is configured (ADR 0001): it stays so until an operator sets one, so the conversation
+ * is unavailable rather than failed, and nothing sends it again.
+ */
+const modelNotConfigured = 'model-not-configured';
 
 /** The answers to a run's interrupts, by interrupt id. */
 type Responses = Parameters<typeof buildResumeArray>[1];
@@ -72,8 +79,9 @@ function cancelled(interrupts: readonly Interrupt[]): Responses {
  * keeps the conversation, so every run sends all of it, until `restart` begins a new one. `state`, when given, is read as
  * each run starts and sent as the run's AG-UI state: what the page shows, which the agent's query reads as untrusted
  * context. A run that ends asking to confirm a call leaves it in `confirmations` until the user confirms or declines it,
- * sends another message, which cancels it, or starts over, which forgets it (D18, D22). Call it in a component's setup:
- * the conversation ends with the component.
+ * sends another message, which cancels it, or starts over, which forgets it (D18, D22). A host without a model
+ * (model-not-configured, as a refusal or an error event) leaves the conversation `unavailable`, with the catalog's text
+ * for it, and takes no further run. Call it in a component's setup: the conversation ends with the component.
  */
 export function useAgent(name: string, state?: () => unknown) {
   const agent = connectAgent(name);
@@ -81,7 +89,12 @@ export function useAgent(name: string, state?: () => unknown) {
   const confirmations = shallowRef<readonly Confirmation[]>([]);
   const running = ref(false);
   const failure = ref<ErrorMessage>();
+  const unavailable = ref<ErrorMessage>();
   let runFailed = false;
+
+  const withoutModel = () => {
+    unavailable.value = codeMessage(modelNotConfigured, 'agents.failed');
+  };
 
   const subscription = agent.subscribe({
     onMessagesChanged: ({ messages: changed }) => {
@@ -90,6 +103,10 @@ export function useAgent(name: string, state?: () => unknown) {
     // A failure the host streams as RUN_ERROR ends the run without rejecting runAgent.
     onRunErrorEvent: ({ event }) => {
       runFailed = true;
+      if (event.code === modelNotConfigured) {
+        withoutModel();
+        return;
+      }
       // The event's message is the host's words, in English: only a code the catalog knows is shown, else the panel's own.
       failure.value = codeMessage(event.code, 'agents.failed');
     },
@@ -104,6 +121,9 @@ export function useAgent(name: string, state?: () => unknown) {
    * A run the host refuses changes nothing, so a confirmation it answered stays to be answered again.
    */
   async function run(resume?: ResumeEntry[]) {
+    if (unavailable.value) {
+      return;
+    }
     failure.value = undefined;
     runFailed = false;
     running.value = true;
@@ -122,6 +142,10 @@ export function useAgent(name: string, state?: () => unknown) {
         failure.value = codeMessage(undefined, 'agents.failed');
       }
     } catch (error) {
+      if (error instanceof ApiError && error.failureCode === modelNotConfigured) {
+        withoutModel();
+        return;
+      }
       failure.value = errorMessage(error, 'agents.failed');
     } finally {
       running.value = false;
@@ -129,6 +153,9 @@ export function useAgent(name: string, state?: () => unknown) {
   }
 
   async function send(text: string) {
+    if (unavailable.value) {
+      return;
+    }
     const pending = agent.pendingInterrupts;
     agent.addMessage({ id: randomUUID(), role: 'user', content: text });
     await run(pending.length > 0 ? buildResumeArray(pending, cancelled(pending)) : undefined);
@@ -177,5 +204,5 @@ export function useAgent(name: string, state?: () => unknown) {
     failure.value = undefined;
   }
 
-  return { messages, confirmations, running, failure, send, confirm, decline, restart };
+  return { messages, confirmations, running, failure, unavailable, send, confirm, decline, restart };
 }

@@ -80,6 +80,9 @@ export const de = {
     development: 'dev',
   },
   home: {
+    assistant: {
+      title: 'KI-Assistent',
+    },
     choosePharmacy: 'Wählen Sie Ihre Apotheke',
     noPharmacy: {
       title: 'Noch keine Apotheke',
@@ -178,6 +181,7 @@ export const de = {
     decline: '{tool} ablehnen',
     confirming: 'Wartet auf Ihre Bestätigung',
     confirmationAsked: 'Der Assistent bittet Sie, {tool} zu bestätigen.',
+    unavailable: 'Der Assistent ist nicht verfügbar.',
   },
   assistant: {
     manage: 'Verwalten',
