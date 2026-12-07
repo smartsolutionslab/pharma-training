@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { pharmacyName, registerPharmacy } from './compliance';
 import { signIn } from './signIn';
 
 /** Sends a message from the panel and returns the AG-UI events the host streamed back for it. */
@@ -83,17 +84,28 @@ function outcome(events: AgUiEvent[]) {
   return events.find((event) => event.type === 'RUN_FINISHED')?.outcome?.type ?? 'success';
 }
 
-/** A Guid v7, as the backend makes its ids: the time in milliseconds, then random bits, with the version and variant. */
-function guidV7() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const now = Date.now();
-  for (let index = 0; index < 6; index++) {
-    bytes[index] = Math.floor(now / 2 ** (8 * (5 - index))) % 256;
+/**
+ * Makes the pharmacy current in the shell, read in English: chosen in the switcher when the developer belongs to several
+ * (earlier runs and other specs add some), or current by itself when it is their only one, as compliance.ts's signInTo
+ * does in German.
+ */
+async function workIn(page: Page, pharmacy: string) {
+  // Exactly: the start page has regions whose names hold the word too.
+  const region = page.getByRole('region', { name: 'Pharmacy', exact: true });
+  const chosen = region.getByRole('button', { name: `Pharmacy: ${pharmacy}`, exact: true });
+  const only = region.getByRole('paragraph').filter({ has: page.getByText(pharmacy, { exact: true }) });
+  // Any switcher but this pharmacy's, by its whole name: a name that holds this one ("… Nord") is another.
+  const escaped = pharmacy.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const another = region.getByRole('button', { name: new RegExp(`^(Choose a pharmacy|Pharmacy: (?!${escaped}$).+)$`) });
+  await expect(chosen.or(only).or(another)).toBeVisible();
+  if (await another.isVisible()) {
+    await another.click();
+    await page
+      .getByRole('menu', { name: 'Pharmacies' })
+      .getByRole('menuitemradio', { name: new RegExp(`^${escaped}`) })
+      .click();
+    await expect(chosen).toBeVisible();
   }
-  bytes[6] = 0x70 | ((bytes[6] ?? 0) & 0x0f);
-  bytes[8] = 0x80 | ((bytes[8] ?? 0) & 0x3f);
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** The day `days` from today, as yyyy-MM-dd. */
@@ -103,21 +115,25 @@ function inDays(days: number) {
 
 // #616 T27 (D18, D22): a command the agent calls is not run until the user confirms it in the panel. The stand-in model
 // calls the tool a message names with the JSON after it (StandInChatClient), so the test asks for assign_course in a
-// pharmacy nobody belongs to: declined, the tool's result says it was rejected and nothing else is asked; asked again
-// and confirmed, the call goes through the edge, the host's check of the confirmation and the tool to Compliance, which
-// answers that the developer is no member there. No data is seeded, and nothing can be assigned. The panel is read in
-// English, as the spec names the confirmation's texts.
+// pharmacy the developer registered through the host's API (which makes them its manager and only member) and works in:
+// the confirmation names it, and only the pharmacy the user works in can be confirmed (#654 review). Declined, the
+// tool's result says it was rejected and nothing else is asked; asked again and confirmed, the call goes through the
+// edge, the host's check of the confirmation and the tool to Compliance, whose member list knows no one by the learner's
+// name. No data is seeded, and nothing can be assigned. The panel is read in English, as the spec names the
+// confirmation's texts.
 test.describe('in English', () => {
   test.use({ locale: 'en-US' });
 
   test('the assistant asks before it assigns a course: declined, nothing runs; confirmed, the call reaches Compliance', async ({
     page,
   }) => {
+    const name = pharmacyName('E2E Assistant');
+    const { id: pharmacy } = await registerPharmacy(page.request, name);
     await signIn(page);
+    await workIn(page, name);
     await page.getByRole('link', { name: 'Assistant' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Assistant' })).toBeVisible();
 
-    const pharmacy = guidV7();
     const dueDate = inDays(30);
     const message = `assign_course ${JSON.stringify({
       pharmacy,
@@ -151,7 +167,7 @@ test.describe('in English', () => {
       'recurrenceMonths',
     ]);
     await expect(confirmation.getByRole('definition')).toHaveText([
-      pharmacy,
+      name,
       'E2E course',
       'Nobody Known',
       dueDate,
@@ -168,14 +184,14 @@ test.describe('in English', () => {
     await expect(calls.first()).toContainText(/Result: .*reject/i);
     await expect(confirmation).toHaveCount(0);
 
-    // The same request again, confirmed this time: the call runs, and Compliance refuses a pharmacy the developer is
-    // no member of, which the tool reports as its result.
+    // The same request again, confirmed this time: the call runs, and Compliance's members of the pharmacy, the
+    // developer alone, hold no one by the learner's name, which the tool reports as its result.
     const askedAgain = await run(page, send);
 
     expect(outcome(askedAgain)).toBe('interrupt');
     await expect(calls).toHaveCount(2);
     await expect(confirmation.getByRole('definition')).toHaveText([
-      pharmacy,
+      name,
       'E2E course',
       'Nobody Known',
       dueDate,
@@ -185,9 +201,9 @@ test.describe('in English', () => {
     const confirmed = await run(page, () => page.getByRole('button', { name: 'Confirm assign_course' }).click());
 
     expect(outcome(confirmed)).not.toBe('interrupt');
-    await expect(calls.nth(1)).toContainText('Result: Failed: assistant.module-not-found:');
+    await expect(calls.nth(1)).toContainText('Result: Failed: assistant.learner-not-found:');
     await expect(page.getByRole('list', { name: 'Messages' })).toContainText(
-      'The tool said: Failed: assistant.module-not-found:',
+      'The tool said: Failed: assistant.learner-not-found:',
     );
     await expect(confirmation).toHaveCount(0);
   });
