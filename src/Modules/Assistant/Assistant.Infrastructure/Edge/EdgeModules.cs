@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Polly;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 
@@ -12,9 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge
 /// The other modules the assistant's tools read, called through the edge (<see cref="Address"/>, by service discovery)
 /// as the caller (#616 D10, D11): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request the agent
 /// runs in, and without one nothing is sent and the call fails <c>assistant.no-caller</c>. Every call is a GET, which the
-/// host's resilience pipeline retries. The owning module's JSON is read into records of the assistant's own, tolerant of
-/// fields it does not know and strict about those it needs; a signed thumbnail URL and a member's id are dropped. A
-/// failure of the owning module maps to a fixed <c>assistant.module-*</c> code; its own message is never passed on.
+/// host's resilience pipeline retries; when it gives up (a timeout, an open circuit) the call fails as unavailable. The
+/// owning module's JSON is read into records of the assistant's own, tolerant of fields it does not know and strict about
+/// those it needs; a signed thumbnail URL and a member's id are dropped. A failure of
+/// the owning module maps to a fixed <c>assistant.module-*</c> code; its own message is never passed on.
 /// </summary>
 public sealed class EdgeModules(
     HttpClient http,
@@ -181,6 +183,12 @@ public sealed class EdgeModules(
         }
         catch (TaskCanceledException exception) when (exception.InnerException is TimeoutException)
         {
+            return Failure(AssistantFailures.ModuleUnavailable());
+        }
+        catch (ExecutionRejectedException)
+        {
+            // The host's resilience pipeline gave up: a timeout (attempt or total) or an open circuit. The caller's own
+            // cancellation is an OperationCanceledException, not one of these, and is never caught.
             return Failure(AssistantFailures.ModuleUnavailable());
         }
         catch (JsonException)
