@@ -533,7 +533,9 @@ to the model would send names and person ids beyond what Q2 allowed (Q4).
      where a non-manager is refused, by Compliance.** A name matches a member whose name is equal after trimming,
      collapsing inner whitespace, Unicode normalisation (NFC) and case-insensitive ordinal comparison; no partial or
      fuzzy match. A name with no member: `assistant.learner-not-found` (404), one with several:
-     `assistant.learner-ambiguous` (409); the message names the name.
+     `assistant.learner-ambiguous` (409). Each message is the code's one fixed message (ADR 0027, decision 2: a message
+     never reads a constructor argument), so it does not name the name; the model knows the names it passed and asks
+     the user which one to correct.
   3. Resolve the course: page through `GET /catalog/courses` (100 a page, at most 10 pages) through `ICourseCatalog`; the
      same equality on the title; none: `assistant.course-not-found` (404), several: `assistant.course-ambiguous` (409).
   4. `ICourseAssignments.AssignAsync(pharmacy, course, personIds, dueDate, recurrenceMonths)` (new, D10's client):
