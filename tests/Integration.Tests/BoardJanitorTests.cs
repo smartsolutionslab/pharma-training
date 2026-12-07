@@ -614,6 +614,86 @@ public class BoardJanitorTests
     }
 
     /// <summary>
+    /// #656: a board the janitor cannot read (no <c>BOARD_TOKEN</c>, an outage) stops only the field writes. The label is
+    /// still derived from the branch, so <c>next.sh</c> does not skip a parked issue for as long as the board is broken,
+    /// and the run ends failed so the error shows.
+    /// </summary>
+    [Fact]
+    public async Task A_parked_labelled_issue_loses_its_label_when_the_board_cannot_be_read()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.PushBranchAsync("agent/130", "chore(board): release #130", Now - 600);
+        board.BoardReadsFailFrom(1);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        board.Labels(130).ShouldNotContain("agent:claimed");
+        board.Writes().ShouldNotContain(write => write.StartsWith("project ", StringComparison.Ordinal));
+    }
+
+    /// <summary>#656: the lease parks, unlabels and comments while the board cannot be read.</summary>
+    [Fact]
+    public async Task A_lapsed_claim_is_parked_unlabelled_and_commented_on_when_the_board_cannot_be_read()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(131, "Claimed");
+        await board.PushBranchAsync("agent/131", "chore(board): claim #131", Now - (3 * 3600));
+        board.BoardReadsFailFrom(1);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        (await board.HeadSubjectAsync("agent/131")).ShouldBe("chore(board): release #131");
+        board.Labels(131).ShouldNotContain("agent:claimed");
+        board.Writes().ShouldContain(write => write.StartsWith(
+            $"POST repos/{Repository}/issues/131/comments",
+            StringComparison.Ordinal) && write.Contains(
+            "lapsed",
+            StringComparison.Ordinal));
+        board.Writes().ShouldNotContain(write => write.StartsWith("project ", StringComparison.Ordinal));
+    }
+
+    /// <summary>#656: an active claim missing its label gets it back while the board cannot be read.</summary>
+    [Fact]
+    public async Task An_active_claim_missing_its_label_gets_it_back_when_the_board_cannot_be_read()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+        board.BoardReadsFailFrom(1);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        board.Labels(130).ShouldContain("agent:claimed");
+        board.Writes().ShouldNotContain(write => write.StartsWith("project ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #656: the run's snapshot was read, but the issue's fresh read before its writes fails. The claim is still freed by
+    /// its label and comment, the fields are left to the next run, which finds the item by its Claimed, and the run fails.
+    /// </summary>
+    [Fact]
+    public async Task A_branchless_claim_is_freed_when_its_fresh_board_read_fails()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        board.BoardReadsFailFrom(2);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        board.Labels(130).ShouldNotContain("agent:claimed");
+        board.Writes().ShouldContain(write => write.StartsWith(
+            $"POST repos/{Repository}/issues/130/comments",
+            StringComparison.Ordinal));
+        board.Writes().ShouldNotContain(write => write.StartsWith("project ", StringComparison.Ordinal));
+        board.Field(130, "status").ShouldBe("Claimed");
+    }
+
+    /// <summary>
     /// A repository holding the board scripts, its bare <c>origin</c> with a <c>main</c> branch, and a stub <c>gh</c> that
     /// answers <c>gh api &lt;path&gt;</c> and <c>gh project ...</c> reads from files (404 where none, 500 for
     /// "unavailable") and appends every write to a log, one line each.
@@ -872,6 +952,12 @@ public class BoardJanitorTests
                 Path.Combine(answers, "item-edit-fails-from"),
                 nth.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+        /// <summary>Makes the board's item reads fail from the nth on (1 for every one), as without <c>BOARD_TOKEN</c> or in an outage.</summary>
+        public void BoardReadsFailFrom(int nth) =>
+            File.WriteAllText(
+                Path.Combine(answers, "item-list-fails-from"),
+                nth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
         /// <summary>Makes every board field write fail, as GitHub's project API does on a server error, or work again.</summary>
         public void BoardWritesFail(bool fail)
         {
@@ -1121,7 +1207,14 @@ public class BoardJanitorTests
                     ;;
                   project)
                     case "$2" in
-                      item-list) answer project/items ;;
+                      item-list)
+                        count=$(( $(cat "$GH_STUB_ANSWERS/item-list-count" 2>/dev/null || echo 0) + 1 ))
+                        echo "$count" > "$GH_STUB_ANSWERS/item-list-count"
+                        if [ -f "$GH_STUB_ANSWERS/item-list-fails-from" ] && [ "$count" -ge "$(cat "$GH_STUB_ANSWERS/item-list-fails-from")" ]; then
+                          echo "gh: Resource not accessible by integration (HTTP 403): item-list" >&2; exit 1
+                        fi
+                        answer project/items
+                        ;;
                       field-list) answer project/fields ;;
                       view) echo '{"id":"project"}' ;;
                       item-edit)
