@@ -572,6 +572,67 @@ describe('a call the agent asks the user to confirm', () => {
     expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'Hello' })]);
   });
 
+  // The page may say what an argument means: its describeArgument(tool, name, value) answers a text shown in place of the
+  // raw value, or nothing to show the value as it is; blocksConfirm leaves the user Decline only. What the run posts
+  // stays the call's own arguments.
+  test("the page's description of an argument replaces its raw value, and Confirm still approves the call as it came", async () => {
+    const describeArgument = vi.fn((tool: string, name: string, value: unknown) =>
+      tool === 'assign_course' && name === 'pharmacy' && value === assignment.pharmacy
+        ? { text: 'Apotheke am Markt' }
+        : undefined,
+    );
+    const resumed = eventStream();
+    const run = eventStream();
+    fetchMock.mockResolvedValueOnce(run.response).mockResolvedValueOnce(resumed.response);
+    render(AgentPanel, { props: { agent: 'assistant', describeArgument } });
+    await say('Assign Hygiene to Lena Lernt and Max Muster by 31 January');
+    run.send(started('run-1'), ...commandCall('call-1', JSON.stringify(assignment)), interrupted('run-1', 'call-1'));
+    run.close();
+
+    expect(await screen.findByRole('button', { name: 'Confirm assign_course' })).toBeEnabled();
+    expect(argumentsShown()).toEqual([
+      ['pharmacy', 'Apotheke am Markt'],
+      ['courseTitle', 'Hygiene <b>x</b>'],
+      ['learners', 'Lena Lernt, Max Muster'],
+      ['dueDate', '2027-01-31'],
+      ['recurrenceMonths', 'null'],
+    ]);
+    expect(screen.getByRole('region', { name: 'Confirm assign_course' })).not.toHaveTextContent(assignment.pharmacy);
+    expect(describeArgument).toHaveBeenCalledWith('assign_course', 'pharmacy', assignment.pharmacy);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm assign_course' }));
+    resumed.send(started('run-2'), ...text('answer-2', 'Assigned.'), finished('run-2'));
+    resumed.close();
+    expect(await screen.findByText('Assigned.')).toBeInTheDocument();
+    expect(sent(1).resume).toEqual([
+      {
+        interruptId: 'interrupt-of-call-1',
+        status: 'resolved',
+        payload: {
+          approved: true,
+          toolCall: { callId: 'call-1', name: 'assign_course', arguments: assignment },
+        },
+      },
+    ]);
+  });
+
+  test('an argument the page describes as blocking Confirm shows its text and offers Decline only', async () => {
+    const describeArgument = (tool: string, name: string) =>
+      tool === 'assign_course' && name === 'pharmacy'
+        ? { text: 'This is not the selected pharmacy.', blocksConfirm: true }
+        : undefined;
+    const run = eventStream();
+    fetchMock.mockResolvedValueOnce(run.response);
+    render(AgentPanel, { props: { agent: 'assistant', describeArgument } });
+    await say('Assign Hygiene to Lena Lernt and Max Muster by 31 January');
+    run.send(started('run-1'), ...commandCall('call-1', JSON.stringify(assignment)), interrupted('run-1', 'call-1'));
+    run.close();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Decline assign_course' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
+    expect(argumentsShown()[0]).toEqual(['pharmacy', 'This is not the selected pharmacy.']);
+  });
+
   test('a call whose arguments do not parse shows them as they came and offers Decline only', async () => {
     await askedToConfirm('{"courseTitle": "Hygiene", ');
 
