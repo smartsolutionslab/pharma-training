@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 
@@ -13,7 +14,9 @@ public static class VectorIndexRegistration
         /// <summary>
         /// Registers <see cref="ModuleVectorIndex{TContext}"/> for every module, over a data source of the connection
         /// string <c>database</c> that knows the <c>vector</c> type. The connection string is read when an index is first
-        /// needed; registering connects to nothing.
+        /// needed; registering connects to nothing. The indexes take the project's embeddings generator through a
+        /// <see cref="DeferredEmbeddingGenerator"/>, so an index resolves in a host without a model and the missing model
+        /// fails the first operation that embeds, with the <c>ModelNotConfiguredException</c> its callers catch.
         /// </summary>
         public IServiceCollection AddModuleVectorIndexes(IConfiguration configuration)
         {
@@ -23,6 +26,10 @@ public static class VectorIndexRegistration
                 .AddKeyedSingleton(
                     VectorTables.DataSourceKey,
                     (_, _) => VectorTables.DataSource(ConnectionString(configuration)))
+                .AddKeyedSingleton<IEmbeddingGenerator<string, Embedding<float>>>(
+                    VectorTables.GeneratorKey,
+                    (provider, _) => new DeferredEmbeddingGenerator(
+                        provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>))
                 .AddSingleton(typeof(ModuleVectorIndex<>));
         }
     }

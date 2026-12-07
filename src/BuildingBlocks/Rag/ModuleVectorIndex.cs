@@ -14,11 +14,15 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 /// and every search sends its text to the embeddings provider. A module uses this only with its own DbContext. A search
 /// returns any record of the table to whoever asks: index only what every caller of the module's agents may see
 /// (docs/adr/0059), and say so with <see cref="IndexesWhatEveryCallerMaySeeAttribute"/> on the class that indexes.
+/// The container gives it the generator keyed <see cref="VectorTables.GeneratorKey"/>, which asks for the project's own
+/// only when it embeds: the index resolves in a host without a model, and the missing model fails the first
+/// <see cref="IndexAsync"/>, <see cref="ReplaceAsync"/> or <see cref="SearchAsync"/> with a
+/// <c>ModelNotConfiguredException</c> its callers catch, not the construction of whatever takes the index.
 /// </summary>
 /// <typeparam name="TContext">The module's DbContext, whose <c>Schema</c> holds the table.</typeparam>
 public sealed class ModuleVectorIndex<TContext>(
     [FromKeyedServices(VectorTables.DataSourceKey)] NpgsqlDataSource dataSource,
-    IEmbeddingGenerator<string, Embedding<float>> generator)
+    [FromKeyedServices(VectorTables.GeneratorKey)] IEmbeddingGenerator<string, Embedding<float>> generator)
     where TContext : ModuleDbContext
 {
     /// <summary>pgvector's bounds for hnsw.ef_search; its default is the lower one.</summary>

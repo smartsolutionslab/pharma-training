@@ -14,6 +14,11 @@ public static class VectorTables
     /// <summary>The key of the data source the indexes use, which knows the <c>vector</c> type.</summary>
     public const string DataSourceKey = "vectors";
 
+    /// <summary>
+    /// The key of the embeddings generator the indexes take, which asks for the project's own only when it embeds.
+    /// </summary>
+    public const string GeneratorKey = "vectors";
+
     /// <summary>A data source for the connection string that reads and writes <c>vector</c> values.</summary>
     public static NpgsqlDataSource DataSource(string connectionString)
     {
