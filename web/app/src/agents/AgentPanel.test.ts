@@ -710,9 +710,11 @@ describe('a call the agent asks the user to confirm', () => {
   });
 
   test('a resume the host refuses is shown as an alert, and the confirmation stays to be declined', async () => {
+    const declined = eventStream();
     await askedToConfirm(
       JSON.stringify(assignment),
       problem(409, 'agents.confirmation-mismatch', 'The call you confirmed is not the one the assistant asked about.'),
+      declined.response,
     );
 
     await userEvent.click(await screen.findByRole('button', { name: 'Confirm assign_course' }));
@@ -722,6 +724,28 @@ describe('a call the agent asks the user to confirm', () => {
     );
     await waitFor(() => expect(screen.getByRole('button', { name: 'Decline assign_course' })).toBeEnabled());
     expect(screen.getByRole('region', { name: 'Confirm assign_course' })).toBeInTheDocument();
+
+    // #661: the confirmation that stayed can still be declined, and the run that declines it answers the same call.
+    await userEvent.click(screen.getByRole('button', { name: 'Decline assign_course' }));
+    declined.send(started('run-3'), ...text('answer-3', 'Nothing was assigned.'), finished('run-3'));
+    declined.close();
+
+    expect(await screen.findByText('Nothing was assigned.')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(sent(2).resume).toEqual([
+      {
+        interruptId: 'interrupt-of-call-1',
+        status: 'resolved',
+        payload: {
+          approved: false,
+          toolCall: { callId: 'call-1', name: 'assign_course', arguments: assignment },
+        },
+      },
+    ]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Confirm assign_course' })).not.toBeInTheDocument(),
+    );
   });
 
   test('the confirmation and the message field cannot be used while the confirmed run is under way', async () => {
