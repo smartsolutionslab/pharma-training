@@ -546,6 +546,37 @@ public class BoardJanitorTests
         }
     }
 
+    /// <summary>
+    /// #653 review: two overlapping runs can leave an issue with no branch, no label and Todo, but a claim's executor: the
+    /// slower run writes the executor it planned after the faster one freed the issue. An executor on a Todo item makes
+    /// the issue a candidate, so the next run clears it.
+    /// </summary>
+    [Fact]
+    public async Task A_claims_executor_left_on_an_issue_in_Todo_is_cleared()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBe(["project item-edit --id item-130 --project-id project --field-id executor --clear"]);
+        board.Field(130, "executor").ShouldBeNull();
+    }
+
+    /// <summary>#653 review: an executor no claim of the issue named stays, Todo or not.</summary>
+    [Fact]
+    public async Task An_executor_a_person_set_on_an_issue_in_Todo_stays()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", executor: "alice", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+    }
+
     /// <summary>#635 (Q1: Blocked belongs to the scripts): Blocked without an escalation label is shown as Todo again.</summary>
     [Fact]
     public async Task A_branchless_issue_left_Blocked_without_an_escalation_returns_to_Todo()
