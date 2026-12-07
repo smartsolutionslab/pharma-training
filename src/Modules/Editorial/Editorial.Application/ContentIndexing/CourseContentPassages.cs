@@ -115,7 +115,10 @@ public static class CourseContentPassages
         lines.Clear();
     }
 
-    /// <summary>Where a too-long paragraph is cut: at the last whitespace before the limit, at the limit without one.</summary>
+    /// <summary>
+    /// Where a too-long paragraph is cut: at the last whitespace before the limit, at the limit without one, one character
+    /// earlier when the limit falls inside a surrogate pair, so a cut never leaves half a character in either passage.
+    /// </summary>
     private static int CutAt(string paragraph)
     {
         for (var index = Limit; index > 0; index--)
@@ -123,7 +126,7 @@ public static class CourseContentPassages
             if (char.IsWhiteSpace(paragraph[index])) return index;
         }
 
-        return Limit;
+        return char.IsSurrogatePair(paragraph[Limit - 1], paragraph[Limit]) ? Limit - 1 : Limit;
     }
 
     private static void Flush(
