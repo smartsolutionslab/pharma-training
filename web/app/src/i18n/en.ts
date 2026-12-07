@@ -1121,6 +1121,8 @@ export const en: MessageSchema = {
       'module-unavailable': 'This information is not available right now. Try again later.',
       'no-answer': 'The assistant gave no answer. Try again.',
       'no-caller': 'You need to be signed in for this.',
+      'not-the-selected-pharmacy':
+        'The assistant assigns courses only in the selected pharmacy. Select that pharmacy and ask again.',
       'too-many-records':
         'The pharmacy has more members or the catalog more courses than the assistant reads. Assign the course on the compliance page.',
     },

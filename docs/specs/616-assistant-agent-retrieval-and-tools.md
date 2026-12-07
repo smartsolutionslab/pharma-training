@@ -631,6 +631,17 @@ panel.
 
 and the chosen-persons table's first row: `AssignCourse` (Assistant) | `Learners` (names) | the reason of D20.
 
+**D24. An agent's assignment stays in the selected pharmacy (#662).** The check belongs to the assistant, not the host:
+the host would have to learn `assign_course`'s argument name (`pharmacy`) and read meaning into the panel's `state`. A
+scoped `AssistantRun` in the assistant's Application project (registered in `AssistantModule`) holds what the request
+knows about its run. `TalkToTheAssistantHandler` records on it that the request runs the panel's agent, with
+`SelectedPharmacy(state)` (D12's reading: an object whose `pharmacyId` is a non-empty Guid, else none). The agent's
+tools send through the same request scope's dispatcher, so `AssignCourseHandler` sees that `AssistantRun` and, in such
+a run, fails first, before it reads the member list or the catalog and before it assigns, with **409
+`assistant.not-the-selected-pharmacy`** when the command's `Pharmacy` is not the selected one or none is selected. The
+state is untrusted, so it only narrows: it can stop an assignment, never allow one Compliance would refuse. Sent
+outside a panel run (the endpoint, D20), the command is unchanged.
+
 ## 4. Questions for the owner
 
 Q1–Q3 were answered by the owner on 2026-12-06
