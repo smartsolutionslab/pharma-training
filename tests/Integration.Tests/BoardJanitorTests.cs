@@ -402,8 +402,9 @@ public class BoardJanitorTests
     }
 
     /// <summary>
-    /// #635, gap 4 of #632: a claim recorded while the janitor frees the issue, whose own Todo then lands after it and whose
-    /// cleanup write fails, is left active and shown as Todo. The next run gives it Claimed back.
+    /// #635, gap 4 of #632: a claim recorded while the janitor frees the issue (next.sh writes Claimed and its executor),
+    /// whose Todo then lands after it and whose next write fails, is left active and shown as Todo. The next run gives it
+    /// Claimed back. The janitor clears the executor first and writes Todo second, so the write that fails is the third.
     /// </summary>
     [Fact]
     public async Task A_claim_recorded_while_the_janitor_frees_it_is_repaired_after_a_failed_cleanup_write()
@@ -411,7 +412,7 @@ public class BoardJanitorTests
         using var board = await Board.CreateAsync();
         board.Claimed(130, "Claimed");
         await board.ClaimOnFirstEditAsync("agent/130", 130);
-        board.BoardWritesFailFrom(2);
+        board.BoardWritesFailFrom(3);
 
         await board.JanitorAsync();
         board.BoardWritesFail(false);
@@ -490,6 +491,26 @@ public class BoardJanitorTests
         writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
         writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
         writes.ShouldNotContain(write => write.Contains("/labels", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #653 review: an issue that is a candidate only because it shows Claimed keeps showing it until its cleanup is done.
+    /// The executor is cleared first, so a run that stops after one write leaves Claimed, and the next run finishes.
+    /// </summary>
+    [Fact]
+    public async Task A_branchless_issue_whose_cleanup_stopped_half_way_is_finished_on_the_next_run()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+        board.BoardWritesFailFrom(2);
+
+        await board.JanitorAsync();
+        board.BoardWritesFail(false);
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        board.Field(130, "status").ShouldBe("Todo");
+        board.Field(130, "executor").ShouldBeNull();
     }
 
     /// <summary>#635 (Q1: Blocked belongs to the scripts): Blocked without an escalation label is shown as Todo again.</summary>

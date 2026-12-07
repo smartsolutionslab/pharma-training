@@ -80,22 +80,36 @@ claim_executor() {
 }
 
 # The field writes that bring the item $4's Status $2 and Executor $3 of issue $1 to the targets (want_status,
-# want_executor), one per line: "status <value>", "executor <value>", or "executor" to clear it. Only what the scripts
-# own is written: a Status of none, Todo, Claimed or Blocked (In Progress, In Review, Done and anything else are a
-# person's), and an Executor that is empty or one a claim of this issue named. An issue not on the board is put there
-# only by a claim, as next.sh does: an ended claim without an item needs none.
+# want_executor), one per line in the order to apply them: "status <value>", "executor <value>", or "executor" to clear
+# it. Only what the scripts own is written: a Status of none, Todo, Claimed or Blocked (In Progress, In Review, Done and
+# anything else are a person's), and an Executor that is empty or one a claim of this issue named. An issue not on the
+# board is put there only by a claim, as next.sh does: an ended claim without an item needs none.
+# An ended claim's Status goes last: it may be all that keeps the issue a candidate (no branch, no label, Claimed), so a
+# run that stops after the first write leaves it Claimed, and the next run finishes the cleanup (#653 review).
 field_writes() {
-  local issue="$1" status="$2" executor="$3" item="$4" owned
+  local issue="$1" status="$2" executor="$3" item="$4" status_write="" executor_write
   if [ -z "$item" ] && [ "$want_status" != Claimed ]; then
     return 0
   fi
   case "$status" in
     "" | Todo | Claimed | Blocked)
       if [ "$status" != "$want_status" ]; then
-        echo "status $want_status"
+        status_write="status $want_status"
       fi
       ;;
   esac
+  executor_write="$(executor_write "$issue" "$executor")" || return 1
+  if [ "$want_status" = Claimed ]; then
+    printf '%s\n' "$status_write" "$executor_write" | sed '/^$/d'
+  else
+    printf '%s\n' "$executor_write" "$status_write" | sed '/^$/d'
+  fi
+  return 0
+}
+
+# The Executor write field_writes needs for Executor $2 of issue $1, or nothing.
+executor_write() {
+  local issue="$1" executor="$2" owned
   case "$want_executor" in
     keep) ;;
     clear)
