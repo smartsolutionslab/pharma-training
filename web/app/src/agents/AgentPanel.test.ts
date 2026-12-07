@@ -505,12 +505,22 @@ describe('a call the agent asks the user to confirm', () => {
     return rendered;
   }
 
-  /** The confirmation's arguments as the user reads them: each term (dt) with its value (dd). */
+  /**
+   * The confirmation's arguments as the user reads them: each term (dt) with its value (dd), the value's text, or the
+   * text of each item when the value is a list.
+   */
   function argumentsShown() {
     const confirmation = screen.getByRole('region', { name: 'Confirm assign_course' });
     const terms = within(confirmation).getAllByRole('term');
     const values = within(confirmation).getAllByRole('definition');
-    return terms.map((term, index) => [term.textContent.trim(), values[index]?.textContent.trim()]);
+    return terms.map((term, index) => {
+      const value = values[index];
+      const items = value === undefined ? [] : within(value).queryAllByRole('listitem');
+      return [
+        term.textContent.trim(),
+        items.length > 0 ? items.map((item) => item.textContent.trim()) : value?.textContent.trim(),
+      ];
+    });
   }
 
   test("a run that ends asking to confirm a call shows the call's name and each argument as text", async () => {
@@ -523,7 +533,7 @@ describe('a call the agent asks the user to confirm', () => {
     expect(argumentsShown()).toEqual([
       ['pharmacy', '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'],
       ['courseTitle', 'Hygiene <b>x</b>'],
-      ['learners', 'Lena Lernt, Max Muster'],
+      ['learners', ['Lena Lernt', 'Max Muster']],
       ['dueDate', '2027-01-31'],
       ['recurrenceMonths', 'null'],
     ]);
@@ -536,6 +546,17 @@ describe('a call the agent asks the user to confirm', () => {
     expect(call).toHaveTextContent(/awaiting your confirmation/i);
     expect(call).not.toHaveTextContent('Interrupted');
     expect(screen.getByRole('status')).toHaveTextContent('asks you to confirm assign_course');
+  });
+
+  // #661: a list of names is a list, since a name may hold a comma: joined, two learners would read as four.
+  test('a list argument is shown as a list, one item per value', async () => {
+    await askedToConfirm(JSON.stringify({ ...assignment, learners: ['Muster, Max', 'Lernt, Lena'] }));
+
+    await screen.findByRole('button', { name: 'Confirm assign_course' });
+    const learners = argumentsShown().find(([name]) => name === 'learners');
+    expect(learners).toEqual(['learners', ['Muster, Max', 'Lernt, Lena']]);
+    const confirmation = screen.getByRole('region', { name: 'Confirm assign_course' });
+    expect(within(confirmation).getAllByRole('list')).toHaveLength(1);
   });
 
   test('Confirm posts a run whose resume approves that call with its name and arguments, then shows its result and answer', async () => {
@@ -660,7 +681,7 @@ describe('a call the agent asks the user to confirm', () => {
     expect(argumentsShown()).toEqual([
       ['pharmacy', 'Apotheke am Markt'],
       ['courseTitle', 'Hygiene <b>x</b>'],
-      ['learners', 'Lena Lernt, Max Muster'],
+      ['learners', ['Lena Lernt', 'Max Muster']],
       ['dueDate', '2027-01-31'],
       ['recurrenceMonths', 'null'],
     ]);
