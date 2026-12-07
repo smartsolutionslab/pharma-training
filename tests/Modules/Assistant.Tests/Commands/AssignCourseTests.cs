@@ -132,7 +132,9 @@ public sealed class AssignCourseTests
         result.IsFailure.ShouldBeTrue("a name matches in full, never in part");
         result.Error.Code.ShouldBe("assistant.learner-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        result.Error.Message.ShouldContain(given, Case.Sensitive, "the message names the name");
+        result.Error.Message.ShouldBe(
+            AssistantFailures.LearnerNotFound().Message,
+            "one fixed message per code (ADR 0027): it never names the name");
         await NothingWasAssignedAsync();
     }
 
@@ -149,7 +151,9 @@ public sealed class AssignCourseTests
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.learner-ambiguous");
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
-        result.Error.Message.ShouldContain("Anna Schmidt", Case.Sensitive, "the message names the name");
+        result.Error.Message.ShouldBe(
+            AssistantFailures.LearnerAmbiguous().Message,
+            "one fixed message per code (ADR 0027): it never names the name");
         await NothingWasAssignedAsync();
     }
 
