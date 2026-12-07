@@ -361,6 +361,29 @@ test("the panel sizes its text with the theme's type scale and lifts its field w
   expect(screen.getByText('Sie')).toHaveClass('text-caption');
 });
 
+// D22 (#616): the page around the panel says what it shows, a getter the panel reads as each run starts and posts as the
+// run's AG-UI state, so a page that changes in between sends what it shows then.
+test('each run posts as its state what the state getter returns as that run starts', async () => {
+  const first = eventStream();
+  const second = eventStream();
+  fetchMock.mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response);
+  let pharmacyId = '019a2b3c-4d5e-7f60-8a9b-000000000001';
+  render(AgentPanel, { props: { agent: 'assistant', state: () => ({ pharmacyId }) } });
+
+  await say('one two three');
+  first.send(started('run-1'), ...text('answer-1', 'Hello'), finished('run-1'));
+  first.close();
+  expect(await screen.findByText('Hello')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
+
+  pharmacyId = '019a2b3c-4d5e-7f60-8a9b-000000000002';
+  await say('four five');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+  expect(sent(0).state).toEqual({ pharmacyId: '019a2b3c-4d5e-7f60-8a9b-000000000001' });
+  expect(sent(1).state).toEqual({ pharmacyId: '019a2b3c-4d5e-7f60-8a9b-000000000002' });
+});
+
 // D18 and D22 (#616): a command the agent calls is not run; the host streams the call and ends the run with an AG-UI
 // interrupt for it, and the panel shows the call as text and asks the user to confirm or decline it. The next run answers
 // the interrupt in `resume`. These tests read the panel in English, as the spec names its texts.
