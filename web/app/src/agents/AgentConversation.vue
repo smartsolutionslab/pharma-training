@@ -9,7 +9,7 @@ import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
 import { messageText } from '@/i18n/errorText';
 import type { DescribeArgument } from './describeArgument';
-import { useAgent } from './useAgent';
+import { useAgent, type Confirmation } from './useAgent';
 
 /** What the panel shows of one message: the user's text, or the agent's text and tool calls; tool results go with their calls. */
 type Entry =
@@ -118,6 +118,32 @@ function listed(tool: string, name: string, value: unknown): string[] | undefine
     : undefined;
 }
 
+/** What the page names as the call's subject (see ArgumentDescription.actsOn), or undefined when it names none. */
+function subject(tool: string, args: Record<string, unknown> | undefined) {
+  return Object.entries(args ?? {})
+    .map(([name, value]) => described(tool, name, value))
+    .find((description) => description.actsOn === true)?.text;
+}
+
+/** The text of a confirmation's Confirm or Decline: the tool, and what the call acts on where the page names it. */
+function answerText(answering: 'confirm' | 'decline', confirmation: Confirmation) {
+  const on = subject(confirmation.name, confirmation.arguments);
+  if (on === undefined) {
+    return t(`agents.${answering}`, { tool: confirmation.name });
+  }
+  return t(`agents.${answering}On`, { tool: confirmation.name, subject: on });
+}
+
+/**
+ * What each confirmation says first: nothing happens until the user confirms and, with several pending, that answering
+ * one cancels the others, since an answer goes with the run's other interrupts cancelled (useAgent).
+ */
+const intro = computed(() =>
+  confirmations.value.length > 1
+    ? `${t('agents.confirmCancelsOthers')} ${t('agents.confirmIntro')}`
+    : t('agents.confirmIntro'),
+);
+
 /** Whether the page leaves the user Decline only for one of the call's arguments. */
 function blocked(tool: string, args: Record<string, unknown>) {
   return Object.entries(args).some(([name, value]) => described(tool, name, value).blocksConfirm === true);
@@ -210,7 +236,7 @@ const entries = computed(() => {
       <h2 :id="`${field}-confirm-${confirmation.toolCallId}`" class="text-body font-medium">
         {{ t('agents.confirmTitle', { tool: confirmation.name }) }}
       </h2>
-      <p class="text-body text-muted-foreground">{{ t('agents.confirmIntro') }}</p>
+      <p class="text-body text-muted-foreground">{{ intro }}</p>
       <dl v-if="confirmation.arguments" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
         <template v-for="(value, key) in confirmation.arguments" :key="key">
           <dt class="font-medium">
@@ -227,14 +253,14 @@ const entries = computed(() => {
       <pre v-else class="text-body break-all whitespace-pre-wrap"><code>{{ confirmation.raw }}</code></pre>
       <div class="flex justify-end gap-2">
         <Button type="button" variant="outline" :disabled="running" @click="answer(decline, confirmation.toolCallId)">{{
-          t('agents.decline', { tool: confirmation.name })
+          answerText('decline', confirmation)
         }}</Button>
         <Button
           v-if="confirmation.arguments && !blocked(confirmation.name, confirmation.arguments)"
           type="button"
           :disabled="running"
           @click="answer(confirm, confirmation.toolCallId)"
-          >{{ t('agents.confirm', { tool: confirmation.name }) }}</Button
+          >{{ answerText('confirm', confirmation) }}</Button
         >
       </div>
     </section>
