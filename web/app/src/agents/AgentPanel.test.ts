@@ -748,6 +748,58 @@ describe('a call the agent asks the user to confirm', () => {
     expect(argumentsShown()[0]).toEqual(['pharmacy', 'This is not the selected pharmacy.']);
   });
 
+  // #661: two pending calls of one tool are told apart by what each acts on, which the page names with actsOn (the
+  // course of assign_course); each confirmation says that answering one cancels the others.
+  test('several pending confirmations name their buttons after what each acts on and say answering one cancels the rest', async () => {
+    const describeArgument = (tool: string, name: string, value: unknown) =>
+      tool === 'assign_course' && name === 'courseTitle' && typeof value === 'string'
+        ? { text: value, actsOn: true }
+        : undefined;
+    const run = eventStream();
+    const resumed = eventStream();
+    fetchMock.mockResolvedValueOnce(run.response).mockResolvedValueOnce(resumed.response);
+    render(AgentPanel, { props: { agent: 'assistant', describeArgument } });
+    await say('Assign Hygiene and Datenschutz to Lena Lernt');
+    const privacy = { ...assignment, courseTitle: 'Datenschutz' };
+    run.send(
+      started('run-1'),
+      ...commandCall('call-1', JSON.stringify(assignment)),
+      ...commandCall('call-2', JSON.stringify(privacy)),
+      interrupted('run-1', 'call-1', 'call-2'),
+    );
+    run.close();
+
+    expect(await screen.findByRole('button', { name: 'Confirm assign_course: Hygiene <b>x</b>' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Decline assign_course: Hygiene <b>x</b>' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Confirm assign_course: Datenschutz' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Decline assign_course: Datenschutz' })).toBeEnabled();
+    const confirmations = screen.getAllByRole('region', { name: 'Confirm assign_course' });
+    expect(confirmations).toHaveLength(2);
+    confirmations.forEach((confirmation) =>
+      expect(confirmation).toHaveTextContent('Answering one of these confirmations cancels the others.'),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Decline assign_course: Datenschutz' }));
+    resumed.send(started('run-2'), ...text('answer-2', 'Nothing was assigned.'), finished('run-2'));
+    resumed.close();
+    expect(await screen.findByText('Nothing was assigned.')).toBeInTheDocument();
+    expect(sent(1).resume).toEqual([
+      { interruptId: 'interrupt-of-call-1', status: 'cancelled', metadata: { toolCallId: 'call-1' } },
+      {
+        interruptId: 'interrupt-of-call-2',
+        status: 'resolved',
+        payload: { approved: false, toolCall: { callId: 'call-2', name: 'assign_course', arguments: privacy } },
+      },
+    ]);
+  });
+
+  test('a single pending confirmation says nothing of others', async () => {
+    await askedToConfirm();
+
+    const confirmation = await screen.findByRole('region', { name: 'Confirm assign_course' });
+    expect(confirmation).not.toHaveTextContent(/cancels the others/i);
+  });
+
   test('a call whose arguments do not parse shows them as they came and offers Decline only', async () => {
     await askedToConfirm('{"courseTitle": "Hygiene", ');
 

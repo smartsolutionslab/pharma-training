@@ -109,6 +109,8 @@ test('the panel sends the selected pharmacy as its state, and no pharmacy once n
   expect(runStates()[1] ?? {}).toEqual({});
 });
 
+// #661: two calls of assign_course are told apart by their course: the page names the course title as what the call
+// acts on, so each confirmation's buttons carry it (the expectations below name it for the same reason).
 // #654 review: the model chooses assign_course's pharmacy, so the confirmation must not show the user a bare id. The
 // page describes the argument to its panel: the selected pharmacy by its name, any other value as a warning that it is
 // not the selected pharmacy, with Decline only. The memberships come from GET /organisation/pharmacies/mine.
@@ -174,15 +176,17 @@ describe('the confirmation of assign_course names the pharmacy it assigns in', (
 
     await waitFor(() => expect(pharmacyShown(confirmation)).toBe('Apotheke am Markt'));
     expect(confirmation).not.toHaveTextContent(markt.id);
-    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course' })).toBeInTheDocument();
+    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course: Hygiene' })).toBeInTheDocument();
   });
 
   test('another pharmacy is shown as a warning that it is not the selected one, with Decline only', async () => {
     const confirmation = await renderAsked(dom.id);
 
     await waitFor(() => expect(pharmacyShown(confirmation)).toMatch(/not the selected pharmacy/i));
-    expect(within(confirmation).queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
-    expect(within(confirmation).getByRole('button', { name: 'Decline assign_course' })).toBeInTheDocument();
+    expect(
+      within(confirmation).queryByRole('button', { name: 'Confirm assign_course: Hygiene' }),
+    ).not.toBeInTheDocument();
+    expect(within(confirmation).getByRole('button', { name: 'Decline assign_course: Hygiene' })).toBeInTheDocument();
   });
 
   // #654 review round 2: a user with one membership works in it without choosing (useCurrentPharmacy), so the store
@@ -191,14 +195,14 @@ describe('the confirmation of assign_course names the pharmacy it assigns in', (
     const confirmation = await renderAsked(markt.id, [markt], null);
 
     await waitFor(() => expect(pharmacyShown(confirmation)).toBe('Apotheke am Markt'));
-    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course' })).toBeInTheDocument();
+    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course: Hygiene' })).toBeInTheDocument();
   });
 
   test('a member of several pharmacies sees the one they chose by its name and can confirm, as before', async () => {
     const confirmation = await renderAsked(dom.id, [markt, dom], dom.id);
 
     await waitFor(() => expect(pharmacyShown(confirmation)).toBe('Apotheke am Dom'));
-    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course' })).toBeInTheDocument();
+    expect(within(confirmation).getByRole('button', { name: 'Confirm assign_course: Hygiene' })).toBeInTheDocument();
   });
 
   // #661: the third case, no pharmacy current: no membership at all, or several with none chosen. Whatever the model
@@ -210,8 +214,10 @@ describe('the confirmation of assign_course names the pharmacy it assigns in', (
     const confirmation = await renderAsked(markt.id, memberships, chosen);
 
     await waitFor(() => expect(pharmacyShown(confirmation)).toMatch(/not the selected pharmacy/i));
-    expect(within(confirmation).queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
-    expect(within(confirmation).getByRole('button', { name: 'Decline assign_course' })).toBeInTheDocument();
+    expect(
+      within(confirmation).queryByRole('button', { name: 'Confirm assign_course: Hygiene' }),
+    ).not.toBeInTheDocument();
+    expect(within(confirmation).getByRole('button', { name: 'Decline assign_course: Hygiene' })).toBeInTheDocument();
   });
 });
 
