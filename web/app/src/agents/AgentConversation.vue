@@ -23,7 +23,7 @@ type Entry =
 type ToolCallState =
   { kind: 'result'; result: string } | { kind: 'running' } | { kind: 'confirming' } | { kind: 'interrupted' };
 
-const { agent } = defineProps<{ agent: string }>();
+const { agent, state } = defineProps<{ agent: string; state?: () => unknown }>();
 const { t } = useI18n();
 
 const messageSchema = z.object({
@@ -33,7 +33,7 @@ const messageSchema = z.object({
     .min(1, { error: 'agents.messageRequired' satisfies MessageKey }),
 });
 
-const { messages, confirmations, running, failure, send, confirm, decline, restart } = useAgent(agent);
+const { messages, confirmations, running, failure, send, confirm, decline, restart } = useAgent(agent, state);
 const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(messageSchema),
   initialValues: { message: '' },
