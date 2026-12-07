@@ -13,10 +13,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge
 /// The other modules the assistant's tools read, called through the edge (<see cref="Address"/>, by service discovery)
 /// as the caller (#616 D10, D11): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request the agent
 /// runs in, and without one nothing is sent and the call fails <c>assistant.no-caller</c>. Every call is a GET, which the
-/// host's resilience pipeline retries; when it gives up (a timeout, an open circuit) the call fails as unavailable. The
-/// owning module's JSON is read into records of the assistant's own, tolerant of fields it does not know and strict about
-/// those it needs; a signed thumbnail URL and a member's id are dropped. A failure of
-/// the owning module maps to a fixed <c>assistant.module-*</c> code; its own message is never passed on.
+/// host's resilience pipeline retries; when it gives up (a timeout, an open circuit) the call fails as unavailable.
+/// The owning module's JSON is read into records of the assistant's own, tolerant of fields it does not know and
+/// strict about those it needs, a null element of a list included; a signed thumbnail URL and a member's id are
+/// dropped. A failure of the owning module maps to a fixed <c>assistant.module-*</c> code; its own message is never
+/// passed on.
 /// </summary>
 public sealed class EdgeModules(
     HttpClient http,
@@ -163,7 +164,7 @@ public sealed class EdgeModules(
     private async Task<Result<TAnswer, ApiError>> GetAsync<TAnswer>(
         string path,
         CancellationToken cancellationToken)
-        where TAnswer : class
+        where TAnswer : class, IAnswer
     {
         if (!CallerBearer.Of(accessor).HasValue) return Failure(AssistantFailures.NoCaller());
 
@@ -173,7 +174,8 @@ public sealed class EdgeModules(
             if (!response.IsSuccessStatusCode) return Failure(Refusal(response.StatusCode));
 
             var answer = await response.Content.ReadFromJsonAsync<TAnswer>(Json, cancellationToken);
-            if (answer is null) return Failure(AssistantFailures.ModuleUnavailable());
+            // A null answer, or a null element of a list (the serializer lets one through): the contract broke.
+            if (answer is null || !answer.IsWhole) return Failure(AssistantFailures.ModuleUnavailable());
 
             return Success(answer);
         }
@@ -197,9 +199,20 @@ public sealed class EdgeModules(
         }
     }
 
-    /// <summary>Editorial's search answer, as far as the assistant reads it.</summary>
-    private sealed record SearchAnswer(IReadOnlyList<PassageAnswer> Passages)
+    /// <summary>
+    /// An answer of an owning module. The serializer refuses a missing or null property, but not a null element of a
+    /// list, so each answer says whether it has none.
+    /// </summary>
+    private interface IAnswer
     {
+        bool IsWhole { get; }
+    }
+
+    /// <summary>Editorial's search answer, as far as the assistant reads it.</summary>
+    private sealed record SearchAnswer(IReadOnlyList<PassageAnswer> Passages) : IAnswer
+    {
+        public bool IsWhole => Passages.All(passage => passage is not null);
+
         public AssistantCourseContentDto ToDto() => new([.. Passages.Select(passage => passage.ToDto())]);
     }
 
@@ -224,7 +237,10 @@ public sealed class EdgeModules(
         IReadOnlyList<AssignmentAnswer> Items,
         int TotalCount,
         int Page,
-        int PageSize);
+        int PageSize) : IAnswer
+    {
+        public bool IsWhole => Items.All(assignment => assignment is not null);
+    }
 
     /// <summary>An assignment of the caller; its thumbnail's signed URL and its description are not read.</summary>
     private sealed record AssignmentAnswer(
@@ -245,7 +261,12 @@ public sealed class EdgeModules(
         IReadOnlyList<MatrixCourseAnswer> Courses,
         MatrixMembersAnswer Members,
         int Assignments,
-        int OverdueAssignments);
+        int OverdueAssignments) : IAnswer
+    {
+        public bool IsWhole =>
+            Courses.All(course => course is not null)
+            && Members.Items.All(member => member is not null && member.Cells.All(cell => cell is not null));
+    }
 
     /// <summary>A column of the matrix: the course and its title.</summary>
     private sealed record MatrixCourseAnswer(
