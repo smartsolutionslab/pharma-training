@@ -436,6 +436,10 @@ place (D23), since that ADR names #616 as where it changes.
   `Refused: <Command> changes state and runs only after the user confirmed this exact call in the agent panel; nothing was sent.`
   and sends nothing. Each confirmation runs once. So an approval that reached FICC any other way (a library change, a
   message that somehow became an approval) still sends nothing.
+- **What the confirmation shows is what binds (#662).** After consuming the confirmation, the tool refuses a call whose
+  arguments hold a key that is not exactly one of its schema's properties, or two keys that differ only in case, with
+  `Refused: <Command> …` naming each such key, and sends nothing: the web JSON defaults drop unknown keys and bind in
+  any case, so either could show in the panel without binding. The schema says `additionalProperties: false`.
 - Every other step of a call is a query's: acting persons from the caller, `ToolAccess.RefusalAsync` (the `.Sends<>()`
   endpoint's requirements), then `IDispatcher.SendAsync`, and a `Result` failure becomes `Failed: <code>: <message>`.
 
