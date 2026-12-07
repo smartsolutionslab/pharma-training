@@ -247,6 +247,33 @@ public class AgentConfirmationsTests
     }
 
     [Fact]
+    public async Task An_approved_call_over_the_runs_character_limit_reaches_neither_the_model_nor_the_command()
+    {
+        using var model = new FakeChatClient("Recorded.");
+        var handler = new RecordWordsHandler();
+        var text = new string('x', AgentRunLimits.MaxCharacters + 1);
+        var arguments = JsonSerializer.Serialize(new { text, times = 2 });
+        var history = $$"""
+            [
+              { "id": "message-1", "role": "user", "content": "Record these words, twice." },
+              {
+                "id": "message-2",
+                "role": "assistant",
+                "toolCalls": [{ "id": "call-1", "type": "function", "function": { "name": "record_words", "arguments": {{JsonSerializer.Serialize(arguments)}} } }]
+              }
+            ]
+            """;
+        var approval = Approval(true, "call-1", "record_words", arguments);
+
+        var response = await RunAsync(Input(history, $"[{approval}]"), model, handler);
+
+        response.StatusCode.ShouldBe(StatusCodes.Status413RequestEntityTooLarge, response.Body);
+        response.Body.ShouldContain("agents.run-too-large");
+        model.Requests.ShouldBeEmpty();
+        handler.Received.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void A_cancelled_call_is_answered_not_confirmed_in_its_place_and_is_not_passed_on_in_resume()
     {
         var context = new DefaultHttpContext();

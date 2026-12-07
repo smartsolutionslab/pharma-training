@@ -92,6 +92,26 @@ public class AgentRunLimitsTests
         AgentRunLimits.TooLarge(messages).HasValue.ShouldBeTrue();
     }
 
+    [Fact]
+    public void An_approved_calls_name_and_arguments_count_towards_the_characters()
+    {
+        // A resumed run carries the approved call only inside the approval: the history no longer holds it.
+        var call = new FunctionCallContent(
+            "call-1",
+            "record_words",
+            new Dictionary<string, object?> { ["text"] = new string('x', AgentRunLimits.MaxCharacters + 1) });
+        List<ChatMessage> messages =
+        [
+            new(ChatRole.User, "Record these words."),
+            new(ChatRole.User, [new ToolApprovalResponseContent("approval-call-1", true, call)]),
+        ];
+
+        var refusal = AgentRunLimits.TooLarge(messages);
+
+        refusal.HasValue.ShouldBeTrue("an approved call's arguments reach the tool and the model like any other call's");
+        refusal.Value.Code.ShouldBe("agents.run-too-large");
+    }
+
     private static IConfiguration Configuration(params (string Key, string Value)[] settings) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(setting => new KeyValuePair<string, string?>(
