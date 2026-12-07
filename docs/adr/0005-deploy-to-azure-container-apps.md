@@ -1,6 +1,6 @@
 # 0005: Deploy to Azure Container Apps from the AppHost
 
-**Status:** Accepted (#114 PR-A: the publish model; PR-E: keyless blobs (ADR 0002), each app's secrets alone, encrypted peer traffic; PR-B: migrations as each service's init container, a database role per module that each service logs in as; PR-C: Keycloak's published image and realm, its own role and schema, the auth proxy and the public issuer; PR-D: the edge serves the SPA; PR-F: the deploy workflow, `deploy.yml`; the parameter checks, the rollback ADR and ADR 0011's D3 follow in later parts of #114 and are added here then)
+**Status:** Accepted (#114 PR-A: the publish model; PR-E: keyless blobs (ADR 0002), each app's secrets alone, encrypted peer traffic; PR-B: migrations as each service's init container, a database role per module that each service logs in as; PR-C: Keycloak's published image and realm, its own role and schema, the auth proxy and the public issuer; PR-D: the edge serves the SPA; PR-F: the deploy workflow, `deploy.yml`; the parameter check, `.github/scripts/check-deploy-parameters.sh`, and the rollback, ADR 0062, came with #451; ADR 0011's D3 follows in a later part of #114 and is added here then)
 
 ## Context
 

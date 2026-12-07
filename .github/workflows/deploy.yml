@@ -98,24 +98,10 @@ jobs:
           Parameters__azure-openai-api-key: ${{ secrets.AZURE_OPENAI_API_KEY }}
           WEB_BUILD_COMMIT: ${{ github.sha }}
         run: |
-          # A secret or variable the environment lacks arrives empty; name each one, never a value.
-          missing="$(env | sed -n 's/^Parameters__\([^=]*\)=$/\1/p' | sort)"
-          if [ -n "$missing" ]; then
-            for name in $missing; do
-              echo "::error::Parameters__$name is empty; set the environment's secret or variable $(printf '%s' "$name" | tr '[:lower:]-' '[:upper:]_')."
-            done
-            exit 1
-          fi
-          # The realm import pastes this secret into realm.json as it is (ADR 0041); a quote or backslash would break the
-          # import or add keys to the client, so only letters and digits pass, 32 or more of them. Never print the value.
-          if ! printenv 'Parameters__keycloak-erasure-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
-            echo "::error::Parameters__keycloak-erasure-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
-            exit 1
-          fi
-          if ! printenv 'Parameters__keycloak-edge-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
-            echo "::error::Parameters__keycloak-edge-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
-            exit 1
-          fi
+          # A secret or variable the environment lacks arrives empty: the check names each one, and a malformed Keycloak
+          # client secret, never a value (#451). By hand, check-deploy-parameters.sh <owner/repository> checks the
+          # environments themselves, before a run.
+          bash .github/scripts/check-deploy-parameters.sh --in-job
           # The build the app runs, which its sidebar shows (#612): the AppHost passes both to web/Dockerfile.
           export WEB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e staging --non-interactive --nologo --clear-cache
@@ -199,24 +185,10 @@ jobs:
           Parameters__azure-openai-api-key: ${{ secrets.AZURE_OPENAI_API_KEY }}
           WEB_BUILD_COMMIT: ${{ github.sha }}
         run: |
-          # A secret or variable the environment lacks arrives empty; name each one, never a value.
-          missing="$(env | sed -n 's/^Parameters__\([^=]*\)=$/\1/p' | sort)"
-          if [ -n "$missing" ]; then
-            for name in $missing; do
-              echo "::error::Parameters__$name is empty; set the environment's secret or variable $(printf '%s' "$name" | tr '[:lower:]-' '[:upper:]_')."
-            done
-            exit 1
-          fi
-          # The realm import pastes this secret into realm.json as it is (ADR 0041); a quote or backslash would break the
-          # import or add keys to the client, so only letters and digits pass, 32 or more of them. Never print the value.
-          if ! printenv 'Parameters__keycloak-erasure-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
-            echo "::error::Parameters__keycloak-erasure-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
-            exit 1
-          fi
-          if ! printenv 'Parameters__keycloak-edge-client-secret' | grep -Eqx '[A-Za-z0-9]{32,}'; then
-            echo "::error::Parameters__keycloak-edge-client-secret must be 32 or more letters and digits (openssl rand -hex 32)."
-            exit 1
-          fi
+          # A secret or variable the environment lacks arrives empty: the check names each one, and a malformed Keycloak
+          # client secret, never a value (#451). By hand, check-deploy-parameters.sh <owner/repository> checks the
+          # environments themselves, before a run.
+          bash .github/scripts/check-deploy-parameters.sh --in-job
           # The build the app runs, which its sidebar shows (#612): the AppHost passes both to web/Dockerfile.
           export WEB_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           "$HOME/.aspire/bin/aspire" deploy --apphost src/AppHost/AppHost.csproj -e production --non-interactive --nologo --clear-cache
