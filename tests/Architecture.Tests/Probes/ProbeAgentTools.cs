@@ -31,5 +31,11 @@ public static class ProbeAgentTools
         DispatcherTool.For<ProbeToolQueryMarkingEveryPerson>(dispatcher, "Asks for the caller and chosen colleagues."),
         DispatcherTool.For<ProbeToolQueryChoosingWhoActs>(dispatcher, "Asks for whoever the model says acts."),
         DispatcherTool.For<ProbeToolQueryHoldingItself>(dispatcher, "Asks with another of itself inside."),
+        DispatcherTool.ForConfirmedCommand<ProbeConfirmedToolCommand>(
+            dispatcher,
+            "Changes something once the user confirmed it."),
+        DispatcherTool.ForConfirmedCommand<ProbeConfirmedToolQuery>(
+            dispatcher,
+            "Asks for something behind a confirmation it does not need."),
     ];
 }
