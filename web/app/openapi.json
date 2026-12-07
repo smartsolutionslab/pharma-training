@@ -194,6 +194,34 @@
         }
       }
     },
+    "/assistant/course-content": {
+      "get": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "question",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantCourseContentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/assistant/words/count": {
       "get": {
         "tags": [
@@ -2966,6 +2994,49 @@
               "string"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "AssistantCourseContentDto": {
+        "required": [
+          "passages"
+        ],
+        "type": "object",
+        "properties": {
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantCoursePassageDto"
+            }
+          }
+        }
+      },
+      "AssistantCoursePassageDto": {
+        "required": [
+          "courseId",
+          "chapterId",
+          "courseTitle",
+          "chapterTitle",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "chapterTitle": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
