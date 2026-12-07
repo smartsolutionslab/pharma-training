@@ -627,9 +627,11 @@ public class BoardJanitorTests
         }
 
         /// <summary>The labels the issue holds now, after every write the stub applied.</summary>
-        public string[] Labels(int number) =>
-            [.. JsonNode.Parse(File.ReadAllText(Path.Combine(answers, $"repos/{Repository}/issues/{number}.json")))!["labels"]!
-                .AsArray().Select(label => label!["name"]!.GetValue<string>())];
+        public string[] Labels(int number)
+        {
+            var issue = Path.Combine(answers, $"repos/{Repository}/issues/{number}.json");
+            return [.. JsonNode.Parse(File.ReadAllText(issue))!["labels"]!.AsArray().Select(label => label!["name"]!.GetValue<string>())];
+        }
 
         /// <summary>A board field of the issue's item now (<c>status</c> or <c>executor</c>), after every write the stub applied.</summary>
         public string? Field(
@@ -760,7 +762,9 @@ public class BoardJanitorTests
 
         /// <summary>Makes the board's field writes fail from the nth on (1 for every one), as GitHub's project API does on a server error.</summary>
         public void BoardWritesFailFrom(int nth) =>
-            File.WriteAllText(Path.Combine(answers, "item-edit-fails-from"), nth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.WriteAllText(
+                Path.Combine(answers, "item-edit-fails-from"),
+                nth.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         /// <summary>Makes every board field write fail, as GitHub's project API does on a server error, or work again.</summary>
         public void BoardWritesFail(bool fail)
