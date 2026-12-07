@@ -439,6 +439,18 @@ place (D23), since that ADR names #616 as where it changes.
 - Every other step of a call is a query's: acting persons from the caller, `ToolAccess.RefusalAsync` (the `.Sends<>()`
   endpoint's requirements), then `IDispatcher.SendAsync`, and a `Result` failure becomes `Failed: <code>: <message>`.
 
+- **An agent that holds a confirmed command turns off Agent Framework's approval-response binding** (found in T17).
+  Microsoft.Agents.AI 1.28 puts `ApprovalResponseBindingChatClient` in front of every `ChatClientAgent`. It honours a
+  `ToolApprovalResponseContent` only when the approval request was recorded in the run's own `AgentSession`, and
+  otherwise drops it, after which FICC finds the request unanswered and throws. The host keeps no `AgentSession`: it
+  rebuilds every run from the AG-UI history (D18), so the binding would drop every approval. It also duplicates what
+  this design already does: the host verifies each approval against the history (D18 step 4) and the tool refuses
+  what the host did not confirm (`ConfirmedToolCalls`, above). So the agent is created with
+  `model.AsAIAgent(new ChatClientAgentOptions { Name = …, DisableApprovalResponseBinding = true, ChatOptions = new() { Instructions = …, Tools = [...] } })`.
+  An `AgentSessionStore` in the host was the alternative; it was not chosen, because it would give the host
+  server-side conversation state that AG-UI's stateless runs do not otherwise need. AGENTS.md's "LLM agents" shape
+  (`model.AsAIAgent(instructions:, name:, tools:)`) gains this form for an agent with a confirmed command.
+
 **D18. The confirmation round under AG-UI, and where it is verified.**
 
 1. The model calls the command's tool. FICC answers with a `ToolApprovalRequestContent` instead of invoking it; the
