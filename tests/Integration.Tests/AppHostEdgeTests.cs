@@ -17,6 +17,15 @@ public partial class AppHostEdgeTests
 {
     private const string Web = "web";
 
+    /// <summary>The service whose tools call other modules through the edge (#616, D10).</summary>
+    private const string Assistant = "assistant";
+
+    /// <summary>The edge's address by service discovery, as a service referencing the edge's <c>http</c> endpoint is given it.</summary>
+    private const string EdgeAddress = "services__host__http__0";
+
+    /// <summary>The Container Apps environment's default domain, as the published Bicep names it.</summary>
+    private const string DefaultDomain = "${aca_outputs_azure_container_apps_environment_default_domain}";
+
     private static readonly TimeSpan ModelTimeout = TimeSpan.FromMinutes(1);
 
     /// <summary>The repository's root, two folders above the AppHost's project folder (src/AppHost).</summary>
@@ -269,6 +278,78 @@ public partial class AppHostEdgeTests
             "VITE_OIDC_AUTHORITY",
             "The web app reads its identity provider from the edge's /config.json at runtime; VITE_OIDC_AUTHORITY should be gone from the AppHost.");
     }
+
+    /// <summary>
+    /// #616 (T9, D10): the assistant's tools call the owning modules' endpoints through the edge with the caller's token, so
+    /// its service is given the edge's address by service discovery, <c>http://host</c>, as its project asks with
+    /// <c>&lt;ActsThroughTheEdge&gt;true&lt;/ActsThroughTheEdge&gt;</c>; no other service is. It does not wait for the edge,
+    /// which waits for every service.
+    /// </summary>
+    [Fact]
+    public async Task Only_a_service_that_acts_through_the_edge_is_given_the_edges_address()
+    {
+        await using var builder = await RunModeAsync();
+        var services = PublishedAppHost.Services(builder);
+        var assistant = services.SingleOrDefault(service => service.Name == Assistant);
+        assistant.ShouldNotBeNull($"Run mode has no service '{Assistant}'.");
+
+        var assistantVariables = await EnvironmentAsync(builder, assistant);
+
+        assistantVariables.ShouldContainKey(
+            EdgeAddress,
+            $"'{Assistant}' is not given the edge's address ({EdgeAddress}): its tools cannot call the owning modules through the edge. Its environment: {string.Join(", ", assistantVariables.Keys.Order(StringComparer.Ordinal))}");
+        ServiceHostMail.ActsThroughTheEdge(assistant.GetProjectMetadata().ProjectPath).ShouldBeTrue($"'{Assistant}''s project should say <ActsThroughTheEdge>true</ActsThroughTheEdge>.");
+        assistant.Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name).ShouldNotContain(
+            "host",
+            $"'{Assistant}' waits for the edge, which waits for every service: neither would start.");
+        List<string> problems = [];
+        foreach (var service in services)
+        {
+            var actsThroughTheEdge = ServiceHostMail.ActsThroughTheEdge(service.GetProjectMetadata().ProjectPath);
+            var variables = await EnvironmentAsync(builder, service);
+            List<string> edge = [.. variables.Keys.Where(name => name.StartsWith(
+                "services__host__",
+                StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+            if (actsThroughTheEdge && !edge.Contains(EdgeAddress))
+            {
+                problems.Add($"'{service.Name}' says <ActsThroughTheEdge>true</ActsThroughTheEdge> and is not given {EdgeAddress}.");
+            }
+
+            if (!actsThroughTheEdge && edge.Count > 0)
+            {
+                problems.Add($"'{service.Name}' does not act through the edge and is given its address: {string.Join(", ", edge)}.");
+            }
+        }
+
+        problems.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// #616 (T9, D10): published, the assistant's container app is given the edge's internal address, as the edge is given
+    /// each service's, and the edge's reference to every service and the assistant's to the edge publish without a cycle.
+    /// </summary>
+    [Theory]
+    [InlineData(PublishedAppHost.Staging)]
+    [InlineData(PublishedAppHost.Production)]
+    public async Task Published_the_assistant_is_given_the_edges_internal_address(string environment)
+    {
+        var bicep = await PublishedAppHost.PublishAsync(environment, TestContext.Current.CancellationToken);
+
+        bicep.ContainerApps.ShouldContainKey(Assistant);
+        var main = PublishedBicep.Objects(PublishedBicep.Array(bicep.ContainerApps[Assistant], "containers"))
+            .Single(container => PublishedBicep.Property(container, "name") == Assistant);
+        var address = PublishedBicep.EnvironmentOf(main).SingleOrDefault(entry => entry.Name == EdgeAddress);
+        address.ShouldNotBeNull($"Published ({environment}), '{Assistant}' is not given the edge's address ({EdgeAddress}).");
+        Flatten(address.Value).ShouldBe(
+            $"https://host.internal.{DefaultDomain}",
+            $"Published ({environment}), '{Assistant}' should reach the edge at its internal address, inside the environment.");
+    }
+
+    /// <summary>A Bicep value with its interpolations unwrapped: <c>${'x'}</c> becomes <c>x</c>.</summary>
+    private static string Flatten(string value) => value.Replace(
+        "${'",
+        string.Empty,
+        StringComparison.Ordinal).Replace("'}", string.Empty, StringComparison.Ordinal);
 
     /// <summary>The resource's environment as the model sets it, values unresolved.</summary>
     private static async Task<Dictionary<string, object>> EnvironmentAsync(

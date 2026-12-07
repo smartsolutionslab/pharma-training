@@ -14,6 +14,12 @@ internal static class ServiceHostMail
     /// <summary>Whether a service host links into the web app without mailing: <c>&lt;LinksToFrontend&gt;true&lt;/LinksToFrontend&gt;</c> (#50).</summary>
     public static bool LinksToFrontend(string projectPath) => Flag(projectPath, "LinksToFrontend");
 
+    /// <summary>
+    /// Whether a service host calls other modules' endpoints through the edge, as the caller:
+    /// <c>&lt;ActsThroughTheEdge&gt;true&lt;/ActsThroughTheEdge&gt;</c> (#616, D10).
+    /// </summary>
+    public static bool ActsThroughTheEdge(string projectPath) => Flag(projectPath, "ActsThroughTheEdge");
+
     private static bool Flag(
         string projectPath,
         string name)
