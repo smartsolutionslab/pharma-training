@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
 import { messageText } from '@/i18n/errorText';
+import type { DescribeArgument } from './describeArgument';
 import { useAgent } from './useAgent';
 
 /** What the panel shows of one message: the user's text, or the agent's text and tool calls; tool results go with their calls. */
@@ -23,7 +24,11 @@ type Entry =
 type ToolCallState =
   { kind: 'result'; result: string } | { kind: 'running' } | { kind: 'confirming' } | { kind: 'interrupted' };
 
-const { agent, state } = defineProps<{ agent: string; state?: () => unknown }>();
+const { agent, state, describeArgument } = defineProps<{
+  agent: string;
+  state?: () => unknown;
+  describeArgument?: DescribeArgument;
+}>();
 const { t } = useI18n();
 
 const messageSchema = z.object({
@@ -77,6 +82,16 @@ function shown(value: unknown): string {
     return value.join(', ');
   }
   return JSON.stringify(value) ?? String(value);
+}
+
+/** An argument as the page describes it, or its value as text when the page says nothing of it. */
+function described(tool: string, name: string, value: unknown) {
+  return describeArgument?.(tool, name, value) ?? { text: shown(value), blocksConfirm: false };
+}
+
+/** Whether the page leaves the user Decline only for one of the call's arguments. */
+function blocked(tool: string, args: Record<string, unknown>) {
+  return Object.entries(args).some(([name, value]) => described(tool, name, value).blocksConfirm === true);
 }
 
 const entries = computed(() => {
@@ -166,7 +181,7 @@ const entries = computed(() => {
           <dt class="font-medium">
             <code>{{ key }}</code>
           </dt>
-          <dd class="break-words whitespace-pre-wrap">{{ shown(value) }}</dd>
+          <dd class="break-words whitespace-pre-wrap">{{ described(confirmation.name, key, value).text }}</dd>
         </template>
       </dl>
       <pre v-else class="text-body break-all whitespace-pre-wrap"><code>{{ confirmation.raw }}</code></pre>
@@ -175,7 +190,7 @@ const entries = computed(() => {
           t('agents.decline', { tool: confirmation.name })
         }}</Button>
         <Button
-          v-if="confirmation.arguments"
+          v-if="confirmation.arguments && !blocked(confirmation.name, confirmation.arguments)"
           type="button"
           :disabled="running"
           @click="confirm(confirmation.toolCallId)"

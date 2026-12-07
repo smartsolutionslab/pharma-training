@@ -170,6 +170,7 @@ export const en: MessageSchema = {
   assistant: {
     manage: 'Manage',
     permissionsFailed: 'The permissions for the assistant could not be loaded.',
+    notTheSelectedPharmacy: '{pharmacy} is not the selected pharmacy. Decline, select the pharmacy and ask again.',
   },
   catalog: {
     courses: {

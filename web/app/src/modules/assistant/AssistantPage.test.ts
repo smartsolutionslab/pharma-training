@@ -58,7 +58,7 @@ test('the panel sends the selected pharmacy as its state, and no pharmacy once n
   const pinia = createPinia();
   const selected = useSelectedPharmacyStore(pinia);
   selected.choose('019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b');
-  render(AssistantPage, { global: { plugins: [pinia] } });
+  render(AssistantPage, { global: { plugins: [pinia, [VueQueryPlugin, { queryClient: new QueryClient() }]] } });
 
   await say('Which courses are overdue?');
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));

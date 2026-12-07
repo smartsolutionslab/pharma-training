@@ -1,3 +1,4 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { cleanup, render, screen } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import AssistantPage from './AssistantPage.vue';
@@ -20,7 +21,7 @@ afterEach(cleanup);
 
 test('the Assistant page offers Manage when the probe answers 200', () => {
   probe.permission = 'granted';
-  render(AssistantPage);
+  render(AssistantPage, { global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] } });
 
   expect(screen.getByRole('heading', { name: 'Verwalten' })).toBeInTheDocument();
   expect(screen.queryByText('Die Berechtigungen für den Assistenten konnten nicht geladen werden.')).toBeNull();
@@ -28,7 +29,7 @@ test('the Assistant page offers Manage when the probe answers 200', () => {
 
 test('the Assistant page offers no Manage when the probe refuses', () => {
   probe.permission = 'refused';
-  render(AssistantPage);
+  render(AssistantPage, { global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] } });
 
   expect(screen.queryByRole('heading', { name: 'Verwalten' })).toBeNull();
   expect(screen.queryByText('Die Berechtigungen für den Assistenten konnten nicht geladen werden.')).toBeNull();
@@ -36,7 +37,7 @@ test('the Assistant page offers no Manage when the probe refuses', () => {
 
 test('the Assistant page shows that its probe failed, not a refusal', () => {
   probe.permission = 'failed';
-  render(AssistantPage);
+  render(AssistantPage, { global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] } });
 
   expect(screen.getByText('Die Berechtigungen für den Assistenten konnten nicht geladen werden.')).toHaveAttribute(
     'role',
