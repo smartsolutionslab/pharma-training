@@ -308,6 +308,206 @@ public class BoardJanitorTests
     }
 
     /// <summary>
+    /// #635, gap 3 of #632: each write is decided from a read of that issue taken just before it, never from the board
+    /// read at the start of the run. A Status a person sets meanwhile is theirs and stays.
+    /// </summary>
+    [Fact]
+    public async Task A_status_a_person_sets_during_the_run_is_not_overwritten()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        board.Claimed(131, "Claimed", "needs:decision");
+        await board.ParkedBranchAsync("agent/130", 130, Now - 600);
+        await board.ParkedBranchAsync("agent/131", 131, Now - 600);
+        board.SetStatusOnFirstEdit(131, "In Review");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldNotContain(
+            "project item-edit --id item-131 --project-id project --field-id status --single-select-option-id blocked");
+        board.Field(131, "status").ShouldBe("In Review");
+    }
+
+    /// <summary>#635: In Progress, In Review and Done are a person's; the janitor frees the claim and leaves the Status.</summary>
+    [Fact]
+    public async Task A_branchless_claim_keeps_a_status_a_person_set()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "In Review");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        writes.ShouldNotContain(write => write.Contains("--single-select-option-id todo", StringComparison.Ordinal));
+        board.Field(130, "status").ShouldBe("In Review");
+    }
+
+    /// <summary>#635: an Executor no claim of the issue named was set by someone else and stays.</summary>
+    [Fact]
+    public async Task A_branchless_claim_keeps_an_executor_no_claim_named()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", executor: "alice");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldNotContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
+        board.Field(130, "executor").ShouldBe("alice");
+    }
+
+    /// <summary>#635: a parked claim gives the label back but leaves a Status a person set.</summary>
+    [Fact]
+    public async Task A_parked_claim_keeps_a_status_a_person_set()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "In Review");
+        await board.ParkedBranchAsync("agent/130", 130, Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        writes.ShouldNotContain(
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        board.Field(130, "status").ShouldBe("In Review");
+    }
+
+    /// <summary>
+    /// #635, gap 1 of #632: a claim that appears while the janitor frees the issue, whose restore then fails half-way, is
+    /// left active but shown as Todo. The next run derives every active claim, so it gets Claimed and its executor back.
+    /// </summary>
+    [Fact]
+    public async Task A_racing_claim_whose_restore_failed_gets_Claimed_and_its_executor_on_the_next_run()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.PushBranchOnEditAsync("agent/130", "chore(board): claim #130");
+        board.BoardWritesFailFrom(3);
+
+        await board.JanitorAsync();
+        board.BoardWritesFail(false);
+        board.ForgetWrites();
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
+        writes.ShouldContain($"project item-edit --id item-130 --project-id project --field-id executor --text {Executor}");
+        board.Labels(130).ShouldContain("agent:claimed");
+    }
+
+    /// <summary>
+    /// #635, gap 4 of #632: a claim recorded while the janitor frees the issue, whose own Todo then lands after it and whose
+    /// cleanup write fails, is left active and shown as Todo. The next run gives it Claimed back.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_recorded_while_the_janitor_frees_it_is_repaired_after_a_failed_cleanup_write()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        await board.ClaimOnFirstEditAsync("agent/130", 130);
+        board.BoardWritesFailFrom(2);
+
+        await board.JanitorAsync();
+        board.BoardWritesFail(false);
+        board.ForgetWrites();
+        var again = await board.JanitorAsync();
+
+        again.ExitCode.ShouldBe(0, again.ToString());
+        board.Writes().ShouldContain(
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id claimed");
+        board.Field(130, "status").ShouldBe("Claimed");
+    }
+
+    /// <summary>#635: an active claim whose Status and Executor a person set keeps both.</summary>
+    [Fact]
+    public async Task An_active_claim_whose_status_and_executor_a_person_set_is_left_as_it_is()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "In Review", executor: "alice");
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>#635: an active claim that is escalated (escalate.sh in flight) or assigned to a person is left to the lease.</summary>
+    [Theory]
+    [InlineData("needs:decision", null)]
+    [InlineData(null, "alice")]
+    public async Task An_escalated_or_assigned_active_claim_is_left_to_the_lease(
+        string? escalation,
+        string? assignee)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", escalation, executor: string.Empty, labelled: false, assignee: assignee);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// #635: an active claim missing its label gets it back; a release that parks the branch while the label goes on is
+    /// seen when the janitor reads the branch again, and the issue ends without the label, in Todo.
+    /// </summary>
+    [Fact]
+    public async Task A_release_racing_an_active_repair_leaves_no_label_on_the_parked_branch()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+        await board.ReleaseOnFirstLabelAsync("agent/130", 130);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldContain($"POST repos/{Repository}/issues/130/labels -f labels[]=agent:claimed");
+        board.Labels(130).ShouldNotContain("agent:claimed");
+        board.Field(130, "status").ShouldBe("Todo");
+    }
+
+    /// <summary>#635: an issue without the label and without a branch, still shown as Claimed, is shown as Todo again.</summary>
+    [Fact]
+    public async Task A_branchless_issue_shown_as_Claimed_without_its_label_returns_to_Todo()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        var writes = board.Writes();
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        writes.ShouldContain("project item-edit --id item-130 --project-id project --field-id executor --clear");
+        writes.ShouldNotContain(write => write.Contains("/labels", StringComparison.Ordinal));
+    }
+
+    /// <summary>#635 (Q1: Blocked belongs to the scripts): Blocked without an escalation label is shown as Todo again.</summary>
+    [Fact]
+    public async Task A_branchless_issue_left_Blocked_without_an_escalation_returns_to_Todo()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Blocked", labelled: false);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldContain(
+            "project item-edit --id item-130 --project-id project --field-id status --single-select-option-id todo");
+        board.Field(130, "status").ShouldBe("Todo");
+    }
+
+    /// <summary>
     /// A repository holding the board scripts, its bare <c>origin</c> with a <c>main</c> branch, and a stub <c>gh</c> that
     /// answers <c>gh api &lt;path&gt;</c> and <c>gh project ...</c> reads from files (404 where none, 500 for
     /// "unavailable") and appends every write to a log, one line each.
