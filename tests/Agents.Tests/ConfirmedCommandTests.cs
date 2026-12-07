@@ -305,7 +305,9 @@ public sealed class ConfirmedCommandTests
     private static ToolCallingChatClient Model() =>
         Model(new Dictionary<string, object?> { ["text"] = "one two three" });
 
-    private static ToolCallingChatClient Model(IReadOnlyDictionary<string, object?> arguments) => new(ToolName, arguments);
+    private static ToolCallingChatClient Model(IReadOnlyDictionary<string, object?> arguments) => new(
+        ToolName,
+        arguments);
 
     private static ChatClientAgent Agent(
         IChatClient model,
