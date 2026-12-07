@@ -8,36 +8,35 @@ import { eventWait, untilEventsArrive } from './eventWait';
  * staging run keeps no trace and its log is all there is.
  */
 test.describe('waiting for events', () => {
-  const variable = 'E2E_EVENT_WAIT_SECONDS';
   let before: string | undefined;
   test.beforeEach(() => {
-    before = process.env[variable];
+    before = process.env.E2E_EVENT_WAIT_SECONDS;
   });
   test.afterEach(() => {
     if (before === undefined) {
-      delete process.env[variable];
+      delete process.env.E2E_EVENT_WAIT_SECONDS;
     } else {
-      process.env[variable] = before;
+      process.env.E2E_EVENT_WAIT_SECONDS = before;
     }
   });
 
   test('the wait is 30 seconds unless the environment sets it', () => {
-    delete process.env[variable];
+    delete process.env.E2E_EVENT_WAIT_SECONDS;
     expect(eventWait()).toBe(30_000);
 
-    process.env[variable] = '180';
+    process.env.E2E_EVENT_WAIT_SECONDS = '180';
     expect(eventWait()).toBe(180_000);
   });
 
   for (const value of ['', 'three', '0', '-5', '2.5', '601']) {
     test(`a wait of "${value}" is refused, naming the variable`, () => {
-      process.env[variable] = value;
+      process.env.E2E_EVENT_WAIT_SECONDS = value;
       expect(() => eventWait()).toThrow(/E2E_EVENT_WAIT_SECONDS/);
     });
   }
 
   test('a wait that runs out names what did not happen and why its last attempt failed', async ({ page }) => {
-    process.env[variable] = '2';
+    process.env.E2E_EVENT_WAIT_SECONDS = '2';
     await page.setContent('<!doctype html><title>x</title><h1>Schulung zuweisen</h1>');
 
     const started = Date.now();
@@ -59,7 +58,7 @@ test.describe('waiting for events', () => {
 
   test('the wait is added to the test timeout, so the timeout never cuts it short', async () => {
     test.setTimeout(3_000);
-    process.env[variable] = '8';
+    process.env.E2E_EVENT_WAIT_SECONDS = '8';
     const started = Date.now();
 
     await untilEventsArrive('the event arrives', async () => {

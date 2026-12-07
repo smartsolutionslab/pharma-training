@@ -2,6 +2,7 @@ import { type APIRequestContext, type Browser, expect, type Page, test } from '@
 import { addMonths } from '@/lib/addMonths';
 import { pdfText, qrLinkIn } from './certificatePdf';
 import { courseTitle, daysAhead, germanDate, germanLongDate, pharmacyName } from './compliance';
+import { untilEventsArrive } from './eventWait';
 import { acceptOn, invitationLink, mailText, recordAcceptances } from './invitations';
 import { signIn, submitSignIn } from './signIn';
 import { whereIs } from './whereIs';
@@ -271,18 +272,20 @@ test('MVP 1: an owner registers and invites, an editor publishes, the employee p
       const learnerBox = page
         .getByRole('region', { name: 'Teilnehmende wählen' })
         .getByRole('checkbox', { name: `${employee} auswählen` });
-      // Compliance learns of the course and of her membership from events: the wizard is opened again until it lists her.
-      await expect(async () => {
+      // Compliance learns of the course and of her membership from events: the wizard is opened again until it lists
+      // both. A failure says which of the two it did not list (e2e/eventWait.ts).
+      await untilEventsArrive('Compliance listing the course and the employee in the wizard', async () => {
         await page.goto('/compliance/assign');
         await expect(page.getByRole('heading', { name: 'Schulung zuweisen', level: 1 })).toBeVisible();
         const course = page
           .getByRole('region', { name: 'Schulung wählen' })
           .getByRole('button', { name: `${title} wählen` });
+        await expect(course, `the wizard lists the course "${title}"`).toBeVisible({ timeout: 3_000 });
         await course.click();
         await expect(course).toHaveAttribute('aria-pressed', 'true');
         await next.click();
-        await expect(learnerBox).toBeVisible({ timeout: 3_000 });
-      }).toPass({ timeout: 30_000 });
+        await expect(learnerBox, `the wizard lists ${employee} to choose`).toBeVisible({ timeout: 3_000 });
+      });
       await learnerBox.check();
       await next.click();
 
@@ -422,10 +425,12 @@ test('MVP 1: an owner registers and invites, an editor publishes, the employee p
         .getByRole('cell');
       // Compliance completes the assignment when it learns of the certificate, from an event: read the page again
       // until it has.
-      await expect(async () => {
+      await untilEventsArrive('Compliance completing the assignment in the matrix', async () => {
         await page.reload();
-        await expect(cell).toContainText('Abgeschlossen', { timeout: 3_000 });
-      }).toPass({ timeout: 30_000 });
+        await expect(cell, `the matrix shows ${employee}'s course as completed`).toContainText('Abgeschlossen', {
+          timeout: 3_000,
+        });
+      });
       await expect(cell).toContainText(`gültig bis ${germanDate(addMonths(issuedOn, 12))}`);
       const rate = page.getByRole('region', { name: 'Compliance-Quote' });
       await expect(rate.getByText(/^100\s%$/)).toBeVisible();
