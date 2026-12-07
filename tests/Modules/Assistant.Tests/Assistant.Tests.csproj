@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/Modules/Assistant/Assistant.Api/Assistant.Api.csproj" />
+    <ProjectReference Include="../../../src/ServiceDefaults/ServiceDefaults.csproj" />
     <Compile Include="../../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
   </ItemGroup>
 
