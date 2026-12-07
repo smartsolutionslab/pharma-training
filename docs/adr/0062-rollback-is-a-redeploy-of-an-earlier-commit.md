@@ -61,14 +61,20 @@
    REPO=<owner>/<repository> ENV=<env> TARGET=$(git rev-parse <commit>)
    page=1 found=
    until [ -n "$found" ]; do
-     runs="$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?per_page=100&page=$page" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')"
+     if ! runs="$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?per_page=100&page=$page" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')"; then
+       echo "could not list deploy runs (page $page): unsafe"; break
+     fi
      [ -n "$runs" ] || { echo "no successful $ENV deploy of $TARGET in the run history: unsafe"; break; }
      while read -r run sha; do
+       if ! jobs="$(gh api "repos/$REPO/actions/runs/$run/jobs?filter=all&per_page=100" \
+         --jq ".jobs[] | select(.name == \"$ENV\" and .conclusion != null and .conclusion != \"skipped\") | \"\(.conclusion) \(.started_at)\"")"; then
+         echo "$sha could not read run $run's jobs: unsafe"; continue
+       fi
        while read -r conclusion started; do
+         [ -n "$conclusion" ] || continue
          echo "$sha $conclusion $started"
          [ "$sha" = "$TARGET" ] && [ "$conclusion" = success ] && found=1
-       done < <(gh api "repos/$REPO/actions/runs/$run/jobs?filter=all&per_page=100" \
-         --jq ".jobs[] | select(.name == \"$ENV\" and .conclusion != null and .conclusion != \"skipped\") | \"\(.conclusion) \(.started_at)\"")
+       done <<< "$jobs"
        [ -z "$found" ] || break
      done <<< "$runs"
      page=$((page + 1))
@@ -77,7 +83,7 @@
 
    It reads every run, a page at a time, and every attempt of each (`filter=all`; a re-run's earlier attempt may have
    deployed too), until it reaches `<commit>`'s own successful deploy of the environment, the last line; a target the
-   history never deployed successfully ends it with `unsafe`. Every commit listed above that line, failed ones included,
+   history never deployed successfully ends it with `unsafe`, and so does a listing it could not read: a commit it cannot see is never taken as safe. Every commit listed above that line, failed ones included,
    is one the environment may run parts of; call them `<deployed…>`.
 2. **Can it go back that far?** For each of them, no migration added since `<commit>` may contract what `<commit>` still
    reads, and Keycloak's image, tag or pinned digest may not have changed. The migrations are read from each commit in
