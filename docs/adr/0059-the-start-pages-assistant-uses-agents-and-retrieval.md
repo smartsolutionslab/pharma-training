@@ -131,10 +131,12 @@ as they do to chat.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.
 - **Tests never call a model:**
-  - The integration tests keep running every service without a model, so their model endpoints still answer
+  - The integration tests keep running every service without a chat model, so their model endpoints still answer
     `503 model-not-configured` (ADR 0001).
-  - The assistant alone gets the fixture's local embeddings and chat stand-in as its endpoint, so it can index and
-    search, and `Agents:ModelStandIn`, so its agents answer through `StandInChatClient`.
+  - The assistant and Editorial's index get the fixture's local embeddings and chat stand-in as their endpoint, so they
+    can index and search (#616 D9). Editorial's chat deployment stays empty, so its content review and test draft still
+    answer `503 model-not-configured`. The assistant alone gets `Agents:ModelStandIn`, so its agents answer through
+    `StandInChatClient`.
   - The AppHost parameter `model-stand-in` passes the same switch to every host; only `.github/scripts/e2e.sh` sets it,
     and published it is always `false`.
   - The stand-in replaces the model in Development of a host that runs agents alone. As generated it replaced every

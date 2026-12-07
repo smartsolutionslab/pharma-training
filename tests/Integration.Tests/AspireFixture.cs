@@ -20,6 +20,9 @@ public sealed partial class AspireFixture : IAsyncLifetime
     /// <summary>Every editorial model limit of this run, per minute and per day, for content review and test draft alike.</summary>
     public const int EditorialModelLimit = 50;
 
+    /// <summary>The content search's limit of this run (#616 D8), per minute and per day, far above what its searches use.</summary>
+    public const int EditorialContentSearchLimit = 10_000;
+
     /// <summary>The per-address limit on public certificate verification of this run, per minute (docs/adr/0029).</summary>
     public const int CertificationVerificationLimit = 20;
 
@@ -170,6 +173,21 @@ public sealed partial class AspireFixture : IAsyncLifetime
         // submits nor approves. The default, four eyes off, is the unit tests' of the domain, the handler and EditorialSettings.
         editorial.WithEnvironment("Editorial__FourEyes", "true");
 
+        // Editorial indexes and searches its published course content (#616 D9), so its embeddings use the fixture's
+        // stand-in, as the assistant's do, with a key-shaped value Azure does not accept. Its chat deployment stays empty,
+        // so its chat client still fails with ModelNotConfiguredException and its content review and test draft keep
+        // answering 503 model-not-configured. The content search's limit is far above what the run's searches use, so
+        // EditorialCourseContentSearchTests polls the search until the index has caught up without being refused.
+        editorial.WithEnvironment("AzureOpenAI__Endpoint", embeddings.Endpoint)
+            .WithEnvironment("AzureOpenAI__ApiKey", "not-a-real-key")
+            .WithEnvironment("AzureOpenAI__Deployment", string.Empty);
+        foreach (var setting in new[] { "ContentSearch__PerMinute", "ContentSearch__PerDay" })
+        {
+            editorial.WithEnvironment(
+                $"Editorial__ModelLimits__{setting}",
+                EditorialContentSearchLimit.ToString(CultureInfo.InvariantCulture));
+        }
+
         // The run sets the per-address verification limit (docs/adr/0029) to CertificationVerificationLimit a minute, so
         // CertificationVerificationTests reaches it in a few dozen calls, and the day far above it, so the minute alone
         // refuses. Every local caller reaches Certification from one address, the edge's, so every call of the run shares
@@ -233,10 +251,11 @@ public sealed partial class AspireFixture : IAsyncLifetime
                     ErasedPersonMessageSweepInterval.ToString("c", CultureInfo.InvariantCulture));
         }
 
-        // The assistant alone indexes and searches the project's records and runs agents, so it alone gets a model: the
-        // fixture's embeddings stand-in, which ends in /v1 and is used as is, with a key-shaped value Azure does not accept.
-        // It answers embeddings, and a chat request with the FakeChatClient a test gave it, else a 404; every other service
-        // keeps the run's missing model, so their model endpoints still answer 503 model-not-configured (docs/adr/0059).
+        // The assistant indexes and searches the project's records and runs agents, so it gets a model: the fixture's
+        // embeddings stand-in, which ends in /v1 and is used as is, with a key-shaped value Azure does not accept. It
+        // answers embeddings, and a chat request with the FakeChatClient a test gave it, else a 404. Besides it, only
+        // Editorial's index embeds (above); every other service keeps the run's missing model, so their model endpoints
+        // still answer 503 model-not-configured (docs/adr/0059).
         builder.CreateResourceBuilder(builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "assistant"))
             .WithEnvironment("AzureOpenAI__Endpoint", embeddings.Endpoint)
             .WithEnvironment("AzureOpenAI__ApiKey", "not-a-real-key")

@@ -287,7 +287,9 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        store.Published.Count.ShouldBe(2, "V3 and test definition V2 (#547), and nothing unbounded (#553)");
+        store.Published.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
+            2,
+            "V3 and test definition V2 (#547), and nothing unbounded (#553)");
         store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Commits.ShouldBe(1);
@@ -329,6 +331,48 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(next.Id.Value);
+    }
+
+    /// <summary>#616: the course's published content changed, so its passages are indexed again, in the publish's save.</summary>
+    [Fact]
+    public async Task Publishing_requests_the_course_content_index_with_the_course_id_in_the_same_commit()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+
+        var published = await Handler(ReviewSettings.Default).HandleAsync(
+            new PublishCourseVersion(version.Id, Reviewer),
+            TestContext.Current.CancellationToken);
+
+        published.IsSuccess.ShouldBeTrue();
+        var commit = store.PublishedPerCommit.ShouldHaveSingleItem();
+        commit.OfType<CourseContentIndexRequestedV1>().ShouldHaveSingleItem().CourseId.ShouldBe(version.Course.Value);
+        commit.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
+    }
+
+    /// <summary>#616: the request goes to the unit of work like the announcements, so a lost race sends it neither.</summary>
+    [Fact]
+    public async Task A_publish_that_lost_a_race_requests_no_course_content_index()
+    {
+        var version = InReview();
+        store.Stored.Add(version);
+        var lostRace = Substitute.For<IEditorialUnitOfWork>();
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+
+        var published = await new PublishCourseVersionHandler(
+            store,
+            lostRace,
+            urls,
+            writes,
+            ReviewSettings.Default,
+            time)
+            .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
+
+        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        await lostRace.Received(1).PublishAsync(
+            Arg.Is<CourseContentIndexRequestedV1>(requested => requested.CourseId == version.Course.Value));
+        await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+        store.Published.ShouldBeEmpty();
     }
 
     /// <summary>The events go to the unit of work, never around it, so a lost race saves and sends neither (ADR 0002).</summary>
@@ -391,7 +435,7 @@ public class PublishCourseVersionTests
         ]);
         store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
-        store.Published.Count.ShouldBe(
+        store.Published.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
             3,
             "V3, test definition V2 (#547) and the file release, and nothing unbounded (#553)");
         store.Commits.ShouldBe(1);
@@ -448,7 +492,7 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
-        store.Published.Count.ShouldBe(
+        store.Published.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
             2,
             "V3 and test definition V2 (#547); V1, V2 and test definition V1 no longer go out (#553)");
     }
@@ -489,8 +533,8 @@ public class PublishCourseVersionTests
 
         published.IsSuccess.ShouldBeTrue();
         calls.ShouldBe(
-            ["sign", "sign", "sign", "sign", "publish", "publish", "publish"],
-            "the two files', the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, and the files");
+            ["sign", "sign", "sign", "sign", "publish", "publish", "publish", "publish"],
+            "the two files', the content's and the test definition's URLs, then V1, V2, V3, the test as V1 and V2, the files and the index request");
     }
 
     /// <summary>A read URL is a bearer credential: a publish that is refused signs none, and sends no file.</summary>
@@ -574,8 +618,8 @@ public class PublishCourseVersionTests
 
         published.IsSuccess.ShouldBeTrue();
         calls.ShouldBe(
-            ["write", "write", "publish", "publish"],
-            "the content and the test definition, then V1, V2, V3 and the test as V1 and V2");
+            ["write", "write", "publish", "publish", "publish"],
+            "the content and the test definition, then V1, V2, V3, the test as V1 and V2, and the index request");
         var (name, content) = written.Where(write => write.Name.Value.Contains(
             "/published/content-",
             StringComparison.Ordinal)).ShouldHaveSingleItem();
@@ -626,7 +670,7 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        store.PublishedPerCommit.ShouldHaveSingleItem().Select(announced => announced.GetType()).ShouldBe(
+        store.PublishedPerCommit.ShouldHaveSingleItem().Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV2),

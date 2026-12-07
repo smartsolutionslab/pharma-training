@@ -114,6 +114,24 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
             .ToListAsync(cancellationToken);
 
+    /// <summary>
+    /// Untracked, with the chapters in order: the passages to index are cut from them. Publishing supersedes the course's
+    /// other published versions in the same save, so there is one; the newest is taken should there ever be more.
+    /// </summary>
+    public async Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+        CourseId course,
+        CancellationToken cancellationToken) =>
+        await context.Set<CourseVersion>()
+            .AsNoTracking()
+            .Include(version => version.Chapters.OrderBy(chapter => EF.Property<int>(
+                chapter,
+                ChapterConfiguration.Position)))
+            .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
+            .OrderByDescending(version => version.Number)
+            .FirstOrDefaultAsync(cancellationToken) is { } published
+            ? Option<CourseVersion>.Some(published)
+            : Option<CourseVersion>.None;
+
     public async Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()

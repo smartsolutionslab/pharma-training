@@ -1199,6 +1199,8 @@ export const de = {
       'invalid-question-text': 'Eine Frage hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-question-type': 'Eine Frage ist Single Choice oder Multiple Choice.',
       'invalid-return-reason': 'Der Grund enthält unzulässige Steuer- oder Formatzeichen oder ist zu lang.',
+      'invalid-search-count': 'Eine Suche liefert {min} bis {max} Textstellen.',
+      'invalid-search-question': 'Eine Suchfrage hat 1 bis {max} Zeichen und darf nicht leer sein.',
       'invalid-status': 'Diesen Status gibt es nicht.',
       'invalid-thumbnail-file': 'Das Vorschaubild ist ungültig. Laden Sie es erneut hoch.',
       'invalid-thumbnail-type': 'Ein Vorschaubild ist ein PNG-, JPEG- oder WebP-Bild.',

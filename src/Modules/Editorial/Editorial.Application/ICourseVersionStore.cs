@@ -56,6 +56,14 @@ public interface ICourseVersionStore
     /// </summary>
     Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The course's published version with its chapters in order, read afresh and untracked; none while the course has
+    /// no published version (#616).
+    /// </summary>
+    Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+        CourseId course,
+        CancellationToken cancellationToken);
+
     /// <summary>The course's published versions, without their content, for a command: what changes on them is saved when the unit of work commits.</summary>
     Task<IReadOnlyList<CourseVersion>> ListPublishedForUpdateAsync(
         CourseId course,

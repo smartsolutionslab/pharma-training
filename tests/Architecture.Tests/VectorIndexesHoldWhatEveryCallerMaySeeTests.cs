@@ -22,6 +22,19 @@ public class VectorIndexesHoldWhatEveryCallerMaySeeTests
     }
 
     [Fact]
+    public void A_type_that_replaces_what_a_key_prefix_holds_without_the_declaration_fails_the_rule()
+    {
+        var violations = Violations();
+
+        violations
+            .Where(violation => violation.Contains(
+                nameof(ProbeUnmarkedReplacer),
+                StringComparison.Ordinal))
+            .ShouldHaveSingleItem()
+            .ShouldContain($"{nameof(ProbeUnmarkedReplacer)} {Undeclared}");
+    }
+
+    [Fact]
     public void A_type_that_indexes_inside_a_lambda_fails_the_rule_under_its_own_name_not_the_closures()
     {
         var violations = Violations();

@@ -44,7 +44,7 @@ public class RepublishCourseDetailsTests
 
         republished.IsSuccess.ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
         var events = store.Published.Skip(before).ToList();
-        events.Select(announced => announced.GetType()).ShouldBe(
+        events.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV2),

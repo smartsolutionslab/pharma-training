@@ -370,6 +370,16 @@
     "message": "A return's reason is 1 to 1000 characters after trimming, and holds no control or format characters but line breaks and tabs."
   },
   {
+    "code": "editorial.invalid-search-count",
+    "status": 400,
+    "message": "A search asks for 1 to 8 passages."
+  },
+  {
+    "code": "editorial.invalid-search-question",
+    "status": 400,
+    "message": "A search's question is 1 to 1000 characters and not blank."
+  },
+  {
     "code": "editorial.invalid-status",
     "status": 400,
     "message": "The status is one of Draft, InReview, Published, Superseded and Retired."

@@ -43,13 +43,13 @@ public class PublishCourseDetailsTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        store.Published.Select(announced => announced.GetType()).ShouldBe(
+        store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV2),
             typeof(CourseThumbnailReleasedV1),
         ]);
-        store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(3);
+        store.PublishedPerCommit.ShouldHaveSingleItem().Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(3);
         var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
         announced.CourseVersionId.ShouldBe(version.Id.Value);
         announced.Description.ShouldBe(Text);
@@ -103,7 +103,7 @@ public class PublishCourseDetailsTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        store.Published.Select(announced => announced.GetType()).ShouldBe(
+        store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV2),
@@ -124,7 +124,7 @@ public class PublishCourseDetailsTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
-        store.Published.Select(announced => announced.GetType()).ShouldBe(
+        store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
             typeof(TestDefinitionPublishedV2),
@@ -165,8 +165,8 @@ public class PublishCourseDetailsTests
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
         calls.ShouldBe(
-            ["sign", "sign", "sign", "publish", "publish", "publish"],
-            "the thumbnail's, the content's and the test definition's URLs, then V3, the test as V2, and the thumbnail");
+            ["sign", "sign", "sign", "publish", "publish", "publish", "publish"],
+            "the thumbnail's, the content's and the test definition's URLs, then V3, the test as V2, the thumbnail and the index request");
     }
 
     /// <summary>A read URL is a bearer credential: a refused publish signs none and releases no thumbnail.</summary>

@@ -1166,6 +1166,8 @@ export const en: MessageSchema = {
       'invalid-question-type': 'A question is single choice or multiple choice.',
       'invalid-return-reason':
         'The reason contains control or formatting characters that are not allowed, or is too long.',
+      'invalid-search-count': 'A search returns {min} to {max} passages.',
+      'invalid-search-question': 'A search question has 1 to {max} characters and must not be blank.',
       'invalid-status': 'This status does not exist.',
       'invalid-thumbnail-file': 'The thumbnail is invalid. Upload it again.',
       'invalid-thumbnail-type': 'A thumbnail is a PNG, JPEG or WebP image.',

@@ -122,6 +122,17 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Task.FromResult<IReadOnlyList<CourseVersion>>(published);
     }
 
+    /// <summary>The course's published version (the newest, as the store in Infrastructure takes it), the stored one itself; none while the course has none.</summary>
+    public Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+        CourseId course,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Stored
+            .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
+            .OrderByDescending(version => version.Number.Value)
+            .FirstOrDefault() is { } version
+            ? Option<CourseVersion>.Some(version)
+            : Option<CourseVersion>.None);
+
     /// <summary>
     /// The committed versions whose publish or retirement was announced, by course and then by version number; what is
     /// added but not committed is not seen.

@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <summary>
 /// A search returns any record of a module's index to whoever asks, and every signed-in user may call every module's
 /// agents, so a module's index holds only what every caller of its agents may see. Every type of a module whose code
-/// calls <see cref="ModuleVectorIndex{TContext}.IndexAsync"/>, in its own methods and constructors or in the
+/// calls <see cref="ModuleVectorIndex{TContext}.IndexAsync"/> or <see cref="ModuleVectorIndex{TContext}.ReplaceAsync"/>, in its own methods and constructors or in the
 /// compiler-generated types nested in it (lambda closures, async state machines), which count as the type they are
 /// nested in, carries <see cref="IndexesWhatEveryCallerMaySeeAttribute"/> with a reason. Searching alone needs nothing.
 /// </summary>
@@ -16,7 +16,7 @@ public sealed class VectorIndexesHoldWhatEveryCallerMaySee : IArchitectureRule
 {
     private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    private const string IndexMethod = nameof(ModuleVectorIndex<>.IndexAsync);
+    private static readonly string[] IndexMethods = [nameof(ModuleVectorIndex<>.IndexAsync), nameof(ModuleVectorIndex<>.ReplaceAsync)];
 
     /// <summary>Compared by name: the module assemblies are loaded from the test output, beside this one.</summary>
     private static readonly string Index = typeof(ModuleVectorIndex<>).FullName!;
@@ -71,12 +71,12 @@ public sealed class VectorIndexesHoldWhatEveryCallerMaySee : IArchitectureRule
             .Select(attribute => attribute.ConstructorArguments[0].Value as string ?? string.Empty)
             .FirstOrDefault();
 
-    /// <summary>The names of the DbContexts whose index the type's code, its generated nested types included, calls IndexAsync on.</summary>
+    /// <summary>The names of the DbContexts whose index the type's code, its generated nested types included, calls IndexAsync or ReplaceAsync on.</summary>
     private static IEnumerable<string> IndexedContexts(Type type) =>
         WithGenerated(type)
             .SelectMany(candidate => candidate.GetMethods(Declared).Cast<MethodBase>().Concat(candidate.GetConstructors(Declared)))
             .SelectMany(MethodsCalled)
-            .Where(called => called.Name == IndexMethod
+            .Where(called => IndexMethods.Contains(called.Name)
                 && called.DeclaringType is { IsGenericType: true } owner
                 && owner.GetGenericTypeDefinition().FullName == Index)
             .Select(called => called.DeclaringType!.GetGenericArguments()[0].Name);

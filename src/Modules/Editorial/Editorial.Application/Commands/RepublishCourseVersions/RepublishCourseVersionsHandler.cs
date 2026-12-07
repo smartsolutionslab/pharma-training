@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
@@ -30,6 +32,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <see cref="IEditorialUnitOfWork.CommitOneOfSeveralAsync"/>, so its events go out with its own commit. Every run logs
 /// one line naming the editor: what it sent, or that it was refused; a run that fails or is cancelled logs a warning
 /// with what it committed before it ended.
+/// </para>
+/// <para>
+/// Each course with a published version in the run is asked to be indexed again (<c>CourseContentIndexRequestedV1</c>,
+/// #616), once, in the commit of its last version in the run: the versions come by course, so the next one is loaded
+/// before this one's events are published, to know whether this is its course's last. The answer does not count the
+/// requests: they are not announcements.
 /// </para>
 /// <para>
 /// The answer counts what was sent. That is a deliberate exception to CQRS-logical's "a command returns at most an
@@ -68,12 +76,17 @@ public sealed partial class RepublishCourseVersionsHandler(
         try
         {
             var announced = await versions.ListAnnouncedAsync(cancellationToken);
-            foreach (var id in announced)
+            await using var loaded = LoadAsync(announced, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            var hasVersion = await loaded.MoveNextAsync();
+            var coursePublished = false;
+            while (hasVersion)
             {
-                var found = await versions.FindAsync(id, cancellationToken);
-                if (!found.HasValue) continue;
+                var version = loaded.Current;
 
-                var version = found.Value;
+                // The next version is loaded before this one's first publish opens the outbox's transaction.
+                hasVersion = await loaded.MoveNextAsync();
+                var lastOfCourse = !hasVersion || loaded.Current.Course != version.Course;
+                coursePublished |= version.PublishedAt is not null;
                 var fileRelease = false;
                 var thumbnailRelease = false;
                 if (version.PublishedAt is not null)
@@ -104,6 +117,16 @@ public sealed partial class RepublishCourseVersionsHandler(
                 if (version.RetiredAt is not null)
                 {
                     await unitOfWork.PublishAsync(version.ToCourseVersionRetiredV1());
+                }
+
+                if (lastOfCourse && coursePublished)
+                {
+                    await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
+                }
+
+                if (lastOfCourse)
+                {
+                    coursePublished = false;
                 }
 
                 await unitOfWork.CommitOneOfSeveralAsync(cancellationToken);
@@ -147,6 +170,20 @@ public sealed partial class RepublishCourseVersionsHandler(
             fileReleases,
             retirements,
             thumbnailReleases).ToDto());
+    }
+
+    /// <summary>The announced versions the store still finds, in the order listed, each loaded when asked for.</summary>
+    private async IAsyncEnumerable<CourseVersion> LoadAsync(
+        IReadOnlyList<CourseVersionId> announced,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        foreach (var id in announced)
+        {
+            var found = await versions.FindAsync(id, cancellationToken);
+            if (!found.HasValue) continue;
+
+            yield return found.Value;
+        }
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.ClientModel;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using OpenAI;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Llm;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -17,7 +18,8 @@ public static class AzureOpenAIEmbeddingGenerator
         /// ends in <c>/v1</c>, as is. The endpoint, the deployment and the key come from the AppHost's parameters
         /// <c>azure-openai-endpoint</c>, <c>azure-openai-embedding-deployment</c> and <c>azure-openai-api-key</c>
         /// (<c>AzureOpenAI:Endpoint</c>, <c>AzureOpenAI:EmbeddingDeployment</c>, <c>AzureOpenAI:ApiKey</c>). They are read
-        /// when the generator is first needed, and a missing one fails there, naming its parameter; registering sends
+        /// when the generator is first needed, and a missing one fails there with a <see cref="ModelNotConfiguredException"/>
+        /// naming its parameter, as the chat client does; registering sends
         /// nothing.
         /// </summary>
         public EmbeddingGeneratorBuilder<string, Embedding<float>> AddAzureOpenAIEmbeddingGenerator(IConfiguration configuration)
@@ -58,5 +60,5 @@ public static class AzureOpenAIEmbeddingGenerator
         string parameter) =>
         configuration[key] is { Length: > 0 } value
             ? value
-            : throw new InvalidOperationException($"{key} is not set. The AppHost supplies it from its parameter '{parameter}': set that with dotnet user-secrets (Parameters:{parameter}) or in the deployment's secret store.");
+            : throw new ModelNotConfiguredException(key, parameter);
 }
