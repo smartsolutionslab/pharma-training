@@ -439,11 +439,11 @@ public class BoardJanitorTests
         board.Writes().ShouldBeEmpty();
     }
 
-    /// <summary>#635: an active claim that is escalated (escalate.sh in flight) or assigned to a person is left to the lease.</summary>
+    /// <summary>#635: an active claim that is escalated (escalate.sh in flight) or assigned to a person gets no write.</summary>
     [Theory]
     [InlineData("needs:decision", null)]
     [InlineData(null, "alice")]
-    public async Task An_escalated_or_assigned_active_claim_is_left_to_the_lease(
+    public async Task An_escalated_or_assigned_active_claim_gets_no_write(
         string? escalation,
         string? assignee)
     {
@@ -511,6 +511,39 @@ public class BoardJanitorTests
         again.ExitCode.ShouldBe(0, again.ToString());
         board.Field(130, "status").ShouldBe("Todo");
         board.Field(130, "executor").ShouldBeNull();
+    }
+
+    /// <summary>
+    /// #653 review: an issue with a person assigned belongs to that person (AGENTS.md, without exception). Whatever its
+    /// branch, parked, gone or lapsed, the janitor neither parks it nor writes its label or fields. escalate.sh assigns
+    /// last, so a half-done escalation is not assigned yet and is still finished as escalated.
+    /// </summary>
+    [Theory]
+    [InlineData("parked")]
+    [InlineData("gone")]
+    [InlineData("lapsed")]
+    public async Task An_issue_assigned_to_a_person_is_left_to_them(string branch)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", assignee: "alice");
+        if (branch == "parked")
+        {
+            await board.ParkedBranchAsync("agent/130", 130, Now - 600);
+        }
+        else if (branch == "lapsed")
+        {
+            await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - (3 * 3600));
+        }
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Writes().ShouldBeEmpty();
+        board.Labels(130).ShouldContain("agent:claimed");
+        if (branch == "lapsed")
+        {
+            (await board.HeadSubjectAsync("agent/130")).ShouldBe("chore(board): claim #130");
+        }
     }
 
     /// <summary>#635 (Q1: Blocked belongs to the scripts): Blocked without an escalation label is shown as Todo again.</summary>
