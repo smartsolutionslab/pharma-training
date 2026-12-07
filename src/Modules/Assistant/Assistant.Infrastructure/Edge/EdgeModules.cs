@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge
 
 /// <summary>
 /// The other modules the assistant's tools read, called through the edge (<see cref="Address"/>, by service discovery)
-/// as the caller (#616 D10, D11): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request the agent
+/// as the caller (#616 D10, D11, D19): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request the agent
 /// runs in, and without one nothing is sent and the call fails <c>assistant.no-caller</c>. Every call is a GET, which the
 /// host's resilience pipeline retries; when it gives up (a timeout, an open circuit) the call fails as unavailable.
 /// The owning module's JSON is read into records of the assistant's own, tolerant of fields it does not know and
@@ -21,7 +21,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge
 /// </summary>
 public sealed class EdgeModules(
     HttpClient http,
-    IHttpContextAccessor accessor) : ICourseContent, IMyAssignments, ITeamCompliance
+    IHttpContextAccessor accessor) : ICourseContent, IMyAssignments, ITeamCompliance, ICourseCatalog
 {
     /// <summary>The name of the client every edge module shares.</summary>
     public const string Client = "assistant-edge-modules";
@@ -158,6 +158,27 @@ public sealed class EdgeModules(
                 matrix.Members.TotalCount,
                 matrix.Members.Page,
                 matrix.Members.PageSize)));
+    }
+
+    public async Task<Result<PagedResult<AssistantCourseDto>, ApiError>> ListCoursesAsync(
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(page).IsNotNull();
+        Ensure.That(pageSize).IsNotNull();
+
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"/catalog/courses?page={page.Value}&pageSize={pageSize.Value}");
+        var answer = await GetAsync<CoursesAnswer>(path, cancellationToken);
+        if (answer.IsFailure) return Failure(answer.Error);
+
+        return Success(new PagedResult<AssistantCourseDto>(
+            [.. answer.Value.Items.Select(course => course.ToDto())],
+            answer.Value.TotalCount,
+            answer.Value.Page,
+            answer.Value.PageSize));
     }
 
     /// <summary>One fixed code per answer of the owning module (ADR 0027); its own problem details are never read.</summary>
@@ -308,5 +329,23 @@ public sealed class EdgeModules(
         public bool IsOverdue => string.Equals(State, Overdue, StringComparison.Ordinal);
 
         public AssistantOverdueCourseDto ToDto(string courseTitle) => new(CourseId, courseTitle, DueDate);
+    }
+
+    /// <summary>A page of Catalog's courses.</summary>
+    private sealed record CoursesAnswer(
+        IReadOnlyList<CourseAnswer> Items,
+        int TotalCount,
+        int Page,
+        int PageSize) : IAnswer
+    {
+        public bool IsWhole => Items.All(course => course is not null);
+    }
+
+    /// <summary>A course of the catalog; its version, description and thumbnail's signed URL are not read.</summary>
+    private sealed record CourseAnswer(
+        Guid CourseId,
+        string Title)
+    {
+        public AssistantCourseDto ToDto() => new(CourseId, Title);
     }
 }

@@ -25,6 +25,7 @@ public static class EdgeModulesRegistration
                 .AddHttpMessageHandler<CallerTokenHandler>();
             services.AddHttpClient<IMyAssignments, EdgeModules>(EdgeModules.Client);
             services.AddHttpClient<ITeamCompliance, EdgeModules>(EdgeModules.Client);
+            services.AddHttpClient<ICourseCatalog, EdgeModules>(EdgeModules.Client);
             return services;
         }
     }
