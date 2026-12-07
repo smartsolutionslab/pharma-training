@@ -10,6 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Rag.Tests;
 /// </summary>
 public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifetime
 {
+    /// <summary>The application name of the connections of the racing replacements, to find them waiting.</summary>
+    private const string RacingReplacements = "rag-tests-racing-replacements";
+
     private readonly FakeEmbeddingGenerator generator = new(VectorTables.Dimensions);
 
     private Npgsql.NpgsqlDataSource? dataSource;
@@ -218,6 +221,62 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         ]);
     }
 
+    [Fact]
+    public async Task Two_replacements_of_one_prefix_at_once_leave_the_records_of_one_of_them_never_both()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var racing = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { ApplicationName = RacingReplacements };
+        await using var racingSource = VectorTables.DataSource(racing.ConnectionString);
+        var courses = new ModuleVectorIndex<SampleCoursesDbContext>(racingSource, generator);
+        IReadOnlyList<IndexedText> first =
+        [
+            new IndexedText("race/a/1", "the first replacement's first passage"),
+            new IndexedText("race/a/2", "the first replacement's second passage"),
+        ];
+        IReadOnlyList<IndexedText> second =
+        [
+            new IndexedText("race/b/1", "the second replacement's first passage"),
+            new IndexedText("race/b/2", "the second replacement's second passage"),
+        ];
+        await courses.IndexAsync("race/old/1", "a passage both replacements remove", cancellationToken);
+
+        // Not timing luck: a transaction of the test's own holds the first key of each replacement, uncommitted, so each
+        // replacement's first insert waits on it. Once both replacements wait (each has done what it does before its first
+        // insert), the test's transaction rolls back and both go on to commit.
+        await using var holder = await DataSource.OpenConnectionAsync(cancellationToken);
+        await using var hold = await holder.BeginTransactionAsync(cancellationToken);
+        await using (var held = new Npgsql.NpgsqlCommand(
+            $"INSERT INTO {VectorTables.Table(SampleCoursesDbContext.Schema)} (key, content, embedding) VALUES ('race/a/1', 'held', $1), ('race/b/1', 'held', $1)",
+            holder,
+            hold))
+        {
+            held.Parameters.Add(new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(new float[VectorTables.Dimensions]) });
+            await held.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var replacingFirst = SettleAsync(courses.ReplaceAsync("race/", first, cancellationToken));
+        var replacingSecond = SettleAsync(courses.ReplaceAsync("race/", second, cancellationToken));
+        await WaitForWaitingReplacementsAsync(2, cancellationToken);
+        await hold.RollbackAsync(cancellationToken);
+        var completed = await Task.WhenAll(replacingFirst, replacingSecond);
+
+        completed.ShouldContain(true);
+        var records = await RecordsUnderAsync("race/", cancellationToken);
+        var stored = string.Join(", ", records.Select(record => record.Key));
+        List<string> outcomes = [];
+        if (completed[0])
+        {
+            outcomes.Add(string.Join(", ", first.Select(record => record.Key)));
+        }
+
+        if (completed[1])
+        {
+            outcomes.Add(string.Join(", ", second.Select(record => record.Key)));
+        }
+
+        stored.ShouldBeOneOf([.. outcomes]);
+    }
+
     public async ValueTask DisposeAsync()
     {
         generator.Dispose();
@@ -243,5 +302,49 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         }
 
         return records;
+    }
+
+    /// <summary>
+    /// Whether the replacement completed; a replacement the database refused (a serialization failure, say) did not, and
+    /// the records it would have stored are then no outcome the index may show.
+    /// </summary>
+    private static async Task<bool> SettleAsync(Task replacement)
+    {
+        try
+        {
+            await replacement;
+            return true;
+        }
+        catch (Npgsql.NpgsqlException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Waits until as many of the racing replacements' connections wait on a lock, or ten seconds have passed: a
+    /// replacement that waits in no database lock is let go after that, and the records then tell.
+    /// </summary>
+    private async Task WaitForWaitingReplacementsAsync(
+        int count,
+        CancellationToken cancellationToken)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        using var poll = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+        try
+        {
+            while (await poll.WaitForNextTickAsync(deadline.Token))
+            {
+                await using var waiting = DataSource.CreateCommand(
+                    "SELECT count(*) FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'");
+                waiting.Parameters.Add(new Npgsql.NpgsqlParameter { Value = RacingReplacements });
+                if ((long)(await waiting.ExecuteScalarAsync(deadline.Token) ?? 0L) >= count) return;
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Ten seconds without both waiting: go on, and let the records say what happened.
+        }
     }
 }
