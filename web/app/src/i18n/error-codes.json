@@ -65,6 +65,11 @@
     "message": "The test of this course version has not arrived yet; try again later."
   },
   {
+    "code": "assistant.invalid-question",
+    "status": 400,
+    "message": "A question is 1 to 1000 characters and not blank."
+  },
+  {
     "code": "assistant.module-limit-reached",
     "status": 429,
     "message": "The caller has asked the module that owns this information too often; try again later."

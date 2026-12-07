@@ -1118,6 +1118,7 @@ export const de = {
         'Der Test dieser Schulungsversion ist noch nicht bereit. Versuchen Sie es später erneut.',
     },
     assistant: {
+      'invalid-question': 'Eine Frage hat 1 bis 1000 Zeichen und darf nicht leer sein.',
       'module-limit-reached': 'Sie haben zu oft nachgefragt. Versuchen Sie es später erneut.',
       'module-not-found': 'Dazu wurde nichts gefunden.',
       'module-refused': 'Sie haben keinen Zugriff auf diese Angaben.',

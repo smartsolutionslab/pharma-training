@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.CountWords;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
@@ -19,5 +20,11 @@ public static class AssistantAgent
             instructions: "You help with the words of a text. Use the tools for every count; never guess one.",
             name: "assistant",
             description: "Answers questions about the words of a text.",
-            tools: [DispatcherTool.For<CountWords>(dispatcher, "Counts the words of a text.")]);
+            tools:
+            [
+                DispatcherTool.For<CountWords>(dispatcher, "Counts the words of a text."),
+                DispatcherTool.For<SearchCourseContent>(
+                    dispatcher,
+                    "Finds the passages of the published course content that answer a question about the training."),
+            ]);
 }

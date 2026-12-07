@@ -1091,6 +1091,7 @@ export const en: MessageSchema = {
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
     },
     assistant: {
+      'invalid-question': 'A question has 1 to 1000 characters and must not be blank.',
       'module-limit-reached': 'You have asked too often. Try again later.',
       'module-not-found': 'Nothing was found for this.',
       'module-refused': 'You do not have access to this information.',

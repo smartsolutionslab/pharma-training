@@ -7,6 +7,8 @@ public static class AssistantFailures
 
     public static ApiError NoCaller() => new NoCaller();
 
+    public static ApiError InvalidQuestion() => new InvalidQuestion();
+
     public static ApiError ModuleRefused() => new ModuleRefused();
 
     public static ApiError ModuleNotFound() => new ModuleNotFound();
