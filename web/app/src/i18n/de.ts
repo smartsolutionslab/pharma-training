@@ -172,6 +172,12 @@ export const de = {
     messageRequired: 'Schreiben Sie zuerst eine Nachricht.',
     send: 'Senden',
     newConversation: 'Neues Gespräch',
+    confirmTitle: '{tool} bestätigen',
+    confirmIntro: 'Es geschieht nichts, bis Sie bestätigen. Der Assistent möchte Folgendes tun:',
+    confirm: '{tool} bestätigen',
+    decline: '{tool} ablehnen',
+    confirming: 'Wartet auf Ihre Bestätigung',
+    confirmationAsked: 'Der Assistent bittet Sie, {tool} zu bestätigen.',
   },
   assistant: {
     manage: 'Verwalten',

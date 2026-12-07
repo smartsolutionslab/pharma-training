@@ -16,8 +16,12 @@ type Entry =
   | { kind: 'answer'; key: string; text: string }
   | { kind: 'tool-call'; key: string; name: string; arguments: string; state: ToolCallState };
 
-/** A tool call has its result, or waits for it while its run is under way, or never got one because its run ended. */
-type ToolCallState = { kind: 'result'; result: string } | { kind: 'running' } | { kind: 'interrupted' };
+/**
+ * A tool call has its result, or waits for it while its run is under way, or for the user to confirm it, or never got
+ * one because its run ended.
+ */
+type ToolCallState =
+  { kind: 'result'; result: string } | { kind: 'running' } | { kind: 'confirming' } | { kind: 'interrupted' };
 
 const { agent } = defineProps<{ agent: string }>();
 const { t } = useI18n();
@@ -29,7 +33,7 @@ const messageSchema = z.object({
     .min(1, { error: 'agents.messageRequired' satisfies MessageKey }),
 });
 
-const { messages, running, failure, send, restart } = useAgent(agent);
+const { messages, confirmations, running, failure, send, confirm, decline, restart } = useAgent(agent);
 const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(messageSchema),
   initialValues: { message: '' },
@@ -45,6 +49,12 @@ watch(running, (now, before) => {
     announcement.value = '';
     return;
   }
+  // A run that ends asking for a confirmation says so; focus stays where it is.
+  const asked = confirmations.value[0];
+  if (before && asked) {
+    announcement.value = t('agents.confirmationAsked', { tool: asked.name });
+    return;
+  }
   const answer = entries.value.findLast((entry) => entry.kind === 'answer');
   if (before && !failure.value && answer?.kind === 'answer') {
     announcement.value = t('agents.answered', { agent, answer: answer.text });
@@ -55,6 +65,19 @@ const submit = handleSubmit(async (values) => {
   resetForm();
   await send(values.message);
 });
+
+const confirming = computed(() => new Set(confirmations.value.map((each) => each.toolCallId)));
+
+/** An argument's value as text: a string as it is, a list of strings joined, anything else as JSON. */
+function shown(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (Array.isArray(value) && value.every((each) => typeof each === 'string')) {
+    return value.join(', ');
+  }
+  return JSON.stringify(value) ?? String(value);
+}
 
 const entries = computed(() => {
   const results = new Map(
@@ -69,6 +92,9 @@ const entries = computed(() => {
     const result = results.get(id);
     if (result !== undefined) {
       return { kind: 'result', result };
+    }
+    if (confirming.value.has(id)) {
+      return { kind: 'confirming' };
     }
     return running.value && index > current ? { kind: 'running' } : { kind: 'interrupted' };
   };
@@ -115,6 +141,7 @@ const entries = computed(() => {
             <code>{{ entry.name }}</code> <code class="break-all">{{ entry.arguments }}</code>
           </p>
           <p v-if="entry.state.kind === 'running'">{{ t('agents.running') }}</p>
+          <p v-else-if="entry.state.kind === 'confirming'">{{ t('agents.confirming') }}</p>
           <p v-else-if="entry.state.kind === 'interrupted'">{{ t('agents.interrupted') }}</p>
           <i18n-t v-else keypath="agents.result" tag="p" scope="global">
             <template #result>
@@ -124,6 +151,38 @@ const entries = computed(() => {
         </li>
       </template>
     </ol>
+    <section
+      v-for="confirmation in confirmations"
+      :key="confirmation.toolCallId"
+      :aria-labelledby="`${field}-confirm-${confirmation.toolCallId}`"
+      class="flex flex-col gap-3 rounded-md border bg-card p-4 text-card-foreground shadow-elevation-1"
+    >
+      <h2 :id="`${field}-confirm-${confirmation.toolCallId}`" class="text-body font-medium">
+        {{ t('agents.confirmTitle', { tool: confirmation.name }) }}
+      </h2>
+      <p class="text-body text-muted-foreground">{{ t('agents.confirmIntro') }}</p>
+      <dl v-if="confirmation.arguments" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
+        <template v-for="(value, key) in confirmation.arguments" :key="key">
+          <dt class="font-medium">
+            <code>{{ key }}</code>
+          </dt>
+          <dd class="break-words whitespace-pre-wrap">{{ shown(value) }}</dd>
+        </template>
+      </dl>
+      <pre v-else class="text-body break-all whitespace-pre-wrap"><code>{{ confirmation.raw }}</code></pre>
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="outline" :disabled="running" @click="decline(confirmation.toolCallId)">{{
+          t('agents.decline', { tool: confirmation.name })
+        }}</Button>
+        <Button
+          v-if="confirmation.arguments"
+          type="button"
+          :disabled="running"
+          @click="confirm(confirmation.toolCallId)"
+          >{{ t('agents.confirm', { tool: confirmation.name }) }}</Button
+        >
+      </div>
+    </section>
     <p role="status" class="text-body text-muted-foreground">
       <template v-if="running">{{ t('agents.answering') }}</template>
       <span v-else class="sr-only">{{ announcement }}</span>

@@ -160,6 +160,12 @@ export const en: MessageSchema = {
     messageRequired: 'Write a message first.',
     send: 'Send',
     newConversation: 'New conversation',
+    confirmTitle: 'Confirm {tool}',
+    confirmIntro: 'Nothing is done until you confirm. The assistant wants to do this:',
+    confirm: 'Confirm {tool}',
+    decline: 'Decline {tool}',
+    confirming: 'Awaiting your confirmation',
+    confirmationAsked: 'The assistant asks you to confirm {tool}.',
   },
   assistant: {
     manage: 'Manage',
