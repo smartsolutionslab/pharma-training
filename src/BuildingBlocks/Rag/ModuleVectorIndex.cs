@@ -62,6 +62,11 @@ public sealed class ModuleVectorIndex<TContext>(
     /// with the prefix and be distinct, and no key or text may be blank; a violation throws <see cref="GuardException"/>
     /// before anything is embedded. Like <see cref="IndexAsync"/>, this stores what every caller of the module's agents
     /// may find: the class that calls it carries <see cref="IndexesWhatEveryCallerMaySeeAttribute"/> (docs/adr/0059).
+    /// Two replacements of one prefix at once are serialized in the database: the transaction first takes a
+    /// transaction-scoped advisory lock on a 64-bit hash of the table and the prefix, so the second waits until the first
+    /// commits and then deletes what the first stored, and the prefix ends with the records of one of them, never both.
+    /// Replacements of different prefixes take different locks (a hash collision only makes one wait), and
+    /// <see cref="IndexAsync"/> and <see cref="RemoveAsync"/> take none.
     /// </summary>
     public async Task ReplaceAsync(
         string keyPrefix,
@@ -92,6 +97,18 @@ public sealed class ModuleVectorIndex<TContext>(
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        // Without this, two replacements of one prefix would each delete before the other committed, and both inserts
+        // would stay. The lock is released with the transaction, committed or rolled back.
+        await using (var serialize = new NpgsqlCommand(
+            "SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))",
+            connection,
+            transaction))
+        {
+            serialize.Parameters.Add(new NpgsqlParameter { Value = Table });
+            serialize.Parameters.Add(new NpgsqlParameter { Value = keyPrefix });
+            await serialize.ExecuteNonQueryAsync(cancellationToken);
+        }
 
         // starts_with compares the prefix literally, where LIKE would read '_' and '%' in it as wildcards.
         await using (var delete = new NpgsqlCommand(
