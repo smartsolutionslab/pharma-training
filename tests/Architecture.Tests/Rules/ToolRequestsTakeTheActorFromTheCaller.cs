@@ -41,6 +41,8 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
         Ensure.That(model).IsNotNull();
 
         return [.. EveryAgentToolRequestIsValid.AllToolRequests(model)
+            .Select(tool => tool.Request)
+            .Distinct()
             .SelectMany(request => Members(request, request.FullName!, [], own: true)
                 .SelectMany(member => Violation(request, HandlerOf(request), member)))
             .Order(StringComparer.Ordinal)];

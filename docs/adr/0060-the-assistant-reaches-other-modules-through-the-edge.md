@@ -45,6 +45,24 @@ lets reach the model provider from course text to the assignment data below. Ame
   - The assistant reads the owning endpoint's JSON into its own internal records, tolerant of extra fields, never shares
     another module's DTO type, and drops what the model must not see (a thumbnail's signed URL, a person's id).
   - The calls are GETs, so the host's resilience pipeline retries them; nothing opts into retrying a POST.
+- **Part C (#616 D19, D20): one lookup and one POST.** `list_courses` (`ListCourses`, `GET /assistant/courses`) reads
+  `GET /catalog/courses` through `ICourseCatalog` and keeps each course's id and title, which every signed-in user may
+  read. `assign_course` is the Assistant command `AssignCourse`, made a tool with `DispatcherTool.ForConfirmedCommand`
+  (ADR 0059: the user confirms the exact call in the panel first) and sent by `POST
+  /assistant/pharmacies/{pharmacyId}/assignments`. Its handler reads `GET /compliance/pharmacies/{id}/members`
+  (`IPharmacyMembers`) and the catalog, then sends the assistant's one POST, `POST /compliance/pharmacies/{id}/assignments`
+  (`ICourseAssignments`), with the caller's token.
+  - **The POST gets one attempt**, as every POST does; nothing opts it into retrying (`RetryEveryMethod`). A timeout
+    fails `assistant.module-unavailable` although Compliance may have assigned; a repeat is safe, since Compliance
+    refuses a learner who already has the course active.
+  - **The capability is Compliance's to check.** The member list refuses a caller who may not assign courses in the
+    pharmacy (403, `assistant.module-refused`) or is no member of it (404, `assistant.module-not-found`), and the assign
+    endpoint checks it again. The assistant's endpoint requires a signed-in user only.
+  - **Its limit on personal data.** The model passes the course by its title and the learners by their names, as the
+    user typed them or as `list_team_overdue_courses` returned them; the assistant's handler resolves them to person ids
+    (each name to exactly one active member, equal after trimming, collapsing whitespace, NFC and case; never in part)
+    and answers with the names the user gave and Compliance's per-learner codes. No member list and no person id reaches
+    the model; there is no member-list tool.
 - **How the assistant reaches the edge.** Its project opts in with `<ActsThroughTheEdge>true</ActsThroughTheEdge>`
   (`src/Services/Assistant/Host/Host.csproj`), which the AppHost's services loop reads
   (`ServiceHostProjects.ActsThroughTheEdge`) to give that service the edge's address by service discovery
@@ -84,5 +102,7 @@ lets reach the model provider from course text to the assignment data below. Ame
 - **Published, the assistant reaches the edge at `https://host.<domain>`, the edge's own FQDN.** This has not yet been
   tried against a real Azure deployment; the README's "What to check after the first deploy" says what to observe, and
   what is observed is recorded on #616.
-- Part C of #616 adds to this ADR the one POST the assistant sends (assigning a course, one attempt, the capability
-  checked by Compliance) and its limit on personal data.
+- **The assistant depends on Catalog's and Compliance's REST shapes for assigning too**: `GET /catalog/courses`,
+  `GET /compliance/pharmacies/{id}/members` and `POST /compliance/pharmacies/{id}/assignments`
+  (`AssignComplianceCourseRequest`'s JSON). `tests/Integration.Tests/AssistantAssignCourseTests.cs` covers them through
+  the edge; a change to those endpoints runs it.

@@ -172,10 +172,18 @@ export const de = {
     messageRequired: 'Schreiben Sie zuerst eine Nachricht.',
     send: 'Senden',
     newConversation: 'Neues Gespräch',
+    confirmTitle: '{tool} bestätigen',
+    confirmIntro: 'Es geschieht nichts, bis Sie bestätigen. Der Assistent möchte Folgendes tun:',
+    confirm: '{tool} bestätigen',
+    decline: '{tool} ablehnen',
+    confirming: 'Wartet auf Ihre Bestätigung',
+    confirmationAsked: 'Der Assistent bittet Sie, {tool} zu bestätigen.',
   },
   assistant: {
     manage: 'Verwalten',
     permissionsFailed: 'Die Berechtigungen für den Assistenten konnten nicht geladen werden.',
+    notTheSelectedPharmacy:
+      '{pharmacy} ist nicht die ausgewählte Apotheke. Lehnen Sie ab, wählen Sie die Apotheke aus und fragen Sie erneut.',
   },
   catalog: {
     courses: {
@@ -1099,6 +1107,10 @@ export const de = {
     agents: {
       'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
       'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+      'invalid-confirmation':
+        'Ihre Antwort auf die Bestätigung passt nicht zum Gespräch; es wurde nichts gesendet. Beginnen Sie ein neues Gespräch.',
+      'confirmation-mismatch':
+        'Der bestätigte Aufruf ist nicht der, nach dem der Assistent gefragt hat; es wurde nichts gesendet. Lehnen Sie ihn ab oder beginnen Sie ein neues Gespräch.',
     },
     assessment: {
       'examination-changed':
@@ -1119,7 +1131,13 @@ export const de = {
     },
     assistant: {
       'answer-limit-reached': 'Sie haben dem Assistenten zu viele Fragen gestellt. Versuchen Sie es später erneut.',
+      'course-ambiguous': 'Mehrere Schulungen tragen diesen Titel. Nennen Sie die Schulung genau.',
+      'course-not-found': 'Keine Schulung trägt diesen Titel.',
+      'invalid-assignment':
+        'Nennen Sie eine Schulung, 1 bis 100 verschiedene Lernende mit je höchstens 200 Zeichen und ein Fälligkeitsdatum.',
       'invalid-question': 'Die Frage ist leer oder zu lang.',
+      'learner-ambiguous': 'Mehrere Mitglieder der Apotheke tragen diesen Namen. Nennen Sie die Person genau.',
+      'learner-not-found': 'Kein aktives Mitglied der Apotheke trägt diesen Namen.',
       'module-limit-reached': 'Sie haben zu oft nachgefragt. Versuchen Sie es später erneut.',
       'module-not-found': 'Dazu wurde nichts gefunden.',
       'module-refused': 'Sie haben keinen Zugriff auf diese Angaben.',
@@ -1127,6 +1145,8 @@ export const de = {
       'module-unavailable': 'Diese Angaben sind gerade nicht verfügbar. Versuchen Sie es später erneut.',
       'no-answer': 'Der Assistent hat keine Antwort gegeben. Versuchen Sie es erneut.',
       'no-caller': 'Dafür müssen Sie angemeldet sein.',
+      'too-many-records':
+        'Die Apotheke hat mehr Mitglieder oder der Katalog mehr Schulungen, als der Assistent liest. Weisen Sie die Schulung auf der Compliance-Seite zu.',
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',

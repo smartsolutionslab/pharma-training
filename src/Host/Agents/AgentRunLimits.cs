@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// configuration says otherwise under <c>Agents:Limits</c>, like the editorial model limits (docs/adr/0020); a blank or
 /// absent value takes the default, and a value that is not a whole number from 1 stops the host, naming the key. A run
 /// whose conversation holds more than <see cref="MaxMessages"/> messages or <see cref="MaxCharacters"/> characters (its
-/// text, a tool call's arguments and a tool's result alike) is refused before the model sees it.
+/// text, a tool call's arguments, an approved call's and a tool's result alike) is refused before the model sees it.
 /// </summary>
 public static class AgentRunLimits
 {
@@ -60,10 +60,14 @@ public static class AgentRunLimits
     private static long Characters(AIContent content) => content switch
     {
         TextContent text => text.Text?.Length ?? 0,
-        FunctionCallContent call => call.Name.Length + (call.Arguments?.Sum(argument => argument.Key.Length + (argument.Value?.ToString()?.Length ?? 0)) ?? 0),
+        FunctionCallContent call => CallCharacters(call),
+        ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => CallCharacters(call),
         FunctionResultContent result => result.Result?.ToString()?.Length ?? 0,
         _ => 0,
     };
+
+    private static long CallCharacters(FunctionCallContent call) =>
+        call.Name.Length + (call.Arguments?.Sum(argument => argument.Key.Length + (argument.Value?.ToString()?.Length ?? 0)) ?? 0);
 
     private static int PermitsAt(
         IConfiguration configuration,

@@ -18,7 +18,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Queries;
 /// untrusted, parsed into <c>AssistantAnswerDto</c>: its text trimmed and cut at 8,000 characters, an empty one
 /// failing <c>assistant.no-answer</c>, and its sources read from the run's own <c>search_course_content</c> results,
 /// distinct by course and chapter in the order first seen, a result that does not parse skipped. A blank question, or
-/// one over 4,000 characters, is refused before the model is asked.
+/// one over 4,000 characters, is refused before the model is asked. #616 T22 (D21): nobody can confirm this run, so its
+/// agent offers the four queries and not <c>assign_course</c>, and its instructions send the user to the assistant panel
+/// to assign a course.
 /// </summary>
 public class AskTheAssistantTests
 {
@@ -176,6 +178,44 @@ public class AskTheAssistantTests
         result.Value.Text.ShouldBe("Gern.");
         model.Requests.ShouldHaveSingleItem();
     }
+
+    [Fact]
+    public async Task The_answering_assistant_offers_the_four_queries_and_not_assign_course()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await AskAsync(services, "Was kannst du?", TestContext.Current.CancellationToken);
+
+        var options = model.Options.ShouldHaveSingleItem().ShouldNotBeNull();
+        var tools = options.Tools.ShouldNotBeNull();
+        tools.Select(tool => tool.Name).ShouldBe(
+            ["search_course_content", "list_my_open_courses", "list_team_overdue_courses", "list_courses"],
+            ignoreOrder: true);
+        tools.ShouldAllBe(tool => !(tool is ApprovalRequiredAIFunction), "nobody can confirm a call in this run");
+    }
+
+    [Fact]
+    public async Task The_answering_assistants_instructions_do_not_offer_assign_course_and_name_the_panel_for_assigning()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await AskAsync(services, "Weise Lena Lernt den Kurs Hygiene zu.", TestContext.Current.CancellationToken);
+
+        var instructions = SystemText(model.Requests.ShouldHaveSingleItem(), model.Options.ShouldHaveSingleItem());
+        instructions.ShouldNotContain("assign_course");
+        instructions.ShouldContain("list_courses");
+        instructions.ShouldContain("panel", Case.Insensitive);
+    }
+
+    /// <summary>What a request told the model as its instructions: the options' instructions and every system message.</summary>
+    private static string SystemText(
+        IReadOnlyList<ChatMessage> request,
+        ChatOptions? options) =>
+        string.Join(
+            "\n",
+            [options?.Instructions ?? string.Empty, .. request.Where(message => message.Role == ChatRole.System).Select(message => message.Text)]);
 
     /// <summary>A passage of the course <paramref name="course"/> in a chapter of its own.</summary>
     private static AssistantCoursePassageDto Passage(

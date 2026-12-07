@@ -7,8 +7,7 @@ or tests are part of this document.
 **The owner answered Q1–Q3 on 2026-12-06** (https://github.com/smartsolutionslab/pharma-training/issues/616#issuecomment-7465591816):
 Q1 = (B), Q2 = yes, Q3 = the panel confirms a command and "assign a course" is a tool **in this issue**. Part A (T1–T8)
 and Part B (T9–T16) stand as written; Part C (T17–T27, section 3.3) adds the confirmation step, the `assign_course` tool
-and the panel's side of it. One new question (Q4) does not block anything: Part C is designed so that it needs no
-answer.
+and the panel's side of it. The owner answered Q4 no on 2026-12-07: names stay exact, with no member-list tool.
 
 ## 1. Relies on
 
@@ -123,7 +122,8 @@ acting use cases are Compliance's.
   request holding that request and a `ToolApprovalResponseContent(requestId, approved, toolCall)` it removes both,
   re-creates the call from the **response's** `ToolCall` (name and arguments), invokes it when approved or writes a
   rejected result when not, and calls the model again. It treats a call as already run when a `FunctionResultContent`
-  with its call id is in the history. If one call of a response needs approval, every call of that response does.
+  with its call id is in the history. If one call of a response needs approval, FICC holds back the response's other
+  calls: they are neither streamed nor run (observed while writing T23, D18).
   `FunctionInvokingChatClient.CurrentContext` (an `AsyncLocal`) holds the call being invoked (`CallContent.CallId`,
   `Arguments`). Agent Framework 1.28's `ChatClientAgent` runs its tools through FICC and passes the approval contents
   through its updates.
@@ -439,6 +439,18 @@ place (D23), since that ADR names #616 as where it changes.
 - Every other step of a call is a query's: acting persons from the caller, `ToolAccess.RefusalAsync` (the `.Sends<>()`
   endpoint's requirements), then `IDispatcher.SendAsync`, and a `Result` failure becomes `Failed: <code>: <message>`.
 
+- **An agent that holds a confirmed command turns off Agent Framework's approval-response binding** (found in T17).
+  Microsoft.Agents.AI 1.28 puts `ApprovalResponseBindingChatClient` in front of every `ChatClientAgent`. It honours a
+  `ToolApprovalResponseContent` only when the approval request was recorded in the run's own `AgentSession`, and
+  otherwise drops it, after which FICC finds the request unanswered and throws. The host keeps no `AgentSession`: it
+  rebuilds every run from the AG-UI history (D18), so the binding would drop every approval. It also duplicates what
+  this design already does: the host verifies each approval against the history (D18 step 4) and the tool refuses
+  what the host did not confirm (`ConfirmedToolCalls`, above). So the agent is created with
+  `model.AsAIAgent(new ChatClientAgentOptions { Name = …, DisableApprovalResponseBinding = true, ChatOptions = new() { Instructions = …, Tools = [...] } })`.
+  An `AgentSessionStore` in the host was the alternative; it was not chosen, because it would give the host
+  server-side conversation state that AG-UI's stateless runs do not otherwise need. AGENTS.md's "LLM agents" shape
+  (`model.AsAIAgent(instructions:, name:, tools:)`) gains this form for an agent with a confirmed command.
+
 **D18. The confirmation round under AG-UI, and where it is verified.**
 
 1. The model calls the command's tool. FICC answers with a `ToolApprovalRequestContent` instead of invoking it; the
@@ -465,7 +477,9 @@ place (D23), since that ADR names #616 as where it changes.
      sees it. A run without `resume` is treated as today: its open calls are answered as interrupted.
    - A `resolved` entry's `toolCall.name` must equal the open call's name and its `arguments` must equal the open call's
      arguments as JSON values (objects compared by property name, ordinal, regardless of order; arrays in order; numbers
-     by value; strings ordinal). Otherwise **409 `agents.confirmation-mismatch`**, and nothing runs.
+     by value; strings ordinal). Otherwise **409 `agents.confirmation-mismatch`**, and nothing runs. A decline
+     (`approved: false`) runs nothing, so it must still be a well-formed entry naming an open call but its name and
+     arguments are not compared, and it is never confirmed.
    - Then the host rebuilds what it passes on: the browser's declared `tools` are dropped (so AGUI.Server never treats
      a tool of the agent as the browser's and suppresses the interrupt); for each `resolved` entry, the open call is
      removed from the history (its assistant message is dropped when nothing else is left in it), since FICC re-creates
@@ -490,6 +504,12 @@ nothing against that. A pending confirmation does not expire: it ends when the u
 (cancelled), starts a new conversation, or leaves the page (nothing is ever sent for it).
 
 **Every run, resumed or not, counts against the run budget and the size limits** as today; the resume run is a run.
+
+**Observed while writing T23: an approval holds back the turn's other calls.** When one call of a turn needs approval,
+FICC in Microsoft.Extensions.AI 11.0.1 holds back the turn's other calls: they are not streamed and not run, contrary
+to what 2.6 first assumed. A turn that calls `list_courses` together with `assign_course` ends with one approval
+request, for `assign_course`, and nothing else. The host's open calls are therefore only the approval-required call.
+The instructions ask for `assign_course` alone in its turn (D21), so nothing is lost.
 
 **D19. The lookup the model needs: `list_courses`.** The model must name the course exactly (D20). `ListCourses(Page
 Page, PageSize PageSize)` (Assistant query), answer `PagedResult<AssistantCourseDto>` with `AssistantCourseDto(Guid
@@ -521,9 +541,15 @@ to the model would send names and person ids beyond what Q2 allowed (Q4).
      where a non-manager is refused, by Compliance.** A name matches a member whose name is equal after trimming,
      collapsing inner whitespace, Unicode normalisation (NFC) and case-insensitive ordinal comparison; no partial or
      fuzzy match. A name with no member: `assistant.learner-not-found` (404), one with several:
-     `assistant.learner-ambiguous` (409); the message names the name.
+     `assistant.learner-ambiguous` (409). Each message is the code's one fixed message (ADR 0027, decision 2: a message
+     never reads a constructor argument), so it does not name the name; the model knows the names it passed and asks
+     the user which one to correct.
   3. Resolve the course: page through `GET /catalog/courses` (100 a page, at most 10 pages) through `ICourseCatalog`; the
      same equality on the title; none: `assistant.course-not-found` (404), several: `assistant.course-ambiguous` (409).
+     In steps 2 and 3, a list whose page cap is reached while its `TotalCount` says records are left unread fails with
+     `assistant.too-many-records` (422), whose fixed message says the pharmacy's members or the catalog's courses are
+     more than the assistant reads, so the user assigns on the compliance page: a match among the records read is
+     unique only when every record was read.
   4. `ICourseAssignments.AssignAsync(pharmacy, course, personIds, dueDate, recurrenceMonths)` (new, D10's client):
      `POST /compliance/pharmacies/{pharmacy}/assignments` with `AssignComplianceCourseRequest`'s JSON shape and the
      caller's token, **one attempt**. Its failures map as D10 says (a 422 or 409 to `assistant.module-rejected`, a
@@ -548,7 +574,7 @@ dispatcher)` with the four queries only, used by `AskTheAssistantHandler` (D13),
 instructions share everything but the assigning part, which `Create` adds: to assign a course, find its exact title
 with `list_courses` or `search_course_content`, take learners' names as the user wrote them or as
 `list_team_overdue_courses` returned them, call `assign_course` alone (never with another tool in the same turn, since
-every call of that turn would then need confirming, 2.6), with the due date as `yyyy-MM-dd`; the user confirms in the
+an approval holds back the turn's other calls, 2.6 and D18), with the due date as `yyyy-MM-dd`; the user confirms in the
 panel; never say a course is assigned before the tool's result says so; after a refusal or `Not confirmed`, say so and do
 not call it again unless the user asks. `CreateAnswering`'s instructions say that assigning happens in the assistant
 panel.
@@ -609,7 +635,7 @@ and the chosen-persons table's first row: `AssignCourse` (Assistant) | `Learners
 
 Q1–Q3 were answered by the owner on 2026-12-06
 (https://github.com/smartsolutionslab/pharma-training/issues/616#issuecomment-7465591816). The questions are kept as
-asked, each with its answer first. Q4 is new and blocks nothing.
+asked, each with its answer first. Q4 was answered no by the owner on 2026-12-07 (recorded on #616).
 
 **Q1. How does the start page's one agent reach Editorial's search and Compliance's queries, under
 `backend.topology: services`?** *Decided: (B).* The agent stays in Assistant; each tool is an Assistant query (or
@@ -652,7 +678,7 @@ command before it runs, and Compliance's "assign a course" becomes a tool in thi
 as: it is a command; ADR 0059 makes a command a tool only once the panel confirms it first; recommended default was a
 follow-up F1.)
 
-**Q4 (new, blocks nothing). May the assistant list a pharmacy's members to the model, so it can match a name the user
+**Q4 — answered: no (owner, 2026-12-07; keep exact names, no member-list tool, no ADR 0060 line).** May the assistant list a pharmacy's members to the model, so it can match a name the user
 gives loosely ("Anna" for "Anna Schmidt")?** Part C does without it (D19, D20): the model passes names as the user
 wrote them or as `list_team_overdue_courses` returned them, and the assistant's handler resolves them to members by
 exact name, refusing an unknown or ambiguous name before anything is assigned. A member-list tool would send every
@@ -864,9 +890,9 @@ offered-tools assertion.
 **T21 (`assistant`) `assign_course`.** D20: `IPharmacyMembers`, `ICourseAssignments` and their `EdgeModules` methods,
 `AssignCourse` with `[ChosenPerson]`, `AssignCourseHandler`, `AssistantCourseAssignmentDto`,
 `AssistantRefusedLearnerDto`, `AssistantAssignCourseRequest`, `AssignmentEndpoints`
-(`POST /assistant/pharmacies/{pharmacyId}/assignments`, `.Sends<AssignCourse>()`), the five codes
+(`POST /assistant/pharmacies/{pharmacyId}/assignments`, `.Sends<AssignCourse>()`), the six codes
 `assistant.invalid-assignment`, `assistant.learner-not-found`, `assistant.learner-ambiguous`,
-`assistant.course-not-found`, `assistant.course-ambiguous` (with `error-codes.json`, `de.ts`, `en.ts`), the tool via
+`assistant.course-not-found`, `assistant.course-ambiguous`, `assistant.too-many-records` (with `error-codes.json`, `de.ts`, `en.ts`), the tool via
 `ForConfirmedCommand` in `AssistantAgent.Create`, and ADR 0059's table row and ADR 0060's lines (D16). Tests:
 - handler (`tests/Modules/Assistant.Tests/Commands/AssignCourseTests.cs`, the three interfaces substituted, as they
   cross the module's boundary): each validation; names matched after trimming, whitespace, NFC and case, never in part;
@@ -977,8 +1003,6 @@ F1 (the panel confirms a command; "assign a course" as a tool) is no follow-up a
   `<AgentPanel agent="assistant" :state="…">` with `{ pharmacyId }` from `useSelectedPharmacyStore` (the panel's
   `state` prop and the confirmation come with #616, T25–T26); its tests, axe check and `Home.data.ts`; an e2e test
   against the stand-in model.
-- **Only if the owner answers Q4 yes — a member-list tool** (lane backend). A `list_pharmacy_members` query tool
-  (names and job functions, no person ids) over `GET /compliance/pharmacies/{id}/members`, and ADR 0060's line on it.
 
 ## 7. Out of scope
 

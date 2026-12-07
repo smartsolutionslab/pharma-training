@@ -160,10 +160,17 @@ export const en: MessageSchema = {
     messageRequired: 'Write a message first.',
     send: 'Send',
     newConversation: 'New conversation',
+    confirmTitle: 'Confirm {tool}',
+    confirmIntro: 'Nothing is done until you confirm. The assistant wants to do this:',
+    confirm: 'Confirm {tool}',
+    decline: 'Decline {tool}',
+    confirming: 'Awaiting your confirmation',
+    confirmationAsked: 'The assistant asks you to confirm {tool}.',
   },
   assistant: {
     manage: 'Manage',
     permissionsFailed: 'The permissions for the assistant could not be loaded.',
+    notTheSelectedPharmacy: '{pharmacy} is not the selected pharmacy. Decline, select the pharmacy and ask again.',
   },
   catalog: {
     courses: {
@@ -1077,6 +1084,10 @@ export const en: MessageSchema = {
     agents: {
       'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
       'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+      'invalid-confirmation':
+        'Your answer to the confirmation does not fit the conversation; nothing was sent. Start a new conversation.',
+      'confirmation-mismatch':
+        'The call you confirmed is not the one the assistant asked about; nothing was sent. Decline it or start a new conversation.',
     },
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',
@@ -1092,7 +1103,13 @@ export const en: MessageSchema = {
     },
     assistant: {
       'answer-limit-reached': 'You have asked the assistant too many questions. Try again later.',
+      'course-ambiguous': 'More than one course has this title. Name the course exactly.',
+      'course-not-found': 'No course has this title.',
+      'invalid-assignment':
+        'Name one course and 1 to 100 different learners, each in at most 200 characters, and a due date.',
       'invalid-question': 'The question is blank or too long.',
+      'learner-ambiguous': 'More than one member of the pharmacy has this name. Name the learner exactly.',
+      'learner-not-found': 'No active member of the pharmacy has this name.',
       'module-limit-reached': 'You have asked too often. Try again later.',
       'module-not-found': 'Nothing was found for this.',
       'module-refused': 'You do not have access to this information.',
@@ -1100,6 +1117,8 @@ export const en: MessageSchema = {
       'module-unavailable': 'This information is not available right now. Try again later.',
       'no-answer': 'The assistant gave no answer. Try again.',
       'no-caller': 'You need to be signed in for this.',
+      'too-many-records':
+        'The pharmacy has more members or the catalog more courses than the assistant reads. Assign the course on the compliance page.',
     },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',

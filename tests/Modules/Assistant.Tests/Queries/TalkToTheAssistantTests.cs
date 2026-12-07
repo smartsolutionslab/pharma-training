@@ -2,7 +2,9 @@ using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
@@ -23,12 +25,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Queries;
 /// Compliance's page back as the tool's result; without a caller each is refused before the handler, and Compliance is
 /// not asked. #616 T13 (D12, D14): the agent offers these three tools and no sample; its instructions name them and hold
 /// nothing retrieved and nothing of the panel's state; a pharmacy the state names as a non-empty Guid reaches the model
-/// as one <c>&lt;context&gt;</c> user message before the conversation, and any other state adds nothing.
+/// as one <c>&lt;context&gt;</c> user message before the conversation, and any other state adds nothing. #616 T20 (D19):
+/// the tool <c>list_courses</c> takes a page, and a signed-in caller gets Catalog's page of course titles back as the
+/// tool's result; without a caller it is refused before the handler, and Catalog is not asked. #616 T21 (D17, D20): the
+/// command <c>assign_course</c> is offered as an <see cref="ApprovalRequiredAIFunction"/>, and the model's call to it ends
+/// the run with an approval request for that call: nothing is dispatched, so neither Compliance nor Catalog is asked.
+/// #616 T22 (D21): the panel's agent alone holds <c>assign_course</c>, and its instructions name it and say the user
+/// confirms the call in the panel.
 /// </summary>
 public class TalkToTheAssistantTests
 {
     [Fact]
-    public async Task The_assistant_offers_its_three_tools_and_no_sample()
+    public async Task The_assistant_offers_its_tools_and_no_sample()
     {
         using var model = new FakeChatClient("Gern.");
         await using var services = Services(model);
@@ -37,7 +45,7 @@ public class TalkToTheAssistantTests
 
         var options = model.Options.ShouldHaveSingleItem().ShouldNotBeNull();
         options.Tools.ShouldNotBeNull().Select(tool => tool.Name).ShouldBe(
-            ["search_course_content", "list_my_open_courses", "list_team_overdue_courses"],
+            ["search_course_content", "list_my_open_courses", "list_team_overdue_courses", "list_courses", "assign_course"],
             ignoreOrder: true);
     }
 
@@ -55,6 +63,21 @@ public class TalkToTheAssistantTests
         instructions.ShouldContain("list_team_overdue_courses");
         instructions.ShouldContain("HTML");
         instructions.ShouldNotContain("words of a text");
+    }
+
+    [Fact]
+    public async Task The_instructions_name_assign_course_and_confirming_it_in_the_panel()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await TalkAsync(services, "Weise Lena Lernt den Kurs Hygiene zu.", TestContext.Current.CancellationToken);
+
+        var instructions = SystemText(model.Requests.ShouldHaveSingleItem(), model.Options.ShouldHaveSingleItem());
+        instructions.ShouldContain("assign_course");
+        instructions.ShouldContain("list_courses");
+        instructions.ShouldContain("confirm", Case.Insensitive);
+        instructions.ShouldContain("panel", Case.Insensitive);
     }
 
     [Theory]
@@ -361,6 +384,123 @@ public class TalkToTheAssistantTests
             TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task A_signed_in_caller_gets_the_catalogs_courses_as_the_tools_result()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        AssistantCourseDto course = new(Guid.CreateVersion7(), "Kühlkette in der Apotheke");
+        var courseCatalog = Substitute.For<ICourseCatalog>();
+        courseCatalog.ListCoursesAsync(
+                Arg.Is<Page>(page => page.Value == 2),
+                Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
+                Arg.Any<CancellationToken>())
+            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(new([course], 11, 2, 10)));
+        using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<ListCourses>());
+        var model = new ToolCallingChatClient("list_courses", Paging(2, 10));
+        await using var services = Services(model, courseCatalog: courseCatalog);
+
+        var updates = await TalkAsync(services, "Welche Kurse gibt es?", cancellationToken);
+
+        model.Offered[0].ShouldContain("list_courses");
+        var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
+        var found = JsonSerializer.Deserialize<PagedResult<AssistantCourseDto>>(
+            result.ShouldBeOfType<JsonElement>().GetRawText(),
+            JsonSerializerOptions.Web).ShouldNotBeNull();
+        found.Items.ShouldBe([course]);
+        found.TotalCount.ShouldBe(11);
+        found.Page.ShouldBe(2);
+        found.PageSize.ShouldBe(10);
+        await courseCatalog.Received(1).ListCoursesAsync(
+            Arg.Is<Page>(page => page.Value == 2),
+            Arg.Is<PageSize>(pageSize => pageSize.Value == 10),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task An_anonymous_caller_is_refused_the_catalogs_courses_and_the_catalog_is_not_asked()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var courseCatalog = Substitute.For<ICourseCatalog>();
+        using var caller = AgentCaller.Anonymous(AgentCaller.Sending<ListCourses>());
+        var model = new ToolCallingChatClient("list_courses", Paging(1, 10));
+        await using var services = Services(model, courseCatalog: courseCatalog);
+
+        var updates = await TalkAsync(services, "Welche Kurse gibt es?", cancellationToken);
+
+        model.Offered[0].ShouldContain("list_courses");
+        var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
+        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        await courseCatalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(
+            default!,
+            default!,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Assigning_a_course_is_offered_as_a_tool_that_requires_approval()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await TalkAsync(services, "Was kannst du?", TestContext.Current.CancellationToken);
+
+        var options = model.Options.ShouldHaveSingleItem().ShouldNotBeNull();
+        options.Tools.ShouldNotBeNull().Single(tool => tool.Name == "assign_course")
+            .ShouldBeAssignableTo<ApprovalRequiredAIFunction>();
+        options.Tools.Where(tool => tool.Name != "assign_course")
+            .ShouldAllBe(tool => !(tool is ApprovalRequiredAIFunction), "the queries need no confirmation");
+    }
+
+    [Fact]
+    public async Task The_models_call_to_assign_a_course_ends_the_run_with_an_approval_request_and_sends_nothing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var pharmacy = Guid.CreateVersion7();
+        List<string> learners = ["Lena Lernt"];
+        var members = Substitute.For<IPharmacyMembers>();
+        var courseCatalog = Substitute.For<ICourseCatalog>();
+        var assignments = Substitute.For<ICourseAssignments>();
+        using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<AssignCourse>());
+        var model = new ToolCallingChatClient(
+            "assign_course",
+            new Dictionary<string, object?>
+            {
+                ["pharmacy"] = pharmacy.ToString(),
+                ["courseTitle"] = "Hygiene",
+                ["learners"] = learners,
+                ["dueDate"] = "2027-01-31",
+                ["recurrenceMonths"] = null,
+            });
+        await using var services = Services(
+            model,
+            courseCatalog: courseCatalog,
+            pharmacyMembers: members,
+            courseAssignments: assignments);
+
+        var updates = await TalkAsync(
+            services,
+            "Weise Lena Lernt den Kurs Hygiene bis zum 31.01.2027 zu.",
+            cancellationToken);
+
+        model.Offered[0].ShouldContain("assign_course");
+        var contents = updates.SelectMany(update => update.Contents).ToList();
+        var approval = contents.OfType<ToolApprovalRequestContent>().ShouldHaveSingleItem();
+        var call = approval.ToolCall.ShouldBeOfType<FunctionCallContent>();
+        call.Name.ShouldBe("assign_course");
+        call.CallId.ShouldBe("call-1");
+        contents.OfType<FunctionResultContent>().ShouldBeEmpty("nothing ran: the user has not confirmed");
+        model.Offered.Count.ShouldBe(1, "the run ends with the approval request; the model is not asked again");
+        await members.DidNotReceiveWithAnyArgs().ListMembersAsync(default, default!, default!, cancellationToken);
+        await courseCatalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(default!, default!, cancellationToken);
+        await assignments.DidNotReceiveWithAnyArgs().AssignAsync(
+            default,
+            default,
+            default!,
+            default,
+            default,
+            cancellationToken);
+    }
+
     /// <summary>The panel's AG-UI state as the host hands it to the query.</summary>
     private static JsonElement State(string json)
     {
@@ -380,15 +520,24 @@ public class TalkToTheAssistantTests
     private static Dictionary<string, object?> PharmacyPage(Guid pharmacy) =>
         new() { ["pharmacy"] = pharmacy.ToString(), ["page"] = 1, ["pageSize"] = 10 };
 
+    /// <summary>The arguments the model fills for a paged tool without a pharmacy.</summary>
+    private static Dictionary<string, object?> Paging(
+        int page,
+        int pageSize) =>
+        new() { ["page"] = page, ["pageSize"] = pageSize };
+
     /// <summary>
-    /// The module's services with what the host provides, and Editorial's content and Compliance's assignments, which
-    /// the assistant reads through the edge, as the test gives them.
+    /// The module's services with what the host provides, and Editorial's content, Compliance's assignments, members and
+    /// assigning, and Catalog's courses, which the assistant reaches through the edge, as the test gives them.
     /// </summary>
     private static ServiceProvider Services(
         IChatClient model,
         ICourseContent? courseContent = null,
         IMyAssignments? myAssignments = null,
-        ITeamCompliance? teamCompliance = null)
+        ITeamCompliance? teamCompliance = null,
+        ICourseCatalog? courseCatalog = null,
+        IPharmacyMembers? pharmacyMembers = null,
+        ICourseAssignments? courseAssignments = null)
     {
         var services = new ServiceCollection().AddLogging();
         var configuration = new ConfigurationBuilder()
@@ -400,6 +549,9 @@ public class TalkToTheAssistantTests
         services.AddSingleton(courseContent ?? Substitute.For<ICourseContent>());
         services.AddSingleton(myAssignments ?? Substitute.For<IMyAssignments>());
         services.AddSingleton(teamCompliance ?? Substitute.For<ITeamCompliance>());
+        services.AddSingleton(courseCatalog ?? Substitute.For<ICourseCatalog>());
+        services.AddSingleton(pharmacyMembers ?? Substitute.For<IPharmacyMembers>());
+        services.AddSingleton(courseAssignments ?? Substitute.For<ICourseAssignments>());
         return services.BuildServiceProvider();
     }
 

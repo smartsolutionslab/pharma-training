@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import { setLanguage } from '@/i18n';
 import AgentPanel from './AgentPanel.vue';
 
 // The host's side of a run, as POST /agents/{name} streams it: AG-UI events, one server-sent event each. The test sends
@@ -51,10 +52,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** What the panel posts for a run: the conversation, the page's state and the answers to the last run's interrupts. */
+type SentRun = { messages: { role: string; content?: unknown }[]; state?: unknown; resume?: unknown[] };
+
 /** The JSON body of the n-th request the panel sent. */
-function sent(call: number): { messages: { role: string; content?: unknown }[] } {
+function sent(call: number): SentRun {
   const init = fetchMock.mock.calls[call]?.[1];
-  return JSON.parse(String(init?.body)) as { messages: { role: string; content?: unknown }[] };
+  return JSON.parse(String(init?.body)) as SentRun;
 }
 
 async function say(message: string) {
@@ -355,4 +359,325 @@ test("the panel sizes its text with the theme's type scale and lifts its field w
   expect(classes.filter((name) => outsideTheTheme.test(name))).toEqual([]);
   expect(field).toHaveClass('text-base', 'md:text-body', 'shadow-elevation-1');
   expect(screen.getByText('Sie')).toHaveClass('text-caption');
+});
+
+// D22 (#616): the page around the panel says what it shows, a getter the panel reads as each run starts and posts as the
+// run's AG-UI state, so a page that changes in between sends what it shows then.
+test('each run posts as its state what the state getter returns as that run starts', async () => {
+  const first = eventStream();
+  const second = eventStream();
+  fetchMock.mockResolvedValueOnce(first.response).mockResolvedValueOnce(second.response);
+  let pharmacyId = '019a2b3c-4d5e-7f60-8a9b-000000000001';
+  render(AgentPanel, { props: { agent: 'assistant', state: () => ({ pharmacyId }) } });
+
+  await say('one two three');
+  first.send(started('run-1'), ...text('answer-1', 'Hello'), finished('run-1'));
+  first.close();
+  expect(await screen.findByText('Hello')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Senden' })).toBeEnabled());
+
+  pharmacyId = '019a2b3c-4d5e-7f60-8a9b-000000000002';
+  await say('four five');
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+  expect(sent(0).state).toEqual({ pharmacyId: '019a2b3c-4d5e-7f60-8a9b-000000000001' });
+  expect(sent(1).state).toEqual({ pharmacyId: '019a2b3c-4d5e-7f60-8a9b-000000000002' });
+});
+
+// D18 and D22 (#616): a command the agent calls is not run; the host streams the call and ends the run with an AG-UI
+// interrupt for it, and the panel shows the call as text and asks the user to confirm or decline it. The next run answers
+// the interrupt in `resume`. These tests read the panel in English, as the spec names its texts.
+describe('a call the agent asks the user to confirm', () => {
+  beforeEach(() => {
+    setLanguage('en-GB', { remember: false });
+  });
+
+  // What the model asked for, with a title that holds markup: the panel shows those characters, never an element.
+  const assignment = {
+    pharmacy: '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b',
+    courseTitle: 'Hygiene <b>x</b>',
+    learners: ['Lena Lernt', 'Max Muster'],
+    dueDate: '2027-01-31',
+    recurrenceMonths: null,
+  };
+
+  /** The run's command call as the host streams it: the call, then no result, since nothing ran. */
+  const commandCall = (id: string, args: string) => [
+    { type: 'TOOL_CALL_START', toolCallId: id, toolCallName: 'assign_course', parentMessageId: `${id}-message` },
+    { type: 'TOOL_CALL_ARGS', toolCallId: id, delta: args },
+    { type: 'TOOL_CALL_END', toolCallId: id },
+  ];
+
+  /** RUN_FINISHED with AG-UI's interrupt outcome, one tool_call interrupt per call (D18 step 1). */
+  const interrupted = (runId: string, ...calls: string[]) => ({
+    type: 'RUN_FINISHED',
+    threadId: 'thread-1',
+    runId,
+    outcome: {
+      type: 'interrupt',
+      interrupts: calls.map((call) => ({ id: `interrupt-of-${call}`, reason: 'tool_call', toolCallId: call })),
+    },
+  });
+
+  async function say(message: string) {
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), message);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  }
+
+  /** Renders the panel and has the agent ask, in its first run, to confirm assign_course with these arguments. */
+  async function askedToConfirm(args = JSON.stringify(assignment), ...next: Response[]) {
+    const run = eventStream();
+    next.reduce(
+      (mock, response) => mock.mockResolvedValueOnce(response),
+      fetchMock.mockResolvedValueOnce(run.response),
+    );
+    const rendered = render(AgentPanel, { props: { agent: 'assistant' } });
+    await say('Assign Hygiene to Lena Lernt and Max Muster by 31 January');
+    run.send(started('run-1'), ...commandCall('call-1', args), interrupted('run-1', 'call-1'));
+    run.close();
+    return rendered;
+  }
+
+  /** The confirmation's arguments as the user reads them: each term (dt) with its value (dd). */
+  function argumentsShown() {
+    const confirmation = screen.getByRole('region', { name: 'Confirm assign_course' });
+    const terms = within(confirmation).getAllByRole('term');
+    const values = within(confirmation).getAllByRole('definition');
+    return terms.map((term, index) => [term.textContent.trim(), values[index]?.textContent.trim()]);
+  }
+
+  test("a run that ends asking to confirm a call shows the call's name and each argument as text", async () => {
+    await askedToConfirm();
+
+    expect(await screen.findByRole('button', { name: 'Confirm assign_course' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Decline assign_course' })).toBeEnabled();
+    const confirmation = screen.getByRole('region', { name: 'Confirm assign_course' });
+    expect(within(confirmation).getByRole('heading', { level: 2, name: 'Confirm assign_course' })).toBeInTheDocument();
+    expect(argumentsShown()).toEqual([
+      ['pharmacy', '019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b'],
+      ['courseTitle', 'Hygiene <b>x</b>'],
+      ['learners', 'Lena Lernt, Max Muster'],
+      ['dueDate', '2027-01-31'],
+      ['recurrenceMonths', 'null'],
+    ]);
+    // The model's words are text: the title's markup is shown as characters, not rendered as an element.
+    expect(confirmation.querySelector('b')).toBeNull();
+
+    const call = within(screen.getByRole('list', { name: 'Messages' }))
+      .getByText('assign_course')
+      .closest('li');
+    expect(call).toHaveTextContent(/awaiting your confirmation/i);
+    expect(call).not.toHaveTextContent('Interrupted');
+    expect(screen.getByRole('status')).toHaveTextContent('asks you to confirm assign_course');
+  });
+
+  test('Confirm posts a run whose resume approves that call with its name and arguments, then shows its result and answer', async () => {
+    const resumed = eventStream();
+    await askedToConfirm(JSON.stringify(assignment), resumed.response);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm assign_course' }));
+    resumed.send(
+      started('run-2'),
+      { type: 'TOOL_CALL_RESULT', messageId: 'call-1-result', toolCallId: 'call-1', content: 'Assigned', role: 'tool' },
+      ...text('answer-2', 'The tool said: Assigned'),
+      finished('run-2'),
+    );
+    resumed.close();
+
+    expect(await screen.findByText('The tool said: Assigned')).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(sent(1).resume).toEqual([
+      {
+        interruptId: 'interrupt-of-call-1',
+        status: 'resolved',
+        payload: {
+          approved: true,
+          toolCall: { callId: 'call-1', name: 'assign_course', arguments: assignment },
+        },
+      },
+    ]);
+    // A confirmation is no message of the user's: the run carries the conversation as it was, and the answer in resume.
+    expect(sent(1).messages.filter((message) => message.role === 'user')).toHaveLength(1);
+    const call = within(screen.getByRole('list', { name: 'Messages' }))
+      .getByText('assign_course')
+      .closest('li');
+    expect(call).toHaveTextContent('Result: Assigned');
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Confirm assign_course' })).not.toBeInTheDocument(),
+    );
+  });
+
+  test('Decline posts a run whose resume declines that call', async () => {
+    const resumed = eventStream();
+    await askedToConfirm(JSON.stringify(assignment), resumed.response);
+
+    await screen.findByRole('button', { name: 'Confirm assign_course' });
+    await userEvent.click(screen.getByRole('button', { name: 'Decline assign_course' }));
+    resumed.send(
+      started('run-2'),
+      { type: 'TOOL_CALL_RESULT', messageId: 'call-1-result', toolCallId: 'call-1', content: 'Rejected', role: 'tool' },
+      ...text('answer-2', 'The tool said: Rejected'),
+      finished('run-2'),
+    );
+    resumed.close();
+
+    expect(await screen.findByText('The tool said: Rejected')).toBeInTheDocument();
+    expect(sent(1).resume).toEqual([
+      {
+        interruptId: 'interrupt-of-call-1',
+        status: 'resolved',
+        payload: {
+          approved: false,
+          toolCall: { callId: 'call-1', name: 'assign_course', arguments: assignment },
+        },
+      },
+    ]);
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Confirm assign_course' })).not.toBeInTheDocument(),
+    );
+  });
+
+  test('a message sent while a confirmation is pending cancels it, naming the call, and goes after the conversation', async () => {
+    const next = eventStream();
+    await askedToConfirm(JSON.stringify(assignment), next.response);
+    await screen.findByRole('button', { name: 'Confirm assign_course' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+
+    await say('Rather not.');
+    next.send(started('run-2'), ...text('answer-2', 'Nothing was assigned.'), finished('run-2'));
+    next.close();
+
+    expect(await screen.findByText('Nothing was assigned.')).toBeInTheDocument();
+    expect(sent(1).resume).toEqual([
+      { interruptId: 'interrupt-of-call-1', status: 'cancelled', metadata: { toolCallId: 'call-1' } },
+    ]);
+    expect(sent(1).messages.at(-1)).toEqual(expect.objectContaining({ role: 'user', content: 'Rather not.' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Confirm assign_course' })).not.toBeInTheDocument(),
+    );
+  });
+
+  test('a new conversation forgets a pending confirmation', async () => {
+    const next = eventStream();
+    await askedToConfirm(JSON.stringify(assignment), next.response);
+    await screen.findByRole('button', { name: 'Confirm assign_course' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New conversation' })).toBeEnabled());
+
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    expect(screen.queryByRole('region', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
+
+    await say('Hello');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(sent(1).resume ?? []).toEqual([]);
+    expect(sent(1).messages).toEqual([expect.objectContaining({ role: 'user', content: 'Hello' })]);
+  });
+
+  // The page may say what an argument means: its describeArgument(tool, name, value) answers a text shown in place of the
+  // raw value, or nothing to show the value as it is; blocksConfirm leaves the user Decline only. What the run posts
+  // stays the call's own arguments.
+  test("the page's description of an argument replaces its raw value, and Confirm still approves the call as it came", async () => {
+    const describeArgument = vi.fn((tool: string, name: string, value: unknown) =>
+      tool === 'assign_course' && name === 'pharmacy' && value === assignment.pharmacy
+        ? { text: 'Apotheke am Markt' }
+        : undefined,
+    );
+    const resumed = eventStream();
+    const run = eventStream();
+    fetchMock.mockResolvedValueOnce(run.response).mockResolvedValueOnce(resumed.response);
+    render(AgentPanel, { props: { agent: 'assistant', describeArgument } });
+    await say('Assign Hygiene to Lena Lernt and Max Muster by 31 January');
+    run.send(started('run-1'), ...commandCall('call-1', JSON.stringify(assignment)), interrupted('run-1', 'call-1'));
+    run.close();
+
+    expect(await screen.findByRole('button', { name: 'Confirm assign_course' })).toBeEnabled();
+    expect(argumentsShown()).toEqual([
+      ['pharmacy', 'Apotheke am Markt'],
+      ['courseTitle', 'Hygiene <b>x</b>'],
+      ['learners', 'Lena Lernt, Max Muster'],
+      ['dueDate', '2027-01-31'],
+      ['recurrenceMonths', 'null'],
+    ]);
+    expect(screen.getByRole('region', { name: 'Confirm assign_course' })).not.toHaveTextContent(assignment.pharmacy);
+    expect(describeArgument).toHaveBeenCalledWith('assign_course', 'pharmacy', assignment.pharmacy);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm assign_course' }));
+    resumed.send(started('run-2'), ...text('answer-2', 'Assigned.'), finished('run-2'));
+    resumed.close();
+    expect(await screen.findByText('Assigned.')).toBeInTheDocument();
+    expect(sent(1).resume).toEqual([
+      {
+        interruptId: 'interrupt-of-call-1',
+        status: 'resolved',
+        payload: {
+          approved: true,
+          toolCall: { callId: 'call-1', name: 'assign_course', arguments: assignment },
+        },
+      },
+    ]);
+  });
+
+  test('an argument the page describes as blocking Confirm shows its text and offers Decline only', async () => {
+    const describeArgument = (tool: string, name: string) =>
+      tool === 'assign_course' && name === 'pharmacy'
+        ? { text: 'This is not the selected pharmacy.', blocksConfirm: true }
+        : undefined;
+    const run = eventStream();
+    fetchMock.mockResolvedValueOnce(run.response);
+    render(AgentPanel, { props: { agent: 'assistant', describeArgument } });
+    await say('Assign Hygiene to Lena Lernt and Max Muster by 31 January');
+    run.send(started('run-1'), ...commandCall('call-1', JSON.stringify(assignment)), interrupted('run-1', 'call-1'));
+    run.close();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Decline assign_course' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
+    expect(argumentsShown()[0]).toEqual(['pharmacy', 'This is not the selected pharmacy.']);
+  });
+
+  test('a call whose arguments do not parse shows them as they came and offers Decline only', async () => {
+    await askedToConfirm('{"courseTitle": "Hygiene", ');
+
+    expect(await screen.findByRole('button', { name: 'Decline assign_course' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Confirm assign_course' })).not.toBeInTheDocument();
+    const confirmation = screen.getByRole('region', { name: 'Confirm assign_course' });
+    expect(confirmation).toHaveTextContent('{"courseTitle": "Hygiene",');
+  });
+
+  test('a resume the host refuses is shown as an alert, and the confirmation stays to be declined', async () => {
+    await askedToConfirm(
+      JSON.stringify(assignment),
+      problem(409, 'agents.confirmation-mismatch', 'The call you confirmed is not the one the assistant asked about.'),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm assign_course' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The call you confirmed is not the one the assistant asked about; nothing was sent. Decline it or start a new conversation.',
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Decline assign_course' })).toBeEnabled());
+    expect(screen.getByRole('region', { name: 'Confirm assign_course' })).toBeInTheDocument();
+  });
+
+  test('the confirmation and the message field cannot be used while the confirmed run is under way', async () => {
+    const resumed = eventStream();
+    await askedToConfirm(JSON.stringify(assignment), resumed.response);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm assign_course' }));
+    resumed.send(started('run-2'));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Confirm assign_course' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Decline assign_course' })).toBeDisabled();
+
+    resumed.send(...text('answer-2', 'Done'), finished('run-2'));
+    resumed.close();
+    expect(await screen.findByText('Done')).toBeInTheDocument();
+  });
+
+  test('the panel with a pending confirmation has no accessibility violations axe can find', async () => {
+    const { container } = await askedToConfirm();
+
+    await screen.findByRole('button', { name: 'Confirm assign_course' });
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

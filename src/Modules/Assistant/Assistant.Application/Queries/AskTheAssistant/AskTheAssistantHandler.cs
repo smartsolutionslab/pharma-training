@@ -29,7 +29,7 @@ public sealed class AskTheAssistantHandler(
 
         var pharmacy = query.Pharmacy is { } selected ? Option<Guid>.Some(selected) : Option<Guid>.None;
         var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, query.Question)]);
-        var response = await AssistantAgent.Create(model, dispatcher).RunAsync(
+        var response = await AssistantAgent.CreateAnswering(model, dispatcher).RunAsync(
             messages,
             cancellationToken: cancellationToken);
         var answer = response.ToAssistantAnswerDto();

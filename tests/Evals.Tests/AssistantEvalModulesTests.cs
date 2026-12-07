@@ -1,10 +1,14 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals.Tests;
 
 /// <summary>
 /// The evals' fake Compliance pages its records as the real one does: a page holds only the records that fall on it,
-/// and the total counts them all, so an agent that asks for a later page sees what the host would answer.
+/// and the total counts them all, so an agent that asks for a later page sees what the host would answer. #616 T23: it
+/// is the catalog, the pharmacy's member list and Compliance's assigning too, as <c>assign_course</c> and
+/// <c>list_courses</c> reach them: the catalog holds the exact titles the assigning examples need, the pharmacy's members
+/// the learners they name.
 /// </summary>
 public sealed class AssistantEvalModulesTests
 {
@@ -48,6 +52,75 @@ public sealed class AssistantEvalModulesTests
 
         members.Items.ShouldHaveSingleItem().ShouldBe(AssistantExamples.OverdueMembers[1]);
         members.TotalCount.ShouldBe(AssistantExamples.TeamMembers);
+    }
+
+    [Fact]
+    public async Task The_catalog_holds_the_exact_titles_the_assigning_examples_name()
+    {
+        var catalog = modules.ShouldBeAssignableTo<ICourseCatalog>();
+
+        var result = await catalog.ListCoursesAsync(PageOf(1), SizeOf(100), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        var titles = result.Value.Items.Select(course => course.Title).ToList();
+        titles.ShouldContain("Hygiene");
+        titles.ShouldContain("Datenschutz am HV-Tisch");
+        titles.ShouldContain("Kühlkette in der Apotheke");
+        titles.ShouldBeUnique();
+        result.Value.TotalCount.ShouldBe(titles.Count);
+    }
+
+    [Fact]
+    public async Task The_pharmacys_members_include_every_learner_the_assigning_examples_name()
+    {
+        var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
+
+        var result = await members.ListMembersAsync(
+            AssistantExamples.Pharmacy,
+            PageOf(1),
+            SizeOf(100),
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        var names = result.Value.Items.Select(member => member.Name).ToList();
+        names.ShouldContain("Lena Lernt");
+        names.ShouldContain("Anna Berger");
+        names.ShouldContain("Jonas Weber");
+        names.ShouldBeUnique();
+    }
+
+    [Fact]
+    public async Task Another_pharmacys_members_are_refused_as_a_non_members()
+    {
+        var members = modules.ShouldBeAssignableTo<IPharmacyMembers>();
+
+        var result = await members.ListMembersAsync(
+            Guid.CreateVersion7(),
+            PageOf(1),
+            SizeOf(100),
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeFalse();
+        result.Error.Code.ShouldBe("assistant.module-not-found");
+    }
+
+    [Fact]
+    public async Task Assigning_in_the_pharmacy_assigns_everyone_it_is_given()
+    {
+        var assignments = modules.ShouldBeAssignableTo<ICourseAssignments>();
+        List<Guid> people = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+
+        var result = await assignments.AssignAsync(
+            AssistantExamples.Pharmacy,
+            Guid.CreateVersion7(),
+            people,
+            new DateOnly(2027, 1, 31),
+            null,
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Assigned.ShouldBe(people);
+        result.Value.Refused.ShouldBeEmpty();
     }
 
     private static Page PageOf(int value)

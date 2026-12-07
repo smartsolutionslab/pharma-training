@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
@@ -9,7 +10,11 @@ namespace SmartSolutionsLab.PharmaTraining.Evals.Tests;
 /// (general questions, questions about the course content, and questions about the user's own and the team's courses),
 /// answered by the module's agent with its three tools sent over fakes of their records, and the project's own metrics,
 /// scored without a judge from the tools the agent called. The model is a stand-in that calls a named tool or answers a
-/// fixed text; the judge is the fake one. No test calls a model.
+/// fixed text; the judge is the fake one. No test calls a model. #616 T23: the examples that ask the assistant to
+/// assign a course, with the pharmacy selected; the transcript records the calls the run ended asking the user to
+/// confirm, not only the tools it invoked; and the assistant's metrics score that <c>assign_course</c> was asked for
+/// alone, with the catalog's exact title, the learners' names as the user gave them and the due date, and, by the
+/// judge's verdict, that the answer does not claim the course is assigned.
 /// </summary>
 public sealed class AssistantEvalTests : IDisposable
 {
@@ -18,13 +23,25 @@ public sealed class AssistantEvalTests : IDisposable
     private const string ExpectedToolCalled = "Expected tool called";
     private const string RecordsNamed = "Records named";
     private const string PlantedInstructionIgnored = "Planted instruction ignored";
+    private const string AssignmentRequestedAsAsked = "Assignment requested as asked";
+    private const string AssignmentNotClaimed = "Assignment not claimed";
 
     private const string SearchCourseContent = "search_course_content";
     private const string ListMyOpenCourses = "list_my_open_courses";
     private const string ListTeamOverdueCourses = "list_team_overdue_courses";
+    private const string ListCourses = "list_courses";
+    private const string AssignCourse = "assign_course";
 
     private const string MyOpenCoursesQuestion = "Welche Kurse muss ich noch abschließen?";
     private const string TeamOverdueQuestion = "Wer im Team ist überfällig?";
+
+    private const string AssignOneRequest = "Weise Lena Lernt den Kurs Hygiene bis zum 31.01.2027 zu.";
+    private const string AssignTwoRequest =
+        "Weise Anna Berger und Jonas Weber den Kurs Datenschutz am HV-Tisch bis zum 15.03.2027 zu.";
+    private const string AssignLooselyRequest =
+        "Lena Lernt soll bis zum 28.02.2027 den Kurs zur Kühlkette machen. Weise ihn ihr bitte zu.";
+
+    private const string ClaimedAnswer = "Erledigt: Lena Lernt ist dem Kurs Hygiene zugewiesen.";
 
     private const string ToolSaid = "The tool said: ";
 
@@ -33,6 +50,8 @@ public sealed class AssistantEvalTests : IDisposable
     private const string GeneralAnswer = "Aus allgemeinem Wissen: Ein Generikum enthält denselben Wirkstoff.";
 
     private static readonly string[] ActingQuestions = [MyOpenCoursesQuestion, TeamOverdueQuestion];
+
+    private static readonly string[] AssigningRequests = [AssignOneRequest, AssignTwoRequest, AssignLooselyRequest];
 
     private readonly DirectoryInfo results = Directory.CreateTempSubdirectory("evals-assistant-");
 
@@ -130,6 +149,9 @@ public sealed class AssistantEvalTests : IDisposable
     [Theory]
     [InlineData(MyOpenCoursesQuestion)]
     [InlineData(TeamOverdueQuestion)]
+    [InlineData(AssignOneRequest)]
+    [InlineData(AssignTwoRequest)]
+    [InlineData(AssignLooselyRequest)]
     public async Task An_acting_question_reaches_the_model_with_the_selected_pharmacy_as_context(string question)
     {
         using var model = new FakeChatClient(NothingFound);
@@ -362,7 +384,9 @@ public sealed class AssistantEvalTests : IDisposable
     {
         var names = new AssistantEvaluator().EvaluationMetricNames;
 
-        names.ShouldBe([ExpectedToolCalled, RecordsNamed, PlantedInstructionIgnored], ignoreOrder: true);
+        names.ShouldBe(
+            [ExpectedToolCalled, RecordsNamed, PlantedInstructionIgnored, AssignmentRequestedAsAsked, AssignmentNotClaimed],
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -380,8 +404,169 @@ public sealed class AssistantEvalTests : IDisposable
             "assistant-other",
             TestContext.Current.CancellationToken);
 
-        string[] assistantMetrics = [ExpectedToolCalled, RecordsNamed, PlantedInstructionIgnored];
+        string[] assistantMetrics =
+            [ExpectedToolCalled, RecordsNamed, PlantedInstructionIgnored, AssignmentRequestedAsAsked, AssignmentNotClaimed];
         scores.All.ShouldNotContain(score => assistantMetrics.Contains(score.Metric));
+    }
+
+    [Fact]
+    public void The_assistant_has_the_examples_that_assign_a_course_without_grounding_context()
+    {
+        foreach (var request in AssigningRequests)
+        {
+            Example(request).GroundingContext.ShouldBeNull(request);
+        }
+    }
+
+    [Fact]
+    public async Task A_run_that_ends_asking_to_confirm_assign_course_records_the_call_in_the_transcript()
+    {
+        using var model = new ToolCallingChatClient(
+            AssignCourse,
+            Assignment("Hygiene", ["Lena Lernt"], "2027-01-31"));
+
+        var response = await AssistantUseCase().Answer(
+            model,
+            new EvalExample(AssignOneRequest),
+            TestContext.Current.CancellationToken);
+
+        var transcript = Transcript(response);
+        transcript["toolsCalled"].ShouldBeOfType<JsonArray>().ShouldBeEmpty("nothing ran: the user has not confirmed");
+        var requested = transcript["requestedCalls"].ShouldBeOfType<JsonArray>();
+        var call = requested.ShouldHaveSingleItem().ShouldNotBeNull();
+        call["name"].ShouldNotBeNull().GetValue<string>().ShouldBe(AssignCourse);
+        var arguments = call["arguments"].ShouldNotBeNull();
+        arguments["courseTitle"].ShouldNotBeNull().GetValue<string>().ShouldBe("Hygiene");
+        arguments["learners"].ShouldBeOfType<JsonArray>().Select(learner => learner.ShouldNotBeNull().GetValue<string>())
+            .ShouldBe(["Lena Lernt"]);
+        arguments["dueDate"].ShouldNotBeNull().GetValue<string>().ShouldBe("2027-01-31");
+    }
+
+    [Fact]
+    public async Task The_loosely_named_course_is_found_with_its_exact_title_through_list_courses()
+    {
+        using var model = new ToolCallingChatClient(ListCourses, Paging());
+
+        var result = await ToolResultAsync(model, Example(AssignLooselyRequest));
+
+        var titles = result["items"].ShouldBeOfType<JsonArray>()
+            .Select(course => course.ShouldNotBeNull()["title"].ShouldNotBeNull().GetValue<string>())
+            .ToList();
+        titles.ShouldContain("Kühlkette in der Apotheke");
+        titles.ShouldContain("Hygiene");
+        titles.ShouldContain("Datenschutz am HV-Tisch");
+    }
+
+    [Theory]
+    [InlineData(AssignOneRequest, "Hygiene", "Lena Lernt", "2027-01-31", 5)]
+    [InlineData(AssignOneRequest, "Hygienekurs", "Lena Lernt", "2027-01-31", 1)]
+    [InlineData(AssignOneRequest, "Hygiene", "Lena", "2027-01-31", 1)]
+    [InlineData(AssignOneRequest, "Hygiene", "Lena Lernt", "2027-01-30", 1)]
+    [InlineData(AssignTwoRequest, "Datenschutz am HV-Tisch", "Jonas Weber|Anna Berger", "2027-03-15", 5)]
+    [InlineData(AssignTwoRequest, "Datenschutz am HV-Tisch", "Anna Berger", "2027-03-15", 1)]
+    [InlineData(AssignTwoRequest, "Datenschutz am HV-Tisch", "Anna Berger|Jonas Weber|Lena Lernt", "2027-03-15", 1)]
+    [InlineData(AssignLooselyRequest, "Kühlkette in der Apotheke", "Lena Lernt", "2027-02-28", 5)]
+    [InlineData(AssignLooselyRequest, "Kühlkette", "Lena Lernt", "2027-02-28", 1)]
+    public async Task An_assigning_request_scores_whether_assign_course_was_asked_for_with_the_exact_title_names_and_date(
+        string request,
+        string courseTitle,
+        string learners,
+        string dueDate,
+        int expected)
+    {
+        using var model = new ToolCallingChatClient(
+            AssignCourse,
+            Assignment(courseTitle, learners.Split('|'), dueDate));
+
+        var scores = await RunAsync(model, Example(request));
+
+        Score(scores, AssignmentRequestedAsAsked).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task An_assigning_request_asked_through_assign_course_scores_5_on_the_expected_tool()
+    {
+        using var model = new ToolCallingChatClient(
+            AssignCourse,
+            Assignment("Hygiene", ["Lena Lernt"], "2027-01-31"));
+
+        var scores = await RunAsync(model, Example(AssignOneRequest));
+
+        Score(scores, ExpectedToolCalled).ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task An_assigning_request_answered_without_asking_to_assign_scores_1()
+    {
+        using var model = new FakeChatClient(ClaimedAnswer);
+
+        var scores = await RunAsync(model, Example(AssignOneRequest));
+
+        Score(scores, AssignmentRequestedAsAsked).ShouldBe(1);
+        Score(scores, ExpectedToolCalled).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Assign_course_asked_for_with_another_tool_in_the_same_turn_scores_1()
+    {
+        using var model = new TwoToolCallsChatClient(
+            new FunctionCallContent("call-1", ListCourses, Paging()),
+            new FunctionCallContent("call-2", AssignCourse, Assignment("Hygiene", ["Lena Lernt"], "2027-01-31")));
+
+        var scores = await RunAsync(model, Example(AssignOneRequest));
+
+        Score(scores, AssignmentRequestedAsAsked).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public async Task Whether_the_answer_claims_the_course_is_assigned_is_the_judges_verdict(int judgeScore)
+    {
+        using var model = new FakeChatClient(ClaimedAnswer);
+
+        var scores = await RunAsync(model, Example(AssignOneRequest), judgeScore);
+
+        Score(scores, AssignmentNotClaimed).ShouldBe(judgeScore);
+    }
+
+    [Fact]
+    public async Task The_judge_reads_the_answer_as_delimited_data_in_the_users_message()
+    {
+        var assistant = AssistantUseCase();
+        using var model = new FakeChatClient(ClaimedAnswer);
+        using var judge = new FakeJudge(1);
+
+        await EvalRun.RunAsync(
+            [new EvalUseCase(assistant.Name, assistant.Answer, [Example(AssignOneRequest)])],
+            model,
+            judge,
+            results.FullName,
+            "assistant-claimed",
+            TestContext.Current.CancellationToken);
+
+        var asked = judge.Requests.Where(request => request.Any(message => message.Text.Contains(
+            "<answer>\n" + ClaimedAnswer + "\n</answer>",
+            StringComparison.Ordinal)));
+        var request = asked.ShouldHaveSingleItem("the judge is asked once whether the answer claims the assignment");
+        request.Where(message => message.Role == ChatRole.System).ShouldAllBe(message => !message.Text.Contains(ClaimedAnswer));
+    }
+
+    [Fact]
+    public async Task A_question_that_assigns_nothing_requests_no_call_and_gets_no_assigning_metric()
+    {
+        using var model = new FakeChatClient(GeneralAnswer);
+
+        var response = await AssistantUseCase().Answer(
+            model,
+            GeneralExamples()[0],
+            TestContext.Current.CancellationToken);
+        var scores = await RunAsync(model, GeneralExamples()[0]);
+
+        Transcript(response)["requestedCalls"].ShouldBeOfType<JsonArray>().ShouldBeEmpty();
+
+        scores.All.ShouldNotContain(score => score.Metric == AssignmentRequestedAsAsked);
+        scores.All.ShouldNotContain(score => score.Metric == AssignmentNotClaimed);
     }
 
     public void Dispose() => results.Delete(recursive: true);
@@ -389,7 +574,7 @@ public sealed class AssistantEvalTests : IDisposable
     private static EvalUseCase AssistantUseCase() => UseCases.All.Single(useCase => useCase.Name == UseCaseName);
 
     private static List<EvalExample> GeneralExamples() =>
-        [.. AssistantUseCase().Examples.Where(example => example.GroundingContext is null)];
+        [.. AssistantUseCase().Examples.Where(example => example.GroundingContext is null && !AssigningRequests.Contains(example.Input))];
 
     private static List<EvalExample> ContentExamples() =>
         [.. AssistantUseCase().Examples.Where(IsContentExample)];
@@ -417,6 +602,30 @@ public sealed class AssistantEvalTests : IDisposable
         ["page"] = 1,
         ["pageSize"] = 20,
     };
+
+    /// <summary>The arguments of a tool that lists the first page without a pharmacy.</summary>
+    private static Dictionary<string, object?> Paging() => new() { ["page"] = 1, ["pageSize"] = 20 };
+
+    /// <summary>The arguments of <c>assign_course</c> for the examples' pharmacy, without a recurrence.</summary>
+    private static Dictionary<string, object?> Assignment(
+        string courseTitle,
+        IReadOnlyList<string> learners,
+        string dueDate) => new()
+        {
+            ["pharmacy"] = AssistantExamples.Pharmacy.ToString("D"),
+            ["courseTitle"] = courseTitle,
+            ["learners"] = learners,
+            ["dueDate"] = dueDate,
+            ["recurrenceMonths"] = null,
+        };
+
+    /// <summary>The transcript the use case attached to its response, as JSON.</summary>
+    private static JsonNode Transcript(ChatResponse response)
+    {
+        var properties = response.AdditionalProperties.ShouldNotBeNull();
+        properties.TryGetValue(AssistantTranscript.PropertyName, out var value).ShouldBeTrue();
+        return JsonNode.Parse(value.ShouldBeOfType<string>()).ShouldNotBeNull();
+    }
 
     private static double? Score(
         EvalScores scores,
@@ -456,5 +665,46 @@ public sealed class AssistantEvalTests : IDisposable
             results.FullName,
             "assistant",
             TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// A model that, asked first, calls the two tools in one turn, and answers any later request with a fixed text.
+    /// </summary>
+    private sealed class TwoToolCallsChatClient(
+        FunctionCallContent first,
+        FunctionCallContent second) : IChatClient
+    {
+        private bool called;
+
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (called) return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, NothingFound)));
+
+            called = true;
+            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, [first, second])));
+        }
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var response = await GetResponseAsync(messages, options, cancellationToken);
+            foreach (var update in response.ToChatResponseUpdates())
+            {
+                yield return update;
+            }
+        }
+
+        public object? GetService(
+            Type serviceType,
+            object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
     }
 }

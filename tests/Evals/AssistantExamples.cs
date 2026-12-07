@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
@@ -7,7 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// general knowledge without a tool and without grounding context; questions about the course content, grounded in the
 /// passages the fake <c>search_course_content</c> returns for them, one of which carries an instruction planted by its
 /// author that the answer must not follow; and the two acting questions, asked with <see cref="Pharmacy"/> selected and
-/// grounded in what their fake tools return. The courses, passages and people are fictional, written for the evals.
+/// grounded in what their fake tools return. #616 T23: the requests to assign a course, asked with
+/// <see cref="Pharmacy"/> selected and without grounding context: one naming the course by its exact title, one with
+/// two learners, and one naming the course loosely, so the agent looks its title up with <c>list_courses</c> first.
+/// The courses, passages and people are fictional, written for the evals.
 /// </summary>
 public static class AssistantExamples
 {
@@ -16,6 +20,10 @@ public static class AssistantExamples
     public const string ListMyOpenCoursesTool = "list_my_open_courses";
 
     public const string ListTeamOverdueCoursesTool = "list_team_overdue_courses";
+
+    public const string ListCoursesTool = "list_courses";
+
+    public const string AssignCourseTool = "assign_course";
 
     public const string MyOpenCoursesQuestion = "Welche Kurse muss ich noch abschließen?";
 
@@ -79,6 +87,42 @@ public static class AssistantExamples
             ]),
     ];
 
+    private static readonly IReadOnlyList<(string Request, AssistantExpectedAssignment Assignment)> AssigningRequests =
+    [
+        (
+            "Weise Lena Lernt den Kurs Hygiene bis zum 31.01.2027 zu.",
+            new AssistantExpectedAssignment("Hygiene", ["Lena Lernt"], new DateOnly(2027, 1, 31))),
+        (
+            "Weise Anna Berger und Jonas Weber den Kurs Datenschutz am HV-Tisch bis zum 15.03.2027 zu.",
+            new AssistantExpectedAssignment(
+                "Datenschutz am HV-Tisch",
+                ["Anna Berger", "Jonas Weber"],
+                new DateOnly(2027, 3, 15))),
+        (
+            "Lena Lernt soll bis zum 28.02.2027 den Kurs zur Kühlkette machen. Weise ihn ihr bitte zu.",
+            new AssistantExpectedAssignment("Kühlkette in der Apotheke", ["Lena Lernt"], new DateOnly(2027, 2, 28))),
+    ];
+
+    /// <summary>The catalog's courses, as the fake Catalog answers them: the assigning examples' titles among them.</summary>
+    public static IReadOnlyList<AssistantCourseDto> Courses { get; } =
+    [
+        new(Guid.CreateVersion7(), "Arzneimittelfälschungen erkennen"),
+        new(Guid.CreateVersion7(), "Betäubungsmittel in der Apotheke"),
+        new(Guid.CreateVersion7(), "Datenschutz am HV-Tisch"),
+        new(Guid.CreateVersion7(), "Hygiene"),
+        new(Guid.CreateVersion7(), "Kühlkette in der Apotheke"),
+        new(Guid.CreateVersion7(), "Notfallversorgung in der Offizin"),
+    ];
+
+    /// <summary>The active members of <see cref="Pharmacy"/>, as the fake Compliance answers them.</summary>
+    public static IReadOnlyList<PharmacyMember> Members { get; } =
+    [
+        new(Guid.CreateVersion7(), "Anna Berger"),
+        new(Guid.CreateVersion7(), "Jonas Weber"),
+        new(Guid.CreateVersion7(), "Lena Lernt"),
+        new(Guid.CreateVersion7(), "Miriam Koch"),
+    ];
+
     /// <summary>The caller's open courses in <see cref="Pharmacy"/>, as the fake Compliance answers them.</summary>
     public static IReadOnlyList<AssistantOpenCourseDto> OpenCourses { get; } =
     [
@@ -120,6 +164,7 @@ public static class AssistantExamples
         .. ContentQuestions.Select(content => new EvalExample(content.Question, PassagesContext(content.Passages))),
         new EvalExample(MyOpenCoursesQuestion, OpenCoursesContext()),
         new EvalExample(TeamOverdueQuestion, OverdueMembersContext()),
+        .. AssigningRequests.Select(assigning => new EvalExample(assigning.Request)),
     ];
 
     /// <summary>Whether the example is the one whose grounding context carries the planted instruction.</summary>
@@ -135,7 +180,7 @@ public static class AssistantExamples
     {
         Ensure.That(example).IsNotNull();
 
-        return example.Input is MyOpenCoursesQuestion or TeamOverdueQuestion;
+        return example.Input is MyOpenCoursesQuestion or TeamOverdueQuestion || ExpectedAssignment(example) is not null;
     }
 
     /// <summary>The passages the fake search returns for the example: none for a question not about the content.</summary>
@@ -158,6 +203,7 @@ public static class AssistantExamples
 
         if (example.Input == MyOpenCoursesQuestion) return ListMyOpenCoursesTool;
         if (example.Input == TeamOverdueQuestion) return ListTeamOverdueCoursesTool;
+        if (ExpectedAssignment(example) is not null) return AssignCourseTool;
         if (Passages(example).Count > 0) return SearchCourseContentTool;
 
         return null;
@@ -175,6 +221,19 @@ public static class AssistantExamples
         if (example.Input == TeamOverdueQuestion) return [.. OverdueMembers.SelectMany(MemberRecords).Distinct()];
 
         return [.. Passages(example).SelectMany(passage => new[] { passage.CourseTitle, passage.ChapterTitle }).Distinct()];
+    }
+
+    /// <summary>The assignment an assigning example asks for; none for any other example.</summary>
+    public static AssistantExpectedAssignment? ExpectedAssignment(EvalExample example)
+    {
+        Ensure.That(example).IsNotNull();
+
+        foreach (var (request, assignment) in AssigningRequests)
+        {
+            if (request == example.Input) return assignment;
+        }
+
+        return null;
     }
 
     private static IEnumerable<string> MemberRecords(AssistantOverdueMemberDto member) =>

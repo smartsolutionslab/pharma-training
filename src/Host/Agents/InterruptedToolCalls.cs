@@ -7,8 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// the whole conversation with the next run, so its history can hold an assistant message whose tool call no tool message
 /// answers. The provider's chat-completions contract refuses that history with 400, and neither AG-UI, Agent Framework
 /// nor the OpenAI adapter repairs it, so the host does before any agent sees it, whichever client sent it: every call left
-/// unanswered gets a tool message saying it was interrupted, right after the calls it answers. The call stays, so the
-/// model knows it tried and got nothing, as the panel shows it.
+/// unanswered gets a tool message saying it was interrupted, right after the calls it answers, or the result the host
+/// gives it by call id (a call the user did not confirm, <see cref="AgentConfirmations"/>). The call stays, so the model
+/// knows it tried and got nothing, as the panel shows it.
 /// </summary>
 public static class InterruptedToolCalls
 {
@@ -18,9 +19,17 @@ public static class InterruptedToolCalls
     extension(IReadOnlyList<ChatMessage> messages)
     {
         /// <summary>The conversation with a tool message for every tool call no tool message after it answers; as it was otherwise.</summary>
-        public List<ChatMessage> WithInterruptedCallsAnswered()
+        public List<ChatMessage> WithInterruptedCallsAnswered() => messages.WithInterruptedCallsAnswered(
+            new Dictionary<string, string>(StringComparer.Ordinal));
+
+        /// <summary>
+        /// The conversation with a tool message for every tool call no tool message after it answers, with the result
+        /// <paramref name="results"/> holds for its call id, or <see cref="Result"/>; as it was otherwise.
+        /// </summary>
+        public List<ChatMessage> WithInterruptedCallsAnswered(IReadOnlyDictionary<string, string> results)
         {
             Ensure.That(messages).IsNotNull();
+            Ensure.That(results).IsNotNull();
 
             List<ChatMessage> repaired = [];
             var index = 0;
@@ -41,7 +50,9 @@ public static class InterruptedToolCalls
 
                 List<AIContent> interrupted = [.. calls
                     .Where(call => !answered.Contains(call.CallId))
-                    .Select(call => new FunctionResultContent(call.CallId, Result))];
+                    .Select(call => new FunctionResultContent(
+                        call.CallId,
+                        results.TryGetValue(call.CallId, out var result) ? result : Result))];
                 if (interrupted.Count > 0)
                 {
                     repaired.Add(new ChatMessage(ChatRole.Tool, interrupted));
