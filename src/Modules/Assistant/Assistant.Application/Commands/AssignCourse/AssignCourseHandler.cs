@@ -97,7 +97,10 @@ public sealed class AssignCourseHandler(
         return true;
     }
 
-    /// <summary>Every item of a paged list, 100 a page, until its last page or <paramref name="maximumPages"/>.</summary>
+    /// <summary>
+    /// Every item of a paged list, 100 a page, until its last page; or, when <paramref name="maximumPages"/> are read
+    /// and the list says items are left, a failure, since a match among the items read is then not certain.
+    /// </summary>
     private static async Task<Result<List<TItem>, ApiError>> ReadAsync<TItem>(
         Func<Page, PageSize, Task<Result<PagedResult<TItem>, ApiError>>> read,
         int maximumPages)
@@ -113,6 +116,7 @@ public sealed class AssignCourseHandler(
             var found = answer.Value;
             items.AddRange(found.Items);
             if (found.Items.Count == 0 || page.Skip(Size) + found.Items.Count >= found.TotalCount) break;
+            if (number == maximumPages) return Failure(AssistantFailures.TooManyRecords());
         }
 
         return Success(items);

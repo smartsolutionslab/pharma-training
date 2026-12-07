@@ -545,6 +545,10 @@ to the model would send names and person ids beyond what Q2 allowed (Q4).
      the user which one to correct.
   3. Resolve the course: page through `GET /catalog/courses` (100 a page, at most 10 pages) through `ICourseCatalog`; the
      same equality on the title; none: `assistant.course-not-found` (404), several: `assistant.course-ambiguous` (409).
+     In steps 2 and 3, a list whose page cap is reached while its `TotalCount` says records are left unread fails with
+     `assistant.too-many-records` (422), whose fixed message says the pharmacy's members or the catalog's courses are
+     more than the assistant reads, so the user assigns on the compliance page: a match among the records read is
+     unique only when every record was read.
   4. `ICourseAssignments.AssignAsync(pharmacy, course, personIds, dueDate, recurrenceMonths)` (new, D10's client):
      `POST /compliance/pharmacies/{pharmacy}/assignments` with `AssignComplianceCourseRequest`'s JSON shape and the
      caller's token, **one attempt**. Its failures map as D10 says (a 422 or 409 to `assistant.module-rejected`, a
@@ -885,9 +889,9 @@ offered-tools assertion.
 **T21 (`assistant`) `assign_course`.** D20: `IPharmacyMembers`, `ICourseAssignments` and their `EdgeModules` methods,
 `AssignCourse` with `[ChosenPerson]`, `AssignCourseHandler`, `AssistantCourseAssignmentDto`,
 `AssistantRefusedLearnerDto`, `AssistantAssignCourseRequest`, `AssignmentEndpoints`
-(`POST /assistant/pharmacies/{pharmacyId}/assignments`, `.Sends<AssignCourse>()`), the five codes
+(`POST /assistant/pharmacies/{pharmacyId}/assignments`, `.Sends<AssignCourse>()`), the six codes
 `assistant.invalid-assignment`, `assistant.learner-not-found`, `assistant.learner-ambiguous`,
-`assistant.course-not-found`, `assistant.course-ambiguous` (with `error-codes.json`, `de.ts`, `en.ts`), the tool via
+`assistant.course-not-found`, `assistant.course-ambiguous`, `assistant.too-many-records` (with `error-codes.json`, `de.ts`, `en.ts`), the tool via
 `ForConfirmedCommand` in `AssistantAgent.Create`, and ADR 0059's table row and ADR 0060's lines (D16). Tests:
 - handler (`tests/Modules/Assistant.Tests/Commands/AssignCourseTests.cs`, the three interfaces substituted, as they
   cross the module's boundary): each validation; names matched after trimming, whitespace, NFC and case, never in part;

@@ -1145,6 +1145,8 @@ export const de = {
       'module-unavailable': 'Diese Angaben sind gerade nicht verfügbar. Versuchen Sie es später erneut.',
       'no-answer': 'Der Assistent hat keine Antwort gegeben. Versuchen Sie es erneut.',
       'no-caller': 'Dafür müssen Sie angemeldet sein.',
+      'too-many-records':
+        'Die Apotheke hat mehr Mitglieder oder der Katalog mehr Schulungen, als der Assistent liest. Weisen Sie die Schulung auf der Compliance-Seite zu.',
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',

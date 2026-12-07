@@ -30,4 +30,6 @@ public static class AssistantFailures
     public static ApiError CourseNotFound() => new CourseNotFound();
 
     public static ApiError CourseAmbiguous() => new CourseAmbiguous();
+
+    public static ApiError TooManyRecords() => new TooManyRecords();
 }

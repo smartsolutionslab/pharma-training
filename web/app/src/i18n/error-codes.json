@@ -145,6 +145,11 @@
     "message": "Only a signed-in caller's request can ask another module; there is none."
   },
   {
+    "code": "assistant.too-many-records",
+    "status": 422,
+    "message": "The pharmacy's members or the catalog's courses are more than the assistant reads; assign the course on the compliance page."
+  },
+  {
     "code": "catalog.course-version-not-found",
     "status": 404,
     "message": "There is no such course version."
