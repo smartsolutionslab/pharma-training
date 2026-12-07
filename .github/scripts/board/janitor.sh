@@ -17,10 +17,14 @@ failed=false
 
 # The board, read once per run. It decides only whether to look at an issue (class 3 of the candidates) and whether its
 # fields need a fresh read; every write is decided from a read of that issue taken just before it (#632, gap 3).
+# A board that cannot be read (no BOARD_TOKEN, an outage) stops the field writes alone: the labels and comments are still
+# derived from the branches, so next.sh does not skip an ended claim for as long as the board is broken (#656).
 snapshot=""
+fields_readable=true
 if board_project_configured && ! snapshot="$(board_items)"; then
-  echo "Reading the board failed (above): issues shown as Claimed or Blocked without a branch or the label were not checked." >&2
+  echo "Reading the board failed (above): no field was written, and issues shown as Claimed or Blocked without a branch or the label were not checked. The labels were still derived from the branches." >&2
   snapshot=""
+  fields_readable=false
   failed=true
 fi
 
@@ -155,8 +159,9 @@ apply_writes() {
 reconcile() {
   local issue="$1" round issue_state escalated labelled assigned want_label want_status want_executor
   local writes known state item status executor pulls outcome lapsed=false lapsed_branch="" freed=false
-  local before_branch before_head before_lock wrote
+  local before_branch before_head before_lock wrote fields_failed
   for round in 1 2 3; do
+    fields_failed=false
     read_lock "$issue" || return 1
     [ "$lock" != F ] || return 0
     issue_state="$(board_issue "$issue")" || return 1
@@ -210,21 +215,26 @@ reconcile() {
       fi
     fi
 
-    # The fields, read now; skipped only when the run's snapshot shows nothing to write in the first round.
+    # The fields, read now; skipped when the run's snapshot shows nothing to write in the first round, and when the board
+    # cannot be read: the label is still derived, and the issue left failed for its fields (#656).
     writes=""
     item=""
-    if board_project_configured; then
+    if board_project_configured && [ "$fields_readable" = true ]; then
       known=""
       if [ "$round" -eq 1 ] && [ -n "$snapshot" ]; then
         known="$(snapshot_fields "$issue")" || return 1
         known="$(field_writes "$issue" "$(jq -r .status <<< "$known")" "$(jq -r .executor <<< "$known")" "$(jq -r .id <<< "$known")")" || return 1
       fi
       if [ "$round" -gt 1 ] || [ -z "$snapshot" ] || [ -n "$known" ]; then
-        state="$(board_item_state "$issue")" || return 1
-        item="$(jq -r .id <<< "$state")"
-        status="$(jq -r .status <<< "$state")"
-        executor="$(jq -r .executor <<< "$state")"
-        writes="$(field_writes "$issue" "$status" "$executor" "$item")" || return 1
+        if state="$(board_item_state "$issue")"; then
+          item="$(jq -r .id <<< "$state")"
+          status="$(jq -r .status <<< "$state")"
+          executor="$(jq -r .executor <<< "$state")"
+          writes="$(field_writes "$issue" "$status" "$executor" "$item")" || return 1
+        else
+          echo "Reading #$issue's fields failed (above): its label is derived, its fields are left to the next run." >&2
+          fields_failed=true
+        fi
       fi
     fi
 
@@ -246,7 +256,8 @@ reconcile() {
       fi
     fi
     if [ "$wrote" = false ] && [ "$lapsed" = false ]; then
-      return 0
+      [ "$fields_failed" = false ]
+      return
     fi
 
     # Write, then check the lock: a claim, release or escalation that moved the branch meanwhile is derived again.
@@ -272,7 +283,8 @@ reconcile() {
       else
         echo "Derived #$issue from \`${branch:-no branch}\`."
       fi
-      return 0
+      [ "$fields_failed" = false ]
+      return
     fi
     freed=false
   done
