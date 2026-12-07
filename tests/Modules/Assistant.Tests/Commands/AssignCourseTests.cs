@@ -312,6 +312,86 @@ public sealed class AssignCourseTests
     }
 
     [Fact]
+    public async Task A_member_list_with_members_left_beyond_20_pages_fails_as_too_many_records_though_the_name_matched()
+    {
+        // Anna is on the first page; a member of the same name may be the 2001st, which is never read.
+        List<PharmacyMember> all =
+        [
+            new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"),
+            .. Enumerable.Range(1, 2000).Select(index => new PharmacyMember(Guid.CreateVersion7(), $"Member {index}")),
+        ];
+        MembersAre([.. all]);
+        CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
+        AssignmentAnswers(new CourseAssignmentOutcome([all[0].PersonId], []));
+
+        var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
+
+        members.ReceivedCalls().Count().ShouldBe(20, "20 full pages of 2001 members");
+        result.IsFailure.ShouldBeTrue("a match among the members read is unique only when every member was read");
+        result.Error.Code.ShouldBe("assistant.too-many-records");
+        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        await NothingWasAssignedAsync();
+    }
+
+    [Fact]
+    public async Task A_catalog_with_courses_left_beyond_10_pages_fails_as_too_many_records_though_the_title_matched()
+    {
+        // Hygiene is on the first page; a course of the same title may be the 1001st, which is never read.
+        var person = Guid.CreateVersion7();
+        MembersAre(new PharmacyMember(person, "Anna Schmidt"));
+        List<AssistantCourseDto> all =
+        [
+            new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"),
+            .. Enumerable.Range(1, 1000).Select(index => new AssistantCourseDto(
+                Guid.CreateVersion7(),
+                $"Course {index}")),
+        ];
+        CoursesAre([.. all]);
+        AssignmentAnswers(new CourseAssignmentOutcome([person], []));
+
+        var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
+
+        catalog.ReceivedCalls().Count().ShouldBe(10, "10 full pages of 1001 courses");
+        result.IsFailure.ShouldBeTrue("a match among the courses read is unique only when every course was read");
+        result.Error.Code.ShouldBe("assistant.too-many-records");
+        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        await NothingWasAssignedAsync();
+    }
+
+    [Fact]
+    public async Task A_member_list_and_a_catalog_exactly_at_their_page_caps_are_read_whole_and_assign()
+    {
+        var person = Guid.CreateVersion7();
+        var course = Guid.CreateVersion7();
+        MembersAre(
+        [
+            .. Enumerable.Range(1, 1999).Select(index => new PharmacyMember(Guid.CreateVersion7(), $"Member {index}")),
+            new PharmacyMember(person, "Anna Schmidt"),
+        ]);
+        CoursesAre(
+        [
+            .. Enumerable.Range(1, 999).Select(index => new AssistantCourseDto(
+                Guid.CreateVersion7(),
+                $"Course {index}")),
+            new AssistantCourseDto(course, "Hygiene"),
+        ]);
+        AssignmentAnswers(new CourseAssignmentOutcome([person], []));
+
+        var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
+
+        result.IsSuccess.ShouldBeTrue("2000 members and 1000 courses are read in full, nothing is left unread");
+        members.ReceivedCalls().Count().ShouldBe(20);
+        catalog.ReceivedCalls().Count().ShouldBe(10);
+        await assignments.Received(1).AssignAsync(
+            Pharmacy,
+            course,
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { person })),
+            DueDate,
+            12,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Compliances_outcome_comes_back_with_the_names_the_user_gave_and_compliances_codes()
     {
         var anna = Guid.CreateVersion7();
