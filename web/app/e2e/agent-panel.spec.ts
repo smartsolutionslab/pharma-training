@@ -175,6 +175,8 @@ test.describe('in English', () => {
     ]);
     await expect(calls.first()).toContainText(/awaiting your confirmation/i);
     await expect(page.getByRole('status')).toContainText('asks you to confirm assign_course');
+    // The confirmation takes the focus, and gives it back to the message field once answered (#661).
+    await expect(confirmation).toBeFocused();
     const results = await new AxeBuilder({ page }).include('main').analyze();
     expect(results.violations).toEqual([]);
 
@@ -183,6 +185,7 @@ test.describe('in English', () => {
     expect(outcome(declined)).not.toBe('interrupt');
     await expect(calls.first()).toContainText(/Result: .*reject/i);
     await expect(confirmation).toHaveCount(0);
+    await expect(field).toBeFocused();
 
     // The same request again, confirmed this time: the call runs, and Compliance's members of the pharmacy, the
     // developer alone, hold no one by the learner's name, which the tool reports as its result.

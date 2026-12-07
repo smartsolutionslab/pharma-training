@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { contentToText } from '@ag-ui/client';
 import { useForm } from 'vee-validate';
-import { computed, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { toTypedSchema } from '@/forms/toTypedSchema';
 import type { MessageKey } from '@/i18n';
 import { messageText } from '@/i18n/errorText';
 import type { DescribeArgument } from './describeArgument';
-import { useAgent } from './useAgent';
+import { useAgent, type Confirmation } from './useAgent';
 
 /** What the panel shows of one message: the user's text, or the agent's text and tool calls; tool results go with their calls. */
 type Entry =
@@ -46,8 +46,12 @@ const { defineField, errors, handleSubmit, resetForm } = useForm({
   validationSchema: toTypedSchema(messageSchema),
   initialValues: { message: '' },
 });
-const [message, messageAttributes] = defineField('message');
+// The field is checked as the user types and when they send, not when it loses the focus: the panel moves the focus
+// through it after a confirmation is answered, and an untouched field left that way is no mistake of the user's (#661).
+const [message, messageAttributes] = defineField('message', { validateOnBlur: false });
 const field = useId();
+const conversation = useTemplateRef<HTMLElement>('conversation');
+const messageField = useTemplateRef<HTMLTextAreaElement>('messageField');
 
 // A screen reader hears each answer once, when its run has ended: the status region says "Answering…" while the answer
 // streams, then the whole answer, never each streamed piece. A run that failed is announced by its alert instead.
@@ -57,10 +61,12 @@ watch(running, (now, before) => {
     announcement.value = '';
     return;
   }
-  // A run that ends asking for a confirmation says so; focus stays where it is.
+  // A run that ends asking for a confirmation says so, and the first confirmation takes the focus, so the keyboard and
+  // a screen reader are where the answer is given (#661).
   const asked = confirmations.value[0];
   if (before && asked) {
     announcement.value = t('agents.confirmationAsked', { tool: asked.name });
+    void nextTick(() => conversation.value?.querySelector<HTMLElement>('[data-confirmation]')?.focus());
     return;
   }
   const answer = entries.value.findLast((entry) => entry.kind === 'answer');
@@ -74,15 +80,22 @@ const submit = handleSubmit(async (values) => {
   await send(values.message);
 });
 
+/**
+ * Answers a confirmation, Confirm or Decline. Its section goes once the run ends, so the focus goes back to the message
+ * field rather than falling to the page's body; a run that asks again, or a resume the host refuses, which keeps the
+ * confirmation, brings it back to the confirmation when the run ends.
+ */
+async function answer(reply: (toolCallId: string) => Promise<void>, toolCallId: string) {
+  messageField.value?.focus();
+  await reply(toolCallId);
+}
+
 const confirming = computed(() => new Set(confirmations.value.map((each) => each.toolCallId)));
 
-/** An argument's value as text: a string as it is, a list of strings joined, anything else as JSON. */
+/** An argument's value as text: a string as it is, anything else as JSON. */
 function shown(value: unknown): string {
   if (typeof value === 'string') {
     return value;
-  }
-  if (Array.isArray(value) && value.every((each) => typeof each === 'string')) {
-    return value.join(', ');
   }
   return JSON.stringify(value) ?? String(value);
 }
@@ -91,6 +104,45 @@ function shown(value: unknown): string {
 function described(tool: string, name: string, value: unknown) {
   return describeArgument?.(tool, name, value) ?? { text: shown(value), blocksConfirm: false };
 }
+
+/**
+ * The items of an argument the page says nothing of and that is a list of strings, shown one per list item, since a
+ * value may hold a comma ("Muster, Max"); undefined for any other argument.
+ */
+function listed(tool: string, name: string, value: unknown): string[] | undefined {
+  if (describeArgument?.(tool, name, value) !== undefined) {
+    return undefined;
+  }
+  return Array.isArray(value) && value.length > 0 && value.every((each) => typeof each === 'string')
+    ? value
+    : undefined;
+}
+
+/** What the page names as the call's subject (see ArgumentDescription.actsOn), or undefined when it names none. */
+function subject(tool: string, args: Record<string, unknown> | undefined) {
+  return Object.entries(args ?? {})
+    .map(([name, value]) => described(tool, name, value))
+    .find((description) => description.actsOn === true)?.text;
+}
+
+/** The text of a confirmation's Confirm or Decline: the tool, and what the call acts on where the page names it. */
+function answerText(answering: 'confirm' | 'decline', confirmation: Confirmation) {
+  const on = subject(confirmation.name, confirmation.arguments);
+  if (on === undefined) {
+    return t(`agents.${answering}`, { tool: confirmation.name });
+  }
+  return t(`agents.${answering}On`, { tool: confirmation.name, subject: on });
+}
+
+/**
+ * What each confirmation says first: nothing happens until the user confirms and, with several pending, that answering
+ * one cancels the others, since an answer goes with the run's other interrupts cancelled (useAgent).
+ */
+const intro = computed(() =>
+  confirmations.value.length > 1
+    ? `${t('agents.confirmCancelsOthers')} ${t('agents.confirmIntro')}`
+    : t('agents.confirmIntro'),
+);
 
 /** Whether the page leaves the user Decline only for one of the call's arguments. */
 function blocked(tool: string, args: Record<string, unknown>) {
@@ -142,7 +194,11 @@ const entries = computed(() => {
 </script>
 
 <template>
-  <section :aria-label="t('agents.conversation', { agent })" class="flex max-w-3xl flex-col gap-4 p-4">
+  <section
+    ref="conversation"
+    :aria-label="t('agents.conversation', { agent })"
+    class="flex max-w-3xl flex-col gap-4 p-4"
+  >
     <ol :aria-label="t('agents.messages')" class="flex flex-col gap-3">
       <template v-for="entry in entries" :key="entry.key">
         <li v-if="entry.kind === 'user'" class="self-end rounded-md bg-primary px-3 py-2 text-primary-foreground">
@@ -173,31 +229,38 @@ const entries = computed(() => {
       v-for="confirmation in confirmations"
       :key="confirmation.toolCallId"
       :aria-labelledby="`${field}-confirm-${confirmation.toolCallId}`"
-      class="flex flex-col gap-3 rounded-md border bg-card p-4 text-card-foreground shadow-elevation-1"
+      data-confirmation
+      tabindex="-1"
+      class="flex flex-col gap-3 rounded-md border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 p-4 text-card-foreground shadow-elevation-1"
     >
       <h2 :id="`${field}-confirm-${confirmation.toolCallId}`" class="text-body font-medium">
         {{ t('agents.confirmTitle', { tool: confirmation.name }) }}
       </h2>
-      <p class="text-body text-muted-foreground">{{ t('agents.confirmIntro') }}</p>
+      <p class="text-body text-muted-foreground">{{ intro }}</p>
       <dl v-if="confirmation.arguments" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body">
         <template v-for="(value, key) in confirmation.arguments" :key="key">
           <dt class="font-medium">
             <code>{{ key }}</code>
           </dt>
-          <dd class="break-words whitespace-pre-wrap">{{ described(confirmation.name, key, value).text }}</dd>
+          <dd class="break-words whitespace-pre-wrap">
+            <ul v-if="listed(confirmation.name, key, value)" class="list-inside list-disc">
+              <li v-for="(item, index) in listed(confirmation.name, key, value)" :key="index">{{ item }}</li>
+            </ul>
+            <template v-else>{{ described(confirmation.name, key, value).text }}</template>
+          </dd>
         </template>
       </dl>
       <pre v-else class="text-body break-all whitespace-pre-wrap"><code>{{ confirmation.raw }}</code></pre>
       <div class="flex justify-end gap-2">
-        <Button type="button" variant="outline" :disabled="running" @click="decline(confirmation.toolCallId)">{{
-          t('agents.decline', { tool: confirmation.name })
+        <Button type="button" variant="outline" :disabled="running" @click="answer(decline, confirmation.toolCallId)">{{
+          answerText('decline', confirmation)
         }}</Button>
         <Button
           v-if="confirmation.arguments && !blocked(confirmation.name, confirmation.arguments)"
           type="button"
           :disabled="running"
-          @click="confirm(confirmation.toolCallId)"
-          >{{ t('agents.confirm', { tool: confirmation.name }) }}</Button
+          @click="answer(confirm, confirmation.toolCallId)"
+          >{{ answerText('confirm', confirmation) }}</Button
         >
       </div>
     </section>
@@ -213,6 +276,7 @@ const entries = computed(() => {
       <label :for="field" class="text-body font-medium">{{ t('agents.message') }}</label>
       <textarea
         :id="field"
+        ref="messageField"
         v-model="message"
         v-bind="messageAttributes"
         rows="3"

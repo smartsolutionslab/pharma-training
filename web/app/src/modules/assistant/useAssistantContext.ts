@@ -11,7 +11,8 @@ import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
  *
  * The model chooses assign_course's pharmacy, so its confirmation names it from the user's memberships (the same cached
  * query as the pharmacy picker's): the current pharmacy by its name, any other value, or any value while none is
- * current, as a warning that leaves the user Decline only. The run still resumes with the call's own arguments.
+ * current, as a warning that leaves the user Decline only. Its course title is what the call acts on, so the buttons of
+ * several pending calls name their course (#661). The run still resumes with the call's own arguments.
  */
 export function useAssistantContext() {
   const { t } = useI18n();
@@ -22,7 +23,13 @@ export function useAssistantContext() {
   }
 
   function describeArgument(tool: string, name: string, value: unknown): ArgumentDescription | undefined {
-    if (tool !== 'assign_course' || name !== 'pharmacy') {
+    if (tool !== 'assign_course') {
+      return undefined;
+    }
+    if (name === 'courseTitle') {
+      return typeof value === 'string' && value.trim() !== '' ? { text: value, actsOn: true } : undefined;
+    }
+    if (name !== 'pharmacy') {
       return undefined;
     }
     const pharmacy = current.value;
