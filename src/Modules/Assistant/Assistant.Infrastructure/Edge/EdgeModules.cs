@@ -40,6 +40,14 @@ public sealed class EdgeModules(
     private static readonly Dictionary<string, AssistantAssignmentState> States =
         Enum.GetValues<AssistantAssignmentState>().ToDictionary(state => state.ToString(), StringComparer.Ordinal);
 
+    /// <summary>
+    /// The states Compliance's matrix names for a cell (its <c>ComplianceAssignmentState</c>), by exact name; any other
+    /// means the contract broke, and the assistant never takes it for not overdue.
+    /// </summary>
+    private static readonly HashSet<string> MatrixStates = new(
+        ["Open", "InProgress", "Locked", Overdue, "Completed", "CompletedLate"],
+        StringComparer.Ordinal);
+
     private readonly HttpClient http = http;
     private readonly IHttpContextAccessor accessor = accessor;
 
@@ -115,6 +123,10 @@ public sealed class EdgeModules(
         {
             titles[course.CourseId] = course.Title;
         }
+
+        // A cell in a state Compliance does not name: the contract broke, before anything is taken for not overdue.
+        var cells = matrix.Members.Items.SelectMany(member => member.Cells);
+        if (!cells.All(cell => cell.IsKnown)) return Failure(AssistantFailures.ModuleUnavailable());
 
         List<AssistantOverdueMemberDto> members = [];
         foreach (var member in matrix.Members.Items)
@@ -291,6 +303,8 @@ public sealed class EdgeModules(
         string State,
         DateOnly DueDate)
     {
+        public bool IsKnown => MatrixStates.Contains(State);
+
         public bool IsOverdue => string.Equals(State, Overdue, StringComparison.Ordinal);
 
         public AssistantOverdueCourseDto ToDto(string courseTitle) => new(CourseId, courseTitle, DueDate);
