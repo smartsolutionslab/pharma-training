@@ -16,6 +16,10 @@ export const pharmacyNameMaxLength = 120;
 export const changeReasonMaxLength = 500;
 /** How often a recurring assignment may recur, in months. */
 export const recurrenceMonths = { min: 1, max: 60 } as const;
+/** The longest question a search of published course content takes (SearchCourseContent). */
+export const searchQuestionMaxLength = 1000;
+/** How many passages a search of published course content may ask for (SearchCourseContent). */
+export const searchCount = { min: 1, max: 8 } as const;
 /**
  * The values an errors.<code> text fills in, by code: the limits it names, which the problem body never carries. Only
  * src/i18n/errorText.ts passes them; a caller's own values go to its fallback text.
@@ -31,6 +35,8 @@ export const errorValues: Partial<Record<string, Readonly<Record<string, number>
   'editorial.invalid-question-text': { max: questionBounds.text.max },
   // The course version page says this refusal with its own returnForm.reasonRefused, which names the longest reason.
   'editorial.invalid-return-reason': { max: returnReasonMaxLength },
+  'editorial.invalid-search-count': searchCount,
+  'editorial.invalid-search-question': { max: searchQuestionMaxLength },
   'editorial.invalid-validity': blueprintBounds.validityMonths,
   'editorial.invalid-video-duration': { hours: maxDurationSeconds / 3600 },
   'editorial.too-few-options': { min: questionBounds.options.min },

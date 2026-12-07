@@ -6,9 +6,11 @@ using Microsoft.Extensions.Configuration;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api;
 
 /// <summary>
-/// The per-editor limits on the two endpoints that call the model (docs/adr/0020), each with a budget of its own:
-/// <see cref="DefaultPerMinute"/> a minute and <see cref="DefaultPerDay"/> a day unless the host's configuration says
-/// otherwise under <c>Editorial:ModelLimits</c> (ADR 0007). A blank or absent value takes the default; a value that is
+/// The per-user limits on the endpoints that call the model (docs/adr/0020), each with a budget of its own: the
+/// content review and the test draft <see cref="DefaultPerMinute"/> a minute and <see cref="DefaultPerDay"/> a day,
+/// the content search, which embeds every question (#616 D8), <see cref="ContentSearchDefaultPerMinute"/> a minute and
+/// <see cref="ContentSearchDefaultPerDay"/> a day, unless the host's configuration says otherwise under
+/// <c>Editorial:ModelLimits</c> (ADR 0007). A blank or absent value takes the default; a value that is
 /// not a whole number from 1 stops the host at startup, naming the key.
 /// </summary>
 public static class EditorialModelLimits
@@ -17,9 +19,15 @@ public static class EditorialModelLimits
 
     public const string TestDraft = "editorial.test-draft";
 
+    public const string ContentSearch = "editorial.content-search";
+
     public const int DefaultPerMinute = 10;
 
     public const int DefaultPerDay = 200;
+
+    public const int ContentSearchDefaultPerMinute = 60;
+
+    public const int ContentSearchDefaultPerDay = 1000;
 
     public const string ContentReviewPerMinuteKey = "Editorial:ModelLimits:ContentReview:PerMinute";
 
@@ -29,7 +37,11 @@ public static class EditorialModelLimits
 
     public const string TestDraftPerDayKey = "Editorial:ModelLimits:TestDraft:PerDay";
 
-    /// <summary>The content review's limit, then the test draft's.</summary>
+    public const string ContentSearchPerMinuteKey = "Editorial:ModelLimits:ContentSearch:PerMinute";
+
+    public const string ContentSearchPerDayKey = "Editorial:ModelLimits:ContentSearch:PerDay";
+
+    /// <summary>The content review's limit, the test draft's, then the content search's.</summary>
     public static IReadOnlyList<UserRateLimit> From(IConfiguration configuration)
     {
         Ensure.That(configuration).IsNotNull();
@@ -44,6 +56,10 @@ public static class EditorialModelLimits
                 TestDraft,
                 PermitsAt(configuration, TestDraftPerMinuteKey, DefaultPerMinute),
                 PermitsAt(configuration, TestDraftPerDayKey, DefaultPerDay)),
+            Limit(
+                ContentSearch,
+                PermitsAt(configuration, ContentSearchPerMinuteKey, ContentSearchDefaultPerMinute),
+                PermitsAt(configuration, ContentSearchPerDayKey, ContentSearchDefaultPerDay)),
         ];
     }
 
