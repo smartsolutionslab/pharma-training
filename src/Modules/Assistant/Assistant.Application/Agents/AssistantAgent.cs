@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Commands.AssignCourse;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
@@ -34,26 +35,41 @@ public static class AssistantAgent
         Answer in the user's language.
         """;
 
+    /// <summary>
+    /// The panel's assistant: the queries, and <c>assign_course</c>, a command the user confirms in the panel before it
+    /// runs. The host keeps no agent session and verifies each approval itself (#616 D17, D18), so the agent's own
+    /// approval-response binding, which honours only approvals its session recorded, is turned off.
+    /// </summary>
     public static AIAgent Create(
         IChatClient model,
         IDispatcher dispatcher) =>
-        model.AsAIAgent(
-            instructions: Instructions,
-            name: "assistant",
-            description: "Answers questions about the training's courses and the user's and the team's open courses.",
-            tools:
-            [
-                DispatcherTool.For<SearchCourseContent>(
-                    dispatcher,
-                    "Finds the passages of the published course content that answer a question about the training."),
-                DispatcherTool.For<ListMyOpenCourses>(
-                    dispatcher,
-                    "Lists the caller's own open courses in a pharmacy, overdue first, a page at a time."),
-                DispatcherTool.For<ListTeamOverdueCourses>(
-                    dispatcher,
-                    "Lists the overdue courses of a pharmacy's team members, a page of members at a time."),
-                DispatcherTool.For<ListCourses>(
-                    dispatcher,
-                    "Lists the catalog's courses with their exact titles, a page at a time."),
-            ]);
+        model.AsAIAgent(new ChatClientAgentOptions
+        {
+            Name = "assistant",
+            Description =
+                "Answers questions about the training's courses and the user's and the team's open courses, and assigns a course once the user confirms.",
+            DisableApprovalResponseBinding = true,
+            ChatOptions = new()
+            {
+                Instructions = Instructions,
+                Tools =
+                [
+                    DispatcherTool.For<SearchCourseContent>(
+                        dispatcher,
+                        "Finds the passages of the published course content that answer a question about the training."),
+                    DispatcherTool.For<ListMyOpenCourses>(
+                        dispatcher,
+                        "Lists the caller's own open courses in a pharmacy, overdue first, a page at a time."),
+                    DispatcherTool.For<ListTeamOverdueCourses>(
+                        dispatcher,
+                        "Lists the overdue courses of a pharmacy's team members, a page of members at a time."),
+                    DispatcherTool.For<ListCourses>(
+                        dispatcher,
+                        "Lists the catalog's courses with their exact titles, a page at a time."),
+                    DispatcherTool.ForConfirmedCommand<AssignCourse>(
+                        dispatcher,
+                        "Assigns a course of the catalog, by its exact title, to members of the pharmacy, by their names, due on a date (yyyy-MM-dd), recurring every so many months or not at all. Runs only once the user confirmed the call in the panel."),
+                ],
+            },
+        });
 }

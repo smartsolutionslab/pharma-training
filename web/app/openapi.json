@@ -214,6 +214,46 @@
         }
       }
     },
+    "/assistant/pharmacies/{pharmacyId}/assignments": {
+      "post": {
+        "tags": [
+          "AssignmentEndpoints"
+        ],
+        "parameters": [
+          {
+            "name": "pharmacyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantAssignCourseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantCourseAssignmentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/assistant/permissions/manage": {
       "get": {
         "tags": [
@@ -254,6 +294,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssistantCourseContentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/courses": {
+      "get": {
+        "tags": [
+          "Host"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "maximum": 21474837,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfAssistantCourseDto"
                 }
               }
             }
@@ -3167,6 +3248,48 @@
           }
         }
       },
+      "AssistantAssignCourseRequest": {
+        "required": [
+          "courseTitle",
+          "learners",
+          "dueDate",
+          "recurrenceMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "courseTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "learners": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "recurrenceMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "AssistantAssignmentState": {
         "enum": [
           "Open",
@@ -3174,6 +3297,36 @@
           "Locked",
           "Overdue"
         ]
+      },
+      "AssistantCourseAssignmentDto": {
+        "required": [
+          "courseTitle",
+          "dueDate",
+          "assigned",
+          "refused"
+        ],
+        "type": "object",
+        "properties": {
+          "courseTitle": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "assigned": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantRefusedLearnerDto"
+            }
+          }
+        }
       },
       "AssistantCourseContentDto": {
         "required": [
@@ -3186,6 +3339,22 @@
             "items": {
               "$ref": "#/components/schemas/AssistantCoursePassageDto"
             }
+          }
+        }
+      },
+      "AssistantCourseDto": {
+        "required": [
+          "courseId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -3279,6 +3448,21 @@
             "items": {
               "$ref": "#/components/schemas/AssistantOverdueCourseDto"
             }
+          }
+        }
+      },
+      "AssistantRefusedLearnerDto": {
+        "required": [
+          "name",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
           }
         }
       },
@@ -5248,6 +5432,47 @@
           "Employee"
         ]
       },
+      "PagedResultOfAssistantCourseDto": {
+        "required": [
+          "items",
+          "totalCount",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantCourseDto"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "PagedResultOfAssistantOpenCourseDto": {
         "required": [
           "items",
@@ -5983,6 +6208,9 @@
       "name": "ExaminationEndpoints"
     },
     {
+      "name": "AssignmentEndpoints"
+    },
+    {
       "name": "CertificateDocumentEndpoints"
     },
     {
@@ -5996,9 +6224,6 @@
     },
     {
       "name": "AssignmentChangeEndpoints"
-    },
-    {
-      "name": "AssignmentEndpoints"
     },
     {
       "name": "MatrixEndpoints"

@@ -8,10 +8,11 @@ public static class EdgeModulesRegistration
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Registers the other modules the assistant's tools read through the edge as the caller (#616 D10):
+        /// Registers the other modules the assistant's tools reach through the edge as the caller (#616 D10, D20):
         /// <see cref="EdgeModules"/>, a typed client of the host's <c>IHttpClientFactory</c> at <c>http://host</c>, so it
-        /// has the host's service discovery and resilience pipeline (its calls are GETs, which it retries), with
-        /// <see cref="CallerTokenHandler"/> copying the caller's bearer token. The primary handler stays the host's.
+        /// has the host's service discovery and resilience pipeline (it retries the GETs; the one POST gets one
+        /// attempt), with <see cref="CallerTokenHandler"/> copying the caller's bearer token. The primary handler stays
+        /// the host's.
         /// </summary>
         public IServiceCollection AddEdgeModules()
         {
@@ -26,6 +27,8 @@ public static class EdgeModulesRegistration
             services.AddHttpClient<IMyAssignments, EdgeModules>(EdgeModules.Client);
             services.AddHttpClient<ITeamCompliance, EdgeModules>(EdgeModules.Client);
             services.AddHttpClient<ICourseCatalog, EdgeModules>(EdgeModules.Client);
+            services.AddHttpClient<IPharmacyMembers, EdgeModules>(EdgeModules.Client);
+            services.AddHttpClient<ICourseAssignments, EdgeModules>(EdgeModules.Client);
             return services;
         }
     }

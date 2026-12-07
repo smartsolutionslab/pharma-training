@@ -80,9 +80,34 @@
     "message": "You have reached your limit of questions to the assistant; try again later."
   },
   {
+    "code": "assistant.course-ambiguous",
+    "status": 409,
+    "message": "More than one course of the catalog has this title."
+  },
+  {
+    "code": "assistant.course-not-found",
+    "status": 404,
+    "message": "No course of the catalog has this title."
+  },
+  {
+    "code": "assistant.invalid-assignment",
+    "status": 400,
+    "message": "The course title or the learners' names are blank, too long, too many or repeated, or the due date is missing."
+  },
+  {
     "code": "assistant.invalid-question",
     "status": 400,
     "message": "The question is blank or too long."
+  },
+  {
+    "code": "assistant.learner-ambiguous",
+    "status": 409,
+    "message": "A learner's name matches more than one active member of the pharmacy."
+  },
+  {
+    "code": "assistant.learner-not-found",
+    "status": 404,
+    "message": "A learner's name matches no active member of the pharmacy."
   },
   {
     "code": "assistant.module-limit-reached",

@@ -1096,7 +1096,13 @@ export const en: MessageSchema = {
     },
     assistant: {
       'answer-limit-reached': 'You have asked the assistant too many questions. Try again later.',
+      'course-ambiguous': 'More than one course has this title. Name the course exactly.',
+      'course-not-found': 'No course has this title.',
+      'invalid-assignment':
+        'Name one course and 1 to 100 different learners, each in at most 200 characters, and a due date.',
       'invalid-question': 'The question is blank or too long.',
+      'learner-ambiguous': 'More than one member of the pharmacy has this name. Name the learner exactly.',
+      'learner-not-found': 'No active member of the pharmacy has this name.',
       'module-limit-reached': 'You have asked too often. Try again later.',
       'module-not-found': 'Nothing was found for this.',
       'module-refused': 'You do not have access to this information.',

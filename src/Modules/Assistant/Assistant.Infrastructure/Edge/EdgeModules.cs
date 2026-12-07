@@ -10,10 +10,11 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge;
 
 /// <summary>
-/// The other modules the assistant's tools read, called through the edge (<see cref="Address"/>, by service discovery)
-/// as the caller (#616 D10, D11, D19): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request the agent
-/// runs in, and without one nothing is sent and the call fails <c>assistant.no-caller</c>. Every call is a GET, which the
-/// host's resilience pipeline retries; when it gives up (a timeout, an open circuit) the call fails as unavailable.
+/// The other modules the assistant's tools reach, called through the edge (<see cref="Address"/>, by service discovery)
+/// as the caller (#616 D10, D11, D19, D20): <see cref="CallerTokenHandler"/> copies the bearer token of the HTTP request
+/// the agent runs in, and without one nothing is sent and the call fails <c>assistant.no-caller</c>. The reads are GETs,
+/// which the host's resilience pipeline retries; the one POST, assigning a course, gets one attempt, as every POST does.
+/// When the pipeline gives up (a timeout, an open circuit) the call fails as unavailable.
 /// The owning module's JSON is read into records of the assistant's own, tolerant of fields it does not know and
 /// strict about those it needs, a null element of a list included; a signed thumbnail URL and a member's id are
 /// dropped. A failure of the owning module maps to a fixed <c>assistant.module-*</c> code; its own message is never
@@ -21,7 +22,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure.Edge
 /// </summary>
 public sealed class EdgeModules(
     HttpClient http,
-    IHttpContextAccessor accessor) : ICourseContent, IMyAssignments, ITeamCompliance, ICourseCatalog
+    IHttpContextAccessor accessor)
+    : ICourseContent, IMyAssignments, ITeamCompliance, ICourseCatalog, IPharmacyMembers, ICourseAssignments
 {
     /// <summary>The name of the client every edge module shares.</summary>
     public const string Client = "assistant-edge-modules";
@@ -181,6 +183,48 @@ public sealed class EdgeModules(
             answer.Value.PageSize));
     }
 
+    public async Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
+        Guid pharmacy,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(page).IsNotNull();
+        Ensure.That(pageSize).IsNotNull();
+
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"/compliance/pharmacies/{pharmacy:D}/members?page={page.Value}&pageSize={pageSize.Value}");
+        var answer = await GetAsync<MembersAnswer>(path, cancellationToken);
+        if (answer.IsFailure) return Failure(answer.Error);
+
+        return Success(new PagedResult<PharmacyMember>(
+            [.. answer.Value.Items.Select(member => member.ToMember())],
+            answer.Value.TotalCount,
+            answer.Value.Page,
+            answer.Value.PageSize));
+    }
+
+    public async Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
+        Guid pharmacy,
+        Guid course,
+        IReadOnlyList<Guid> personIds,
+        DateOnly dueDate,
+        int? recurrenceMonths,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(personIds).IsNotNull();
+
+        var path = string.Create(CultureInfo.InvariantCulture, $"/compliance/pharmacies/{pharmacy:D}/assignments");
+        var request = new AssignRequest(course, personIds, dueDate, recurrenceMonths);
+        var answer = await SendAsync<AssignAnswer>(
+            token => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), request, Json, token),
+            cancellationToken);
+        if (answer.IsFailure) return Failure(answer.Error);
+
+        return Success(answer.Value.ToOutcome());
+    }
+
     /// <summary>One fixed code per answer of the owning module (ADR 0027); its own problem details are never read.</summary>
     private static ApiError Refusal(HttpStatusCode status) => status switch
     {
@@ -194,8 +238,15 @@ public sealed class EdgeModules(
         _ => AssistantFailures.ModuleUnavailable(),
     };
 
-    private async Task<Result<TAnswer, ApiError>> GetAsync<TAnswer>(
+    private Task<Result<TAnswer, ApiError>> GetAsync<TAnswer>(
         string path,
+        CancellationToken cancellationToken)
+        where TAnswer : class, IAnswer =>
+        SendAsync<TAnswer>(token => http.GetAsync(new Uri(path, UriKind.Relative), token), cancellationToken);
+
+    /// <summary>Sends a request as the caller and reads the owning module's answer, or the failure it maps to.</summary>
+    private async Task<Result<TAnswer, ApiError>> SendAsync<TAnswer>(
+        Func<CancellationToken, Task<HttpResponseMessage>> send,
         CancellationToken cancellationToken)
         where TAnswer : class, IAnswer
     {
@@ -203,7 +254,7 @@ public sealed class EdgeModules(
 
         try
         {
-            using var response = await http.GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
+            using var response = await send(cancellationToken);
             if (!response.IsSuccessStatusCode) return Failure(Refusal(response.StatusCode));
 
             var answer = await response.Content.ReadFromJsonAsync<TAnswer>(Json, cancellationToken);
@@ -348,4 +399,50 @@ public sealed class EdgeModules(
     {
         public AssistantCourseDto ToDto() => new(CourseId, Title);
     }
+
+    /// <summary>A page of a pharmacy's active members from Compliance.</summary>
+    private sealed record MembersAnswer(
+        IReadOnlyList<MemberAnswer> Items,
+        int TotalCount,
+        int Page,
+        int PageSize) : IAnswer
+    {
+        public bool IsWhole => Items.All(member => member is not null);
+    }
+
+    /// <summary>A member of the pharmacy; the job function is not read.</summary>
+    private sealed record MemberAnswer(
+        Guid PersonId,
+        string Name)
+    {
+        public PharmacyMember ToMember() => new(PersonId, Name);
+    }
+
+    /// <summary>What Compliance's assign endpoint takes, its <c>AssignComplianceCourseRequest</c>'s JSON shape.</summary>
+    private sealed record AssignRequest(
+        Guid CourseId,
+        IReadOnlyList<Guid> PersonIds,
+        DateOnly DueDate,
+        int? RecurrenceMonths);
+
+    /// <summary>Compliance's outcome of an assignment, as far as the assistant reads it.</summary>
+    private sealed record AssignAnswer(
+        IReadOnlyList<AssignedAnswer> Assigned,
+        IReadOnlyList<RefusedAnswer> Refused) : IAnswer
+    {
+        public bool IsWhole =>
+            Assigned.All(assigned => assigned is not null) && Refused.All(refused => refused is not null);
+
+        public CourseAssignmentOutcome ToOutcome() => new(
+            [.. Assigned.Select(assigned => assigned.PersonId)],
+            [.. Refused.Select(refused => new RefusedPerson(refused.PersonId, refused.Code))]);
+    }
+
+    /// <summary>A person Compliance assigned; the assignment's id is not read.</summary>
+    private sealed record AssignedAnswer(Guid PersonId);
+
+    /// <summary>A person Compliance refused, with its code; its message is not passed on.</summary>
+    private sealed record RefusedAnswer(
+        Guid PersonId,
+        string Code);
 }

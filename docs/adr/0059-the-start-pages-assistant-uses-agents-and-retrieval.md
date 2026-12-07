@@ -115,7 +115,7 @@ as they do to chat.
 
     | Request | Member | Reason |
     |---|---|---|
-    | none yet | | |
+    | `AssignCourse` (Assistant) | `Learners` (names) | AssignCourseHandler resolves each name to exactly one active member through Compliance's member list, which requires the caller may assign courses in the pharmacy, and Compliance's assign endpoint checks that again |
 - **A command is an agent's tool only behind the panel's confirmation (#616, amending #628).** A module makes a
   command a tool with `DispatcherTool.ForConfirmedCommand<TCommand>`, never with `For`; the tool is an
   `ApprovalRequiredAIFunction`, so when the model calls it nothing is sent: the host streams the call and ends the run

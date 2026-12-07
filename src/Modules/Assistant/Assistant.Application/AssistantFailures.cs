@@ -20,4 +20,14 @@ public static class AssistantFailures
     public static ApiError ModuleLimitReached() => new ModuleLimitReached();
 
     public static ApiError ModuleUnavailable() => new ModuleUnavailable();
+
+    public static ApiError InvalidAssignment() => new InvalidAssignment();
+
+    public static ApiError LearnerNotFound() => new LearnerNotFound();
+
+    public static ApiError LearnerAmbiguous() => new LearnerAmbiguous();
+
+    public static ApiError CourseNotFound() => new CourseNotFound();
+
+    public static ApiError CourseAmbiguous() => new CourseAmbiguous();
 }

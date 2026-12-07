@@ -1123,7 +1123,13 @@ export const de = {
     },
     assistant: {
       'answer-limit-reached': 'Sie haben dem Assistenten zu viele Fragen gestellt. Versuchen Sie es später erneut.',
+      'course-ambiguous': 'Mehrere Schulungen tragen diesen Titel. Nennen Sie die Schulung genau.',
+      'course-not-found': 'Keine Schulung trägt diesen Titel.',
+      'invalid-assignment':
+        'Nennen Sie eine Schulung, 1 bis 100 verschiedene Lernende mit je höchstens 200 Zeichen und ein Fälligkeitsdatum.',
       'invalid-question': 'Die Frage ist leer oder zu lang.',
+      'learner-ambiguous': 'Mehrere Mitglieder der Apotheke tragen diesen Namen. Nennen Sie die Person genau.',
+      'learner-not-found': 'Kein aktives Mitglied der Apotheke trägt diesen Namen.',
       'module-limit-reached': 'Sie haben zu oft nachgefragt. Versuchen Sie es später erneut.',
       'module-not-found': 'Dazu wurde nichts gefunden.',
       'module-refused': 'Sie haben keinen Zugriff auf diese Angaben.',
