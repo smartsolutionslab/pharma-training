@@ -7,8 +7,7 @@ or tests are part of this document.
 **The owner answered Q1–Q3 on 2026-12-06** (https://github.com/smartsolutionslab/pharma-training/issues/616#issuecomment-7465591816):
 Q1 = (B), Q2 = yes, Q3 = the panel confirms a command and "assign a course" is a tool **in this issue**. Part A (T1–T8)
 and Part B (T9–T16) stand as written; Part C (T17–T27, section 3.3) adds the confirmation step, the `assign_course` tool
-and the panel's side of it. One new question (Q4) does not block anything: Part C is designed so that it needs no
-answer.
+and the panel's side of it. The owner answered Q4 no on 2026-12-07: names stay exact, with no member-list tool.
 
 ## 1. Relies on
 
@@ -636,7 +635,7 @@ and the chosen-persons table's first row: `AssignCourse` (Assistant) | `Learners
 
 Q1–Q3 were answered by the owner on 2026-12-06
 (https://github.com/smartsolutionslab/pharma-training/issues/616#issuecomment-7465591816). The questions are kept as
-asked, each with its answer first. Q4 is new and blocks nothing.
+asked, each with its answer first. Q4 was answered no by the owner on 2026-12-07 (recorded on #616).
 
 **Q1. How does the start page's one agent reach Editorial's search and Compliance's queries, under
 `backend.topology: services`?** *Decided: (B).* The agent stays in Assistant; each tool is an Assistant query (or
@@ -679,7 +678,7 @@ command before it runs, and Compliance's "assign a course" becomes a tool in thi
 as: it is a command; ADR 0059 makes a command a tool only once the panel confirms it first; recommended default was a
 follow-up F1.)
 
-**Q4 (new, blocks nothing). May the assistant list a pharmacy's members to the model, so it can match a name the user
+**Q4 — answered: no (owner, 2026-12-07; keep exact names, no member-list tool, no ADR 0060 line).** May the assistant list a pharmacy's members to the model, so it can match a name the user
 gives loosely ("Anna" for "Anna Schmidt")?** Part C does without it (D19, D20): the model passes names as the user
 wrote them or as `list_team_overdue_courses` returned them, and the assistant's handler resolves them to members by
 exact name, refusing an unknown or ambiguous name before anything is assigned. A member-list tool would send every
@@ -1004,8 +1003,6 @@ F1 (the panel confirms a command; "assign a course" as a tool) is no follow-up a
   `<AgentPanel agent="assistant" :state="…">` with `{ pharmacyId }` from `useSelectedPharmacyStore` (the panel's
   `state` prop and the confirmation come with #616, T25–T26); its tests, axe check and `Home.data.ts`; an e2e test
   against the stand-in model.
-- **Only if the owner answers Q4 yes — a member-list tool** (lane backend). A `list_pharmacy_members` query tool
-  (names and job functions, no person ids) over `GET /compliance/pharmacies/{id}/members`, and ADR 0060's line on it.
 
 ## 7. Out of scope
 
