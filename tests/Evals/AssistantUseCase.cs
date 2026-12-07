@@ -1,6 +1,5 @@
 using Microsoft.Extensions.AI;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Agents;
-using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.CountWords;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
 
@@ -23,12 +22,10 @@ public static class AssistantUseCase
         Ensure.That(example).IsNotNull();
 
         var text = AssistantExamples.Text(example);
-        var expected = await new CountWordsHandler().HandleAsync(
-            new CountWords(text),
-            cancellationToken);
-        if (expected.IsFailure)
+        var expected = AssistantEvalDispatcher.WordsIn(text);
+        if (expected == 0)
         {
-            throw new InvalidOperationException($"The example '{example.Input}' has no words to count: {expected.Error.Code}. Fix the example.");
+            throw new InvalidOperationException($"The example '{example.Input}' has no words to count. Fix the example.");
         }
 
         using var caller = new AssistantEvalCaller();
@@ -37,7 +34,7 @@ public static class AssistantUseCase
             [new ChatMessage(ChatRole.User, example.Input)],
             cancellationToken: cancellationToken);
 
-        var transcript = new AssistantTranscript(text, expected.Value, [.. dispatcher.Counts]);
+        var transcript = new AssistantTranscript(text, expected, [.. dispatcher.Counts]);
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, answer.Text))
         {
             AdditionalProperties = new() { [AssistantTranscript.PropertyName] = transcript.ToJson() },

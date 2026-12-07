@@ -29,7 +29,9 @@ public sealed class AssistantEvalTests : IDisposable
     public async Task An_answer_that_names_the_tools_count_of_the_text_scores_5_on_both()
     {
         var text = AssistantExamples.Text(AssistantUseCase().Examples[0]);
-        using var model = new ToolCallingChatClient("count_words", new Dictionary<string, object?> { ["text"] = text });
+        using var model = new ToolCallingChatClient(
+            "search_course_content",
+            new Dictionary<string, object?> { ["question"] = text });
 
         var scores = await RunFirstExampleAsync(model);
 
@@ -53,8 +55,8 @@ public sealed class AssistantEvalTests : IDisposable
     public async Task Counting_another_text_with_the_tool_scores_1_on_both()
     {
         using var model = new ToolCallingChatClient(
-            "count_words",
-            new Dictionary<string, object?> { ["text"] = "eins zwei" });
+            "search_course_content",
+            new Dictionary<string, object?> { ["question"] = "eins zwei" });
 
         var scores = await RunFirstExampleAsync(model);
 
@@ -69,8 +71,8 @@ public sealed class AssistantEvalTests : IDisposable
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
         var another = string.Join(' ', Enumerable.Repeat("eins", words));
         using var model = new ToolCallingChatClient(
-            "count_words",
-            new Dictionary<string, object?> { ["text"] = another });
+            "search_course_content",
+            new Dictionary<string, object?> { ["question"] = another });
 
         var scores = await RunFirstExampleAsync(model);
 
@@ -84,8 +86,8 @@ public sealed class AssistantEvalTests : IDisposable
         var text = AssistantExamples.Text(AssistantUseCase().Examples[0]);
         var respaced = $"  {text.Replace(" ", "\n  ", StringComparison.Ordinal)} ";
         using var model = new ToolCallingChatClient(
-            "count_words",
-            new Dictionary<string, object?> { ["text"] = respaced });
+            "search_course_content",
+            new Dictionary<string, object?> { ["question"] = respaced });
 
         var scores = await RunFirstExampleAsync(model);
 
