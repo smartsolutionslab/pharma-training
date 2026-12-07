@@ -123,7 +123,8 @@ acting use cases are Compliance's.
   request holding that request and a `ToolApprovalResponseContent(requestId, approved, toolCall)` it removes both,
   re-creates the call from the **response's** `ToolCall` (name and arguments), invokes it when approved or writes a
   rejected result when not, and calls the model again. It treats a call as already run when a `FunctionResultContent`
-  with its call id is in the history. If one call of a response needs approval, every call of that response does.
+  with its call id is in the history. If one call of a response needs approval, FICC holds back the response's other
+  calls: they are neither streamed nor run (observed while writing T23, D18).
   `FunctionInvokingChatClient.CurrentContext` (an `AsyncLocal`) holds the call being invoked (`CallContent.CallId`,
   `Arguments`). Agent Framework 1.28's `ChatClientAgent` runs its tools through FICC and passes the approval contents
   through its updates.
@@ -502,6 +503,12 @@ nothing against that. A pending confirmation does not expire: it ends when the u
 (cancelled), starts a new conversation, or leaves the page (nothing is ever sent for it).
 
 **Every run, resumed or not, counts against the run budget and the size limits** as today; the resume run is a run.
+
+**Observed while writing T23: an approval holds back the turn's other calls.** When one call of a turn needs approval,
+FICC in Microsoft.Extensions.AI 11.0.1 holds back the turn's other calls: they are not streamed and not run, contrary
+to what 2.6 first assumed. A turn that calls `list_courses` together with `assign_course` ends with one approval
+request, for `assign_course`, and nothing else. The host's open calls are therefore only the approval-required call.
+The instructions ask for `assign_course` alone in its turn (D21), so nothing is lost.
 
 **D19. The lookup the model needs: `list_courses`.** The model must name the course exactly (D20). `ListCourses(Page
 Page, PageSize PageSize)` (Assistant query), answer `PagedResult<AssistantCourseDto>` with `AssistantCourseDto(Guid
