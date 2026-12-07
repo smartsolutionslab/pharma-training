@@ -41,21 +41,29 @@ internal sealed class UseCaseFunction : AIFunction
     private readonly bool readsOnly;
     private readonly IDispatcher dispatcher;
 
+    /// <summary>
+    /// Whether a call is sent only once the host confirmed it (<see cref="DispatcherTool.ForConfirmedCommand"/>): inside
+    /// an approved invocation, for the call id, name and arguments the host recorded in <see cref="ConfirmedToolCalls"/>.
+    /// </summary>
+    private readonly bool confirmed;
+
     /// <summary>The JSON names of the request's acting persons (<see cref="ActingPersonAttribute"/>), which the caller fills.</summary>
     private readonly IReadOnlyList<string> actingPersons;
 
     public UseCaseFunction(
         Type request,
         IDispatcher dispatcher,
-        string description)
+        string description,
+        bool confirmed = false)
     {
-        var problems = DispatcherTool.Problems(request);
+        var problems = confirmed ? DispatcherTool.ConfirmedCommandProblems(request) : DispatcherTool.Problems(request);
         if (problems.Count > 0) throw new InvalidOperationException(string.Join(" ", problems));
 
         var contracts = DispatcherTool.Contracts(request);
 
         this.request = request;
         this.dispatcher = dispatcher;
+        this.confirmed = confirmed;
         result = contracts[0].GetGenericArguments()[0];
         readsOnly = contracts[0].GetGenericTypeDefinition() == typeof(IQuery<>);
         actingPersons = [.. Json.GetTypeInfo(request).Properties.Where(IsActingPerson).Select(property => property.Name)];
@@ -77,6 +85,11 @@ internal sealed class UseCaseFunction : AIFunction
         CancellationToken cancellationToken)
     {
         Ensure.That(arguments).IsNotNull();
+
+        if (confirmed && !IsConfirmedCall())
+        {
+            return $"Refused: {request.Name} changes state and runs only after the user confirmed this exact call in the agent panel; nothing was sent.";
+        }
 
         var values = new Dictionary<string, object?>(arguments);
         if (actingPersons.Count > 0)
@@ -136,6 +149,17 @@ internal sealed class UseCaseFunction : AIFunction
         await handled;
         return Answer(handled.GetType().GetProperty(nameof(Task<object>.Result))!.GetValue(handled)!);
     }
+
+    /// <summary>
+    /// Whether this invocation is an approved call the host confirmed in this HTTP request, with this tool's name and the
+    /// arguments the call holds, and its confirmation was not used yet; using it here uses it up.
+    /// </summary>
+    private bool IsConfirmedCall() =>
+        FunctionInvokingChatClient.CurrentContext?.CallContent is { } call
+        && ConfirmedToolCalls.TryConsume(
+            call.CallId,
+            Name,
+            call.Arguments ?? new Dictionary<string, object?>());
 
     /// <summary>The arguments did not become the request: the model is told why, and the request is not sent.</summary>
     private string Refused(Exception exception) => $"The arguments are not a {request.Name}: {exception.Message}";

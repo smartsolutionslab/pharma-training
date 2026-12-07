@@ -32,33 +32,41 @@ public static class DispatcherTool
     }
 
     /// <summary>
+    /// The command <typeparamref name="TCommand"/> as a tool the model may call but the function-invoking client runs
+    /// only once the user approved the call in the agent panel (docs/adr/0059): an <see cref="ApprovalRequiredAIFunction"/>
+    /// named and described as <see cref="For"/> would make it. Even an approved call is sent only when the host confirmed
+    /// that exact call, name and arguments, in this HTTP request (<see cref="ConfirmedToolCalls"/>), and only once.
+    /// </summary>
+    /// <param name="dispatcher">Sends each confirmed call's command to its handler.</param>
+    /// <param name="description">What the command does, for the model: it reads this to decide when to call the tool.</param>
+    public static AIFunction ForConfirmedCommand<TCommand>(
+        IDispatcher dispatcher,
+        string description)
+        where TCommand : class
+    {
+        Ensure.That(dispatcher).IsNotNull();
+        Ensure.That(description).IsNotNullOrWhiteSpace();
+
+        return new ApprovalRequiredAIFunction(new UseCaseFunction(
+            typeof(TCommand),
+            dispatcher,
+            description,
+            confirmed: true));
+    }
+
+    /// <summary>
     /// What keeps a type from becoming a tool, empty when nothing does: the one definition <see cref="For"/> and the
     /// architecture rule share, so the build fails on what would fail when the agent is created.
     /// </summary>
-    public static IReadOnlyList<string> Problems(Type request)
-    {
-        Ensure.That(request).IsNotNull();
+    public static IReadOnlyList<string> Problems(Type request) => RequestProblems(request, confirmed: false);
 
-        List<string> problems = [];
-        var contracts = Contracts(request);
-        if (request.IsAbstract || contracts.Count != 1)
-        {
-            problems.Add($"{request.FullName} is not a command or a query; an agent's tool is a record that implements ICommand<T> or IQuery<T>.");
-        }
-        else if (contracts[0].GetGenericTypeDefinition() == typeof(ICommand<>))
-        {
-            problems.Add($"{request.FullName} is a command: only queries are tools until the agent panel confirms a command first (docs/adr/0059).");
-        }
-
-        problems.AddRange(ActingPersons(request)
-            .Where(property => property.PropertyType != typeof(Guid) && !IsGuidValueObject(property.PropertyType))
-            .Select(property => $"{request.FullName} has the acting person {property.Name} of type {property.PropertyType.Name}, which no caller's subject can become: an acting person is a Guid or a value object over one, IValueObject<Guid> with public static {property.PropertyType.Name} From(Guid value)."));
-        problems.AddRange(NestedActingPersons(request, string.Empty, [])
-            .Select(path => $"{request.FullName} has the acting person {path} inside a value it holds, where the tool cannot write the caller's subject, so the model would choose it: an acting person is one of the request's own properties. Move it there, or mark it [ChosenPerson] if the caller may name someone else and the handler checks that."));
-        problems.AddRange(OptionsInCollections(request, string.Empty, [])
-            .Select(property => $"{request.FullName} has an Option inside a collection or dictionary at {property}: a tool's schema describes an absent value only as a property of its own (required, null when absent), so make it one or leave the Option out."));
-        return problems;
-    }
+    /// <summary>
+    /// What keeps a type from becoming a tool through <see cref="ForConfirmedCommand"/>, empty when nothing does: the
+    /// checks of <see cref="Problems"/>, except that the request must be a command, since a query needs no confirmation.
+    /// </summary>
+    public static IReadOnlyList<string> ConfirmedCommandProblems(Type request) => RequestProblems(
+        request,
+        confirmed: true);
 
     /// <summary>
     /// Whether the property names the person the request acts for: it, or the constructor parameter of its name (a
@@ -102,6 +110,38 @@ public static class DispatcherTool
     /// <summary>The <c>ICommand&lt;T&gt;</c> or <c>IQuery&lt;T&gt;</c> the type implements.</summary>
     internal static IReadOnlyList<Type> Contracts(Type request) =>
         [.. request.GetInterfaces().Where(contract => contract.IsGenericType && Requests.Contains(contract.GetGenericTypeDefinition()))];
+
+    /// <summary>The problems of a request as <see cref="For"/> (a query) or <see cref="ForConfirmedCommand"/> (a command) would make it a tool.</summary>
+    private static List<string> RequestProblems(
+        Type request,
+        bool confirmed)
+    {
+        Ensure.That(request).IsNotNull();
+
+        List<string> problems = [];
+        var contracts = Contracts(request);
+        if (request.IsAbstract || contracts.Count != 1)
+        {
+            problems.Add($"{request.FullName} is not a command or a query; an agent's tool is a record that implements ICommand<T> or IQuery<T>.");
+        }
+        else if (!confirmed && contracts[0].GetGenericTypeDefinition() == typeof(ICommand<>))
+        {
+            problems.Add($"{request.FullName} is a command: a command is a tool only through DispatcherTool.ForConfirmedCommand, which the agent panel confirms first (docs/adr/0059).");
+        }
+        else if (confirmed && contracts[0].GetGenericTypeDefinition() == typeof(IQuery<>))
+        {
+            problems.Add($"{request.FullName} is a query: a query needs no confirmation; make it a tool with DispatcherTool.For.");
+        }
+
+        problems.AddRange(ActingPersons(request)
+            .Where(property => property.PropertyType != typeof(Guid) && !IsGuidValueObject(property.PropertyType))
+            .Select(property => $"{request.FullName} has the acting person {property.Name} of type {property.PropertyType.Name}, which no caller's subject can become: an acting person is a Guid or a value object over one, IValueObject<Guid> with public static {property.PropertyType.Name} From(Guid value)."));
+        problems.AddRange(NestedActingPersons(request, string.Empty, [])
+            .Select(path => $"{request.FullName} has the acting person {path} inside a value it holds, where the tool cannot write the caller's subject, so the model would choose it: an acting person is one of the request's own properties. Move it there, or mark it [ChosenPerson] if the caller may name someone else and the handler checks that."));
+        problems.AddRange(OptionsInCollections(request, string.Empty, [])
+            .Select(property => $"{request.FullName} has an Option inside a collection or dictionary at {property}: a tool's schema describes an absent value only as a property of its own (required, null when absent), so make it one or leave the Option out."));
+        return problems;
+    }
 
     /// <summary>The properties, by path (<c>Filter.Amounts</c>), whose type holds an Option as a collection's element or a dictionary's value.</summary>
     private static IEnumerable<string> OptionsInCollections(
