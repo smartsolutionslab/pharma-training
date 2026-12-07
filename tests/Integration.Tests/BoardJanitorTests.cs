@@ -18,6 +18,9 @@ public class BoardJanitorTests
     // The executor every claim commit of the stub names (its Agent-Executor trailer), and the board shows by default.
     private const string Executor = "claude-cloud/lane-backend";
 
+    /// <summary>Who posts next.sh's claim comments in these tests: a person who can push to the repository.</summary>
+    private const string Developer = "developer";
+
     // 2026-12-03T00:00:00Z, the janitor's "now" in every test (BOARD_NOW).
     private const long Now = 1796256000;
 
@@ -694,6 +697,76 @@ public class BoardJanitorTests
     }
 
     /// <summary>
+    /// #660, point 1: a board with more items than one read returns is a failed read, never "no status". An issue whose item
+    /// lies past the limit read as not on the board, and its claim overwrote the Status a person set on every run.
+    /// </summary>
+    [Fact]
+    public async Task A_board_larger_than_one_read_writes_no_field()
+    {
+        using var board = await Board.CreateAsync();
+        board.ItemsBefore(1000);
+        board.Claimed(130, "In Review");
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        board.Field(130, "status").ShouldBe("In Review");
+        board.Writes().ShouldNotContain(write => write.StartsWith("project ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// #660, point 4: only a claim comment by someone who can push names an executor the janitor may clear. Anyone who can
+    /// comment could otherwise add a person's own Executor to that set.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_comment_by_someone_who_cannot_push_does_not_make_an_executor_the_scripts()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", executor: "a-person", labelled: false);
+        board.ClaimCommentBy(130, "stranger", "read", "a-person");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Field(130, "executor").ShouldBe("a-person");
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>#660, point 4: a claim comment by someone who can push still names an executor the janitor clears.</summary>
+    [Fact]
+    public async Task A_claim_comment_by_someone_who_can_push_makes_an_executor_the_scripts()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", executor: "claude-cloud/lane-frontend", labelled: false);
+        board.ClaimCommentBy(130, "colleague", "write", "claude-cloud/lane-frontend");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Field(130, "executor").ShouldBeNull();
+    }
+
+    /// <summary>
+    /// #660, point 5: an executor is a value, whatever it reads. One named <c>keep</c> or <c>clear</c> is written as any
+    /// other, never taken for the janitor's own instruction to keep or clear the field.
+    /// </summary>
+    [Theory]
+    [InlineData("keep")]
+    [InlineData("clear")]
+    public async Task An_executor_named_like_an_instruction_is_written_as_a_value(string executor)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed", executor: string.Empty);
+        await board.PushBranchAsync("agent/130", "chore(board): claim #130", Now - 600, executor);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Field(130, "executor").ShouldBe(executor);
+    }
+
+    /// <summary>
     /// A repository holding the board scripts, its bare <c>origin</c> with a <c>main</c> branch, and a stub <c>gh</c> that
     /// answers <c>gh api &lt;path&gt;</c> and <c>gh project ...</c> reads from files (404 where none, 500 for
     /// "unavailable") and appends every write to a log, one line each.
@@ -705,6 +778,7 @@ public class BoardJanitorTests
         private readonly string answers;
         private readonly string log;
         private readonly bool project;
+        private readonly Dictionary<int, JsonArray> claimComments = [];
         private readonly JsonArray items = [];
         private readonly JsonArray pullRequests = [];
 
@@ -805,11 +879,47 @@ public class BoardJanitorTests
                 Answer(IssuesPage(2), own);
             }
 
-            items.Add(new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status, ["executor"] = executor });
+            var item = new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status };
+            if (executor.Length > 0)
+            {
+                item["executor"] = executor;
+            }
+
+            items.Add(item);
             Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
+            claimComments[number] = [];
+            ClaimCommentBy(number, Developer, "write", Executor);
+        }
+
+        /// <summary>A claim comment on the issue as next.sh posts it, by a person with the given permission on the repository.</summary>
+        public void ClaimCommentBy(
+            int number,
+            string login,
+            string permission,
+            string executor)
+        {
+            claimComments[number].Add(new JsonObject
+            {
+                ["body"] = $"<!-- board:claim -->\nClaimed by `{executor}` on branch `agent/{number}`.",
+                ["user"] = new JsonObject { ["login"] = login },
+            });
             Answer(
                 $"repos/{Repository}/issues/{number}/comments?per_page=100&page=1",
-                new JsonArray(new JsonObject { ["body"] = $"<!-- board:claim -->\nClaimed by `{Executor}` on branch `agent/{number}`." }));
+                claimComments[number].DeepClone());
+            Answer(
+                $"repos/{Repository}/collaborators/{login}/permission",
+                new JsonObject { ["permission"] = permission });
+        }
+
+        /// <summary>Puts the given number of items of other, closed issues in Done ahead of the issues claimed after it.</summary>
+        public void ItemsBefore(int count)
+        {
+            for (var other = 0; other < count; other++)
+            {
+                items.Add(new JsonObject { ["id"] = $"item-other-{other}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{5000 + other}" }, ["status"] = "Done" });
+            }
+
+            Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
         }
 
         /// <summary>The labels the issue holds now, after every write the stub applied.</summary>
@@ -854,9 +964,10 @@ public class BoardJanitorTests
         public async Task PushBranchAsync(
             string branch,
             string subject,
-            long time)
+            long time,
+            string executor = Executor)
         {
-            var commit = await CommitAsync(subject, time);
+            var commit = await CommitAsync(subject, time, executor: executor);
             await GitAsync("push", "--quiet", "origin", $"{commit}:refs/heads/{branch}");
             Answer(
                 $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
@@ -1070,7 +1181,8 @@ public class BoardJanitorTests
         private async Task<string> CommitAsync(
             string subject,
             long time,
-            string parent = "main")
+            string parent = "main",
+            string executor = Executor)
         {
             var date = $"@{time} +0000";
             var start = new ProcessStartInfo("git")
@@ -1080,7 +1192,7 @@ public class BoardJanitorTests
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
-            foreach (var argument in new[] { "commit-tree", "main^{tree}", "-p", parent, "-m", $"{subject}\n\nAgent-Executor: {Executor}" })
+            foreach (var argument in new[] { "commit-tree", "main^{tree}", "-p", parent, "-m", $"{subject}\n\nAgent-Executor: {executor}" })
             {
                 start.ArgumentList.Add(argument);
             }
@@ -1213,7 +1325,23 @@ public class BoardJanitorTests
                         if [ -f "$GH_STUB_ANSWERS/item-list-fails-from" ] && [ "$count" -ge "$(cat "$GH_STUB_ANSWERS/item-list-fails-from")" ]; then
                           echo "gh: Resource not accessible by integration (HTTP 403): item-list" >&2; exit 1
                         fi
-                        answer project/items
+                        # As gh does: at most --limit items (30 without it), and how many the board holds in all.
+                        limit=30
+                        while [ $# -gt 0 ]; do
+                          if [ "$1" = --limit ]; then limit="$2"; fi
+                          shift
+                        done
+                        answer project/items | jq --argjson limit "$limit" '{items: .items[:$limit], totalCount: (.items | length)}'
+                        ;;
+                      item-add)
+                        # As GitHub does for an issue already on the board: the existing item.
+                        url=""
+                        while [ $# -gt 0 ]; do
+                          if [ "$1" = --url ]; then url="$2"; fi
+                          shift
+                        done
+                        echo "project item-add $url" >> "$GH_STUB_LOG"
+                        answer project/items | jq -c --arg url "$url" '[.items[] | select(.content.url == $url)][0] // {id: "item-new"} | {id}'
                         ;;
                       field-list) answer project/fields ;;
                       view) echo '{"id":"project"}' ;;

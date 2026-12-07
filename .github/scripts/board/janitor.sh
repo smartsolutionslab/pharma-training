@@ -70,7 +70,18 @@ claim_executors() {
     return 0
   fi
   comments="$(board_pages "repos/$repo/issues/$issue/comments")" || return 1
-  jq -r '.[].body // "" | select(startswith("<!-- board:claim -->")) | capture("Claimed by `(?<executor>[^`]+)`").executor' <<< "$comments"
+  # Only a claim comment by someone who can push names a claim's executor: anyone who can comment could otherwise add a
+  # person's own Executor to the set the janitor may clear (#660). next.sh posts as whoever runs it, so that is the test.
+  local login permission
+  for login in $(jq -r '.[] | select((.body // "") | startswith("<!-- board:claim -->")) | .user.login // empty' <<< "$comments" | sort -u); do
+    permission="$(gh api "repos/$repo/collaborators/$(board_uri "$login")/permission" | jq -r .permission)" || return 1
+    case "$permission" in
+      admin | maintain | write)
+        jq -r --arg login "$login" '.[] | select(.user.login == $login) | .body // ""
+          | select(startswith("<!-- board:claim -->")) | capture("Claimed by `(?<executor>[^`]+)`").executor' <<< "$comments"
+        ;;
+    esac
+  done
 }
 
 # The executor of the newest claim reachable from the head; the head's own without a claim commit.
@@ -83,8 +94,8 @@ claim_executor() {
   echo "$executor"
 }
 
-# The field writes that bring the item $4's Status $2 and Executor $3 of issue $1 to the targets (want_status,
-# want_executor), one per line in the order to apply them: "status <value>", "executor <value>", or "executor" to clear
+# The field writes that bring the item $4's Status $2 and Executor $3 of issue $1 to the targets (want_status, and
+# executor_target: keep, clear, or set to want_executor), one per line in the order to apply them: "status <value>", "executor <value>", or "executor" to clear
 # it. Only what the scripts own is written: a Status of none, Todo, Claimed or Blocked (In Progress, In Review, Done and
 # anything else are a person's), and an Executor that is empty or one a claim of this issue named. An issue not on the
 # board is put there only by a claim, as next.sh does: an ended claim without an item needs none.
@@ -114,7 +125,7 @@ field_writes() {
 # The Executor write field_writes needs for Executor $2 of issue $1, or nothing.
 executor_write() {
   local issue="$1" executor="$2" owned
-  case "$want_executor" in
+  case "$executor_target" in
     keep) ;;
     clear)
       if [ -n "$executor" ]; then
@@ -124,7 +135,7 @@ executor_write() {
         fi
       fi
       ;;
-    *)
+    set)
       if [ "$executor" != "$want_executor" ]; then
         if [ -z "$executor" ]; then
           echo "executor $want_executor"
@@ -157,7 +168,7 @@ apply_writes() {
 # Derives the issue's label and fields from its lock. Returns 0 when settled, 1 when it left the issue to the next run (a
 # read or write failed, or the branch kept moving), never ending the run.
 reconcile() {
-  local issue="$1" round issue_state escalated labelled assigned want_label want_status want_executor
+  local issue="$1" round issue_state escalated labelled assigned want_label want_status want_executor executor_target
   local writes known state item status executor pulls outcome lapsed=false lapsed_branch="" freed=false
   local before_branch before_head before_lock wrote fields_failed
   for round in 1 2 3; do
@@ -202,16 +213,18 @@ reconcile() {
       fi
       want_label=true
       want_status=Claimed
+      # The executor is a value, never an instruction: one named keep or clear is written as any other (#660).
       want_executor="$(claim_executor "$issue" "$head")" || return 1
-      [ -n "$want_executor" ] || want_executor=keep
+      executor_target=set
+      [ -n "$want_executor" ] || executor_target=keep
     else
       want_label=false
       if [ "$escalated" = true ]; then
         want_status=Blocked
-        want_executor=keep
+        executor_target=keep
       else
         want_status=Todo
-        want_executor=clear
+        executor_target=clear
       fi
     fi
 
