@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
@@ -13,10 +14,10 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 
 /// <summary>
 /// The HTTP request the assistant's tools run in during an eval: a signed-in user, and the endpoints that send the
-/// three tools' requests as the module maps them, each requiring a signed-in user alone:
+/// four queries' requests as the module maps them, each requiring a signed-in user alone:
 /// <c>GET /assistant/course-content</c> (<see cref="SearchCourseContent"/>), <c>GET /assistant/my-open-courses</c>
-/// (<see cref="ListMyOpenCourses"/>) and <c>GET /assistant/pharmacies/{pharmacyId}/overdue-courses</c>
-/// (<see cref="ListTeamOverdueCourses"/>). An agent's tool is sent only for a caller whose access it can check, so
+/// (<see cref="ListMyOpenCourses"/>), <c>GET /assistant/pharmacies/{pharmacyId}/overdue-courses</c>
+/// (<see cref="ListTeamOverdueCourses"/>) and <c>GET /assistant/courses</c> (<see cref="ListCourses"/>). An agent's tool is sent only for a caller whose access it can check, so
 /// without them every call is refused.
 /// Every tool call until it is disposed sees it.
 /// </summary>
@@ -29,7 +30,8 @@ public sealed class AssistantEvalCaller : IDisposable
         var endpoints = new DefaultEndpointDataSource(
             Endpoint<SearchCourseContent>("/assistant/course-content", 0),
             Endpoint<ListMyOpenCourses>("/assistant/my-open-courses", 1),
-            Endpoint<ListTeamOverdueCourses>("/assistant/pharmacies/{pharmacyId:guid}/overdue-courses", 2));
+            Endpoint<ListTeamOverdueCourses>("/assistant/pharmacies/{pharmacyId:guid}/overdue-courses", 2),
+            Endpoint<ListCourses>("/assistant/courses", 3));
         services = new ServiceCollection()
             .AddLogging()
             .AddAuthorizationCore()
