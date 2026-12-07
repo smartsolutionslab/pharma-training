@@ -478,7 +478,9 @@ place (D23), since that ADR names #616 as where it changes.
      sees it. A run without `resume` is treated as today: its open calls are answered as interrupted.
    - A `resolved` entry's `toolCall.name` must equal the open call's name and its `arguments` must equal the open call's
      arguments as JSON values (objects compared by property name, ordinal, regardless of order; arrays in order; numbers
-     by value; strings ordinal). Otherwise **409 `agents.confirmation-mismatch`**, and nothing runs.
+     by value; strings ordinal). Otherwise **409 `agents.confirmation-mismatch`**, and nothing runs. A decline
+     (`approved: false`) runs nothing, so it must still be a well-formed entry naming an open call but its name and
+     arguments are not compared, and it is never confirmed.
    - Then the host rebuilds what it passes on: the browser's declared `tools` are dropped (so AGUI.Server never treats
      a tool of the agent as the browser's and suppresses the interrupt); for each `resolved` entry, the open call is
      removed from the history (its assistant message is dropped when nothing else is left in it), since FICC re-creates

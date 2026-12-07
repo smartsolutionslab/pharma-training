@@ -12,7 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// (<c>cancelled</c>, with <c>metadata.toolCallId</c>), names an open call, answers no call another entry answers, and
 /// together they answer every open call; otherwise the run is refused as <see cref="AgentConfirmationInvalid"/>. An
 /// approval whose name or arguments (as JSON values) differ from its open call's is refused as
-/// <see cref="AgentConfirmationMismatch"/>. A run without <c>resume</c> passes as before, its open calls answered as
+/// <see cref="AgentConfirmationMismatch"/>; a decline runs nothing, so its name and arguments are not compared and it
+/// is never confirmed. A run without <c>resume</c> passes as before, its open calls answered as
 /// interrupted.
 /// What it passes on has no tools the browser declares; no approved or declined call in the history, which the
 /// function-invoking client re-creates from the approval kept in <c>resume</c>; and, for a cancelled call, the result
@@ -44,7 +45,7 @@ public static class AgentConfirmations
         if (entries.Count > 0 && answers.Count != open.Count) return Invalid();
 
         List<Answer> resolved = [.. answers.Values.Where(answer => !answer.Cancelled)];
-        if (resolved.Any(answer => !Matches(open[answer.CallId], answer))) return Mismatch();
+        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer))) return Mismatch();
 
         HashSet<AGUIToolCall> removed = [.. resolved.Select(answer => open[answer.CallId])];
         Dictionary<string, string> results = [with(StringComparer.Ordinal)];
