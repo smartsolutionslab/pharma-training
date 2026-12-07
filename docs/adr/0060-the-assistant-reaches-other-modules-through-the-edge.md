@@ -49,9 +49,10 @@ lets reach the model provider from course text to the assignment data below. Ame
   (`src/Services/Assistant/Host/Host.csproj`), which the AppHost's services loop reads
   (`ServiceHostProjects.ActsThroughTheEdge`) to give that service the edge's address by service discovery
   (`EdgeCallers.ReachesTheEdge`), without waiting for the edge, which waits for every service. No module's name is
-  written in the AppHost or the edge. In run mode the address is the edge's endpoint; published, it is the edge's
-  internal Container Apps address, `https://host.internal.<the environment's default domain>`, so the call stays inside
-  the environment.
+  written in the AppHost or the edge. In run mode the address is the edge's endpoint; published, it is the edge's own
+  Container Apps FQDN, `https://host.<the environment's default domain>` (the address Aspire's reference writes as
+  `services__host__https__0`; the edge has external ingress, and `host.internal.` names an app with internal ingress
+  only), so a call from an app of the same environment stays inside it.
 - **This breaks the topology's "events only" rule, for the assistant alone.** It is a synchronous call from one service
   to others, through the edge, as the caller. No other module calls another service; a module that needs to is a
   decision of its own, recorded like this one. Integration events stay the way modules tell each other what happened.
@@ -80,8 +81,8 @@ lets reach the model provider from course text to the assignment data below. Ame
   the model says it cannot answer that part; general questions still work.
 - **Each new tool costs a query, an endpoint, an adapter method and a DTO in the assistant**, and a new kind of personal
   data sent to the model is a decision that extends this ADR.
-- **Published, the assistant reaches the edge at `https://host.internal.<domain>`.** This has not yet been tried
-  against a real Azure deployment; the README's "What to check after the first deploy" says what to observe, and what
-  is observed is recorded on #616.
+- **Published, the assistant reaches the edge at `https://host.<domain>`, the edge's own FQDN.** This has not yet been
+  tried against a real Azure deployment; the README's "What to check after the first deploy" says what to observe, and
+  what is observed is recorded on #616.
 - Part C of #616 adds to this ADR the one POST the assistant sends (assigning a course, one attempt, the capability
   checked by Compliance) and its limit on personal data.
