@@ -27,7 +27,7 @@
   with the one before it, not with every earlier one: when A reads a column, B stops reading it and C drops it, each
   migration is expand and contract and yet A cannot run against C's schema. So a rollback may go back only as far as no
   contracting migration since (one that drops, renames or changes what exists) removes something the target still
-  reads; step 1 lists them, and one there means the release before it is as far back as the rollback goes, or it rolls
+  reads; step 2 lists them, and one there means the release before it is as far back as the rollback goes, or it rolls
   forward instead.
 - **Data comes back only by a point-in-time restore** into a new Flexible Server (README "Roll back"), which is a change
   of its own, never part of a rollback.
@@ -49,32 +49,55 @@
 
 ## Steps
 
-`<rg>` is the environment's `AZURE_RESOURCE_GROUP`. `<deployed>` is the commit the environment runs, and `<commit>` the
-release to go back to, both commits a successful deploy ran: `gh api
-"repos/<owner>/<repository>/actions/workflows/deploy.yml/runs?status=success&per_page=10" --jq '.workflow_runs[] |
-"\(.head_sha) \(.created_at) \(.head_branch)"'` (the newest is `<deployed>`; staging and production may differ, so read
-the run that deployed the environment you roll back).
+`<rg>` is the environment's `AZURE_RESOURCE_GROUP`, `<owner>/<repository>` this repository, `<env>` `staging` or
+`production`, and `<commit>` the release to go back to, a commit that environment's job deployed successfully.
 
-1. **Can it go back that far?** Compare `<commit>` with `<deployed>`, never with `main`, which may hold what no
-   environment runs yet. No migration added since may contract what `<commit>` still reads, and Keycloak's image, tag or
-   pinned digest may not have changed:
+1. **What has the environment run since `<commit>`?** Not `main`, which may hold what no environment runs yet, and not
+   only successful runs: a run whose staging job succeeded and production job failed still put staging on its commit,
+   and a failed job may have deployed part of its release. Every commit the environment's job ran, newest first, with
+   how it ended:
 
    ```bash
-   git diff --name-only --diff-filter=AM <commit>..<deployed> -- 'src/Modules/*/*.Infrastructure/Migrations/*.cs' \
-     | grep -v -e '\.Designer\.cs$' -e 'ModelSnapshot\.cs$' \
-     | while read -r f; do
-         awk '/override void Up\(/ { up = 1 } /override void Down\(/ { up = 0 } up' "$f" \
-           | grep -qE 'Drop(Column|Table|Index|ForeignKey|PrimaryKey)|Rename(Column|Table|Index)|AlterColumn|Sql\(' && echo "$f"
-       done
-   git diff --stat <commit>..<deployed> -- src/MigrationRunner src/BuildingBlocks/Persistence src/BuildingBlocks/Rag
-   git diff <commit>..<deployed> -- src/AppHost/Wiring/KeycloakPublishing.cs | grep -E '^[-+].*const string (Image|Tag|PinnedImage)'
+   REPO=<owner>/<repository> ENV=<env>
+   for run in $(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?per_page=50" --jq '.workflow_runs[].id'); do
+     gh api "repos/$REPO/actions/runs/$run/jobs" \
+       --jq ".jobs[] | select(.name == \"$ENV\" and .conclusion != null and .conclusion != \"skipped\") | \"$run \(.conclusion) \(.started_at)\""
+   done | while read -r run conclusion started; do
+     echo "$(gh api "repos/$REPO/actions/runs/$run" --jq .head_sha) $conclusion $started"
+   done
    ```
 
-   The first lists every migration since whose `Up` drops, renames or changes something, or runs SQL of its own (its `Down` always drops what it made, so only `Up` is read): read each
-   one, and if it takes away what `<commit>` reads, `<commit>` is too far back. The second lists changes to what creates
-   roles, schemas and vector tables outside the migrations: read them the same way. The third answers nothing when
-   Keycloak's image is the same, digest included.
-2. **Deploy it**, as someone the tag ruleset lets create `deploy/*` tags:
+   Every commit listed above `<commit>`'s own successful run, failed ones included, is one the environment may run
+   parts of; call them `<deployed…>`.
+2. **Can it go back that far?** For each of them, no migration added since `<commit>` may contract what `<commit>` still
+   reads, and Keycloak's image, tag or pinned digest may not have changed. The migrations are read from each commit in
+   Git, never from the working tree, which may be checked out anywhere; a commit or file that cannot be read counts as
+   unsafe:
+
+   ```bash
+   set -o pipefail
+   for D in <deployed…>; do
+     git cat-file -e "$D^{commit}" || { echo "$D: not in this clone (git fetch): unsafe"; continue; }
+     git diff --name-only --diff-filter=AM "<commit>..$D" -- 'src/Modules/*/*.Infrastructure/Migrations/*.cs' \
+       | grep -v -e '\.Designer\.cs$' -e 'ModelSnapshot\.cs$' \
+       | while read -r f; do
+           if ! up="$(git show "$D:$f" | awk '/override void Up\(/ { up = 1 } /override void Down\(/ { up = 0 } up')"; then
+             echo "$D: cannot read $f: unsafe"
+           elif printf '%s\n' "$up" | grep -qE 'Drop(Column|Table|Index|ForeignKey|PrimaryKey)|Rename(Column|Table|Index)|AlterColumn|Sql\('; then
+             echo "$D: $f contracts: read it"
+           fi
+         done
+     git diff --stat "<commit>..$D" -- src/MigrationRunner src/BuildingBlocks/Persistence src/BuildingBlocks/Rag | sed "s|^|$D: |"
+     git diff "<commit>..$D" -- src/AppHost/Wiring/KeycloakPublishing.cs \
+       | grep -E '^[-+].*const string (Image|Tag|PinnedImage)' | sed "s|^|$D: Keycloak changed: |"
+   done
+   ```
+
+   A migration that contracts is read: if it takes away what `<commit>` reads, `<commit>` is too far back (its `Down`
+   always drops what it made, so only `Up` is read). The persistence code listed, which creates roles, schemas and vector
+   tables outside the migrations, is read the same way. Any `unsafe` or `Keycloak changed` line ends the rollback: roll
+   forward instead.
+3. **Deploy it**, as someone the tag ruleset lets create `deploy/*` tags:
 
    ```bash
    git tag deploy/rollback-<yyyymmdd> <commit>
@@ -83,7 +106,7 @@ the run that deployed the environment you roll back).
    gh workflow run deploy.yml --ref deploy/rollback-<yyyymmdd> -f production=true  # staging, then production
    ```
 
-3. **Check it runs.** Every app's active revision is the new one, and X1 passes against it (x1-staging starts on its
+4. **Check it runs.** Every app's active revision is the new one, and X1 passes against it (x1-staging starts on its
    own only after a deploy on `main`, so start it at the tag):
 
    ```bash
@@ -91,7 +114,7 @@ the run that deployed the environment you roll back).
    gh workflow run x1-staging.yml --ref deploy/rollback-<yyyymmdd>
    ```
 
-4. **Look at what waits**, in both places. In each module's database ("Operators inside the network" in the README):
+5. **Look at what waits**, in both places. In each module's database ("Operators inside the network" in the README):
    `SELECT message_type, count(*) FROM wolverine.wolverine_dead_letters WHERE NOT replayable GROUP BY message_type;`.
    On Service Bus, the subscriptions nothing reads while the earlier release runs:
 
@@ -104,7 +127,7 @@ the run that deployed the environment you roll back).
    ```
 
    Keep both; after rolling forward the subscriptions are read again, and the dead letters are replayed.
-5. **Roll forward** with an ordinary deploy of `main` once it is fixed, then replay what step 4 found
+6. **Roll forward** with an ordinary deploy of `main` once it is fixed, then replay what step 5 found
    (`UPDATE wolverine.wolverine_dead_letters SET replayable = true WHERE message_type = '<type>';`) and delete the tag
    (`git push origin :deploy/rollback-<yyyymmdd>`).
 
