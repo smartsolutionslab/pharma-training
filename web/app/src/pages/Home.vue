@@ -2,8 +2,10 @@
 import { computed, nextTick, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
+import AgentPanel from '@/agents/AgentPanel.vue';
 import type { OrganisationMembershipRole } from '@/api/generated';
 import { Button } from '@/components/ui/button';
+import { useAssistantContext } from '@/modules/assistant/useAssistantContext';
 import { useCanReach } from '@/shell/useCanReach';
 import { useCurrentPharmacy } from '@/shell/useCurrentPharmacy';
 import HomeEditorialWork from './HomeEditorialWork.vue';
@@ -29,6 +31,12 @@ const hasNoPharmacy = computed(() => status.value === 'ready' && memberships.val
 const forEmployees = useCanReach('employee');
 const forManagers = useCanReach('manager');
 const forEditors = useCanReach('editor');
+// The AI assistant (#617), the page's main element, for every signed-in user: the same panel as the assistant's page,
+// whose runs carry the pharmacy the user works in. It starts once that is known: the memberships loaded, and with
+// several of them one chosen. What the agent may do the host's policies decide, and the user confirms its writes.
+const assistantStarts = computed(() => status.value === 'ready' && !asksForPharmacy.value);
+const { state, describeArgument } = useAssistantContext();
+const assistantHeadingId = useId();
 const headingId = useId();
 const noPharmacyHeadingId = useId();
 const title = ref<HTMLHeadingElement | null>(null);
@@ -44,8 +52,17 @@ async function chooseAndFocus(id: string) {
 <template>
   <main class="flex flex-col gap-6">
     <h1 ref="title" tabindex="-1" class="text-title focus:outline-none">{{ t('app.name') }}</h1>
-    <!-- Kept for the AI assistant (#617), the page's main element once it comes; empty, it takes no room. -->
-    <div data-slot="assistant" class="empty:hidden"></div>
+    <!-- The AI assistant (#617), the page's main element; until it starts, the slot is empty and takes no room. -->
+    <div data-slot="assistant" class="empty:hidden">
+      <section
+        v-if="assistantStarts"
+        :aria-labelledby="assistantHeadingId"
+        class="flex min-w-0 flex-col rounded-xl border bg-card text-card-foreground shadow-elevation-1"
+      >
+        <h2 :id="assistantHeadingId" class="px-4 pt-4 text-body font-semibold">{{ t('home.assistant.title') }}</h2>
+        <AgentPanel agent="assistant" :state="state" :describe-argument="describeArgument" />
+      </section>
+    </div>
     <section v-if="asksForPharmacy" :aria-labelledby="headingId" class="flex flex-col gap-2">
       <h2 :id="headingId" class="text-body font-semibold">{{ t('home.choosePharmacy') }}</h2>
       <ul class="flex flex-col gap-2">

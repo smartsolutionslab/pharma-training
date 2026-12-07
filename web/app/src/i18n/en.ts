@@ -69,6 +69,9 @@ export const en: MessageSchema = {
     development: 'dev',
   },
   home: {
+    assistant: {
+      title: 'AI assistant',
+    },
     choosePharmacy: 'Choose your pharmacy',
     noPharmacy: {
       title: 'No pharmacy yet',
@@ -166,6 +169,7 @@ export const en: MessageSchema = {
     decline: 'Decline {tool}',
     confirming: 'Awaiting your confirmation',
     confirmationAsked: 'The assistant asks you to confirm {tool}.',
+    unavailable: 'The assistant is unavailable.',
   },
   assistant: {
     manage: 'Manage',
