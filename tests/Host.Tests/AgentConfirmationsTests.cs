@@ -102,6 +102,25 @@ public class AgentConfirmationsTests
         Approval(true, "call-1", "record_words", """{ "text": "one two three", "times": 2.0 }"""),
     ];
 
+    /// <summary>Declines of the open call whose name or arguments differ from it: a decline runs nothing.</summary>
+    public static TheoryData<string> MismatchedDeclines { get; } =
+    [
+        Approval(false, "call-1", "count_words", TheCallsArguments),
+        Approval(false, "call-1", "record_words", """{ "text": "one two", "times": 2 }"""),
+        Approval(false, "call-1", "record_words", """{ "text": "one two three" }"""),
+        Approval(false, "call-1", "record_words", "{}"),
+    ];
+
+    /// <summary>Declines that are no well-formed tool approval of an open call.</summary>
+    public static TheoryData<string> MalformedDeclines { get; } =
+    [
+        Approval(false, "call-9", "record_words", TheCallsArguments),
+        """{ "interruptId": "approval-call-1", "status": "resolved", "payload": { "approved": false } }""",
+        """{ "interruptId": "approval-call-1", "status": "resolved", "payload": { "approved": false, "toolCall": { "name": "record_words", "arguments": {} } } }""",
+        """{ "interruptId": "approval-call-1", "status": "resolved", "payload": { "approved": false, "toolCall": { "callId": "call-1", "name": "record_words", "arguments": "{}" } } }""",
+        """{ "interruptId": "approval-call-1", "status": "resolved", "payload": { "approved": false, "toolCall": { "callId": "call-1", "arguments": {} } } }""",
+    ];
+
     public static TheoryData<string, string> InvalidResumes { get; } = new()
     {
         // An entry for no open call.
@@ -200,6 +219,46 @@ public class AgentConfirmationsTests
         verified.IsSuccess.ShouldBeFalse();
         verified.Error.Code.ShouldBe("agents.confirmation-mismatch");
         verified.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        context.Items.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(MismatchedDeclines))]
+    public void A_decline_whose_name_or_arguments_differ_from_the_open_call_passes_and_confirms_nothing(string decline)
+    {
+        var context = new DefaultHttpContext();
+
+        var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{decline}]"), context);
+
+        verified.IsSuccess.ShouldBeTrue("a decline runs nothing, so after a mismatch the user can still decline");
+        context.Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_decline_after_a_mismatch_reaches_the_model_and_never_the_command()
+    {
+        using var model = new FakeChatClient("Not recorded.");
+        var handler = new RecordWordsHandler();
+        var decline = Approval(false, "call-1", "record_words", """{ "text": "one two", "times": 2 }""");
+
+        var response = await RunAsync(Input(OneOpenCall, $"[{decline}]"), model, handler);
+
+        response.StatusCode.ShouldBe(StatusCodes.Status200OK, response.Body);
+        handler.Received.ShouldBeEmpty();
+        model.Requests.ShouldHaveSingleItem();
+    }
+
+    [Theory]
+    [MemberData(nameof(MalformedDeclines))]
+    public void A_decline_without_a_well_formed_tool_call_naming_an_open_call_is_refused_as_invalid(string decline)
+    {
+        var context = new DefaultHttpContext();
+
+        var verified = AgentConfirmations.Verify(Input(OneOpenCall, $"[{decline}]"), context);
+
+        verified.IsSuccess.ShouldBeFalse();
+        verified.Error.Code.ShouldBe("agents.invalid-confirmation");
+        verified.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         context.Items.ShouldBeEmpty();
     }
 
