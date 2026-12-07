@@ -54,36 +54,41 @@
 
 1. **What has the environment run since `<commit>`?** Not `main`, which may hold what no environment runs yet, and not
    only successful runs: a run whose staging job succeeded and production job failed still put staging on its commit,
-   and a failed job may have deployed part of its release. Every commit the environment's job ran, newest first, with
-   how it ended:
+   a failed job may have deployed part of its release, and a re-run of an older run deploys again later than runs
+   created after it. Every job that ran in the environment leaves a GitHub deployment, created when it started, so the
+   environment's deployments, newest first, are what it ran, in the order it ran them:
 
    ```bash
    REPO=<owner>/<repository> ENV=<env> TARGET=$(git rev-parse <commit>)
    page=1 found=
    until [ -n "$found" ]; do
-     if ! runs="$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?per_page=100&page=$page" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')"; then
-       echo "could not list deploy runs (page $page): unsafe"; break
+     if ! deployments="$(gh api "repos/$REPO/deployments?environment=$ENV&per_page=100&page=$page" --jq '.[] | "\(.id) \(.sha) \(.created_at)"')"; then
+       echo "could not list $ENV's deployments (page $page): unsafe"; break
      fi
-     [ -n "$runs" ] || { echo "no successful $ENV deploy of $TARGET in the run history: unsafe"; break; }
-     while read -r run sha; do
-       if ! jobs="$(gh api "repos/$REPO/actions/runs/$run/jobs?filter=all&per_page=100" \
-         --jq ".jobs[] | select(.name == \"$ENV\" and .conclusion != null and .conclusion != \"skipped\") | \"\(.conclusion) \(.started_at)\"")"; then
-         echo "$sha could not read run $run's jobs: unsafe"; continue
+     [ -n "$deployments" ] || { echo "no successful deploy.yml deployment of $TARGET to $ENV: unsafe"; break; }
+     while read -r id sha created; do
+       if ! status="$(gh api "repos/$REPO/deployments/$id/statuses?per_page=1" --jq '.[0] | "\(.state) \(.log_url)"')"; then
+         echo "$sha could not read deployment $id: unsafe"; continue
        fi
-       while read -r conclusion started; do
-         [ -n "$conclusion" ] || continue
-         echo "$sha $conclusion $started"
-         [ "$sha" = "$TARGET" ] && [ "$conclusion" = success ] && found=1
-       done <<< "$jobs"
+       read -r state log <<< "$status"
+       echo "$sha $state $created"
+       if [ "$sha" = "$TARGET" ] && [ "$state" = success ]; then
+         run="${log#*/actions/runs/}"; run="${run%%/*}"
+         if ! workflow="$(gh api "repos/$REPO/actions/runs/$run" --jq .path)"; then
+           echo "$sha could not read run $run: unsafe"; continue
+         fi
+         [ "$workflow" = .github/workflows/deploy.yml ] && found=1
+       fi
        [ -z "$found" ] || break
-     done <<< "$runs"
+     done <<< "$deployments"
      page=$((page + 1))
    done
    ```
 
-   It reads every run, a page at a time, and every attempt of each (`filter=all`; a re-run's earlier attempt may have
-   deployed too), until it reaches `<commit>`'s own successful deploy of the environment, the last line; a target the
-   history never deployed successfully ends it with `unsafe`, and so does a listing it could not read: a commit it cannot see is never taken as safe. Every commit listed above that line, failed ones included,
+   It reads the deployments a page at a time until the newest successful one of `<commit>` that a `deploy.yml` run
+   made, the last line; the environment's other jobs (x1-staging, demo-seed-staging) leave deployments too, which only
+   add commits to check. A target never deployed that way ends it with `unsafe`, and so does a listing it could not
+   read: a commit it cannot see is never taken as safe. Every commit listed above the last line, failed ones included,
    is one the environment may run parts of; call them `<deployed…>`.
 2. **Can it go back that far?** For each of them, no migration added since `<commit>` may contract what `<commit>` still
    reads, and Keycloak's image, tag or pinned digest may not have changed. The migrations are read from each commit in
