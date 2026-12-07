@@ -10,8 +10,11 @@ public sealed class AssistantModule : IModule
 {
     public void AddServices(
         IServiceCollection services,
-        IConfiguration configuration) =>
+        IConfiguration configuration)
+    {
         services.AddModuleInfrastructure<AssistantModule>(configuration);
+        services.AddEdgeModules();
+    }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints) =>
         endpoints.MapGroup("/assistant").MapModuleEndpoints<AssistantModule>();

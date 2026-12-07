@@ -4,4 +4,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public static class AssistantFailures
 {
     public static ApiError NothingToCount() => new NothingToCount();
+
+    public static ApiError NoCaller() => new NoCaller();
+
+    public static ApiError ModuleRefused() => new ModuleRefused();
+
+    public static ApiError ModuleNotFound() => new ModuleNotFound();
+
+    public static ApiError ModuleRejected() => new ModuleRejected();
+
+    public static ApiError ModuleLimitReached() => new ModuleLimitReached();
+
+    public static ApiError ModuleUnavailable() => new ModuleUnavailable();
 }
