@@ -76,13 +76,10 @@ const submit = handleSubmit(async (values) => {
 
 const confirming = computed(() => new Set(confirmations.value.map((each) => each.toolCallId)));
 
-/** An argument's value as text: a string as it is, a list of strings joined, anything else as JSON. */
+/** An argument's value as text: a string as it is, anything else as JSON. */
 function shown(value: unknown): string {
   if (typeof value === 'string') {
     return value;
-  }
-  if (Array.isArray(value) && value.every((each) => typeof each === 'string')) {
-    return value.join(', ');
   }
   return JSON.stringify(value) ?? String(value);
 }
@@ -90,6 +87,19 @@ function shown(value: unknown): string {
 /** An argument as the page describes it, or its value as text when the page says nothing of it. */
 function described(tool: string, name: string, value: unknown) {
   return describeArgument?.(tool, name, value) ?? { text: shown(value), blocksConfirm: false };
+}
+
+/**
+ * The items of an argument the page says nothing of and that is a list of strings, shown one per list item, since a
+ * value may hold a comma ("Muster, Max"); undefined for any other argument.
+ */
+function listed(tool: string, name: string, value: unknown): string[] | undefined {
+  if (describeArgument?.(tool, name, value) !== undefined) {
+    return undefined;
+  }
+  return Array.isArray(value) && value.length > 0 && value.every((each) => typeof each === 'string')
+    ? value
+    : undefined;
 }
 
 /** Whether the page leaves the user Decline only for one of the call's arguments. */
@@ -184,7 +194,12 @@ const entries = computed(() => {
           <dt class="font-medium">
             <code>{{ key }}</code>
           </dt>
-          <dd class="break-words whitespace-pre-wrap">{{ described(confirmation.name, key, value).text }}</dd>
+          <dd class="break-words whitespace-pre-wrap">
+            <ul v-if="listed(confirmation.name, key, value)" class="list-inside list-disc">
+              <li v-for="(item, index) in listed(confirmation.name, key, value)" :key="index">{{ item }}</li>
+            </ul>
+            <template v-else>{{ described(confirmation.name, key, value).text }}</template>
+          </dd>
         </template>
       </dl>
       <pre v-else class="text-body break-all whitespace-pre-wrap"><code>{{ confirmation.raw }}</code></pre>
