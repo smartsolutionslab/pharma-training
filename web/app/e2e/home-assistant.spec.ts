@@ -31,6 +31,8 @@ test('the developer asks the assistant on the start page and reads its answer as
 
   expect(response.status()).toBe(200);
   expect((response.request().postDataJSON() as { state?: unknown }).state).toEqual({ pharmacyId: pharmacy.id });
+  // The whole stream, as agent-panel.spec.ts reads it: the search tool may wait on Editorial longer than an assertion.
+  expect(await response.text()).toContain('RUN_FINISHED');
   const messages = assistant.getByRole('list', { name: 'Nachrichten' });
   await expect(messages).toContainText(/The tool said: (\{"passages":|Failed: assistant\.module-unavailable:)/);
   await expect(assistant.getByRole('status')).toContainText('Antwort von assistant: The tool said:');

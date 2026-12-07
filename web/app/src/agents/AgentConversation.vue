@@ -150,7 +150,7 @@ const entries = computed(() => {
           <p class="whitespace-pre-wrap">{{ entry.text }}</p>
         </li>
         <li v-else-if="entry.kind === 'answer'" class="rounded-md bg-muted px-3 py-2">
-          <p class="text-caption font-medium text-muted-foreground">{{ agent }}</p>
+          <p class="text-caption font-medium">{{ agent }}</p>
           <p class="whitespace-pre-wrap">{{ entry.text }}</p>
         </li>
         <li v-else class="rounded-md border px-3 py-2 text-body">
