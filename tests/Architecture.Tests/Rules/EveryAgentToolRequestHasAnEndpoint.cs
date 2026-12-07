@@ -12,10 +12,11 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
 /// An agent's tool requires of its caller what the endpoints that send its request require, so every request a module
-/// makes a tool of with <see cref="DispatcherTool"/><c>.For&lt;TRequest&gt;</c> needs an endpoint marked
-/// <c>.Sends&lt;TRequest&gt;()</c> in the service host of the request's own module, src/Services/&lt;Module&gt;/Host, which
-/// runs that module's agents: without one the tool is refused at every call. It starts every service host and reads its
-/// own endpoint table once in Development and once in Production, and counts an endpoint mapped in either.
+/// makes a tool of with <see cref="DispatcherTool"/><c>.For&lt;TRequest&gt;</c> or
+/// <c>.ForConfirmedCommand&lt;TCommand&gt;</c> needs an endpoint marked <c>.Sends&lt;TRequest&gt;()</c> in the service
+/// host of the request's own module, src/Services/&lt;Module&gt;/Host, which runs that module's agents: without one the
+/// tool is refused at every call. It starts every service host and reads its own endpoint table once in Development and
+/// once in Production, and counts an endpoint mapped in either.
 /// </summary>
 public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
 {
@@ -31,6 +32,7 @@ public sealed class EveryAgentToolRequestHasAnEndpoint : IArchitectureRule
             .SelectMany(assembly => assembly.GetTypes())
             .SelectMany(type => type.GetMethods(EveryAgentToolRequestIsValid.Declared).Cast<MethodBase>().Concat(type.GetConstructors(EveryAgentToolRequestIsValid.Declared)))
             .SelectMany(EveryAgentToolRequestIsValid.ToolRequests)
+            .Select(tool => tool.Request)
             .ToHashSet();
         if (requests.Count == 0) return [];
 

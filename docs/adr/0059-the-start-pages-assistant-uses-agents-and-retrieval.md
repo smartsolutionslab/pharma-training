@@ -116,10 +116,22 @@ as they do to chat.
     | Request | Member | Reason |
     |---|---|---|
     | none yet | | |
-- **Agents' tools only read until the panel can confirm (#628).** A tool's request is a query; the architecture rule
-  `OnlyQueriesAreAgentTools` fails a command made a tool, and `DispatcherTool` refuses one when the agent is created.
-  A command changes state for the user on the model's word, so it needs a confirmation step in the agent panel first;
-  #616 adds that step if it makes a command a tool, and changes this rule and `DispatcherTool` with it.
+- **A command is an agent's tool only behind the panel's confirmation (#616, amending #628).** A module makes a
+  command a tool with `DispatcherTool.ForConfirmedCommand<TCommand>`, never with `For`; the tool is an
+  `ApprovalRequiredAIFunction`, so when the model calls it nothing is sent: the host streams the call and ends the run
+  with an AG-UI interrupt for it. The panel shows the tool's name and every argument as text and asks the user to
+  confirm or decline. The next run answers the interrupt in `resume`: `approved: true` or `false` with the call, or
+  `cancelled` when the user writes something else. The host reads an approval from `resume` alone, never from the
+  messages or `state`, and only for a call the conversation's last assistant turn left open, with the same name and
+  the same arguments; anything else refuses the run (400 `agents.invalid-confirmation`, 409
+  `agents.confirmation-mismatch`) before any tool runs. It records the confirmed calls for that request, and a
+  confirmed command's tool refuses a call the host did not confirm there, once per confirmation, so neither the model
+  nor a library change can run a command unconfirmed. A declined or cancelled call gets a result saying so and sends
+  nothing. A confirmation has no time limit and no signature: it can only run the exact call the user was shown, and
+  the handler that runs it checks the caller's rights then. `OnlyQueriesAreAgentTools` fails a command made a tool
+  with `For` and a query made one with `ForConfirmedCommand`, and `DispatcherTool` refuses both when the agent is
+  created. Only an agent the panel runs holds a confirmed command; one run without the panel (`POST
+  /assistant/answers`) is given queries only.
 - **Every user has a budget of agent runs** (as the editorial model endpoints do, ADR 0020). One run may call the model
   several times through its tools, so `POST /<module>/agents/{name}` counts each run against the caller's limit,
   `agents.run`: 20 a minute and 300 a day unless `Agents:Limits:PerMinute` and `Agents:Limits:PerDay` say otherwise. A

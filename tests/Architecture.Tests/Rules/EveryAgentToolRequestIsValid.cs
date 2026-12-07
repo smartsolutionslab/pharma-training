@@ -5,10 +5,11 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
 /// <summary>
-/// Every request a module makes a tool of, with <see cref="DispatcherTool"/><c>.For&lt;TRequest&gt;</c>, is one the tool
-/// can take: the build fails on what <see cref="DispatcherTool.Problems"/> refuses, which is what would fail when the
-/// agent is created. The requests are found in the compiled code, lambdas and async methods included; a request made a
-/// tool by reflection is not.
+/// Every request a module makes a tool of, with <see cref="DispatcherTool"/><c>.For&lt;TRequest&gt;</c> or
+/// <c>.ForConfirmedCommand&lt;TCommand&gt;</c>, is one the tool can take: the build fails on what
+/// <see cref="DispatcherTool.Problems"/> or <see cref="DispatcherTool.ConfirmedCommandProblems"/> refuses, which is what
+/// would fail when the agent is created. The requests are found in the compiled code, lambdas and async methods
+/// included; a request made a tool by reflection is not.
 /// </summary>
 public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
 {
@@ -19,29 +20,38 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
         .Select(field => (OpCode)field.GetValue(null)!)
         .ToDictionary(code => code.Value);
 
-    public string Description => "Every command or query a module makes an agent's tool of is one DispatcherTool accepts: a command or query, with no Option inside a collection or dictionary.";
+    public string Description => "Every command or query a module makes an agent's tool of is one DispatcherTool accepts: a command or query (a command only through ForConfirmedCommand, a query only through For), with no Option inside a collection or dictionary.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
         return AllToolRequests(model)
-            .SelectMany(DispatcherTool.Problems)
+            .SelectMany(tool => tool.Confirmed
+                ? DispatcherTool.ConfirmedCommandProblems(tool.Request)
+                : DispatcherTool.Problems(tool.Request))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal);
     }
 
-    /// <summary>The <c>TRequest</c> of every <c>DispatcherTool.For&lt;TRequest&gt;</c> the modules call, each once.</summary>
-    internal static IReadOnlyList<Type> AllToolRequests(ArchitectureModel model) =>
+    /// <summary>
+    /// The request of every <c>DispatcherTool.For&lt;TRequest&gt;</c> and <c>DispatcherTool.ForConfirmedCommand&lt;TCommand&gt;</c>
+    /// the modules call, each once for each of the two that makes it a tool.
+    /// </summary>
+    internal static IReadOnlyList<ToolRequest> AllToolRequests(ArchitectureModel model) =>
         [.. model.ModuleAssemblies
             .SelectMany(assembly => assembly.GetTypes())
             .SelectMany(type => type.GetMethods(Declared).Cast<MethodBase>().Concat(type.GetConstructors(Declared)))
             .SelectMany(ToolRequests)
             .Distinct()
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)];
+            .OrderBy(tool => tool.Request.FullName, StringComparer.Ordinal)
+            .ThenBy(tool => tool.Confirmed)];
 
-    /// <summary>The <c>TRequest</c> of every <c>DispatcherTool.For&lt;TRequest&gt;</c> a method body calls.</summary>
-    internal static IEnumerable<Type> ToolRequests(MethodBase method)
+    /// <summary>
+    /// The request of every <c>DispatcherTool.For&lt;TRequest&gt;</c> and <c>DispatcherTool.ForConfirmedCommand&lt;TCommand&gt;</c>
+    /// a method body calls, with which of the two made it a tool.
+    /// </summary>
+    internal static IEnumerable<ToolRequest> ToolRequests(MethodBase method)
     {
         var il = method.GetMethodBody()?.GetILAsByteArray() ?? [];
         var typeArguments = method.DeclaringType is { IsGenericType: true } declaring ? declaring.GetGenericArguments() : null;
@@ -60,9 +70,11 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
                     typeArguments,
                     methodArguments) is MethodInfo { IsGenericMethod: true } called
                 && called.DeclaringType == typeof(DispatcherTool)
-                && called.Name == nameof(DispatcherTool.For))
+                && called.Name is nameof(DispatcherTool.For) or nameof(DispatcherTool.ForConfirmedCommand))
             {
-                yield return called.GetGenericArguments()[0];
+                yield return new ToolRequest(
+                    called.GetGenericArguments()[0],
+                    called.Name == nameof(DispatcherTool.ForConfirmedCommand));
             }
 
             position += OperandSize(code, il, position);
@@ -81,4 +93,9 @@ public sealed class EveryAgentToolRequestIsValid : IArchitectureRule
             OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, position)),
             _ => 4,
         };
+
+    /// <summary>A request a module makes an agent's tool of, and whether <c>DispatcherTool.ForConfirmedCommand</c> made it one.</summary>
+    internal sealed record ToolRequest(
+        Type Request,
+        bool Confirmed);
 }
