@@ -569,7 +569,7 @@ dispatcher)` with the four queries only, used by `AskTheAssistantHandler` (D13),
 instructions share everything but the assigning part, which `Create` adds: to assign a course, find its exact title
 with `list_courses` or `search_course_content`, take learners' names as the user wrote them or as
 `list_team_overdue_courses` returned them, call `assign_course` alone (never with another tool in the same turn, since
-every call of that turn would then need confirming, 2.6), with the due date as `yyyy-MM-dd`; the user confirms in the
+an approval holds back the turn's other calls, 2.6 and D18), with the due date as `yyyy-MM-dd`; the user confirms in the
 panel; never say a course is assigned before the tool's result says so; after a refusal or `Not confirmed`, say so and do
 not call it again unless the user asks. `CreateAnswering`'s instructions say that assigning happens in the assistant
 panel.
