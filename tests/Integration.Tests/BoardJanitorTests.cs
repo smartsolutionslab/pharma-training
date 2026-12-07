@@ -15,6 +15,9 @@ public class BoardJanitorTests
 {
     private const string Repository = "owner/repository";
 
+    // The executor every claim commit of the stub names (its Agent-Executor trailer), and the board shows by default.
+    private const string Executor = "claude-cloud/lane-backend";
+
     // 2026-12-03T00:00:00Z, the janitor's "now" in every test (BOARD_NOW).
     private const long Now = 1796256000;
 
@@ -358,24 +361,41 @@ public class BoardJanitorTests
             return board;
         }
 
-        /// <summary>An open issue labelled <c>agent:claimed</c> (and any further labels), listed on the given page, with this Status.</summary>
+        /// <summary>
+        /// An open issue labelled <c>agent:claimed</c> unless told otherwise (and any further labels and an assignee),
+        /// listed on the given page, with this Status and Executor on the board, and the claim comment <c>next.sh</c> wrote
+        /// naming the stub's claim executor.
+        /// </summary>
         public void Claimed(
             int number,
             string status,
             string? label = null,
             int page = 1,
-            bool firstPageOfPullRequests = false)
+            bool firstPageOfPullRequests = false,
+            string executor = Executor,
+            bool labelled = true,
+            string? assignee = null)
         {
             var labels = new JsonArray(
-                new JsonObject { ["name"] = "agent:claimed" },
                 new JsonObject { ["name"] = "agent:ready" },
                 new JsonObject { ["name"] = "lane:backend" });
+            if (labelled)
+            {
+                labels.Insert(0, new JsonObject { ["name"] = "agent:claimed" });
+            }
+
             if (label is not null)
             {
                 labels.Add(new JsonObject { ["name"] = label });
             }
 
-            var issue = new JsonObject { ["number"] = number, ["state"] = "open", ["labels"] = labels, ["assignees"] = new JsonArray() };
+            var assignees = new JsonArray();
+            if (assignee is not null)
+            {
+                assignees.Add(new JsonObject { ["login"] = assignee });
+            }
+
+            var issue = new JsonObject { ["number"] = number, ["state"] = "open", ["labels"] = labels, ["assignees"] = assignees };
             Answer($"repos/{Repository}/issues/{number}", issue);
 
             JsonArray first = [];
@@ -388,7 +408,7 @@ public class BoardJanitorTests
                 }
             }
 
-            JsonArray own = [issue.DeepClone()];
+            JsonArray own = labelled ? [issue.DeepClone()] : [];
             if (page == 1)
             {
                 Answer(IssuesPage(1), own);
@@ -399,9 +419,27 @@ public class BoardJanitorTests
                 Answer(IssuesPage(2), own);
             }
 
-            items.Add(new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status });
+            items.Add(new JsonObject { ["id"] = $"item-{number}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{number}" }, ["status"] = status, ["executor"] = executor });
             Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
+            Answer(
+                $"repos/{Repository}/issues/{number}/comments?per_page=100&page=1",
+                new JsonArray(new JsonObject { ["body"] = $"<!-- board:claim -->\nClaimed by `{Executor}` on branch `agent/{number}`." }));
         }
+
+        /// <summary>The labels the issue holds now, after every write the stub applied.</summary>
+        public string[] Labels(int number) =>
+            [.. JsonNode.Parse(File.ReadAllText(Path.Combine(answers, $"repos/{Repository}/issues/{number}.json")))!["labels"]!
+                .AsArray().Select(label => label!["name"]!.GetValue<string>())];
+
+        /// <summary>A board field of the issue's item now (<c>status</c> or <c>executor</c>), after every write the stub applied.</summary>
+        public string? Field(
+            int number,
+            string name) =>
+            JsonNode.Parse(File.ReadAllText(Path.Combine(answers, "project/items.json")))!["items"]!.AsArray()
+                .Single(item => item!["id"]!.GetValue<string>() == $"item-{number}")![name]?.GetValue<string>();
+
+        /// <summary>Forgets the writes logged so far, so a second run's are read alone.</summary>
+        public void ForgetWrites() => File.WriteAllText(log, string.Empty);
 
         /// <summary>The repository's open pull requests, by head branch (any repository's, a fork's included).</summary>
         public void OpenPullRequests(params string[] heads)
@@ -472,6 +510,58 @@ public class BoardJanitorTests
             MakeExecutable(hook);
         }
 
+        /// <summary>Pushes a parked branch: a claim commit, then <c>release.sh</c>'s release commit on top, at this time.</summary>
+        public async Task ParkedBranchAsync(
+            string branch,
+            int number,
+            long time)
+        {
+            var claim = await CommitAsync($"chore(board): claim #{number}", time);
+            var release = await CommitAsync($"chore(board): release #{number}", time, claim);
+            await GitAsync("push", "--quiet", "origin", $"{release}:refs/heads/{branch}");
+            Answer(
+                $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
+                new JsonArray());
+        }
+
+        /// <summary>Sets an issue's Status on the board the first time a board field is written, as a person would meanwhile.</summary>
+        public void SetStatusOnFirstEdit(
+            int number,
+            string status) =>
+            RunOnFirst(
+                "on-edit",
+                SetFields(number, status, executor: null));
+
+        /// <summary>
+        /// Pushes the issue's branch with a claim commit the first time a board field is written and records what
+        /// <c>next.sh</c> writes for it (Claimed and its executor), before the janitor's own write lands.
+        /// </summary>
+        public async Task ClaimOnFirstEditAsync(
+            string branch,
+            int number)
+        {
+            var commit = await CommitAsync($"chore(board): claim #{number}", Now);
+            RunOnFirst(
+                "on-edit",
+                $"git -C '{checkout}' push --quiet origin '{commit}:refs/heads/{branch}'\n{SetFields(number, "Claimed", Executor)}");
+        }
+
+        /// <summary>Pushes a release commit on top of the branch the first time a label is added, as a release racing the janitor would.</summary>
+        public async Task ReleaseOnFirstLabelAsync(
+            string branch,
+            int number)
+        {
+            var head = await GitAsync("ls-remote", "origin", $"refs/heads/{branch}");
+            var release = await CommitAsync($"chore(board): release #{number}", Now, head.Split('\t')[0]);
+            RunOnFirst(
+                "on-label",
+                $"git -C '{checkout}' push --quiet origin '{release}:refs/heads/{branch}'");
+        }
+
+        /// <summary>Makes the board's field writes fail from the nth on (1 for every one), as GitHub's project API does on a server error.</summary>
+        public void BoardWritesFailFrom(int nth) =>
+            File.WriteAllText(Path.Combine(answers, "item-edit-fails-from"), nth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
         /// <summary>Makes every board field write fail, as GitHub's project API does on a server error, or work again.</summary>
         public void BoardWritesFail(bool fail)
         {
@@ -483,6 +573,7 @@ public class BoardJanitorTests
             else
             {
                 File.Delete(marker);
+                File.Delete(Path.Combine(answers, "item-edit-fails-from"));
             }
         }
 
@@ -582,7 +673,8 @@ public class BoardJanitorTests
 
         private async Task<string> CommitAsync(
             string subject,
-            long time)
+            long time,
+            string parent = "main")
         {
             var date = $"@{time} +0000";
             var start = new ProcessStartInfo("git")
@@ -592,7 +684,7 @@ public class BoardJanitorTests
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
-            foreach (var argument in new[] { "commit-tree", "main^{tree}", "-p", "main", "-m", $"{subject}\n\nAgent-Executor: claude-cloud/lane-backend" })
+            foreach (var argument in new[] { "commit-tree", "main^{tree}", "-p", parent, "-m", $"{subject}\n\nAgent-Executor: {Executor}" })
             {
                 start.ArgumentList.Add(argument);
             }
@@ -603,6 +695,27 @@ public class BoardJanitorTests
             var run = await RunAsync(start);
             run.ExitCode.ShouldBe(0, run.Error);
             return run.Output.Trim();
+        }
+
+        /// <summary>A shell line that sets the issue's item's Status, and its Executor unless null, on the board's answers.</summary>
+        private string SetFields(
+            int number,
+            string status,
+            string? executor)
+        {
+            var items = Path.Combine(answers, "project", "items.json");
+            var executorSet = executor is null ? string.Empty : $" | .executor = \"{executor}\"";
+            return $"jq '.items |= map(if .id == \"item-{number}\" then .status = \"{status}\"{executorSet} else . end)' '{items}' > '{items}.new' && mv '{items}.new' '{items}'";
+        }
+
+        /// <summary>Runs these shell lines the first time the stub reaches the hook (on-edit, on-delete, on-label), then never again.</summary>
+        private void RunOnFirst(
+            string hook,
+            string lines)
+        {
+            var file = Path.Combine(answers, hook);
+            File.WriteAllText(file, $"#!/usr/bin/env bash\nset -e\n{lines}\nrm -f '{file}'\n");
+            MakeExecutable(file);
         }
 
         private void Answer(
@@ -620,7 +733,55 @@ public class BoardJanitorTests
             var gh = Path.Combine(bin.FullName, "gh");
             File.WriteAllText(gh, """
                 #!/usr/bin/env bash
-                # Reads answer from $GH_STUB_ANSWERS/<path>.json; writes are appended to $GH_STUB_LOG as "<METHOD> <path> <fields>".
+                # Reads answer from $GH_STUB_ANSWERS/<path>.json; writes are appended to $GH_STUB_LOG as "<METHOD> <path> <fields>",
+                # then applied to the answers, so a later read sees them: labels on the issue and in the agent:claimed list,
+                # Status and Executor on the board's item. A hook (on-delete, on-edit) runs after the log, before the write lands.
+                set -euo pipefail
+                update() {
+                  local file="$1" filter="$2"
+                  shift 2
+                  [ -f "$file" ] || return 0
+                  jq "$@" "$filter" "$file" > "$file.new" && mv "$file.new" "$file"
+                }
+                label_issue() {
+                  local number="$1" label="$2" add="$3" issue="$GH_STUB_ANSWERS/repos/$GITHUB_REPOSITORY/issues/$1.json" page
+                  if [ "$add" = true ]; then
+                    update "$issue" 'if any(.labels[]; .name == $label) then . else .labels += [{name: $label}] end' --arg label "$label"
+                  else
+                    update "$issue" '.labels |= map(select(.name != $label))' --arg label "$label"
+                  fi
+                  [ "$label" = agent:claimed ] || return 0
+                  for page in "$GH_STUB_ANSWERS/repos/$GITHUB_REPOSITORY/issues?state=open&labels=agent%3Aclaimed&per_page=100&page="*.json; do
+                    [ -f "$page" ] || continue
+                    update "$page" 'map(select(.number != $number))' --argjson number "$number"
+                  done
+                  if [ "$add" = true ] && [ -f "$issue" ]; then
+                    page="$GH_STUB_ANSWERS/repos/$GITHUB_REPOSITORY/issues?state=open&labels=agent%3Aclaimed&per_page=100&page=1.json"
+                    [ -f "$page" ] || echo '[]' > "$page"
+                    update "$page" '. + [$issue[0]]' --slurpfile issue "$issue"
+                  fi
+                }
+                edit_item() {
+                  local id="" field="" option="" text="" clear=false items="$GH_STUB_ANSWERS/project/items.json"
+                  while [ $# -gt 0 ]; do
+                    case "$1" in
+                      --id) id="$2"; shift 2 ;;
+                      --field-id) field="$2"; shift 2 ;;
+                      --single-select-option-id) option="$2"; shift 2 ;;
+                      --text) text="$2"; shift 2 ;;
+                      --clear) clear=true; shift ;;
+                      *) shift ;;
+                    esac
+                  done
+                  if [ -n "$option" ]; then
+                    text="$(jq -r --arg field "$field" --arg option "$option" '.fields[] | select(.id == $field) | .options[] | select(.id == $option) | .name' "$GH_STUB_ANSWERS/project/fields.json")"
+                  fi
+                  if [ "$clear" = true ]; then
+                    update "$items" '.items |= map(if .id == $id then del(.[$field]) else . end)' --arg id "$id" --arg field "$field"
+                  else
+                    update "$items" '.items |= map(if .id == $id then .[$field] = $value else . end)' --arg id "$id" --arg field "$field" --arg value "$text"
+                  fi
+                }
                 answer() {
                   local file="$GH_STUB_ANSWERS/$1.json"
                   [ -f "$file" ] || { echo "gh: Not Found (HTTP 404): $1" >&2; exit 1; }
@@ -641,6 +802,12 @@ public class BoardJanitorTests
                     fi
                     echo "$method $path $*" >> "$GH_STUB_LOG"
                     if [ "$method" = DELETE ] && [ -x "$GH_STUB_ANSWERS/on-delete" ]; then "$GH_STUB_ANSWERS/on-delete"; fi
+                    if [ "$method" = POST ] && [ -x "$GH_STUB_ANSWERS/on-label" ] && [[ "$path" == */labels ]]; then "$GH_STUB_ANSWERS/on-label"; fi
+                    if [[ "$path" =~ /issues/([0-9]+)/labels/(.+)$ ]] && [ "$method" = DELETE ]; then
+                      label_issue "${BASH_REMATCH[1]}" "$(printf '%b' "${BASH_REMATCH[2]//%/\\x}")" false
+                    elif [[ "$path" =~ /issues/([0-9]+)/labels$ ]] && [ "$method" = POST ] && [[ "${2:-}" == labels\[\]=* ]]; then
+                      label_issue "${BASH_REMATCH[1]}" "${2#labels\[\]=}" true
+                    fi
                     ;;
                   project)
                     case "$2" in
@@ -650,8 +817,14 @@ public class BoardJanitorTests
                       item-edit)
                         shift 2
                         if [ -f "$GH_STUB_ANSWERS/item-edit-fails" ]; then echo "gh: Server Error (HTTP 502): item-edit" >&2; exit 1; fi
+                        count=$(( $(cat "$GH_STUB_ANSWERS/item-edit-count" 2>/dev/null || echo 0) + 1 ))
+                        echo "$count" > "$GH_STUB_ANSWERS/item-edit-count"
+                        if [ -f "$GH_STUB_ANSWERS/item-edit-fails-from" ] && [ "$count" -ge "$(cat "$GH_STUB_ANSWERS/item-edit-fails-from")" ]; then
+                          echo "gh: Server Error (HTTP 502): item-edit" >&2; exit 1
+                        fi
                         echo "project item-edit $*" >> "$GH_STUB_LOG"
                         if [ -x "$GH_STUB_ANSWERS/on-edit" ]; then "$GH_STUB_ANSWERS/on-edit"; fi
+                        edit_item "$@"
                         ;;
                       *) echo "stub gh: not answered: $*" >&2; exit 2 ;;
                     esac
