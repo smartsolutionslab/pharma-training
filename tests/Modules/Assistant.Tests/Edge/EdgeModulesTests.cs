@@ -413,6 +413,61 @@ public sealed class EdgeModulesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_null_passage_of_the_search_fails_as_the_module_unavailable()
+    {
+        edge.Answer(HttpStatusCode.OK, """{"passages":[null]}""");
+
+        var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
+            "Wie lagere ich Insulin?",
+            TestContext.Current.CancellationToken);
+
+        result.IsFailure.ShouldBeTrue("the contract broke; a passage is never null");
+        result.Error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    [Fact]
+    public async Task A_null_assignment_of_my_open_courses_fails_as_the_module_unavailable()
+    {
+        edge.Answer(HttpStatusCode.OK, """{"items":[null],"totalCount":1,"page":1,"pageSize":20}""");
+
+        var result = await Modules<IMyAssignments>(Signed("Bearer " + CallerToken)).ListOpenCoursesAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        result.IsFailure.ShouldBeTrue("the contract broke; an assignment is never null");
+        result.Error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    [Theory]
+    [InlineData("a null course column")]
+    [InlineData("a null member row")]
+    [InlineData("a null cell")]
+    public async Task A_null_element_of_the_team_matrix_fails_as_the_module_unavailable(string broken)
+    {
+        var insulin = Guid.CreateVersion7();
+        var column = Column(insulin, "Insulin");
+        var row = Row(Guid.CreateVersion7(), "Anna", Cell(insulin, "Overdue", "2026-11-30"));
+        var matrix = broken switch
+        {
+            "a null course column" => Matrix([column, "null"], [row], totalCount: 1),
+            "a null member row" => Matrix([column], [row, "null"], totalCount: 2),
+            _ => Matrix([column], [Row(Guid.CreateVersion7(), "Ben", "null")], totalCount: 1),
+        };
+        edge.Answer(HttpStatusCode.OK, matrix);
+
+        var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        result.IsFailure.ShouldBeTrue($"the contract broke: {broken}");
+        result.Error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
+    [Fact]
     public void The_module_registers_the_three_edge_modules()
     {
         var services = new ServiceCollection();
