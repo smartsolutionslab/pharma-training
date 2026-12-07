@@ -19,7 +19,8 @@ async function say(page: Page, message: string) {
 }
 
 // The AppHost runs with the stand-in model (e2e.sh sets model-stand-in): it calls the assistant's first tool,
-// count_words, with the message, and answers from the tool's result a word at a time.
+// search_course_content, with the message as the question, and answers from the tool's result (Editorial's passages,
+// whatever the run has published) a word at a time.
 test('the assistant answers in the panel, streaming its text after its tool ran through the dispatcher, turn after turn', async ({
   page,
 }) => {
@@ -28,20 +29,20 @@ test('the assistant answers in the panel, streaming its text after its tool ran 
   await page.getByRole('link', { name: 'Assistent' }).click();
   await expect(page.getByRole('heading', { name: 'Assistent' })).toBeVisible();
   const messages = page.getByRole('list', { name: 'Nachrichten' });
-  const toolCalls = messages.getByRole('listitem').filter({ hasText: 'count_words' });
+  const toolCalls = messages.getByRole('listitem').filter({ hasText: 'search_course_content' });
 
   const first = await say(page, 'one two three');
 
   expect(first.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
   expect(first).toContain('TOOL_CALL_RESULT');
-  await expect(toolCalls.first()).toContainText('Ergebnis: 3');
-  await expect(messages).toContainText('The tool said: 3');
+  await expect(toolCalls.first()).toContainText('Ergebnis: {"passages":');
+  await expect(messages).toContainText('The tool said: {"passages":');
 
   // A second turn is a new question: the tool runs again for it rather than the first answer coming back.
   const second = await say(page, 'four five');
 
   expect(second.filter((type) => type === 'TEXT_MESSAGE_CONTENT').length).toBeGreaterThan(1);
   await expect(toolCalls).toHaveCount(2);
-  await expect(toolCalls.nth(1)).toContainText('Ergebnis: 2');
-  await expect(messages).toContainText('The tool said: 2');
+  await expect(toolCalls.nth(1)).toContainText('Ergebnis: {"passages":');
+  await expect(messages).toContainText('The tool said: {"passages":');
 });

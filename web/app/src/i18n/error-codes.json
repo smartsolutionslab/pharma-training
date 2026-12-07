@@ -100,11 +100,6 @@
     "message": "Only a signed-in caller's request can ask another module; there is none."
   },
   {
-    "code": "assistant.nothing-to-count",
-    "status": 400,
-    "message": "There are no words to count."
-  },
-  {
     "code": "catalog.course-version-not-found",
     "status": 404,
     "message": "There is no such course version."

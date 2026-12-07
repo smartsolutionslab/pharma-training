@@ -1098,7 +1098,6 @@ export const en: MessageSchema = {
       'module-rejected': 'This request was rejected.',
       'module-unavailable': 'This information is not available right now. Try again later.',
       'no-caller': 'You need to be signed in for this.',
-      'nothing-to-count': 'There are no words to count.',
     },
     catalog: {
       'course-version-not-found': 'This course version does not exist.',

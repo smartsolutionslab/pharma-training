@@ -1125,7 +1125,6 @@ export const de = {
       'module-rejected': 'Diese Anfrage wurde abgelehnt.',
       'module-unavailable': 'Diese Angaben sind gerade nicht verfügbar. Versuchen Sie es später erneut.',
       'no-caller': 'Dafür müssen Sie angemeldet sein.',
-      'nothing-to-count': 'Es gibt keine Wörter zum Zählen.',
     },
     catalog: {
       'course-version-not-found': 'Diese Schulungsversion gibt es nicht.',
