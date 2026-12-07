@@ -224,15 +224,30 @@ public sealed class ConfirmedCommandTests
     private static ToolApprovalRequestContent ApprovalRequest(AgentResponse response) =>
         response.Messages.SelectMany(message => message.Contents).OfType<ToolApprovalRequestContent>().ShouldHaveSingleItem();
 
-    /// <summary>The first run's conversation, then the user's answer to its approval request.</summary>
+    /// <summary>
+    /// The first run's conversation, then the user's answer to its approval request, built afresh for every run as the
+    /// host rebuilds it from the AG-UI history: the function-invoking client marks a call it handled as informational
+    /// only, so a replay that reused the first run's objects would offer the model no call to approve.
+    /// </summary>
     private static List<ChatMessage> Approved(
         AgentResponse first,
-        bool approved) =>
+        bool approved)
+    {
+        var request = ApprovalRequest(first);
+        var call = request.ToolCall.ShouldBeOfType<FunctionCallContent>();
+        var replayed = new ToolApprovalRequestContent(
+            request.RequestId,
+            new FunctionCallContent(
+                call.CallId,
+                call.Name,
+                new Dictionary<string, object?>(call.Arguments ?? new Dictionary<string, object?>())));
+        return
         [
             new ChatMessage(ChatRole.User, Question),
-            .. first.Messages,
-            new ChatMessage(ChatRole.User, [ApprovalRequest(first).CreateResponse(approved)]),
+            new ChatMessage(ChatRole.Assistant, [replayed]),
+            new ChatMessage(ChatRole.User, [replayed.CreateResponse(approved)]),
         ];
+    }
 
     private static JsonElement Arguments(string text) =>
         JsonSerializer.SerializeToElement(new Dictionary<string, object?> { ["text"] = text });
@@ -252,10 +267,18 @@ public sealed class ConfirmedCommandTests
     private static ChatClientAgent Agent(
         IChatClient model,
         RecordWordsHandler handler) =>
-        model.AsAIAgent(
-            instructions: "You record the words of a text with the tool.",
-            name: "recorder",
-            tools: [Tool(handler)]);
+        model.AsAIAgent(new ChatClientAgentOptions
+        {
+            Name = "recorder",
+
+            // The host keeps no session and verifies an approval itself (D17, D18): the binding would drop it.
+            DisableApprovalResponseBinding = true,
+            ChatOptions = new()
+            {
+                Instructions = "You record the words of a text with the tool.",
+                Tools = [Tool(handler)],
+            },
+        });
 
     /// <summary>The probe command as the tool the agent is given, sending through a dispatcher to the handler.</summary>
     private static AIFunction Tool(RecordWordsHandler handler) =>
