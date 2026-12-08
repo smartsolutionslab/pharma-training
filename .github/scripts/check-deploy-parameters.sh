@@ -18,14 +18,15 @@
 set -euo pipefail
 
 in_job() {
-  local missing failed=0
+  local missing failed=0 value
   missing="$(env | sed -n 's/^Parameters__\([^=]*\)=$/\1/p' | sort)"
   for name in $missing; do
     echo "::error::Parameters__$name is empty; set the environment's secret or variable $(printf '%s' "$name" | tr '[:lower:]-' '[:upper:]_')."
     failed=1
   done
   for name in keycloak-erasure-client-secret keycloak-edge-client-secret; do
-    if ! printenv "Parameters__$name" | grep -Eqx '[A-Za-z0-9]{32,}'; then
+    value="$(printenv "Parameters__$name" || true)"
+    if ! grep -Eqx '[A-Za-z0-9]{32,}' <<< "$value"; then
       echo "::error::Parameters__$name must be 32 or more letters and digits (openssl rand -hex 32)."
       failed=1
     fi
@@ -100,7 +101,7 @@ repository_secrets="$(names "/repos/$repository/actions/secrets" secrets "$repos
 repository_variables="$(names "/repos/$repository/actions/variables" variables "$repository")" || problems=1
 
 for environment in "$@"; do
-  if ! printf '%s\n' "$known" | grep -qx "$environment"; then
+  if ! grep -qx -- "$environment" <<< "$known"; then
     echo "$environment: deploy.yml has no job that deploys it (it deploys: $(printf '%s' "$known" | tr '\n' ' '))."
     problems=1
     continue
@@ -126,7 +127,9 @@ for environment in "$@"; do
       held="$(printf '%s\n%s\n' "$variables" "$repository_variables")"
       what=variable
     fi
-    if ! printf '%s\n' "$held" | grep -qx "$name"; then
+    # A here-string, not a pipe: grep -q stops at its first match, and under pipefail the writer's broken pipe would
+    # count a secret the listing holds as missing.
+    if ! grep -qx -- "$name" <<< "$held"; then
       echo "$environment: the $what $name is not set, in the environment or the repository; deploy.yml's job for $environment reads it."
       problems=1
     fi
