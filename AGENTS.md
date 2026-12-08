@@ -484,6 +484,10 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - The palettes in `src/index.css` are shadcn/ui's slate in its blue scheme: the primary colour, the sidebar's active item, the focus rings and the charts are blue, everything else slate.
 - To switch to another scheme (blue, green or orange), run `fabric change --set frontend.color-scheme=<scheme>` in a clean working tree: it repaints the palettes (and a design system's brand tokens), records the scheme in `fabric.yaml` and keeps the project's other edits, as a merge left uncommitted for review. Never edit the scheme in `fabric.yaml` or a palette colour by hand; `fabric upgrade` keeps the recorded scheme.
 
+## Primary colour (project)
+
+- The primary colour, the sidebar's active item and the focus rings are the project's own softer blue, `#0074bf` (docs/adr/0063), not the colour scheme's; the rest of the palettes, the charts included, stay the scheme's. `src/theme/primary.test.ts` holds the values: a `fabric change` or `fabric upgrade` merge keeps them, here and in the Keycloak login theme. Another primary colour is a change of that decision, never a hand edit.
+
 ## Font: Inter
 
 - The app's typeface is Inter, `fabric.yaml`'s font (`frontend.font`): the npm package `@fontsource-variable/inter`, imported in `src/index.css` and bundled with the app, never from a font host. Never add a `<link>` or an `@import` of Google Fonts or another CDN: `src/theme/font.test.ts` fails on anything `index.html` or `src/index.css` loads from another host.
