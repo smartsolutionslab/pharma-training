@@ -199,6 +199,40 @@ board_remove_label() {
   gh api -X DELETE "repos/$repo/issues/$1/labels/$(board_uri "$2")" > /dev/null
 }
 
+# The labels of the board's states, which setup.sh creates: an issue holding one is waiting, claimed or escalated.
+board_state_labels=(agent:ready agent:claimed agent:blocked needs:human needs:decision)
+
+# Takes the board's labels (agent:*, needs:*) off a closed issue: a closed issue is neither waiting, claimed nor
+# escalated. lane:* and context:* stay, for filtering. An issue that is open again keeps its labels: its state is what
+# it was. closed.sh runs this when an issue closes, and the janitor for every closed issue still labelled, since GitHub
+# does not start every closed.sh run (#570, #635). Prints a line per label removed.
+# Returns 0 when the issue has no board label left (or is open), 1 when a read or a removal failed.
+board_clear_closed() {
+  local issue="$1" state labels label after failed=false
+  state="$(board_issue "$issue")" || return 1
+  if [ "$(jq -r .state <<< "$state")" != closed ]; then
+    echo "#$issue is open; its labels stay."
+    return 0
+  fi
+  labels="$(jq -r '[.labels[].name | select(startswith("agent:") or startswith("needs:"))] | .[]' <<< "$state")" || return 1
+  if [ -z "$labels" ]; then
+    echo "#$issue has no board labels; nothing to do."
+    return 0
+  fi
+  while read -r label; do
+    # A label someone else removed meanwhile is gone either way; one still on the issue is a failure.
+    if ! board_remove_label "$issue" "$label"; then
+      if ! after="$(board_issue "$issue")" || jq -e --arg label "$label" 'any(.labels[]; .name == $label)' <<< "$after" > /dev/null; then
+        echo "Could not remove $label from #$issue." >&2
+        failed=true
+        continue
+      fi
+    fi
+    echo "Removed $label from #$issue."
+  done <<< "$labels"
+  [ "$failed" = false ]
+}
+
 # agent:claimed shows people (and agents reading labels) that an issue is taken; the branch stays the lock.
 # An issue that cannot be read is a failure, not an issue without the label: a parked branch whose issue keeps
 # agent:claimed is skipped by next.sh and the janitor alike, for good.
