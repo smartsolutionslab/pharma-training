@@ -24,6 +24,7 @@ const tokens = [
   'input',
   'primary',
   'primary-foreground',
+  'primary-hover',
   'ring',
   'destructive',
   'elevation-1',
