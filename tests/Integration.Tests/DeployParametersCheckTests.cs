@@ -116,6 +116,23 @@ public partial class DeployParametersCheckTests
     }
 
     [Fact]
+    public async Task A_secret_found_early_in_a_long_listing_counts_as_set()
+    {
+        // grep -q stops reading at its first match; under pipefail the printf feeding it then fails on the broken pipe, and
+        // a secret the listing holds was reported as missing. A long listing with the secrets first makes that certain.
+        var staging = Provided("staging");
+        var production = Provided("production");
+        var others = Enumerable.Range(0, 20_000).Select(index => $"OTHER_SECRET_{index}");
+        string[] held = [.. staging.Secrets.Union(production.Secrets), .. others];
+        staging.Secrets.Clear();
+        production.Secrets.Clear();
+
+        var run = await ByHandAsync(held, [], staging, production);
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+    }
+
+    [Fact]
     public async Task An_environment_whose_secrets_cannot_be_read_fails_saying_so()
     {
         var staging = Provided("staging");
