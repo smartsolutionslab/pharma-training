@@ -9,6 +9,8 @@
 # next run that finds the branch standing still derives the same values.
 # The lease is the one transition left: a branch without a push for longer than the lease, and without an open pull
 # request, is parked at the head whose age was checked, then derived as parked.
+# A closed issue is closed.sh's, and the janitor's last pass only backs it up: GitHub does not start every closed.sh run
+# (#570, #635), so the pass runs closed.sh's cleanup (board_clear_closed, lib.sh) on every closed issue still labelled.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 now="$(board_now)"
@@ -188,7 +190,7 @@ reconcile() {
     read_lock "$issue" || return 1
     [ "$lock" != F ] || return 0
     issue_state="$(board_issue "$issue")" || return 1
-    # A closed issue is closed.sh's. An issue with a person assigned is that person's, without exception (AGENTS.md):
+    # A closed issue is closed.sh's (the last pass below backs it up). An issue with a person assigned is that person's, without exception (AGENTS.md):
     # neither its branch, nor its label, nor its fields are touched. escalate.sh assigns last, so an escalation that
     # stopped half-way is not assigned yet and is finished below as escalated (#653 review).
     [ "$(jq -r .state <<< "$issue_state")" = open ] || return 0
@@ -346,6 +348,37 @@ fi
 for issue in $(sed -nE '/^[0-9]+$/p' <<< "$candidates" | sort -nu); do
   if ! reconcile "$issue"; then
     echo "Left #$issue to the next run: a read or a write failed (above), or its branch kept moving." >&2
+    failed=true
+  fi
+done
+
+# Closed issues still labelled agent:* or needs:*: closed.sh's run never started for them (#570, #635). The issues API
+# filters labels with AND, so search finds them, one bounded query per state label, every page; the cleanup itself is
+# closed.sh's (board_clear_closed), which re-reads each issue first and leaves one reopened meanwhile alone. A listing
+# or cleanup that fails is reported and left to the next run, which lists again.
+closed=""
+for label in "${board_state_labels[@]}"; do
+  page=1
+  while :; do
+    if ! answer="$(gh api -X GET search/issues -f "q=repo:$repo is:issue is:closed label:\"$label\"" -f per_page=100 -f "page=$page")" ||
+      ! count="$(jq '.items | length' <<< "$answer")"; then
+      echo "Listing the closed issues labelled $label failed (above); the next run lists them again." >&2
+      failed=true
+      break
+    fi
+    if [ "$(jq -r .incomplete_results <<< "$answer")" = true ]; then
+      echo "The search for closed issues labelled $label came back incomplete; the next run lists them again." >&2
+      failed=true
+    fi
+    closed+="$(jq -r '.items[].number' <<< "$answer")"$'\n'
+    [ "$count" -eq 100 ] || break
+    page=$((page + 1))
+  done
+done
+for issue in $(sed -nE '/^[0-9]+$/p' <<< "$closed" | sort -nu); do
+  echo "Search lists #$issue as closed with board labels: running closed.sh's cleanup."
+  if ! board_clear_closed "$issue"; then
+    echo "Left closed #$issue to the next run: a read or a removal failed (above)." >&2
     failed=true
   fi
 done
