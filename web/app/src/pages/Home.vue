@@ -50,10 +50,12 @@ async function chooseAndFocus(id: string) {
 </script>
 
 <template>
-  <main class="flex flex-col gap-6">
-    <h1 ref="title" tabindex="-1" class="text-title focus:outline-none">{{ t('app.name') }}</h1>
-    <!-- The AI assistant (#617), the page's main element; until it starts, the slot is empty and takes no room. -->
-    <div data-slot="assistant" class="empty:hidden">
+  <!-- One grid for the whole page: the headings and prompts span it, and the assistant is one of its blocks, beside the first
+       role block on a wide window and as wide as each on a narrow one (the role blocks' own grid gives way to it there). -->
+  <main class="grid items-start gap-6 lg:grid-cols-2">
+    <h1 ref="title" tabindex="-1" class="text-title focus:outline-none lg:col-span-2">{{ t('app.name') }}</h1>
+    <!-- The AI assistant (#617), the page's first block; until it starts, the slot is empty and takes no room. -->
+    <div data-slot="assistant" class="min-w-0 empty:hidden">
       <section
         v-if="assistantStarts"
         :aria-labelledby="assistantHeadingId"
@@ -63,7 +65,7 @@ async function chooseAndFocus(id: string) {
         <AgentPanel agent="assistant" :state="state" :describe-argument="describeArgument" />
       </section>
     </div>
-    <section v-if="asksForPharmacy" :aria-labelledby="headingId" class="flex flex-col gap-2">
+    <section v-if="asksForPharmacy" :aria-labelledby="headingId" class="flex flex-col gap-2 lg:col-span-2">
       <h2 :id="headingId" class="text-body font-semibold">{{ t('home.choosePharmacy') }}</h2>
       <ul class="flex flex-col gap-2">
         <li v-for="membership in memberships" :key="membership.id">
@@ -79,14 +81,18 @@ async function chooseAndFocus(id: string) {
         </li>
       </ul>
     </section>
-    <section v-if="hasNoPharmacy" :aria-labelledby="noPharmacyHeadingId" class="flex flex-col items-start gap-2">
+    <section
+      v-if="hasNoPharmacy"
+      :aria-labelledby="noPharmacyHeadingId"
+      class="flex flex-col items-start gap-2 lg:col-span-2"
+    >
       <h2 :id="noPharmacyHeadingId" class="text-body font-semibold">{{ t('home.noPharmacy.title') }}</h2>
       <p class="text-body">{{ t('home.noPharmacy.text') }}</p>
       <RouterLink to="/organisation/register" class="text-body text-primary underline underline-offset-4">
         {{ t('shell.pharmacy.register') }}
       </RouterLink>
     </section>
-    <div class="grid items-start gap-6 lg:grid-cols-2">
+    <div class="grid items-start gap-6 lg:contents">
       <HomeMyCourses v-if="forEmployees && current !== undefined" :pharmacy="current" />
       <HomeTeamState v-if="forManagers && current !== undefined" :pharmacy="current" />
       <HomeEditorialWork v-if="forEditors" />
