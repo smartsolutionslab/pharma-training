@@ -14,6 +14,7 @@ Four softer blues were compared on the start page's elements on white and on the
   - light: `oklch(0.545 0.145 247.506)`, the sidebar's active item included;
   - dark: `oklch(0.72 0.125 245)`, the same hue, lighter for the dark background.
 - **A primary button on hover, focus and press is darker, not translucent:** `--primary-hover` is `oklch(0.49 0.135 247.5)` light and `oklch(0.67 0.12 245)` dark. Button's `hover:bg-primary-hover` uses it, as do the login theme's primary states. The softer blue has less headroom than the scheme's: `hover:bg-primary/90` let a tenth of the white surface through, to about 3.8:1 under the button's text, below AA. With the darker token it is 5.7:1 light and 5.0:1 dark, and `contrast.test.ts` checks that pair too.
+- **A link on the sidebar takes `--sidebar-link`:** `oklch(0.49 0.135 247.5)` light, the primary itself dark. The sidebar's glass lets the page's blue-to-turquoise backdrop through, and over it the softer primary as text falls to about 4.1:1. `contrast.test.ts` checks the sidebar's links over each of the backdrop's colours, and they reach 5.2:1 or more.
 - **The focus rings follow the same hue:** `oklch(0.6 0.15 247)` light, `oklch(0.65 0.14 247)` dark.
 - **What stays the scheme's:** the primary colour's foreground and the charts' blues.
 - **Keycloak's login theme takes the same values** (`src/AppHost/keycloak/themes/pharma-training/login/resources/css/pharma-training.css`), as it takes every palette value (`loginTheme.test.ts`).

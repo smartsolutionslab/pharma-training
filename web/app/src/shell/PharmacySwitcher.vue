@@ -98,7 +98,7 @@ function pick(id: unknown) {
     <RouterLink
       v-if="status === 'ready'"
       to="/organisation/register"
-      class="mt-1 inline-block text-caption text-primary underline underline-offset-4"
+      class="mt-1 inline-block text-caption text-sidebar-link underline underline-offset-4"
       @click="closeSheet"
     >
       {{ t('shell.pharmacy.register') }}
