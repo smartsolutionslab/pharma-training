@@ -748,6 +748,39 @@ public class BoardJanitorTests
     }
 
     /// <summary>
+    /// #668: a claim comment whose author has no permission record (GitHub answers 404, as for an app's <c>[bot]</c>) names
+    /// no executor, and the issue is not left failed on every run until the comment is deleted.
+    /// </summary>
+    [Fact]
+    public async Task A_claim_comment_by_an_author_without_a_permission_record_is_skipped()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", executor: "a-person", labelled: false);
+        board.ClaimCommentBy(130, "some-app[bot]", null, "a-person");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Field(130, "executor").ShouldBe("a-person");
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>#668: any other failed permission read still leaves the issue to the next run, and the run fails.</summary>
+    [Fact]
+    public async Task A_permission_read_that_fails_leaves_the_issue_to_the_next_run()
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Todo", executor: "a-person", labelled: false);
+        board.ClaimCommentBy(130, "colleague", "write", "a-person");
+        board.Unavailable($"repos/{Repository}/collaborators/colleague/permission");
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        board.Field(130, "executor").ShouldBe("a-person");
+    }
+
+    /// <summary>
     /// #660, point 5: an executor is a value, whatever it reads. One named <c>keep</c> or <c>clear</c> is written as any
     /// other, never taken for the janitor's own instruction to keep or clear the field.
     /// </summary>
@@ -891,11 +924,14 @@ public class BoardJanitorTests
             ClaimCommentBy(number, Developer, "write", Executor);
         }
 
-        /// <summary>A claim comment on the issue as next.sh posts it, by a person with the given permission on the repository.</summary>
+        /// <summary>
+        /// A claim comment on the issue as next.sh posts it, by a person with the given permission on the repository; without
+        /// one, the permission read answers 404, as GitHub does for a login it has no collaborator record of (an app's bot).
+        /// </summary>
         public void ClaimCommentBy(
             int number,
             string login,
-            string permission,
+            string? permission,
             string executor)
         {
             claimComments[number].Add(new JsonObject
@@ -906,9 +942,12 @@ public class BoardJanitorTests
             Answer(
                 $"repos/{Repository}/issues/{number}/comments?per_page=100&page=1",
                 claimComments[number].DeepClone());
-            Answer(
-                $"repos/{Repository}/collaborators/{login}/permission",
-                new JsonObject { ["permission"] = permission });
+            if (permission is not null)
+            {
+                Answer(
+                    $"repos/{Repository}/collaborators/{login}/permission",
+                    new JsonObject { ["permission"] = permission });
+            }
         }
 
         /// <summary>Puts the given number of items of other, closed issues in Done ahead of the issues claimed after it.</summary>

@@ -72,9 +72,21 @@ claim_executors() {
   comments="$(board_pages "repos/$repo/issues/$issue/comments")" || return 1
   # Only a claim comment by someone who can push names a claim's executor: anyone who can comment could otherwise add a
   # person's own Executor to the set the janitor may clear (#660). next.sh posts as whoever runs it, so that is the test.
-  local login permission
+  # A login GitHub has no collaborator record of (an app's [bot]) answers 404: it cannot push, and a comment of its must
+  # not leave the issue failed on every run (#668). Any other failed read leaves the issue to the next run.
+  local login permission answer errors
   for login in $(jq -r '.[] | select((.body // "") | startswith("<!-- board:claim -->")) | .user.login // empty' <<< "$comments" | sort -u); do
-    permission="$(gh api "repos/$repo/collaborators/$(board_uri "$login")/permission" | jq -r .permission)" || return 1
+    errors="$(mktemp)"
+    if answer="$(gh api "repos/$repo/collaborators/$(board_uri "$login")/permission" 2> "$errors")"; then
+      permission="$(jq -r .permission <<< "$answer")" || { rm -f "$errors"; return 1; }
+    elif grep -q '(HTTP 404)' "$errors"; then
+      permission=none
+    else
+      cat "$errors" >&2
+      rm -f "$errors"
+      return 1
+    fi
+    rm -f "$errors"
     case "$permission" in
       admin | maintain | write)
         jq -r --arg login "$login" '.[] | select(.user.login == $login) | .body // ""
