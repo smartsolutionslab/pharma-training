@@ -150,3 +150,22 @@ test.each(glassCases)(
     expect(worstContrast(colour(theme, text), colour(theme, background))).toBeGreaterThanOrEqual(4.5);
   },
 );
+
+// A link on the sidebar's glass is coloured, not near-black or near-white like the glass pairs' text, so no colour has AA
+// over every backdrop, black and white alike. The sidebar lies on the page's own backdrop, though: the gradient from
+// --backdrop-from to --backdrop-to with --backdrop-glow in its corner. Its links are checked over each of those
+// (the softer primary as text fell to about 4.1:1 over the glow, docs/adr/0063).
+const sidebarLinkCases = themes.flatMap((theme) =>
+  ['backdrop-from', 'backdrop-to', 'backdrop-glow'].map((backdrop) => ({ theme, backdrop })),
+);
+
+test.each(sidebarLinkCases)(
+  'in the $theme theme sidebar-link on sidebar-glass over $backdrop has a contrast of at least 4.5:1',
+  ({ theme, backdrop }) => {
+    const { channels, alpha } = srgb(colour(theme, 'sidebar-glass'));
+    const behind = opaque(colour(theme, backdrop));
+    const surface = channels.map((channel, index) => alpha * channel + (1 - alpha) * (behind[index] ?? 0));
+    const ratio = contrast(luminance(opaque(colour(theme, 'sidebar-link'))), luminance(surface));
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  },
+);

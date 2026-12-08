@@ -35,3 +35,11 @@ test('a default button darkens on hover rather than letting the surface through 
   expect(button).toContain('hover:bg-primary-hover');
   expect(button).not.toMatch(/bg-primary\/\d+/);
 });
+
+// The sidebar's glass lets the page's turquoise backdrop through, where the softer primary as text falls below AA: a link
+// on the sidebar takes --sidebar-link (docs/adr/0063).
+test('the link to register a pharmacy in the sidebar takes the sidebar link colour, not the primary colour', () => {
+  const switcher = readFileSync('src/shell/PharmacySwitcher.vue', 'utf8');
+  expect(switcher).toContain('text-sidebar-link');
+  expect(switcher).not.toMatch(/\btext-primary\b/);
+});
