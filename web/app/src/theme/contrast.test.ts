@@ -11,6 +11,8 @@ const pairs = [
   ['card-foreground', 'card'],
   ['popover-foreground', 'popover'],
   ['primary-foreground', 'primary'],
+  // A default button on hover, focus and press (Button's hover:bg-primary-hover, the login theme's primary states).
+  ['primary-foreground', 'primary-hover'],
   // The button's link variant: the primary colour as text on the page.
   ['primary', 'background'],
   ['secondary-foreground', 'secondary'],

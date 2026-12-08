@@ -27,3 +27,11 @@ test.each([
     expect(value(selector, 'sidebar-ring')).toBe(ring);
   },
 );
+
+// A button's hover, focus and press take their own darker token, not the primary made translucent: the softer blue lets a
+// tenth of the white surface through to about 3.8:1 under its text, below AA (docs/adr/0063).
+test('a default button darkens on hover rather than letting the surface through the primary colour', () => {
+  const button = readFileSync('src/components/ui/button/index.ts', 'utf8');
+  expect(button).toContain('hover:bg-primary-hover');
+  expect(button).not.toMatch(/bg-primary\/\d+/);
+});
