@@ -41,6 +41,8 @@
   /* The primary colour, its sidebar and its focus ring are the project's own softer blue, leaning towards the brand's
      turquoise, not the colour scheme's (docs/adr/0063); the charts keep the scheme's blues. */
   --primary: oklch(0.545 0.145 247.506);
+  /* A primary button on hover, focus and press: darker, so its text keeps AA (docs/adr/0063). */
+  --primary-hover: oklch(0.49 0.135 247.5);
   --primary-foreground: oklch(0.97 0.014 254.604);
   --ring: oklch(0.6 0.15 247);
   --chart-1: oklch(0.809 0.105 251.813);
@@ -89,6 +91,7 @@
   --glass: oklch(0.208 0.042 265.755 / 90%);
   --sidebar-glass: oklch(0.208 0.042 265.755 / 80%);
   --primary: oklch(0.72 0.125 245);
+  --primary-hover: oklch(0.67 0.12 245);
   --primary-foreground: oklch(0.282 0.091 267.935);
   --ring: oklch(0.65 0.14 247);
   --chart-1: oklch(0.809 0.105 251.813);
@@ -137,6 +140,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
