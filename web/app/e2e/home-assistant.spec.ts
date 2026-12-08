@@ -41,3 +41,32 @@ test('the developer asks the assistant on the start page and reads its answer as
   const results = await new AxeBuilder({ page }).include('main').analyze();
   expect(results.violations).toEqual([]);
 });
+
+// The assistant is one of the start page's blocks: on a wide window beside "Meine offenen Schulungen", on a narrow one
+// as wide as it, one under the other.
+test('the assistant on the start page is as wide as the role blocks, beside them on a wide window', async ({
+  page,
+}) => {
+  const name = pharmacyName('Startseite Breite');
+  await registerPharmacy(page.request, name);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await signInTo(page, name);
+  await page.goto('/');
+
+  const assistant = page.getByRole('region', { name: 'KI-Assistent' });
+  const courses = page.getByRole('region', { name: 'Meine offenen Schulungen' });
+  await expect(assistant).toBeVisible();
+  await expect(courses).toBeVisible();
+  const [wideAssistant, wideCourses] = await Promise.all([assistant.boundingBox(), courses.boundingBox()]);
+  expect(wideAssistant?.y).toBe(wideCourses?.y);
+  expect(wideAssistant?.x ?? Infinity).toBeLessThan(wideCourses?.x ?? 0);
+  expect(wideAssistant?.width).toBe(wideCourses?.width);
+
+  await page.setViewportSize({ width: 800, height: 1000 });
+  await expect(async () => {
+    const [narrowAssistant, narrowCourses] = await Promise.all([assistant.boundingBox(), courses.boundingBox()]);
+    expect(narrowAssistant?.width).toBe(narrowCourses?.width);
+    expect(narrowAssistant?.x).toBe(narrowCourses?.x);
+    expect(narrowAssistant?.y ?? Infinity).toBeLessThan(narrowCourses?.y ?? 0);
+  }).toPass();
+});
