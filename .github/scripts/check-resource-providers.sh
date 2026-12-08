@@ -41,7 +41,7 @@ for probe in "${probes[@]}"; do
     continue
   fi
 
-  if printf '%s' "$answer" | grep -q 'MissingSubscriptionRegistration'; then
+  if grep -q 'MissingSubscriptionRegistration' <<< "$answer"; then
     echo "::error::The subscription has not registered $provider. Someone who may register providers runs: az provider register --namespace $provider --wait (README, One-time setup, step 1)."
     missing=1
   else
