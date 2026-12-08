@@ -486,7 +486,7 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 
 ## Primary colour (project)
 
-- The primary colour, the sidebar's active item and the focus rings are the project's own softer blue, `#0074bf` (docs/adr/0063), not the colour scheme's; the rest of the palettes, the charts included, stay the scheme's. A primary button's hover, focus and press take the darker `--primary-hover` (`hover:bg-primary-hover`), never the primary made translucent (`bg-primary/90`), which falls below AA. A link on the sidebar's glass takes `text-sidebar-link`, never `text-primary`. `src/theme/primary.test.ts` holds the values: a `fabric change` or `fabric upgrade` merge keeps them, here and in the Keycloak login theme. Another primary colour is a change of that decision, never a hand edit.
+- The primary colour, the sidebar's active item and the focus rings are the project's own softer blue, `#0074bf` (docs/adr/0063), not the colour scheme's; the rest of the palettes, the charts included, stay the scheme's. A primary button whose background changes (on hover in the app; hover, focus and press in the Keycloak login theme) takes the darker `--primary-hover` (`hover:bg-primary-hover`), never the primary made translucent (`bg-primary/90`), which falls below AA. A link on the sidebar's glass takes `text-sidebar-link`, never `text-primary`. `src/theme/primary.test.ts` holds the values: a `fabric change` or `fabric upgrade` merge keeps them, here and in the Keycloak login theme. Another primary colour is a change of that decision, never a hand edit.
 
 ## Font: Inter
 
