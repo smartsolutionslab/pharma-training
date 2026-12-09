@@ -35,19 +35,19 @@ internal static class EditorialPdfs
     }
 
     /// <summary>
-    /// One A4 page holding the given line, ASCII only, in 10-point Helvetica, so a line of about a hundred
+    /// One A4 page holding <paramref name="line"/>, ASCII only, in 10-point Helvetica, so a line of about a hundred
     /// characters still fits the page. Editorial keeps a PDF's text only from 50 letters on; a shorter line is
     /// recorded as no text.
     /// </summary>
-    public static byte[] WithText(string firstPage)
+    public static byte[] WithText(string line)
     {
-        Ensure.That(firstPage).IsNotNullOrWhiteSpace().Satisfies(
-            line => Ascii.IsValid(line),
+        Ensure.That(line).IsNotNullOrWhiteSpace().Satisfies(
+            text => Ascii.IsValid(text),
             "The builder's Helvetica writes ASCII only.");
 
         using var builder = new PdfDocumentBuilder();
         var font = builder.AddStandard14Font(Standard14Font.Helvetica);
-        builder.AddPage(PageSize.A4).AddText(firstPage, 10, new PdfPoint(50, 750), font);
+        builder.AddPage(PageSize.A4).AddText(line, 10, new PdfPoint(50, 750), font);
         return builder.Build();
     }
 

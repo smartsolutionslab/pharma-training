@@ -203,8 +203,9 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
     /// published and indexed by Editorial's own request (the visitor finds the text chapter's word). Then the index is
     /// made to hold what it held before #677, through the building block and never by SQL: a passage of the PDF
     /// chapter's text under the chapter's key, with the header the publish gave it. A search of the raw index for the
-    /// PDF's word finds exactly that passage, so the test cannot pass for want of one. The page's line has 50 letters
-    /// without the word's hex digits, as many as Editorial needs to keep a PDF's text at all.
+    /// PDF's word finds exactly that passage, so the test cannot pass for want of one. The page's line has 53 letters
+    /// besides the word's hex digits, at least the 50 Editorial needs to keep a PDF's text at all, and the version read
+    /// back shows the chapter's text extracted whole, so the test cannot pass for want of a PDF text either.
     /// </summary>
     private static async Task<IndexedPdfPassage> PublishedWithAnIndexedPdfPassageAsync(
         HttpClient editor,
@@ -225,6 +226,9 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             $"Er heißt {textWord} und gilt täglich.",
             cancellationToken);
         var pdf = await AddPdfChapterAsync(editor, draft.Id, EditorialPdfs.WithText(pdfLine), cancellationToken);
+        (await PdfTextOfAsync(editor, draft.Id, pdf, cancellationToken)).ShouldBe(
+            "Complete",
+            "Editorial extracted the PDF chapter's text whole, the text a publish before #677 indexed");
         await SubmitAsync(editor, draft.Id, cancellationToken);
         await ApproveAllAsync(editor, draft.Id, cancellationToken);
         await PublishAsync(publisher, draft.Id, cancellationToken);
@@ -247,6 +251,26 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             [pdfKey],
             "the index holds the PDF chapter's passage the test asks about");
         return new IndexedPdfPassage(draft, text, pdf, pdfKey, textWord, pdfWord);
+    }
+
+    /// <summary>
+    /// What the version, read back through the edge, says of its chapter's PDF text: <c>Complete</c>, <c>Truncated</c>
+    /// or <c>NoText</c>.
+    /// </summary>
+    private static async Task<string?> PdfTextOfAsync(
+        HttpClient editor,
+        Guid version,
+        Guid chapter,
+        CancellationToken cancellationToken)
+    {
+        var uri = new Uri($"/editorial/course-versions/{version}", UriKind.Relative);
+        using var response = await editor.GetAsync(uri, cancellationToken);
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.OK,
+            $"GET {uri} answered {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(cancellationToken)}");
+        var read = await response.Content.ReadFromJsonAsync<VersionChapters>(cancellationToken);
+        read.ShouldNotBeNull();
+        return read.Chapters.Single(candidate => candidate.Id == chapter).PdfText;
     }
 
     /// <summary>The search answers, and no passage it found holds the word.</summary>
@@ -307,6 +331,12 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         string PdfKey,
         string TextWord,
         string PdfWord);
+
+    private sealed record VersionChapters(IReadOnlyList<ChapterView> Chapters);
+
+    private sealed record ChapterView(
+        Guid Id,
+        string? PdfText);
 
     private sealed record Search(
         HttpStatusCode Status,

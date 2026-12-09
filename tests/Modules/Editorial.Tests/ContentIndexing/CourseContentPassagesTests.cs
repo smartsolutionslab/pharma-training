@@ -91,14 +91,12 @@ public class CourseContentPassagesTests
             PdfTextExtraction.Truncated,
             PdfText.From(truncated));
         var version = PublishedWith("Lagerung 2027", text, whole, cut);
-        var textChapter = $"course/{version.Course.Value:N}/version/{version.Id.Value:N}/chapter/{text.Id.Value:N}/";
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.ShouldNotBeEmpty();
-        passages.ShouldAllBe(
-            passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
-            "only the text chapter gives passages");
+        passages.Select(passage => passage.Key).ShouldBe(
+            [KeyOf(version, text, 1)],
+            "only the text chapter gives passages, one for its one paragraph");
         passages.ShouldAllBe(
             passage => !passage.Text.Contains(complete, StringComparison.Ordinal),
             "a PDF's text extracted whole is never indexed");
