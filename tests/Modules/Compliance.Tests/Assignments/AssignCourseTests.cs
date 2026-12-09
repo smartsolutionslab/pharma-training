@@ -29,7 +29,10 @@ public class AssignCourseTests
     private readonly FakeTimeProvider time = new(Monday);
     private readonly InMemoryMemberStore members = new();
     private readonly InMemoryCourseVersionStore courses = new();
-    private readonly InMemoryAssignmentStore assignments = new();
+    private readonly InMemoryAssignmentStore assignments;
+
+    // The assignment store records its reads in the member store's call log, so a test sees the order of both.
+    public AssignCourseTests() => assignments = new InMemoryAssignmentStore(members.MembershipCalls);
 
     [Fact]
     public async Task A_manager_assigns_a_course_to_several_members_and_each_is_announced()
@@ -452,6 +455,26 @@ public class AssignCourseTests
         calls.IndexOf("hold").ShouldBeLessThan(
             calls.IndexOf("active-members"),
             $"the learners were held after their memberships were read: {string.Join(", ", calls)}");
+    }
+
+    /// <summary>
+    /// The read of who already has an active assignment of the course comes after the hold too (#678's review): a
+    /// follow-up or a membership's end that holds a learner first has committed by then, so the handler decides on what
+    /// it left, never on what it was about to change (docs/adr/0064).
+    /// </summary>
+    [Fact]
+    public async Task The_learners_are_held_in_the_pharmacy_before_their_active_assignments_of_the_course_are_read()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Anna, Ben]);
+
+        result.IsSuccess.ShouldBeTrue();
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-learners");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-learners"),
+            $"the learners' active assignments were read before they were held: {string.Join(", ", calls)}");
     }
 
     /// <summary>A hold the membership's end keeps past the lock timeout is a lost race: 409, try again (docs/adr/0002).</summary>
