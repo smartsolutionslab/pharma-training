@@ -6,9 +6,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 
 /// <summary>
 /// Records the learner's answer to a question of the open attempt of their own examination; another person's
-/// examination is not found, like an unknown one. The domain refuses first (no open attempt, a question outside it);
-/// only then are the options checked against the version's copy, which the aggregate does not know. A refused answer
-/// stores nothing, and one that lost the append race answers assessment.examination-changed.
+/// examination is not found, like an unknown one. The examination refuses an answer by its own rules (no open attempt,
+/// a question outside it, an option the question does not offer, a second option to a single choice question), given
+/// the version's questions from Assessment's copy, which it does not keep (#696). A refused answer stores nothing, and
+/// one that lost the append race answers assessment.examination-changed.
 /// </summary>
 public sealed class AnswerQuestionHandler(
     IAssessmentAggregateStore store,
@@ -29,20 +30,14 @@ public sealed class AnswerQuestionHandler(
         }
 
         var examination = loaded.Value;
-        var answered = examination.Answer(command.Question, command.Chosen, Timestamp.From(time.GetUtcNow()));
-        if (answered.IsFailure) return Failure(ExaminationFailures.From(answered.Error));
-
-        // The aggregate and its pending answer are discarded with the request when the options are refused.
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        var question = copy.HasValue ? copy.Value.Questions.SingleOrDefault(candidate => candidate.QuestionId == command.Question.Value) : null;
-        if (question is null)
-        {
-            throw new InvalidOperationException(
-                $"The question {command.Question} of the open attempt of examination {command.Examination} is not in the copy of course version {examination.CourseVersion}.");
-        }
-
-        var refused = Refusal(question, command.Chosen);
-        if (refused.HasValue) return Failure(refused.Value);
+        IReadOnlyCollection<AnswerableQuestion> questions = copy.HasValue ? [.. copy.Value.Questions.Select(Answerable)] : [];
+        var answered = examination.Answer(
+            command.Question,
+            command.Chosen,
+            questions,
+            Timestamp.From(time.GetUtcNow()));
+        if (answered.IsFailure) return Failure(ExaminationFailures.From(answered.Error));
 
         var saved = await store.TrySaveAsync(examination, cancellationToken);
         if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
@@ -50,22 +45,14 @@ public sealed class AnswerQuestionHandler(
         return Success(Unit.Value);
     }
 
-    private static Option<ApiError> Refusal(
-        TestQuestionCopy question,
-        IReadOnlyList<AnswerOptionId> chosen)
-    {
-        var options = question.Options.Select(option => option.OptionId).ToHashSet();
-        var foreign = chosen.FirstOrDefault(option => !options.Contains(option.Value));
-        if (foreign is not null)
-        {
-            return Option<ApiError>.Some(ExaminationFailures.OptionNotInQuestion(question.QuestionId, foreign.Value));
-        }
-
-        if (question.Type == TestQuestionType.SingleChoice && chosen.Count > 1)
-        {
-            return Option<ApiError>.Some(ExaminationFailures.SingleChoiceTakesOneOption(question.QuestionId));
-        }
-
-        return Option<ApiError>.None;
-    }
+    private static AnswerableQuestion Answerable(TestQuestionCopy question) =>
+        new(
+            QuestionVersionId.From(question.QuestionId),
+            question.Type switch
+            {
+                TestQuestionType.SingleChoice => QuestionChoice.SingleChoice,
+                TestQuestionType.MultipleChoice => QuestionChoice.MultipleChoice,
+                _ => throw new InvalidOperationException($"The copied question {question.QuestionId} has the unknown type {question.Type}."),
+            },
+            [.. question.Options.Select(option => AnswerOptionId.From(option.OptionId))]);
 }
