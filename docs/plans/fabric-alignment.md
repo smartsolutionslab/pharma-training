@@ -614,17 +614,53 @@ item uses a building block of D10, it builds it here under U6.
 
 ## 8. Issues
 
-**Upstream (software-fabric, public, U8):**
-- One issue per item in sections 3 and 4.
-- One ADR issue per D in section 5, with the build issues under it.
-- Lanes as in software-fabric's `docs/owners.yml`: `generator`, `packs-backend`, `packs-frontend`, `ci`.
+Created on 2026-12-09. Upstream issues are public and stand alone (U8). Project issues wait on them through
+`## Depends on` (U9). None is labelled `agent:ready`: triage decides that.
+
+**Upstream (smartsolutionslab/software-fabric):**
+
+| Plan | Issue | Lane |
+| --- | --- | --- |
+| 0.1 Style rules of ADR 0057/0058 | software-fabric#914 | generator |
+| 1.1 Workflow `permissions` | software-fabric#915 | ci |
+| 1.2 Dispatcher `DoNotWrapExceptions` | software-fabric#916 | packs-backend |
+| 1.3 `QueryClient` retry | software-fabric#917 | packs-frontend |
+| 1.4 Assertions through `?.` | software-fabric#918 | packs-backend |
+| D1 Union result | software-fabric#919 | generator |
+| D2 Nullable absence | software-fabric#920 | generator |
+| D3 C2 amendment: transition release and codemod | software-fabric#921 | generator |
+| D4 Module registration with a hook | software-fabric#922 | generator |
+| D5 Logging | software-fabric#923 | packs-backend |
+| D6 Marten with Wolverine's outbox | software-fabric#924 | packs-backend |
+| D7 Shared infrastructure | software-fabric#925 | packs-backend |
+| D8 Architecture-test infrastructure | software-fabric#926 | packs-backend |
+| D9 `AskTheModel` | software-fabric#927 | packs-backend |
+| D10 Pack features, backend | software-fabric#928 | packs-backend |
+| D10 Pack features, web | software-fabric#929 | packs-frontend |
+| D11 Value objects in commands and queries | software-fabric#930 | packs-backend |
+| D12 `…Identifier` | software-fabric#931 | packs-backend |
+| D13 Mappings both ways | software-fabric#932 | packs-backend |
+| D14 Every model type is a root of the primitives rule | software-fabric#933 | packs-backend |
+| D15 C2 amendment: `fabric change --module` | software-fabric#934 | generator |
 
 **Here:**
-- 0.2 (upgrade).
-- One issue per item in section 7.
-- One per module for the D1/D2 migration and the D4 move, each with `## Depends on smartsolutionslab/software-fabric#N`
-  (U9).
-- `needs:decision` where section 7 says so.
+
+| Plan | Issues |
+| --- | --- |
+| 0.2/0.3 Upgrade | #676 |
+| Section 7, security | #677 (RAG and PDF text), #683 (agent-run limits), #684 (assistant tools) |
+| Section 7, bugs | #678–#682, #685–#695 |
+| Section 7, domain and architecture | #696–#707 |
+| Section 7, web building blocks and dead code | #708, #709 |
+| D9 | #710 |
+| D1–D3: `fabric change`, then one per module | #711, then #712–#719 |
+| D4 | #720 |
+| D11–D14: the project's own rule first, then one per module | #721, then #722–#727, #729, #731 |
+| D15 Catalog, Assistant | #728, #730 |
+| D6 | #732 |
+| D5 | #733 |
+
+D4 is one issue rather than one per module: the move happens in the upgrade that brings it (phase 3).
 
 ## 9. Owner decisions (all taken on 2026-12-09)
 
