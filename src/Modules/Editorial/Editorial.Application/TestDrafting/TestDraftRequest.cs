@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDrafting;
@@ -11,7 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDra
 /// each in the version's order, so the editor knows. Text chapters are sent whole; too many of them are refused. The PDFs
 /// share what the titles and text chapters leave of <see cref="MaxCharacters"/>: a PDF shorter than its even share is
 /// sent whole, the longer ones are cut to an even share of the rest and named as cut, and a PDF nothing is left for is
-/// left out, so long PDFs never cost the version its draft (#157).
+/// left out, as is one whose cut would be blank, costing the PDFs after it nothing, so long PDFs never cost the version its
+/// draft (#157, #680).
 /// </summary>
 public sealed record TestDraftRequest(
     IReadOnlyList<TestDraftChapter> Chapters,
@@ -78,8 +80,8 @@ public sealed record TestDraftRequest(
                 continue;
             }
 
-            var allowed = Cut(chapter.Text, allowances[chapter.Id]);
-            if (allowed.Length == 0)
+            var allowed = PdfExcerpt.Cut(chapter.Text, allowances[chapter.Id]);
+            if (PdfExcerpt.IsBlank(allowed))
             {
                 leftOut.Add(chapter.Id);
                 truncated.Remove(chapter.Id);
@@ -115,7 +117,8 @@ public sealed record TestDraftRequest(
 
     /// <summary>
     /// How many characters of its text each PDF chapter may send out of <paramref name="budget"/>: shortest first, a PDF
-    /// within an even share of what is left keeps its whole text, and the rest split what remains evenly.
+    /// within an even share of what is left keeps its whole text, and the rest split what remains evenly. A PDF whose cut to
+    /// its share would be blank gets nothing and costs nothing, so the PDFs after it share its characters (#680).
     /// </summary>
     private static Dictionary<ChapterId, int> PdfAllowances(
         IReadOnlyList<(ChapterId Id, ChapterTitle Title, TestDraftSource Source, string Text)> texts,
@@ -128,25 +131,16 @@ public sealed record TestDraftRequest(
         {
             var share = left / (pdfs.Count - index);
             var allowance = (int)Math.Min(pdfs[index].Text.Length, share);
+            if (PdfExcerpt.IsBlank(PdfExcerpt.Cut(pdfs[index].Text, allowance)))
+            {
+                allowances[pdfs[index].Id] = 0;
+                continue;
+            }
+
             allowances[pdfs[index].Id] = allowance;
             left -= allowance;
         }
 
         return allowances;
-    }
-
-    /// <summary>The text up to <paramref name="length"/> characters, never ending in the first half of a surrogate pair.</summary>
-    private static string Cut(
-        string text,
-        int length)
-    {
-        if (length >= text.Length) return text;
-
-        if (length > 0 && char.IsHighSurrogate(text[length - 1]))
-        {
-            length--;
-        }
-
-        return text[..length];
     }
 }

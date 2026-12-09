@@ -131,6 +131,31 @@ public partial class TestDrafterAskTests
     }
 
     [Fact]
+    public async Task A_pdf_excerpt_that_is_only_whitespace_is_never_sent_to_the_model()
+    {
+        // #680: the text chapters leave the PDF two characters, its two leading line breaks.
+        var version = Draft();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "A",
+            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "B",
+            new string('b', TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 5))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(
+            ChapterId.New(),
+            "C",
+            "\n\nApotheke am Markt · Arbeitsanweisung")).IsSuccess.ShouldBeTrue();
+        using var model = new FakeChatClient(Sound(1, 2));
+
+        await AskAsync(model, version);
+
+        var user = model.Requests.ShouldHaveSingleItem().Where(message => message.Role == ChatRole.User).ShouldHaveSingleItem().Text;
+        Chapters(user).EnumerateArray().Select(chapter => chapter.GetProperty("title").GetString()).ShouldBe(["A", "B"]);
+    }
+
+    [Fact]
     public async Task The_request_asks_for_the_answers_json_schema_without_temperature()
     {
         var version = TestDraftVersions.WithTextChapters(2, "Händehygiene");
