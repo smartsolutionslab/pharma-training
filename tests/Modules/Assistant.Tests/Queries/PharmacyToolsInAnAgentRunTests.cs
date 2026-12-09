@@ -3,6 +3,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListTeamOverdueCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.TalkToTheAssistant;
@@ -20,9 +21,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Tests.Queries;
 /// fails with <c>assistant.not-the-selected-pharmacy</c> (409) before Compliance is asked. Compliance here answers a
 /// page for every pharmacy, as it would for one the caller belongs to or manages, so only the run's bound stands in the
 /// call's way. Sent outside an agent run (the endpoints), the queries read the pharmacy they name, as before. Every tool
-/// the panel's agent offers whose arguments name a pharmacy has its refusal tested here or in
-/// <c>AssignCourseInAnAgentRunTests</c>. The model is <see cref="ToolCallingChatClient"/>; the edge interfaces are
-/// substituted.
+/// either agent offers, the panel's or a question's (<see cref="AskTheAssistant"/>), whose arguments name a pharmacy
+/// has its refusal tested here, in <c>AskTheAssistantInItsPharmacyTests</c> or in <c>AssignCourseInAnAgentRunTests</c>.
+/// The model is <see cref="ToolCallingChatClient"/>; the edge interfaces are substituted.
 /// </summary>
 public sealed class PharmacyToolsInAnAgentRunTests
 {
@@ -68,22 +69,26 @@ public sealed class PharmacyToolsInAnAgentRunTests
     }
 
     /// <summary>
-    /// Each read tool with each panel state that selects no pharmacy, as in <c>AssignCourseInAnAgentRunTests</c>.
+    /// Each read tool with each panel state that selects no pharmacy, as in <c>AssignCourseInAnAgentRunTests</c>,
+    /// called for another pharmacy; and with the empty Guid's state, called for the empty Guid too, which it does not
+    /// select.
     /// </summary>
-    public static TheoryData<string, string?> RunsWithoutAPharmacy { get; } = new()
+    public static TheoryData<string, string?, Guid> RunsWithoutAPharmacy { get; } = new()
     {
-        { MyOpenCourses, null },
-        { MyOpenCourses, "{}" },
-        { MyOpenCourses, """{ "pharmacyId": "not a pharmacy" }""" },
-        { MyOpenCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""" },
-        { MyOpenCourses, """{ "pharmacyId": 42 }""" },
-        { MyOpenCourses, "[]" },
-        { TeamOverdueCourses, null },
-        { TeamOverdueCourses, "{}" },
-        { TeamOverdueCourses, """{ "pharmacyId": "not a pharmacy" }""" },
-        { TeamOverdueCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""" },
-        { TeamOverdueCourses, """{ "pharmacyId": 42 }""" },
-        { TeamOverdueCourses, "[]" },
+        { MyOpenCourses, null, Other },
+        { MyOpenCourses, "{}", Other },
+        { MyOpenCourses, """{ "pharmacyId": "not a pharmacy" }""", Other },
+        { MyOpenCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Other },
+        { MyOpenCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Guid.Empty },
+        { MyOpenCourses, """{ "pharmacyId": 42 }""", Other },
+        { MyOpenCourses, "[]", Other },
+        { TeamOverdueCourses, null, Other },
+        { TeamOverdueCourses, "{}", Other },
+        { TeamOverdueCourses, """{ "pharmacyId": "not a pharmacy" }""", Other },
+        { TeamOverdueCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Other },
+        { TeamOverdueCourses, """{ "pharmacyId": "00000000-0000-0000-0000-000000000000" }""", Guid.Empty },
+        { TeamOverdueCourses, """{ "pharmacyId": 42 }""", Other },
+        { TeamOverdueCourses, "[]", Other },
     };
 
     [Theory]
@@ -105,9 +110,10 @@ public sealed class PharmacyToolsInAnAgentRunTests
     [MemberData(nameof(RunsWithoutAPharmacy))]
     public async Task A_call_in_a_run_that_selected_no_pharmacy_fails_and_compliance_is_not_asked(
         string tool,
-        string? state)
+        string? state,
+        Guid pharmacy)
     {
-        var result = await RunAsync(tool, state, Other, TestContext.Current.CancellationToken);
+        var result = await RunAsync(tool, state, pharmacy, TestContext.Current.CancellationToken);
 
         result.ShouldStartWith(
             "Failed: assistant.not-the-selected-pharmacy: ",
@@ -158,6 +164,9 @@ public sealed class PharmacyToolsInAnAgentRunTests
         using var model = new FakeChatClient("Gern.");
         await using var services = Services(model);
         await using var scope = services.CreateAsyncScope();
+        using var answeringModel = new FakeChatClient("Gern.");
+        await using var answeringServices = Services(answeringModel);
+        await using var answeringScope = answeringServices.CreateAsyncScope();
 
         var run = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
             TalkToTheAssistant.Start([new ChatMessage(ChatRole.User, "Was kannst du?")], null),
@@ -169,17 +178,28 @@ public sealed class PharmacyToolsInAnAgentRunTests
             updates.Add(update);
         }
 
+        var answer = await answeringScope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
+            new AskTheAssistant("Was kannst du?", null),
+            cancellationToken);
+
         updates.ShouldNotBeEmpty();
+        answer.IsSuccess.ShouldBeTrue();
         var tools = model.Options.ShouldHaveSingleItem().ShouldNotBeNull().Tools.ShouldNotBeNull();
-        tools.OfType<AIFunctionDeclaration>()
+        var answeringTools = answeringModel.Options.ShouldHaveSingleItem().ShouldNotBeNull().Tools.ShouldNotBeNull();
+        answeringTools.ShouldNotBeEmpty("a question's agent offers the read tools too");
+        tools.Concat(answeringTools)
+            .OfType<AIFunctionDeclaration>()
             .Where(tool => NamesAPharmacy(tool.JsonSchema))
             .Select(tool => tool.Name)
+            .Distinct()
             .ShouldBe(
                 [MyOpenCourses, TeamOverdueCourses, "assign_course"],
                 ignoreOrder: true,
-                customMessage: "a tool whose arguments name a pharmacy checks AssistantRun.Allows in its handler and "
-                    + "has its refusal tested in PharmacyToolsInAnAgentRunTests (or AssignCourseInAnAgentRunTests); "
-                    + "list it here once it does");
+                customMessage: "a tool whose arguments name a pharmacy (a property whose name contains "
+                    + "\"pharmacy\", ignoring case, at any depth of its schema), offered by the panel's agent or a "
+                    + "question's, checks AssistantRun.Allows in its handler and has its refusal tested in "
+                    + "PharmacyToolsInAnAgentRunTests and AskTheAssistantInItsPharmacyTests (or "
+                    + "AssignCourseInAnAgentRunTests); list it here once it does");
     }
 
     /// <summary>The arguments the model fills for a pharmacy's tool: the pharmacy, and the first page of 10.</summary>

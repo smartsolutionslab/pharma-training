@@ -125,6 +125,13 @@ public class AssistantAnswersTests(AspireFixture aspire)
         // employee-a is a member of both pharmacies, so only the selected pharmacy stands in the call's way.
         ToolName(events).ShouldBe("list_my_open_courses");
         ToolResult(events).ShouldStartWith("Failed: assistant.not-the-selected-pharmacy: ");
+
+        // Outside an agent run, the assistant's own endpoint reads the called pharmacy: Compliance answers there.
+        using var direct = await member.GetAsync(
+            new Uri($"/assistant/my-open-courses?pharmacyId={called}", UriKind.Relative),
+            cancellationToken);
+        var page = await direct.Content.ReadAsStringAsync(cancellationToken);
+        direct.StatusCode.ShouldBe(HttpStatusCode.OK, page);
     }
 
     [Fact]
