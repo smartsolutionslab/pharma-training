@@ -16,8 +16,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// A retired version starts no new run; a run not finished yet is still resumed. A start that read the version as not
 /// retired just before its retirement was stored still starts: that session began before the retirement, and no lock
 /// is taken against it.
-/// A created session is announced as LearningSessionStartedV1 once its stream is stored; a resume announces nothing,
-/// and the losing concurrent start is refused before it publishes.
+/// A created session is announced as LearningSessionStartedV1 once its stream is stored, with the marker of its stored
+/// SessionStarted (the session's own stream, version 1) in the same commit (#679, docs/adr/0016); a resume announces
+/// nothing, and the losing concurrent start is refused before it publishes.
 /// </summary>
 public sealed class StartLearningSessionHandler(
     ICourseVersionCopies versions,
@@ -25,6 +26,7 @@ public sealed class StartLearningSessionHandler(
     ILearningSessions sessions,
     ILearningAggregateStore store,
     ILearningUnitOfWork unitOfWork,
+    IAnnouncedEvents announced,
     TimeProvider time)
     : ICommandHandler<StartLearningSession, Result<LearningSessionStart, ApiError>>
 {
@@ -53,12 +55,22 @@ public sealed class StartLearningSessionHandler(
         }
 
         var session = Start(command, copy.Value, SessionRun.From(runs.Count + 1));
-        var started = ((IEventSourced)session).PendingEvents.OfType<SessionStarted>().Single();
+
+        // Saving clears the pending events, so the start is taken before, with the version Marten stores it at: the
+        // session's version before the save plus its place among the pending events, counted from 1.
+        var sourced = (IEventSourced)session;
+        var (started, streamVersion) = sourced.PendingEvents
+            .Select((pendingEvent, index) => (Event: pendingEvent, StreamVersion: sourced.Version + index + 1))
+            .Where(pending => pending.Event is SessionStarted)
+            .Select(pending => ((SessionStarted)pending.Event, pending.StreamVersion))
+            .Single();
         await store.SaveAsync(session, cancellationToken);
 
         // The stream is stored: a caller who goes away now must not cancel the announcement, or it is lost for good
-        // (a resume announces nothing), so the outbox commit no longer takes the request's token.
+        // (a resume announces nothing), so the outbox commit no longer takes the request's token. The announcement's
+        // marker is committed with it, so a sweep never announces it again.
         await unitOfWork.PublishAsync(started.ToIntegrationEvent());
+        announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = time.GetUtcNow() });
         await unitOfWork.CommitAsync(CancellationToken.None);
         return Success(new LearningSessionStart(session.Id.Value, Created: true));
     }
