@@ -9,6 +9,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetAttemptResult;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetCurrentAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetExaminationBySession;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetStartedAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
@@ -43,6 +44,7 @@ internal sealed class AttemptFixture
         Store = new InMemoryAssessmentAggregateStore(Steps);
         UnitOfWork = new RecordingAssessmentUnitOfWork(Steps);
         Announced = new InMemoryAnnouncedEvents(Steps);
+        Views = new InMemoryExaminationViews(Store);
     }
 
     public List<string> Steps { get; } = [];
@@ -52,6 +54,9 @@ internal sealed class AttemptFixture
     public InMemoryAssessmentAggregateStore Store { get; }
 
     public InMemoryTestDefinitionCopies Copies { get; } = new();
+
+    /// <summary>The examinations' views over <see cref="Store"/>'s streams, as the inline projection keeps them.</summary>
+    public InMemoryExaminationViews Views { get; }
 
     public RecordingAssessmentUnitOfWork UnitOfWork { get; }
 
@@ -169,6 +174,7 @@ internal sealed class AttemptFixture
     {
         services.AddSingleton<IAssessmentAggregateStore>(Store);
         services.AddSingleton<ITestDefinitionCopies>(Copies);
+        services.AddSingleton<IExaminationViews>(Views);
         services.AddSingleton<TimeProvider>(Time);
         return services;
     }
@@ -210,6 +216,13 @@ internal sealed class AttemptFixture
     public Task<Result<AssessmentAttemptDto, ApiError>> CurrentAttemptAsync(Guid? by = null) =>
         new GetCurrentAttemptHandler(Store, Copies).HandleAsync(
             new GetCurrentAttempt(Examination.Value, by ?? Learner.Value),
+            Token);
+
+    public Task<Result<AssessmentStartedAttemptDto, ApiError>> StartedAttemptAsync(
+        AttemptId attempt,
+        Guid? by = null) =>
+        new GetStartedAttemptHandler(Views, Copies).HandleAsync(
+            new GetStartedAttempt(Examination.Value, attempt.Value, by ?? Learner.Value),
             Token);
 
     public Task<Result<AssessmentAttemptResultDto, ApiError>> ResultAsync(

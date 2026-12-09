@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
@@ -100,6 +101,22 @@ public class ExaminationViewProjectionTests
         attempts.Select(attempt => (attempt.Number, attempt.Closed))
             .ShouldBe([(1, true), (2, true), (3, true), (1, true)]);
         attempts.ShouldAllBe(attempt => attempt.Answers.Count == 2);
+    }
+
+    /// <summary>The client sees a viewed attempt as it sees the replayed one: questions, option order (ADR 0022) and answers alike.</summary>
+    [Fact]
+    public async Task A_viewed_attempt_maps_to_the_same_attempt_as_the_replayed_one()
+    {
+        var fixture = new AttemptFixture();
+        await fixture.OpenAsync();
+        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        (await fixture.AnswerAsync(AttemptFixture.Q2, AttemptFixture.C, AttemptFixture.B)).IsSuccess.ShouldBeTrue();
+        var examination = (await fixture.Store.LoadAsync<Examination>(fixture.Examination, AttemptFixture.Token)).Value;
+        var attempt = ExaminationViews.Project(fixture.Stream()).Attempts.ShouldHaveSingleItem();
+
+        var viewed = attempt.ToAssessmentAttemptDto(fixture.Copy());
+
+        viewed.ShouldBeEquivalentTo(examination.CurrentAttempt.Value.ToAssessmentAttemptDto(fixture.Copy()));
     }
 
     /// <summary>
