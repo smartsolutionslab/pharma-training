@@ -800,6 +800,36 @@ describe('deleting a chapter', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('editorial.chapters.add') })).not.toBeInTheDocument();
   });
+
+  // The button that had the focus is gone with its chapter (#688): the focus goes to the chapter after it, the one
+  // before it when it was the last, and to the list's heading when none is left, once the list shows it gone.
+  test.each([
+    ['a chapter in the middle', handout, [introduction, handout, handwashing], handwashing],
+    ['the last chapter', handwashing, [introduction, handout, handwashing], handout],
+    ['the only chapter', introduction, [introduction], undefined],
+  ])('deleting %s moves the focus to where the editor goes on from', async (_case, removed, chapters, next) => {
+    const user = userEvent.setup();
+    version = versionOf('Draft', chapters);
+    changing = async () => {
+      version = versionOf(
+        'Draft',
+        chapters.filter((each) => each.id !== removed.id),
+      );
+      return new Response(null, { status: 204 });
+    };
+    await renderPage();
+
+    const dialog = await openConfirmation(user, removed);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+
+    await waitFor(() => expect(screen.queryByText(removed.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const target =
+      next === undefined
+        ? screen.getByRole('heading', { level: 2, name: t('editorial.chapters.title') })
+        : screen.getByRole('button', { name: t('editorial.chapters.remove', { title: next.title }) });
+    await waitFor(() => expect(target).toHaveFocus());
+  });
 });
 
 // Reordering (T8): the move buttons and dragging a chapter by its handle both send every chapter's id in the new order
