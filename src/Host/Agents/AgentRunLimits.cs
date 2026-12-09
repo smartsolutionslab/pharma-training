@@ -13,7 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// whose conversation holds anything but text, tool calls, their results and approvals of a call (an image, a link, a
 /// file) is refused whatever its size, and one that holds more than <see cref="MaxMessages"/> messages or
 /// <see cref="MaxCharacters"/> characters (its text, a tool call's arguments, an approved call's and a tool's result
-/// alike) is refused too, both before the model sees it (#683).
+/// alike) is refused too, both before the model sees it (#683). The endpoint reads at most <see cref="MaxBodyBytes"/>
+/// of a run's body, and refuses a larger one as too large before it reads it.
 /// </summary>
 public static class AgentRunLimits
 {
@@ -26,6 +27,18 @@ public static class AgentRunLimits
     public const int MaxMessages = 100;
 
     public const int MaxCharacters = 32_000;
+
+    /// <summary>
+    /// The most bytes of a run's body the endpoint reads (#683), derived from the bounds, not chosen beside them:
+    /// <see cref="MaxCharacters"/> counted characters of three bytes each, the most UTF-8 takes for one UTF-16 unit as
+    /// the browser's <c>JSON.stringify</c> writes it (96 000); 256 bytes for each of <see cref="MaxMessages"/> messages
+    /// of what the bound does not count, a message's id, role and keys and a tool call's id, type and escaped
+    /// punctuation (25 600); and 8 192 for the run's envelope, its thread and run ids, its state, the approval in its
+    /// resume and empty tools, context and forwarded properties. Their sum, 129 792, rounded up to the next power of
+    /// two. Only text of raw control characters or lone surrogates, six bytes each as <c>\u00XX</c>, can meet it before
+    /// the character bound, and is then refused as too long, which it is.
+    /// </summary>
+    public const int MaxBodyBytes = 131_072;
 
     public const string PerMinuteKey = "Agents:Limits:PerMinute";
 
