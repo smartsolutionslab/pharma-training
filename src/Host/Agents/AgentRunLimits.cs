@@ -14,7 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Agents;
 /// file) is refused whatever its size, and one that holds more than <see cref="MaxMessages"/> messages or
 /// <see cref="MaxCharacters"/> characters (its text, a tool call's arguments, an approved call's and a tool's result
 /// alike) is refused too, both before the model sees it (#683). The endpoint reads at most <see cref="MaxBodyBytes"/>
-/// of a run's body, and refuses a larger one as too large before it reads it.
+/// of a run's body and refuses a larger one as too large: before it reads a byte when the body declares its length,
+/// on the read past the limit when it does not.
 /// </summary>
 public static class AgentRunLimits
 {
@@ -35,8 +36,10 @@ public static class AgentRunLimits
     /// of what the bound does not count, a message's id, role and keys and a tool call's id, type and escaped
     /// punctuation (25 600); and 8 192 for the run's envelope, its thread and run ids, its state, the approval in its
     /// resume and empty tools, context and forwarded properties. Their sum, 129 792, rounded up to the next power of
-    /// two. Only text of raw control characters or lone surrogates, six bytes each as <c>\u00XX</c>, can meet it before
-    /// the character bound, and is then refused as too long, which it is.
+    /// two. Two kinds of content can meet it before the character bound: text of raw control characters or lone
+    /// surrogates, six bytes each as <c>\u00XX</c>, and a tool call's arguments as the host streams them, whose
+    /// non-ASCII and HTML-sensitive characters arrive escaped as <c>\uXXXX</c> and come back with the backslash escaped
+    /// again, seven bytes for one counted character. Such a run is refused as too long, which it is.
     /// </summary>
     public const int MaxBodyBytes = 131_072;
 
@@ -79,16 +82,17 @@ public static class AgentRunLimits
     }
 
     /// <summary>
-    /// The characters of a content the host takes: text, a tool call, its result, and the request for an approval of
-    /// a call and its answer, each of which counts the call it carries. Any other content (an image, a link, a hosted
-    /// file, reasoning, an approval of another kind of call, a kind a library adds later) is none: it is not counted,
-    /// it is refused.
+    /// The characters of a content the host takes: text, a tool call, its result when that is text or nothing, and
+    /// the request for an approval of a call and its answer, each of which counts the call it carries. Any other
+    /// content (an image, a link, a hosted file, reasoning, a tool result of media parts or any other object, an
+    /// approval of another kind of call, a kind a library adds later) is none: it is not counted, it is refused.
     /// </summary>
     private static Option<long> Characters(AIContent content) => content switch
     {
         TextContent text => Option<long>.Some(text.Text?.Length ?? 0),
         FunctionCallContent call => Option<long>.Some(CallCharacters(call)),
-        FunctionResultContent result => Option<long>.Some(result.Result?.ToString()?.Length ?? 0),
+        FunctionResultContent { Result: null } => Option<long>.Some(0),
+        FunctionResultContent { Result: string text } => Option<long>.Some(text.Length),
         ToolApprovalRequestContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
         ToolApprovalResponseContent { ToolCall: FunctionCallContent call } => Option<long>.Some(CallCharacters(call)),
         _ => Option<long>.None,
