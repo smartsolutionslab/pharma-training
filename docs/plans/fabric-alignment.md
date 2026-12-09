@@ -62,6 +62,13 @@ re-checked by hand. It also builds on four owner decisions of the same day:
 - **U10. Every upstream change ships with an upgrade test on an edited project.** A pack change that touches a file
   projects are expected to edit carries such a test (profile CI's upgrade job, ADR-0016 D6). The test edits the file
   through its hook and upgrades from the previous release with no conflict.
+- **U11. Every PR passes every check, and no rule is switched off.**
+  - A rule a release adds is met in the PR that takes the release, when one PR can meet it.
+  - A rule that existing projects cannot meet at once ships report-only for one minor release, the way D3's transition
+    API does, and fails from the next minor on. That covers the `…Identifier` names, primitives in every model, `!` in
+    `src/`, and a probe per rule. Report-only means it lists what does not comply without failing.
+  - The project's per-module issues close before the project takes the minor that enforces the rule.
+  - A change of a module's own choices lands together with that module's migration (D15).
 
 ## 3. Phase 0: preconditions
 
@@ -200,8 +207,9 @@ conditions:
   `fabric change`:
   - `Success()`, `Failure()`, `IsFailure`, `.Value` and `.Error` on the union;
   - `Option<T>` as a thin adapter over `T?`.
-  An architecture rule counts the remaining old uses and reports them in the `fabric change` summary. The project
-  migrates module by module, one issue per module.
+  An architecture rule counts the remaining old uses and reports them in the `fabric change` summary; it reports
+  without failing until the transition API is removed (U11). The project migrates module by module, one issue per
+  module.
 - **(b) A codemod.** A Roslyn rewriter, shipped with the tool or as a test-only analyzer with a code fix, rewrites the
   mechanical cases: `return Success(x)` to `return x`, `if (r.IsFailure) return Failure(r.Error)` to
   `if (r is ApiError e) return e`, and `if (!o.HasValue) return ...; o.Value` to `is not { } v`.
@@ -334,10 +342,17 @@ query of its own. Either way it leaves a way to delete it that upgrades respect.
   - Verified in a minimal API on SDK 11.0.100. A default implementation on the interface is not enough: minimal APIs
     look for a public static `TryParse` on the type itself, and say so at the first request.
   - The generator writes the line into its id and value object templates, and `agents-md` tells people to copy it.
-- **The caller binds too.**
-  - A module's person type (`Learner`, `PersonId`) binds from the token through `BindAsync`.
-  - A group filter answers 403 with `<module>.identity-incomplete` when the token names no person. Without the filter,
-    a binding that finds nothing answers 400, which the prototype showed. This is D10's `SubjectId` building block.
+- **The caller binds too, in the Api layer and after an authorization check.**
+  - **The binding type lives in the Api project.** A Domain type cannot bind itself from the token: `BindAsync` takes
+    `HttpContext`, and the Domain references no ASP.NET. The Api project gets a caller type of its own (`<Module>Caller`,
+    over D10's `SubjectId`) with `BindAsync`, and the endpoint passes the caller's domain identifier into the request.
+  - **Whether the token names a person is checked before binding**, as an authorization requirement on the module's
+    group. The authorization middleware runs before the endpoint binds its parameters; endpoint filters run only after
+    it, so a filter would come too late.
+    - A token without a person answers 403 with `<module>.identity-incomplete`, through an authorization result handler
+      that writes problem details.
+    - A binding that still finds nothing is a bug and answers 400, as the prototype showed.
+  - The ADR verifies the 403 and its code end to end, for a signed-in token without a person.
 - **JSON:**
   - One `JsonConverterFactory` for every `IValueObject<T>`, in the Kernel (System.Text.Json is in the BCL, so the
     Kernel still has no dependency). It is used by the host's JSON options, the event store and `DispatcherTool`.
@@ -494,16 +509,16 @@ files the project never had, and the CRUD pack's per-module files would stay beh
 - **The catalog's rules decide which transitions are allowed:** `crud → ddd`, and `ddd-depth light → strict`. Ones with
   their own data model, such as `→ event-sourced`, are refused.
 
-**In this project, after phase 0 and the release that brings it:**
-1. `fabric change --module catalog …` in its own PR.
-2. **Migrate Catalog:**
+**In this project, after phase 0 and the release that brings it.** Each module's change and its migration land in
+**one** PR. The new style's rules fail until the module complies, so a PR with the change alone could not pass its
+checks, and no rule is switched off in between (U11).
+1. **Catalog, in one PR:** `fabric change --module catalog …`, then its migration:
    - Its copies of published courses (`CourseVersion`, `CourseChapter`, `CourseVersionRetirement`) become aggregates
      with identifiers (D12) and value objects (D14).
    - Queries take value objects (D11), and DTOs map through `*Mappings` (D13).
    - EF keeps the columns. A mapping that changes them gets an expand-and-contract migration (the Deployment section of
      AGENTS.md).
-3. `fabric change --module assistant …` in its own PR.
-4. **Migrate Assistant:**
+2. **Assistant, in one PR:** `fabric change --module assistant …`, then its migration:
    - `AssignCourse` and its learners' names, `PharmacyMember`, `RefusedPerson` and `CourseAssignmentOutcome` take value
      objects.
    - The answers parsed from the edge stay wire DTOs and map through D13.
@@ -519,7 +534,7 @@ says why.
 
 | Building block | Copies here | Pack |
 | --- | --- | --- |
-| `extension(ClaimsPrincipal) { Option<Guid>/Guid? SubjectId() }` and an endpoint filter that requires a person | 7, one already drifted | `backend/auth/*` |
+| `extension(ClaimsPrincipal) { Option<Guid>/Guid? SubjectId() }` and an authorization requirement that the token names a person, checked before binding, with a 403 problem answer | 7, one already drifted | `backend/auth/*` |
 | `HoldAdvisoryLockAsync(key, timeout)` with a parameterised `lock_timeout` | 5–6, one builds SQL by concatenation | `backend/database/postgres` |
 | Limits and durations from configuration through options with `ValidateOnStart` | 4 plus a variant | `base/core` |
 | A test helper for a loopback HTTP server that reports its exceptions and has no free-port race | 5 | test packs |
@@ -529,9 +544,9 @@ says why.
 
 For every release that carries any of section 4 or 5:
 
-1. `fabric upgrade` in its own PR (`build(fabric): upgrade to <version>`). Resolve the conflicts. Delete the project's
-   own copies of building blocks the release now generates (U6). Move registrations into the D4 hook files when D4
-   arrives.
+1. `fabric upgrade` in its own PR (`build(fabric): upgrade to <version>`). Resolve the conflicts. Meet every rule the
+   release adds in the same PR, or follow its transition (U11). Delete the project's own copies of building blocks the
+   release now generates (U6). Move registrations into the D4 hook files when D4 arrives.
 2. Follow the summary's "not guaranteed" list: lockfiles, migrations, `openapi.json` and `pnpm codegen`, probe tests.
 3. For D1/D2: `fabric change` in a separate PR, then one migration issue per module, through the board.
 4. Remove the project ADRs that were "ahead of the generator" (0057, 0058 and any made under U3) once the release
@@ -546,7 +561,12 @@ item uses a building block of D10, it builds it here under U6.
 - **The RAG index holds extracted PDF text**, but the reason given on `[IndexesWhatEveryCallerMaySee]` ("every signed-in
   user may read a published course") does not hold for it: PDF content is otherwise served only to learners with a
   session (Editorial `CourseContentIndex`, `CourseContentPassages`). **Decided by the owner on 2026-12-09:** leave PDF
-  text out of the index now. Filtering the search by who may see a course follows only if the assistant must know PDF
+  text out of the index now.
+  - **Already-indexed passages go too.** `CourseContentPassages` only decides what is indexed from now on. The index keeps
+    the passages it holds, and `SearchPublishedAsync` returns them without checking their kind. The rollout therefore
+    also removes the existing PDF passages, by re-indexing every published course or with a one-off removal.
+  - **The search filters on the passage's kind as well**, so nothing indexed before the change is served.
+  - The regression test starts from an index that already holds a PDF passage. Filtering the search by who may see a course follows only if the assistant must know PDF
   content, as a decision of its own.
 
 **Only if the generator does not take it (`needs:decision` then):** D6 here.
@@ -642,6 +662,7 @@ Created on 2026-12-09. Upstream issues are public and stand alone (U8). Project 
 | D13 Mappings both ways | software-fabric#932 | packs-backend |
 | D14 Every model type is a root of the primitives rule | software-fabric#933 | packs-backend |
 | D15 C2 amendment: `fabric change --module` | software-fabric#934 | generator |
+| U11 Report-only transition for rules existing projects cannot meet at once | software-fabric#935 | generator |
 
 **Here:**
 
