@@ -138,7 +138,28 @@ as they do to chat.
   caller over it gets 429 `agents.limit-reached` with `Retry-After`. A run whose conversation holds more than 100
   messages or 32,000 characters (text, tool arguments and tool results alike) is refused with 413
   `agents.run-too-large` before the model sees it; the panel sends the whole conversation every turn, so a long one
-  must start over.
+  must start over. (#683:)
+  - **A run holds text and tool calls only.** Its messages may hold text, function calls, their results, and the
+    request for an approval of a function call and its answer; anything else (an image, a document, a link, a file in
+    the provider's resource, reasoning, an approval of another kind of call, a kind a library adds later) is refused
+    with 400 `agents.unsupported-content`, whatever its size and before the bounds are applied. Counting would not bound
+    such content: a link or a file id is short but costs or reveals what it names, and a provider bills an image by its
+    dimensions, not its bytes. The panel sends none of it. Images are a decision of their own (cost, ADR 0001's data
+    terms, MIME types and limits), not a loosening of this rule.
+  - **An approved call counts twice**: the approval's request and its answer each count the call they carry, which
+    errs on the closed side; a confirmed command's arguments are far below half the bound.
+  - **The endpoint reads at most 131,072 bytes of a run's body** (`AgentRunLimits.MaxBodyBytes`), derived from the
+    bound: 32,000 characters of at most 3 UTF-8 bytes as `JSON.stringify` writes them (96,000), 256 bytes for each of
+    100 messages of what the bound does not count (ids, roles, keys, a call's id, type and punctuation; 25,600) and
+    8,192 for the run's envelope (thread and run ids, `state`, the approval in `resume`, empty `tools`, `context` and
+    `forwardedProps`), 129,792 in all, rounded up to the next power of two. Only a body limit bounds `state`,
+    `context`, `forwardedProps` and `tools`, which no bound counts.
+  - **The limit is on the service's `POST /<module>/agents/{name}`**, as `RequestSizeLimitAttribute` metadata: Kestrel
+    refuses a larger body on the read, before a byte of it is read when it declares its length, and the endpoint
+    answers that refusal with 413 `agents.run-too-large`, the conversation's own refusal, so the panel shows its text.
+    Any other refusal of the body stays with the host's error handling. The edge does not change: it forwards the body
+    behind `100-continue` (ADR 0021), so the service refuses it before the edge sends it. Every refused run still
+    counts against the budget.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.
