@@ -23,8 +23,15 @@ public class ComplianceMembershipRacesTests(AspireFixture aspire)
     private const string ActiveInPharmacy =
         "select count(*) from compliance.assignments where pharmacy_id = @id and status in ('Open', 'InProgress')";
     private const string MembershipEnded = "Mitgliedschaft beendet";
+    private const string ComplianceService = "compliance";
+
+    // The SqlState PostgreSQL ends a statement with that waited past its lock timeout.
+    private const string LockNotAvailable = "55P03";
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
+
+    // How long a line the service logged while answering may take to reach the fixture's watch.
+    private static readonly TimeSpan LoggedWithin = TimeSpan.FromSeconds(30);
 
     private readonly OrganisationDatabase organisation = new(aspire);
 
@@ -58,6 +65,60 @@ public class ComplianceMembershipRacesTests(AspireFixture aspire)
         }
 
         (await CountAsync(InPharmacy, setting.Pharmacy, cancellationToken)).ShouldBe(0);
+    }
+
+    /// <summary>
+    /// A hold of an assignment's learners that waited past its lock timeout is answered as a lost race, without an
+    /// exception, so nothing else logs it (#678's review). It leaves a warning of its own, as a save that lost a race does
+    /// (<c>ModuleUnitOfWork.TryCommitAsync</c>), naming the SqlState and the pharmacy, never the person.
+    /// </summary>
+    [Fact]
+    public async Task An_assignment_whose_learner_is_held_past_the_lock_timeout_logs_a_warning_naming_the_sql_state_and_the_pharmacy()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var setting = await PharmacyAsync(cancellationToken);
+        var course = await CourseAsync(cancellationToken);
+        using var manager = await aspire.CreateHostClientAsync("developer");
+        using var logged = aspire.ServiceLogs.WatchLines(ComplianceService);
+
+        await using (await ComplianceDatabase.HoldPersonInPharmacyAsync(
+            aspire,
+            setting.EmployeeA,
+            setting.Pharmacy,
+            cancellationToken))
+        {
+            using var response = await PostAssignmentAsync(
+                manager,
+                setting.Pharmacy,
+                course,
+                [setting.EmployeeA],
+                cancellationToken);
+
+            await ShouldBeRefusedAsync(
+                response,
+                HttpStatusCode.Conflict,
+                "compliance.concurrent-save",
+                cancellationToken);
+        }
+
+        var pharmacy = setting.Pharmacy.ToString();
+        var found = await Eventually.UntilAsync(
+            _ => Task.FromResult(logged.EntryNaming(LockNotAvailable, pharmacy)),
+            seen => seen is not null,
+            LoggedWithin,
+            PollInterval,
+            cancellationToken);
+        var lines = logged.Lines;
+        var naming = lines.Where(line => line.Contains(pharmacy, StringComparison.Ordinal));
+        var entry = found.ShouldNotBeNull(
+            $"compliance logged no line naming SqlState {LockNotAvailable} and pharmacy {pharmacy} for a hold that waited past its lock timeout; of the {lines.Count} lines it logged meanwhile, those naming the pharmacy: [{string.Join(" | ", naming)}]");
+        entry[0].ShouldContain(
+            "warn: ",
+            customMessage: $"the hold's timeout was not logged as a warning: [{string.Join(" | ", entry)}]");
+        var learner = setting.EmployeeA.ToString();
+        entry.ShouldNotContain(
+            line => line.Contains(learner, StringComparison.Ordinal),
+            $"the warning names the learner: [{string.Join(" | ", entry)}]");
     }
 
     /// <summary>
