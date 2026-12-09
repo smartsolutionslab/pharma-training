@@ -23,7 +23,7 @@ interface RemoveChapterDialogProps {
 
 // Asks before a chapter is deleted, naming it and how many questions go with it.
 const { chapter, questions, removing } = defineProps<RemoveChapterDialogProps>();
-const emit = defineEmits<{ confirm: [chapter: EditorialChapterDto]; cancel: [] }>();
+const emit = defineEmits<{ confirm: [chapter: EditorialChapterDto]; cancel: []; closed: [event: Event] }>();
 const { t } = useI18n();
 
 const asked = computed(() => questions.filter((each) => each.chapterId === chapter?.id).length);
@@ -31,7 +31,7 @@ const asked = computed(() => questions.filter((each) => each.chapterId === chapt
 
 <template>
   <Dialog :open="chapter !== undefined" @update:open="(open) => !open && emit('cancel')">
-    <DialogContent>
+    <DialogContent @close-auto-focus="(event: Event) => emit('closed', event)">
       <DialogHeader>
         <DialogTitle>{{ t('editorial.chapters.removeConfirm.title') }}</DialogTitle>
         <DialogDescription v-if="chapter !== undefined" class="flex flex-col gap-2">

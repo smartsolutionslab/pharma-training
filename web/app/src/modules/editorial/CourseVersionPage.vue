@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { t as translate } from '@/i18n';
 import { type ErrorMessage, errorText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { type FocusTarget, useFocusAfter } from '@/lib/useFocusAfter';
 import ChapterForm from './ChapterForm.vue';
 import ChapterList from './ChapterList.vue';
 import ConfirmWorkflowDialog from './ConfirmWorkflowDialog.vue';
@@ -64,6 +65,7 @@ const draftingNext = ref(false);
 /** The drafted version whose heading takes the focus once it shows. */
 const focusHeadingOf = ref<string>();
 const headingId = 'course-version-title';
+const chaptersHeadingId = 'course-version-chapters';
 const newVersionId = 'course-version-new-version';
 
 /** The workflow's step from its press until the host has answered and the version is read again. */
@@ -319,17 +321,41 @@ async function returnVersion(reason: string): Promise<'done' | 'reasonRefused' |
   return 'tryAgain';
 }
 
+const focusAfter = useFocusAfter();
+/** A chapter's delete button in the list, which names the chapter. */
+const removeButton = (chapter: EditorialChapterDto | undefined) => () =>
+  chapter === undefined ? null : document.querySelector<HTMLElement>(`[data-remove][data-chapter="${chapter.id}"]`);
+/**
+ * Where the focus goes once a chapter is gone with the button that had it: to the chapter after it, the one before it
+ * when it was the last, and to the chapters' heading when none is left.
+ */
+let focusAfterRemoval: FocusTarget[] = [];
+
 /** Deletes the chapter asked about, and reports how that went. */
 async function confirmRemove(chapter: EditorialChapterDto) {
+  const chapters = version.value?.chapters ?? [];
+  const index = chapters.findIndex((each) => each.id === chapter.id);
+  focusAfterRemoval = [];
   isRemoving.value = true;
   const result = await remove(chapter.id);
   isRemoving.value = false;
+  if (result.ok) {
+    focusAfterRemoval = [removeButton(chapters[index + 1]), removeButton(chapters[index - 1]), chaptersHeadingId];
+  }
   removing.value = undefined;
   if (result.ok) {
     notify.success(translate('editorial.chapters.removed', { title: chapter.title }));
   } else {
     notify.failure(errorText(result.error, 'editorial.chapters.removeFailed', { values: { title: chapter.title } }));
   }
+}
+
+/** The dialog gives the focus back to the delete button pressed, unless that button went with its chapter. */
+function removeDialogClosed(event: Event) {
+  if (focusAfterRemoval.length === 0) return;
+  event.preventDefault();
+  void focusAfter(focusAfterRemoval);
+  focusAfterRemoval = [];
 }
 </script>
 
@@ -404,9 +430,9 @@ async function confirmRemove(chapter: EditorialChapterDto) {
       </section>
       <ReturnHistory ref="returnHistory" :version-id="id" />
       <CourseDetailsForm :version-id="id" />
-      <section aria-labelledby="course-version-chapters" class="flex flex-col gap-4">
+      <section :aria-labelledby="chaptersHeadingId" class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="course-version-chapters">{{ t('editorial.chapters.title') }}</h2>
+          <h2 :id="chaptersHeadingId" tabindex="-1" class="outline-none">{{ t('editorial.chapters.title') }}</h2>
           <Button v-if="editable && version.chapters.length > 0" type="button" @click="form = {}">
             {{ t('editorial.chapters.add') }}
           </Button>
@@ -478,6 +504,7 @@ async function confirmRemove(chapter: EditorialChapterDto) {
           :removing="isRemoving"
           @confirm="confirmRemove"
           @cancel="removing = undefined"
+          @closed="removeDialogClosed"
         />
       </template>
     </template>
