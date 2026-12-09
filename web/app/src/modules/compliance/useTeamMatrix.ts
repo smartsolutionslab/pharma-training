@@ -1,4 +1,3 @@
-import { keepPreviousData } from '@tanstack/vue-query';
 import { computed, type Ref } from 'vue';
 import {
   type ComplianceMatrixCourseDto,
@@ -35,7 +34,15 @@ export function useTeamMatrix(current: Ref<MyPharmacyDto | undefined>, query: Re
   const matrix = useGetCompliancePharmaciesIdMatrix(
     () => current.value?.id ?? '',
     () => ({ page: query.value.page, pageSize: matrixPageSize, jobFunction: query.value.jobFunction }),
-    { query: { enabled: computed(() => current.value !== undefined), placeholderData: keepPreviousData } },
+    {
+      query: {
+        enabled: computed(() => current.value !== undefined),
+        // The matrix shown is kept while another page or job function loads, but never another pharmacy's (#686): its
+        // key is ['compliance', 'pharmacies', <pharmacy>, 'matrix', params].
+        placeholderData: (previous, previousQuery) =>
+          previousQuery?.queryKey[2] === current.value?.id ? previous : undefined,
+      },
+    },
   );
 
   const courses = computed(() => matrix.data.value?.courses ?? noCourses);
