@@ -83,8 +83,8 @@ public class FrontendConfigurationTests
             document?["paths"]?.AsObject().Select(path => path.Key).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>());
         var operation = document?["paths"]?["/config.json"]?["get"];
         operation.ShouldNotBeNull($"The OpenAPI document describes no GET /config.json, so no client is generated for it. Its paths: {paths}");
-        operation["responses"]?["200"]?["content"]?["application/json"]?["schema"]?["$ref"]
-            .ShouldNotBeNull("GET /config.json should answer a schema by reference.")
+        var reference = operation["responses"]?["200"]?["content"]?["application/json"]?["schema"]?["$ref"];
+        reference.ShouldNotBeNull("GET /config.json should answer a schema by reference.")
             .GetValue<string>()
             .ShouldBe(
                 "#/components/schemas/FrontendConfiguration",
@@ -94,18 +94,18 @@ public class FrontendConfigurationTests
         schema.ShouldNotBeNull("The OpenAPI document has no schema FrontendConfiguration.");
         string.Join(
             ", ",
-            schema?["properties"]?.AsObject().Select(property => property.Key).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()).ShouldBe(
+            schema["properties"]?.AsObject().Select(property => property.Key).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()).ShouldBe(
                 "clientId, environment, oidcAuthority",
                 "FrontendConfiguration should have oidcAuthority, clientId and environment alone.");
         string.Join(
             ", ",
-            schema?["required"]?.AsArray().Select(name => name?.GetValue<string>()).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string?>()).ShouldBe(
+            schema["required"]?.AsArray().Select(name => name?.GetValue<string>()).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string?>()).ShouldBe(
                 "clientId, environment, oidcAuthority",
                 "Every one of FrontendConfiguration's properties should be required, so the generated type has no optional members.");
         foreach (var property in new[] { "oidcAuthority", "clientId", "environment" })
         {
-            schema.ShouldNotBeNull()["properties"]?[property]?["type"]
-                .ShouldNotBeNull($"FrontendConfiguration.{property} should have a type.")
+            var type = schema["properties"]?[property]?["type"];
+            type.ShouldNotBeNull($"FrontendConfiguration.{property} should have a type.")
                 .ToJsonString()
                 .ShouldBe(
                 "\"string\"",
