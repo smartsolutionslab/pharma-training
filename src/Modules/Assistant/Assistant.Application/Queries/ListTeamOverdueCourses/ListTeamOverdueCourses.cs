@@ -5,8 +5,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 
 /// <summary>
 /// A page of a pharmacy team's members with their overdue courses (#616 D11): the assistant's tool
-/// <c>list_team_overdue_courses</c>, read from Compliance's matrix as the caller. The pharmacy is no person, so the model
-/// fills it; Compliance refuses a pharmacy whose team the caller may not view.
+/// <c>list_team_overdue_courses</c>, read from Compliance's matrix as the caller. The pharmacy is no person, so the
+/// model fills it; Compliance refuses a pharmacy whose team the caller may not view. In an agent's run that
+/// <see cref="AssistantRun"/> records, it must be the pharmacy the run selected (#684); sent from the endpoint, it may
+/// be any.
 /// </summary>
 public sealed record ListTeamOverdueCourses(
     Guid Pharmacy,
