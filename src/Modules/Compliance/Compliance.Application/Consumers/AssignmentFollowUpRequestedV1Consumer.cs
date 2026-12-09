@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Compliance;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -14,7 +16,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// <para>
 /// It deduplicates on the completed assignment, not on <c>Metadata.EventIdentifier</c>: a follow-up records the
 /// assignment it follows, so a redelivery finds it and does nothing; two deliveries handled at once both insert, the
-/// unique index refuses the second, which throws and whose retry finds the follow-up. A learner who left the pharmacy, or
+/// unique index refuses the second, which throws and whose retry finds the follow-up. Before it reads the learner's
+/// membership, it holds the learner in the pharmacy (<see cref="IMemberStore.HoldMembershipsAsync"/>), as an assignment
+/// and a membership's end there do (docs/adr/0064): an ending either committed before and is read, or waits until the
+/// follow-up is saved and then cancels it. A hold waited for past its bound throws, so the request is tried again; the
+/// hold ends with the transaction, committed or discarded with the request's scope. A learner who left the pharmacy, or
 /// who already has an active assignment of the course there, gets none, and that is logged. An unknown, one-off or
 /// uncompleted assignment is never requested a follow-up, so it throws: the request is retried, then dead-lettered.
 /// </para>
@@ -43,6 +49,12 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         if (await assignments.HasFollowUpAsync(id, cancellationToken)) return;
 
         var completed = found.Value;
+        var held = await members.HoldMembershipsAsync(completed.Pharmacy, [completed.Learner], cancellationToken);
+        if (held.IsFailure)
+        {
+            throw new InvalidOperationException($"The follow-up of assignment {id} waited past the lock timeout for its learner's hold in pharmacy {completed.Pharmacy.Value} (SqlState {SqlState(held.Error)}); the request is tried again.");
+        }
+
         var activeMembers = await members.ActiveMembersAsync(
             completed.Pharmacy,
             [completed.Learner],
@@ -79,6 +91,13 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
 
         await unitOfWork.CommitAsync(cancellationToken);
     }
+
+    /// <summary>The SqlState PostgreSQL ended the hold with; a hold never answers a row version that moved on.</summary>
+    private static string SqlState(LostRace race) => race switch
+    {
+        SaveDeadlocked deadlocked => deadlocked.SqlState,
+        VersionMovedOn => throw new UnreachableException("A hold answered a row version that moved on."),
+    };
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No follow-up of assignment {Assignment}: the learner is no longer a member of pharmacy {Pharmacy}.")]
     private static partial void LogLearnerLeft(
