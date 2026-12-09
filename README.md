@@ -73,7 +73,16 @@ Run `POST /editorial/course-versions/republish` once, as an editor (`editorial.e
 
 Since #547 ([ADR 0054](docs/adr/0054-course-content-travels-by-claim-check.md)) the consumers read `CourseVersionPublishedV3` and `TestDefinitionPublishedV2`, whose content travels by claim check; the republish sends both and releases their content documents again with fresh read URLs. Run it once after the deploy that brings #547. Since #553 the old events no longer go out, from the publish or the republish. On a broker that keeps its data, first remove the durable bindings of `CourseVersionPublishedV1` (to `learning`, `certification`), `CourseVersionPublishedV2` (to `catalog`, `compliance`) and `TestDefinitionPublishedV1` (to `assessment`) by hand ([ADR 0011](docs/adr/0011-each-service-has-a-broker-user-of-its-own.md)), or one of them left over from before the deploy leaves a dead letter per module; on Service Bus, remove those subscriptions if the deployment leaves them.
 
-One run goes at a time: a second answers `409` with `editorial.republish-running` while the first is running. A request that timed out means "run again": while the first run is still going, the rerun answers `409` and you wait and try again; otherwise it sends everything once more, and the subscribers drop the duplicates.
+Since #677 the course content index holds the text chapters of published versions alone, never a PDF chapter's extracted text ([ADR 0059](docs/adr/0059-the-start-pages-assistant-uses-agents-and-retrieval.md)). From the deploy on, a search serves no PDF passage; the republish removes the ones stored before, since it asks Editorial to index every course with a published version again (`CourseContentIndexRequestedV1`, not counted in the answer), which replaces the course's passages with its text chapters'. Run it once in each environment, staging then production, off-peak, after the deploy that brings #677 has succeeded there; it embeds every published course's text again, a one-time cost at the provider. Then, in Editorial's database, as in [Operators inside the network](#operators-inside-the-network), repeat until both answer `0`:
+
+```sql
+SELECT count(*) FROM wolverine.wolverine_incoming_envelopes WHERE status <> 'Handled' AND message_type LIKE '%CourseContentIndexRequested%';
+SELECT count(*) FROM wolverine.wolverine_dead_letters WHERE message_type LIKE '%CourseContentIndexRequested%';
+```
+
+Editorial's log must hold no warning `Course … was not indexed: no embeddings model is configured`: if it does, configure the model and run the republish again, which embeds every published course once more. A dead letter goes away only when it is replayed, never by another republish: set `replayable = true` on its row, which indexes that one course again, and count only rows newer than the run if older ones are being dealt with separately. After a rollback past #677 and forward again, run it once more: the earlier release indexes PDF text again on every publish.
+
+One run goes at a time: a second answers `409` with `editorial.republish-running` while the first is running. A request that timed out means "run again": while the first run is still going, the rerun answers `409` and you wait and try again; otherwise it sends everything once more, and the subscribers drop the duplicates, except the course content index, which embeds every published course again.
 
 ### Local users
 

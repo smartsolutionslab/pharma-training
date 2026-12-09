@@ -4,7 +4,8 @@
 to `agent-framework`, `backend.llm.extras` from `[evals]` to `[rag, evals]`, `backend.llm.embeddings` (new) to
 `azure-openai`, and `frontend.agent-ui` (new) to `ag-ui`. The packs bring the module `assistant`, its service host, the
 agent wiring on the edge and in every host, the vector index and the agent panel. ADRs 0001 and 0006 apply to embeddings
-as they do to chat.
+as they do to chat. Amended for #677 (owner, 2026-12-09): Editorial's course content index holds the text chapters of
+published versions alone, never a PDF's extracted text, and its search serves nothing else.
 
 ## Context
 
@@ -62,6 +63,20 @@ as they do to chat.
   module's `embeddings` table to whoever asks, and every signed-in user may call every module's agents. A class that
   indexes carries `[IndexesWhatEveryCallerMaySee("…")]` saying why; `VectorIndexesHoldWhatEveryCallerMaySee` fails one
   without it. Content some callers may not see needs a filter first, which is a decision of its own.
+  - **Amended for #677: Editorial indexes text chapters alone.** Its course content index held the PDF chapters'
+    extracted text too, which not every caller may read: the PDF itself reaches only learners with a session (Learning)
+    and editors, and its text only Editorial's own content-review and test-draft models. The owner decided
+    (2026-12-09) that PDF text leaves the index; a search filtered by who may see a course is not part of it.
+    - A PDF chapter gives no passage, whatever its extraction (`CourseContentPassages`).
+    - A search keeps a passage only when its version is published, its chapter exists and that chapter's kind is
+      `CourseContentPassages.IndexedKind` (`Text`). It is an allow-list, so a PDF passage stored before, or a kind
+      added later, is never served. The search is never widened to make up for a dropped passage.
+    - The republish (ADR 0019) removes the PDF passages stored before: it asks for every course with a published
+      version to be indexed again, which replaces the course's passages through `ReplaceAsync`, with no SQL on the
+      vector table. It runs once in each environment after the deploy that brings #677, and again after a rollback past
+      it and forward (README, "Republishing Editorial's events"). There is no migration.
+    - The attribute says: "Only the text chapters of published course versions, never a PDF's extracted text: every
+      signed-in user may read a published course's text chapters".
 - **The edge has a client of its own in the realm, `pharma-training-edge`.** It uses it to ask every service for its
   agents at startup, when it holds no user's token.
   - Its secret is the AppHost's secret parameter `keycloak-edge-client-secret`, built like the erasure client's (ADR

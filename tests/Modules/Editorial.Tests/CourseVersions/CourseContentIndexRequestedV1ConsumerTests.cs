@@ -37,6 +37,41 @@ public class CourseContentIndexRequestedV1ConsumerTests
         replaced.Passages.ShouldBe(CourseContentPassages.Of(published));
     }
 
+    /// <summary>
+    /// #677: the request is how a republish removes a PDF passage indexed before the change, so the replacement
+    /// holds the text chapter's passages alone, never the PDF chapter's extracted text.
+    /// </summary>
+    [Fact]
+    public async Task A_request_for_a_course_whose_published_version_has_a_pdf_chapter_replaces_its_passages_with_the_text_chapters_alone()
+    {
+        const string extracted = "Zytostatika werden getrennt von anderen Arzneimitteln gelagert.";
+        var text = TextChapter(
+            ChapterId.New(),
+            "Händehygiene",
+            "Hände vor und nach jedem Kundenkontakt desinfizieren.");
+        var pdf = Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Merkblatt"),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
+            PdfTextExtraction.Complete,
+            PdfText.From(extracted));
+        var published = PublishedWith("Lagerung 2027", text, pdf);
+        store.Stored.Add(published);
+        var textChapter = $"course/{published.Course.Value:N}/version/{published.Id.Value:N}/chapter/{text.Id.Value:N}/";
+
+        await HandleAsync(published.Course);
+
+        var replaced = index.Replacements.ShouldHaveSingleItem();
+        replaced.Course.ShouldBe(published.Course);
+        replaced.Passages.ShouldNotBeEmpty();
+        replaced.Passages.ShouldAllBe(
+            passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
+            "only the text chapter gives passages");
+        replaced.Passages.ShouldAllBe(
+            passage => !passage.Text.Contains(extracted, StringComparison.Ordinal),
+            "a PDF's extracted text is never indexed");
+    }
+
     [Fact]
     public async Task A_request_for_a_course_with_no_published_version_replaces_its_passages_with_none()
     {

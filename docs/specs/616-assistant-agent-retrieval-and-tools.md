@@ -183,6 +183,12 @@ version in review, a superseded or a retired one. Of it, the text chapters' Mark
 text, as written; video chapters, a PDF chapter without extracted text, the questions and their answer options never.
 This is the owner's decision on #616 (any signed-in user may read a published course).
 
+> **Amended by #677 (owner, 2026-12-09).** A PDF chapter's extracted text is no longer indexed, whatever its
+> extraction: not every caller of the module's agents may read it (only Learning serves it, and only to learners with a
+> session), so the index holds the text chapters' Markdown alone. A search serves a passage only from a text chapter
+> (`CourseContentPassages.IndexedKind`), so a PDF passage stored before is never served, and a republish removes it.
+> See ADR 0059. The tasks below (T4) describe the change as it was first built.
+
 **D3. Passages.** `CourseContentPassages.Of(CourseVersion version)` (new, `Editorial.Application/ContentIndexing/`,
 pure, no I/O) cuts each chapter's text into passages, in chapter order:
 
