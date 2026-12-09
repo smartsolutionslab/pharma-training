@@ -5,7 +5,7 @@
 ## Context
 
 - Every request to a module passes the edge, `src/Edge`, a YARP 2.3.0 host (`docs/adr/fabric/backend-topology-services.md`). It forwards to the services over HTTP/1.1 (YARP asks for HTTP/2 with `RequestVersionOrLower`, which over `http://` is HTTP/1.1), sending the headers and streaming the body straight after.
-- Some service routes cap their body with `RequestSizeLimitAttribute` (Editorial's upload request 4 096 bytes, Editorial's return 16 384, Compliance's assign 65 536). Kestrel refuses a body over the cap like this:
+- Some service routes cap their body with `RequestSizeLimitAttribute` (Editorial's upload request 4 096 bytes, Editorial's return 16 384, Compliance's assign 65 536, and since #683 an agent run 131 072). Kestrel refuses a body over the cap like this:
   - with a `Content-Length`: `Http1ContentLengthMessageBody.OnReadStarting` throws `RequestBodyTooLarge` on the first read, before any `100 Continue`;
   - of unknown length (chunked): Kestrel counts the bytes as it reads them and throws once they pass the cap, partway through the body.
   Either way the host answers `413` with its problem details, disables keep-alive, skips draining the body (`HttpProtocol` drains only a request it did not reject) and closes the socket while the edge's body bytes are still in flight or unread, so the socket is reset.

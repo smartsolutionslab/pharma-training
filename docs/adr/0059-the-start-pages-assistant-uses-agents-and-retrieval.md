@@ -153,13 +153,18 @@ as they do to chat.
     100 messages of what the bound does not count (ids, roles, keys, a call's id, type and punctuation; 25,600) and
     8,192 for the run's envelope (thread and run ids, `state`, the approval in `resume`, empty `tools`, `context` and
     `forwardedProps`), 129,792 in all, rounded up to the next power of two. Only a body limit bounds `state`,
-    `context`, `forwardedProps` and `tools`, which no bound counts.
+    `context`, `forwardedProps` and `tools`, which no bound counts. Two kinds of content can meet the limit before the
+    character bound: text of raw control characters (6 bytes as `\u00XX`), and a tool call's arguments as the host
+    streams them, whose non-ASCII and HTML-sensitive characters arrive as `\uXXXX` and come back with the backslash
+    escaped again (7 bytes for one counted character). Such a run is refused as too long, which it is.
   - **The limit is on the service's `POST /<module>/agents/{name}`**, as `RequestSizeLimitAttribute` metadata: Kestrel
     refuses a larger body on the read, before a byte of it is read when it declares its length, and the endpoint
     answers that refusal with 413 `agents.run-too-large`, the conversation's own refusal, so the panel shows its text.
     Any other refusal of the body stays with the host's error handling. The edge does not change: it forwards the body
-    behind `100-continue` (ADR 0021), so the service refuses it before the edge sends it. Every refused run still
-    counts against the budget.
+    behind `100-continue` (ADR 0021), so the service refuses a body that declares its length before the edge sends
+    it. A signed-in caller's body of unknown length the edge holds up to 1 MiB and forwards with its length, and the
+    service decides on that; above 1 MiB the edge answers a bare 413 of its own, without the code, and that run is not
+    counted. Every run the service refuses still counts against the budget.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.
