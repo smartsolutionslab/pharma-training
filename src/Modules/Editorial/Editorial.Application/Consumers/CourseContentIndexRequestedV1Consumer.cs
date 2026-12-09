@@ -10,10 +10,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Consume
 /// <summary>
 /// Makes a course's passages in the index match what is published (#616, D6): the published version's passages, its
 /// text chapters' alone (#677), or none when the course has no published version. A republish sends one request per
-/// course, so it removes a PDF passage indexed before #677. It reads the published version again after the write and
-/// throws when it changed meanwhile, so the retry indexes what is published then. Without an embeddings model it logs a
-/// warning naming the course and returns, since retrying cannot help; any other failure propagates, to be retried and
-/// dead-lettered. Idempotent by state, not by the event's identifier: a second delivery writes the same passages again.
+/// course with an announced version, retired ones included, so it removes a PDF passage indexed before #677. It reads
+/// the published version again after the write and throws when it changed meanwhile, so the retry indexes what is
+/// published then. Without an embeddings model it logs a warning naming the course and returns, since retrying cannot
+/// help; any other failure propagates, to be retried and dead-lettered. Idempotent by state, not by the event's
+/// identifier: a second delivery writes the same passages again.
 /// </summary>
 public sealed partial class CourseContentIndexRequestedV1Consumer(
     ICourseVersionStore versions,

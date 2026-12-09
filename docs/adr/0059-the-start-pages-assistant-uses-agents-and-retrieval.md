@@ -64,9 +64,9 @@ published versions alone, never a PDF's extracted text, and its search serves no
   indexes carries `[IndexesWhatEveryCallerMaySee("…")]` saying why; `VectorIndexesHoldWhatEveryCallerMaySee` fails one
   without it. Content some callers may not see needs a filter first, which is a decision of its own.
   - **Amended for #677: Editorial indexes text chapters alone.** Its course content index held the PDF chapters'
-    extracted text too, which not every caller may read: elsewhere only Learning serves it, and only to learners with
-    a session. The owner decided (2026-12-09) that PDF text leaves the index; a search filtered by who may see a course
-    is not part of it.
+    extracted text too, which not every caller may read: the PDF itself reaches only learners with a session (Learning)
+    and editors, and its text only Editorial's own content-review and test-draft models. The owner decided
+    (2026-12-09) that PDF text leaves the index; a search filtered by who may see a course is not part of it.
     - A PDF chapter gives no passage, whatever its extraction (`CourseContentPassages`).
     - A search keeps a passage only when its version is published, its chapter exists and that chapter's kind is
       `CourseContentPassages.IndexedKind` (`Text`). It is an allow-list, so a PDF passage stored before, or a kind

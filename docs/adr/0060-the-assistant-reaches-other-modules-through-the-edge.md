@@ -20,7 +20,8 @@ lets reach the model provider from course text to the assignment data below. Ame
   assignments and memberships in the assistant, built from integration events; (D) several agents and no single
   assistant. (A) doubles the model loops and feeds one model's untrusted text to another; (C) duplicates Compliance's
   access and overdue rules, lacks the PDF text and breaks "indexed by the module that owns them"; (D) is not the one
-  assistant #615 decided on.
+  assistant #615 decided on. Since #677 Editorial's index lacks the PDF text too, so of (C)'s drawbacks the other two
+  remain.
 
 ## Decision
 

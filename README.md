@@ -80,9 +80,9 @@ SELECT count(*) FROM wolverine.wolverine_incoming_envelopes WHERE status <> 'Han
 SELECT count(*) FROM wolverine.wolverine_dead_letters WHERE message_type LIKE '%CourseContentIndexRequested%';
 ```
 
-Editorial's log must hold no warning `Course … was not indexed: no embeddings model is configured`: if it does, configure the model and run the republish again. Replay a dead letter by setting `replayable = true` on its row, or run the republish again. After a rollback past #677 and forward again, run it once more: the earlier release indexes PDF text again on every publish.
+Editorial's log must hold no warning `Course … was not indexed: no embeddings model is configured`: if it does, configure the model and run the republish again, which embeds every published course once more. A dead letter goes away only when it is replayed, never by another republish: set `replayable = true` on its row, which indexes that one course again, and count only rows newer than the run if older ones are being dealt with separately. After a rollback past #677 and forward again, run it once more: the earlier release indexes PDF text again on every publish.
 
-One run goes at a time: a second answers `409` with `editorial.republish-running` while the first is running. A request that timed out means "run again": while the first run is still going, the rerun answers `409` and you wait and try again; otherwise it sends everything once more, and the subscribers drop the duplicates.
+One run goes at a time: a second answers `409` with `editorial.republish-running` while the first is running. A request that timed out means "run again": while the first run is still going, the rerun answers `409` and you wait and try again; otherwise it sends everything once more, and the subscribers drop the duplicates, except the course content index, which embeds every published course again.
 
 ### Local users
 

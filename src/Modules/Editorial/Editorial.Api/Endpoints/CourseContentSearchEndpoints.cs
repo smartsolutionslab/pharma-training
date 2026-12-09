@@ -8,9 +8,10 @@ using Microsoft.AspNetCore.Routing;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Api.Endpoints;
 
 /// <summary>
-/// The search of published course content (#616 D8): the passages of published course versions nearest to the
-/// question, <see cref="DefaultCount"/> unless <c>count</c> says otherwise, for any signed-in user, since any signed-in
-/// user may read a published course. It answers an object, not a list: at most eight passages, no total, no next page.
+/// The search of published course content (#616 D8): the passages of the text chapters of published course versions
+/// nearest to the question, never a PDF's extracted text (#677), <see cref="DefaultCount"/> unless <c>count</c> says
+/// otherwise, for any signed-in user, since any signed-in user may read a published course's text chapters. It answers
+/// an object, not a list: at most eight passages, no total, no next page.
 /// Each search embeds the question, so each user may search a limited number of times a minute and a day; over it, 429
 /// editorial.model-limit-reached and the model is not asked.
 /// </summary>
