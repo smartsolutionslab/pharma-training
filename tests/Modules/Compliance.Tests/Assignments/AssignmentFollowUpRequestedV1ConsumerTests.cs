@@ -193,6 +193,49 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
         store.Commits.ShouldBe(0);
     }
 
+    /// <summary>
+    /// A follow-up opens an assignment of the learner in the pharmacy, so it holds the learner there before it reads their
+    /// membership, as an assignment does and a membership's end does (docs/adr/0064): an ending either committed before and
+    /// is read, or waits until the follow-up is saved and then cancels it.
+    /// </summary>
+    [Fact]
+    public async Task The_learner_is_held_in_the_pharmacy_before_their_membership_is_read()
+    {
+        await MemberAsync();
+        var completed = CompletedYearly();
+
+        await Consumer().HandleAsync(Requested(completed.Id.Value), TestContext.Current.CancellationToken);
+
+        members.HeldMemberships.ShouldBe([(pharmacy, learner)]);
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-members");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-members"),
+            $"the learner was held after their membership was read: {string.Join(", ", calls)}");
+        FollowUps(completed).ShouldHaveSingleItem();
+    }
+
+    /// <summary>
+    /// A hold a membership's end keeps past the lock timeout throws, so the request is tried again (1…32 s), then
+    /// dead-lettered; no follow-up is created meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_throws_so_the_request_is_tried_again_and_creates_no_follow_up()
+    {
+        await MemberAsync();
+        var completed = CompletedYearly();
+        members.HoldsTimeOut = true;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(
+            Requested(completed.Id.Value),
+            TestContext.Current.CancellationToken));
+
+        FollowUps(completed).ShouldBeEmpty();
+        store.Stored.ShouldHaveSingleItem().ShouldBeSameAs(completed);
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+    }
+
     private static AssignmentFollowUpRequestedV1 Requested(Guid assignment) =>
         new(assignment) { Metadata = new EventMetadata(Guid.CreateVersion7(), IssuedAt) };
 
