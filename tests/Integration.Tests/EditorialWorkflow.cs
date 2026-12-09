@@ -190,42 +190,7 @@ internal static class EditorialWorkflow
                 $"PUT {VersionPath(id, "blueprint")} answered {(int)set.StatusCode}.");
         }
 
-        WorkflowUpload upload;
-        using (var requested = await client.PostAsJsonAsync(
-            VersionPath(id, "uploads"),
-            new { kind = "Pdf" },
-            cancellationToken))
-        {
-            requested.StatusCode.ShouldBe(
-                HttpStatusCode.OK,
-                $"POST {VersionPath(id, "uploads")} answered {(int)requested.StatusCode} {await requested.Content.ReadAsStringAsync(cancellationToken)}");
-            upload = (await requested.Content.ReadFromJsonAsync<WorkflowUpload>(cancellationToken)).ShouldNotBeNull();
-        }
-
-        using (var request = new HttpRequestMessage(
-            HttpMethod.Put,
-            upload.UploadUrl)
-        { Content = new ByteArrayContent(bytes) })
-        {
-            request.Headers.Add("x-ms-blob-type", "BlockBlob");
-            request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(upload.ContentType);
-            using var put = await Storage.SendAsync(request, cancellationToken);
-            put.StatusCode.ShouldBe(
-                HttpStatusCode.Created,
-                $"PUT of the upload answered {(int)put.StatusCode} {await put.Content.ReadAsStringAsync(cancellationToken)}");
-        }
-
-        Guid chapter;
-        using (var added = await client.PostAsJsonAsync(
-            VersionPath(id, "chapters"),
-            new { title = "Merkblatt", kind = "Pdf", file = upload.BlobName },
-            cancellationToken))
-        {
-            added.StatusCode.ShouldBe(
-                HttpStatusCode.Created,
-                $"POST {VersionPath(id, "chapters")} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
-            chapter = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
-        }
+        var chapter = await AddPdfChapterAsync(client, id, bytes, cancellationToken);
 
         using (var added = await client.PostAsJsonAsync(
             VersionPath(id, "questions"),
@@ -241,6 +206,54 @@ internal static class EditorialWorkflow
         await ApproveAllAsync(client, id, cancellationToken);
         await PublishAsync(publisher, id, cancellationToken);
         return (id, chapter);
+    }
+
+    /// <summary>
+    /// Adds a PDF chapter titled "Merkblatt" to the version, its file uploaded with the given bytes as the editor's
+    /// browser uploads it, and answers its id.
+    /// </summary>
+    public static async Task<Guid> AddPdfChapterAsync(
+        HttpClient client,
+        Guid id,
+        byte[] pdf,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(client).IsNotNull();
+        Ensure.That(pdf).IsNotNull();
+
+        WorkflowUpload upload;
+        using (var requested = await client.PostAsJsonAsync(
+            VersionPath(id, "uploads"),
+            new { kind = "Pdf" },
+            cancellationToken))
+        {
+            requested.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                $"POST {VersionPath(id, "uploads")} answered {(int)requested.StatusCode} {await requested.Content.ReadAsStringAsync(cancellationToken)}");
+            upload = (await requested.Content.ReadFromJsonAsync<WorkflowUpload>(cancellationToken)).ShouldNotBeNull();
+        }
+
+        using (var request = new HttpRequestMessage(
+            HttpMethod.Put,
+            upload.UploadUrl)
+        { Content = new ByteArrayContent(pdf) })
+        {
+            request.Headers.Add("x-ms-blob-type", "BlockBlob");
+            request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(upload.ContentType);
+            using var put = await Storage.SendAsync(request, cancellationToken);
+            put.StatusCode.ShouldBe(
+                HttpStatusCode.Created,
+                $"PUT of the upload answered {(int)put.StatusCode} {await put.Content.ReadAsStringAsync(cancellationToken)}");
+        }
+
+        using var added = await client.PostAsJsonAsync(
+            VersionPath(id, "chapters"),
+            new { title = "Merkblatt", kind = "Pdf", file = upload.BlobName },
+            cancellationToken);
+        added.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            $"POST {VersionPath(id, "chapters")} answered {(int)added.StatusCode} {await added.Content.ReadAsStringAsync(cancellationToken)}");
+        return await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
     }
 
     /// <summary>Drafts the next version of a published one (<c>POST …/{id}/next</c>) and answers its id.</summary>

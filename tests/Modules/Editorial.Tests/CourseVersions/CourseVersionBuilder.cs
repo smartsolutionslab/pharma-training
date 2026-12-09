@@ -104,6 +104,28 @@ internal static class CourseVersionBuilder
 
     public static CourseVersion Published(string title = "Hygiene 2027") => Published(out _, title);
 
+    /// <summary>A version published with exactly the given chapters, its one approved question on the first.</summary>
+    public static CourseVersion PublishedWith(
+        string title,
+        params Chapter[] chapters)
+    {
+        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
+        foreach (var chapter in chapters)
+        {
+            version.AddChapter(chapter).IsSuccess.ShouldBeTrue();
+        }
+
+        version.SetBlueprint(
+            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
+            Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapters[0].Id), AnswerOptionId.New).Value;
+        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
+        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        return version;
+    }
+
     /// <summary>The next version of a published one, its copied question still approved, submitted by the author.</summary>
     public static CourseVersion NextInReview(CourseVersion published)
     {

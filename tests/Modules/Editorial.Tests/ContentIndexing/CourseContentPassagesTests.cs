@@ -6,9 +6,9 @@ using static SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVers
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.ContentIndexing;
 
 /// <summary>
-/// #616 (D2, D3): a published version's text chapters and PDF chapters' extracted text, cut into passages of at most
-/// 1,500 characters at paragraph boundaries, each headed by its course and chapter title and keyed by course, version,
-/// chapter and number; never a video, a PDF without text, a question or an answer.
+/// #616 (D2, D3), #677: a published version's text chapters, cut into passages of at most 1,500 characters at paragraph
+/// boundaries, each headed by its course and chapter title and keyed by course, version, chapter and number; never a
+/// video, a PDF (not even its extracted text, which not every caller may read), a question or an answer.
 /// </summary>
 public class CourseContentPassagesTests
 {
@@ -70,22 +70,41 @@ public class CourseContentPassagesTests
     }
 
     [Fact]
-    public void A_pdf_chapters_extracted_text_is_included()
+    public void A_pdf_chapter_gives_no_passage_even_when_its_text_was_extracted()
     {
-        const string extracted = "Zytostatika werden getrennt von anderen Arzneimitteln gelagert.";
-        var pdf = Chapter.OfPdf(
+        const string complete = "Zytostatika werden getrennt von anderen Arzneimitteln gelagert.";
+        const string truncated = "Der Schrank trägt das Warnzeichen für giftige Stoffe.";
+        var text = TextChapter(
+            ChapterId.New(),
+            "Händehygiene",
+            "Hände vor und nach jedem Kundenkontakt desinfizieren.");
+        var whole = Chapter.OfPdf(
             ChapterId.New(),
             ChapterTitle.From("Merkblatt"),
             BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
             PdfTextExtraction.Complete,
-            PdfText.From(extracted));
-        var version = PublishedWith("Lagerung 2027", pdf);
+            PdfText.From(complete));
+        var cut = Chapter.OfPdf(
+            ChapterId.New(),
+            ChapterTitle.From("Sicherheitsdatenblatt"),
+            BlobReference.From($"chapters/{Guid.CreateVersion7()}.pdf"),
+            PdfTextExtraction.Truncated,
+            PdfText.From(truncated));
+        var version = PublishedWith("Lagerung 2027", text, whole, cut);
+        var textChapter = $"course/{version.Course.Value:N}/version/{version.Id.Value:N}/chapter/{text.Id.Value:N}/";
 
         var passages = CourseContentPassages.Of(version);
 
-        passages.Count.ShouldBe(1);
-        passages[0].Key.ShouldBe(KeyOf(version, pdf, 1));
-        passages[0].Text.ShouldBe($"Lagerung 2027 — Merkblatt{Separator}{extracted}");
+        passages.ShouldNotBeEmpty();
+        passages.ShouldAllBe(
+            passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
+            "only the text chapter gives passages");
+        passages.ShouldAllBe(
+            passage => !passage.Text.Contains(complete, StringComparison.Ordinal),
+            "a PDF's text extracted whole is never indexed");
+        passages.ShouldAllBe(
+            passage => !passage.Text.Contains(truncated, StringComparison.Ordinal),
+            "a PDF's text extracted in part is never indexed");
     }
 
     [Fact]
@@ -171,28 +190,6 @@ public class CourseContentPassagesTests
 
         once.ShouldNotBeEmpty();
         twice.ShouldBe(once);
-    }
-
-    /// <summary>A version published with exactly the given chapters, its one approved question on the first.</summary>
-    private static CourseVersion PublishedWith(
-        string title,
-        params Chapter[] chapters)
-    {
-        var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
-        foreach (var chapter in chapters)
-        {
-            version.AddChapter(chapter).IsSuccess.ShouldBeTrue();
-        }
-
-        version.SetBlueprint(
-            new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapters[0].Id), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
-        return version;
     }
 
     private static string KeyOf(
