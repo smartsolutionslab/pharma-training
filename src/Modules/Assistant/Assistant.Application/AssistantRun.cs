@@ -17,12 +17,13 @@ public sealed class AssistantRun
     private Option<Guid> selectedPharmacy = Option<Guid>.None;
 
     /// <summary>
-    /// Records that this request runs an agent, the panel's or a question's, with the pharmacy it selected.
+    /// Records that this request runs an agent, the panel's or a question's, with the pharmacy it selected. The empty
+    /// Guid names no pharmacy, so a run started with it selects none.
     /// </summary>
     public void StartAgentRun(Option<Guid> pharmacy)
     {
         inAgentRun = true;
-        selectedPharmacy = pharmacy;
+        selectedPharmacy = pharmacy.HasValue && pharmacy.Value != Guid.Empty ? pharmacy : Option<Guid>.None;
     }
 
     /// <summary>
