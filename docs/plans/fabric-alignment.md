@@ -532,7 +532,8 @@ says why.
 
 ### D16. No service locator: dependencies come through the constructor
 
-**Asked by the owner on 2026-12-09:** `IServiceProvider` is an anti-pattern; avoid it wherever possible.
+**Decided by the owner on 2026-12-09:** `IServiceProvider` is an anti-pattern; avoid it wherever possible. Taken as
+proposed below.
 
 **Measured on 2026-12-09 (`src/`, AppHost excluded): 92 uses** of `IServiceProvider`, `GetService`,
 `GetRequiredService`, `CreateScope` or `IServiceScopeFactory`.
@@ -570,9 +571,9 @@ says why.
 
 ### D17. Primary constructors whose parameters initialize the members
 
-**Asked by the owner on 2026-12-09:** use constructors with initializers. The plan reads this as primary
-constructors whose parameters initialize fields and properties directly, instead of a constructor body that assigns
-them.
+**Decided by the owner on 2026-12-09:** use constructors with initializers. This means primary constructors whose
+parameters initialize fields and properties directly, instead of a constructor body that assigns them (confirmed by the
+owner).
 
 **Measured on 2026-12-09:**
 - 232 classes and structs already have a primary constructor; 105 of them write `private readonly T x = x;`.
@@ -593,7 +594,7 @@ them.
 
 ### D18. Deconstruction and patterns instead of reading members one by one
 
-**Asked by the owner on 2026-12-09:** use deconstruction more.
+**Decided by the owner on 2026-12-09:** use deconstruction more. Taken as proposed below.
 
 **Measured on 2026-12-09 (`src/`):**
 - 7 `foreach` loops over dictionaries read `.Key` and `.Value`.
@@ -612,7 +613,7 @@ them.
 
 ### D19. C# 13 to 15 features where they fit
 
-**Asked by the owner on 2026-12-09:** use the new features of C# 13 to 15 in general.
+**Decided by the owner on 2026-12-09:** use the new features of C# 13 to 15 in general. Taken as proposed below.
 
 **Verified on SDK 11.0.100, `LangVersion latest`, `TreatWarningsAsErrors`:**
 - **C# 13:** `params` collections (`params ReadOnlySpan<T>`), `System.Threading.Lock`, partial properties.
@@ -638,8 +639,8 @@ them.
 
 ### D20. No long or nested object construction at the call site
 
-**Asked by the owner on 2026-12-09:** avoid long, complicated object initializations where an object is used, and
-directly as a parameter.
+**Decided by the owner on 2026-12-09:** avoid long, complicated object initializations where an object is used, and
+directly as a parameter. Taken as proposed below, with the thresholds settled.
 
 **Measured on 2026-12-09:**
 
@@ -664,8 +665,9 @@ Examples: `DispatcherTool.cs:50`, `UnannouncedEvents.cs:66`, `AzureStoredBlobs.c
   - Allowed: collection expressions of simple values, lambdas (registrations), attributes.
   - It ships under U11's transition, because the tests hold most of the findings.
 
-**Open in the ADR:** the exact thresholds (lines, nesting) and whether a target-typed `new()` with up to three simple
-arguments counts.
+**Thresholds (owner, 2026-12-09):**
+- An argument that is an object creation or initializer spans at most three lines and holds no other object creation.
+- A target-typed `new()` with up to three simple arguments is always allowed.
 
 ### D10. Pack features from building blocks this project wrote by hand (U6)
 
@@ -800,6 +802,10 @@ Created on 2026-12-09. Upstream issues are public and stand alone (U8). Project 
 | D14 Every model type is a root of the primitives rule | software-fabric#933 | packs-backend |
 | D15 C2 amendment: `fabric change --module` | software-fabric#934 | generator |
 | U11 Report-only transition for rules existing projects cannot meet at once | software-fabric#935 | generator |
+| D16 No service locator | software-fabric#936 | generator |
+| D17 Primary constructors | software-fabric#937 | generator |
+| D18/D19 Deconstruction, C# 13 to 15, analyzers | software-fabric#938 | generator |
+| D20 Short arguments | software-fabric#939 | generator |
 
 **Here:**
 
@@ -817,6 +823,9 @@ Created on 2026-12-09. Upstream issues are public and stand alone (U8). Project 
 | D15 Catalog, Assistant | #728, #730 |
 | D6 | #732 |
 | D5 | #733 |
+| D16 `ToolAccess` (own code, now), then the generated unit of work and DbContext | #734, #735 |
+| D17–D20 per module | #736–#743 |
+| D17–D20 shared code, test projects | #744, #745 |
 
 D4 is one issue rather than one per module: the move happens in the upgrade that brings it (phase 3).
 
@@ -837,5 +846,10 @@ D4 is one issue rather than one per module: the move happens in the upgrade that
 | D15 Catalog and Assistant | `ddd`, `ddd-depth: strict`, `cqrs: logical`, through a module-scoped `fabric change` |
 | Order | 0.1 (ADR 0057/0058 upstream) first, then one upgrade |
 | RAG and PDF text | Out of the index now; a filtered search only by a later decision |
+| D16 service locator | Dependencies through the constructor; `IServiceProvider` only in wiring, `Program.cs` and named infrastructure |
+| D17 constructors | Primary constructors whose parameters initialize the members |
+| D18 deconstruction | Deconstruction and patterns, enforced through the IDE analyzers |
+| D19 C# 13–15 | The verified features in templates, with their analyzers |
+| D20 arguments | At most three lines and no nested creation as an argument; `new()` with up to three simple arguments allowed |
 
 D7–D10 and phase 1 are taken as proposed.
