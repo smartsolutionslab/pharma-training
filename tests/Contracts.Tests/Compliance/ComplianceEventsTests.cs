@@ -33,4 +33,15 @@ public class ComplianceEventsTests
     {
         Wire.ShouldSurviveTheWire(new AssignmentFollowUpRequestedV1(Guid.CreateVersion7()));
     }
+
+    /// <summary>#695: Compliance announces its step of an erasure by the erasure's id alone.</summary>
+    [Fact]
+    public void ComplianceErasureCompletedV1_survives_the_wire()
+    {
+        var id = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new ComplianceErasureCompletedV1(id));
+
+        json.ShouldContain($"\"erasureId\":\"{id}\"");
+    }
 }
