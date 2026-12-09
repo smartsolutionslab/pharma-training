@@ -32,7 +32,7 @@ public static class AssistantUseCase
         using var caller = new AssistantEvalCaller();
         var pharmacy = AssistantExamples.Acting(example) ? Option<Guid>.Some(AssistantExamples.Pharmacy) : Option<Guid>.None;
         var run = new AssistantRun();
-        run.StartPanelRun(pharmacy);
+        run.StartAgentRun(pharmacy);
         var dispatcher = new AssistantEvalDispatcher(AssistantExamples.Passages(example), run);
         var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, example.Input)]);
         using var recorded = new AssistantEvalModel(model);

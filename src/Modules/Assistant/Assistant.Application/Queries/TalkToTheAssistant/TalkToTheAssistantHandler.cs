@@ -12,7 +12,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// Every update is the model's output, untrusted input: the panel shows it as text and never executes it. The panel's
 /// state is untrusted too: only a <c>pharmacyId</c> that parses as a non-empty Guid is read from it, and it reaches the
 /// model as one user-role context message before the conversation, never in the instructions (#616 D12), and it bounds
-/// where the run may assign (<see cref="AssistantRun"/>, #662).
+/// where the run's tools may read and assign (<see cref="AssistantRun"/>, #662, #684).
 /// </summary>
 public sealed partial class TalkToTheAssistantHandler(
     IChatClient model,
@@ -31,7 +31,7 @@ public sealed partial class TalkToTheAssistantHandler(
 
         // The tools this run sends stay in the selected pharmacy: the request's AssistantRun is the one they see (#662).
         var pharmacy = SelectedPharmacy(query.State);
-        run.StartPanelRun(pharmacy);
+        run.StartAgentRun(pharmacy);
         var messages = PharmacyContext.Before(pharmacy, query.Messages);
         var updates = AssistantAgent.Create(
             model,
