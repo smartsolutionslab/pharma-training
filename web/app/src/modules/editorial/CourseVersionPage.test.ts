@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { createMemoryHistory } from 'vue-router';
+import { createMemoryHistory, RouterView } from 'vue-router';
 import {
   type EditorialChapterDto,
   type EditorialCourseVersionDto,
@@ -1497,5 +1497,72 @@ describe('the description and thumbnail', () => {
     const section = await screen.findByRole('region', { name: t('editorial.details.title') });
     expect(within(section).getByText('Hände richtig waschen.')).toBeInTheDocument();
     expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+// Going from one version to another (#689), as the app's RouterView renders the page: nothing of the version left
+// carries over to the next one. Here an order still on its way: before, the page was kept, so a move on the next
+// version waited for the first version's order, and was then sent to the first version.
+describe('going from one version to another', () => {
+  const otherId = '0198c1a0-0000-7000-8000-0000000000c3';
+  const moveUp = (chapter: EditorialChapterDto) =>
+    screen.getByRole('button', { name: t('editorial.chapters.moveUp', { title: chapter.title }) });
+
+  test('leaves an order on its way behind: a move on the other version is sent at once, to that version', async () => {
+    const user = userEvent.setup();
+    const puts: { path: string; body: unknown; answer: (response: Response) => void }[] = [];
+    const answering = host.getMockImplementation();
+    host.mockImplementation(async (input, init) => {
+      const url = new URL(String(input), 'http://localhost');
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url.pathname === `/api/editorial/course-versions/${otherId}`) {
+        return Response.json({ ...versionOf('Draft'), id: otherId, number: 3 });
+      }
+      if (method === 'PUT' && url.pathname.endsWith('/chapters/order')) {
+        return new Promise<Response>((resolve) => {
+          puts.push({
+            path: url.pathname.replace(/^\/api/, ''),
+            body: JSON.parse(String(init?.body)) as unknown,
+            answer: resolve,
+          });
+        });
+      }
+      if (answering === undefined) {
+        throw new Error('The host has no answers.');
+      }
+      return answering(input, init);
+    });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push(`/editorial/versions/${versionId}`);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(RouterView, {
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }]], provide: { [authKey]: signedInAsEditor } },
+    });
+    await screen.findByText('Version 2');
+    await user.click(moveUp(handwashing));
+    await waitFor(() => expect(puts).toHaveLength(1));
+
+    await router.push(`/editorial/versions/${otherId}`);
+    await screen.findByText('Version 3');
+    await user.click(moveUp(handout));
+
+    await waitFor(() =>
+      expect(puts.map(({ path, body }) => ({ path, body }))).toEqual([
+        {
+          path: `/editorial/course-versions/${versionId}/chapters/order`,
+          body: { chapters: [introduction.id, handwashing.id, handout.id] },
+        },
+        {
+          path: `/editorial/course-versions/${otherId}/chapters/order`,
+          body: { chapters: [handout.id, introduction.id, handwashing.id] },
+        },
+      ]),
+    );
+    puts[0]?.answer(Response.json({}));
+    puts[1]?.answer(Response.json({}));
+    await waitFor(() =>
+      expect(reads().filter(({ path }) => path === `/editorial/course-versions/${otherId}`).length).toBeGreaterThan(1),
+    );
+    expect(puts).toHaveLength(2);
   });
 });
