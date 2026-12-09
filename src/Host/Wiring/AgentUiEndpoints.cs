@@ -15,6 +15,7 @@ public static class AgentUiEndpoints
         /// own that <see cref="ApiAudiences.ListAgentsPolicy"/> admits here and nowhere else. Neither is described
         /// in the OpenAPI document: the panel speaks AG-UI, and the list is the edge's alone. Every run counts against the
         /// caller's <see cref="AgentRunLimits"/> (docs/adr/0059), since one run may call the model several times.
+        /// A run's body is read up to <see cref="AgentRunLimits.MaxBodyBytes"/> and refused beyond it as too large (#683).
         /// </summary>
         public WebApplication MapAgentUi()
         {
@@ -23,6 +24,7 @@ public static class AgentUiEndpoints
             app.MapPost("/" + ServiceModule.Name + "/agents/{name}", AgentRuns.RunAsync)
                 .RequireAuthorization()
                 .RequireUserRateLimit(AgentRunLimits.Name)
+                .LimitAgentRunBody()
                 .ExcludeFromDescription();
             // The edge asks it at startup with its own token, whose audience admits this endpoint alone (#628).
             app.MapGet("/" + ServiceModule.Name + "/agents", (AgentConversations conversations) => conversations.Names)

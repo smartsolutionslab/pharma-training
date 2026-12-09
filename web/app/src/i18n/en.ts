@@ -1091,6 +1091,8 @@ export const en: MessageSchema = {
     agents: {
       'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
       'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+      'unsupported-content':
+        'The assistant takes text only. This conversation holds something else, such as an image or a file.',
       'invalid-confirmation':
         'Your answer to the confirmation does not fit the conversation; nothing was sent. Start a new conversation.',
       'confirmation-mismatch':
