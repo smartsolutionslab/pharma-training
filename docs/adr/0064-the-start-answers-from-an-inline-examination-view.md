@@ -28,8 +28,9 @@
   attempt the command created, by its id, open or already submitted, and answers `201` with it and the location of the
   examination read by its session, as before. The stream is replayed once, for the command. The attempt is mapped as a
   replayed one is, through the same question mapping, so its options keep the order derived from its id (ADR 0022).
-- **An examination older than its view is answered from one replay.** A view that saw the examination open saw every
-  attempt, so what it lacks does not exist. A view that is missing or never saw the opening sends `GetStartedAttempt` to
+- **An examination older than its view is answered from one replay.** A view that saw the examination open holds the
+  attempt the start just created, even if it missed earlier ones while a revision without the projection served (ADR
+  0062): the start's own append runs the projection over that view. So an attempt an opened view lacks does not exist. A view that is missing or never saw the opening sends `GetStartedAttempt` to
   the stream, which answers the same attempt. The projection's steps for an answer or a submit of an attempt the view
   never saw start do nothing rather than fail, since a step that throws would fail the append that carries the event.
 - **No rebuild of the views in the MigrationRunner.** The runner brings the schema forward while the previous revision
