@@ -141,6 +141,10 @@ public class AgentRunLimitsTests
     [InlineData("link")]
     [InlineData("hosted file")]
     [InlineData("reasoning")]
+    [InlineData("approval of another kind of call")]
+    [InlineData("answer to an approval of another kind of call")]
+    [InlineData("interrupt request")]
+    [InlineData("interrupt response")]
     public void Content_other_than_text_a_call_its_result_or_an_approval_is_refused_whatever_its_size(string kind)
     {
         var refusal = AgentRunLimits.Refusal([new ChatMessage(
@@ -150,6 +154,28 @@ public class AgentRunLimitsTests
         refusal.HasValue.ShouldBeTrue($"{kind} is not what the host takes, whatever it counts");
         refusal.Value.Code.ShouldBe("agents.unsupported-content");
         refusal.Value.Status.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("media parts")]
+    [InlineData("an image")]
+    [InlineData("JSON")]
+    public void A_tool_result_that_is_not_text_is_refused_whatever_it_counts(string kind)
+    {
+        var refusal = AgentRunLimits.Refusal(Answered(Result(kind)));
+
+        refusal.HasValue.ShouldBeTrue($"a tool result of {kind} is not text, whatever its ToString() counts");
+        refusal.Value.Code.ShouldBe("agents.unsupported-content");
+        refusal.Value.Status.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("3")]
+    [InlineData("""{ "words": 3 }""")]
+    [InlineData(null)]
+    public void A_tool_result_of_text_or_nothing_is_taken(string? result)
+    {
+        AgentRunLimits.Refusal(Answered(result)).HasValue.ShouldBeFalse();
     }
 
     [Fact]
@@ -213,8 +239,43 @@ public class AgentRunLimitsTests
         "link" => new UriContent(new Uri("https://example.org/x-ray.png"), "image/png"),
         "hosted file" => new HostedFileContent("file-1"),
         "reasoning" => new TextReasoningContent("The user wants the x-ray read."),
+        "approval of another kind of call" => new ToolApprovalRequestContent("approval-mcp-1", ServerToolCall()),
+        "answer to an approval of another kind of call" => new ToolApprovalResponseContent(
+            "approval-mcp-1",
+            true,
+            ServerToolCall()),
+        "interrupt request" => new InterruptRequestContent("interrupt-1"),
+        "interrupt response" => new InterruptResponseContent("interrupt-1"),
         _ => throw new InvalidOperationException($"The test knows no content of the kind '{kind}'."),
     };
+
+    /// <summary>A call of a tool on an MCP server, which the host does not offer: not a function call.</summary>
+    private static McpServerToolCallContent ServerToolCall() => new("mcp-1", "read_file", "files");
+
+    /// <summary>
+    /// A tool's result that is not text, as a later AG-UI could make of a tool message's media parts: what its
+    /// <c>ToString()</c> gives is not what reaches the model.
+    /// </summary>
+    private static object Result(string kind) => kind switch
+    {
+        "media parts" => MediaParts(),
+        "an image" => Image(),
+        "JSON" => JsonElement.Parse("""{ "words": 3 }"""),
+        _ => throw new InvalidOperationException($"The test knows no tool result of the kind '{kind}'."),
+    };
+
+    private static List<AIContent> MediaParts() => [Image()];
+
+    /// <summary>An image whose bytes alone are over the character bound.</summary>
+    private static DataContent Image() => new(new byte[AgentRunLimits.MaxCharacters + 1], "image/png");
+
+    /// <summary>The model's call and the tool's answer to it, as a run's history holds them.</summary>
+    private static List<ChatMessage> Answered(object? result) =>
+    [
+        new(ChatRole.User, "Record these words."),
+        new(ChatRole.Assistant, [Call("one two three")]),
+        new(ChatRole.Tool, [new FunctionResultContent("call-1", result)]),
+    ];
 
     private static FunctionCallContent Call(string text) => new(
         "call-1",
