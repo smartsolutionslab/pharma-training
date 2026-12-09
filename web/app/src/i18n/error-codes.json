@@ -147,7 +147,7 @@
   {
     "code": "assistant.not-the-selected-pharmacy",
     "status": 409,
-    "message": "The assistant assigns courses only in the pharmacy selected in the panel; select that pharmacy and ask again."
+    "message": "The assistant works only in the pharmacy selected in the app; select that pharmacy and ask again."
   },
   {
     "code": "assistant.too-many-records",

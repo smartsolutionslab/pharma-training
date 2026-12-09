@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Agents;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
@@ -9,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// queries sent through <see cref="AssistantEvalDispatcher"/> to the module's handlers over fakes of Editorial's,
 /// Compliance's and Catalog's records, for the signed-in <see cref="AssistantEvalCaller"/>, as the module runs it for a question. An
 /// acting question has the selected pharmacy before it as the module puts it (<see cref="PharmacyContext"/>), a
-/// user-role context message, never the instructions; the records reach the model only as the tools' results. The
+/// user-role context message, never the instructions, and bounds the run's tools to it as the panel's state does
+/// (<see cref="AssistantRun"/>, #684); the records reach the model only as the tools' results. The
 /// response's text is the agent's answer for the judged metrics; its <see cref="AssistantTranscript"/> is what
 /// <see cref="AssistantEvaluator"/> scores.
 /// </summary>
@@ -28,8 +30,10 @@ public static class AssistantUseCase
         Ensure.That(example).IsNotNull();
 
         using var caller = new AssistantEvalCaller();
-        var dispatcher = new AssistantEvalDispatcher(AssistantExamples.Passages(example));
         var pharmacy = AssistantExamples.Acting(example) ? Option<Guid>.Some(AssistantExamples.Pharmacy) : Option<Guid>.None;
+        var run = new AssistantRun();
+        run.StartAgentRun(pharmacy);
+        var dispatcher = new AssistantEvalDispatcher(AssistantExamples.Passages(example), run);
         var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, example.Input)]);
         using var recorded = new AssistantEvalModel(model);
         var answer = await AssistantAgent.Create(recorded, dispatcher).RunAsync(
