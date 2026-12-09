@@ -662,7 +662,14 @@ outside a panel run (the endpoint, D20), the command is unchanged.
 - A handler that forgets the check is caught by a test, not a rule (ADR 0003):
   `PharmacyToolsInAnAgentRunTests.Every_tool_that_takes_a_pharmacy_has_its_run_bound_tested` lists the bounded tools
   (`assign_course`, `list_my_open_courses`, `list_team_overdue_courses`) and fails, naming the tool, for any other
-  tool of the panel's agent whose arguments name a pharmacy.
+  tool of either agent, the panel's or a question's, whose arguments name a pharmacy (a property whose name contains
+  "pharmacy"). `AssistantRunTests.Every_handler_that_runs_an_agent_starts_its_run` fails for a handler that builds an
+  agent without starting its run, which would leave every tool of that run unbounded. `StartAgentRun` itself reads the
+  empty Guid as no pharmacy.
+- The bound holds for what a tool reads from now on. A conversation the panel sends again still carries the results
+  of earlier turns, so after the user switches pharmacy, what the tools read for the previous one reaches the provider
+  again with it. A read that spans pharmacies without naming one (all my courses everywhere) is outside what the bound
+  can see; such a tool needs its own decision.
 
 ## 4. Questions for the owner
 
