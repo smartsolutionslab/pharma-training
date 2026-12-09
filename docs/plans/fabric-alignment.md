@@ -589,8 +589,9 @@ owner).
 - **A rule** fails on a constructor whose body consists only of member assignments from its parameters.
 - AGENTS.md's `this.gate = gate;` line changes accordingly.
 
-**Open in the ADR:** a constructor that guards its parameters. Either the guard moves into the initializer, if
-`Ensure.That` returns the value, or a classic constructor stays allowed when its body guards.
+**Decided by the owner on 2026-12-09:** a constructor that guards its parameters (`Ensure.That(...)`) stays a classic
+constructor. The rule leaves a constructor alone when its body holds anything besides member assignments from its
+parameters, and `Ensure` does not change for this.
 
 ### D18. Deconstruction and patterns instead of reading members one by one
 
@@ -680,6 +681,24 @@ Examples: `DispatcherTool.cs:50`, `UnannouncedEvents.cs:66`, `AzureStoredBlobs.c
 | Frontend: `QueryCache`/`MutationCache` `onError` hooks, `lib/paging.ts` (`usePageAddress`), a mutation `settle` helper, a `LoadFailure` component, `FormField` with the `textarea` and `native-select` components, `useFocusAfter`, and the pager of `DataTable` as `ListPager` | 3–8 each | state, ui-library, forms and data-grid packs |
 
 ## 6. Phase 3: taking the releases
+
+**How the project waits for a release (owner, 2026-12-09).** A closed upstream issue reaches the project only through a
+tag, since `fabric upgrade` takes a tagged version.
+- Each planned release has an issue upstream that depends on the issues it carries. A maintainer closes it once the tag
+  is pushed, because the tag publishes a package.
+- Each release has an upgrade issue here that depends on the release issue.
+- Project issues wait on the upgrade issue, never directly on an upstream issue.
+- An upgrade issue also waits on the project issues that clear the previous release's report-only findings and
+  transition API, since its release enforces them (U11, D3).
+
+| Release | Carries | Upstream | Upgrade here | Then |
+| --- | --- | --- | --- | --- |
+| v0.12.0 | 0.1 style rules; phase 1 except 1.4 | software-fabric#940 | #676 | section 7 goes on |
+| v0.13.0 | U11, 1.4, D1–D10, D15, D16 (transition API, report-only rules) | software-fabric#941 | #746 | #693, #710, #711–#719, #720, #728, #730, #732–#735 |
+| v0.14.0 | D11–D14, D17–D20 report-only; removes the transition API, enforces v0.13.0 | software-fabric#942 | #747 (after #693, #711–#719, #734, #735) | #722–#727, #729, #731, #736–#745 |
+| v0.15.0 | enforces v0.14.0's rules | software-fabric#943 | #748 (after the issues of the row above) | |
+
+1.4 (assertions through `?.`) moves to v0.13.0 because its rule needs U11's report-only mode.
 
 For every release that carries any of section 4 or 5:
 
@@ -806,6 +825,7 @@ Created on 2026-12-09. Upstream issues are public and stand alone (U8). Project 
 | D17 Primary constructors | software-fabric#937 | generator |
 | D18/D19 Deconstruction, C# 13 to 15, analyzers | software-fabric#938 | generator |
 | D20 Short arguments | software-fabric#939 | generator |
+| Releases v0.12.0 to v0.15.0 (section 6) | software-fabric#940–#943 | ci |
 
 **Here:**
 
@@ -826,6 +846,7 @@ Created on 2026-12-09. Upstream issues are public and stand alone (U8). Project 
 | D16 `ToolAccess` (own code, now), then the generated unit of work and DbContext | #734, #735 |
 | D17–D20 per module | #736–#743 |
 | D17–D20 shared code, test projects | #744, #745 |
+| Upgrades to v0.13.0, v0.14.0, v0.15.0 (section 6) | #746, #747, #748 |
 
 D4 is one issue rather than one per module: the move happens in the upgrade that brings it (phase 3).
 
@@ -851,5 +872,8 @@ D4 is one issue rather than one per module: the move happens in the upgrade that
 | D18 deconstruction | Deconstruction and patterns, enforced through the IDE analyzers |
 | D19 C# 13–15 | The verified features in templates, with their analyzers |
 | D20 arguments | At most three lines and no nested creation as an argument; `new()` with up to three simple arguments allowed |
+| D17 guards | A constructor that guards stays classic; one that only assigns becomes a primary constructor |
+| Release tracking | A release issue upstream and an upgrade issue here per release; project issues wait on the upgrade (section 6) |
+| #699 role tables | Certification included; the roles and the grants of capabilities several modules name must agree |
 
 D7–D10 and phase 1 are taken as proposed.
