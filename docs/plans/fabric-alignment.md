@@ -530,6 +530,143 @@ is to generate a scratch project with the same version and choices and copy the 
 is edited in the same PR. This keeps the next base right, but only if the copy is exact. It is the weaker path, and U7
 says why.
 
+### D16. No service locator: dependencies come through the constructor
+
+**Asked by the owner on 2026-12-09:** `IServiceProvider` is an anti-pattern; avoid it wherever possible.
+
+**Measured on 2026-12-09 (`src/`, AppHost excluded): 92 uses** of `IServiceProvider`, `GetService`,
+`GetRequiredService`, `CreateScope` or `IServiceScopeFactory`.
+- **34 are composition**, in `Wiring/` (registration factories) and `MigrationRunner/Program.cs`. They stay.
+- **Some are legitimate**, because they create a scope or resolve a type known only at run time:
+  - the hand-rolled `Dispatcher` resolves a handler by request type (see software-fabric#916 for the typed delegate);
+  - `DomainEventDispatch` creates a scope per reaction;
+  - `PeriodicCommandService` creates a scope per run;
+  - `IChatClient`/`IEmbeddingGenerator.GetService(Type, object?)` is a framework contract, not DI.
+- **These are service location:**
+  - every module's `<Module>DbContext(…, IServiceProvider services)`, together with `ModuleDbContext.Services`;
+  - every module's `<Module>UnitOfWork(IServiceProvider services)`, which resolves its DbContext, Wolverine's outbox and
+    its logger lazily (`ModuleUnitOfWork<TContext>`);
+  - `IntegrationEventMetadata`, which resolves a `TimeProvider`;
+  - `NoServices`, a null provider for tests;
+  - `ToolAccess`, which resolves `EndpointDataSource` and the authorization services from the request's provider.
+
+  All of them except `ToolAccess` are generated, per module or in the building blocks.
+
+**Proposal (`base/core`, mediator, messaging and persistence packs):**
+- **Every dependency comes through the constructor.**
+  - A unit of work takes its `TContext`, `IDbContextOutbox<TContext>` and `ILogger<…>`.
+  - A DbContext takes the interceptors it needs (`DomainEventDispatch`), not the provider.
+  - `IntegrationEventMetadata` takes `TimeProvider`.
+  - `NoServices` goes.
+- **Where a scope is needed, `IServiceScopeFactory` alone.** Only in named infrastructure types: the dispatcher,
+  domain-event dispatch, background services.
+- **A rule:** `IServiceProvider`, `GetService`, `GetRequiredService` and `IServiceScopeFactory` appear only in
+  `Wiring/`, `Program.cs` and those named types. They never appear in a module's Domain, Application, Infrastructure or
+  Api code.
+- **The ADR must find out why the resolution is lazy today**: a cycle between DbContext, interceptor and unit of work,
+  or Wolverine's outbox being registered later. It breaks that cause instead of keeping the locator.
+- **In the project:** `ToolAccess` becomes a service with constructor dependencies (project code). The rest arrives
+  with the upgrade.
+
+### D17. Primary constructors whose parameters initialize the members
+
+**Asked by the owner on 2026-12-09:** use constructors with initializers. The plan reads this as primary
+constructors whose parameters initialize fields and properties directly, instead of a constructor body that assigns
+them.
+
+**Measured on 2026-12-09:**
+- 232 classes and structs already have a primary constructor; 105 of them write `private readonly T x = x;`.
+- 47 classic constructors only assign their parameters to members (`MailNotSentException`, `MigrationGate`,
+  `UserRateDecision`, …).
+- AGENTS.md still tells people to assign with `this.gate = gate;` in a classic constructor.
+
+**Proposal (`base/core` code style):**
+- A constructor whose body only assigns parameters becomes a primary constructor. Its parameters initialize the
+  members: `private readonly TimeProvider time = time;`, `public InvoiceNumber Number { get; } = number;`.
+- A member that nothing reads more than once may use the parameter directly.
+- Options and settings types use `required` and `init` properties, filled by object initializers.
+- **A rule** fails on a constructor whose body consists only of member assignments from its parameters.
+- AGENTS.md's `this.gate = gate;` line changes accordingly.
+
+**Open in the ADR:** a constructor that guards its parameters. Either the guard moves into the initializer, if
+`Ensure.That` returns the value, or a classic constructor stays allowed when its body guards.
+
+### D18. Deconstruction and patterns instead of reading members one by one
+
+**Asked by the owner on 2026-12-09:** use deconstruction more.
+
+**Measured on 2026-12-09 (`src/`):**
+- 7 `foreach` loops over dictionaries read `.Key` and `.Value`.
+- 4 tuples are read as `.Item1`, `.Item2`.
+- Positional records are everywhere, but switches and handlers mostly read their members one by one.
+
+**Proposal:**
+- `foreach (var (key, value) in …)`.
+- A named tuple is deconstructed where it is received: `var (passed, total) = Score(...)`.
+- Positional and property patterns in switches: `InvoicePaid(var id, var paidAt) => ...`,
+  `is { Status: Published, Course: var course }`.
+- The generated `.editorconfig` raises the IDE analyzers that exist for this to warnings, which the Release build
+  fails on: IDE0042 (deconstruct a variable declaration), IDE0033 (use the tuple's names). Raising a rule is not
+  silencing one.
+- Templates and `agents-md` show the shapes.
+
+### D19. C# 13 to 15 features where they fit
+
+**Asked by the owner on 2026-12-09:** use the new features of C# 13 to 15 in general.
+
+**Verified on SDK 11.0.100, `LangVersion latest`, `TreatWarningsAsErrors`:**
+- **C# 13:** `params` collections (`params ReadOnlySpan<T>`), `System.Threading.Lock`, partial properties.
+- **C# 14:** the `field` keyword, null-conditional assignment (`a?.B = x`), `nameof(List<>)`, lambda parameter modifiers
+  without types, partial constructors, user-defined compound assignment (`operator +=`), and extension static members
+  beside the extension blocks already used.
+- **C# 15:** unions (D1), and collection expression arguments (`[with(capacity: n), …]`, `[with(comparer), …]`).
+- Dictionary expressions (`["a": 1]`) do **not** compile yet.
+
+**Where they apply here (measured on 2026-12-09):**
+- 2 `params T[]`.
+- A `readonly object` used as a lock, among 14 `lock` statements.
+- 8 `new List/HashSet/Dictionary<…>(capacity or comparer)` in `src/`, and 41 in tests.
+- Properties that keep a backing field only to normalise or validate a value (`field`).
+- Null checks that guard a single assignment.
+
+**Proposal:**
+- **Templates** use these features where they fit.
+- **The generated `.editorconfig` raises the analyzers that exist** to warnings: IDE0330 (prefer `System.Threading.Lock`),
+  the collection-expression rules IDE0300–IDE0305, and IDE0032 (auto property).
+- **`agents-md` lists the features**, with one line each saying when to use them.
+- **Each later language version gets the same review** when the SDK moves.
+
+### D20. No long or nested object construction at the call site
+
+**Asked by the owner on 2026-12-09:** avoid long, complicated object initializations where an object is used, and
+directly as a parameter.
+
+**Measured on 2026-12-09:**
+
+| Shape | `src/` | `tests/` |
+| --- | --- | --- |
+| An object creation as an argument that spans five lines or more | 25 | 174 |
+| An object initializer as an argument that spans four lines or more | 15 | 41 |
+| An object creation as an argument that holds another object creation | 3 | 131 |
+
+Examples: `DispatcherTool.cs:50`, `UnannouncedEvents.cs:66`, `AzureStoredBlobs.cs:40`, the error-response writers in
+`Wiring/`, and the dispatch of a request built inline in endpoints, which D13 already moves into `request.To<Command>()`.
+
+**Proposal:**
+- An argument is a name or a short expression.
+- **A complex object is built beforehand**, in one of these ways:
+  - in a named local;
+  - in a factory method named after what it makes;
+  - in a `*Mappings` conversion (D13);
+  - in tests, in a builder or object mother (`CourseVersionBuilder`, `EditorialPdfs`).
+- **A rule** beside `ArgumentsOfALongCallAreOnePerLine` fails on an argument that is an object creation or initializer
+  spanning more than three lines, or holding another object creation.
+  - Allowed: collection expressions of simple values, lambdas (registrations), attributes.
+  - It ships under U11's transition, because the tests hold most of the findings.
+
+**Open in the ADR:** the exact thresholds (lines, nesting) and whether a target-typed `new()` with up to three simple
+arguments counts.
+
 ### D10. Pack features from building blocks this project wrote by hand (U6)
 
 | Building block | Copies here | Pack |
