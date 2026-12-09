@@ -26,11 +26,15 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
 
     public int Saves { get; private set; }
 
+    /// <summary>How many times a stream was replayed or asked for, found or not.</summary>
+    public int Loads { get; private set; }
+
     public Task<Option<TAggregate>> LoadAsync<TAggregate>(
         IAggregateId id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
+        Loads++;
         if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult(Option<TAggregate>.None);
 
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;

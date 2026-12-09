@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.AnswerQuestion;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.StartAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.SubmitAttempt;
@@ -161,6 +163,15 @@ internal sealed class AttemptFixture
             examination.Answer(Q2, q2, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
             examination.Submit(Definition, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
         });
+
+    /// <summary>The fixture's stores and clock as the host's container holds them, for the use cases a real dispatcher resolves.</summary>
+    public IServiceCollection Register(IServiceCollection services)
+    {
+        services.AddSingleton<IAssessmentAggregateStore>(Store);
+        services.AddSingleton<ITestDefinitionCopies>(Copies);
+        services.AddSingleton<TimeProvider>(Time);
+        return services;
+    }
 
     public IReadOnlyList<IDomainEvent> Stream() => Store.Streams[Examination.Value];
 
