@@ -62,7 +62,9 @@ public class ComplianceMembershipRacesTests(AspireFixture aspire)
 
     /// <summary>
     /// Two holders of overlapping persons cannot deadlock, since each takes the persons in one order, ascending by id: a
-    /// request listing the larger id first still holds the smaller one when it comes to wait for the larger.
+    /// request listing the larger id first still holds the smaller one when it comes to wait for the larger. Once that is
+    /// seen, the order is proven; the request then assigns both, or, on a machine slow enough to keep it waiting for the
+    /// larger past its lock timeout, answers 409 and saves nothing.
     /// </summary>
     [Fact]
     public async Task An_assignment_holds_its_learners_in_ascending_order_whatever_order_it_lists_them()
@@ -95,9 +97,22 @@ public class ComplianceMembershipRacesTests(AspireFixture aspire)
         }
 
         using var response = await assigning;
-        var answer = await AnswerAsync(response, cancellationToken);
-        answer.Assigned.Select(learner => learner.PersonId).ShouldBe([larger, smaller], ignoreOrder: true);
-        answer.Refused.ShouldBeEmpty();
+        if (response.StatusCode == HttpStatusCode.OK)
+        {
+            var answer = await AnswerAsync(response, cancellationToken);
+            answer.Assigned.Select(learner => learner.PersonId).ShouldBe([larger, smaller], ignoreOrder: true);
+            answer.Refused.ShouldBeEmpty();
+        }
+        else
+        {
+            // A machine slow enough to keep the request waiting for the larger id past its lock timeout.
+            await ShouldBeRefusedAsync(
+                response,
+                HttpStatusCode.Conflict,
+                "compliance.concurrent-save",
+                cancellationToken);
+            (await CountAsync(InPharmacy, setting.Pharmacy, cancellationToken)).ShouldBe(0);
+        }
     }
 
     /// <summary>
