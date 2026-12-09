@@ -7,8 +7,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>
 /// A content completion Learning stored but never announced is announced by its sweep (#277). The crash between the
 /// report's append and its outbox commit is simulated by its outcome: a <c>ContentCompleted</c> in the session's stream,
-/// with no marker and no envelope. A report that announces its completion records the marker in the same commit, so the
-/// sweep never announces it again.
+/// with no marker and no envelope. A report that announces its completion, and a start that announces its session
+/// (#679), records the marker in the same commit, so the sweep never announces it again.
 /// </summary>
 public class LearningAnnouncementSweepTests(AspireFixture aspire)
 {
@@ -69,6 +69,24 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
         (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(
             1,
             "the report's commit did not record the announcement it carried");
+    }
+
+    [Fact]
+    public async Task A_start_records_its_announcement()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        await MemberAsync(aspire, SubjectOf(client), cancellationToken);
+        var published = Published(Guid.CreateVersion7(), ShortVideoSeconds);
+        await DeliverAsync(aspire, published, cancellationToken);
+
+        var session = await StartedAsync(client, published, cancellationToken);
+
+        var version = await StoredVersionAsync(aspire, session.Id, "session_started", cancellationToken);
+        version.ShouldBe(1);
+        (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(
+            1,
+            "the start's commit did not record the announcement it carried");
     }
 
     private static async Task<SessionBody> StartedAsync(

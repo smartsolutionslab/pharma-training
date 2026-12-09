@@ -21,6 +21,7 @@ public class StartLearningSessionTests
     private readonly InMemoryMembershipCopies memberships = new();
     private readonly InMemoryLearningSessions sessions = new();
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryAnnouncedEvents announced;
     private readonly PersonId learner = PersonId.From(Guid.CreateVersion7());
     private readonly CourseVersionCopy version;
     private readonly MemberCopy membership;
@@ -36,6 +37,7 @@ public class StartLearningSessionTests
         copies.Hold(version);
         membership = MembershipCopyRows.Started(learner);
         memberships.Hold(membership);
+        announced = new InMemoryAnnouncedEvents(sessions.Steps);
     }
 
     private CourseVersionId Version => CourseVersionId.From(version.Id);
@@ -287,7 +289,65 @@ public class StartLearningSessionTests
         announced.CourseId.ShouldBe(version.CourseId);
         announced.CourseVersionId.ShouldBe(version.Id);
         sessions.Commits.ShouldBe(1);
-        sessions.Steps.ShouldBe([InMemoryLearningSessions.Saved, InMemoryLearningSessions.Queued, InMemoryLearningSessions.Committed]);
+        sessions.Steps.ShouldBe(
+        [
+            InMemoryLearningSessions.Saved,
+            InMemoryLearningSessions.Queued,
+            InMemoryAnnouncedEvents.Marked,
+            InMemoryLearningSessions.Committed,
+        ]);
+    }
+
+    /// <summary>
+    /// The start's announcement and its marker commit together (#679, docs/adr/0016): the marker keys the stored
+    /// SessionStarted, the first event of the new session's own stream, so the sweep of starts never announces it again.
+    /// </summary>
+    [Fact]
+    public async Task A_new_session_records_its_announcement_in_the_same_commit()
+    {
+        var started = await StartAsync(learner);
+
+        var marker = announced.Added.ShouldHaveSingleItem();
+        (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt).ShouldBe((started.Value.Id, 1L, time.GetUtcNow()));
+        sessions.Streams[started.Value.Id][(int)marker.StreamVersion - 1].ShouldBeOfType<SessionStarted>();
+        sessions.Steps.ShouldBe(
+        [
+            InMemoryLearningSessions.Saved,
+            InMemoryLearningSessions.Queued,
+            InMemoryAnnouncedEvents.Marked,
+            InMemoryLearningSessions.Committed,
+        ]);
+    }
+
+    [Fact]
+    public async Task Resuming_a_session_records_no_marker()
+    {
+        await StartAsync(learner);
+        time.Advance(TimeSpan.FromHours(1));
+
+        var again = await StartAsync(learner);
+
+        again.Value.Created.ShouldBeFalse();
+        announced.Added.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task A_start_that_loses_the_race_records_no_marker()
+    {
+        sessions.LoseNextSave();
+
+        await Should.ThrowAsync<InvalidOperationException>(() => StartAsync(learner));
+
+        announced.Added.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_non_member_start_records_no_marker()
+    {
+        var started = await StartAsync(PersonId.From(Guid.CreateVersion7()));
+
+        ShouldBeRefusedAsNonMember(started);
+        announced.Added.ShouldBeEmpty();
     }
 
     [Fact]
@@ -378,7 +438,14 @@ public class StartLearningSessionTests
         started.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
-    private StartLearningSessionHandler Handler() => new(copies, memberships, sessions, sessions, sessions, time);
+    private StartLearningSessionHandler Handler() => new(
+        copies,
+        memberships,
+        sessions,
+        sessions,
+        sessions,
+        announced,
+        time);
 
     private Task<Result<LearningSessionStart, ApiError>> StartAsync(PersonId person) =>
         Handler().HandleAsync(new StartLearningSession(person, Version), TestContext.Current.CancellationToken);

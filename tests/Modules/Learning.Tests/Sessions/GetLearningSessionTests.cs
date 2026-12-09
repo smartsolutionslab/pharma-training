@@ -143,10 +143,17 @@ public class GetLearningSessionTests
 
     private async Task<Guid> StartAsync(Guid courseVersionId)
     {
-        var started = await new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, time)
-            .HandleAsync(
-                new StartLearningSession(learner, CourseVersionId.From(courseVersionId)),
-                TestContext.Current.CancellationToken);
+        var handler = new StartLearningSessionHandler(
+            copies,
+            memberships,
+            sessions,
+            sessions,
+            sessions,
+            new InMemoryAnnouncedEvents(sessions.Steps),
+            time);
+        var started = await handler.HandleAsync(
+            new StartLearningSession(learner, CourseVersionId.From(courseVersionId)),
+            TestContext.Current.CancellationToken);
         return started.Value.Id;
     }
 }
