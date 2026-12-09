@@ -221,7 +221,7 @@ internal sealed class AttemptFixture
     public Task<Result<AssessmentStartedAttemptDto, ApiError>> StartedAttemptAsync(
         AttemptId attempt,
         Guid? by = null) =>
-        new GetStartedAttemptHandler(Views, Copies).HandleAsync(
+        new GetStartedAttemptHandler(Views, Store, Copies).HandleAsync(
             new GetStartedAttempt(Examination.Value, attempt.Value, by ?? Learner.Value),
             Token);
 
