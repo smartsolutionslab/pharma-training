@@ -18,6 +18,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// compliance.concurrent-save when it deadlocked with another save; one the partial unique index refuses answers 409
 /// already-exists.
 /// <para>
+/// Before it reads who is a member, it holds each learner in the pharmacy, as the end of a membership there does
+/// (docs/adr/0064): an ending either committed before and is read, so the learner is refused, or waits until the
+/// assignment is saved and then cancels it. A hold waited for past its bound answers 409 compliance.concurrent-save,
+/// with nothing saved or announced. The holds end with the commit, or with the request's scope when nothing is created.
+/// </para>
+/// <para>
 /// The answer lists each learner assigned and each refused with the reason. That is a deliberate exception to
 /// CQRS-logical's "a command returns at most an identifier": #29 asks for the refusals to be reported per person, and
 /// only the command knows them.
@@ -70,6 +76,9 @@ public sealed class AssignCourseHandler(
         {
             return Failure(AssignmentFailures.CourseRetired(command.Course.Value));
         }
+
+        var held = await members.HoldMembershipsAsync(command.Pharmacy, learners, cancellationToken);
+        if (held.IsFailure) return Failure(AssignmentFailures.LostRace(held.Error));
 
         var activeMembers = await members.ActiveMembersAsync(command.Pharmacy, learners, cancellationToken);
         var alreadyActive = await assignments.ActiveLearnersAsync(
