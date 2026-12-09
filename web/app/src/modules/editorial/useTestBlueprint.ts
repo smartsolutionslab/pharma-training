@@ -11,14 +11,15 @@ export type BlueprintChange = { ok: true } | { ok: false; error: unknown };
 
 /**
  * Saves the test's blueprint of the version. Afterwards the version is stale, also after a refusal: a 409 (NotADraft)
- * means the page shows something that is no longer so.
+ * means the page shows something that is no longer so. Stale is the version it was saved for, even when the page shows
+ * another one by the time the host answers.
  */
 export function useTestBlueprint(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const saving = usePutEditorialCourseVersionsIdBlueprint({
     mutation: {
-      onSettled: () =>
-        queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(toValue(versionId)) }),
+      onSettled: (_data, _error, variables) =>
+        queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
     },
   });
 

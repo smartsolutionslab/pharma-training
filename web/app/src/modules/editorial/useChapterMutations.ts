@@ -13,13 +13,14 @@ export type ChapterChange = { ok: true } | { ok: false; error: unknown };
 
 /**
  * Adds, replaces and deletes a chapter of the version. Afterwards the version is stale, also after a refusal: a 409
- * (NotADraft, a lost race) means the page shows something that is no longer so.
+ * (NotADraft, a lost race) means the page shows something that is no longer so. Stale is the version the change was
+ * sent for, even when the page shows another one by the time the host answers.
  */
 export function useChapterMutations(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const mutation = {
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(toValue(versionId)) }),
+    onSettled: (_data: unknown, _error: unknown, variables: { id: string }) =>
+      queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
   };
   const adding = usePostEditorialCourseVersionsIdChapters({ mutation });
   const replacing = usePutEditorialCourseVersionsIdChaptersChapterId({ mutation });
