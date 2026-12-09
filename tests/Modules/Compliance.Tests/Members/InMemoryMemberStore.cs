@@ -8,7 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Members;
 /// <summary>
 /// The members, the endings and the changes of memberships in memory, and the module's unit of work over them: what is added is
 /// stored only once committed. A hold of persons in a pharmacy is recorded, in the order of the calls, and answers that it
-/// waited past its lock timeout while <see cref="HoldsTimeOut"/> is set (docs/adr/0064).
+/// waited past its lock timeout while <see cref="HoldsTimeOut"/> is set (docs/adr/0064); it is given only after the work
+/// <see cref="NextHoldWaitsFor"/> names, once, has finished.
 /// </summary>
 internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IComplianceUnitOfWork
 {
@@ -45,6 +46,13 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
 
     /// <summary>While set, a hold waits past its lock timeout: it answers <c>SaveDeadlocked</c> (55P03) and holds nobody.</summary>
     public bool HoldsTimeOut { get; set; }
+
+    /// <summary>
+    /// The work of another transaction that holds the same persons in the pharmacy, up to its commit: the next hold waits
+    /// for it, as PostgreSQL makes a hold wait for the transaction holding the key, and is given once it has finished. It
+    /// is taken when that hold is asked for, so it runs once, and a hold it asks for itself does not wait.
+    /// </summary>
+    public Func<Task>? NextHoldWaitsFor { get; set; }
 
     public Task<bool> ExistsAsync(
         MembershipId membership,
@@ -135,19 +143,25 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
     }
 
     /// <summary>
-    /// Records the hold and each person given, in the pharmacy; while <see cref="HoldsTimeOut"/> is set, answers that it
-    /// waited past its lock timeout and holds nobody.
+    /// Records the hold and each person given, in the pharmacy, once the work <see cref="NextHoldWaitsFor"/> names has
+    /// finished; while <see cref="HoldsTimeOut"/> is set, answers that it waited past its lock timeout and holds nobody.
     /// </summary>
-    public Task<Result<Unit, LostRace>> HoldMembershipsAsync(
+    public async Task<Result<Unit, LostRace>> HoldMembershipsAsync(
         PharmacyId pharmacy,
         IReadOnlyCollection<PersonId> persons,
         CancellationToken cancellationToken)
     {
         MembershipCalls.Add("hold");
-        if (HoldsTimeOut) return Task.FromResult<Result<Unit, LostRace>>(Failure(LostRaces.Deadlocked("55P03")));
+        if (HoldsTimeOut) return Failure(LostRaces.Deadlocked("55P03"));
+
+        if (NextHoldWaitsFor is { } holder)
+        {
+            NextHoldWaitsFor = null;
+            await holder();
+        }
 
         HeldMemberships.AddRange(persons.Select(person => (pharmacy, person)));
-        return Task.FromResult<Result<Unit, LostRace>>(Success(Unit.Value));
+        return Success(Unit.Value);
     }
 
     public Task HoldAsync(
