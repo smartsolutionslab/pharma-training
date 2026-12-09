@@ -10,12 +10,13 @@ using Microsoft.Extensions.Logging;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.ContentIndexing;
 
 /// <summary>
-/// The module's index of published course content (#616 D7) over its own <c>embeddings</c> table. A course's passages
-/// live under the key prefix <c>course/{course:N}/</c>; a search keeps a passage only while its version is published and
-/// its chapter exists and is of <see cref="CourseContentPassages.IndexedKind"/> (#677), so a PDF passage stored before
-/// is never served, and it never searches again to make up for one it drops.
+/// The module's index of published course content (#616 D7) over its own <c>embeddings</c> table: the text chapters of
+/// published versions alone, never a PDF's extracted text (#677). A course's passages live under the key prefix
+/// <c>course/{course:N}/</c>; a search keeps a passage only while its version is published and its chapter exists and
+/// is of <see cref="CourseContentPassages.IndexedKind"/>, so a PDF passage stored before #677 is never served, and it
+/// never searches again to make up for one it drops. A republish replaces each course's passages, removing such a one.
 /// </summary>
-[IndexesWhatEveryCallerMaySee("Only published course versions; every signed-in user may read a published course")]
+[IndexesWhatEveryCallerMaySee("Only the text chapters of published course versions, never a PDF's extracted text: every signed-in user may read a published course's text chapters")]
 public sealed partial class CourseContentIndex(
     EditorialDbContext context,
     ModuleVectorIndex<EditorialDbContext> index,

@@ -4,9 +4,10 @@ using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentIndexing;
 
 /// <summary>
-/// Cuts a course version into the passages to index (#616 D2, D3): the text chapters' Markdown and the PDF chapters'
-/// extracted text, in chapter order, packed paragraph by paragraph into pieces of at most <see cref="Limit"/> characters;
-/// never a video, a PDF without text, a question or an answer. Pure: the same version gives the same passages.
+/// Cuts a course version into the passages to index (#616 D2, D3, amended by #677): the text chapters' Markdown, in
+/// chapter order, packed paragraph by paragraph into pieces of at most <see cref="Limit"/> characters; never a video, a
+/// PDF (not even its extracted text, which not every caller may read), a question or an answer. Pure: the same version
+/// gives the same passages.
 /// </summary>
 public static class CourseContentPassages
 {
@@ -14,9 +15,9 @@ public static class CourseContentPassages
     public const int Limit = 1_500;
 
     /// <summary>
-    /// The only kind of chapter a search serves a passage of (#677): a text chapter, which every signed-in user may
-    /// read once its version is published. An allow-list, so a PDF passage stored before, or a kind added later, is
-    /// never served.
+    /// The only kind of chapter that gives passages and that a search serves a passage of (#677): a text chapter, which
+    /// every signed-in user may read once its version is published. An allow-list, so a PDF chapter gives none whatever
+    /// its extraction, and a PDF passage stored before, or a kind added later, is never served.
     /// </summary>
     public const ChapterKind IndexedKind = ChapterKind.Text;
 
@@ -45,13 +46,7 @@ public static class CourseContentPassages
         return passages;
     }
 
-    private static string? TextOf(Chapter chapter) => chapter.Kind switch
-    {
-        ChapterKind.Text => chapter.Text?.Value,
-        ChapterKind.Pdf => chapter.ExtractedText?.Value,
-        ChapterKind.Video => null,
-        _ => null,
-    };
+    private static string? TextOf(Chapter chapter) => chapter.Kind == IndexedKind ? chapter.Text?.Value : null;
 
     private static List<string> Pieces(string text)
     {
