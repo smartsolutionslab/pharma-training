@@ -12,7 +12,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Cont
 /// <summary>
 /// The module's index of published course content (#616 D7) over its own <c>embeddings</c> table. A course's passages
 /// live under the key prefix <c>course/{course:N}/</c>; a search keeps a passage only while its version is published and
-/// its chapter exists, and never searches again to make up for one it drops.
+/// its chapter exists and is of <see cref="CourseContentPassages.IndexedKind"/> (#677), so a PDF passage stored before
+/// is never served, and it never searches again to make up for one it drops.
 /// </summary>
 [IndexesWhatEveryCallerMaySee("Only published course versions; every signed-in user may read a published course")]
 public sealed partial class CourseContentIndex(
@@ -65,7 +66,7 @@ public sealed partial class CourseContentIndex(
             .AsNoTracking()
             .Where(version => versions.Contains(version.Id) && version.Status == CourseVersionStatus.Published)
             .SelectMany(version => version.Chapters
-                .Where(chapter => chapters.Contains(chapter.Id))
+                .Where(chapter => chapters.Contains(chapter.Id) && chapter.Kind == CourseContentPassages.IndexedKind)
                 .Select(chapter => new PublishedChapter(
                     version.Course,
                     version.Id,

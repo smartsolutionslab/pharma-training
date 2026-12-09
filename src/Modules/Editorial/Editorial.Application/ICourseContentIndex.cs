@@ -17,7 +17,9 @@ public interface ICourseContentIndex
 
     /// <summary>
     /// The passages nearest to the question among <paramref name="count"/> searched, nearest first, keeping only those
-    /// whose version is still published and whose chapter still exists: an answer can come back short, never stale.
+    /// whose version is still published and whose chapter still exists and is of
+    /// <see cref="CourseContentPassages.IndexedKind"/> (#677): an answer can come back short, never stale and never
+    /// with a PDF's text.
     /// </summary>
     Task<IReadOnlyList<FoundCourseContent>> SearchPublishedAsync(
         string question,

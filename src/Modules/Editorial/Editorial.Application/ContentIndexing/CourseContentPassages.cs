@@ -13,6 +13,13 @@ public static class CourseContentPassages
     /// <summary>The most characters a passage's piece holds, its header not counted.</summary>
     public const int Limit = 1_500;
 
+    /// <summary>
+    /// The only kind of chapter a search serves a passage of (#677): a text chapter, which every signed-in user may
+    /// read once its version is published. An allow-list, so a PDF passage stored before, or a kind added later, is
+    /// never served.
+    /// </summary>
+    public const ChapterKind IndexedKind = ChapterKind.Text;
+
     private const string ParagraphSeparator = "\n\n";
 
     public static IReadOnlyList<CourseContentPassage> Of(CourseVersion version)
