@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentReviewing;
@@ -62,8 +63,8 @@ public sealed record ContentReviewRequest(
             var sent = text;
             if (source == ContentReviewSource.Pdf)
             {
-                sent = Cut(text, allowances[id]);
-                if (sent.Length == 0)
+                sent = PdfExcerpt.Cut(text, allowances[id]);
+                if (PdfExcerpt.IsBlank(sent))
                 {
                     leftOut.Add(id);
                     truncated.Remove(id);
@@ -114,7 +115,7 @@ public sealed record ContentReviewRequest(
             }
 
             var allowance = (int)Math.Min(pdfs[index].Text.Length, share - title);
-            if (string.IsNullOrWhiteSpace(Cut(pdfs[index].Text, allowance)))
+            if (PdfExcerpt.IsBlank(PdfExcerpt.Cut(pdfs[index].Text, allowance)))
             {
                 allowances[pdfs[index].Id] = 0;
                 continue;
@@ -125,21 +126,6 @@ public sealed record ContentReviewRequest(
         }
 
         return allowances;
-    }
-
-    /// <summary>The text up to <paramref name="length"/> characters, never ending in the first half of a surrogate pair.</summary>
-    private static string Cut(
-        string text,
-        int length)
-    {
-        if (length >= text.Length) return text;
-
-        if (length > 0 && char.IsHighSurrogate(text[length - 1]))
-        {
-            length--;
-        }
-
-        return text[..length];
     }
 
     private static List<ChapterId> InVersionOrder(
