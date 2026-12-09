@@ -17,8 +17,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// retired just before its retirement was stored still starts: that session began before the retirement, and no lock
 /// is taken against it.
 /// A created session is announced as LearningSessionStartedV1 once its stream is stored, with the marker of its stored
-/// SessionStarted (the session's own stream, version 1) in the same commit (#679, docs/adr/0016); a resume announces
-/// nothing, and the losing concurrent start is refused before it publishes.
+/// SessionStarted (the session's own stream, version 1) in the same commit (#679, docs/adr/0016): a start stored without
+/// its marker, because that commit never happened, is announced by the module's announcement sweep of starts
+/// (ReannounceSessionStarts). A resume announces nothing, and the losing concurrent start is refused before it publishes.
 /// </summary>
 public sealed class StartLearningSessionHandler(
     ICourseVersionCopies versions,
