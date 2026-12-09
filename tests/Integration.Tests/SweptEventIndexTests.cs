@@ -28,6 +28,7 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
 
     [Theory]
     [InlineData("learning", "content_completed")]
+    [InlineData("learning", "session_started")]
     [InlineData("assessment", "examination_passed")]
     [InlineData("assessment", "attempt_submitted")]
     [InlineData("assessment", "examination_exhausted")]
