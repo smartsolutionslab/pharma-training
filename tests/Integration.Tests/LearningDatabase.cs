@@ -319,7 +319,10 @@ internal static class LearningDatabase
         return await StoredVersionOfAsync(connectionString, planted.Id, cancellationToken);
     }
 
-    /// <summary>The stream version of the stream's only event of the stored type (<c>content_completed</c>).</summary>
+    /// <summary>
+    /// The stream version of the stream's only event of the stored <paramref name="type"/>, the name Marten stores it
+    /// under (<c>content_completed</c>, <c>session_started</c>).
+    /// </summary>
     public static async Task<long> StoredVersionAsync(
         AspireFixture aspire,
         Guid stream,
@@ -369,6 +372,33 @@ internal static class LearningDatabase
         command.Parameters.AddWithValue("stream", stream);
         command.Parameters.AddWithValue("version", version);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>
+    /// How long after the stored event at the stream's version Learning wrote its marker (#679). The event's own commit
+    /// writes it as soon as its handler gets from the append to the outbox commit; a sweep only once the event is older
+    /// than the sweep's grace period.
+    /// </summary>
+    public static async Task<TimeSpan> AnnouncedAfterStoredAsync(
+        AspireFixture aspire,
+        Guid stream,
+        long version,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            select marker.announced_at - stored.timestamp
+            from learning.announced_events marker
+            join learning.mt_events stored
+                on stored.stream_id = marker.stream_id and stored.version = marker.stream_version
+            where marker.stream_id = @stream and marker.stream_version = @version
+            """,
+            connection);
+        command.Parameters.AddWithValue("stream", stream);
+        command.Parameters.AddWithValue("version", version);
+        var after = await command.ExecuteScalarAsync(cancellationToken);
+        return after.ShouldBeOfType<TimeSpan>($"Learning holds no marker of stream {stream} at version {version}");
     }
 
     /// <summary>How many sessions the learner has on the version, as Learning's session view holds them.</summary>

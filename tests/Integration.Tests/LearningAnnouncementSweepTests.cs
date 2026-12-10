@@ -122,6 +122,11 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
         (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(
             1,
             "the start's commit did not record the announcement it carried");
+
+        // A sweep marks a start only once older than the grace period: a marker written sooner is the start's own.
+        (await AnnouncedAfterStoredAsync(aspire, session.Id, version, cancellationToken)).ShouldBeLessThan(
+            AspireFixture.AnnouncementGracePeriod,
+            "the marker was written by the sweep, not by the start's own commit");
     }
 
     private static async Task<SessionBody> StartedAsync(
