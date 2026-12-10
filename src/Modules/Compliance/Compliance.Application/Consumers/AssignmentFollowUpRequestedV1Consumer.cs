@@ -15,14 +15,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// gets its follow-up, so no course store is asked.
 /// <para>
 /// It deduplicates on the completed assignment, not on <c>Metadata.EventIdentifier</c>: a follow-up records the
-/// assignment it follows, so a redelivery finds it and does nothing; two deliveries handled at once both insert, the
-/// unique index refuses the second, which throws and whose retry finds the follow-up. Before it reads the learner's
-/// membership, it holds the learner in the pharmacy (<see cref="IMemberStore.HoldMembershipsAsync"/>), as an assignment
-/// and a membership's end there do (docs/adr/0064): an ending either committed before and is read, or waits until the
-/// follow-up is saved and then cancels it. A hold waited for past its bound throws, so the request is tried again; the
-/// hold ends with the transaction, committed or discarded with the request's scope. A learner who left the pharmacy, or
-/// who already has an active assignment of the course there, gets none, and that is logged. An unknown, one-off or
-/// uncompleted assignment is never requested a follow-up, so it throws: the request is retried, then dead-lettered.
+/// assignment it follows, so a redelivery finds it and does nothing. Before it reads the learner's membership, it holds
+/// the learner in the pharmacy (<see cref="IMemberStore.HoldMembershipsAsync"/>), as an assignment and a membership's
+/// end there do (docs/adr/0064): an ending either committed before and is read, or waits until the follow-up is saved
+/// and then cancels it. Two deliveries handled at once therefore run one after the other, and the one that waited asks
+/// for the follow-up again once it holds the learner, finds the other's and does nothing, as a redelivery does; the
+/// unique index stays as the second line (docs/adr/0026). A hold waited for past its bound throws, so the request is
+/// tried again; the hold ends with the transaction, committed or discarded with the request's scope. A learner who left
+/// the pharmacy, or who already has an active assignment of the course there, gets none, and that is logged. An
+/// unknown, one-off or uncompleted assignment is never requested a follow-up, so it throws: the request is retried,
+/// then dead-lettered.
 /// </para>
 /// </summary>
 public sealed partial class AssignmentFollowUpRequestedV1Consumer(
@@ -54,6 +56,9 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         {
             throw new InvalidOperationException($"The follow-up of assignment {id} waited past the lock timeout for its learner's hold in pharmacy {completed.Pharmacy.Value} (SqlState {SqlState(held.Error)}); the request is tried again.");
         }
+
+        // Another delivery of the request that held the learner first saved the follow-up while this one waited.
+        if (await assignments.HasFollowUpAsync(id, cancellationToken)) return;
 
         var activeMembers = await members.ActiveMembersAsync(
             completed.Pharmacy,
