@@ -42,10 +42,18 @@ public sealed class PublishCourseVersionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => PublishAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
-        var version = found.Value;
+    private async Task<Result<Unit, ApiError>> PublishAsync(
+        CourseVersion version,
+        PublishCourseVersion command,
+        CancellationToken cancellationToken)
+    {
         var predecessors = await versions.ListPublishedForUpdateAsync(version.Course, cancellationToken);
 
         var published = version.Publish(command.Editor, review.Policy, Timestamp.From(time.GetUtcNow()));
@@ -57,31 +65,14 @@ public sealed class PublishCourseVersionHandler(
         }
 
         // Before the first publish, which opens the outbox's transaction: signing may ask the storage service for a key.
-        var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
+        var announcement = await CourseVersionAnnouncement.SignAsync(
             version,
+            writes,
+            urls,
             logger ?? NullLogger<PublishCourseVersionHandler>.Instance,
             cancellationToken);
-        var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
-        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
-        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
-        if (readUrls.Count > 0)
-        {
-            foreach (var release in version.ToChapterFileReleasesV1(readUrls))
-            {
-                await unitOfWork.PublishAsync(release);
-            }
-        }
-
-        if (thumbnailUrl.HasValue)
-        {
-            await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
-        }
-
+        await announcement.PublishAsync(unitOfWork);
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
         return Success(Unit.Value);
     }

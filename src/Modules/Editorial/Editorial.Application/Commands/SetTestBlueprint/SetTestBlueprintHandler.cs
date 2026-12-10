@@ -18,15 +18,12 @@ public sealed class SetTestBlueprintHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var set = found.Value.SetBlueprint(command.Blueprint, command.Editor);
-        if (set.IsFailure) return Failure(CourseVersionFailures.From(set.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version
+                .SetBlueprint(command.Blueprint, command.Editor)
+                .MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }
