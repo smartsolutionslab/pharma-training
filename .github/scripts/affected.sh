@@ -16,32 +16,43 @@
 #   modules=[...]               modules, as named under src/Modules
 #   integration-classes=[...]   Integration.Tests classes, by name
 #   e2e-specs=[...]             end-to-end specs, by path
-#   doc-tests=[...]             test sources that read a changed document, by path
+#   doc-tests=[...]             test sources that read a changed file of rows 7 to 9, by path
 # A list is compact JSON on one line, sorted and without duplicates, and names only files at HEAD: a test filter that
 # matches nothing fails. A full run sets every flag, lists every module at HEAD and leaves the other lists empty, so a
 # consumer reads scope first. On stderr it names every changed path and what it selects.
 #
 # The first row that matches a path decides; M is a directory of src/Modules at HEAD, never a name listed here:
+#    0  a path with a control character         full: every job runs
 #    1  src/Modules/M/...                        backend, e2e, modules += M
 #    2  src/Services/M/...                       backend, e2e, modules += M
 #    3  tests/Modules/M.Tests/...                backend, modules += M
 #    4  tests/Integration.Tests/<Name>Tests.cs   backend, integration-classes += <Name>Tests
 #    5  web/app/src/modules/<m>/...              web, e2e, modules += M, where <m> is M ignoring case and '-'
 #    6  web/app/e2e/<name>.spec.ts               e2e, e2e-specs += that spec
-#    7  web/app/openapi.json                     web
-#    8  any other path under web/                web, e2e, e2e-specs += every spec in web/app/e2e
-#    9  *.md at the root or under docs/          what the test sources that read it run, doc-tests += them
+#    7  web/app/openapi.json                     web, and what its readers run, doc-tests += them
+#    8  any other path under web/                web, e2e, e2e-specs += every spec in web/app/e2e, and what its readers
+#                                                run, doc-tests += them
+#    9  *.md at the root or under docs/          what its readers run, doc-tests += them
 #   10  anything else                            full: every job runs
-# A test source (a file under tests/, a web/**/*.test.ts or web/**/*.spec.ts) reads a document when it holds the
-# document's file name between quotes ("name", 'name' or `name`) or after a / and before a quote (".../name"). A
-# mention anywhere else, in a comment or a message, is not a read. A path no row knows makes the run full, so a new kind
-# of path is safe until it has a row here and a case in tests/Integration.Tests/AffectedScopeTests.cs.
+# Rows 7 to 9 hold no code a build compiles, but a test may read them. A test source (a file under tests/, a
+# web/**/*.test.ts or web/**/*.spec.ts) reads a file when it holds the file's name between quotes ("name", 'name' or
+# `name`) or after a / and before a quote (".../name"). A mention anywhere else, in a comment or a message, is not a
+# read. A reader under tests/ sets backend, an end-to-end spec sets e2e and joins e2e-specs, any other web test sets
+# web; these add to the row's own. A path no row knows makes the run full, so a new kind of path is safe until it has a
+# row here and a case in tests/Integration.Tests/AffectedScopeTests.cs.
+#
+# CI runs the base branch's copy of this script (docs/adr/0066), so a pull request cannot narrow its own scope: a change
+# here takes effect for the pull requests after it is merged.
 #
 # Usage: bash .github/scripts/affected.sh <base-ref>
 #        bash .github/scripts/affected.sh --full
 # Exits 0 with the eight lines, 1 when git fails (no repository, a base that is not a commit), and 2 for any other
 # arguments; it prints nothing on stdout unless it succeeds. Runs on bash 3.2 (macOS) as on GNU bash.
 set -euo pipefail
+
+# Bytes, not characters, whatever the caller's locale: [[:cntrl:]] is then exactly ASCII's control characters, and
+# printf %q escapes every byte that is not printable ASCII.
+export LC_ALL=C
 
 usage() {
   {
@@ -56,9 +67,16 @@ fail() {
   exit 1
 }
 
-# One line per changed path: what it selects.
+# A value as stderr shows it. A file name reaches the job's log, where a line that starts with '::' is a workflow
+# command, so a name is printed the way printf %q writes it: a plain path as it is, one with a space or a byte that is
+# not printable ASCII escaped, never with a raw control character.
+q() {
+  printf '%q' "$1"
+}
+
+# One line per changed path: what it selects. Every value in $2 is already written with q.
 note() {
-  echo "affected.sh: $1: $2" >&2
+  echo "affected.sh: $(q "$1"): $2" >&2
 }
 
 [ "$#" -eq 1 ] || usage
@@ -69,7 +87,7 @@ case "$1" in
 esac
 
 # Assigned first: a failing command substitution inside cd would not stop the script.
-top="$(git rev-parse --show-toplevel)" || fail "$PWD is not inside a git work tree."
+top="$(git rev-parse --show-toplevel)" || fail "$(q "$PWD") is not inside a git work tree."
 cd "$top"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/affected.XXXXXX")"
@@ -135,58 +153,65 @@ select_full() {
   note "$1" "full ($2)"
 }
 
-# Row 9: the test sources at HEAD that read the document, and what they run.
+# Rows 7 to 9: the test sources at HEAD that read the file, and what they run, added to the row's own selection. Sets
+# readers to what they select, for the path's line on stderr, or to nothing when no test reads the file.
+readers=""
 select_readers() {
-  local path="$1" name="${1##*/}" status=0 reader readers=""
+  local name="${1##*/}" status=0 reader
+  readers=""
   git grep -l -z -F --no-color \
     -e "\"$name\"" -e "'$name'" -e "\`$name\`" -e "/$name\"" -e "/$name'" -e "/$name\`" \
     HEAD -- tests/ 'web/*.test.ts' 'web/*.spec.ts' > "$work/readers" || status=$?
   # 1 is git grep finding nothing.
-  [ "$status" -le 1 ] || fail "git grep could not search the test sources for $name."
+  [ "$status" -le 1 ] || fail "git grep could not search the test sources for $(q "$name")."
   while IFS= read -r -d '' reader; do
     reader="${reader#HEAD:}"
     case "$reader" in
       tests/*)
         backend=true
-        readers="$readers${readers:+, }backend for $reader"
+        readers="$readers${readers:+, }backend for $(q "$reader")"
         ;;
       web/app/e2e/*.spec.ts)
         e2e=true
         specs+=("$reader")
-        readers="$readers${readers:+, }e2e for $reader"
+        readers="$readers${readers:+, }e2e for $(q "$reader")"
         ;;
       *)
         web=true
-        readers="$readers${readers:+, }web for $reader"
+        readers="$readers${readers:+, }web for $(q "$reader")"
         ;;
     esac
     doc_tests+=("$reader")
   done < "$work/readers"
-  note "$path" "${readers:-nothing (no test reads it)}"
 }
 
-# Row 8: the web app's own code, its build and its end-to-end helpers reach every page.
+# Row 8: the web app's own code, its build and its end-to-end helpers reach every page; a test may read the file too.
 web_app() {
   web=true
   e2e=true
   every_spec=true
-  note "$1" "web, e2e, every end-to-end spec"
+  select_readers "$1"
+  note "$1" "web, e2e, every end-to-end spec${readers:+, and }$readers"
 }
 
 classify() {
   local path="$1" rest first module
   case "$path" in
+    # Row 0, before any other: such a name could break the log's lines, and no row is written for it.
+    *[[:cntrl:]]*)
+      select_full "$path" "a control character in its name"
+      ;;
     src/Modules/*/* | src/Services/*/*)
       rest="${path#src/*/}"
       module="${rest%%/*}"
       if ! is_module "$module"; then
-        select_full "$path" "no module $module at HEAD"
+        select_full "$path" "no module $(q "$module") at HEAD"
         return
       fi
       backend=true
       e2e=true
       selected+=("$module")
-      note "$path" "backend, e2e, module $module"
+      note "$path" "backend, e2e, module $(q "$module")"
       ;;
     tests/Modules/*/*)
       rest="${path#tests/Modules/}"
@@ -198,7 +223,7 @@ classify() {
       fi
       backend=true
       selected+=("$module")
-      note "$path" "backend, module $module (its tests)"
+      note "$path" "backend, module $(q "$module") (its tests)"
       ;;
     tests/Integration.Tests/*Tests.cs)
       rest="${path#tests/Integration.Tests/}"
@@ -211,7 +236,7 @@ classify() {
       backend=true
       if at_head "$path"; then
         classes+=("${rest%.cs}")
-        note "$path" "backend, integration class ${rest%.cs}"
+        note "$path" "backend, integration class $(q "${rest%.cs}")"
       else
         note "$path" "backend (gone at HEAD, so no class is listed)"
       fi
@@ -225,7 +250,7 @@ classify() {
       web=true
       e2e=true
       selected+=("$page_module")
-      note "$path" "web, e2e, module $page_module (its pages)"
+      note "$path" "web, e2e, module $(q "$page_module") (its pages)"
       ;;
     web/app/e2e/*.spec.ts)
       rest="${path#web/app/e2e/}"
@@ -245,19 +270,22 @@ classify() {
       ;;
     web/app/openapi.json)
       web=true
-      note "$path" "web"
+      select_readers "$path"
+      note "$path" "web${readers:+, and }$readers"
       ;;
     web/*)
       web_app "$path"
       ;;
     docs/*.md)
       select_readers "$path"
+      note "$path" "${readers:-nothing (no test reads it)}"
       ;;
     */*)
       select_full "$path" "shared, or no row of the scope table knows it"
       ;;
     *.md)
       select_readers "$path"
+      note "$path" "${readers:-nothing (no test reads it)}"
       ;;
     *)
       select_full "$path" "shared, or no row of the scope table knows it"
@@ -271,10 +299,10 @@ if [ -z "$base" ]; then
   full_because="--full"
 else
   git rev-parse --verify --quiet "$base^{commit}" > /dev/null \
-    || fail "$base is not a commit here. On a pull request the base is HEAD^1, the merge ref's first parent, which actions/checkout fetches only with fetch-depth: 2."
+    || fail "$(q "$base") is not a commit here. On a pull request the base is HEAD^1, the merge ref's first parent, which actions/checkout fetches only with fetch-depth: 2."
   # --no-renames lists a rename as its old path and its new one, so both count.
   git -c core.quotePath=false diff --no-color --name-only --no-renames -z "$base" HEAD > "$work/changed" \
-    || fail "git could not diff $base and HEAD."
+    || fail "git could not diff $(q "$base") and HEAD."
   while IFS= read -r -d '' path; do
     changed=$((changed + 1))
     classify "$path"
@@ -299,7 +327,7 @@ if [ "$full" = true ]; then
   classes=()
   specs=()
   doc_tests=()
-  echo "affected.sh: scope=full: $full_because runs every job." >&2
+  echo "affected.sh: scope=full: $(q "$full_because") runs every job." >&2
 elif [ "$backend" = true ] || [ "$web" = true ] || [ "$e2e" = true ]; then
   scope=partial
   echo "affected.sh: scope=partial: $changed changed path(s)." >&2
@@ -308,16 +336,17 @@ else
   echo "affected.sh: scope=none: none of $changed changed path(s) needs a job." >&2
 fi
 
-# A list as compact JSON, sorted by code point (the C locale's order) and without duplicates.
+# A list as compact JSON, sorted by code point (the C locale's order) and without duplicates. After --, jq takes every
+# argument as a value, so a name that starts with '-' is not read as one of its options.
 json() {
-  jq -cn '$ARGS.positional | unique' --args "$@"
+  jq -cn '$ARGS.positional | unique' --args -- "$@"
 }
 
 # All computed before anything is printed, so a failure leaves stdout empty.
 modules_json="$(json "${selected[@]+"${selected[@]}"}")" || fail "jq could not write the modules."
 classes_json="$(json "${classes[@]+"${classes[@]}"}")" || fail "jq could not write the integration classes."
 specs_json="$(json "${specs[@]+"${specs[@]}"}")" || fail "jq could not write the end-to-end specs."
-doc_tests_json="$(json "${doc_tests[@]+"${doc_tests[@]}"}")" || fail "jq could not write the document tests."
+doc_tests_json="$(json "${doc_tests[@]+"${doc_tests[@]}"}")" || fail "jq could not write doc-tests."
 
 printf '%s\n' \
   "scope=$scope" \
