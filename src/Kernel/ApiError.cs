@@ -42,5 +42,3 @@ public abstract record ApiError(
         return new RetryLaterFailure(error, retryAt, Option<DateTimeOffset>.Some(refusedAt));
     }
 }
-
-// verify #782: a change to the Kernel makes the run full; this pull request is never merged.

@@ -17,3 +17,5 @@ RUN pnpm --filter app build
 
 FROM scratch
 COPY --from=build /web/app/dist /app/dist
+
+# verify #782: a web file a .NET test reads; this pull request is never merged.
