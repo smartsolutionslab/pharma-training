@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListCourses;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.ListMyOpenCourses;
@@ -10,11 +11,14 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// <summary>
 /// The dispatcher the assistant's queries are sent through in the evals: each request goes to the module's own
 /// handler, which reaches Editorial, Compliance and Catalog through <see cref="AssistantEvalModules"/>, the example's
-/// fakes of their records. Every tool the agent called is kept by name, in the order it called them. A command, or a
-/// query the evals do not know, fails the run: the command <c>assign_course</c> runs only once the user confirmed it in
-/// the panel, which no eval does.
+/// fakes of their records, and stays in the pharmacy the example's run selected (<see cref="AssistantRun"/>, #684).
+/// Every tool the agent called is kept by name, in the order it called them. A command, or a query the evals do not
+/// know, fails the run: the command <c>assign_course</c> runs only once the user confirmed it in the panel, which no
+/// eval does.
 /// </summary>
-public sealed class AssistantEvalDispatcher(IReadOnlyList<AssistantCoursePassageDto> passages) : IDispatcher
+public sealed class AssistantEvalDispatcher(
+    IReadOnlyList<AssistantCoursePassageDto> passages,
+    AssistantRun run) : IDispatcher
 {
     private readonly AssistantEvalModules modules = new(passages);
 
@@ -41,12 +45,12 @@ public sealed class AssistantEvalDispatcher(IReadOnlyList<AssistantCoursePassage
                     cancellationToken);
             case ListMyOpenCourses mine:
                 toolsCalled.Add(AssistantExamples.ListMyOpenCoursesTool);
-                return (TResult)(object)await new ListMyOpenCoursesHandler(modules).HandleAsync(
+                return (TResult)(object)await new ListMyOpenCoursesHandler(run, modules).HandleAsync(
                     mine,
                     cancellationToken);
             case ListTeamOverdueCourses team:
                 toolsCalled.Add(AssistantExamples.ListTeamOverdueCoursesTool);
-                return (TResult)(object)await new ListTeamOverdueCoursesHandler(modules).HandleAsync(
+                return (TResult)(object)await new ListTeamOverdueCoursesHandler(run, modules).HandleAsync(
                     team,
                     cancellationToken);
             case ListCourses courses:

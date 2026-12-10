@@ -72,15 +72,15 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         {
             switch (issued.Error)
             {
-                case InvitationExpired:
-                    Expired(logger, issued.Error.Code, message.MembershipId);
+                case NoOpenInvitation notOpen:
+                    NotOpen(logger, notOpen.Code, message.MembershipId);
+                    break;
+                case InvitationExpired expired:
+                    Expired(logger, expired.Code, message.MembershipId);
                     break;
                 case InvitationLinkLimitReached:
                     // Thrown, not dropped: the message dead-letters and stays visible until a renewal clears the links.
                     throw new InvitationLinkLimitReachedException(message.MembershipId);
-                default:
-                    NotOpen(logger, issued.Error.Code, message.MembershipId);
-                    break;
             }
 
             return;

@@ -800,9 +800,117 @@ public class BoardJanitorTests
     }
 
     /// <summary>
+    /// GitHub did not start closed.sh for #570 and #635, which kept agent:ready and agent:claimed after they closed.
+    /// The janitor's last pass finds such an issue through the search, one query per state label, and takes every
+    /// board label off it once, however many queries list it; lane:* and context:* stay, for filtering.
+    /// </summary>
+    [Fact]
+    public async Task A_closed_issue_the_search_lists_with_board_labels_loses_them_and_keeps_its_lane_and_context()
+    {
+        using var board = await Board.CreateAsync();
+        board.NothingClaimed();
+        board.Issue(570, "closed", "agent:ready", "agent:claimed", "needs:decision", "lane:backend", "context:billing");
+        board.SearchLists("agent:ready", [570]);
+        board.SearchLists("agent:claimed", [570]);
+        board.SearchLists("needs:decision", [570]);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.Labels(570).ShouldBe(["lane:backend", "context:billing"]);
+        board.Writes().ShouldBe(
+            [
+                $"DELETE repos/{Repository}/issues/570/labels/agent%3Aready ",
+                $"DELETE repos/{Repository}/issues/570/labels/agent%3Aclaimed ",
+                $"DELETE repos/{Repository}/issues/570/labels/needs%3Adecision ",
+            ],
+            ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// The search can list an issue someone reopened since it closed: the cleanup reads the issue again first, and an
+    /// open issue keeps its labels, its state being what it was.
+    /// </summary>
+    [Fact]
+    public async Task An_issue_the_search_lists_but_that_is_open_again_keeps_its_labels()
+    {
+        using var board = await Board.CreateAsync();
+        board.NothingClaimed();
+        board.Issue(635, "open", "agent:ready", "lane:backend");
+        board.SearchLists("agent:ready", [635]);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        run.Output.ShouldContain("#635 is open; its labels stay.");
+        board.Labels(635).ShouldBe(["agent:ready", "lane:backend"]);
+        board.Writes().ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// A search that fails, or that GitHub answers as incomplete, may have left closed issues out: the run says so
+    /// and exits 1, so the next run lists them again. It stops nothing else: the claims are reconciled, the other
+    /// labels are searched, and the closed issues found are cleaned up.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_search_that_fails_or_comes_back_incomplete_fails_the_run_and_the_other_passes_still_run(bool incomplete)
+    {
+        using var board = await Board.CreateAsync();
+        board.Claimed(130, "Claimed");
+        board.Issue(570, "closed", "agent:ready", "needs:decision", "lane:backend");
+        if (incomplete)
+        {
+            board.SearchLists("agent:ready", [570], incomplete: true);
+        }
+        else
+        {
+            board.SearchFails("agent:ready");
+        }
+
+        board.SearchLists("needs:decision", [570]);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(1, run.ToString());
+        run.Error.ShouldContain("closed issues labelled agent:ready");
+        board.Writes().ShouldContain($"DELETE repos/{Repository}/issues/130/labels/agent%3Aclaimed ");
+        board.Labels(570).ShouldBe(["lane:backend"]);
+    }
+
+    /// <summary>
+    /// The search answers at most 100 issues a page: a full page means there may be more, so the janitor reads the next
+    /// page, and cleans up the issues it lists too.
+    /// </summary>
+    [Fact]
+    public async Task A_full_page_of_closed_issues_leads_to_the_second_page_being_read()
+    {
+        using var board = await Board.CreateAsync();
+        board.NothingClaimed();
+        int[] first = [.. Enumerable.Range(1000, 100)];
+        foreach (var number in first)
+        {
+            board.Issue(number, "closed", "agent:claimed", "lane:backend");
+        }
+
+        board.Issue(1100, "closed", "agent:claimed", "lane:backend");
+        board.SearchLists("agent:claimed", first);
+        board.SearchLists("agent:claimed", [1100], page: 2);
+
+        var run = await board.JanitorAsync();
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        board.SearchReads().ShouldContain("agent:claimed 2");
+        board.Labels(1100).ShouldBe(["lane:backend"]);
+        board.Labels(1000).ShouldBe(["lane:backend"]);
+    }
+
+    /// <summary>
     /// A repository holding the board scripts, its bare <c>origin</c> with a <c>main</c> branch, and a stub <c>gh</c> that
     /// answers <c>gh api &lt;path&gt;</c> and <c>gh project ...</c> reads from files (404 where none, 500 for
-    /// "unavailable") and appends every write to a log, one line each.
+    /// "unavailable"; the closed-issue search answers an empty result where none) and appends every write to a log, one
+    /// line each.
     /// </summary>
     private sealed class Board : IDisposable
     {
@@ -999,6 +1107,54 @@ public class BoardJanitorTests
             File.WriteAllText(file, "unavailable");
         }
 
+        /// <summary>No issue labelled <c>agent:claimed</c> and nothing on the board, for tests of closed issues.</summary>
+        public void NothingClaimed()
+        {
+            Answer(IssuesPage(1), new JsonArray());
+            Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
+        }
+
+        /// <summary>An issue in this state (<c>closed</c> or <c>open</c>) holding these labels, as read.</summary>
+        public void Issue(
+            int number,
+            string state,
+            params string[] labels)
+        {
+            var names = new JsonArray([.. labels.Select(label => (JsonNode)new JsonObject { ["name"] = label })]);
+            Answer(
+                $"repos/{Repository}/issues/{number}",
+                new JsonObject { ["number"] = number, ["state"] = state, ["labels"] = names, ["assignees"] = new JsonArray() });
+        }
+
+        /// <summary>
+        /// The search for closed issues labelled <paramref name="label"/> lists these issues on this page, and says it
+        /// is incomplete if told so. A page no test set answers an empty, complete result.
+        /// </summary>
+        public void SearchLists(
+            string label,
+            int[] numbers,
+            int page = 1,
+            bool incomplete = false)
+        {
+            var found = new JsonArray([.. numbers.Select(number => (JsonNode)new JsonObject { ["number"] = number })]);
+            Answer(
+                SearchPage(label, page),
+                new JsonObject { ["total_count"] = numbers.Length, ["incomplete_results"] = incomplete, ["items"] = found });
+        }
+
+        /// <summary>Makes the search for closed issues labelled <paramref name="label"/> fail on this page (500).</summary>
+        public void SearchFails(
+            string label,
+            int page = 1) =>
+            Unavailable(SearchPage(label, page));
+
+        /// <summary>Each closed-issue search page the janitor read, as "<c>&lt;label&gt; &lt;page&gt;</c>".</summary>
+        public string[] SearchReads()
+        {
+            var reads = Path.Combine(answers, "search-reads");
+            return File.Exists(reads) ? File.ReadAllLines(reads) : [];
+        }
+
         /// <summary>Pushes a branch to <c>origin</c> whose last commit, on top of <c>main</c>, has this subject and time.</summary>
         public async Task PushBranchAsync(
             string branch,
@@ -1153,6 +1309,11 @@ public class BoardJanitorTests
         public void Dispose() => Directory.Delete(root, recursive: true);
 
         private static string IssuesPage(int page) => $"repos/{Repository}/issues?state=open&labels=agent%3Aclaimed&per_page=100&page={page}";
+
+        private static string SearchPage(
+            string label,
+            int page) =>
+            $"search/issues?label={label.Replace(":", "%3A", StringComparison.Ordinal)}&page={page}";
 
         private static void CopyDirectory(
             string from,
@@ -1335,6 +1496,34 @@ public class BoardJanitorTests
                   [ "$(cat "$file")" != unavailable ] || { echo "gh: Server Error (HTTP 500): $1" >&2; exit 1; }
                   cat "$file"
                 }
+                # GitHub's issue search, as the janitor asks it: one state label per query, closed issues of the
+                # repository, page by page. Answers search/issues?label=<label>&page=<n> where a test set it, and an
+                # empty result where not.
+                search() {
+                  local q="" per_page="" page="" label file
+                  local pattern="^repo:${GITHUB_REPOSITORY}[ ]is:issue[ ]is:closed[ ]label:\"([^\"]+)\"$"
+                  while [ $# -gt 0 ]; do
+                    [ "$1" = -f ] || { echo "stub gh: search/issues does not take $1" >&2; exit 2; }
+                    case "$2" in
+                      q=*) q="${2#q=}" ;;
+                      per_page=*) per_page="${2#per_page=}" ;;
+                      page=*) page="${2#page=}" ;;
+                      *) echo "stub gh: search/issues does not take $2" >&2; exit 2 ;;
+                    esac
+                    shift 2
+                  done
+                  if ! [[ "$q" =~ $pattern ]] || [ "$per_page" != 100 ] || [ -z "$page" ]; then
+                    echo "gh: Validation Failed (HTTP 422): search/issues q=$q per_page=$per_page page=$page" >&2; exit 1
+                  fi
+                  label="${BASH_REMATCH[1]}"
+                  echo "$label $page" >> "$GH_STUB_ANSWERS/search-reads"
+                  file="search/issues?label=${label//:/%3A}&page=$page"
+                  if [ -f "$GH_STUB_ANSWERS/$file.json" ]; then
+                    answer "$file"
+                  else
+                    echo '{"total_count":0,"incomplete_results":false,"items":[]}'
+                  fi
+                }
                 case "$1" in
                   api)
                     shift
@@ -1342,6 +1531,10 @@ public class BoardJanitorTests
                     if [ "$1" = -X ]; then method="$2"; shift 2; fi
                     path="${1#/}"
                     shift
+                    if [ "$method" = GET ] && [ "$path" = search/issues ]; then
+                      search "$@"
+                      exit 0
+                    fi
                     if [ "$method" = GET ]; then
                       [ "${1:-}" != --paginate ] || { echo "stub gh: --paginate is not answered: $path" >&2; exit 2; }
                       answer "$path"

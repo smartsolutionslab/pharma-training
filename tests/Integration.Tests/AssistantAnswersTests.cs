@@ -13,8 +13,10 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the stand-in call that tool with those arguments and answer <c>The tool said: </c> and its result. The tools call
 /// Editorial and Compliance through the edge as the caller: a published chapter is found and named as the answer's
 /// source, a member's open courses come from Compliance, and Compliance's refusals reach the model as the assistant's
-/// own codes. The agent runs as employee-a, employee-b and employee-c, never as visitor, whose whole run budget
-/// AgentUiTests spends; <c>POST /assistant/answers</c> has a budget of its own.
+/// own codes. #684: a run reads only the pharmacy the panel's state selected; a call for another fails in the
+/// assistant, though the caller is a member there. The agent runs as employee-a (three runs here and two in
+/// AssistantAssignCourseTests, below <see cref="AspireFixture.AgentRunLimit"/>), employee-b and employee-c, never as
+/// visitor, whose whole run budget AgentUiTests spends; <c>POST /assistant/answers</c> has a budget of its own.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
 public class AssistantAnswersTests(AspireFixture aspire)
@@ -38,7 +40,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
         var message = $$"""search_course_content {"question": "{{word}}"}""";
         using var learner = await aspire.CreateHostClientAsync("employee-c");
 
-        var events = await RunAsync(learner, message, cancellationToken);
+        var events = await RunAsync(learner, message, null, cancellationToken);
 
         ToolName(events).ShouldBe("search_course_content");
         var result = ObjectResult(events);
@@ -83,8 +85,8 @@ public class AssistantAnswersTests(AspireFixture aspire)
         using var member = await aspire.CreateHostClientAsync("employee-a");
         using var nonMember = await aspire.CreateHostClientAsync("employee-b");
 
-        var memberEvents = await RunAsync(member, message, cancellationToken);
-        var nonMemberEvents = await RunAsync(nonMember, message, cancellationToken);
+        var memberEvents = await RunAsync(member, message, pharmacy, cancellationToken);
+        var nonMemberEvents = await RunAsync(nonMember, message, pharmacy, cancellationToken);
 
         ToolName(memberEvents).ShouldBe("list_my_open_courses");
         var page = ObjectResult(memberEvents);
@@ -103,10 +105,33 @@ public class AssistantAnswersTests(AspireFixture aspire)
         var message = $$"""list_team_overdue_courses {"pharmacy": "{{pharmacy}}", "page": 1, "pageSize": 10}""";
         using var employee = await aspire.CreateHostClientAsync("employee-a");
 
-        var events = await RunAsync(employee, message, cancellationToken);
+        var events = await RunAsync(employee, message, pharmacy, cancellationToken);
 
         ToolName(events).ShouldBe("list_team_overdue_courses");
         ToolResult(events).ShouldStartWith("Failed: assistant.module-refused: ");
+    }
+
+    [Fact]
+    public async Task A_members_call_for_a_pharmacy_the_panel_did_not_select_fails_in_the_assistant_though_compliance_would_answer()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var called = await PharmacyAsync(cancellationToken);
+        var selected = await PharmacyAsync(cancellationToken);
+        var message = $$"""list_my_open_courses {"pharmacy": "{{called}}", "page": 1, "pageSize": 10}""";
+        using var member = await aspire.CreateHostClientAsync("employee-a");
+
+        var events = await RunAsync(member, message, selected, cancellationToken);
+
+        // employee-a is a member of both pharmacies, so only the selected pharmacy stands in the call's way.
+        ToolName(events).ShouldBe("list_my_open_courses");
+        ToolResult(events).ShouldStartWith("Failed: assistant.not-the-selected-pharmacy: ");
+
+        // Outside an agent run, the assistant's own endpoint reads the called pharmacy: Compliance answers there.
+        using var direct = await member.GetAsync(
+            new Uri($"/assistant/my-open-courses?pharmacyId={called}", UriKind.Relative),
+            cancellationToken);
+        var page = await direct.Content.ReadAsStringAsync(cancellationToken);
+        direct.StatusCode.ShouldBe(HttpStatusCode.OK, page);
     }
 
     [Fact]
@@ -123,17 +148,23 @@ public class AssistantAnswersTests(AspireFixture aspire)
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
-    /// <summary>One run of the assistant on the message through the edge's panel endpoint, as its events.</summary>
+    /// <summary>
+    /// One run of the assistant on the message through the edge's panel endpoint, with <paramref name="pharmacy"/> as
+    /// the panel's selected pharmacy if any, as its events.
+    /// </summary>
     private static async Task<List<JsonObject>> RunAsync(
         HttpClient caller,
         string message,
+        Guid? pharmacy,
         CancellationToken cancellationToken)
     {
         var run = new JsonObject
         {
             ["threadId"] = $"thread-{Guid.CreateVersion7():N}",
             ["runId"] = $"run-{Guid.CreateVersion7():N}",
-            ["state"] = new JsonObject(),
+            ["state"] = pharmacy is { } selected
+                ? new JsonObject { ["pharmacyId"] = selected.ToString() }
+                : [],
             ["messages"] = new JsonArray(new JsonObject
             {
                 ["id"] = "message-1",

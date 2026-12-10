@@ -274,7 +274,11 @@ public class TalkToTheAssistantTests
         var model = new ToolCallingChatClient("list_my_open_courses", PharmacyPage(pharmacy));
         await using var services = Services(model, myAssignments: myAssignments);
 
-        var updates = await TalkAsync(services, "Welche Kurse muss ich noch abschließen?", cancellationToken);
+        var updates = await TalkAsync(
+            services,
+            "Welche Kurse muss ich noch abschließen?",
+            cancellationToken,
+            State($$"""{ "pharmacyId": "{{pharmacy}}" }"""));
 
         model.Offered[0].ShouldContain("list_my_open_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
@@ -341,7 +345,11 @@ public class TalkToTheAssistantTests
         var model = new ToolCallingChatClient("list_team_overdue_courses", PharmacyPage(pharmacy));
         await using var services = Services(model, teamCompliance: teamCompliance);
 
-        var updates = await TalkAsync(services, "Wer im Team ist überfällig?", cancellationToken);
+        var updates = await TalkAsync(
+            services,
+            "Wer im Team ist überfällig?",
+            cancellationToken,
+            State($$"""{ "pharmacyId": "{{pharmacy}}" }"""));
 
         model.Offered[0].ShouldContain("list_team_overdue_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;

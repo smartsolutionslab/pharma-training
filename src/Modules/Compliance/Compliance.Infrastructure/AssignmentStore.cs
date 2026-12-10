@@ -3,6 +3,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure.Persistence;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
@@ -10,6 +11,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
 /// <summary>The module's assignments. The module's unit of work saves what is added.</summary>
 public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentStore
 {
+    /// <summary>An assignment still to be done: open or in progress, the one rule every "active" read here shares.</summary>
+    private static readonly Expression<Func<Assignment, bool>> IsActive = assignment =>
+        assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress;
+
     public async Task<Option<Assignment>> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken)
@@ -48,8 +53,8 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
             .AsNoTracking()
             .Where(assignment => assignment.Pharmacy == pharmacy
                 && assignment.Course == course
-                && asked.Contains(assignment.Learner)
-                && (assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress))
+                && asked.Contains(assignment.Learner))
+            .Where(IsActive)
             .Select(assignment => assignment.Learner)
             .ToListAsync(cancellationToken);
         return found.ToHashSet();
@@ -61,8 +66,8 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
         CancellationToken cancellationToken) =>
         await context.Set<Assignment>()
             .Where(assignment => assignment.Learner == learner
-                && assignment.Course == course
-                && (assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress))
+                && assignment.Course == course)
+            .Where(IsActive)
             .ToListAsync(cancellationToken);
 
     public void Add(Assignment assignment) => context.Add(assignment);
@@ -71,8 +76,8 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
         PersonId learner,
         CancellationToken cancellationToken) =>
         await context.Set<Assignment>()
-            .Where(assignment => assignment.Learner == learner
-                && (assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress))
+            .Where(assignment => assignment.Learner == learner)
+            .Where(IsActive)
             .ToListAsync(cancellationToken);
 
     public async Task<Option<Assignment>> FindInPharmacyAsync(
@@ -102,8 +107,8 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
         CancellationToken cancellationToken) =>
         await context.Set<Assignment>()
             .Where(assignment => assignment.Learner == learner
-                && assignment.Pharmacy == pharmacy
-                && (assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress))
+                && assignment.Pharmacy == pharmacy)
+            .Where(IsActive)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Assignment>> ReadActiveOfLearnerInPharmacyAsync(
@@ -113,8 +118,8 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
         await context.Set<Assignment>()
             .AsNoTracking()
             .Where(assignment => assignment.Learner == learner
-                && assignment.Pharmacy == pharmacy
-                && (assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress))
+                && assignment.Pharmacy == pharmacy)
+            .Where(IsActive)
             .ToListAsync(cancellationToken);
 
     private static Option<Assignment> Found(Assignment? assignment)

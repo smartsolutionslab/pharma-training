@@ -262,7 +262,8 @@ public sealed partial class AspireFixture : IAsyncLifetime
             // Its agents answer through the host's stand-in model (Development only), as the AppHost's model-stand-in would
             // have every host's: the other services keep the run's missing model.
             .WithEnvironment("Agents__ModelStandIn", "true")
-            // AgentUiTests reaches the per-user run limit as visitor in AgentRunLimit runs; developer's few runs stay below it.
+            // AgentUiTests reaches the per-user run limit as visitor in AgentRunLimit runs, and its body-limit tests run as
+            // editor-c, whom no other test runs an agent as; every other user's few runs stay below the limit.
             .WithEnvironment("Agents__Limits__PerMinute", AgentRunLimit.ToString(CultureInfo.InvariantCulture))
             .WithEnvironment("Agents__Limits__PerDay", AgentRunLimit.ToString(CultureInfo.InvariantCulture));
 

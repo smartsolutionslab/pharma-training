@@ -14,15 +14,10 @@ public sealed class RemoveChapterHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var changed = found.Value.RemoveChapter(command.Chapter);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version.RemoveChapter(command.Chapter).MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }

@@ -30,7 +30,7 @@ public class ErasePersonTests
             Now);
 
         refused.IsFailure.ShouldBeTrue();
-        refused.Error.ShouldBeOfType<LastManagerCannotLeave>();
+        refused.Error.Value.ShouldBeOfType<LastManagerCannotLeave>();
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited, "a refusal revokes nothing either");
         pharmacy.DomainEvents.ShouldBeEmpty();

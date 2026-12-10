@@ -741,7 +741,7 @@ item uses a building block of D10, it builds it here under U6.
 - **Host agents:**
   - The run size limit counts unknown content as 0.
   - The body has no size limit.
-  - The assistant's read tools skip `AssistantRun.Allows(pharmacy)`.
+  - The assistant's read tools skip `AssistantRun.Allows(pharmacy)`. Fixed by #684.
 - **`ToNoContentHttpResult`** drops Retry-After. `RetryLater` is the project's own addition, so fix it in the project's
   own lines.
 - **Frontend:**

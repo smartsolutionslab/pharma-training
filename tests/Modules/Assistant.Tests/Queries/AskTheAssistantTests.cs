@@ -118,7 +118,7 @@ public class AskTheAssistantTests
             "Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
         await using var services = Services(model, courseContent, myAssignments);
 
-        var result = await AskAsync(services, "Wie lagere ich Insulin?", cancellationToken);
+        var result = await AskAsync(services, "Wie lagere ich Insulin?", cancellationToken, pharmacy);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Text.ShouldBe("Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
@@ -252,15 +252,18 @@ public class AskTheAssistantTests
         return services.BuildServiceProvider();
     }
 
-    /// <summary>One question to the assistant, with no pharmacy, through its query and the dispatcher.</summary>
+    /// <summary>
+    /// One question to the assistant, for <paramref name="pharmacy"/> if any, through its query and the dispatcher.
+    /// </summary>
     private static async Task<Result<AssistantAnswerDto, ApiError>> AskAsync(
         ServiceProvider services,
         string question,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? pharmacy = null)
     {
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new AskTheAssistant(question, null),
+            new AskTheAssistant(question, pharmacy),
             cancellationToken);
     }
 }

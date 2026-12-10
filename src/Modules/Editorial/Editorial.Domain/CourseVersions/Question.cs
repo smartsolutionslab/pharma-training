@@ -32,7 +32,7 @@ public sealed class Question : Entity<QuestionId>
 
     public ChapterId Chapter { get; private set; }
 
-    public IReadOnlyList<AnswerOption> Options => options;
+    public IReadOnlyList<AnswerOption> Options => options.AsReadOnly();
 
     public Provenance Provenance { get; }
 

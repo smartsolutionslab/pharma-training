@@ -19,13 +19,22 @@ public sealed class AddFileChapterHandler(
         Ensure.That(command).IsNotNull();
         FileChapters.EnsureContentMatchesKind(command.Kind, command.Duration);
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => AddAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
+    private async Task<Result<Guid, ApiError>> AddAsync(
+        CourseVersion version,
+        AddFileChapter command,
+        CancellationToken cancellationToken)
+    {
         // The version is checked before the storage is asked: a version that takes no chapter, or a file another chapter
         // of it already holds, needs no look at a blob.
         var chapter = ChapterId.New();
-        var accepts = found.Value.AcceptsFile(chapter, command.File);
+        var accepts = version.AcceptsFile(chapter, command.File);
         if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
 
         var accepted = await ChapterUploads.AcceptAsync(
@@ -46,16 +55,13 @@ public sealed class AddFileChapterHandler(
             text = extracted.Value;
         }
 
-        var changed = found.Value.AddChapter(FileChapters.Of(
+        var changed = version.AddChapter(FileChapters.Of(
             chapter,
             command.Title,
             command.File,
             command.Duration,
             text));
         if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
         return Success(changed.Value.Value);
     }

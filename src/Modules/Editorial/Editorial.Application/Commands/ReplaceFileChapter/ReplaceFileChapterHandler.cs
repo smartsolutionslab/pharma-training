@@ -19,15 +19,24 @@ public sealed class ReplaceFileChapterHandler(
         Ensure.That(command).IsNotNull();
         FileChapters.EnsureContentMatchesKind(command.Kind, command.Duration);
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => ReplaceAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
+    private async Task<Result<Unit, ApiError>> ReplaceAsync(
+        CourseVersion version,
+        ReplaceFileChapter command,
+        CancellationToken cancellationToken)
+    {
         // The version and the chapter are checked before the storage is asked, in the order ReplaceChapter checks them:
         // a version that is no draft, then a chapter it does not hold.
-        var accepts = found.Value.AcceptsUploads();
+        var accepts = version.AcceptsUploads();
         if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
 
-        if (found.Value.Chapters.SingleOrDefault(chapter => chapter.Id == command.Chapter) is not { } current)
+        if (version.Chapters.SingleOrDefault(chapter => chapter.Id == command.Chapter) is not { } current)
         {
             return Failure(CourseVersionFailures.From(CourseVersionErrors.ChapterNotFound(
                 command.Version,
@@ -44,7 +53,7 @@ public sealed class ReplaceFileChapterHandler(
         if (!keepsItsFile)
         {
             // A file another chapter of the version holds is in use before the storage is asked about it.
-            var free = found.Value.AcceptsFile(command.Chapter, command.File);
+            var free = version.AcceptsFile(command.Chapter, command.File);
             if (free.IsFailure) return Failure(CourseVersionFailures.From(free.Error));
 
             var accepted = await ChapterUploads.AcceptAsync(
@@ -65,14 +74,10 @@ public sealed class ReplaceFileChapterHandler(
             }
         }
 
-        var changed = found.Value.ReplaceChapter(
-            FileChapters.Of(command.Chapter, command.Title, command.File, command.Duration, text),
-            command.Editor);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return version
+            .ReplaceChapter(
+                FileChapters.Of(command.Chapter, command.Title, command.File, command.Duration, text),
+                command.Editor)
+            .MapError(error => CourseVersionFailures.From(error));
     }
 }

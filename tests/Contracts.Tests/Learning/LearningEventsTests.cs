@@ -34,4 +34,15 @@ public class LearningEventsTests
 
         json.ShouldContain(version.ToString());
     }
+
+    /// <summary>#695: Learning announces its step of an erasure by the erasure's id alone.</summary>
+    [Fact]
+    public void LearningErasureCompletedV1_survives_the_wire()
+    {
+        var id = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new LearningErasureCompletedV1(id));
+
+        json.ShouldContain($"\"erasureId\":\"{id}\"");
+    }
 }

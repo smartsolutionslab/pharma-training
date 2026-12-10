@@ -15,7 +15,17 @@ public sealed record DueDate : IValueObject<DateOnly>
         return new DueDate(date.Value);
     }
 
+    /// <summary>The most years past today in Germany a due date may lie; a later one is the caller's mistake.</summary>
+    public const int MaximumYearsAhead = 10;
+
     public CalendarDate AsDate() => CalendarDate.From(Value);
+
+    /// <summary>Whether the day lies more than <see cref="MaximumYearsAhead"/> years after that day.</summary>
+    public bool IsTooFarFrom(CalendarDate today)
+    {
+        Ensure.That(today).IsNotNull();
+        return Value > today.Value.AddYears(MaximumYearsAhead);
+    }
 
     /// <summary>Whether a completion at that instant is late: its day in Germany lies after the due date.</summary>
     public bool IsMissedBy(Timestamp completedAt)

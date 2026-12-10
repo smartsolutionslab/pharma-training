@@ -654,6 +654,29 @@ a run, fails first, before it reads the member list or the catalog and before it
 state is untrusted, so it only narrows: it can stop an assignment, never allow one Compliance would refuse. Sent
 outside a panel run (the endpoint, D20), the command is unchanged.
 
+*Amended by #684.* The run bounds the read tools and a question's run too:
+
+- `list_my_open_courses` and `list_team_overdue_courses` check `AssistantRun.Allows` first as well:
+  `ListMyOpenCoursesHandler` and `ListTeamOverdueCoursesHandler` fail with the same 409
+  `assistant.not-the-selected-pharmacy` before Compliance is asked. Sent from their endpoints, outside a run, they read
+  the pharmacy they name, as before.
+- The code's one message (ADR 0027) now covers reading as well as assigning: "The assistant works only in the pharmacy
+  selected in the app; select that pharmacy and ask again." The code and the status are unchanged.
+- `AskTheAssistantHandler` (`POST /assistant/answers`, D13) records its run too, with `StartAgentRun` (formerly
+  `StartPanelRun`) and the question's `Pharmacy`, the empty Guid counting as none as `PharmacyContext` reads it. Its
+  read tools then refuse another pharmacy, or every pharmacy when the question named none.
+- A handler that forgets the check is caught by a test, not a rule (ADR 0003):
+  `PharmacyToolsInAnAgentRunTests.Every_tool_that_takes_a_pharmacy_has_its_run_bound_tested` lists the bounded tools
+  (`assign_course`, `list_my_open_courses`, `list_team_overdue_courses`) and fails, naming the tool, for any other
+  tool of either agent, the panel's or a question's, whose arguments name a pharmacy (a property whose name contains
+  "pharmacy"). `AssistantRunTests.Every_handler_that_runs_an_agent_starts_its_run` fails for a handler that builds an
+  agent without starting its run, which would leave every tool of that run unbounded. `StartAgentRun` itself reads the
+  empty Guid as no pharmacy.
+- The bound holds for what a tool reads from now on. A conversation the panel sends again still carries the results
+  of earlier turns, so after the user switches pharmacy, what the tools read for the previous one reaches the provider
+  again with it. A read that spans pharmacies without naming one (all my courses everywhere) is outside what the bound
+  can see; such a tool needs its own decision.
+
 ## 4. Questions for the owner
 
 Q1–Q3 were answered by the owner on 2026-12-06

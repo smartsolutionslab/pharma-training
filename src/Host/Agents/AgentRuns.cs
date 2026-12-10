@@ -68,9 +68,9 @@ public static class AgentRuns
         var context = confirmed.Value.Input.ToChatRequestContext(Json);
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
         var messages = sent.WithInterruptedCallsAnswered(confirmed.Value.Results);
-        if (AgentRunLimits.TooLarge(messages) is { HasValue: true } tooLarge)
+        if (AgentRunLimits.Refusal(messages) is { HasValue: true } refusal)
         {
-            return Problem(tooLarge.Value.Code, tooLarge.Value.Message, tooLarge.Value.Status);
+            return Problem(refusal.Value.Code, refusal.Value.Message, refusal.Value.Status);
         }
 
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);

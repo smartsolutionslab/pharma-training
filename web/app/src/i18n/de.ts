@@ -1114,6 +1114,8 @@ export const de = {
     agents: {
       'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
       'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+      'unsupported-content':
+        'Der Assistent versteht nur Text. Dieses Gespräch enthält etwas anderes, etwa ein Bild oder eine Datei.',
       'invalid-confirmation':
         'Ihre Antwort auf die Bestätigung passt nicht zum Gespräch; es wurde nichts gesendet. Beginnen Sie ein neues Gespräch.',
       'confirmation-mismatch':
@@ -1124,6 +1126,8 @@ export const de = {
         'Ihr Test wurde inzwischen geändert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an Ihrem Test gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
+      'completion-predates-exhaustion':
+        'Sie haben die Inhalte abgeschlossen, bevor der Test gesperrt wurde; das schaltet keine neuen Versuche frei. Arbeiten Sie die Kapitel erneut durch.',
       'examination-not-found': 'Diesen Test gibt es für Sie nicht.',
       'examination-not-unlocked':
         'Der Test ist gerade nicht freigeschaltet. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',
@@ -1153,7 +1157,7 @@ export const de = {
       'no-answer': 'Der Assistent hat keine Antwort gegeben. Versuchen Sie es erneut.',
       'no-caller': 'Dafür müssen Sie angemeldet sein.',
       'not-the-selected-pharmacy':
-        'Der Assistent weist Schulungen nur in der ausgewählten Apotheke zu. Wählen Sie diese Apotheke und fragen Sie erneut.',
+        'Der Assistent arbeitet nur in der ausgewählten Apotheke. Wählen Sie diese Apotheke und fragen Sie erneut.',
       'too-many-records':
         'Die Apotheke hat mehr Mitglieder oder der Katalog mehr Schulungen, als der Assistent liest. Weisen Sie die Schulung auf der Compliance-Seite zu.',
     },

@@ -32,9 +32,6 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(250);
 
-    // How long a forwarded envelope is given to reach the consumer on the local queue; a real one takes a second or two.
-    private static readonly TimeSpan ForwardWait = TimeSpan.FromSeconds(10);
-
     [Fact]
     public async Task A_course_version_sent_through_the_membership_topic_is_dead_lettered_at_once_and_never_stored()
     {
@@ -113,7 +110,10 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
         outcome.State.ShouldStartWith(
             "dead-lettered",
             customMessage: $"Compliance's inbox holds the scheduled envelope {messageId} as {outcome}; Wolverine's own handler forwards what it carries.");
-        await Task.Delay(ForwardWait, cancellationToken);
+        // The wrapper's dead letter is the signal (#694): it is dead-lettered before Wolverine's own handler, which would
+        // forward what it carries, ever runs, so a forward would have put the inner envelope in Compliance's inbox first.
+        (await InboxHoldsAsync(inner.Id, cancellationToken)).ShouldBeFalse(
+            $"Compliance's inbox holds the envelope {inner.Id} the scheduled envelope carried: Wolverine forwarded it.");
         (await CourseVersionsAsync(courseVersion.CourseVersionId, cancellationToken)).ShouldBe(
             0,
             "Compliance stored the course version forged inside a scheduled envelope.");
@@ -373,6 +373,22 @@ public class BrokerPublisherIntegrityTests(AspireFixture aspire)
 
             await Task.Delay(PollInterval, cancellationToken);
         }
+    }
+
+    /// <summary>Whether Compliance's inbox holds the envelope at all, received, handled or dead-lettered.</summary>
+    private async Task<bool> InboxHoldsAsync(
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenComplianceDatabaseAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            select exists (select 1 from wolverine.wolverine_incoming_envelopes where id = @id)
+                or exists (select 1 from wolverine.wolverine_dead_letters where id = @id)
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", messageId);
+        return await command.ExecuteScalarAsync(cancellationToken) is true;
     }
 
     /// <summary>The source column of the envelope's dead letter in Compliance's database.</summary>

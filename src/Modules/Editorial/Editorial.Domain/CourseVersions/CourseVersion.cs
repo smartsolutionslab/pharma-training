@@ -54,7 +54,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     public CourseVersionStatus Status { get; private set; }
 
-    public IReadOnlyList<Chapter> Chapters => chapters;
+    public IReadOnlyList<Chapter> Chapters => chapters.AsReadOnly();
 
     /// <summary>A read-only view: a cast does not lead back to the list behind it.</summary>
     public IReadOnlyList<Question> Questions => questions.AsReadOnly();

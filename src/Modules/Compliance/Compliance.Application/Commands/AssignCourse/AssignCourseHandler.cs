@@ -13,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// request's, not a learner's: once the caller may assign, it is checked once against today in Germany, before the
 /// course or anyone in the list is looked up. A day in the past refuses the whole request (422, the same rule as
 /// <see cref="Assignment.Assign"/>, which keeps its own check), and one more than
-/// <see cref="AssignCourse.MaximumYearsAhead"/> years ahead refuses it too (400); either saves nothing. A save that lost a
+/// <see cref="DueDate.MaximumYearsAhead"/> years ahead refuses it too (400); either saves nothing. A save that lost a
 /// race saves and announces nothing (docs/adr/0002): 409 compliance.assignments-changed when a row moved on, 409
 /// compliance.concurrent-save when it deadlocked with another save; one the partial unique index refuses answers 409
 /// already-exists.
@@ -64,9 +64,9 @@ public sealed class AssignCourseHandler(
             return Failure(AssignmentFailures.From(AssignmentErrors.DueDateInThePast(command.DueDate)));
         }
 
-        if (command.DueDate.Value > today.Value.AddYears(AssignCourse.MaximumYearsAhead))
+        if (command.DueDate.IsTooFarFrom(today))
         {
-            return Failure(AssignmentFailures.DueDateTooFar());
+            return Failure(AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate)));
         }
 
         var course = await courses.FindCourseAsync(command.Course, cancellationToken);

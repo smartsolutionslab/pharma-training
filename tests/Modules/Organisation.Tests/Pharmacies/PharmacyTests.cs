@@ -36,7 +36,7 @@ public class PharmacyTests
             MembershipRole.Employee,
             Now,
             InvitationMailLimits.Default)
-            .Error.ShouldBeOfType<AlreadyMemberOrInvited>();
+            .Error.Value.ShouldBeOfType<AlreadyMemberOrInvited>();
     }
 
     [Fact]
@@ -270,11 +270,11 @@ public class PharmacyTests
         var pharmacy = Register();
         var founder = pharmacy.Memberships.Single().Id;
 
-        pharmacy.EndMembership(founder, Now).Error.ShouldBeOfType<LastManagerCannotLeave>();
+        pharmacy.EndMembership(founder, Now).Error.Value.ShouldBeOfType<LastManagerCannotLeave>();
         pharmacy.ChangeMembership(
             founder,
             JobFunction.Pharmacist,
-            MembershipRole.Employee).Error.ShouldBeOfType<LastManagerCannotLeave>();
+            MembershipRole.Employee).Error.Value.ShouldBeOfType<LastManagerCannotLeave>();
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public class PharmacyTests
         var issued = pharmacy.IssueInvitationLink(membership, Token(), Later(1));
 
         issued.IsSuccess.ShouldBeFalse($"a link was issued for the {which} membership: should be NoOpenInvitation but was SuccessOutcome");
-        issued.Error.ShouldBeOfType<NoOpenInvitation>();
+        issued.Error.Value.ShouldBeOfType<NoOpenInvitation>();
         pharmacy.Memberships.SelectMany(m => m.InvitationLinks, (m, link) => (m.Id, link.Hash)).ShouldBe(before);
         pharmacy.DomainEvents.ShouldBeEmpty();
     }
@@ -417,7 +417,7 @@ public class PharmacyTests
         var issued = pharmacy.IssueInvitationLink(membership, Token(), Timestamp.From(expiresAt.Value.AddTicks(1)));
 
         issued.IsSuccess.ShouldBeFalse("a link was issued for an invitation that had run out: should be InvitationExpired but was SuccessOutcome");
-        issued.Error.ShouldBeOfType<InvitationExpired>();
+        issued.Error.Value.ShouldBeOfType<InvitationExpired>();
         pharmacy.Memberships.Single(m => m.Id == membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
         pharmacy.DomainEvents.ShouldBeEmpty();
     }

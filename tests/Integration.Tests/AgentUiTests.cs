@@ -49,6 +49,9 @@ public class AgentUiTests(AspireFixture aspire)
         }
         """;
 
+    // AgentRunLimits.MaxBodyBytes: the most bytes of a run's body a service reads (#683).
+    private const int RunBodyLimit = 131_072;
+
     [Fact]
     public async Task The_assistants_answer_streams_in_several_chunks_after_its_tool_ran_through_the_dispatcher()
     {
@@ -58,7 +61,7 @@ public class AgentUiTests(AspireFixture aspire)
         using var response = await PostAsync(caller, "/agents/assistant", Run, cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("text/event-stream");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/event-stream");
         var events = Events(await response.Content.ReadAsStringAsync(cancellationToken));
         Types(events).First().ShouldBe("RUN_STARTED");
         Types(events).Last().ShouldBe("RUN_FINISHED");
@@ -116,7 +119,7 @@ public class AgentUiTests(AspireFixture aspire)
         using var refused = await PostAsync(visitor, "/agents/assistant", Run, cancellationToken);
         var body = await refused.Content.ReadAsStringAsync(cancellationToken);
         refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests, body);
-        refused.Headers.RetryAfter?.Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
+        refused.Headers.RetryAfter.ShouldNotBeNull("Retry-After").Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
         body.ShouldContain("agents.limit-reached");
 
         using var developer = await aspire.CreateHostClientAsync("developer");
@@ -143,6 +146,34 @@ public class AgentUiTests(AspireFixture aspire)
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge, body);
         body.ShouldContain("agents.run-too-large");
+    }
+
+    [Fact]
+    public async Task A_body_one_byte_over_the_runs_limit_is_refused_as_too_large_before_it_is_read()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        // Only the body limit's tests run the agent as editor-c, so the budget the others count on is untouched
+        // (AspireFixture.AgentRunLimit); each request counts one run.
+        using var caller = await aspire.CreateHostClientAsync("editor-c");
+
+        using var response = await PostAsync(caller, "/agents/assistant", Padded(RunBodyLimit + 1), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge, body);
+        body.ShouldContain("agents.run-too-large");
+    }
+
+    [Fact]
+    public async Task A_body_of_exactly_the_runs_limit_is_run()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var caller = await aspire.CreateHostClientAsync("editor-c");
+
+        using var response = await PostAsync(caller, "/agents/assistant", Padded(RunBodyLimit), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("text/event-stream");
     }
 
     [Fact]
@@ -179,6 +210,21 @@ public class AgentUiTests(AspireFixture aspire)
     {
         using var content = new StringContent(run, Encoding.UTF8, "application/json");
         return await caller.PostAsync(new Uri(path, UriKind.Relative), content, cancellationToken);
+    }
+
+    /// <summary>
+    /// The first turn's run, padded in its <c>forwardedProps</c>, which no bound counts, so that its body is exactly that
+    /// many bytes of UTF-8.
+    /// </summary>
+    private static string Padded(int bytes)
+    {
+        var run = JsonNode.Parse(Run)!.AsObject();
+        run["forwardedProps"] = new JsonObject { ["padding"] = string.Empty };
+        var padding = bytes - Encoding.UTF8.GetByteCount(run.ToJsonString());
+        run["forwardedProps"] = new JsonObject { ["padding"] = new string('a', padding) };
+        var padded = run.ToJsonString();
+        Encoding.UTF8.GetByteCount(padded).ShouldBe(bytes);
+        return padded;
     }
 
     /// <summary>The arguments of the run's one tool call, from its <c>TOOL_CALL_ARGS</c> deltas.</summary>
