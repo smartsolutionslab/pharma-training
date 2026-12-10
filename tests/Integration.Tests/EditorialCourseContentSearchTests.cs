@@ -53,7 +53,8 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
         var publishedWord = $"Desinfektionsplan{Guid.CreateVersion7():N}";
         var draftWord = $"Entwurfsnotiz{Guid.CreateVersion7():N}";
-        var rival = await PublishedRivalAsync(editor, publisher, visitor, generator, publishedWord, cancellationToken);
+        await using var rival = new PublishedRival(editor);
+        await rival.PublishAsync(publisher, visitor, generator, publishedWord, cancellationToken);
 
         var draft = await ReadyToSubmitAsync(editor, cancellationToken);
         var chapter = await AddTextChapterAsync(
@@ -73,14 +74,14 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             Interval,
             cancellationToken);
         found.Status.ShouldBe(HttpStatusCode.OK, found.Body);
-        var hit = found.Passages
+        var own = found.Passages
             .Where(passage => passage.Text.Contains(publishedWord, StringComparison.Ordinal))
             .ShouldHaveSingleItem("one passage holds the word asked, wherever another course's passage ranks");
-        hit.CourseId.ShouldBe(draft.CourseId);
-        hit.CourseVersionId.ShouldBe(draft.Id);
-        hit.ChapterId.ShouldBe(chapter);
-        hit.ChapterTitle.ShouldBe("Flächendesinfektion");
-        hit.CourseTitle.ShouldStartWith("Hygiene ");
+        own.CourseId.ShouldBe(draft.CourseId);
+        own.CourseVersionId.ShouldBe(draft.Id);
+        own.ChapterId.ShouldBe(chapter);
+        own.ChapterTitle.ShouldBe("Flächendesinfektion");
+        own.CourseTitle.ShouldStartWith("Hygiene ");
 
         var successor = await DraftNextAsync(editor, draft.Id, cancellationToken);
         await AddTextChapterAsync(
@@ -108,11 +109,6 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             "a retired version's text is not found");
         gone.Passages.ShouldNotContain(hit => hit.CourseVersionId == draft.Id);
         await ShouldNotFindAsync(visitor, draftWord, cancellationToken);
-
-        using var rivalRetired = await StepAsync(editor, rival, "retire", cancellationToken);
-        rivalRetired.StatusCode.ShouldBe(
-            HttpStatusCode.OK,
-            await rivalRetired.Content.ReadAsStringAsync(cancellationToken));
     }
 
     /// <summary>
@@ -299,36 +295,6 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
     }
 
     /// <summary>
-    /// #779: another course, published and indexed before the test's own, whose text chapter's passage lies nearer to
-    /// <paramref name="word"/> than a passage that merely holds the word, as one of the run's other courses may.
-    /// Answers the rival's version, for the test to retire when it is done.
-    /// </summary>
-    private static async Task<Guid> PublishedRivalAsync(
-        HttpClient editor,
-        HttpClient publisher,
-        HttpClient visitor,
-        FakeEmbeddingGenerator generator,
-        string word,
-        CancellationToken cancellationToken)
-    {
-        var twin = await TwinOfAsync(generator, word, cancellationToken);
-        var rival = await ReadyToSubmitAsync(editor, cancellationToken);
-        await AddTextChapterAsync(editor, rival.Id, "Aushang", RivalText(twin), cancellationToken);
-        await SubmitAsync(editor, rival.Id, cancellationToken);
-        await ApproveAllAsync(editor, rival.Id, cancellationToken);
-        await PublishAsync(publisher, rival.Id, cancellationToken);
-
-        var found = await Eventually.UntilAsync(
-            token => SearchAsync(visitor, twin, token),
-            search => Holds(search, twin),
-            Within,
-            Interval,
-            cancellationToken);
-        Holds(found, twin).ShouldBeTrue($"the visitor finds the rival's passage: {found.Body}");
-        return rival.Id;
-    }
-
-    /// <summary>
     /// A word the stand-in model cannot tell from <paramref name="word"/> (#779): <see cref="FakeEmbeddingGenerator"/>
     /// adds each word to the one of <see cref="VectorTables.Dimensions"/> dimensions its hash picks, so another word
     /// whose hash picks the same embeds to the very same vector. It never holds the word itself.
@@ -420,6 +386,52 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         }
 
         return new Uri($"/editorial/course-content/search?{query}", UriKind.Relative);
+    }
+
+    /// <summary>
+    /// #779: another course, published and indexed before the test's own, whose text chapter's passage lies nearer to a
+    /// word of the test than a passage that merely holds the word, as one of the run's other courses may. Disposing
+    /// retires it, whatever the test came to, so no later search of the run meets it.
+    /// </summary>
+    private sealed class PublishedRival(HttpClient editor) : IAsyncDisposable
+    {
+        /// <summary>The rival's version, once it is published: the one disposing retires.</summary>
+        private Guid? version;
+
+        /// <summary>Publishes a course whose chapter holds a twin of the word, and waits until it is found.</summary>
+        public async Task PublishAsync(
+            HttpClient publisher,
+            HttpClient visitor,
+            FakeEmbeddingGenerator generator,
+            string word,
+            CancellationToken cancellationToken)
+        {
+            var twin = await TwinOfAsync(generator, word, cancellationToken);
+            var draft = await ReadyToSubmitAsync(editor, cancellationToken);
+            await AddTextChapterAsync(editor, draft.Id, "Aushang", RivalText(twin), cancellationToken);
+            await SubmitAsync(editor, draft.Id, cancellationToken);
+            await ApproveAllAsync(editor, draft.Id, cancellationToken);
+            await EditorialWorkflow.PublishAsync(publisher, draft.Id, cancellationToken);
+            version = draft.Id;
+
+            var found = await Eventually.UntilAsync(
+                token => SearchAsync(visitor, twin, token),
+                search => Holds(search, twin),
+                Within,
+                Interval,
+                cancellationToken);
+            Holds(found, twin).ShouldBeTrue($"the visitor finds the rival's passage: {found.Body}");
+        }
+
+        /// <summary>Retires the rival, if it was published, without the test's token, which may be cancelled.</summary>
+        public async ValueTask DisposeAsync()
+        {
+            if (version is not Guid published) return;
+
+            using var retired = await StepAsync(editor, published, "retire", CancellationToken.None);
+            var body = await retired.Content.ReadAsStringAsync(CancellationToken.None);
+            retired.StatusCode.ShouldBe(HttpStatusCode.OK, $"the rival {published} was not retired: {body}");
+        }
     }
 
     /// <summary>
