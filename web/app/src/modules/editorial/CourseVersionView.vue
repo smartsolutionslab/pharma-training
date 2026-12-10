@@ -167,7 +167,8 @@ async function draftNextVersion() {
   (document.getElementById(newVersionId) ?? document.getElementById(headingId))?.focus();
 }
 
-// The drafted version's heading takes the focus once it shows: the button that had it is gone.
+// The drafted version's heading takes the focus once it shows: the button that had it is gone. It may show at once,
+// from the cache.
 watch(
   () => version.value?.id,
   async (shown) => {
@@ -181,7 +182,7 @@ watch(
       heading.focus();
     }
   },
-  { flush: 'post' },
+  { flush: 'post', immediate: true },
 );
 
 /** What each step reports once taken. */
