@@ -245,6 +245,41 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
         violation.ShouldContain("Service Bus subscription");
     }
 
+    // A record is a class to the AppHost (MessagingTopology), positional or not, written record or record class.
+    [Theory]
+    [InlineData("public sealed record AccountDeletedConsumer(IDispatcher Dispatcher);")]
+    [InlineData("public sealed record AccountDeletedConsumer\n{\n    public void Handle(AccountDeletedV1 message)\n    {\n    }\n}")]
+    [InlineData("public sealed record class AccountDeletedConsumer(IDispatcher Dispatcher);")]
+    public void A_consumer_declared_as_a_record_is_refused_naming_the_file_and_the_type(string source)
+    {
+        const string file = "src/Modules/Organisation/Organisation.Application/Erasure/ErasureReactions.cs";
+
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths),
+            [.. Tree, file],
+            path => path == file ? source : Read(path)).ToList();
+
+        var violation = violations.ShouldHaveSingleItem();
+        violation.ShouldStartWith($"publish.yml's on.pull_request.paths miss {file}, which declares the consumer AccountDeletedConsumer: ");
+        violation.ShouldContain("Service Bus subscription");
+    }
+
+    // A record struct is no class, so the AppHost takes none as a consumer, whatever its name.
+    [Theory]
+    [InlineData("public record struct ErasureProgressConsumer(int Remaining);")]
+    [InlineData("public readonly record struct ErasureProgressConsumer(int Remaining);")]
+    public void A_record_struct_named_like_a_consumer_is_not_refused(string source)
+    {
+        const string file = "src/Modules/Organisation/Organisation.Application/Erasure/ErasureProgress.cs";
+
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths),
+            [.. Tree, file],
+            path => path == file ? source : Read(path)).ToList();
+
+        violations.ShouldBeEmpty();
+    }
+
     [Fact]
     public void A_pattern_that_matches_a_file_declaring_a_consumer_is_not_refused()
     {
