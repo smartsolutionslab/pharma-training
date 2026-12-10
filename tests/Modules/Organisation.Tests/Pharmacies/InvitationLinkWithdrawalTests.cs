@@ -230,7 +230,7 @@ public class InvitationLinkWithdrawalTests
 
         pharmacy.ClearDomainEvents();
 
-        pharmacy.WithdrawInvitationLink(target, Token()).Error.ShouldBeOfType<NoOpenInvitation>();
+        pharmacy.WithdrawInvitationLink(target, Token()).Error.Value.ShouldBeOfType<NoOpenInvitation>();
         pharmacy.DomainEvents.ShouldBeEmpty();
     }
 
