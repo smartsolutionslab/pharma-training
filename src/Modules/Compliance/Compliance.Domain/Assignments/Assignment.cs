@@ -283,3 +283,5 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
 
     private bool Predates(Timestamp issuedAt) => Follows is null ? issuedAt < AssignedAt : issuedAt <= AssignedAt;
 }
+
+// verify #783: a module file that is no consumer; this pull request is never merged.
