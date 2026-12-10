@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.AI;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.SearchCourseContent;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
@@ -18,13 +19,20 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// is near the passages that hold it, but not always nearest (#779): each word adds to the one of
 /// <see cref="VectorTables.Dimensions"/> dimensions its hash picks, so another course's passage of fewer words that
 /// holds another word of that dimension lies nearer. The run's other courses hold such words by chance; each test
-/// indexes such a rival on purpose, before its own passage.
+/// indexes such a rival on purpose, before its own passage, and finds its own among the <see cref="Breadth"/> nearest
+/// by its words, keys or ids, never by its place at the top.
 /// </summary>
 [Collection(EditorialDrafts.Name)]
 public class EditorialCourseContentSearchTests(AspireFixture aspire)
 {
     /// <summary>How many words <see cref="TwinOfAsync"/> tries, where one in a dimension's count is a twin.</summary>
     private const int TwinAttempts = 100 * VectorTables.Dimensions;
+
+    /// <summary>
+    /// How many passages every search here asks for, through the edge or of the raw index: the most a search answers,
+    /// so a test's own passage is among them even when other courses' passages lie nearer (#779).
+    /// </summary>
+    private const int Breadth = SearchCourseContent.MaximumCount;
 
     private static readonly TimeSpan Within = TimeSpan.FromSeconds(30);
 
@@ -65,13 +73,14 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             Interval,
             cancellationToken);
         found.Status.ShouldBe(HttpStatusCode.OK, found.Body);
-        var nearest = found.Passages[0];
-        nearest.Text.ShouldContain(publishedWord, customMessage: "the nearest passage holds the only word asked");
-        nearest.CourseId.ShouldBe(draft.CourseId);
-        nearest.CourseVersionId.ShouldBe(draft.Id);
-        nearest.ChapterId.ShouldBe(chapter);
-        nearest.ChapterTitle.ShouldBe("Flächendesinfektion");
-        nearest.CourseTitle.ShouldStartWith("Hygiene ");
+        var hit = found.Passages
+            .Where(passage => passage.Text.Contains(publishedWord, StringComparison.Ordinal))
+            .ShouldHaveSingleItem("one passage holds the word asked, wherever another course's passage ranks");
+        hit.CourseId.ShouldBe(draft.CourseId);
+        hit.CourseVersionId.ShouldBe(draft.Id);
+        hit.ChapterId.ShouldBe(chapter);
+        hit.ChapterTitle.ShouldBe("Flächendesinfektion");
+        hit.CourseTitle.ShouldStartWith("Hygiene ");
 
         var successor = await DraftNextAsync(editor, draft.Id, cancellationToken);
         await AddTextChapterAsync(
@@ -172,7 +181,7 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         }
 
         var remaining = await Eventually.UntilAsync(
-            token => raw.SearchAsync(indexed.PdfWord, 8, token),
+            token => raw.SearchAsync(indexed.PdfWord, Breadth, token),
             passages => passages.All(passage => passage.Key != indexed.PdfKey),
             RepublishWithin,
             Interval,
@@ -180,9 +189,12 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         remaining.Select(passage => passage.Key).ShouldNotContain(
             indexed.PdfKey,
             "the republish indexed the course again without its PDF chapter's passage");
-        var nearest = (await raw.SearchAsync(indexed.TextWord, 1, cancellationToken)).ShouldHaveSingleItem();
-        nearest.Key.ShouldStartWith(
-            $"course/{indexed.Draft.CourseId:N}/version/{indexed.Draft.Id:N}/chapter/{indexed.TextChapter:N}/");
+        var draft = indexed.Draft;
+        var textChapter = $"course/{draft.CourseId:N}/version/{draft.Id:N}/chapter/{indexed.TextChapter:N}/";
+        var kept = await raw.SearchAsync(indexed.TextWord, Breadth, cancellationToken);
+        kept.Select(passage => passage.Key).ShouldContain(
+            key => key.StartsWith(textChapter, StringComparison.Ordinal),
+            "the republish indexed the course again with its text chapter's passage");
         var found = await SearchAsync(visitor, indexed.TextWord, cancellationToken);
         Holds(found, indexed.TextWord).ShouldBeTrue($"the visitor still finds the text chapter's word: {found.Body}");
     }
@@ -231,7 +243,8 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
     /// published and indexed by Editorial's own request (the visitor finds the text chapter's word). Then the index is
     /// made to hold what it held before #677, through the building block and never by SQL: a passage of the PDF
     /// chapter's text under the chapter's key, with the header the publish gave it. A search of the raw index for the
-    /// PDF's word finds exactly that passage, so the test cannot pass for want of one. The page's line has 53 letters
+    /// PDF's word finds that passage among the <see cref="Breadth"/> nearest, as many as the visitor's search of the
+    /// word through the edge is given, so the test cannot pass for want of one. The page's line has 53 letters
     /// besides the word's hex digits, at least the 50 Editorial needs to keep a PDF's text at all, and the version read
     /// back shows the chapter's text extracted whole, so the test cannot pass for want of a PDF text either. Before
     /// any of it, the index holds a rival for each of the two words, nearer to it than the course's own passage (#779).
@@ -279,9 +292,9 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
 
         var pdfKey = $"course/{draft.CourseId:N}/version/{draft.Id:N}/chapter/{pdf:N}/1";
         await raw.IndexAsync(pdfKey, $"{courseTitle} — Merkblatt\n\n{pdfLine}", cancellationToken);
-        (await raw.SearchAsync(pdfWord, 1, cancellationToken)).Select(passage => passage.Key).ShouldBe(
-            [pdfKey],
-            "the index holds the PDF chapter's passage the test asks about");
+        (await raw.SearchAsync(pdfWord, Breadth, cancellationToken)).Select(passage => passage.Key).ShouldContain(
+            pdfKey,
+            "the index holds the PDF chapter's passage the test asks about, among those a search of its word is given");
         return new IndexedPdfPassage(draft, text, pdf, pdfKey, textWord, pdfWord);
     }
 
@@ -387,7 +400,7 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         string question,
         CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync(SearchUri(question, count: null), cancellationToken);
+        using var response = await client.GetAsync(SearchUri(question, Breadth), cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (response.StatusCode != HttpStatusCode.OK) return new Search(response.StatusCode, body, []);
 
