@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// <summary>
 /// Changes an assignment's due date once the caller may assign courses in the pharmacy (docs/adr/0003). The new day
 /// obeys the rules of assigning: not before today in Germany (422, the assignment's own check) and not more than
-/// <see cref="AssignCourse.AssignCourse.MaximumYearsAhead"/> years ahead (400). The assignment keeps the change in its history; the
+/// <see cref="DueDate.MaximumYearsAhead"/> years ahead (400). The assignment keeps the change in its history; the
 /// same day again changes nothing. A save that lost a race saves nothing and is told so (docs/adr/0002). Nothing is
 /// announced to other modules.
 /// </summary>
@@ -33,9 +33,9 @@ public sealed class ChangeAssignmentDueDateHandler(
         if (access.IsFailure) return Failure(access.Error);
 
         var now = Timestamp.From(time.GetUtcNow());
-        if (command.DueDate.Value > now.DayInGermany().Value.AddYears(AssignCourse.AssignCourse.MaximumYearsAhead))
+        if (command.DueDate.IsTooFarFrom(now.DayInGermany()))
         {
-            return Failure(AssignmentFailures.DueDateTooFar());
+            return Failure(AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate)));
         }
 
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
