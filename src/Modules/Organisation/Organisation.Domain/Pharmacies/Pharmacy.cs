@@ -87,7 +87,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// (<see cref="IssueInvitationLink"/>), so no token exists before the mail is sent. Its mail counts toward the
     /// pharmacy's daily cap, which refuses it once reached.
     /// </summary>
-    public Result<MembershipId, DomainError> Invite(
+    public Result<MembershipId, InviteError> Invite(
         MembershipId id,
         EmailAddress email,
         JobFunction jobFunction,
@@ -107,7 +107,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (DailyCapReached(now, limits.DailyMailCap) is Some<Timestamp> tomorrow)
         {
-            return Failure(PharmacyErrors.TooManyInvitationsToday(Id, tomorrow.Value, now));
+            return Failure<InviteError>(PharmacyErrors.TooManyInvitationsToday(Id, tomorrow.Value, now));
         }
 
         var expiresAt = now.PlusDays(InvitationValidityDays);
@@ -122,7 +122,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// earlier link stops working at once. Its new mail issues the new link. It is refused within the cooldown since
     /// the invitation's latest mail request, and once the pharmacy's daily cap is reached.
     /// </summary>
-    public Result<Unit, DomainError> RenewInvitation(
+    public Result<Unit, RenewInvitationError> RenewInvitation(
         MembershipId membership,
         Timestamp now,
         InvitationMailLimits limits)
@@ -133,7 +133,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (Find(membership) is not { Status: MembershipStatus.Invited } invited)
         {
-            return Failure(PharmacyErrors.NoOpenInvitation(Id, membership));
+            return Failure<RenewInvitationError>(PharmacyErrors.NoOpenInvitation(Id, membership));
         }
 
         if (invited.RenewableFrom(
@@ -145,7 +145,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (DailyCapReached(now, limits.DailyMailCap) is Some<Timestamp> tomorrow)
         {
-            return Failure(PharmacyErrors.TooManyInvitationsToday(Id, tomorrow.Value, now));
+            return Failure<RenewInvitationError>(PharmacyErrors.TooManyInvitationsToday(Id, tomorrow.Value, now));
         }
 
         var expiresAt = now.PlusDays(InvitationValidityDays);
@@ -159,7 +159,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// Issues a link of an open invitation that has not run out: the token's hash joins those issued for the current
     /// version, which keep working, up to <see cref="MaxInvitationLinksPerVersion"/>. Answers its expiry.
     /// </summary>
-    public Result<Timestamp, DomainError> IssueInvitationLink(
+    public Result<Timestamp, IssueInvitationLinkError> IssueInvitationLink(
         MembershipId membership,
         InvitationToken token,
         Timestamp now)
@@ -170,11 +170,11 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (Find(membership) is not { Status: MembershipStatus.Invited, InvitationExpiresAt: { } expiresAt } invited)
         {
-            return Failure(PharmacyErrors.NoOpenInvitation(Id, membership));
+            return Failure<IssueInvitationLinkError>(PharmacyErrors.NoOpenInvitation(Id, membership));
         }
 
         // A link that would be dead on arrival is never issued; the manager renews a lapsed invitation.
-        if (expiresAt < now) return Failure(PharmacyErrors.InvitationExpired(Id, membership));
+        if (expiresAt < now) return Failure<IssueInvitationLinkError>(PharmacyErrors.InvitationExpired(Id, membership));
 
         if (invited.HoldsMostLinks()) return Failure(PharmacyErrors.InvitationLinkLimitReached(Id, membership));
 
@@ -188,7 +188,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// <see cref="MaxInvitationLinksPerVersion"/>. A link the invitation no longer holds (it was renewed, accepted or
     /// revoked since) is already gone: nothing changes then.
     /// </summary>
-    public Result<Unit, DomainError> WithdrawInvitationLink(
+    public Result<Unit, OpenInvitationError> WithdrawInvitationLink(
         MembershipId membership,
         InvitationToken token)
     {
@@ -197,7 +197,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (Find(membership) is not { Status: MembershipStatus.Invited } invited)
         {
-            return Failure(PharmacyErrors.NoOpenInvitation(Id, membership));
+            return Failure<OpenInvitationError>(PharmacyErrors.NoOpenInvitation(Id, membership));
         }
 
         if (invited.WithdrawLink(InvitationTokenHash.Of(token)))
@@ -212,7 +212,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// Records that the mail of the open invitation's version was sent, so a redelivery of its request does not mail it
     /// again. A version that is no longer the open one (renewed, accepted or revoked since) is refused.
     /// </summary>
-    public Result<Unit, DomainError> RecordInvitationMailed(
+    public Result<Unit, OpenInvitationError> RecordInvitationMailed(
         MembershipId membership,
         InvitationVersion version)
     {
@@ -221,7 +221,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (Find(membership) is not { Status: MembershipStatus.Invited } invited || invited.InvitationVersion != version)
         {
-            return Failure(PharmacyErrors.NoOpenInvitation(Id, membership));
+            return Failure<OpenInvitationError>(PharmacyErrors.NoOpenInvitation(Id, membership));
         }
 
         invited.RecordMailed(version);
@@ -267,13 +267,13 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         return Success(Unit.Value);
     }
 
-    public Result<Unit, DomainError> RevokeInvitation(MembershipId membership)
+    public Result<Unit, OpenInvitationError> RevokeInvitation(MembershipId membership)
     {
         Ensure.That(membership).IsNotNull();
 
         if (Find(membership) is not { Status: MembershipStatus.Invited } invited)
         {
-            return Failure(PharmacyErrors.NoOpenInvitation(Id, membership));
+            return Failure<OpenInvitationError>(PharmacyErrors.NoOpenInvitation(Id, membership));
         }
 
         invited.Revoke();
@@ -281,7 +281,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         return Success(Unit.Value);
     }
 
-    public Result<Unit, DomainError> EndMembership(
+    public Result<Unit, MembershipChangeError> EndMembership(
         MembershipId membership,
         Timestamp now)
     {
@@ -295,7 +295,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (active.IsActiveManager && memberships.Count(m => m.IsActiveManager) == 1)
         {
-            return Failure(PharmacyErrors.LastManagerCannotLeave(Id));
+            return Failure<MembershipChangeError>(PharmacyErrors.LastManagerCannotLeave(Id));
         }
 
         active.End(now);
@@ -303,7 +303,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         return Success(Unit.Value);
     }
 
-    public Result<Unit, DomainError> ChangeMembership(
+    public Result<Unit, MembershipChangeError> ChangeMembership(
         MembershipId membership,
         JobFunction jobFunction,
         MembershipRole role)
@@ -317,7 +317,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (active.IsActiveManager && role != MembershipRole.Manager && memberships.Count(m => m.IsActiveManager) == 1)
         {
-            return Failure(PharmacyErrors.LastManagerCannotLeave(Id));
+            return Failure<MembershipChangeError>(PharmacyErrors.LastManagerCannotLeave(Id));
         }
 
         if (active.JobFunction == jobFunction && active.Role == role) return Success(Unit.Value);
@@ -334,7 +334,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// membership it changes nothing, so an invitation there to an address they share stays open. A refusal changes
     /// nothing.
     /// </summary>
-    public Result<Unit, DomainError> ReleaseForErasure(
+    public Result<Unit, ErasureReleaseError> ReleaseForErasure(
         PersonId person,
         IReadOnlyCollection<EmailAddress> addresses,
         Timestamp now)
@@ -369,13 +369,13 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
     /// <see cref="LastManagerCannotLeave"/> while they are its last active manager. An erasure checks every pharmacy it
     /// touches first, so a refusal in one leaves the others as they were too.
     /// </summary>
-    public Result<Unit, DomainError> MayReleaseForErasure(PersonId person)
+    public Result<Unit, ErasureReleaseError> MayReleaseForErasure(PersonId person)
     {
         Ensure.That(person).IsNotNull();
 
         if (memberships.Any(m => m.Person == person && m.IsActiveManager) && memberships.Count(m => m.IsActiveManager) == 1)
         {
-            return Failure(PharmacyErrors.LastManagerCannotLeave(Id));
+            return Failure<ErasureReleaseError>(PharmacyErrors.LastManagerCannotLeave(Id));
         }
 
         return Success(Unit.Value);

@@ -99,6 +99,9 @@ const {
   isError: invitationsFailed,
   error: invitationsError,
 } = invitations;
+// Only a list that never came is reported: one read again in the background that failed keeps the rows it had.
+const membersUnread = computed(() => membersFailed.value && membersPage.value === undefined);
+const invitationsUnread = computed(() => invitationsFailed.value && invitationsPage.value === undefined);
 
 const memberRows = computed<MemberRow[]>(() => {
   const items = membersPage.value?.items;
@@ -334,7 +337,7 @@ async function confirm() {
         <p v-if="refusal?.section === 'members'" role="alert" class="text-body text-destructive">
           {{ teamFailureText(refusal.failure) }}
         </p>
-        <p v-if="membersFailed" role="alert" class="text-body text-destructive">
+        <p v-if="membersUnread" role="alert" class="text-body text-destructive">
           {{ teamFailureText(teamLoadFailureMessage(membersError, 'organisation.team.members.loadFailed')) }}
         </p>
         <DataTable
@@ -381,7 +384,7 @@ async function confirm() {
         <p v-if="refusal?.section === 'invitations'" role="alert" class="text-body text-destructive">
           {{ teamFailureText(refusal.failure) }}
         </p>
-        <p v-if="invitationsFailed" role="alert" class="text-body text-destructive">
+        <p v-if="invitationsUnread" role="alert" class="text-body text-destructive">
           {{ teamFailureText(teamLoadFailureMessage(invitationsError, 'organisation.team.invitations.loadFailed')) }}
         </p>
         <DataTable

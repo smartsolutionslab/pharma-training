@@ -14,15 +14,10 @@ public sealed class ReorderChaptersHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var changed = found.Value.ReorderChapters(command.Order);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version.ReorderChapters(command.Order).MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }

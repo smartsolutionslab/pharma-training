@@ -267,6 +267,35 @@ public class TestDraftRequestTests
     }
 
     [Fact]
+    public void A_pdf_cut_to_whitespace_only_is_left_out_and_named()
+    {
+        // #680: the text chapters leave the PDF two characters of text, which starts with two line breaks. A blank text is
+        // nothing to draft questions from, so the PDF is left out like one without text, as the content review does.
+        var version = Draft();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "A",
+            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+        version.AddChapter(TextChapter(
+            ChapterId.New(),
+            "B",
+            new string('b', TestDraftRequest.MaxCharacters - MarkdownText.MaxLength - 5))).IsSuccess.ShouldBeTrue();
+        var pdf = ChapterId.New();
+        version.AddChapter(TestDraftVersions.PdfWithText(
+            pdf,
+            "C",
+            "\n\nApotheke am Markt · Arbeitsanweisung")).IsSuccess.ShouldBeTrue();
+
+        var result = TestDraftRequest.For(version);
+
+        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        result.Value.Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
+        result.Value.Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text));
+        result.Value.LeftOutChapters.ShouldBe([pdf]);
+        result.Value.TruncatedChapters.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void A_pdf_the_text_chapters_leave_no_room_for_is_left_out_and_named()
     {
         // The text chapters take the limit to the last character: the PDF's text has nowhere to go, so it is left out

@@ -101,6 +101,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         Ensure.That(now).IsNotNull();
 
         if (dueDate.AsDate() < now.DayInGermany()) return Failure(AssignmentErrors.DueDateInThePast(dueDate));
+        if (dueDate.IsTooFarFrom(now.DayInGermany())) return Failure(AssignmentErrors.DueDateTooFar(dueDate));
 
         var assignment = new Assignment(id, learner, pharmacy, course, dueDate, recurrence, assignedBy, now, null);
         assignment.Raise(new CourseAssigned(id, learner, pharmacy, course, dueDate));
@@ -120,6 +121,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         if (!IsActive) return Failure(AssignmentErrors.NotActive(Id, Status));
 
         if (newDueDate.AsDate() < now.DayInGermany()) return Failure(AssignmentErrors.DueDateInThePast(newDueDate));
+        if (newDueDate.IsTooFarFrom(now.DayInGermany())) return Failure(AssignmentErrors.DueDateTooFar(newDueDate));
 
         if (newDueDate == DueDate) return Success(Unit.Value);
 

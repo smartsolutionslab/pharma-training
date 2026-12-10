@@ -3,12 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { createMemoryHistory } from 'vue-router';
+import { createMemoryHistory, RouterView } from 'vue-router';
 import {
   type EditorialChapterDto,
   type EditorialCourseVersionDto,
   type EditorialCourseVersionStatus,
   type EditorialQuestionDto,
+  getGetEditorialCourseVersionsIdQueryKey,
   getGetEditorialCourseVersionsQueryKey,
 } from '@/api/generated';
 import { setLanguage, t } from '@/i18n';
@@ -800,6 +801,97 @@ describe('deleting a chapter', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('editorial.chapters.add') })).not.toBeInTheDocument();
   });
+
+  // The button that had the focus is gone with its chapter (#688): the focus goes to the chapter after it, the one
+  // before it when it was the last, and to the list's heading when none is left, once the list shows it gone.
+  test.each([
+    ['a chapter in the middle', handout, [introduction, handout, handwashing], handwashing],
+    ['the last chapter', handwashing, [introduction, handout, handwashing], handout],
+    ['the only chapter', introduction, [introduction], undefined],
+  ])('deleting %s moves the focus to where the editor goes on from', async (_case, removed, chapters, next) => {
+    const user = userEvent.setup();
+    version = versionOf('Draft', chapters);
+    changing = async () => {
+      version = versionOf(
+        'Draft',
+        chapters.filter((each) => each.id !== removed.id),
+      );
+      return new Response(null, { status: 204 });
+    };
+    await renderPage();
+
+    const dialog = await openConfirmation(user, removed);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+
+    await waitFor(() => expect(screen.queryByText(removed.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const target =
+      next === undefined
+        ? screen.getByRole('heading', { level: 2, name: t('editorial.chapters.title') })
+        : screen.getByRole('button', { name: t('editorial.chapters.remove', { title: next.title }) });
+    await waitFor(() => expect(target).toHaveFocus());
+  });
+
+  /** Holds the host's answer to deleting the chapter until the test lets it go; the version is read without it then. */
+  function holdRemoval(removed: EditorialChapterDto) {
+    let answer: () => void = () => undefined;
+    const response = new Promise<Response>((resolve) => {
+      answer = () => {
+        version = versionOf(
+          'Draft',
+          [introduction, handout, handwashing].filter((each) => each.id !== removed.id),
+        );
+        resolve(new Response(null, { status: 204 }));
+      };
+    });
+    changing = () => response;
+    return answer;
+  }
+
+  // The deletion is under way once confirmed: the dialog stays until the host answers, so the focus cannot be given
+  // back to a button about to go with its chapter, nor the place to go on from be lost (#688).
+  test('stays open while the host deletes, and the focus then goes to the chapter after the deleted one', async () => {
+    const user = userEvent.setup();
+    const answer = holdRemoval(handout);
+    await renderPage();
+
+    const dialog = await openConfirmation(user, handout);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+    await waitFor(() => expect(changes()).toHaveLength(1));
+    await user.keyboard('{Escape}');
+    expect(confirmation()).not.toBeNull();
+    await user.click(dialog.getByRole('button', { name: t('editorial.cancel') }));
+    expect(confirmation()).not.toBeNull();
+
+    answer();
+
+    await waitFor(() => expect(screen.queryByText(handout.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const next = screen.getByRole('button', { name: t('editorial.chapters.remove', { title: handwashing.title }) });
+    await waitFor(() => expect(next).toHaveFocus());
+    expect(document.body).not.toHaveFocus();
+  });
+
+  test('after a deletion, a later dialog cancelled gives the focus back to its own delete button', async () => {
+    const user = userEvent.setup();
+    const answer = holdRemoval(handout);
+    await renderPage();
+
+    let dialog = await openConfirmation(user, handout);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+    await waitFor(() => expect(changes()).toHaveLength(1));
+    await user.keyboard('{Escape}');
+    answer();
+    await waitFor(() => expect(screen.queryByText(handout.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+
+    dialog = await openConfirmation(user, introduction);
+    await user.click(dialog.getByRole('button', { name: t('editorial.cancel') }));
+
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const own = screen.getByRole('button', { name: t('editorial.chapters.remove', { title: introduction.title }) });
+    await waitFor(() => expect(own).toHaveFocus());
+  });
 });
 
 // Reordering (T8): the move buttons and dragging a chapter by its handle both send every chapter's id in the new order
@@ -1161,6 +1253,19 @@ describe('a new version', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: version.title })).toHaveFocus());
   });
 
+  // A drafted version already in the cache (prefetched, or read before) shows at once: its heading takes the focus too.
+  test('once a new draft already in the cache shows, its heading has the focus', async () => {
+    const user = userEvent.setup();
+    const { router, queryClient } = await renderPage();
+    queryClient.setQueryData(getGetEditorialCourseVersionsIdQueryKey(nextVersionId), successor());
+
+    await user.click(newVersionButton());
+
+    await waitFor(() => expect(router.currentRoute.value.path).toBe(`/editorial/versions/${nextVersionId}`));
+    await screen.findByText('Version 3');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: version.title })).toHaveFocus());
+  });
+
   test('marks every inbox page stale: the new draft is listed among the drafts', async () => {
     const user = userEvent.setup();
     const { queryClient, router } = await renderPage();
@@ -1497,5 +1602,148 @@ describe('the description and thumbnail', () => {
     const section = await screen.findByRole('region', { name: t('editorial.details.title') });
     expect(within(section).getByText('Hände richtig waschen.')).toBeInTheDocument();
     expect(within(section).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+// Going from one version to another (#689), as the app's RouterView renders the page: nothing of the version left
+// carries over to the next one. Here an order still on its way: before, the page was kept, so a move on the next
+// version waited for the first version's order, and was then sent to the first version.
+describe('going from one version to another', () => {
+  const otherId = '0198c1a0-0000-7000-8000-0000000000c3';
+  const moveUp = (chapter: EditorialChapterDto) =>
+    screen.getByRole('button', { name: t('editorial.chapters.moveUp', { title: chapter.title }) });
+
+  test('leaves an order on its way behind: a move on the other version is sent at once, to that version', async () => {
+    const user = userEvent.setup();
+    const puts: { path: string; body: unknown; answer: (response: Response) => void }[] = [];
+    const answering = host.getMockImplementation();
+    host.mockImplementation(async (input, init) => {
+      const url = new URL(String(input), 'http://localhost');
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url.pathname === `/api/editorial/course-versions/${otherId}`) {
+        return Response.json({ ...versionOf('Draft'), id: otherId, number: 3 });
+      }
+      if (method === 'PUT' && url.pathname.endsWith('/chapters/order')) {
+        return new Promise<Response>((resolve) => {
+          puts.push({
+            path: url.pathname.replace(/^\/api/, ''),
+            body: JSON.parse(String(init?.body)) as unknown,
+            answer: resolve,
+          });
+        });
+      }
+      if (answering === undefined) {
+        throw new Error('The host has no answers.');
+      }
+      return answering(input, init);
+    });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push(`/editorial/versions/${versionId}`);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(RouterView, {
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }]], provide: { [authKey]: signedInAsEditor } },
+    });
+    await screen.findByText('Version 2');
+    await user.click(moveUp(handwashing));
+    await waitFor(() => expect(puts).toHaveLength(1));
+
+    await router.push(`/editorial/versions/${otherId}`);
+    await screen.findByText('Version 3');
+    await user.click(moveUp(handout));
+
+    await waitFor(() =>
+      expect(puts.map(({ path, body }) => ({ path, body }))).toEqual([
+        {
+          path: `/editorial/course-versions/${versionId}/chapters/order`,
+          body: { chapters: [introduction.id, handwashing.id, handout.id] },
+        },
+        {
+          path: `/editorial/course-versions/${otherId}/chapters/order`,
+          body: { chapters: [handout.id, introduction.id, handwashing.id] },
+        },
+      ]),
+    );
+    puts[0]?.answer(Response.json({}));
+    puts[1]?.answer(Response.json({}));
+    await waitFor(() =>
+      expect(reads().filter(({ path }) => path === `/editorial/course-versions/${otherId}`).length).toBeGreaterThan(1),
+    );
+    expect(puts).toHaveLength(2);
+  });
+
+  // The other way round: a version left and opened again gets a view of its own, but its orders still go out one at a
+  // time. An order still waiting when the version was left must not be sent after a newer move made since.
+  test('a version opened again sends its newest order last: an order waiting from before is not sent after it', async () => {
+    const user = userEvent.setup();
+    const puts: { path: string; body: unknown; answer: (response: Response) => void }[] = [];
+    let answerAtOnce = false;
+    const answering = host.getMockImplementation();
+    host.mockImplementation(async (input, init) => {
+      const url = new URL(String(input), 'http://localhost');
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url.pathname === `/api/editorial/course-versions/${otherId}`) {
+        return Response.json({ ...versionOf('Draft'), id: otherId, number: 3 });
+      }
+      if (method === 'PUT' && url.pathname.endsWith('/chapters/order')) {
+        const path = url.pathname.replace(/^\/api/, '');
+        const body = JSON.parse(String(init?.body)) as unknown;
+        if (answerAtOnce) {
+          puts.push({ path, body, answer: () => undefined });
+          return Response.json({});
+        }
+        return new Promise<Response>((resolve) => {
+          puts.push({ path, body, answer: resolve });
+        });
+      }
+      if (answering === undefined) {
+        throw new Error('The host has no answers.');
+      }
+      return answering(input, init);
+    });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push(`/editorial/versions/${versionId}`);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(RouterView, {
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }]], provide: { [authKey]: signedInAsEditor } },
+    });
+    await screen.findByText('Version 2');
+
+    // The first order is on its way, the second waits for it.
+    await user.click(moveUp(handwashing));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    await user.click(moveUp(handwashing));
+    await waitFor(() => expect(shownOrder()).toEqual([handwashing.title, introduction.title, handout.title]));
+    expect(puts).toHaveLength(1);
+
+    // Away to another version and back; the host reads the version as last moved, and the editor moves again.
+    version = versionOf('Draft', [handwashing, introduction, handout]);
+    await router.push(`/editorial/versions/${otherId}`);
+    await screen.findByText('Version 3');
+    await router.push(`/editorial/versions/${versionId}`);
+    await screen.findByText('Version 2');
+    await waitFor(() => expect(shownOrder()).toEqual([handwashing.title, introduction.title, handout.title]));
+    await user.click(moveUp(handout));
+    await waitFor(() => expect(shownOrder()).toEqual([handwashing.title, handout.title, introduction.title]));
+    const readsBefore = reads().length;
+
+    answerAtOnce = true;
+    for (const put of puts) {
+      put.answer(Response.json({}));
+    }
+
+    // Once nothing more is to be sent, the version is read again and the page no longer asks before it is left.
+    await waitFor(() => expect(reads().length).toBeGreaterThan(readsBefore));
+    await waitFor(() => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      expect(leaving.defaultPrevented).toBe(false);
+    });
+    const sentToFirst = puts
+      .filter(({ path }) => path === `/editorial/course-versions/${versionId}/chapters/order`)
+      .map(({ body }) => body);
+    expect(sentToFirst).toEqual([
+      { chapters: [introduction.id, handwashing.id, handout.id] },
+      { chapters: [handwashing.id, handout.id, introduction.id] },
+    ]);
   });
 });

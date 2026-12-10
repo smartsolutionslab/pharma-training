@@ -148,7 +148,7 @@ public class AspireFixtureServicesTests(AspireFixture aspire)
             new Uri("/API/Compliance/me/assignments", UriKind.Relative),
             cancellationToken);
         mixed.StatusCode.ShouldBe(again.StatusCode);
-        mixed.Content.Headers.ContentType?.MediaType.ShouldBe(again.Content.Headers.ContentType?.MediaType);
+        mixed.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(again.Content.Headers.ContentType.ShouldNotBeNull().MediaType);
     }
 
     /// <summary>

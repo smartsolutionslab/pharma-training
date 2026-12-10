@@ -1,7 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.RequestThumbnailUpload;
 
@@ -22,23 +21,17 @@ public sealed class RequestThumbnailUploadHandler(
 
         if (!Enum.IsDefined(query.Type)) return Failure(CourseVersionFailures.InvalidThumbnailType());
 
-        if (query.Version == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Version));
-
-        var version = CourseVersionId.From(query.Version);
-        var found = await versions.FindAsync(version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(query.Version));
-
-        var accepts = found.Value.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
-
-        var name = ThumbnailUploads.NameFor(version, query.Type);
-        var url = await urls.CreateUploadUrlAsync(
-            name,
-            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+        var signed = await IssuedUploads.SignForDraftAsync(
+            versions,
+            urls,
+            query.Version,
+            version => ThumbnailUploads.NameFor(version, query.Type),
             cancellationToken);
+        if (signed.IsFailure) return Failure(signed.Error);
+
         return Success(new ThumbnailUpload(
-            name,
-            url,
+            signed.Value.Name,
+            signed.Value.Url,
             ThumbnailUploads.ContentTypeOf(query.Type),
             ThumbnailUploads.MaxBytes).ToDto());
     }

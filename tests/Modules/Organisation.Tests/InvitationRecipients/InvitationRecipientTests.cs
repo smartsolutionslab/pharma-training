@@ -39,11 +39,11 @@ public class InvitationRecipientTests
         var refused = recipient.RequestMail(At(Start.AddMinutes(10).AddSeconds(-1)), TenMinutes);
 
         refused.IsSuccess.ShouldBeFalse("an address was mailed again 9:59 minutes after its last mail");
-        refused.Error.Code.ShouldBe(MailedRecently);
-        var recently = refused.Error.ShouldBeOfType<RecipientMailedRecently>();
+        refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>().Code.ShouldBe(MailedRecently);
+        var recently = refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>();
         recently.Recipient.ShouldBe(InvitationRecipientId.For(Anna));
         recently.RetryAt.ShouldBe(At(Start.AddMinutes(10)));
-        refused.Error.Message.ShouldNotContain(Anna.Value);
+        refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>().Message.ShouldNotContain(Anna.Value);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class InvitationRecipientTests
         mailed.IsSuccess.ShouldBeTrue("an address was refused a mail 10 minutes after its last one");
         lastMailedAt.ShouldBe(At(Start.AddMinutes(10)));
         refused.IsSuccess.ShouldBeFalse("the new cooldown did not run from the second mail");
-        refused.Error.ShouldBeOfType<RecipientMailedRecently>().RetryAt.ShouldBe(At(Start.AddMinutes(20)));
+        refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>().RetryAt.ShouldBe(At(Start.AddMinutes(20)));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class InvitationRecipientTests
         var refused = recipient.RequestMail(At(Start), TenMinutes);
 
         refused.IsSuccess.ShouldBeFalse("a mail stored 5 minutes ahead did not hold the address's cooldown");
-        refused.Error.ShouldBeOfType<RecipientMailedRecently>().RetryAt.ShouldBe(At(Start.AddMinutes(15)));
+        refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>().RetryAt.ShouldBe(At(Start.AddMinutes(15)));
         recipient.LastMailedAt.ShouldBe(At(Start.AddMinutes(5)));
     }
 
@@ -127,7 +127,7 @@ public class InvitationRecipientTests
         var mailed = recipient.RequestMail(At(Start.AddMinutes(1)), oneMinute);
 
         refused.IsSuccess.ShouldBeFalse();
-        refused.Error.ShouldBeOfType<RecipientMailedRecently>().RetryAt.ShouldBe(At(Start.AddMinutes(1)));
+        refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>().RetryAt.ShouldBe(At(Start.AddMinutes(1)));
         mailed.IsSuccess.ShouldBeTrue("a one-minute cooldown held for longer than a minute");
     }
 
@@ -138,7 +138,7 @@ public class InvitationRecipientTests
 
         var error = InvitationRecipientErrors.MailedRecently(id, At(Start), At(Start.AddMinutes(-4)));
 
-        var recently = error.ShouldBeOfType<RecipientMailedRecently>();
+        var recently = error.Value.ShouldBeOfType<RecipientMailedRecently>();
         recently.Code.ShouldBe(MailedRecently);
         recently.Recipient.ShouldBe(id);
         recently.RetryAt.ShouldBe(At(Start));
@@ -153,7 +153,7 @@ public class InvitationRecipientTests
 
         var refused = recipient.RequestMail(At(Start.AddMinutes(4)), TenMinutes);
 
-        refused.Error.ShouldBeOfType<RecipientMailedRecently>().RefusedAt.ShouldBe(At(Start.AddMinutes(4)));
+        refused.Error.Value.ShouldBeOfType<RecipientMailedRecently>().RefusedAt.ShouldBe(At(Start.AddMinutes(4)));
     }
 
     private static Timestamp At(DateTimeOffset instant) => Timestamp.From(instant);
