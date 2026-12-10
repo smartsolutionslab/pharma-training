@@ -11,7 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// they are, not read from <c>publish.yml</c>: the AppHost; the service hosts it finds and reads the flags of; the edge
 /// and the MigrationRunner, projects of the model by their path; Contracts' integration events and the modules'
 /// consumers, which become Service Bus topics, subscriptions and role assignments (docs/adr/0053); the build's
-/// settings; and the workflows that publish and deploy. Every such file matches a pattern of
+/// settings; and the workflows that publish and deploy. The AppHost takes a consumer by its class's name, not its
+/// file's, so a file of a module's Application that declares a class whose name ends in <c>Consumer</c>, with any
+/// modifiers, partial or nested, is a consumer's file whatever it is called. Every such file matches a pattern of
 /// <c>on.pull_request.paths</c> and no other file does, so a change to a module's other code starts no publish. A
 /// pattern is read as GitHub reads it and holds nothing but literal characters, <c>/</c>, <c>*</c> and <c>**</c>; the
 /// repository's files are walked from its root, past <c>bin</c>, <c>obj</c>, <c>node_modules</c> and <c>.git</c>.
@@ -20,6 +22,11 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
 {
     /// <summary>How many of the files a pattern matches too many a message names.</summary>
     private const int Examples = 3;
+
+    /// <summary>Every file of a module's Application, any of which may declare a consumer.</summary>
+    private const string ApplicationSource = "src/Modules/*/*.Application/**/*.cs";
+
+    private const string ConsumerReason = "each consumer is a Service Bus subscription of the Bicep, with its role assignments (docs/adr/0053)";
 
     private static readonly string[] Skipped = ["bin", "obj", "node_modules", ".git"];
 
@@ -50,10 +57,7 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
             "under src/Contracts/",
             ["src/Contracts/**"],
             "each integration event is a Service Bus topic of the Bicep (docs/adr/0053)"),
-        new(
-            "that are a module's consumer",
-            ["src/Modules/*/*.Application/**/*Consumer.cs"],
-            "each consumer is a Service Bus subscription of the Bicep, with its role assignments (docs/adr/0053)"),
+        new("that are a module's consumer", ["src/Modules/*/*.Application/**/*Consumer.cs"], ConsumerReason),
         new(
             "of the build's settings",
             ["Directory.Build.props", "Directory.Packages.props", "global.json", "aspire.config.json"],
@@ -113,7 +117,20 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
             violations.Add($"publish.yml's on.pull_request.paths miss {Count(missed.Count)} {input.Files}, such as {missed[0]}: {input.Reason}.");
         }
 
-        var others = sorted.Where(file => !Inputs.Any(input => input.Holds(file))).ToList();
+        // The AppHost takes a consumer by its class's name (MessagingTopology), so a file of a module's Application that
+        // declares one is a consumer's file, whatever it is called; one named after it is a consumer's file already.
+        List<(string File, List<string> Consumers)> declaring = [.. sorted
+            .Where(file => Matches(ApplicationSource, file) && !Inputs.Any(input => input.Holds(file)))
+            .Select(file => (File: file, Consumers: DeclaredConsumers(read(file))))
+            .Where(declared => declared.Consumers.Count > 0)];
+        violations.AddRange(declaring
+            .Where(declared => !readable.Any(pattern => Matches(pattern, declared.File)))
+            .Select(declared => $"publish.yml's on.pull_request.paths miss {declared.File}, which declares {Named(declared.Consumers)}: {ConsumerReason}."));
+
+        var others = sorted
+            .Where(file => !Inputs.Any(input => input.Holds(file)))
+            .Except(declaring.Select(declared => declared.File), StringComparer.Ordinal)
+            .ToList();
         foreach (var pattern in readable)
         {
             var matched = others.Where(file => Matches(pattern, file)).ToList();
@@ -223,6 +240,14 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
 
     private static string Count(int count) => count == 1 ? "1 file" : $"{count} files";
 
+    /// <summary>The classes named like a consumer that <paramref name="source"/> declares, nested ones included.</summary>
+    private static List<string> DeclaredConsumers(string source) => [.. ConsumerDeclaration().Matches(source)
+        .Select(declaration => declaration.Groups["name"].Value)
+        .Distinct(StringComparer.Ordinal)];
+
+    private static string Named(List<string> consumers) =>
+        consumers.Count == 1 ? $"the consumer {consumers[0]}" : $"the consumers {string.Join(", ", consumers)}";
+
     /// <summary>
     /// Every file below <paramref name="root"/>, past bin, obj, node_modules and .git, by its path from it.
     /// </summary>
@@ -268,6 +293,13 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
     /// <summary>A wildcard as <see cref="Regex.Escape(string)"/> writes it: <c>**/</c>, <c>**</c>, <c>*</c>.</summary>
     [GeneratedRegex(@"\\\*\\\*/|\\\*\\\*|\\\*")]
     private static partial Regex Wildcard();
+
+    /// <summary>
+    /// A class whose name ends in <c>Consumer</c>, with any modifiers, partial or nested, read as text: the AppHost takes
+    /// every such class of a module's Application as a consumer.
+    /// </summary>
+    [GeneratedRegex(@"\bclass\s+(?<name>\w*Consumer)\b")]
+    private static partial Regex ConsumerDeclaration();
 
     /// <summary>
     /// A kind of file the published model is built from: which, the patterns that find it, and why it counts.
