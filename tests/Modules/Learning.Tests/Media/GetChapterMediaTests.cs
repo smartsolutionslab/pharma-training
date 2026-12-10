@@ -272,10 +272,17 @@ public class GetChapterMediaTests
 
     private async Task StartAsync(CourseVersionCopy version)
     {
-        var started = await new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, time)
-            .HandleAsync(
-                new StartLearningSession(learner, CourseVersionId.From(version.Id)),
-                TestContext.Current.CancellationToken);
+        var handler = new StartLearningSessionHandler(
+            copies,
+            memberships,
+            sessions,
+            sessions,
+            sessions,
+            new InMemoryAnnouncedEvents(sessions.Steps),
+            time);
+        var started = await handler.HandleAsync(
+            new StartLearningSession(learner, CourseVersionId.From(version.Id)),
+            TestContext.Current.CancellationToken);
         started.IsSuccess.ShouldBeTrue();
     }
 

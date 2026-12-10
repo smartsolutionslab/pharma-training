@@ -7,14 +7,15 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers;
 
 /// <summary>
-/// Puts the learner's open assignments of the course in progress when Learning started a session, in every pharmacy.
-/// It does not deduplicate on <c>Metadata.EventIdentifier</c>: the assignment applies the event by when it happened
-/// (<c>Metadata.OccurredAt</c>, docs/adr/0023), so a second delivery, a replay and a reordering change nothing by
-/// themselves, which is stronger, since it also absorbs an old event under a new identifier. A save that lost a race
-/// throws, and the retry reloads and applies it again.
-/// It also keeps a copy of the start, whether or not the person has an active assignment of the course, from which the
-/// dashboard tells the running session's version (docs/adr/0028); that copy is deduplicated on the session id, and two
-/// deliveries at once race only on its primary key: the loser throws and its retry finds the copy.
+/// Keeps a copy of the session Learning started and puts the learner's open assignments of the course in progress, in
+/// every pharmacy. It deduplicates on that copy, not on <c>Metadata.EventIdentifier</c>: a start whose copy Compliance
+/// holds changes nothing, whatever its identifier or time, so a second delivery, a replay and the same start announced
+/// again by Learning's sweep (#679, docs/adr/0016) leave alone an assignment opened since the first. The first delivery
+/// applies the start by when it happened (<c>Metadata.OccurredAt</c>, docs/adr/0023), the copy and the assignments in
+/// one commit: a save that lost a race throws and takes the copy back with it, and the retry reloads and applies it
+/// again. The copy is kept whether or not the person has an active assignment of the course, and the dashboard tells
+/// the running session's version from it (docs/adr/0028); two deliveries at once race on its primary key: the loser
+/// throws and its retry finds the copy.
 /// </summary>
 public sealed class LearningSessionStartedV1Consumer(
     IAssignmentStore assignments,
@@ -33,26 +34,20 @@ public sealed class LearningSessionStartedV1Consumer(
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var session = LearningSessionId.From(message.SessionId);
+        if (await progress.HasSessionStartAsync(session, cancellationToken)) return;
+
         var person = PersonId.From(message.PersonId);
         var course = CourseId.From(message.CourseId);
         // The copy keeps when the event counts as having happened, as the assignment does (docs/adr/0023).
         var at = EventTime.Of(message, time);
-        var kept = false;
-        if (!await progress.HasSessionStartAsync(session, cancellationToken))
-        {
-            progress.Add(LearningSessionStart.Of(
-                session,
-                person,
-                course,
-                CourseVersionId.From(message.CourseVersionId),
-                at));
-            kept = true;
-        }
+        progress.Add(LearningSessionStart.Of(
+            session,
+            person,
+            course,
+            CourseVersionId.From(message.CourseVersionId),
+            at));
 
-        var active = await assignments.ActiveOfLearnerAsync(person, course, cancellationToken);
-        if (!kept && active.Count == 0) return;
-
-        foreach (var assignment in active)
+        foreach (var assignment in await assignments.ActiveOfLearnerAsync(person, course, cancellationToken))
         {
             assignment.MarkStarted(at);
         }
