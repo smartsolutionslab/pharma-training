@@ -11,7 +11,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// they are, not read from <c>publish.yml</c>: the AppHost; the service hosts it finds and reads the flags of; the edge
 /// and the MigrationRunner, projects of the model by their path; Contracts' integration events and the modules'
 /// consumers, which become Service Bus topics, subscriptions and role assignments (docs/adr/0053); the build's
-/// settings; and the workflows that publish and deploy. The AppHost takes a consumer by its class's name, not its
+/// settings; the modules' build settings and Application projects, which name the assembly whose consumers the AppHost
+/// reads; and the workflows that publish and deploy. The AppHost takes a consumer by its class's name, not its
 /// file's, so a file of a module's Application that declares a class whose name ends in <c>Consumer</c>, with any
 /// modifiers, partial or nested, is a consumer's file whatever it is called. Every such file matches a pattern of
 /// <c>on.pull_request.paths</c> and no other file does, so a change to a module's other code starts no publish. A
@@ -58,6 +59,14 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
             ["src/Contracts/**"],
             "each integration event is a Service Bus topic of the Bicep (docs/adr/0053)"),
         new("that are a module's consumer", ["src/Modules/*/*.Application/**/*Consumer.cs"], ConsumerReason),
+        new(
+            "of the modules' build settings",
+            ["src/Modules/Directory.Build.props"],
+            "it gives every module's Application its AssemblyName, the name by which the AppHost finds the assembly whose consumers it reads"),
+        new(
+            "that are a module's Application project",
+            ["src/Modules/*/*.Application/*.Application.csproj"],
+            "the AppHost builds each one and reads the consumers of the assembly it names, and a project may set its own AssemblyName"),
         new(
             "of the build's settings",
             ["Directory.Build.props", "Directory.Packages.props", "global.json", "aspire.config.json"],
