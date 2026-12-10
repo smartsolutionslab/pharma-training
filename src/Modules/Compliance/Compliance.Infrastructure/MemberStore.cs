@@ -4,6 +4,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
@@ -15,7 +16,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
 /// advisory lock of their own, <c>compliance.person-in-pharmacy:{person}:{pharmacy}</c>, waited for at most
 /// <see cref="HoldTimeout"/> (docs/adr/0064); Compliance's erasure hold, <c>compliance.person:{person}</c>, is another.
 /// </summary>
-public sealed class MemberStore(ComplianceDbContext context) : IMemberStore
+public sealed partial class MemberStore(
+    ComplianceDbContext context,
+    ILogger<MemberStore> logger) : IMemberStore
 {
     /// <summary>
     /// The longest a hold waits for another transaction that holds the same person in the pharmacy, the bound
@@ -93,7 +96,9 @@ public sealed class MemberStore(ComplianceDbContext context) : IMemberStore
     /// Begins the context's transaction when none is open (the unit of work commits it; disposing the context rolls
     /// it back) and takes each distinct person's lock in the pharmacy in ascending order of the person's id, so two
     /// holders of overlapping persons cannot deadlock. A wait past <see cref="HoldTimeout"/> (55P03), or a hold
-    /// PostgreSQL ends as a deadlock (40P01), answers <see cref="SaveDeadlocked"/>; every other failure is thrown.
+    /// PostgreSQL ends as a deadlock (40P01), answers <see cref="SaveDeadlocked"/> and is logged as a warning naming the
+    /// SqlState and the pharmacy, as a save that lost a race is; every other failure is thrown. The warning never names
+    /// the person, and the exception is not attached to it, since the lock's key holds the person's id.
     /// </summary>
     public async Task<Result<Unit, LostRace>> HoldMembershipsAsync(
         PharmacyId pharmacy,
@@ -120,6 +125,7 @@ public sealed class MemberStore(ComplianceDbContext context) : IMemberStore
         }
         catch (Exception exception) when (Ended(exception) is { } ended)
         {
+            LogHoldEnded(logger, ended.SqlState, pharmacy.Value);
             return Failure(LostRaces.Deadlocked(ended.SqlState));
         }
 
@@ -136,6 +142,12 @@ public sealed class MemberStore(ComplianceDbContext context) : IMemberStore
         { InnerException: { } inner } => Ended(inner),
         _ => null,
     };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "PostgreSQL ended a hold of persons in pharmacy {Pharmacy} with SqlState {SqlState}; answered as a lost race.")]
+    private static partial void LogHoldEnded(
+        ILogger logger,
+        string sqlState,
+        Guid pharmacy);
 
     /// <summary>The members, each with its changes, as they stand now.</summary>
     private async Task<IReadOnlyList<CurrentMembership>> CurrentAsync(
