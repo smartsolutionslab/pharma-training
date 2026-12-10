@@ -1114,6 +1114,9 @@ export const de = {
     agents: {
       'limit-reached': 'Sie haben Ihr Limit für Anfragen an den Assistenten erreicht. Versuchen Sie es später erneut.',
       'run-too-large': 'Das Gespräch ist zu lang für den Assistenten. Beginnen Sie ein neues.',
+      'invalid-input':
+        'Der Assistent konnte dieses Gespräch nicht lesen; es wurde nichts gesendet. Beginnen Sie ein neues Gespräch.',
+      'not-found': 'Diesen Assistenten gibt es nicht. Laden Sie die Seite neu.',
       'unsupported-content':
         'Der Assistent versteht nur Text. Dieses Gespräch enthält etwas anderes, etwa ein Bild oder eine Datei.',
       'invalid-confirmation':

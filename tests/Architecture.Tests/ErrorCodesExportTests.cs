@@ -67,6 +67,22 @@ public class ErrorCodesExportTests
         entries.ShouldContain(new ErrorCatalogEntry("model-not-configured", 503, "The AI model is not configured."));
     }
 
+    /// <summary>
+    /// The agent panel's refusals of a run that is not one, and of an agent no service has, are exported like the other
+    /// agent codes (#750), each with one message whatever the caller sent.
+    /// </summary>
+    [Fact]
+    public void The_agent_runs_invalid_input_and_unknown_agent_are_exported()
+    {
+        var entries = Entries;
+
+        entries.ShouldContain(new ErrorCatalogEntry(
+            "agents.invalid-input",
+            400,
+            "The request is not a conversation the assistant can take."));
+        entries.ShouldContain(new ErrorCatalogEntry("agents.not-found", 404, "There is no agent of that name."));
+    }
+
     [Fact]
     public void The_blueprints_question_count_has_one_message_whichever_layer_refuses_it()
     {

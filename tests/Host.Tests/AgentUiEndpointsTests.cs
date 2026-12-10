@@ -22,6 +22,12 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
 {
     private const string Route = "/sample/agents/{name}";
 
+    /// <summary>The one message of <c>agents.invalid-input</c> (ADR 0027), whatever the library refused.</summary>
+    private const string InvalidInput = "The request is not a conversation the assistant can take.";
+
+    /// <summary>The one message of <c>agents.not-found</c>, whichever name was asked for.</summary>
+    private const string NotFound = "There is no agent of that name.";
+
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero));
     private readonly IDispatcher dispatcher = Substitute.For<IDispatcher>();
     private readonly WebApplication app;
@@ -57,6 +63,58 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
         answer.Status.ShouldBe(StatusCodes.Status400BadRequest, answer.Body);
         answer.Body.ShouldContain("agents.unsupported-content");
         dispatcher.ReceivedCalls().ShouldBeEmpty("nothing the run holds is dispatched");
+    }
+
+    /// <summary>
+    /// A run AG-UI's types read but cannot turn into a conversation (#750): a message of a role it knows no chat role
+    /// for, media it cannot decode, of no media type or whose source it does not know, a link that is not one, a tool
+    /// call whose arguments are not JSON, or a null for the messages, a message, a tool call or its function. Each is
+    /// the caller's mistake, refused with the code for a body that is not a run and its one message, never with the
+    /// library's exception text, and nothing is dispatched.
+    /// </summary>
+    [Theory]
+    [InlineData("reasoning")]
+    [InlineData("activity")]
+    [InlineData("invalid-base64")]
+    [InlineData("data-without-media-type")]
+    [InlineData("unknown-source")]
+    [InlineData("unparsable-url")]
+    [InlineData("arguments-not-json")]
+    [InlineData("messages-null")]
+    [InlineData("message-null")]
+    [InlineData("tool-call-null")]
+    [InlineData("function-null")]
+    public async Task A_run_that_is_not_a_conversation_is_refused_as_invalid_input_without_the_librarys_text(string message)
+    {
+        var answer = await PostAsync(new MemoryStream(Encoding.UTF8.GetBytes(RunOf(Malformed(message)))));
+
+        answer.Status.ShouldBe(StatusCodes.Status400BadRequest, answer.Body);
+        var problem = JsonElement.Parse(answer.Body);
+        problem.GetProperty("code").GetString().ShouldBe("agents.invalid-input");
+        problem.GetProperty("title").GetString().ShouldBe(InvalidInput);
+        dispatcher.ReceivedCalls().ShouldBeEmpty("nothing the run holds is dispatched");
+    }
+
+    [Fact]
+    public async Task A_body_that_is_not_json_is_refused_as_invalid_input_without_the_parsers_text()
+    {
+        var answer = await PostAsync(new MemoryStream(Encoding.UTF8.GetBytes("{ \"messages\": [")));
+
+        answer.Status.ShouldBe(StatusCodes.Status400BadRequest, answer.Body);
+        var problem = JsonElement.Parse(answer.Body);
+        problem.GetProperty("code").GetString().ShouldBe("agents.invalid-input");
+        problem.GetProperty("title").GetString().ShouldBe(InvalidInput);
+    }
+
+    [Fact]
+    public async Task A_run_of_an_agent_no_module_registers_is_not_found_with_one_message()
+    {
+        var answer = await PostAsync(new MemoryStream(Encoding.UTF8.GetBytes(Run(Part("url")))), "nobody");
+
+        answer.Status.ShouldBe(StatusCodes.Status404NotFound, answer.Body);
+        var problem = JsonElement.Parse(answer.Body);
+        problem.GetProperty("code").GetString().ShouldBe("agents.not-found");
+        problem.GetProperty("title").GetString().ShouldBe(NotFound);
     }
 
     [Fact]
@@ -125,6 +183,56 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
         _ => throw new InvalidOperationException($"The test knows no AG-UI source '{source}'."),
     };
 
+    /// <summary>A run of the panel whose messages are the ones given, as JSON.</summary>
+    private static string RunOf(string messages) =>
+        $$"""
+        {
+          "threadId": "thread-1",
+          "runId": "run-1",
+          "state": {},
+          "messages": {{messages}},
+          "tools": [],
+          "context": [],
+          "forwardedProps": {}
+        }
+        """;
+
+    /// <summary>The messages of a run AG-UI reads but cannot turn into a conversation, of the kind named.</summary>
+    private static string Malformed(string kind) => kind switch
+    {
+        "reasoning" => """[{ "id": "message-1", "role": "reasoning", "content": "Thinking it over." }]""",
+        "activity" => """[{ "id": "message-1", "role": "activity", "activityType": "progress", "content": { "step": 1 } }]""",
+        "invalid-base64" => UserSaying("""{ "type": "image", "source": { "type": "data", "value": "not base64!", "mimeType": "image/png" } }"""),
+        "data-without-media-type" => UserSaying("""{ "type": "image", "source": { "type": "data", "value": "AAAA" } }"""),
+        "unknown-source" => UserSaying("""{ "type": "image", "source": { "type": "pigeon", "value": "x-ray.png" } }"""),
+        "unparsable-url" => UserSaying("""{ "type": "image", "source": { "type": "url", "value": "http://exa mple:port/x-ray.png" } }"""),
+        "arguments-not-json" =>
+            """
+            [
+              { "id": "message-1", "role": "user", "content": "Find my courses." },
+              { "id": "message-2", "role": "assistant", "toolCalls": [{ "id": "call-1", "type": "function", "function": { "name": "find", "arguments": "{ not json" } }] },
+              { "id": "message-3", "role": "tool", "toolCallId": "call-1", "content": "[]" }
+            ]
+            """,
+        "messages-null" => "null",
+        "message-null" => "[null]",
+        "tool-call-null" => AssistantCalling("null"),
+        "function-null" => AssistantCalling("""{ "id": "call-1", "type": "function", "function": null }"""),
+        _ => throw new InvalidOperationException($"The test knows no malformed run '{kind}'."),
+    };
+
+    /// <summary>A user's message, then an assistant's whose one tool call is the one given, as JSON.</summary>
+    private static string AssistantCalling(string toolCall) =>
+        $$"""
+        [
+          { "id": "message-1", "role": "user", "content": "Find my courses." },
+          { "id": "message-2", "role": "assistant", "toolCalls": [{{toolCall}}] }
+        ]
+        """;
+
+    private static string UserSaying(string part) =>
+        $$"""[{ "id": "message-1", "role": "user", "content": [{ "type": "text", "text": "What does this show?" }, {{part}}] }]""";
+
     private RouteEndpoint Endpoint() =>
         ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints)
@@ -132,7 +240,9 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
             .Single(candidate => candidate.RoutePattern.RawText == Route);
 
     /// <summary>The run, posted to the assistant by a signed-in caller of their own: the status and the body answered.</summary>
-    private async Task<Answer> PostAsync(Stream body)
+    private async Task<Answer> PostAsync(
+        Stream body,
+        string agent = "assistant")
     {
         await using var scope = app.Services.CreateAsyncScope();
         await using (body)
@@ -146,8 +256,8 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
                     authenticationType: "Bearer")),
             };
             context.Request.Method = HttpMethods.Post;
-            context.Request.Path = "/sample/agents/assistant";
-            context.Request.RouteValues["name"] = "assistant";
+            context.Request.Path = $"/sample/agents/{agent}";
+            context.Request.RouteValues["name"] = agent;
             context.Request.ContentType = "application/json";
             context.Request.Body = body;
             context.Response.Body = response;
