@@ -15,9 +15,10 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 public class AffectedScopeTests
 {
     /// <summary>
-    /// The throwaway repository's Markdown files. Their names are put together, so this file never names the project's
-    /// own README or AGENTS document between quotes, the way a test that reads a document does: it would then count as
-    /// reading them, and every change to either would run it.
+    /// The throwaway repository's files that the script looks for in the test sources: its documents and the web app's
+    /// files outside the code rows. Their names are put together, so this file never names a file of the project's own
+    /// (README, AGENTS, web/Dockerfile, the OpenAPI document, App, an index) between quotes, the way a test that reads
+    /// a file does: it would then count as reading it, and every change to that file would run this class.
     /// </summary>
     private const string Readme = "README" + ".md";
 
@@ -31,7 +32,24 @@ public class AffectedScopeTests
 
     private const string ShippingHost = "src/Services/Shipping/Host/Program.cs";
 
-    private const string OpenApi = "web/app/openapi.json";
+    private const string OpenApi = "web/app/openapi" + ".json";
+
+    private const string WebDockerfile = "web/Docker" + "file";
+
+    private const string WebDockerIgnore = "web/.docker" + "ignore";
+
+    private const string ErrorCodes = "web/app/src/i18n/error-codes" + ".json";
+
+    private const string WebPackage = "web/package" + ".json";
+
+    private const string AppShell = "web/app/src/App" + ".vue";
+
+    private const string ModulesIndex = "web/app/src/modules/index" + ".ts";
+
+    private const string SignIn = "web/app/e2e/signIn" + ".ts";
+
+    /// <summary>An end-to-end spec that reads the ADR, on main in one case only.</summary>
+    private const string AdrSpec = "web/app/e2e/adr.spec.ts";
 
     private const string KernelGuard = "src/Kernel/Guard.cs";
 
@@ -85,15 +103,15 @@ public class AffectedScopeTests
         ("tests/Architecture.Tests/Rules/ReadmeRule.cs", $"var readme = Path.Combine(root, \"{Readme}\");\n"),
         ("tests/Integration.Tests/BillingInvoicesTests.cs", "public class BillingInvoicesTests;\n"),
         ("tests/Integration.Tests/Fixture.cs", "public class Fixture;\n"),
-        ("web/package.json", "{}\n"),
+        (WebPackage, "{}\n"),
         (OpenApi, "{}\n"),
-        ("web/app/src/App.vue", "<template><RouterView /></template>\n"),
-        ("web/app/src/modules/index.ts", "export const modules = [];\n"),
+        (AppShell, "<template><RouterView /></template>\n"),
+        (ModulesIndex, "export const modules = [];\n"),
         ("web/app/src/modules/billing/BillingPage.vue", "<template><h1>Billing</h1></template>\n"),
         ("web/app/src/theme/guide.test.ts", $"const guide = readFileSync(resolve(root, '{Guide}'), 'utf8');\n"),
         ("web/app/e2e/billing.spec.ts", "test('billing', async () => {});\n"),
         ("web/app/e2e/shell.spec.ts", "test('shell', async () => {});\n"),
-        ("web/app/e2e/signIn.ts", "export async function signIn() {}\n"),
+        (SignIn, "export async function signIn() {}\n"),
     ];
 
     /// <summary>
@@ -103,14 +121,19 @@ public class AffectedScopeTests
     [Theory]
     [InlineData("1: a module's code", BillingInvoice, """scope=partial backend=true e2e=true modules=["Billing"]""")]
     [InlineData("2: a module's service host", ShippingHost, """scope=partial backend=true e2e=true modules=["Shipping"]""")]
+    [InlineData("10: a service host of no module", "src/Services/Tax/Host/Program.cs", Full)]
     [InlineData("3: a module's unit tests", "tests/Modules/Billing.Tests/InvoiceTests.cs", """scope=partial backend=true modules=["Billing"]""")]
+    [InlineData("10: a module's tests in a folder without .Tests", "tests/Modules/Billing/InvoiceTests.cs", Full)]
+    [InlineData("10: the unit tests of no module", "tests/Modules/Tax.Tests/TaxTests.cs", Full)]
     [InlineData("4: an integration test class", "tests/Integration.Tests/BillingInvoicesTests.cs", """scope=partial backend=true integration-classes=["BillingInvoicesTests"]""")]
     [InlineData("10: a helper of the integration tests", "tests/Integration.Tests/Fixture.cs", Full)]
+    [InlineData("10: a class in a folder of the integration tests", "tests/Integration.Tests/Sub/XTests.cs", Full)]
     [InlineData("5: a module's page", "web/app/src/modules/billing/BillingPage.vue", """scope=partial web=true e2e=true modules=["Billing"]""")]
     [InlineData("6: an end-to-end spec", "web/app/e2e/billing.spec.ts", """scope=partial e2e=true e2e-specs=["web/app/e2e/billing.spec.ts"]""")]
+    [InlineData("8: a spec in a folder of e2e/", "web/app/e2e/sub/x.spec.ts", "scope=partial web=true e2e=true " + BothSpecs)]
     [InlineData("7: the OpenAPI document", OpenApi, "scope=partial web=true")]
-    [InlineData("8: the web app's shell", "web/app/src/App.vue", "scope=partial web=true e2e=true " + BothSpecs)]
-    [InlineData("8: a file directly in modules/", "web/app/src/modules/index.ts", "scope=partial web=true e2e=true " + BothSpecs)]
+    [InlineData("8: the web app's shell", AppShell, "scope=partial web=true e2e=true " + BothSpecs)]
+    [InlineData("8: a file directly in modules/", ModulesIndex, "scope=partial web=true e2e=true " + BothSpecs)]
     [InlineData("8: a page of no backend module", "web/app/src/modules/tax/TaxPage.vue", "scope=partial web=true e2e=true " + BothSpecs)]
     [InlineData("9: an ADR no test reads", Adr, None)]
     [InlineData("9: a document a test names only in a comment", Agents, None)]
@@ -132,6 +155,139 @@ public class AffectedScopeTests
         run.ExitCode.ShouldBe(0, $"{row}: {run}");
         run.Output.ShouldBe(Lines(expected), $"{row}: {run}");
         run.Error.ShouldContain($"affected.sh: {path}: ", Case.Sensitive, $"{row}: {run}");
+    }
+
+    /// <summary>
+    /// A file of rows 7 and 8 that a test source reads runs that test as well as what its row selects, as a document
+    /// of row 9 does: a reader under <c>tests/</c> sets backend, a web test sets web, and an end-to-end spec sets e2e
+    /// and is listed in e2e-specs; every reader is listed in doc-tests. The reader is on main from the start and names
+    /// the file the way the project's own readers do (WebBuildRunsOnTheNodeItShips, AppHostEdgeTests,
+    /// ErrorCodesExportTests, OpenApiDocumentTests).
+    /// </summary>
+    [Theory]
+    [InlineData("8: the web image's Dockerfile, which a .NET test reads", WebDockerfile, "tests/Architecture.Tests/Rules/WebBuildRunsOnTheNodeItShips.cs", "scope=partial backend=true web=true e2e=true " + BothSpecs + """ doc-tests=["tests/Architecture.Tests/Rules/WebBuildRunsOnTheNodeItShips.cs"]""")]
+    [InlineData("8: the web image's ignore file, which a .NET test reads", WebDockerIgnore, "tests/Integration.Tests/AppHostEdgeTests.cs", "scope=partial backend=true web=true e2e=true " + BothSpecs + """ doc-tests=["tests/Integration.Tests/AppHostEdgeTests.cs"]""")]
+    [InlineData("8: the error codes' export, which a .NET test reads", ErrorCodes, "tests/Architecture.Tests/ErrorCodesExportTests.cs", "scope=partial backend=true web=true e2e=true " + BothSpecs + """ doc-tests=["tests/Architecture.Tests/ErrorCodesExportTests.cs"]""")]
+    [InlineData("7: the OpenAPI document, which a .NET test reads", OpenApi, "tests/Integration.Tests/OpenApiDocumentTests.cs", """scope=partial backend=true web=true doc-tests=["tests/Integration.Tests/OpenApiDocumentTests.cs"]""")]
+    [InlineData("7: the OpenAPI document, which a web test reads", OpenApi, "web/app/src/api/openapi.test.ts", """scope=partial web=true doc-tests=["web/app/src/api/openapi.test.ts"]""")]
+    [InlineData("7: the OpenAPI document, which an end-to-end spec reads", OpenApi, "web/app/e2e/api.spec.ts", """scope=partial web=true e2e=true e2e-specs=["web/app/e2e/api.spec.ts"] doc-tests=["web/app/e2e/api.spec.ts"]""")]
+    public async Task A_web_file_a_test_reads_runs_that_test_as_well_as_its_row(
+        string row,
+        string path,
+        string reader,
+        string expected)
+    {
+        var run = await AffectedAsync(
+            [(reader, Reading(reader, path))],
+            repository => ChangeAsync(repository, path),
+            "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, $"{row}: {run}");
+        run.Output.ShouldBe(Lines(expected), $"{row}: {run}");
+        run.Error.ShouldContain($"affected.sh: {path}: ", Case.Sensitive, $"{row}: {run}");
+    }
+
+    [Fact]
+    public async Task An_end_to_end_spec_that_reads_a_document_runs_and_is_listed()
+    {
+        var run = await AffectedAsync(
+            [(AdrSpec, Reading(AdrSpec, Adr))],
+            repository => ChangeAsync(repository, Adr),
+            "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        run.Output.ShouldBe(
+            Lines("""scope=partial e2e=true e2e-specs=["web/app/e2e/adr.spec.ts"] doc-tests=["web/app/e2e/adr.spec.ts"]"""),
+            run.ToString());
+    }
+
+    /// <summary>Row 5 compares a page's folder with the modules ignoring case and '-'.</summary>
+    [Fact]
+    public async Task A_page_folder_in_kebab_case_selects_the_module_it_spells()
+    {
+        var run = await AffectedAsync(
+            [("src/Modules/CourseCatalog/CourseCatalog.Domain/Course.cs", "public sealed class Course;\n")],
+            repository => ChangeAsync(repository, "web/app/src/modules/course-catalog/CourseCatalogPage.vue"),
+            "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        run.Output.ShouldBe(Lines("""scope=partial web=true e2e=true modules=["CourseCatalog"]"""), run.ToString());
+    }
+
+    /// <summary>The script may print the path escaped, so only the output is compared.</summary>
+    [Theory]
+    [InlineData("1: a module's code", "src/Modules/Billing/Billing.Domain/Invoice Line.cs", """scope=partial backend=true e2e=true modules=["Billing"]""")]
+    [InlineData("5: a module's page", "web/app/src/modules/billing/Billing Page.vue", """scope=partial web=true e2e=true modules=["Billing"]""")]
+    public async Task A_path_with_a_space_is_selected_by_its_row(
+        string row,
+        string path,
+        string expected)
+    {
+        var run = await AffectedAsync(repository => ChangeAsync(repository, path), "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, $"{row}: {run}");
+        run.Output.ShouldBe(Lines(expected), $"{row}: {run}");
+    }
+
+    /// <summary>
+    /// A changed file's name reaches the job's log, where a line that starts with <c>::</c> is a workflow command. A
+    /// path that holds a control character makes the run full, whatever its row, and is printed so that no control
+    /// character reaches standard error raw: no line of it starts with <c>::</c>. The path is a document no test reads,
+    /// which alone would run nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("a newline", "\n")]
+    [InlineData("a carriage return", "\r")]
+    [InlineData("a tab", "\t")]
+    [InlineData("an escape", "\u001b")]
+    [InlineData("a start of heading", "\u0001")]
+    [InlineData("a delete", "\u007f")]
+    public async Task A_path_with_a_control_character_runs_everything_and_reaches_the_log_escaped(
+        string character,
+        string control)
+    {
+        var path = $"docs/notes{control}::warning::x.md";
+
+        var run = await AffectedAsync(repository => ChangeAsync(repository, path), "HEAD^1");
+
+        var message = $"{character}: {Visible(run.ToString())}";
+        run.ShouldSatisfyAllConditions(
+            () => run.ExitCode.ShouldBe(0, message),
+            () => run.Output.ShouldBe(Lines(Full), message),
+            () => run.Error.Split('\n', '\r').ShouldNotContain(
+                line => line.StartsWith("::", StringComparison.Ordinal),
+                message),
+            () => run.Error.Where(letter => char.IsControl(letter) && letter != '\n').ShouldBeEmpty(message));
+    }
+
+    /// <summary>
+    /// A listed value that starts with '-' is listed as it is, never read as one of jq's options: jq 1.7 reads
+    /// <c>-Archive</c> as options, prints its help and exits 0.
+    /// </summary>
+    [Fact]
+    public async Task A_module_whose_name_starts_with_a_dash_is_listed_as_it_is()
+    {
+        var run = await AffectedAsync(
+            [("src/Modules/-Archive/Archive.Domain/Record.cs", "public sealed class Record;\n")],
+            repository => ChangeAsync(repository, "src/Modules/-Archive/Archive.Domain/Record.cs"),
+            "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        run.Output.ShouldBe(Lines("""scope=partial backend=true e2e=true modules=["-Archive"]"""), run.ToString());
+    }
+
+    /// <summary>jq 1.7 refuses <c>-SmokeTests</c> as an unknown option.</summary>
+    [Fact]
+    public async Task An_integration_class_whose_name_starts_with_a_dash_is_listed_as_it_is()
+    {
+        var run = await AffectedAsync(
+            repository => ChangeAsync(repository, "tests/Integration.Tests/-SmokeTests.cs"),
+            "HEAD^1");
+
+        run.ExitCode.ShouldBe(0, run.ToString());
+        run.Output.ShouldBe(
+            Lines("""scope=partial backend=true integration-classes=["-SmokeTests"]"""),
+            run.ToString());
     }
 
     [Fact]
@@ -316,17 +472,45 @@ public class AffectedScopeTests
 
     private static string Default(string key) => Flags.Contains(key, StringComparer.Ordinal) ? "false" : "[]";
 
+    /// <summary>
+    /// A test source that reads <paramref name="path"/> the way the project's own do: a .NET test joins the path's
+    /// parts with <c>Path.Combine</c>, a web test or spec names the path between quotes.
+    /// </summary>
+    private static string Reading(
+        string reader,
+        string path) => reader.EndsWith(".cs", StringComparison.Ordinal)
+        ? $"var file = Path.Combine(root, {string.Join(", ", path.Split('/').Select(part => $"\"{part}\""))});\n"
+        : $"const file = readFileSync(resolve(root, '{path}'), 'utf8');\n";
+
+    /// <summary>The text with each control character but a newline written as an escape, for a failure message.</summary>
+    private static string Visible(string text) => string.Concat(text.Select(letter =>
+        char.IsControl(letter) && letter != '\n' ? $"\\u{(int)letter:x4}" : letter.ToString()));
+
     private static Task<CommandRun> AffectedAsync(
         Func<string, Task> pullRequest,
         params string[] arguments) =>
-        AffectedAsync(pullRequest, null, arguments);
+        AffectedAsync([], pullRequest, null, arguments);
+
+    private static Task<CommandRun> AffectedAsync(
+        Func<string, Task> pullRequest,
+        Func<string, Task>? meanwhile,
+        params string[] arguments) =>
+        AffectedAsync([], pullRequest, meanwhile, arguments);
+
+    private static Task<CommandRun> AffectedAsync(
+        (string Path, string Content)[] alsoOnMain,
+        Func<string, Task> pullRequest,
+        params string[] arguments) =>
+        AffectedAsync(alsoOnMain, pullRequest, null, arguments);
 
     /// <summary>
-    /// Builds main, branches <c>pull-request</c> from it and lets <paramref name="pullRequest"/> change it in one
-    /// commit (an empty one when it changes nothing); lets <paramref name="meanwhile"/> add a commit to main; merges
-    /// the pull request into main with HEAD detached, as actions/checkout checks out a merge ref; and runs the script.
+    /// Builds main from the base files and <paramref name="alsoOnMain"/>, branches <c>pull-request</c> from it and lets
+    /// <paramref name="pullRequest"/> change it in one commit (an empty one when it changes nothing); lets
+    /// <paramref name="meanwhile"/> add a commit to main; merges the pull request into main with HEAD detached, as
+    /// actions/checkout checks out a merge ref; and runs the script.
     /// </summary>
     private static async Task<CommandRun> AffectedAsync(
+        (string Path, string Content)[] alsoOnMain,
         Func<string, Task> pullRequest,
         Func<string, Task>? meanwhile,
         params string[] arguments)
@@ -340,7 +524,7 @@ public class AffectedScopeTests
             await GitAsync(repository, "config", "user.email", "test@example.invalid");
             await GitAsync(repository, "config", "user.name", "Affected scope test");
             await GitAsync(repository, "config", "commit.gpgsign", "false");
-            foreach (var (path, content) in BaseFiles)
+            foreach (var (path, content) in BaseFiles.Concat(alsoOnMain))
             {
                 var file = Path.Combine(repository, path);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
