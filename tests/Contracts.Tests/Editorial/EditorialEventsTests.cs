@@ -635,4 +635,26 @@ public class EditorialEventsTests
             }
         }
     }
+
+    /// <summary>#695: Editorial asks itself to index a course's content by the course's id alone.</summary>
+    [Fact]
+    public void CourseContentIndexRequestedV1_survives_the_wire()
+    {
+        var id = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new CourseContentIndexRequestedV1(id));
+
+        json.ShouldContain($"\"courseId\":\"{id}\"");
+    }
+
+    /// <summary>#695: Editorial announces its step of an erasure by the erasure's id alone.</summary>
+    [Fact]
+    public void EditorialErasureCompletedV1_survives_the_wire()
+    {
+        var id = Guid.CreateVersion7();
+
+        var json = Wire.ShouldSurviveTheWire(new EditorialErasureCompletedV1(id));
+
+        json.ShouldContain($"\"erasureId\":\"{id}\"");
+    }
 }
