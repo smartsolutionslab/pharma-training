@@ -19,6 +19,8 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
         "src/MigrationRunner/**",
         "src/Contracts/**",
         "src/Modules/*/*.Application/**/*Consumer.cs",
+        "src/Modules/Directory.Build.props",
+        "src/Modules/*/*.Application/*.Application.csproj",
         "Directory.*",
         "global.json",
         "aspire.config.json",
@@ -39,6 +41,9 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
         "src/Modules/Learning/Learning.Application/Commands/AssignCourse/AssignCourseHandler.cs",
         "src/Modules/Compliance/Compliance.Application/Consumers/ConsumerGuards.cs",
         "src/Modules/Learning/Learning.Domain/Assignments/Assignment.cs",
+        "src/Modules/Learning/Learning.Application/Learning.Application.csproj",
+        "src/Modules/Compliance/Compliance.Application/Compliance.Application.csproj",
+        "src/Modules/Learning/Learning.Infrastructure/Learning.Infrastructure.csproj",
         "src/Modules/Directory.Build.props",
         "src/Kernel/Result.cs",
         "src/DemoSeeder/Program.cs",
@@ -187,6 +192,28 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
             Read).ToList();
 
         violations.ShouldBe(["publish.yml's on.pull_request.paths pattern 'src/Modules/*/*.Application/**' matches 2 files the published model is not built from, such as src/Modules/Compliance/Compliance.Application/Consumers/ConsumerGuards.cs, src/Modules/Learning/Learning.Application/Commands/AssignCourse/AssignCourseHandler.cs."]);
+    }
+
+    // They name each module's Application assembly (AssemblyName), which the AppHost reads the consumers of.
+    [Theory]
+    [InlineData(
+        "src/Modules/Directory.Build.props",
+        "miss 1 file of the modules' build settings, such as src/Modules/Directory.Build.props: ")]
+    [InlineData(
+        "src/Modules/*/*.Application/*.Application.csproj",
+        "miss 2 files that are a module's Application project, such as src/Modules/Compliance/Compliance.Application/Compliance.Application.csproj: ")]
+    public void A_module_build_file_that_names_the_Application_assembly_no_pattern_matches_is_refused(
+        string pattern,
+        string missed)
+    {
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths.Where(candidate => candidate != pattern)),
+            Tree,
+            Read).ToList();
+
+        var violation = violations.ShouldHaveSingleItem();
+        violation.ShouldStartWith($"publish.yml's on.pull_request.paths {missed}");
+        violation.ShouldContain("AssemblyName");
     }
 
     // The AppHost takes a consumer by its class's name, whatever its file is called (MessagingTopology).
