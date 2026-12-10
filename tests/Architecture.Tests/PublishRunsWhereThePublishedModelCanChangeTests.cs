@@ -19,6 +19,8 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
         "src/MigrationRunner/**",
         "src/Contracts/**",
         "src/Modules/*/*.Application/**/*Consumer.cs",
+        "src/Modules/Directory.Build.props",
+        "src/Modules/*/*.Application/*.Application.csproj",
         "Directory.*",
         "global.json",
         "aspire.config.json",
@@ -39,6 +41,9 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
         "src/Modules/Learning/Learning.Application/Commands/AssignCourse/AssignCourseHandler.cs",
         "src/Modules/Compliance/Compliance.Application/Consumers/ConsumerGuards.cs",
         "src/Modules/Learning/Learning.Domain/Assignments/Assignment.cs",
+        "src/Modules/Learning/Learning.Application/Learning.Application.csproj",
+        "src/Modules/Compliance/Compliance.Application/Compliance.Application.csproj",
+        "src/Modules/Learning/Learning.Infrastructure/Learning.Infrastructure.csproj",
         "src/Modules/Directory.Build.props",
         "src/Kernel/Result.cs",
         "src/DemoSeeder/Program.cs",
@@ -54,6 +59,22 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
         "web/app/src/main.ts",
         "README.md",
     ];
+
+    /// <summary>
+    /// What the tree's files declare, where it matters: a consumer in its own file, classes named like no consumer, and
+    /// a class named like one outside any module's Application, which the AppHost never reads.
+    /// </summary>
+    private static readonly Dictionary<string, string> Sources = new(StringComparer.Ordinal)
+    {
+        ["src/Modules/Learning/Learning.Application/Consumers/CourseVersionPublishedV3Consumer.cs"] =
+            "public sealed class CourseVersionPublishedV3Consumer\n{\n}",
+        ["src/Modules/Learning/Learning.Application/Commands/AssignCourse/AssignCourseHandler.cs"] =
+            "public sealed class AssignCourseHandler\n{\n}",
+        ["src/Modules/Compliance/Compliance.Application/Consumers/ConsumerGuards.cs"] =
+            "internal static class ConsumerGuards\n{\n}",
+        ["src/Modules/Learning/Learning.Domain/Assignments/Assignment.cs"] =
+            "public sealed class Assignment\n{\n    private sealed class ProgressConsumer;\n}",
+    };
 
     [Theory]
     [InlineData("src/Modules/*/*.Application/**/*Consumer.cs", "src/Modules/Learning/Learning.Application/Consumers/Enrolments/CourseVersionPublishedV3Consumer.cs")]
@@ -84,7 +105,10 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
     [Fact]
     public void The_final_paths_hold_for_a_tree_with_a_file_of_every_kind()
     {
-        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(Publish(FinalPaths), Tree).ToList();
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths),
+            Tree,
+            Read).ToList();
 
         violations.ShouldBeEmpty();
     }
@@ -101,7 +125,10 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
             jobs: {}
             """);
 
-        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(publish, Tree).ToList();
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            publish,
+            Tree,
+            Read).ToList();
 
         violations.ShouldBe(["publish.yml's on.pull_request has no paths list, so every pull request publishes; list the files the published model is built from in on.pull_request.paths."]);
     }
@@ -116,7 +143,8 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
     {
         var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
             Publish(push, FinalPaths),
-            Tree).ToList();
+            Tree,
+            Read).ToList();
 
         violations.ShouldHaveSingleItem().ShouldContain(shown);
     }
@@ -129,7 +157,8 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
     {
         var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
             Publish([.. FinalPaths, pattern]),
-            Tree).ToList();
+            Tree,
+            Read).ToList();
 
         violations.ShouldBe([$"publish.yml's on.pull_request.paths pattern '{pattern}' holds more than literal characters, '/', '*' and '**'; this rule cannot read it."]);
     }
@@ -141,7 +170,8 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
 
         var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
             Publish(FinalPaths.Where(pattern => pattern != "src/MigrationRunner/**")),
-            tree).ToList();
+            tree,
+            Read).ToList();
 
         var violation = violations.ShouldHaveSingleItem();
         violation.ShouldStartWith("publish.yml's on.pull_request.paths miss 2 files under src/MigrationRunner/, such as src/MigrationRunner/Migrations.cs: ");
@@ -156,10 +186,116 @@ public class PublishRunsWhereThePublishedModelCanChangeTests
             "/**",
             StringComparison.Ordinal));
 
-        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(Publish(paths), Tree).ToList();
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(paths),
+            Tree,
+            Read).ToList();
 
         violations.ShouldBe(["publish.yml's on.pull_request.paths pattern 'src/Modules/*/*.Application/**' matches 2 files the published model is not built from, such as src/Modules/Compliance/Compliance.Application/Consumers/ConsumerGuards.cs, src/Modules/Learning/Learning.Application/Commands/AssignCourse/AssignCourseHandler.cs."]);
     }
+
+    // They name each module's Application assembly (AssemblyName), which the AppHost reads the consumers of.
+    [Theory]
+    [InlineData(
+        "src/Modules/Directory.Build.props",
+        "miss 1 file of the modules' build settings, such as src/Modules/Directory.Build.props: ")]
+    [InlineData(
+        "src/Modules/*/*.Application/*.Application.csproj",
+        "miss 2 files that are a module's Application project, such as src/Modules/Compliance/Compliance.Application/Compliance.Application.csproj: ")]
+    public void A_module_build_file_that_names_the_Application_assembly_no_pattern_matches_is_refused(
+        string pattern,
+        string missed)
+    {
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths.Where(candidate => candidate != pattern)),
+            Tree,
+            Read).ToList();
+
+        var violation = violations.ShouldHaveSingleItem();
+        violation.ShouldStartWith($"publish.yml's on.pull_request.paths {missed}");
+        violation.ShouldContain("AssemblyName");
+    }
+
+    // The AppHost takes a consumer by its class's name, whatever its file is called (MessagingTopology).
+    [Theory]
+    [InlineData(
+        "src/Modules/Catalog/Catalog.Application/Consumers/CourseVersionRetiredV1Consumer.Retired.cs",
+        "public sealed partial class CourseVersionRetiredV1Consumer\n{\n}",
+        "the consumer CourseVersionRetiredV1Consumer")]
+    [InlineData(
+        "src/Modules/Learning/Learning.Application/Assignments/AssignmentReactions.cs",
+        "public static class AssignmentReactions\n{\n    internal sealed class CourseRetiredConsumer(IDispatcher dispatcher)\n    {\n    }\n}",
+        "the consumer CourseRetiredConsumer")]
+    [InlineData(
+        "src/Modules/Certification/Certification.Application/Retirement.cs",
+        "public class CourseRetiredConsumer;\n\npublic abstract partial class CertificateRevokedConsumer<TMessage>\n{\n}",
+        "the consumers CourseRetiredConsumer, CertificateRevokedConsumer")]
+    public void A_consumer_declared_in_a_file_no_pattern_matches_is_refused_naming_the_file_and_the_type(
+        string file,
+        string source,
+        string declared)
+    {
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths),
+            [.. Tree, file],
+            path => path == file ? source : Read(path)).ToList();
+
+        var violation = violations.ShouldHaveSingleItem();
+        violation.ShouldStartWith($"publish.yml's on.pull_request.paths miss {file}, which declares {declared}: ");
+        violation.ShouldContain("Service Bus subscription");
+    }
+
+    // A record is a class to the AppHost (MessagingTopology), positional or not, written record or record class.
+    [Theory]
+    [InlineData("public sealed record AccountDeletedConsumer(IDispatcher Dispatcher);")]
+    [InlineData("public sealed record AccountDeletedConsumer\n{\n    public void Handle(AccountDeletedV1 message)\n    {\n    }\n}")]
+    [InlineData("public sealed record class AccountDeletedConsumer(IDispatcher Dispatcher);")]
+    public void A_consumer_declared_as_a_record_is_refused_naming_the_file_and_the_type(string source)
+    {
+        const string file = "src/Modules/Organisation/Organisation.Application/Erasure/ErasureReactions.cs";
+
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths),
+            [.. Tree, file],
+            path => path == file ? source : Read(path)).ToList();
+
+        var violation = violations.ShouldHaveSingleItem();
+        violation.ShouldStartWith($"publish.yml's on.pull_request.paths miss {file}, which declares the consumer AccountDeletedConsumer: ");
+        violation.ShouldContain("Service Bus subscription");
+    }
+
+    // A record struct is no class, so the AppHost takes none as a consumer, whatever its name.
+    [Theory]
+    [InlineData("public record struct ErasureProgressConsumer(int Remaining);")]
+    [InlineData("public readonly record struct ErasureProgressConsumer(int Remaining);")]
+    public void A_record_struct_named_like_a_consumer_is_not_refused(string source)
+    {
+        const string file = "src/Modules/Organisation/Organisation.Application/Erasure/ErasureProgress.cs";
+
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish(FinalPaths),
+            [.. Tree, file],
+            path => path == file ? source : Read(path)).ToList();
+
+        violations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_pattern_that_matches_a_file_declaring_a_consumer_is_not_refused()
+    {
+        const string file = "src/Modules/Catalog/Catalog.Application/Consumers/CourseVersionRetiredV1Consumer.Retired.cs";
+        const string source = "public sealed partial class CourseVersionRetiredV1Consumer\n{\n}";
+
+        var violations = PublishRunsWhereThePublishedModelCanChange.Violations(
+            Publish([.. FinalPaths, "src/Modules/*/*.Application/**/*Consumer.*.cs"]),
+            [.. Tree, file],
+            path => path == file ? source : Read(path)).ToList();
+
+        violations.ShouldBeEmpty();
+    }
+
+    /// <summary>A file of the tree's text: what <see cref="Sources"/> holds for it, or nothing.</summary>
+    private static string Read(string file) => Sources.GetValueOrDefault(file, string.Empty);
 
     private static YamlNode Publish(IEnumerable<string> paths) => Publish("branches: [main]", paths);
 

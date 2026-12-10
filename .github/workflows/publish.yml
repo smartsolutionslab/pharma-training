@@ -12,9 +12,11 @@ on:
     branches: [main]
   # Only a change to what the published model is built from (#783, PublishRunsWhereThePublishedModelCanChange). The
   # AppHost's build compiles every module's Application and Domain projects, Contracts, Kernel and BuildingBlocks, but
-  # only consumers and integration events reach the Bicep; neither the build nor the publish builds a service host,
-  # the edge, the MigrationRunner or an Infrastructure or Api project. GitHub may skip the filter for a pull request
-  # of more than 300 changed files; main publishes it then.
+  # only consumers and integration events reach the Bicep, read from the assemblies the Application projects name;
+  # neither the build nor the publish builds a service host, the edge, the MigrationRunner or an Infrastructure or Api
+  # project. GitHub compares the filter with a pull request's first 300 changed files alone, so a pull request whose
+  # matching files lie beyond them may not run this workflow; main publishes every commit, so it catches what such a
+  # pull request misses.
   pull_request:
     paths:
       # The published model itself, its realm, Keycloak image and network files included.
@@ -29,11 +31,18 @@ on:
       - 'src/MigrationRunner/**'
       # Each integration event is a Service Bus topic of the Bicep (docs/adr/0053).
       - 'src/Contracts/**'
-      # Each consumer is a Service Bus subscription of the Bicep, with its role assignments (docs/adr/0053). No other
-      # file of a module is listed, so a change to a module's other code starts no publish.
+      # Each consumer is a Service Bus subscription of the Bicep, with its role assignments (docs/adr/0053). The AppHost
+      # takes a consumer by its class's name, not its file's, so the rule refuses a file of another name that declares
+      # one until a pattern matches it. No other code of a module is listed, so a change to a module's other code
+      # starts no publish.
       - 'src/Modules/*/*.Application/**/*Consumer.cs'
-      # The root's build settings, and the Aspire package versions that write the Bicep. Root only:
-      # src/Modules/Directory.Build.props decides how modules build, not which consumers exist.
+      # The modules' build settings: they give every module's Application its AssemblyName, the name by which the
+      # AppHost finds the assembly whose consumers it reads.
+      - 'src/Modules/Directory.Build.props'
+      # Each module's Application project: the AppHost builds it and reads the consumers of the assembly it names, and
+      # a project may set its own AssemblyName.
+      - 'src/Modules/*/*.Application/*.Application.csproj'
+      # The root's build settings, and the Aspire package versions that write the Bicep.
       - 'Directory.*'
       # The SDK that builds the AppHost.
       - 'global.json'
@@ -57,7 +66,10 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Each publish has a limit of its own, 5 minutes where one took 2 to 4 seconds (run 48567066246), so a hung
+    # staging publish fails its step and production's still run. The job's limit holds both chains' four publishes at
+    # their limits, 20 minutes, and 10 more for the rest, which took about 80 seconds in that run.
+    timeout-minutes: 30
     # A placeholder for every parameter both environments declare without a default. The Bicep declares each one and
     # never holds its value, so a placeholder changes nothing it writes. Aspire's (13.6.5 and 17.0) `publish
     # --non-interactive` writes the Bicep without them; they guard against a CLI that prompts for a missing value, as the
@@ -99,6 +111,7 @@ jobs:
       # in $GITHUB_ENV, which production's publish would read too (DeployWorkflowSetsEveryPublishedParameter).
       - name: Publish staging
         id: publish-staging
+        timeout-minutes: 5
         env:
           Parameters__mailpit-ui-auth: placeholder:placeholder
         run: |
@@ -106,6 +119,7 @@ jobs:
       # The same commit must write the same Bicep every time, or a deploy changes what nobody changed.
       - name: Publish staging again
         id: publish-staging-again
+        timeout-minutes: 5
         env:
           Parameters__mailpit-ui-auth: placeholder:placeholder
         run: |
@@ -117,7 +131,9 @@ jobs:
       # service, Keycloak, the broker), so compiling main.bicep alone would skip exactly the modules this AppHost customises.
       # One bicep process compiles them all, in seconds where `az bicep build` per file took minutes, and its pattern must
       # reach every one: as many .json files come out as .bicep files went in. --pattern needs --outdir; with --stdout it
-      # prints nothing.
+      # prints nothing. The runner's image has bicep on its PATH (0.49.2 in run 48567066246); where it has none,
+      # `az bicep install` puts the latest release in ~/.azure/bin, or keeps the one already there, and that one
+      # compiles. Its version is printed either way.
       - name: Staging's Bicep compiles
         run: |
           inputs="$(find publish/staging/first -name '*.bicep' | wc -l)"
@@ -125,8 +141,13 @@ jobs:
             echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
             exit 1
           fi
-          bicep --version
-          bicep build --pattern 'publish/staging/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/staging"
+          bicep="$(command -v bicep || true)"
+          if [ -z "$bicep" ]; then
+            az bicep install
+            bicep="$HOME/.azure/bin/bicep"
+          fi
+          "$bicep" --version
+          "$bicep" build --pattern 'publish/staging/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/staging"
           outputs="$(find "$RUNNER_TEMP/bicep/staging" -name '*.json' | wc -l)"
           echo "Compiled $outputs of $inputs Bicep files."
           if [ "$outputs" -ne "$inputs" ]; then
@@ -144,6 +165,7 @@ jobs:
       - name: Publish production
         id: publish-production
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 5
         env:
           Parameters__smtp-host: placeholder
           Parameters__smtp-username: placeholder
@@ -153,6 +175,7 @@ jobs:
       - name: Publish production again
         id: publish-production-again
         if: ${{ !cancelled() && steps.publish-production.outcome == 'success' }}
+        timeout-minutes: 5
         env:
           Parameters__smtp-host: placeholder
           Parameters__smtp-username: placeholder
@@ -171,8 +194,13 @@ jobs:
             echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
             exit 1
           fi
-          bicep --version
-          bicep build --pattern 'publish/production/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/production"
+          bicep="$(command -v bicep || true)"
+          if [ -z "$bicep" ]; then
+            az bicep install
+            bicep="$HOME/.azure/bin/bicep"
+          fi
+          "$bicep" --version
+          "$bicep" build --pattern 'publish/production/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/production"
           outputs="$(find "$RUNNER_TEMP/bicep/production" -name '*.json' | wc -l)"
           echo "Compiled $outputs of $inputs Bicep files."
           if [ "$outputs" -ne "$inputs" ]; then

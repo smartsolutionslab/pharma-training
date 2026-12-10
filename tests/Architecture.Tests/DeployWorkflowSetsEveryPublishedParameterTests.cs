@@ -220,6 +220,55 @@ public class DeployWorkflowSetsEveryPublishedParameterTests
         violations.ShouldBeEmpty();
     }
 
+    // A line whose first non-blank character is '#' is a comment: the rule reads text, not shell, and skips it.
+    [Theory]
+    [InlineData("")]
+    [InlineData("    ")]
+    public void A_commented_out_publish_publishes_nothing(string indent)
+    {
+        var publish = Parse($$$"""
+            name: publish
+            jobs:
+              publish:
+                runs-on: ubuntu-latest
+                steps:
+                  - name: Publish staging
+                    run: |
+                      echo "Staging is not published while its relay is replaced."
+                      {{{indent}}}# "$HOME/.aspire/bin/aspire" publish -e staging -o publish/staging/first --no-build
+                  - name: Publish production
+                    run: |
+                      "$HOME/.aspire/bin/aspire" publish -e production -o publish/production/first --no-build
+            """);
+
+        var violations = DeployWorkflowSetsEveryPublishedParameter.Violations(publish, Deploy([], []), []).ToList();
+
+        violations.ShouldBe(["publish.yml never publishes 'staging', which deploy.yml deploys; nothing checks its Bicep or names its parameters."]);
+    }
+
+    [Fact]
+    public void A_commented_out_publish_whose_environment_cannot_be_read_is_not_refused()
+    {
+        const string yaml = """
+            name: publish
+            jobs:
+              publish:
+                runs-on: ubuntu-latest
+                steps:
+                  - name: Publish staging
+                    run: |
+                      # "$HOME/.aspire/bin/aspire" publish -e "${{ matrix.environment }}" -o publish/chosen --no-build
+                      "$HOME/.aspire/bin/aspire" publish -e staging -o publish/staging/first --no-build
+                  - name: Publish production
+                    run: |
+                      "$HOME/.aspire/bin/aspire" publish -e production -o publish/production/first --no-build
+            """;
+
+        var violations = DeployWorkflowSetsEveryPublishedParameter.Violations(Parse(yaml), Deploy([], []), []).ToList();
+
+        violations.ShouldBeEmpty();
+    }
+
     [Fact]
     public void One_job_that_publishes_each_environment_with_its_own_placeholders_passes()
     {
@@ -390,6 +439,40 @@ public class DeployWorkflowSetsEveryPublishedParameterTests
         violations.ShouldContain(violation => violation.StartsWith(
             "deploy.yml job 'production' does not set Parameters__frontend-url, which publish.yml sets",
             StringComparison.Ordinal));
+    }
+
+    // A script may write what it names to $GITHUB_ENV, which every later step reads, so it counts for every environment,
+    // whichever the step publishes.
+    [Theory]
+    [InlineData("staging")]
+    [InlineData("production")]
+    public void A_parameter_a_step_script_names_is_required_of_every_deploy_job(string environment)
+    {
+        const string named = "env \"Parameters__mailpit-ui-auth=placeholder:placeholder\" ";
+        var staging = environment == "staging" ? named : string.Empty;
+        var production = environment == "production" ? named : string.Empty;
+        var publish = Parse($$$"""
+            name: publish
+            jobs:
+              publish:
+                runs-on: ubuntu-latest
+                steps:
+                  - name: Publish staging
+                    run: |
+                      {{{staging}}}"$HOME/.aspire/bin/aspire" publish -e staging -o publish/staging/first --no-build
+                  - name: Publish production
+                    run: |
+                      {{{production}}}"$HOME/.aspire/bin/aspire" publish -e production -o publish/production/first --no-build
+            """);
+
+        var violations = DeployWorkflowSetsEveryPublishedParameter.Violations(publish, Deploy([], []), []).ToList();
+
+        violations.ShouldBe(
+            [
+                "deploy.yml job 'staging' does not set Parameters__mailpit-ui-auth, which publish.yml sets for staging.",
+                "deploy.yml job 'production' does not set Parameters__mailpit-ui-auth, which publish.yml sets for production.",
+            ],
+            ignoreOrder: true);
     }
 
     [Fact]
