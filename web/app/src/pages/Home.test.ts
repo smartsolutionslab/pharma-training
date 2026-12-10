@@ -372,6 +372,18 @@ test('while the host has not answered, each block is busy and shows skeletons in
   expect(block.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
 });
 
+// #692: a manager who may manage the members but not assign courses sees the team's state, but no action the host would
+// refuse. The backend's policy decides (canAssignCourses), the page only follows it.
+test('a manager without the capability to assign courses is not offered to assign one', async () => {
+  host.matrix = matrixOf(0, 0, 0);
+  answer([{ ...managerOfMarkt, canAssignCourses: false }]);
+  renderHome('developer');
+
+  const team = within(await screen.findByRole('region', { name: t('home.team.title') }));
+  expect(await team.findByText('Ihrem Team ist noch keine Pflichtschulung zugewiesen.')).toBeInTheDocument();
+  expect(team.queryByRole('link', { name: 'Schulung zuweisen' })).not.toBeInTheDocument();
+});
+
 test('with nothing to show, each block says so in an empty state', async () => {
   host.myCourses = [];
   host.matrix = matrixOf(0, 0, 0);
