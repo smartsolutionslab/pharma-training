@@ -283,3 +283,5 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
 
     private bool Predates(Timestamp issuedAt) => Follows is null ? issuedAt < AssignedAt : issuedAt <= AssignedAt;
 }
+
+// verify #782: a change to one module; this pull request is never merged.
