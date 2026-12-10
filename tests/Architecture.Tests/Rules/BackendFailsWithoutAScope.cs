@@ -7,8 +7,9 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// A pull request's CI runs only what its change affects (#782, docs/adr/0066): a job of <c>ci.yml</c> runs
 /// <c>.github/scripts/affected.sh</c>, and the backend's test jobs run only when its <c>backend</c> output is true.
 /// <c>backend</c> is the check the board and the review step watch, and a job whose need failed is skipped, which a
-/// required check counts as passed. So <c>backend</c> needs the job that computes the scope, runs <c>always()</c>, and
-/// has a step that reads that job's result, so it fails when the scope could not be computed. That step has no
+/// required check counts as passed. So <c>backend</c> needs the job that computes the scope, runs under exactly
+/// <c>always()</c>, and has a step that reads that job's result, so it fails when the scope could not be computed.
+/// That step has no
 /// <c>if:</c> or exactly <c>always()</c>, and no <c>continue-on-error</c> but false: under any other condition, which a
 /// failed or skipped scope job can make false (<c>always() &amp;&amp; …</c> included), the step may be skipped, and a
 /// step that continues on error cannot fail; either way <c>backend</c> passes. And <c>backend</c> needs every job the
@@ -23,7 +24,7 @@ public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
 
     private const string Backend = "backend";
 
-    public string Description => "ci.yml's backend job needs the job that runs affected.sh, runs always(), fails unless that job succeeded in a step with no if: but always() and no continue-on-error, and needs every job gated on its backend output.";
+    public string Description => "ci.yml's backend job needs the job that runs affected.sh, runs under always() alone, fails unless that job succeeded in a step with no if: but always() and no continue-on-error, and needs every job gated on its backend output.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
@@ -58,8 +59,7 @@ public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
         }
 
         List<string> violations = [];
-        var always = Workflows.Scalar(backend, "if")?.Contains("always()", StringComparison.Ordinal) == true;
-        if (!always)
+        if (!IsAlways(Workflows.Scalar(backend, "if")))
         {
             violations.Add($"{Workflow}: {Backend} has no `if: ${{{{ always() }}}}`, so a failed {scope} skips it, and a skipped required check counts as passed.");
         }
