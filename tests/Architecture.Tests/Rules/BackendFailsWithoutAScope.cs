@@ -29,6 +29,14 @@ public sealed partial class BackendFailsWithoutAScope : IArchitectureRule
         var (workflow, problem) = Workflows.Load(Workflow);
         if (workflow is null) return [problem!];
 
+        return Violations(workflow);
+    }
+
+    /// <summary>The violations in a workflow read as YAML, named as <see cref="Workflow"/>.</summary>
+    public static IEnumerable<string> Violations(YamlMappingNode workflow)
+    {
+        Ensure.That(workflow).IsNotNull();
+
         var jobs = Workflows.Jobs(workflow).ToList();
         var scopeJobs = jobs.Where(job => RunsTheScript(job.Job)).Select(job => job.Id).ToList();
         if (scopeJobs.Count == 0)
