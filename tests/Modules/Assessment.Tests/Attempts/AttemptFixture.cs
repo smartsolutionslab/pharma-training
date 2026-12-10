@@ -10,6 +10,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.Ge
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
@@ -157,8 +158,8 @@ internal sealed class AttemptFixture
         ChangeAsync(examination =>
         {
             examination.StartAttempt(AttemptId.New(), [Q1, Q2], Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Answer(Q1, q1, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Answer(Q2, q2, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
+            examination.Answer(Q1, q1, Answerables.Of(Definition), Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
+            examination.Answer(Q2, q2, Answerables.Of(Definition), Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
             examination.Submit(Definition, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
         });
 
