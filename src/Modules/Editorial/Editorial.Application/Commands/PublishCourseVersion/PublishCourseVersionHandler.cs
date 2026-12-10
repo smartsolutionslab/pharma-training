@@ -42,10 +42,18 @@ public sealed class PublishCourseVersionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => PublishAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
-        var version = found.Value;
+    private async Task<Result<Unit, ApiError>> PublishAsync(
+        CourseVersion version,
+        PublishCourseVersion command,
+        CancellationToken cancellationToken)
+    {
         var predecessors = await versions.ListPublishedForUpdateAsync(version.Course, cancellationToken);
 
         var published = version.Publish(command.Editor, review.Policy, Timestamp.From(time.GetUtcNow()));
@@ -79,9 +87,6 @@ public sealed class PublishCourseVersionHandler(
         }
 
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
         return Success(Unit.Value);
     }
