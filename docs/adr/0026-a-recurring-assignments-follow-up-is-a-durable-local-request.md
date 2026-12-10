@@ -1,6 +1,6 @@
 # 0026: A recurring assignment's follow-up is a durable local request
 
-**Status:** Accepted (#31). The owner-side default on #31 stands: a retired course still gets its follow-up. Amended by ADR 0064 (#678): the follow-up holds its learner in the pharmacy before it reads the membership, which closes the window accepted below.
+**Status:** Accepted (#31). The owner-side default on #31 stands: a retired course still gets its follow-up. Amended by ADR 0064 (#678): the follow-up holds its learner in the pharmacy before it reads the membership, which closes the window accepted below, and two deliveries handled at once now run one after the other (D3).
 
 ## Context
 
@@ -31,5 +31,6 @@
 - One contract (`AssignmentFollowUpRequestedV1`, local to the Compliance service), one consumer, one nullable column with a unique index, and migration `AddAssignmentFollowsAssignment`. The broker's topology and the broker users (ADR 0011) do not change; `AssignmentCompletedV1` stays public.
 - Accepted: a check-then-insert window remains between the consumer's membership check and its commit. A `MembershipEndedV1` whose sweep runs inside it leaves the follow-up active, as `AssignCourseHandler` already accepts; a manager withdraws it. Closing it would need a lock per learner and pharmacy across both consumers.
   - **Amended by ADR 0064 (#678):** the window is closed. `AssignmentFollowUpRequestedV1Consumer`, `AssignCourseHandler` and `MembershipEndedV1Consumer` each hold the person in the pharmacy (`IMemberStore.HoldMembershipsAsync`, a transaction-scoped advisory lock) before they read the membership. The follow-up holds its learner after `HasFollowUpAsync`: an ending either committed before and is read, so no follow-up is created, or waits until the follow-up is saved and then cancels it. A hold waited for past its 5 s bound throws, and the request is retried.
+  - **This changes D3 too:** two deliveries handled at once no longer both insert. The hold makes them run one after the other, and the one that waited asks `HasFollowUpAsync` again once it holds the learner, finds the other's follow-up and returns without logging, as a redelivery does. The early `HasFollowUpAsync` stays, so a redelivery returns without taking the hold. The unique index stays as the second line, for a writer that takes no hold (a replica of the old revision during a rolling update).
 - Accepted: a request handled only after a dead-letter replay months later may make a follow-up due in the past, shown truthfully as Overdue. `FollowUp` does not refuse a past due date, because the obligation exists from the completion on.
 - Numbering: `0026`, since `0024` and `0025` are held by other branches.
