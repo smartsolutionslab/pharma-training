@@ -3,10 +3,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Queries.GetComplianceMatrix;
 
 /// <summary>
-/// The matrix's cells counted, how many of them are compliant today and how many overdue. An open, in-progress or
-/// locked cell is compliant, an overdue one is not, and a completed one (late or not) is compliant while today is on or
-/// before its valid-until day. The compliance rate is the share of compliant cells; without a cell there is no rate. A
-/// cell is open until it is completed (open, in progress, locked or overdue), as a learner's active assignments are.
+/// The matrix's cells counted, how many of them are compliant today (<see cref="AssignmentStates"/>), how many overdue
+/// and how many open. The compliance rate is the share of compliant cells; without a cell there is no rate.
 /// </summary>
 public sealed record AssignmentTally(
     int Assignments,
@@ -30,7 +28,7 @@ public sealed record AssignmentTally(
         foreach (var cell in cells)
         {
             assignments++;
-            if (IsCompliant(cell, today))
+            if (cell.State.IsCompliantOn(today, cell.ValidUntil))
             {
                 compliant++;
             }
@@ -40,7 +38,7 @@ public sealed record AssignmentTally(
                 overdue++;
             }
 
-            if (IsOpen(cell))
+            if (cell.State.IsOpen)
             {
                 open++;
             }
@@ -52,16 +50,4 @@ public sealed record AssignmentTally(
             overdue,
             open);
     }
-
-    private static bool IsCompliant(
-        ComplianceMatrixCell cell,
-        CalendarDate today) => cell.State switch
-        {
-            AssignmentState.Open or AssignmentState.InProgress or AssignmentState.Locked => true,
-            AssignmentState.Completed or AssignmentState.CompletedLate => cell.ValidUntil is { } validUntil && today <= validUntil,
-            _ => false,
-        };
-
-    private static bool IsOpen(ComplianceMatrixCell cell) =>
-        cell.State is AssignmentState.Open or AssignmentState.InProgress or AssignmentState.Locked or AssignmentState.Overdue;
 }

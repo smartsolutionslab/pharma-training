@@ -131,7 +131,7 @@ public class PharmacyCoverageTests
         var membership = Invite(pharmacy, AnnaMail);
         pharmacy.RevokeInvitation(membership);
 
-        pharmacy.RevokeInvitation(membership).Error.ShouldBeOfType<NoOpenInvitation>();
+        pharmacy.RevokeInvitation(membership).Error.Value.ShouldBeOfType<NoOpenInvitation>();
     }
 
     [Fact]
@@ -155,11 +155,14 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var founder = pharmacy.Memberships.Single().Id;
 
-        pharmacy.RenewInvitation(founder, Now, InvitationMailLimits.Default).Error.ShouldBeOfType<NoOpenInvitation>();
+        pharmacy.RenewInvitation(
+            founder,
+            Now,
+            InvitationMailLimits.Default).Error.Value.ShouldBeOfType<NoOpenInvitation>();
         pharmacy.RenewInvitation(
             MembershipId.New(),
             Now,
-            InvitationMailLimits.Default).Error.ShouldBeOfType<NoOpenInvitation>();
+            InvitationMailLimits.Default).Error.Value.ShouldBeOfType<NoOpenInvitation>();
     }
 
     [Fact]
@@ -199,8 +202,8 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var invited = Invite(pharmacy, AnnaMail);
 
-        pharmacy.EndMembership(MembershipId.New(), Now).Error.ShouldBeOfType<NoActiveMembership>();
-        pharmacy.EndMembership(invited, Now).Error.ShouldBeOfType<NoActiveMembership>();
+        pharmacy.EndMembership(MembershipId.New(), Now).Error.Value.ShouldBeOfType<NoActiveMembership>();
+        pharmacy.EndMembership(invited, Now).Error.Value.ShouldBeOfType<NoActiveMembership>();
     }
 
     [Fact]
@@ -262,7 +265,7 @@ public class PharmacyCoverageTests
         pharmacy.ChangeMembership(
             MembershipId.New(),
             JobFunction.Pta,
-            MembershipRole.Employee).Error.ShouldBeOfType<NoActiveMembership>();
+            MembershipRole.Employee).Error.Value.ShouldBeOfType<NoActiveMembership>();
     }
 
     [Fact]

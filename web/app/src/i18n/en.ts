@@ -1103,6 +1103,8 @@ export const en: MessageSchema = {
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',
       'concurrent-save': 'Another change to your test was saved at the same moment; nothing was saved. Try again.',
+      'completion-predates-exhaustion':
+        'You completed the content before the test was locked, so it unlocks no new attempts. Work through the chapters again.',
       'examination-not-found': 'This test does not exist for you.',
       'examination-not-unlocked': 'The test is not unlocked at the moment. Reload the page to see where you stand.',
       'identity-incomplete': 'Your sign-in names no person. Please sign in again.',

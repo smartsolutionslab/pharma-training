@@ -7,6 +7,7 @@ using SmartSolutionsLab.PharmaTraining.Contracts.Learning;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
 
@@ -404,7 +405,7 @@ public class ContentCompletedV1ConsumerTests
     {
         var now = Timestamp.From(time.GetUtcNow());
         examination.StartAttempt(AttemptId.New(), [Question], now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [chosen], now).IsSuccess.ShouldBeTrue();
+        examination.Answer(Question, [chosen], Answerables.Of(definition), now).IsSuccess.ShouldBeTrue();
         return examination.Submit(definition, now).Value;
     }
 }

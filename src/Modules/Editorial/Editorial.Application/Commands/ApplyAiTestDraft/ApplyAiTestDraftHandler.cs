@@ -23,22 +23,29 @@ public sealed class ApplyAiTestDraftHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        var applied = await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => ApplyAsync(version, cancellationToken),
+            cancellationToken);
+        if (applied.IsFailure) return Failure(applied.Error);
 
-        var version = found.Value;
+        return Success(applied.Value.ToDto());
+    }
+
+    private async Task<Result<AppliedTestDraft, ApiError>> ApplyAsync(
+        CourseVersion version,
+        CancellationToken cancellationToken)
+    {
         var draft = await TestDrafter.DraftAsync(model, version, cancellationToken);
         if (draft.IsFailure) return Failure(draft.Error);
 
         var applied = version.ApplyAiTestDraft(draft.Value.Questions, QuestionId.New, AnswerOptionId.New);
         if (applied.IsFailure) return Failure(CourseVersionFailures.From(applied.Error));
 
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
         return Success(new AppliedTestDraft(
             applied.Value,
             draft.Value.LeftOutChapters,
-            draft.Value.TruncatedChapters).ToDto());
+            draft.Value.TruncatedChapters));
     }
 }

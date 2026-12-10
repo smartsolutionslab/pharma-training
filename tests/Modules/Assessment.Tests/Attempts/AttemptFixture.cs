@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.AnswerQuestion;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.StartAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.SubmitAttempt;
@@ -7,9 +9,11 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetAttemptResult;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetCurrentAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetExaminationBySession;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetStartedAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
@@ -41,6 +45,7 @@ internal sealed class AttemptFixture
         Store = new InMemoryAssessmentAggregateStore(Steps);
         UnitOfWork = new RecordingAssessmentUnitOfWork(Steps);
         Announced = new InMemoryAnnouncedEvents(Steps);
+        Views = new InMemoryExaminationViews(Store);
     }
 
     public List<string> Steps { get; } = [];
@@ -50,6 +55,9 @@ internal sealed class AttemptFixture
     public InMemoryAssessmentAggregateStore Store { get; }
 
     public InMemoryTestDefinitionCopies Copies { get; } = new();
+
+    /// <summary>The examinations' views over <see cref="Store"/>'s streams, as the inline projection keeps them.</summary>
+    public InMemoryExaminationViews Views { get; }
 
     public RecordingAssessmentUnitOfWork UnitOfWork { get; }
 
@@ -157,10 +165,20 @@ internal sealed class AttemptFixture
         ChangeAsync(examination =>
         {
             examination.StartAttempt(AttemptId.New(), [Q1, Q2], Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Answer(Q1, q1, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
-            examination.Answer(Q2, q2, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
+            examination.Answer(Q1, q1, Answerables.Of(Definition), Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
+            examination.Answer(Q2, q2, Answerables.Of(Definition), Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
             examination.Submit(Definition, Timestamp.From(Now)).IsSuccess.ShouldBeTrue();
         });
+
+    /// <summary>The fixture's stores and clock as the host's container holds them, for the use cases a real dispatcher resolves.</summary>
+    public IServiceCollection Register(IServiceCollection services)
+    {
+        services.AddSingleton<IAssessmentAggregateStore>(Store);
+        services.AddSingleton<ITestDefinitionCopies>(Copies);
+        services.AddSingleton<IExaminationViews>(Views);
+        services.AddSingleton<TimeProvider>(Time);
+        return services;
+    }
 
     public IReadOnlyList<IDomainEvent> Stream() => Store.Streams[Examination.Value];
 
@@ -199,6 +217,13 @@ internal sealed class AttemptFixture
     public Task<Result<AssessmentAttemptDto, ApiError>> CurrentAttemptAsync(Guid? by = null) =>
         new GetCurrentAttemptHandler(Store, Copies).HandleAsync(
             new GetCurrentAttempt(Examination.Value, by ?? Learner.Value),
+            Token);
+
+    public Task<Result<AssessmentStartedAttemptDto, ApiError>> StartedAttemptAsync(
+        AttemptId attempt,
+        Guid? by = null) =>
+        new GetStartedAttemptHandler(Views, Store, Copies).HandleAsync(
+            new GetStartedAttempt(Examination.Value, attempt.Value, by ?? Learner.Value),
             Token);
 
     public Task<Result<AssessmentAttemptResultDto, ApiError>> ResultAsync(

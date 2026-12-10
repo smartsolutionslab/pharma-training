@@ -25,9 +25,6 @@ public static class ChapterUploads
 
     private const string VideoContentType = "video/mp4";
 
-    /// <summary>The length of a Guid in its "D" format, <c>xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx</c>.</summary>
-    private const int GuidLength = 36;
-
     /// <summary>Where an MP4's first box names its type, <c>ftyp</c>: after the box's four-byte size.</summary>
     private const int BoxTypeOffset = 4;
 
@@ -65,7 +62,7 @@ public static class ChapterUploads
         ChapterKind kind)
     {
         Ensure.That(version).IsNotNull();
-        return BlobName.From($"{PrefixOf(version)}{Guid.CreateVersion7():D}{ExtensionOf(TakingAFile(kind))}");
+        return IssuedUploads.NameFor(PrefixOf(version), ExtensionOf(TakingAFile(kind)));
     }
 
     /// <summary>Whether the file is a name <see cref="NameFor"/> issues for the version and kind, exactly.</summary>
@@ -79,13 +76,7 @@ public static class ChapterUploads
 
         if (kind is not (ChapterKind.Pdf or ChapterKind.Video)) return false;
 
-        var prefix = PrefixOf(version);
-        var extension = ExtensionOf(kind);
-        var name = file.Value;
-        return name.Length == prefix.Length + GuidLength + extension.Length
-            && name.StartsWith(prefix, StringComparison.Ordinal)
-            && name.EndsWith(extension, StringComparison.Ordinal)
-            && IsIssuedGuid(name.Substring(prefix.Length, GuidLength));
+        return IssuedUploads.IsIssued(file, PrefixOf(version), ExtensionOf(kind));
     }
 
     /// <summary>The content type the browser uploads a file of the kind with.</summary>
@@ -130,32 +121,16 @@ public static class ChapterUploads
 
         if (!IsIssuedFor(file, version, kind)) return Failure(CourseVersionFailures.InvalidChapterFile());
 
-        // An issued name is a blob name: the module wrote it.
-        var stored = await blobs.FindAsync(BlobName.From(file.Value), cancellationToken);
-        if (!stored.HasValue) return Failure(CourseVersionFailures.UploadNotFound());
-
-        if (!IsWhatTheKindTakes(stored.Value, kind)) return Failure(CourseVersionFailures.UploadNotAccepted());
-
-        // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
-        var start = await blobs.ReadStartAsync(stored.Value, SignatureLength, cancellationToken);
-        if (!StartsAsTheKindDoes(start.Span, kind)) return Failure(CourseVersionFailures.UploadNotAccepted());
-
-        return Success(stored.Value);
-    }
-
-    private static bool IsWhatTheKindTakes(
-        StoredBlob blob,
-        ChapterKind kind)
-    {
-        var mediaType = blob.ContentType.Split(';', 2)[0].Trim();
-        // A read URL serves the blob with the disposition and encoding its uploader set: the module sets those, not the uploader.
-        return blob.IsBlockBlob
-            && !blob.IsCopy
-            && blob.ContentDisposition is null
-            && blob.ContentEncoding is null
-            && blob.Length > 0
-            && blob.Length <= MaxBytesOf(kind)
-            && string.Equals(mediaType, ContentTypeOf(kind), StringComparison.OrdinalIgnoreCase);
+        return await IssuedUploads.AcceptAsync(
+            blobs,
+            file,
+            new ExpectedUpload(
+                ContentTypeOf(kind),
+                MaxBytesOf(kind),
+                SignatureLength,
+                start => StartsAsTheKindDoes(start.Span, kind)),
+            CourseVersionFailures.UploadNotAccepted(),
+            cancellationToken);
     }
 
     private static bool StartsAsTheKindDoes(
@@ -181,13 +156,6 @@ public static class ChapterUploads
             "Only a PDF or video chapter has a file.");
         return kind;
     }
-
-    /// <summary>A Guid as <see cref="NameFor"/> writes it, in lower case: "D" parsing alone would take upper case too.</summary>
-    private static bool IsIssuedGuid(string segment) =>
-        Guid.TryParseExact(segment, "D", out var parsed) && string.Equals(
-            segment,
-            parsed.ToString("D"),
-            StringComparison.Ordinal);
 
     private static string PrefixOf(CourseVersionId version) => $"{Prefix}/{version.Value:D}/";
 
