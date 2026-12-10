@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Compliance;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -54,7 +52,7 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         var held = await members.HoldMembershipsAsync(completed.Pharmacy, [completed.Learner], cancellationToken);
         if (held.IsFailure)
         {
-            throw new InvalidOperationException($"The follow-up of assignment {id} waited past the lock timeout for its learner's hold in pharmacy {completed.Pharmacy.Value} (SqlState {SqlState(held.Error)}); the request is tried again.");
+            throw new InvalidOperationException($"The follow-up of assignment {id} waited past the lock timeout for its learner's hold in pharmacy {completed.Pharmacy.Value} (SqlState {held.Error.SqlState()}); the request is tried again.");
         }
 
         // Another delivery of the request that held the learner first saved the follow-up while this one waited.
@@ -96,13 +94,6 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
 
         await unitOfWork.CommitAsync(cancellationToken);
     }
-
-    /// <summary>The SqlState PostgreSQL ended the hold with; a hold never answers a row version that moved on.</summary>
-    private static string SqlState(LostRace race) => race switch
-    {
-        SaveDeadlocked deadlocked => deadlocked.SqlState,
-        VersionMovedOn => throw new UnreachableException("A hold answered a row version that moved on."),
-    };
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No follow-up of assignment {Assignment}: the learner is no longer a member of pharmacy {Pharmacy}.")]
     private static partial void LogLearnerLeft(
