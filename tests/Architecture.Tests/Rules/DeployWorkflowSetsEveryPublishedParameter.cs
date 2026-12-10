@@ -11,14 +11,15 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// <para>
 /// One publish job publishes both environments (#783), and each <c>aspire publish</c> in a step's script names the
 /// environment it publishes: <c>-e production</c> or <c>--environment=production</c>, quoted or not, on one line or
-/// over lines continued with <c>\</c>. What one environment declares alone (staging's Mailpit, production's relay,
-/// #130) sits in the <c>env</c> of the steps that publish that environment, and only that environment's deploying job
-/// must set it. Everything else publish.yml sets is required of every deploying job: the workflow's and every job's
-/// <c>env</c>, the <c>env</c> of every step that publishes no environment, whatever its <c>if:</c>, and every
-/// parameter any script names, since a script may write it to <c>$GITHUB_ENV</c>, which every later step reads. So a
-/// placeholder is never written there; a publish whose environment this rule cannot read (a matrix's, a variable's, or
-/// none, which the CLI takes as Production) is refused rather than guessed; and publish.yml publishes exactly the
-/// environments deploy.yml deploys, no fewer and no more.
+/// over lines continued with <c>\</c>; a line whose first non-blank character is <c>#</c> is a comment and publishes
+/// nothing. What one environment declares alone (staging's Mailpit, production's relay, #130) sits in the <c>env</c>
+/// of the steps that publish that environment, and only that environment's deploying job must set it. Everything else
+/// publish.yml sets is required of every deploying job: the workflow's and every job's <c>env</c>, the <c>env</c> of
+/// every step that publishes no environment, whatever its <c>if:</c>, and every parameter any script names, since a
+/// script may write it to <c>$GITHUB_ENV</c>, which every later step reads. So a placeholder is never written there;
+/// a publish whose environment this rule cannot read (a matrix's, a variable's, or none, which the CLI takes as
+/// Production) is refused rather than guessed; and publish.yml publishes exactly the environments deploy.yml deploys,
+/// no fewer and no more.
 /// </para>
 /// <para>
 /// A parameter deploy.yml sets by name comes from the environment's secret or variable of the same name in upper snake
@@ -192,6 +193,13 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
     [GeneratedRegex(@"Parameters__[A-Za-z0-9_.${}-]+")]
     private static partial Regex Written();
 
+    /// <summary>
+    /// A line whose first non-blank character is <c>#</c>: a comment, which publishes nothing. The script is read as
+    /// text, not as shell: such a line inside a heredoc counts as one too, and a <c>#</c> after a command does not.
+    /// </summary>
+    [GeneratedRegex(@"^[ \t]*#.*$", RegexOptions.Multiline)]
+    private static partial Regex Comment();
+
     /// <summary>The end of a line continued with <c>\</c>, joined to the next before a command is read.</summary>
     [GeneratedRegex(@"\\\r?\n")]
     private static partial Regex Continuation();
@@ -231,8 +239,10 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
             int index)
         {
             var script = Workflows.Scalar(step, "run") ?? string.Empty;
-            List<List<string>> commands = [.. PublishCommand().Matches(Continuation().Replace(script, " "))
-                .Select(command => Values(command.Value))];
+
+            // A comment line is emptied, not removed, so a command continued onto it ends there, as in shell.
+            var text = Continuation().Replace(Comment().Replace(script, string.Empty), " ");
+            List<List<string>> commands = [.. PublishCommand().Matches(text).Select(command => Values(command.Value))];
             List<string> environments = [.. commands
                 .Where(values => values.Count == 1 && Readable().IsMatch(values[0]))
                 .Select(values => values[0])
