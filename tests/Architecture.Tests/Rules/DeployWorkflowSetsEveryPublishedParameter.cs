@@ -32,6 +32,22 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
             return [$"{deployProblem} It deploys staging and production and must set every parameter publish.yml sets."];
         }
 
+        return Violations(publish, deploy, ModuleNames());
+    }
+
+    /// <summary>
+    /// The violations of <paramref name="publish"/> and <paramref name="deploy"/>, each a workflow's root mapping, where
+    /// <paramref name="modules"/> are the names no deploy.yml parameter may hold.
+    /// </summary>
+    public static IEnumerable<string> Violations(
+        YamlNode publish,
+        YamlNode deploy,
+        IReadOnlyCollection<string> modules)
+    {
+        Ensure.That(publish).IsNotNull();
+        Ensure.That(deploy).IsNotNull();
+        Ensure.That(modules).IsNotNull();
+
         var jobs = Workflows.Jobs(deploy).Where(job => Workflows.Value(job.Job, "environment") is not null).ToList();
         if (jobs.Count == 0) return ["deploy.yml has no job with an environment."];
 
@@ -73,7 +89,6 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
             .Where(condition => EnvironmentComparison().IsMatch(condition) && !EnvironmentGuard().IsMatch(condition))
             .Select(condition => $"publish.yml guards a step by '{condition}', which this rule cannot read; write it as matrix.environment == '<environment>'."));
 
-        var modules = ModuleNames();
         violations.AddRange(Workflows.Jobs(deploy)
             .SelectMany(job => ParametersSet(deploy, job.Job))
             .Distinct(StringComparer.Ordinal)
