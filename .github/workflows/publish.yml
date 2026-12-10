@@ -1,12 +1,58 @@
 name: publish
 
-# Publishes the AppHost for both environments the deploy workflow names, as Bicep, on every pull request and on main
-# (docs/adr/0005): the publish must succeed, its Bicep must compile, and a second publish of the same commit must write the
-# same files. Nothing here signs in to Azure or deploys anything.
+# Publishes the AppHost for both environments the deploy workflow names, as Bicep (docs/adr/0005), on every push to main
+# and on a pull request that changes a file the published model is built from: each publish must succeed, its Bicep must
+# compile, and a second publish of the same commit must write the same files. One job builds the AppHost once and
+# publishes both environments from that build; production's steps run whenever the build succeeded, even after
+# staging's failed, so each environment answers for itself. Nothing here signs in to Azure or deploys anything.
 on:
+  # Every commit of main, whatever it changes, with no paths: what a pull request's filter lets through unpublished
+  # shows here.
   push:
     branches: [main]
+  # Only a change to what the published model is built from (#783, PublishRunsWhereThePublishedModelCanChange). The
+  # AppHost's build compiles every module's Application and Domain projects, Contracts, Kernel and BuildingBlocks, but
+  # only consumers and integration events reach the Bicep, read from the assemblies the Application projects name;
+  # neither the build nor the publish builds a service host, the edge, the MigrationRunner or an Infrastructure or Api
+  # project. GitHub compares the filter with a pull request's first 300 changed files alone, so a pull request whose
+  # matching files lie beyond them may not run this workflow; main publishes every commit, so it catches what such a
+  # pull request misses.
   pull_request:
+    paths:
+      # The published model itself, its realm, Keycloak image and network files included.
+      - 'src/AppHost/**'
+      # The service hosts the AppHost finds, and their Host.csproj's ModuleName, SendsMail, LinksToFrontend,
+      # ManagesAccounts and ActsThroughTheEdge, which decide each app's secrets, variables and role assignments.
+      - 'src/Services/**'
+      # A project of the model by its path.
+      - 'src/Edge/**'
+      # A project of the published model by its path: the migrations job and every service's and Keycloak's init
+      # container.
+      - 'src/MigrationRunner/**'
+      # Each integration event is a Service Bus topic of the Bicep (docs/adr/0053).
+      - 'src/Contracts/**'
+      # Each consumer is a Service Bus subscription of the Bicep, with its role assignments (docs/adr/0053). The AppHost
+      # takes a consumer by its class's name, not its file's, so the rule refuses a file of another name that declares
+      # one until a pattern matches it. No other code of a module is listed, so a change to a module's other code
+      # starts no publish.
+      - 'src/Modules/*/*.Application/**/*Consumer.cs'
+      # The modules' build settings: they give every module's Application its AssemblyName, the name by which the
+      # AppHost finds the assembly whose consumers it reads.
+      - 'src/Modules/Directory.Build.props'
+      # Each module's Application project: the AppHost builds it and reads the consumers of the assembly it names, and
+      # a project may set its own AssemblyName.
+      - 'src/Modules/*/*.Application/*.Application.csproj'
+      # The root's build settings, and the Aspire package versions that write the Bicep.
+      - 'Directory.*'
+      # The SDK that builds the AppHost.
+      - 'global.json'
+      # The Aspire CLI's settings for the repository, which name the AppHost.
+      - 'aspire.config.json'
+      # This workflow.
+      - '.github/workflows/publish.yml'
+      # The deploy path, whose parameters this workflow names: a change to it gets a publish of the same commit.
+      - '.github/workflows/deploy.yml'
+      - '.github/scripts/check-deploy-*'
 
 # One run per workflow and ref. A newer push to a pull request makes the run before it pointless, so it is cancelled;
 # a run on main is never cancelled while it runs (one that is still waiting gives way to the newer push's).
@@ -20,16 +66,16 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        environment: [staging, production]
-    # A placeholder for every parameter the AppHost declares without a default. The Bicep declares each one and never holds
-    # its value, so a placeholder changes nothing it writes. Aspire's (13.6.5 and 17.0) `publish --non-interactive` writes the Bicep
-    # without them; they guard against a CLI that prompts for a missing value, as the in-process test harness does. They
-    # reach the AppHost (the CLI runs natively, never through dnx), so each passes the checks publishing makes
-    # (PublishedParameterChecks): database-roles-key is 32 characters or more, frontend-url an https origin.
+    # Each publish has a limit of its own, 5 minutes where one took 2 to 4 seconds (run 48567066246), so a hung
+    # staging publish fails its step and production's still run. The job's limit holds both chains' four publishes at
+    # their limits, 20 minutes, and 10 more for the rest, which took about 80 seconds in that run.
+    timeout-minutes: 30
+    # A placeholder for every parameter both environments declare without a default. The Bicep declares each one and
+    # never holds its value, so a placeholder changes nothing it writes. Aspire's (13.6.5 and 17.0) `publish
+    # --non-interactive` writes the Bicep without them; they guard against a CLI that prompts for a missing value, as the
+    # in-process test harness does. They reach the AppHost (the CLI runs natively, never through dnx), so each passes the
+    # checks publishing makes (PublishedParameterChecks): database-roles-key is 32 characters or more, frontend-url an
+    # https origin. What one environment declares alone is in the env of the steps that publish it, below.
     env:
       Parameters__postgres-username: placeholder
       Parameters__postgres-password: placeholder
@@ -55,47 +101,120 @@ jobs:
         run: |
           dotnet tool install aspire.cli --version 17.0.0 --tool-path "$HOME/.aspire/bin"
           "$HOME/.aspire/bin/aspire" setup --install-path "$HOME/.aspire"
-      # What one environment declares alone (#130): production sends through the relay, staging to a Mailpit of its own.
-      # A step guarded by its environment's name is that environment's (DeployWorkflowSetsEveryPublishedParameter).
-      - name: Placeholders for production's relay
-        if: matrix.environment == 'production'
+      # Once, for every publish below (--no-build). In the default configuration, never -c Release: that is the build
+      # `aspire publish --no-build` runs.
+      - name: Build the AppHost
+        id: build
+        run: dotnet build src/AppHost/AppHost.csproj --nologo
+
+      # Staging. What it declares alone (#130), a Mailpit of its own, is in the env of the steps that publish it, never
+      # in $GITHUB_ENV, which production's publish would read too (DeployWorkflowSetsEveryPublishedParameter).
+      - name: Publish staging
+        id: publish-staging
+        timeout-minutes: 5
+        env:
+          Parameters__mailpit-ui-auth: placeholder:placeholder
         run: |
-          {
-            echo "Parameters__smtp-host=placeholder"
-            echo "Parameters__smtp-username=placeholder"
-            echo "Parameters__smtp-password=placeholder"
-          } >> "$GITHUB_ENV"
-      - name: Placeholders for staging's Mailpit
-        if: matrix.environment == 'staging'
-        run: echo "Parameters__mailpit-ui-auth=placeholder:placeholder" >> "$GITHUB_ENV"
-      - name: Publish ${{ matrix.environment }}
+          "$HOME/.aspire/bin/aspire" publish --apphost src/AppHost/AppHost.csproj -e staging -o publish/staging/first --non-interactive --nologo --no-build
+      # The same commit must write the same Bicep every time, or a deploy changes what nobody changed.
+      - name: Publish staging again
+        id: publish-staging-again
+        timeout-minutes: 5
+        env:
+          Parameters__mailpit-ui-auth: placeholder:placeholder
         run: |
-          "$HOME/.aspire/bin/aspire" publish --apphost src/AppHost/AppHost.csproj -e "${{ matrix.environment }}" -o "publish/${{ matrix.environment }}/first" --non-interactive --nologo
-      # The same commit must write the same Bicep every time, or a deploy changes what nobody changed. The first publish
-      # built the AppHost.
-      - name: Publish ${{ matrix.environment }} again
+          "$HOME/.aspire/bin/aspire" publish --apphost src/AppHost/AppHost.csproj -e staging -o publish/staging/second --non-interactive --nologo --no-build
+      - name: Staging's publishes wrote the same files
+        id: staging-same
+        run: diff -r publish/staging/first publish/staging/second
+      # Every file the publish wrote: Aspire's (13.6.5 and 17.0) main.bicep does not name the Container App modules (each
+      # service, Keycloak, the broker), so compiling main.bicep alone would skip exactly the modules this AppHost customises.
+      # One bicep process compiles them all, in seconds where `az bicep build` per file took minutes, and its pattern must
+      # reach every one: as many .json files come out as .bicep files went in. --pattern needs --outdir; with --stdout it
+      # prints nothing. The runner's image has bicep on its PATH (0.49.2 in run 48567066246); where it has none,
+      # `az bicep install` puts the latest release in ~/.azure/bin, or keeps the one already there, and that one
+      # compiles. Its version is printed either way.
+      - name: Staging's Bicep compiles
         run: |
-          "$HOME/.aspire/bin/aspire" publish --apphost src/AppHost/AppHost.csproj -e "${{ matrix.environment }}" -o "publish/${{ matrix.environment }}/second" --non-interactive --nologo --no-build
-      # The CLI prints almost nothing when the AppHost fails (a parameter check, say); its log says why. Every value here is
-      # a placeholder, so the log holds no secret.
-      - name: Why the publish failed
+          inputs="$(find publish/staging/first -name '*.bicep' | wc -l)"
+          if [ "$inputs" -le 1 ]; then
+            echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
+            exit 1
+          fi
+          bicep="$(command -v bicep || true)"
+          if [ -z "$bicep" ]; then
+            az bicep install
+            bicep="$HOME/.azure/bin/bicep"
+          fi
+          "$bicep" --version
+          "$bicep" build --pattern 'publish/staging/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/staging"
+          outputs="$(find "$RUNNER_TEMP/bicep/staging" -name '*.json' | wc -l)"
+          echo "Compiled $outputs of $inputs Bicep files."
+          if [ "$outputs" -ne "$inputs" ]; then
+            echo "::error::bicep build wrote $outputs JSON files for $inputs Bicep files; its pattern missed some."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && hashFiles('publish/staging/first/main.bicep') != '' }}
+        with:
+          name: bicep-staging
+          path: publish/staging/first
+
+      # Production, whenever the AppHost built, whatever became of staging. What it declares alone (#130), the relay it
+      # sends through, is in the env of the steps that publish it.
+      - name: Publish production
+        id: publish-production
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          Parameters__smtp-host: placeholder
+          Parameters__smtp-username: placeholder
+          Parameters__smtp-password: placeholder
+        run: |
+          "$HOME/.aspire/bin/aspire" publish --apphost src/AppHost/AppHost.csproj -e production -o publish/production/first --non-interactive --nologo --no-build
+      - name: Publish production again
+        id: publish-production-again
+        if: ${{ !cancelled() && steps.publish-production.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          Parameters__smtp-host: placeholder
+          Parameters__smtp-username: placeholder
+          Parameters__smtp-password: placeholder
+        run: |
+          "$HOME/.aspire/bin/aspire" publish --apphost src/AppHost/AppHost.csproj -e production -o publish/production/second --non-interactive --nologo --no-build
+      - name: Production's publishes wrote the same files
+        id: production-same
+        if: ${{ !cancelled() && steps.publish-production-again.outcome == 'success' }}
+        run: diff -r publish/production/first publish/production/second
+      - name: Production's Bicep compiles
+        if: ${{ !cancelled() && steps.production-same.outcome == 'success' }}
+        run: |
+          inputs="$(find publish/production/first -name '*.bicep' | wc -l)"
+          if [ "$inputs" -le 1 ]; then
+            echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
+            exit 1
+          fi
+          bicep="$(command -v bicep || true)"
+          if [ -z "$bicep" ]; then
+            az bicep install
+            bicep="$HOME/.azure/bin/bicep"
+          fi
+          "$bicep" --version
+          "$bicep" build --pattern 'publish/production/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/production"
+          outputs="$(find "$RUNNER_TEMP/bicep/production" -name '*.json' | wc -l)"
+          echo "Compiled $outputs of $inputs Bicep files."
+          if [ "$outputs" -ne "$inputs" ]; then
+            echo "::error::bicep build wrote $outputs JSON files for $inputs Bicep files; its pattern missed some."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && hashFiles('publish/production/first/main.bicep') != '' }}
+        with:
+          name: bicep-production
+          path: publish/production/first
+
+      # The CLI prints almost nothing when the AppHost fails (a parameter check, say); its log says why. Every value here
+      # is a placeholder, so the log holds no secret.
+      - name: Why a publish failed
         if: failure()
         run: grep -h -A3 '\[FAIL\]' "$HOME"/.aspire/logs/*.log || true
-      - name: Both publishes wrote the same files
-        run: diff -r "publish/${{ matrix.environment }}/first" "publish/${{ matrix.environment }}/second"
-      # Every file the publish wrote: Aspire's (13.6.5 and 17.0) main.bicep does not name the Container App modules (each service,
-      # Keycloak, the broker), so compiling main.bicep alone would skip exactly the modules this AppHost customises.
-      - name: The Bicep compiles
-        run: |
-          count=0
-          while IFS= read -r -d '' file; do
-            az bicep build --file "$file" --stdout > /dev/null
-            count=$((count + 1))
-          done < <(find "publish/${{ matrix.environment }}/first" -name '*.bicep' -print0)
-          echo "Compiled $count Bicep files."
-          test "$count" -gt 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && hashFiles(format('publish/{0}/first/main.bicep', matrix.environment)) != '' }}
-        with:
-          name: bicep-${{ matrix.environment }}
-          path: publish/${{ matrix.environment }}/first
