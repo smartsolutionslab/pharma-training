@@ -113,6 +113,34 @@ public class BackendFailsWithoutAScopeTests
         Violations(workflow).ShouldBeEmpty(condition);
     }
 
+    /// <summary>
+    /// backend runs under <c>always()</c> alone: combined with another condition, a failed or skipped changes can make
+    /// it false, and a skipped required check counts as passed.
+    /// </summary>
+    [Theory]
+    [InlineData("${{ always() && needs.changes.result == 'success' }}")]
+    [InlineData("always() && needs.changes.outputs.backend == 'true'")]
+    [InlineData("${{ !cancelled() }}")]
+    public void A_backend_that_runs_only_under_a_condition_fails_the_rule(string condition)
+    {
+        var workflow = Current.Replace("    if: ${{ always() }}\n", $"    if: {condition}\n", StringComparison.Ordinal);
+        workflow.ShouldNotBe(Current, condition);
+
+        var violation = Violations(workflow).ShouldHaveSingleItem(condition);
+
+        violation.ShouldContain("ci.yml: backend has no `if: ${{ always() }}`", Case.Sensitive, condition);
+    }
+
+    [Theory]
+    [InlineData("always()")]
+    [InlineData("${{always()}}")]
+    public void A_backend_that_runs_always_passes_the_rule(string condition)
+    {
+        var workflow = Current.Replace("    if: ${{ always() }}\n", $"    if: {condition}\n", StringComparison.Ordinal);
+
+        Violations(workflow).ShouldBeEmpty(condition);
+    }
+
     /// <summary>Each variant replaces one piece of <see cref="Current"/>, and the rule names what it broke.</summary>
     [Theory]
     [InlineData("no job runs the script", ".github/scripts/affected.sh", ".github/scripts/scope.sh", "ci.yml: no job runs .github/scripts/affected.sh")]
