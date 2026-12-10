@@ -108,8 +108,8 @@ public class FrontendConfigurationTests
             type.ShouldNotBeNull($"FrontendConfiguration.{property} should have a type.")
                 .ToJsonString()
                 .ShouldBe(
-                "\"string\"",
-                $"FrontendConfiguration.{property} should be a string that is never null.");
+                    "\"string\"",
+                    $"FrontendConfiguration.{property} should be a string that is never null.");
         }
     }
 
