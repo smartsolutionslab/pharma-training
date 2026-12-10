@@ -8,10 +8,11 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// Who acts in a request an agent's tool sends is the signed-in caller, never what the model (or text it read) says
 /// (#628). The rule walks every member of a tool request, and of the project's own types it holds, at any depth, through
 /// <see cref="Option{T}"/>, nullables, arrays, collections and dictionaries' values (each type once, so a request that
-/// holds itself ends). A member is a person when its type, so unwrapped, has a name ending in <c>PersonId</c>, or when
-/// that type is a <see cref="Guid"/> or a value object over one and the member's name, less one trailing <c>Ids</c> or
-/// <c>Id</c> and for a collection one trailing <c>s</c>, is or ends in one of <see cref="PersonNames"/> (<c>Learner</c>,
-/// <c>OwnerIds</c>, <c>ContactPerson</c>, <c>Members</c>). A request's own member named <c>By</c>, or ending in <c>By</c>
+/// holds itself ends). A member is a person when its type, so unwrapped, has a name ending in <c>PersonId</c> or
+/// <c>PersonIdentifier</c> (D12 names identity types <c>…Identifier</c>, #721), or when that type is a <see cref="Guid"/>
+/// or a value object over one and the member's name, less one trailing <c>Identifiers</c>, <c>Identifier</c>, <c>Ids</c>
+/// or <c>Id</c> and for a collection one trailing <c>s</c>, is or ends in one of <see cref="PersonNames"/>
+/// (<c>Learner</c>, <c>OwnerIds</c>, <c>LearnerIdentifiers</c>, <c>ContactPerson</c>, <c>Members</c>). A request's own member named <c>By</c>, or ending in <c>By</c>
 /// over an id, names who acts and is <see cref="ActingPersonAttribute"/>, whatever else it carries; any other person is
 /// <see cref="ActingPersonAttribute"/> (a request's own member only: DispatcherTool refuses one nested deeper) or
 /// <see cref="ChosenPersonAttribute"/>, on itself or on the record's parameter. A chosen person, at any depth, has a
@@ -24,17 +25,21 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
 {
     private const string Actor = "By";
 
-    private const string PersonId = "PersonId";
+    /// <summary>The ends of a person type's name: today's <c>…PersonId</c> and D12's <c>…PersonIdentifier</c> (#721).</summary>
+    private static readonly string[] PersonTypeEnds = ["PersonId", "PersonIdentifier"];
+
+    /// <summary>The ends a member's name loses before it is read for a person, the longest first.</summary>
+    private static readonly string[] IdentityEnds = ["Identifiers", "Identifier", "Ids", "Id"];
 
     /// <summary>
     /// The roles this domain gives a person, and the ends of a name that name one (<c>ContactPerson</c>, <c>ApprovedBy</c>,
-    /// <c>RequestedFor</c>): a Guid member whose name, less a trailing Id or Ids and a collection's plural s, is or ends in
+    /// <c>RequestedFor</c>): a Guid member whose name, less a trailing Identifier(s) or Id(s) and a collection's plural s, is or ends in
     /// one of them is a person.
     /// </summary>
     private static readonly string[] PersonNames =
         ["Learner", "Person", "People", "Member", "Employee", "Owner", "Caller", "User", "Manager", "Editor", "Reviewer", "Approver", "Author", "Founder", "By", "For"];
 
-    public string Description => "Every person a tool request holds, at any depth and through options, nullables and collections, is marked [ActingPerson] or [ChosenPerson(\"<Handler> checks …\")] with a reason naming the request's handler: a member whose type is named …PersonId, or a Guid or value object over one named (less Id, Ids or a plural s) for a person: Learner, Person, People, Member, Employee, Owner, Caller, User, Manager, Editor, Reviewer, Approver, Author, Founder, or ending in one of them, …By or …For; and a request's own By, or …By over an id, is [ActingPerson], so the caller, not the model, is who acts.";
+    public string Description => "Every person a tool request holds, at any depth and through options, nullables and collections, is marked [ActingPerson] or [ChosenPerson(\"<Handler> checks …\")] with a reason naming the request's handler: a member whose type is named …PersonId or …PersonIdentifier, or a Guid or value object over one named (less Identifier, Identifiers, Id, Ids or a plural s) for a person: Learner, Person, People, Member, Employee, Owner, Caller, User, Manager, Editor, Reviewer, Approver, Author, Founder, or ending in one of them, …By or …For; and a request's own By, or …By over an id, is [ActingPerson], so the caller, not the model, is who acts.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
@@ -113,7 +118,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
         else if (IsPerson(property))
         {
             yield return own
-                ? $"{path} ({shape}) names a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query; its type must then be a Guid or a value object over one, PersonId), or [ChosenPerson(\"{named} checks …\")] if the caller may name someone else and {named} checks that."
+                ? $"{path} ({shape}) names a person the model would choose over an agent's tool. Mark it [ActingPerson] if the request acts for or reads the caller's own data (a \"my\" query; its type must then be a Guid or a value object over one, PersonId or PersonIdentifier), or [ChosenPerson(\"{named} checks …\")] if the caller may name someone else and {named} checks that."
                 : $"{path} ({shape}) names a person inside a value the request holds, which the model would choose over an agent's tool. Mark it [ChosenPerson(\"{named} checks …\")] if the caller may name someone else and {named} checks that, or make the caller one of the request's own members, marked [ActingPerson].";
         }
     }
@@ -126,7 +131,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
         property.Name == Actor
         || (property.Name.EndsWith(Actor, StringComparison.Ordinal) && Within(property.PropertyType).Any(IsId));
 
-    /// <summary>Its type, unwrapped, is named …PersonId; or it is a Guid, or a value object over one, under a name that names a person.</summary>
+    /// <summary>Its type, unwrapped, is named …PersonId or …PersonIdentifier; or it is a Guid, or a value object over one, under a name that names a person.</summary>
     private static bool IsPerson(PropertyInfo property) =>
         IsPersonType(property.PropertyType)
         || (Within(property.PropertyType).Any(IsId) && NamesAPerson(Stem(
@@ -137,14 +142,13 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     private static bool NamesAPerson(string stem) =>
         PersonNames.Any(end => stem.EndsWith(end, StringComparison.Ordinal));
 
-    /// <summary>The name less one trailing Ids or Id, and for a collection one trailing s.</summary>
+    /// <summary>The name less one trailing Identifiers, Identifier, Ids or Id, and for a collection one trailing s.</summary>
     private static string Stem(
         string name,
         bool isCollection)
     {
-        var stem = name.EndsWith("Ids", StringComparison.Ordinal) ? name[..^3]
-            : name.EndsWith("Id", StringComparison.Ordinal) ? name[..^2]
-            : name;
+        var end = IdentityEnds.FirstOrDefault(candidate => name.EndsWith(candidate, StringComparison.Ordinal));
+        var stem = end is null ? name : name[..^end.Length];
         if (isCollection && stem.EndsWith('s'))
         {
             stem = stem[..^1];
@@ -154,7 +158,7 @@ public sealed class ToolRequestsTakeTheActorFromTheCaller : IArchitectureRule
     }
 
     private static bool IsPersonType(Type type) =>
-        Within(type).Any(inner => inner.Name.EndsWith(PersonId, StringComparison.Ordinal));
+        Within(type).Any(inner => PersonTypeEnds.Any(end => inner.Name.EndsWith(end, StringComparison.Ordinal)));
 
     private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
 
