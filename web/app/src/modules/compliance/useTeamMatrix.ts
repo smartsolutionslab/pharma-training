@@ -1,6 +1,8 @@
+import type { PlaceholderDataFunction } from '@tanstack/vue-query';
 import { computed, type Ref } from 'vue';
 import {
   type ComplianceMatrixCourseDto,
+  type ComplianceMatrixDto,
   type ComplianceMatrixRowDto,
   type MyPharmacyDto,
   useGetCompliancePharmaciesIdMatrix,
@@ -38,9 +40,12 @@ export function useTeamMatrix(current: Ref<MyPharmacyDto | undefined>, query: Re
       query: {
         enabled: computed(() => current.value !== undefined),
         // The matrix shown is kept while another page or job function loads, but never another pharmacy's (#686): its
-        // key is ['compliance', 'pharmacies', <pharmacy>, 'matrix', params].
-        placeholderData: (previous, previousQuery) =>
-          previousQuery?.queryKey[2] === current.value?.id ? previous : undefined,
+        // key is ['compliance', 'pharmacies', <pharmacy>, 'matrix', params]. The function is made anew for each pharmacy,
+        // since TanStack Query keeps placeholder data it already shows, unasked, while the function stays the same.
+        placeholderData: computed<PlaceholderDataFunction<ComplianceMatrixDto>>(() => {
+          const pharmacy = current.value?.id;
+          return (previous, previousQuery) => (previousQuery?.queryKey[2] === pharmacy ? previous : undefined);
+        }),
       },
     },
   );
