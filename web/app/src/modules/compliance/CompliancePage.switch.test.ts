@@ -77,3 +77,26 @@ test('another page of the same pharmacy keeps the team shown while it loads', as
   await waitFor(() => expect(readsOf(fetch, matrixPath())).toContainEqual(expect.objectContaining({ page: '2' })));
   expect(screen.getByRole('rowheader', { name: /^Mitglied 01/ })).toBeInTheDocument();
 });
+
+// From #760's review: TanStack Query keeps placeholder data it already shows when the placeholder function is the same,
+// without asking it again. So a switch while another page of the first pharmacy was still loading kept that pharmacy's
+// team under the second one.
+test('choosing another pharmacy while another page of the first one loads does not keep the first one’s team', async () => {
+  const pages = pagedTeam(60);
+  host.matrix = (pharmacyId, url) =>
+    pharmacyId === ufer.id || url.searchParams.get('page') === '2' ? never() : pages(pharmacyId, url);
+  const pinia = createPinia();
+  const store = useSelectedPharmacyStore(pinia);
+  store.choose(markt.id);
+  const { router } = await renderMatrixPage({ pinia });
+  expect(await screen.findByRole('rowheader', { name: /^Mitglied 01/ })).toBeInTheDocument();
+
+  await router.push('/compliance?page=2');
+  await waitFor(() => expect(readsOf(fetch, matrixPath())).toContainEqual(expect.objectContaining({ page: '2' })));
+  expect(screen.getByRole('rowheader', { name: /^Mitglied 01/ })).toBeInTheDocument();
+
+  store.choose(ufer.id);
+
+  await waitFor(() => expect(readsOf(fetch, matrixPath(ufer))).not.toHaveLength(0));
+  await waitFor(() => expect(screen.queryByRole('rowheader', { name: /^Mitglied 01/ })).not.toBeInTheDocument());
+});
