@@ -115,7 +115,7 @@ and a path that makes the run full makes it full.
 | `frontend` | `web` | It still fails first when `web-image` did not succeed, as today. |
 | `web-image` | `web` | |
 | `e2e` | `e2e` | Runs only the selected specs: those tagged with an affected module, and with a web change outside the modules, all of them. Workers go up from 2 to 3 or 4, whichever the measurement shows the runner holds next to the application. |
-| `publish` | on a pull request, through the workflow's own `paths:` filter, when the published model can change; on `main`, always | Paths: `src/AppHost`, `src/Services`, `src/Edge`, `Directory.*`, `global.json`, `aspire.config.json`, `azure.yaml`, `publish.yml`, `deploy.yml`, `.github/scripts/check-deploy-*`. Both environments run in one job, which builds the AppHost once. |
+| `publish` | on a pull request, through the workflow's own `paths:` filter, when the published model can change; on `main`, always | What the published model is built from (checked in #783):<br>• `src/AppHost`, `src/Services`, `src/Edge`, `src/MigrationRunner`;<br>• `src/Contracts` and the modules' `*Consumer.cs` files, since each event is a topic and each consumer a subscription with role assignments (ADR 0053);<br>• the root `Directory.*`, `global.json`, `aspire.config.json`;<br>• `publish.yml`, `deploy.yml`, `.github/scripts/check-deploy-*`.<br>Every other module file stays out. Both environments run in one job, which builds the AppHost once. |
 
 - **A job that is not needed is skipped, and a skipped job reports success.** That is safe only because of two rules:
   - a job that needs another checks that one's result itself, as `frontend` does with `web-image` today;
