@@ -115,15 +115,24 @@ jobs:
         run: diff -r publish/staging/first publish/staging/second
       # Every file the publish wrote: Aspire's (13.6.5 and 17.0) main.bicep does not name the Container App modules (each
       # service, Keycloak, the broker), so compiling main.bicep alone would skip exactly the modules this AppHost customises.
+      # One bicep process compiles them all, in seconds where `az bicep build` per file took minutes, and its pattern must
+      # reach every one: as many .json files come out as .bicep files went in. --pattern needs --outdir; with --stdout it
+      # prints nothing.
       - name: Staging's Bicep compiles
         run: |
-          count=0
-          while IFS= read -r -d '' file; do
-            az bicep build --file "$file" --stdout > /dev/null
-            count=$((count + 1))
-          done < <(find publish/staging/first -name '*.bicep' -print0)
-          echo "Compiled $count Bicep files."
-          test "$count" -gt 1
+          inputs="$(find publish/staging/first -name '*.bicep' | wc -l)"
+          if [ "$inputs" -le 1 ]; then
+            echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
+            exit 1
+          fi
+          bicep --version
+          bicep build --pattern 'publish/staging/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/staging"
+          outputs="$(find "$RUNNER_TEMP/bicep/staging" -name '*.json' | wc -l)"
+          echo "Compiled $outputs of $inputs Bicep files."
+          if [ "$outputs" -ne "$inputs" ]; then
+            echo "::error::bicep build wrote $outputs JSON files for $inputs Bicep files; its pattern missed some."
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && hashFiles('publish/staging/first/main.bicep') != '' }}
         with:
@@ -157,13 +166,19 @@ jobs:
       - name: Production's Bicep compiles
         if: ${{ !cancelled() && steps.production-same.outcome == 'success' }}
         run: |
-          count=0
-          while IFS= read -r -d '' file; do
-            az bicep build --file "$file" --stdout > /dev/null
-            count=$((count + 1))
-          done < <(find publish/production/first -name '*.bicep' -print0)
-          echo "Compiled $count Bicep files."
-          test "$count" -gt 1
+          inputs="$(find publish/production/first -name '*.bicep' | wc -l)"
+          if [ "$inputs" -le 1 ]; then
+            echo "::error::The publish wrote $inputs Bicep files; it writes main.bicep and a module for each resource."
+            exit 1
+          fi
+          bicep --version
+          bicep build --pattern 'publish/production/first/**/*.bicep' --outdir "$RUNNER_TEMP/bicep/production"
+          outputs="$(find "$RUNNER_TEMP/bicep/production" -name '*.json' | wc -l)"
+          echo "Compiled $outputs of $inputs Bicep files."
+          if [ "$outputs" -ne "$inputs" ]; then
+            echo "::error::bicep build wrote $outputs JSON files for $inputs Bicep files; its pattern missed some."
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && hashFiles('publish/production/first/main.bicep') != '' }}
         with:
