@@ -801,6 +801,97 @@ describe('deleting a chapter', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('editorial.chapters.add') })).not.toBeInTheDocument();
   });
+
+  // The button that had the focus is gone with its chapter (#688): the focus goes to the chapter after it, the one
+  // before it when it was the last, and to the list's heading when none is left, once the list shows it gone.
+  test.each([
+    ['a chapter in the middle', handout, [introduction, handout, handwashing], handwashing],
+    ['the last chapter', handwashing, [introduction, handout, handwashing], handout],
+    ['the only chapter', introduction, [introduction], undefined],
+  ])('deleting %s moves the focus to where the editor goes on from', async (_case, removed, chapters, next) => {
+    const user = userEvent.setup();
+    version = versionOf('Draft', chapters);
+    changing = async () => {
+      version = versionOf(
+        'Draft',
+        chapters.filter((each) => each.id !== removed.id),
+      );
+      return new Response(null, { status: 204 });
+    };
+    await renderPage();
+
+    const dialog = await openConfirmation(user, removed);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+
+    await waitFor(() => expect(screen.queryByText(removed.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const target =
+      next === undefined
+        ? screen.getByRole('heading', { level: 2, name: t('editorial.chapters.title') })
+        : screen.getByRole('button', { name: t('editorial.chapters.remove', { title: next.title }) });
+    await waitFor(() => expect(target).toHaveFocus());
+  });
+
+  /** Holds the host's answer to deleting the chapter until the test lets it go; the version is read without it then. */
+  function holdRemoval(removed: EditorialChapterDto) {
+    let answer: () => void = () => undefined;
+    const response = new Promise<Response>((resolve) => {
+      answer = () => {
+        version = versionOf(
+          'Draft',
+          [introduction, handout, handwashing].filter((each) => each.id !== removed.id),
+        );
+        resolve(new Response(null, { status: 204 }));
+      };
+    });
+    changing = () => response;
+    return answer;
+  }
+
+  // The deletion is under way once confirmed: the dialog stays until the host answers, so the focus cannot be given
+  // back to a button about to go with its chapter, nor the place to go on from be lost (#688).
+  test('stays open while the host deletes, and the focus then goes to the chapter after the deleted one', async () => {
+    const user = userEvent.setup();
+    const answer = holdRemoval(handout);
+    await renderPage();
+
+    const dialog = await openConfirmation(user, handout);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+    await waitFor(() => expect(changes()).toHaveLength(1));
+    await user.keyboard('{Escape}');
+    expect(confirmation()).not.toBeNull();
+    await user.click(dialog.getByRole('button', { name: t('editorial.cancel') }));
+    expect(confirmation()).not.toBeNull();
+
+    answer();
+
+    await waitFor(() => expect(screen.queryByText(handout.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const next = screen.getByRole('button', { name: t('editorial.chapters.remove', { title: handwashing.title }) });
+    await waitFor(() => expect(next).toHaveFocus());
+    expect(document.body).not.toHaveFocus();
+  });
+
+  test('after a deletion, a later dialog cancelled gives the focus back to its own delete button', async () => {
+    const user = userEvent.setup();
+    const answer = holdRemoval(handout);
+    await renderPage();
+
+    let dialog = await openConfirmation(user, handout);
+    await user.click(dialog.getByRole('button', { name: t('editorial.chapters.removeConfirm.confirm') }));
+    await waitFor(() => expect(changes()).toHaveLength(1));
+    await user.keyboard('{Escape}');
+    answer();
+    await waitFor(() => expect(screen.queryByText(handout.title)).not.toBeInTheDocument());
+    await waitFor(() => expect(confirmation()).toBeNull());
+
+    dialog = await openConfirmation(user, introduction);
+    await user.click(dialog.getByRole('button', { name: t('editorial.cancel') }));
+
+    await waitFor(() => expect(confirmation()).toBeNull());
+    const own = screen.getByRole('button', { name: t('editorial.chapters.remove', { title: introduction.title }) });
+    await waitFor(() => expect(own).toHaveFocus());
+  });
 });
 
 // Reordering (T8): the move buttons and dragging a chapter by its handle both send every chapter's id in the new order
