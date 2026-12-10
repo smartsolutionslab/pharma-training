@@ -1,0 +1,164 @@
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Time.Testing;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Host.Agents;
+
+namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
+
+/// <summary>
+/// The agent panel's endpoint as a service host maps it, <c>POST /&lt;module&gt;/agents/{name}</c>, with everything
+/// <c>MapAgentUi()</c> puts on it (#683): routing limits the body a run reads, a body the server refuses as too large
+/// while the run reads it is answered as a run too large, and a run holding anything but text, tool calls, their results
+/// and approvals is refused before it is dispatched, whatever its size. The request delegate is invoked directly, with
+/// authorization already passed, as <c>UserRateLimitEndpointTests</c> invokes its own.
+/// </summary>
+public sealed class AgentUiEndpointsTests : IAsyncDisposable
+{
+    private const string Route = "/sample/agents/{name}";
+
+    private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 9, 9, 0, 0, TimeSpan.Zero));
+    private readonly IDispatcher dispatcher = Substitute.For<IDispatcher>();
+    private readonly WebApplication app;
+
+    public AgentUiEndpointsTests()
+    {
+        dispatcher
+            .QueryAsync(
+                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>.Success(AsyncEnumerable.Empty<ChatResponseUpdate>()));
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddSingleton<TimeProvider>(time);
+        builder.Services.AddSingleton(dispatcher);
+        builder.Services.AddSingleton(new AgentConversation(
+            "assistant",
+            typeof(IAgentConversation),
+            Conversation));
+        builder.Services.AddAgentUi(builder.Configuration, builder.Environment);
+        builder.Services.AddAuthorization();
+        app = builder.Build();
+        app.MapAgentUi();
+    }
+
+    [Theory]
+    [InlineData("data")]
+    [InlineData("url")]
+    [InlineData("file")]
+    public async Task A_run_whose_message_holds_an_image_a_link_or_a_file_is_refused_before_it_is_dispatched(string source)
+    {
+        var answer = await PostAsync(new MemoryStream(Encoding.UTF8.GetBytes(Run(Part(source)))));
+
+        answer.Status.ShouldBe(StatusCodes.Status400BadRequest, answer.Body);
+        answer.Body.ShouldContain("agents.unsupported-content");
+        dispatcher.ReceivedCalls().ShouldBeEmpty("nothing the run holds is dispatched");
+    }
+
+    [Fact]
+    public async Task A_body_the_server_refuses_as_too_large_while_the_run_reads_it_is_answered_as_a_run_too_large()
+    {
+        var answer = await PostAsync(new RefusedBody(StatusCodes.Status413PayloadTooLarge));
+
+        answer.Status.ShouldBe(StatusCodes.Status413PayloadTooLarge, answer.Body);
+        answer.Body.ShouldContain("agents.run-too-large");
+        dispatcher.ReceivedCalls().ShouldBeEmpty("nothing is dispatched");
+    }
+
+    [Fact]
+    public async Task Another_refusal_of_the_body_by_the_server_is_left_to_the_hosts_error_handling()
+    {
+        var refusal = await Should.ThrowAsync<BadHttpRequestException>(() => PostAsync(new RefusedBody(StatusCodes.Status400BadRequest)));
+
+        refusal.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+        dispatcher.ReceivedCalls().ShouldBeEmpty("nothing is dispatched");
+    }
+
+    [Fact]
+    public void The_agent_run_endpoint_reads_at_most_the_runs_body_limit()
+    {
+        var limit = Endpoint().Metadata.GetMetadata<IRequestSizeLimitMetadata>().ShouldNotBeNull();
+
+        limit.MaxRequestBodySize.ShouldBe(AgentRunLimits.MaxBodyBytes);
+    }
+
+    public async ValueTask DisposeAsync() => await app.DisposeAsync();
+
+    /// <summary>The assistant's query, as a module's would be started from the run's messages and state.</summary>
+    private static IAgentConversation Conversation(
+        IReadOnlyList<ChatMessage> messages,
+        JsonElement? state)
+    {
+        var query = Substitute.For<IAgentConversation>();
+        query.Messages.Returns(messages);
+        query.State.Returns(state);
+        return query;
+    }
+
+    /// <summary>A run of the panel whose one user message holds a text part and the part given.</summary>
+    private static string Run(string part) =>
+        $$"""
+        {
+          "threadId": "thread-1",
+          "runId": "run-1",
+          "state": {},
+          "messages": [{ "id": "message-1", "role": "user", "content": [{ "type": "text", "text": "What does this show?" }, {{part}}] }],
+          "tools": [],
+          "context": [],
+          "forwardedProps": {}
+        }
+        """;
+
+    /// <summary>
+    /// An AG-UI media part from the source given: an image carried inline, larger than the conversation's character bound;
+    /// an image behind a link the provider would fetch; or a document already in the provider's files.
+    /// </summary>
+    private static string Part(string source) => source switch
+    {
+        "data" => $$"""{ "type": "image", "source": { "type": "data", "value": "{{Convert.ToBase64String(new byte[AgentRunLimits.MaxCharacters + 1])}}", "mimeType": "image/png" } }""",
+        "url" => """{ "type": "image", "source": { "type": "url", "value": "https://example.org/x-ray.png" } }""",
+        "file" => """{ "type": "document", "source": { "type": "file", "value": "file-1", "provider": "openai", "mimeType": "application/pdf" } }""",
+        _ => throw new InvalidOperationException($"The test knows no AG-UI source '{source}'."),
+    };
+
+    private RouteEndpoint Endpoint() =>
+        ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(candidate => candidate.RoutePattern.RawText == Route);
+
+    /// <summary>The run, posted to the assistant by a signed-in caller of their own: the status and the body answered.</summary>
+    private async Task<Answer> PostAsync(Stream body)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await using (body)
+        {
+            using var response = new MemoryStream();
+            var context = new DefaultHttpContext
+            {
+                RequestServices = scope.ServiceProvider,
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim("sub", Guid.CreateVersion7().ToString())],
+                    authenticationType: "Bearer")),
+            };
+            context.Request.Method = HttpMethods.Post;
+            context.Request.Path = "/sample/agents/assistant";
+            context.Request.RouteValues["name"] = "assistant";
+            context.Request.ContentType = "application/json";
+            context.Request.Body = body;
+            context.Response.Body = response;
+
+            await Endpoint().RequestDelegate!(context);
+
+            return new Answer(context.Response.StatusCode, Encoding.UTF8.GetString(response.ToArray()));
+        }
+    }
+
+    private sealed record Answer(
+        int Status,
+        string Body);
+}

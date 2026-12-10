@@ -7,9 +7,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.S
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Commands.SubmitAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetAttemptResult;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetCurrentAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetExaminationBySession;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetExaminationSession;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Queries.GetStartedAttempt;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -79,13 +78,15 @@ public sealed class ExaminationEndpoints : IEndpoint
             cancellationToken);
         if (started.IsFailure) return Refused(started.Error);
 
-        var session = await dispatcher.QueryAsync(
-            new GetExaminationSession(id, learner.Value.Value),
+        // The attempt the start created, by its id, from the examination's view (ADR 0064): a submit that landed since
+        // may have closed it, and the stream is not replayed again for the answer.
+        var read = await dispatcher.QueryAsync(
+            new GetStartedAttempt(id, started.Value.Value, learner.Value.Value),
             cancellationToken);
-        if (session.IsFailure) return Refused(session.Error);
+        if (read.IsFailure) return Refused(read.Error);
 
-        return (await dispatcher.QueryAsync(new GetCurrentAttempt(id, learner.Value.Value), cancellationToken))
-            .ToCreatedHttpResult(_ => $"/assessment/examinations/by-session/{session.Value}");
+        return Result<AssessmentAttemptDto, ApiError>.Success(read.Value.Attempt)
+            .ToCreatedHttpResult(_ => $"/assessment/examinations/by-session/{read.Value.SessionId}");
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> AnswerAsync(

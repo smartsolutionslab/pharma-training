@@ -13,6 +13,20 @@ public static class ExaminationErrors
         ExaminationId examination,
         QuestionVersionId question) => new QuestionNotInAttempt(examination, question);
 
+    public static ExaminationError OptionNotInQuestion(
+        ExaminationId examination,
+        QuestionVersionId question,
+        AnswerOptionId option) => new OptionNotInQuestion(examination, question, option);
+
+    public static ExaminationError SingleChoiceTakesOneOption(
+        ExaminationId examination,
+        QuestionVersionId question) => new SingleChoiceTakesOneOption(examination, question);
+
+    public static ExaminationError CompletionPredatesExhaustion(
+        ExaminationId examination,
+        Timestamp completedAt,
+        Timestamp exhaustedAt) => new CompletionPredatesExhaustion(examination, completedAt, exhaustedAt);
+
     public static ExaminationError DefinitionOfAnotherVersion(
         ExaminationId examination,
         CourseVersionId courseVersion) => new DefinitionOfAnotherVersion(examination, courseVersion);

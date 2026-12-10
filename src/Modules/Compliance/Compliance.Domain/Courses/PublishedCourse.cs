@@ -75,6 +75,20 @@ public sealed class PublishedCourse
         return Option<CourseVersion>.Some(Latest);
     }
 
+    /// <summary>
+    /// How long a completion of the course stays valid: the validity of the version it was certified on, or the latest
+    /// version's when that version is not known or has not arrived.
+    /// </summary>
+    public ValidityMonths ValidityOf(Option<CourseVersionId> certified) => certified switch
+    {
+        Some<CourseVersionId> version => FindVersion(version.Value) switch
+        {
+            Some<CourseVersion> found => found.Value.Validity,
+            None => Latest.Validity,
+        },
+        None => Latest.Validity,
+    };
+
     /// <summary>The version of this course with the id, retired or not; none when Compliance has not received it.</summary>
     public Option<CourseVersion> FindVersion(CourseVersionId version)
     {

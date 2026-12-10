@@ -1091,6 +1091,8 @@ export const en: MessageSchema = {
     agents: {
       'limit-reached': 'You have reached your limit of requests to the assistant. Try again later.',
       'run-too-large': 'The conversation is too long for the assistant. Start a new one.',
+      'unsupported-content':
+        'The assistant takes text only. This conversation holds something else, such as an image or a file.',
       'invalid-confirmation':
         'Your answer to the confirmation does not fit the conversation; nothing was sent. Start a new conversation.',
       'confirmation-mismatch':
@@ -1099,6 +1101,8 @@ export const en: MessageSchema = {
     assessment: {
       'examination-changed': 'Your test has changed in the meantime; nothing was saved. Try again.',
       'concurrent-save': 'Another change to your test was saved at the same moment; nothing was saved. Try again.',
+      'completion-predates-exhaustion':
+        'You completed the content before the test was locked, so it unlocks no new attempts. Work through the chapters again.',
       'examination-not-found': 'This test does not exist for you.',
       'examination-not-unlocked': 'The test is not unlocked at the moment. Reload the page to see where you stand.',
       'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
@@ -1125,7 +1129,7 @@ export const en: MessageSchema = {
       'no-answer': 'The assistant gave no answer. Try again.',
       'no-caller': 'You need to be signed in for this.',
       'not-the-selected-pharmacy':
-        'The assistant assigns courses only in the selected pharmacy. Select that pharmacy and ask again.',
+        'The assistant works only in the selected pharmacy. Select that pharmacy and ask again.',
       'too-many-records':
         'The pharmacy has more members or the catalog more courses than the assistant reads. Assign the course on the compliance page.',
     },

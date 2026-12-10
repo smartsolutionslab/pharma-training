@@ -6,6 +6,7 @@ label() {
   gh label create "$1" --repo "$repo" --color "$2" --description "$3" --force > /dev/null
 }
 
+# The states: keep board_state_labels (lib.sh) in step, the janitor clears them from closed issues by that list.
 label agent:ready 0e8a16 "Agents may take this issue."
 label agent:claimed 5319e7 "An agent holds this issue; its agent/ branch is the lock."
 label agent:blocked b60205 "A phase failed twice; a developer has the verbatim failure."

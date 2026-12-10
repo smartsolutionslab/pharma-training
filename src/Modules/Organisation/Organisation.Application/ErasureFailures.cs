@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application;
 
@@ -7,6 +8,12 @@ public static class ErasureFailures
 {
     /// <summary>The person is the last active manager of a pharmacy; another member must be made manager there first.</summary>
     public static ApiError LastManager() => new ErasureRefusedLastManager();
+
+    /// <summary>A pharmacy's refusal to release the person, each case mapped; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(ErasureReleaseError error) => error switch
+    {
+        LastManagerCannotLeave => LastManager(),
+    };
 
     public static ApiError NotFound(Guid id) => new ErasureNotFound(id);
 

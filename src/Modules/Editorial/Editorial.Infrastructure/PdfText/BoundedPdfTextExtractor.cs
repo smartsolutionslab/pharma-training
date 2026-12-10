@@ -10,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.PdfT
 /// <see cref="SlotWait"/> is refused as <see cref="PdfReadersBusy"/>, to retry after <see cref="RetryAfter"/>, and never
 /// queued. A parse past <see cref="PdfTextLimits.Timeout"/> is answered as no text at once; its thread is told to stop,
 /// whatever it produces later is ignored, and it keeps its slot until it really ends, so abandoned parses never exceed
-/// the limit. Every wait runs on the injected <see cref="TimeProvider"/>.
+/// the limit. The PDF's bytes are read only once a slot is held, so a request waiting for one holds none of them (#682).
+/// Every wait runs on the injected <see cref="TimeProvider"/>.
 /// </summary>
 public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDisposable
 {
@@ -49,9 +50,11 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
     public static TimeSpan RetryAfter { get; } = TimeSpan.FromSeconds(5);
 
     public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
-        ReadOnlyMemory<byte> pdf,
+        Func<CancellationToken, Task<Option<ReadOnlyMemory<byte>>>> read,
         CancellationToken cancellationToken)
     {
+        Ensure.That(read).IsNotNull();
+
         // The slot wait starts now, before anything yields, so it runs from the moment the request asks.
         using (var slotWait = new CancellationTokenSource(SlotWait, time))
         {
@@ -66,9 +69,27 @@ public sealed partial class BoundedPdfTextExtractor : IPdfTextExtractor, IDispos
             }
         }
 
-        var read = new Read(this, pdf, cancellationToken);
-        read.Start();
-        var text = await read.Outcome.WaitAsync(cancellationToken);
+        // The slot is held: only now are the PDF's bytes read, and the slot is freed if that fails or finds nothing.
+        Option<ReadOnlyMemory<byte>> pdf;
+        try
+        {
+            pdf = await read(cancellationToken);
+        }
+        catch
+        {
+            Release();
+            throw;
+        }
+
+        if (!pdf.HasValue)
+        {
+            Release();
+            return Success(NoText);
+        }
+
+        var parse = new Read(this, pdf.Value, cancellationToken);
+        parse.Start();
+        var text = await parse.Outcome.WaitAsync(cancellationToken);
         if (text is null)
         {
             Abandoned(logger, limits.Timeout);

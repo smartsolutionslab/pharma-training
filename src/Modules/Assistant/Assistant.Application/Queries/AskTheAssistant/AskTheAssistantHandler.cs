@@ -9,11 +9,13 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// Refuses a blank question, or one over <see cref="AskTheAssistant.MaximumQuestionLength"/> characters, before the
 /// model is asked; otherwise runs the assistant on the question alone, with the pharmacy's context message before it
 /// (#616 D12), and answers what the run said, parsed into <see cref="AssistantAnswerDto"/>. An empty answer is the
-/// model's failure, <c>assistant.no-answer</c>.
+/// model's failure, <c>assistant.no-answer</c>. The run is recorded with the question's pharmacy, the empty Guid
+/// counting as none, so its tools read only in that pharmacy (<see cref="AssistantRun"/>, #684).
 /// </summary>
 public sealed class AskTheAssistantHandler(
     IChatClient model,
-    IDispatcher dispatcher)
+    IDispatcher dispatcher,
+    AssistantRun run)
     : IQueryHandler<AskTheAssistant, Result<AssistantAnswerDto, ApiError>>
 {
     public async Task<Result<AssistantAnswerDto, ApiError>> HandleAsync(
@@ -27,7 +29,11 @@ public sealed class AskTheAssistantHandler(
             return Failure(AssistantFailures.InvalidQuestion());
         }
 
-        var pharmacy = query.Pharmacy is { } selected ? Option<Guid>.Some(selected) : Option<Guid>.None;
+        // The tools this run sends stay in the question's pharmacy, or in none for none or the empty Guid (#684).
+        var pharmacy = query.Pharmacy is { } selected && selected != Guid.Empty
+            ? Option<Guid>.Some(selected)
+            : Option<Guid>.None;
+        run.StartAgentRun(pharmacy);
         var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, query.Question)]);
         var response = await AssistantAgent.CreateAnswering(model, dispatcher).RunAsync(
             messages,

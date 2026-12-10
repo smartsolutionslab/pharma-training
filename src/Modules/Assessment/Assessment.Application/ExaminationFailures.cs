@@ -29,15 +29,10 @@ public static class ExaminationFailures
 
     public static ApiError TestDefinitionMissing(Guid courseVersionId) => new TestDefinitionMissing(courseVersionId);
 
-    public static ApiError OptionNotInQuestion(
-        Guid questionId,
-        Guid optionId) => new OptionNotInQuestion(questionId, optionId);
-
-    public static ApiError SingleChoiceTakesOneOption(Guid questionId) => new SingleChoiceTakesOneOption(questionId);
-
     /// <summary>
-    /// The examination's own refusals: a step its state does not allow conflicts with it, and a question outside the
-    /// open attempt is not found. The handlers load the definition by the examination's own version, so a definition
+    /// The examination's own refusals: a step its state does not allow conflicts with it, a question outside the open
+    /// attempt is not found, and an answer with an option the question does not offer, or a second one to a single choice
+    /// question, is unprocessable. A completion before the exhaustion is a consumer's, which logs it; it conflicts. The handlers load the definition by the examination's own version, so a definition
     /// of another version is a bug: a 500 without details. The union is closed and the switch has no discard arm, so a
     /// new case fails the build until it is mapped here.
     /// </summary>
@@ -46,6 +41,9 @@ public static class ExaminationFailures
         ExaminationNotUnlocked refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         NoOpenAttempt refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         QuestionNotInAttempt refusal => ApiError.From(refusal, HttpStatusCode.NotFound),
+        OptionNotInQuestion refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
+        SingleChoiceTakesOneOption refusal => ApiError.From(refusal, HttpStatusCode.UnprocessableEntity),
+        CompletionPredatesExhaustion refusal => ApiError.From(refusal, HttpStatusCode.Conflict),
         DefinitionOfAnotherVersion refusal => throw new InvalidOperationException(
             $"The examination {refusal.Examination} was scored against the definition of course version {refusal.CourseVersion}, not its own."),
     };

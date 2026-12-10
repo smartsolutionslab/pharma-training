@@ -91,27 +91,15 @@ public sealed partial class RepublishCourseVersionsHandler(
                 var thumbnailRelease = false;
                 if (version.PublishedAt is not null)
                 {
-                    var readUrls = await urls.SignReadUrlsAsync(version, cancellationToken);
-                    var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
-                    var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(
+                    var announcement = await CourseVersionAnnouncement.SignAsync(
                         version,
+                        writes,
+                        urls,
+                        logger,
                         cancellationToken);
-                    await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
-                    await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
-                    if (readUrls.Count > 0)
-                    {
-                        foreach (var release in version.ToChapterFileReleasesV1(readUrls))
-                        {
-                            await unitOfWork.PublishAsync(release);
-                        }
-                        fileRelease = true;
-                    }
-
-                    if (thumbnailUrl.HasValue)
-                    {
-                        await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
-                        thumbnailRelease = true;
-                    }
+                    await announcement.PublishAsync(unitOfWork);
+                    fileRelease = announcement.ReleasesFiles;
+                    thumbnailRelease = announcement.ReleasesThumbnail;
                 }
 
                 if (version.RetiredAt is not null)

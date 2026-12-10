@@ -12,6 +12,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The module a service host runs, as each service host's project writes it from its <ModuleName>: ServiceModule.Name
+         reads it, so a test maps the agent panel's endpoints with MapAgentUi() as a service host does, under /sample. -->
+    <AssemblyMetadata Include="ModuleName" Value="sample" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="../../src/Host/**/*.cs" Exclude="../../src/Host/bin/**;../../src/Host/obj/**" Link="Host/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
