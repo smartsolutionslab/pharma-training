@@ -27,21 +27,14 @@ public sealed class ContentCompletedV1Consumer(
         Ensure.That(message.CourseId).IsNotEmpty();
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
-        var active = await assignments.ActiveOfLearnerAsync(
+        await LearnerTestLock.ApplyAsync(
+            assignments,
+            unitOfWork,
+            time,
+            message,
             PersonId.From(message.PersonId),
             CourseId.From(message.CourseId),
+            (assignment, at) => assignment.Unlock(at),
             cancellationToken);
-        if (active.Count == 0) return;
-
-        // A publisher's clock ahead of Compliance's would otherwise hold off every later lock or unlock: an event
-        // stamped in the future counts as having happened when it was received (docs/adr/0023).
-        var received = time.GetUtcNow();
-        var at = Timestamp.From(message.Metadata.OccurredAt < received ? message.Metadata.OccurredAt : received);
-        foreach (var assignment in active)
-        {
-            assignment.Unlock(at);
-        }
-
-        await unitOfWork.CommitAsync(cancellationToken);
     }
 }

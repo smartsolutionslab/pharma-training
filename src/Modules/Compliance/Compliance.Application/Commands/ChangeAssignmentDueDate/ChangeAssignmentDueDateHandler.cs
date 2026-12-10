@@ -41,18 +41,13 @@ public sealed class ChangeAssignmentDueDateHandler(
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
         if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(command.Assignment.Value));
 
-        // A manager does not manage their own assignment while another manager of the pharmacy can; a sole manager does,
-        // and the history shows it as a self-change (#284).
-        if (found.Value.Learner == command.By
-            && await ComplianceAccess.AnotherHoldsAsync(
-                members,
-                command.By,
-                command.Pharmacy,
-                Capability.AssignCourses,
-                cancellationToken))
-        {
-            return Failure(AssignmentFailures.OwnAssignment());
-        }
+        var mayManage = await ComplianceAccess.MayManageAsync(
+            members,
+            found.Value,
+            command.By,
+            command.Pharmacy,
+            cancellationToken);
+        if (mayManage.IsFailure) return Failure(mayManage.Error);
 
         var changed = found.Value.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
         if (changed.IsFailure) return Failure(AssignmentFailures.From(changed.Error));
