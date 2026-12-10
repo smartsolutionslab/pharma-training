@@ -14,7 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// settings; the modules' build settings and Application projects, which name the assembly whose consumers the AppHost
 /// reads; and the workflows that publish and deploy. The AppHost takes a consumer by its class's name, not its
 /// file's, so a file of a module's Application that declares a class whose name ends in <c>Consumer</c>, with any
-/// modifiers, partial or nested, is a consumer's file whatever it is called. Every such file matches a pattern of
+/// modifiers, partial or nested, a record included (positional or not, written <c>record</c> or <c>record class</c>)
+/// and a record struct not, is a consumer's file whatever it is called. Every such file matches a pattern of
 /// <c>on.pull_request.paths</c> and no other file does, so a change to a module's other code starts no publish. A
 /// pattern is read as GitHub reads it and holds nothing but literal characters, <c>/</c>, <c>*</c> and <c>**</c>; the
 /// repository's files are walked from its root, past <c>bin</c>, <c>obj</c>, <c>node_modules</c> and <c>.git</c>.
@@ -305,9 +306,10 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
 
     /// <summary>
     /// A class whose name ends in <c>Consumer</c>, with any modifiers, partial or nested, read as text: the AppHost takes
-    /// every such class of a module's Application as a consumer.
+    /// every such class of a module's Application as a consumer. A record is a class too, written <c>record</c> or
+    /// <c>record class</c>; a <c>record struct</c> is not, and the word after <c>record</c> is then no such name.
     /// </summary>
-    [GeneratedRegex(@"\bclass\s+(?<name>\w*Consumer)\b")]
+    [GeneratedRegex(@"\b(?:class|record)\s+(?<name>\w*Consumer)\b")]
     private static partial Regex ConsumerDeclaration();
 
     /// <summary>
