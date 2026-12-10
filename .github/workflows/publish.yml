@@ -1,14 +1,49 @@
 name: publish
 
-# Publishes the AppHost for both environments the deploy workflow names, as Bicep, on every pull request and on main
-# (docs/adr/0005): each publish must succeed, its Bicep must compile, and a second publish of the same commit must write
-# the same files. One job builds the AppHost once and publishes both environments from that build; production's steps
-# run whenever the build succeeded, even after staging's failed, so each environment answers for itself. Nothing here
-# signs in to Azure or deploys anything.
+# Publishes the AppHost for both environments the deploy workflow names, as Bicep (docs/adr/0005), on every push to main
+# and on a pull request that changes a file the published model is built from: each publish must succeed, its Bicep must
+# compile, and a second publish of the same commit must write the same files. One job builds the AppHost once and
+# publishes both environments from that build; production's steps run whenever the build succeeded, even after
+# staging's failed, so each environment answers for itself. Nothing here signs in to Azure or deploys anything.
 on:
+  # Every commit of main, whatever it changes, with no paths: what a pull request's filter lets through unpublished
+  # shows here.
   push:
     branches: [main]
+  # Only a change to what the published model is built from (#783, PublishRunsWhereThePublishedModelCanChange). The
+  # AppHost's build compiles every module's Application and Domain projects, Contracts, Kernel and BuildingBlocks, but
+  # only consumers and integration events reach the Bicep; neither the build nor the publish builds a service host,
+  # the edge, the MigrationRunner or an Infrastructure or Api project. GitHub may skip the filter for a pull request
+  # of more than 300 changed files; main publishes it then.
   pull_request:
+    paths:
+      # The published model itself, its realm, Keycloak image and network files included.
+      - 'src/AppHost/**'
+      # The service hosts the AppHost finds, and their Host.csproj's ModuleName, SendsMail, LinksToFrontend,
+      # ManagesAccounts and ActsThroughTheEdge, which decide each app's secrets, variables and role assignments.
+      - 'src/Services/**'
+      # A project of the model by its path.
+      - 'src/Edge/**'
+      # A project of the published model by its path: the migrations job and every service's and Keycloak's init
+      # container.
+      - 'src/MigrationRunner/**'
+      # Each integration event is a Service Bus topic of the Bicep (docs/adr/0053).
+      - 'src/Contracts/**'
+      # Each consumer is a Service Bus subscription of the Bicep, with its role assignments (docs/adr/0053). No other
+      # file of a module is listed, so a change to a module's other code starts no publish.
+      - 'src/Modules/*/*.Application/**/*Consumer.cs'
+      # The root's build settings, and the Aspire package versions that write the Bicep. Root only:
+      # src/Modules/Directory.Build.props decides how modules build, not which consumers exist.
+      - 'Directory.*'
+      # The SDK that builds the AppHost.
+      - 'global.json'
+      # The Aspire CLI's settings for the repository, which name the AppHost.
+      - 'aspire.config.json'
+      # This workflow.
+      - '.github/workflows/publish.yml'
+      # The deploy path, whose parameters this workflow names: a change to it gets a publish of the same commit.
+      - '.github/workflows/deploy.yml'
+      - '.github/scripts/check-deploy-*'
 
 # One run per workflow and ref. A newer push to a pull request makes the run before it pointless, so it is cancelled;
 # a run on main is never cancelled while it runs (one that is still waiting gives way to the newer push's).
