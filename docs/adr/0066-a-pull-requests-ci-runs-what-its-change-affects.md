@@ -74,9 +74,10 @@ new one and a deletion counts too. For each changed path the first row that matc
   `tests/` sets `backend`, a spec under `web/app/e2e/` sets `e2e` and joins `e2e-specs`, any other web test sets `web`,
   and every reader joins `doc-tests`. The output keeps its name, but `doc-tests` lists the tests that read any changed
   file outside the code rows, not only Markdown. Today a .NET test reads `web/Dockerfile`
-  (`WebBuildRunsOnTheNodeItShips`, `AppHostEdgeTests`), `web/.dockerignore` and `web/pnpm-lock.yaml`
-  (`AppHostEdgeTests`), the error codes' export (`ErrorCodesExportTests`), `web/app/openapi.json`
-  (`OpenApiDocumentTests`, DemoSeeder.Tests), `web/app/index.html` (Edge.Tests) and `README.md`; none reads `AGENTS.md`,
+  (`WebBuildRunsOnTheNodeItShips`, `AppHostEdgeTests`), `web/.dockerignore` (`AppHostEdgeTests`), the error codes'
+  export (`ErrorCodesExportTests`, `ErrorCodeCatalog`), `web/app/openapi.json` (`OpenApiDocumentTests`,
+  DemoSeeder.Tests) and `README.md`. `web/pnpm-lock.yaml` (`AppHostEdgeTests`) and `web/app/index.html` (Edge.Tests,
+  which writes its own) are only named in quotes, and select their tests all the same. None reads `AGENTS.md`,
   `CLAUDE.md` or an ADR, so a change to one runs nothing.
 - **How a test reads a file.** A test source is a tracked file under `tests/`, or a tracked `web/**/*.test.ts` or
   `web/**/*.spec.ts`, at `HEAD`. It reads a file when it holds the file's name between matching quotes (`"name"`,
@@ -132,7 +133,9 @@ script on a merge made as GitHub makes a pull request's merge ref.
   `affected.sh` takes effect for the pull requests after it is merged; on its own pull request, the change to
   `.github/` makes the run full anyway. A base without the script (the pull request that adds it, #782's own), or a
   `HEAD^1` that was not fetched, runs `--full`. A run that is full anyway (any other event, or `ci:full`) runs the
-  head's `affected.sh --full`: full is full, whichever copy says it.
+  head's `affected.sh --full`: full is full, whichever copy says it. Its outputs, though, are those of the copy that
+  ran: a pull request that adds an output, and a job gated on it, runs the base's copy, which lacks it, so the new
+  job is skipped there; label such a pull request `ci:full`.
 - **The label `ci:full` is read when the run starts**, from the REST `pulls/{number}` endpoint, with
   `pull-requests: read` given to `changes` alone. The event's own labels would be stale on a re-run, which reuses the
   event. The token is given to the step that reads the labels alone, never to the one that runs the script, and the
