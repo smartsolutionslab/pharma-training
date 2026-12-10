@@ -1,5 +1,4 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using System.Diagnostics;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationRecipients;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.InvitationSenders;
@@ -62,41 +61,60 @@ public static class PharmacyFailures
     /// <summary>The per-user limit on accepting invitations refused the request (docs/adr/0004).</summary>
     public static ApiError AcceptLimitReached() => new AcceptLimitReached();
 
-    /// <summary>
-    /// The domain's refusals with the status each use case answers them with. An error no use case returns yet has no
-    /// status here: it is mapped where it is first returned, never given a guessed one.
-    /// </summary>
-    public static ApiError From(DomainError error)
+    /// <summary>Invite's refusals, each case mapped; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(InviteError error) => error switch
     {
-        Ensure.That(error).IsNotNull();
+        AlreadyMemberOrInvited already => ApiError.From(already, HttpStatusCode.Conflict),
+        TooManyInvitationsToday tooMany => ApiError.RetryLater(
+            tooMany,
+            tooMany.RetryAt.Value,
+            tooMany.RefusedAt.Value),
+    };
 
-        return error switch
-        {
-            NoActiveMembership => ApiError.From(error, HttpStatusCode.NotFound),
-            LastManagerCannotLeave => ApiError.From(error, HttpStatusCode.Conflict),
-            AlreadyMemberOrInvited => ApiError.From(error, HttpStatusCode.Conflict),
-            NoOpenInvitation => ApiError.From(error, HttpStatusCode.NotFound),
-            InvitationExpired => ApiError.From(error, HttpStatusCode.Gone),
-            InvitationRenewedTooSoon tooSoon => ApiError.RetryLater(
-                tooSoon,
-                tooSoon.RetryAt.Value,
-                tooSoon.RefusedAt.Value),
-            TooManyInvitationsToday tooMany => ApiError.RetryLater(
-                tooMany,
-                tooMany.RetryAt.Value,
-                tooMany.RefusedAt.Value),
-            RecipientMailedRecently recently => ApiError.RetryLater(
-                recently,
-                recently.RetryAt.Value,
-                recently.RefusedAt.Value),
-            TooManyInvitationsSentToday tooManySent => ApiError.RetryLater(
-                tooManySent,
-                tooManySent.RetryAt.Value,
-                tooManySent.RefusedAt.Value),
-            _ => throw new UnreachableException(
-                $"{error.Code} is not returned by an Organisation use case yet; map it where it is first returned."),
-        };
-    }
+    /// <summary>Renew's refusals, each case mapped; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(RenewInvitationError error) => error switch
+    {
+        NoOpenInvitation none => ApiError.From(none, HttpStatusCode.NotFound),
+        InvitationRenewedTooSoon tooSoon => ApiError.RetryLater(
+            tooSoon,
+            tooSoon.RetryAt.Value,
+            tooSoon.RefusedAt.Value),
+        TooManyInvitationsToday tooMany => ApiError.RetryLater(
+            tooMany,
+            tooMany.RetryAt.Value,
+            tooMany.RefusedAt.Value),
+    };
+
+    /// <summary>The refusals of an operation on an open invitation, each case mapped; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(OpenInvitationError error) => error switch
+    {
+        NoOpenInvitation none => ApiError.From(none, HttpStatusCode.NotFound),
+    };
+
+    /// <summary>The refusals of ending or changing a membership, each case mapped; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(MembershipChangeError error) => error switch
+    {
+        NoActiveMembership none => ApiError.From(none, HttpStatusCode.NotFound),
+        LastManagerCannotLeave last => ApiError.From(last, HttpStatusCode.Conflict),
+    };
+
+    /// <summary>The sender's refusal of another invitation mail; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(SenderMailError error) => error switch
+    {
+        TooManyInvitationsSentToday tooManySent => ApiError.RetryLater(
+            tooManySent,
+            tooManySent.RetryAt.Value,
+            tooManySent.RefusedAt.Value),
+    };
+
+    /// <summary>The recipient's refusal of another invitation mail; a new case fails the build until it is mapped here.</summary>
+    public static ApiError From(RecipientMailError error) => error switch
+    {
+        RecipientMailedRecently recently => ApiError.RetryLater(
+            recently,
+            recently.RetryAt.Value,
+            recently.RefusedAt.Value),
+    };
 
     /// <summary>Accept's refusals, each case mapped; a new case fails the build until it is mapped here.</summary>
     public static ApiError From(AcceptInvitationError error) => error switch

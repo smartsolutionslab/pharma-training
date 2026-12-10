@@ -2,7 +2,10 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
 
-/// <summary>Reads a recorded PDF's whole file from the module's storage and hands it to the extractor (ADR 0008 D11).</summary>
+/// <summary>
+/// Reads a recorded PDF's whole file from the module's storage for the extractor, once it holds a reader (ADR 0008 D11,
+/// #682).
+/// </summary>
 public static class PdfChapterTexts
 {
     /// <summary>
@@ -21,11 +24,23 @@ public static class PdfChapterTexts
         Ensure.That(extractor).IsNotNull();
         Ensure.That(pdf).IsNotNull();
 
-        var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), cancellationToken);
-        if (content.Length < pdf.Length) return Failure(CourseVersionFailures.UploadNotAccepted());
+        var replaced = false;
+        var extracted = await extractor.ExtractAsync(
+            async token =>
+            {
+                var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), token);
+                if (content.Length < pdf.Length)
+                {
+                    replaced = true;
+                    return Option<ReadOnlyMemory<byte>>.None;
+                }
 
-        var extracted = await extractor.ExtractAsync(content, cancellationToken);
+                return Option<ReadOnlyMemory<byte>>.Some(content);
+            },
+            cancellationToken);
         if (extracted.IsFailure) return Failure(PdfTextFailures.From(extracted.Error));
+
+        if (replaced) return Failure(CourseVersionFailures.UploadNotAccepted());
 
         return Success(extracted.Value);
     }

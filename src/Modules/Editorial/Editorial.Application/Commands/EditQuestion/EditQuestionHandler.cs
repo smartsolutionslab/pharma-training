@@ -14,16 +14,13 @@ public sealed class EditQuestionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
         // The version refuses a chapter it does not hold, after checking that it is a draft and holds the question.
-        var edited = found.Value.EditQuestion(command.Question, command.Draft, command.Editor, AnswerOptionId.New);
-        if (edited.IsFailure) return Failure(CourseVersionFailures.From(edited.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version
+                .EditQuestion(command.Question, command.Draft, command.Editor, AnswerOptionId.New)
+                .MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }

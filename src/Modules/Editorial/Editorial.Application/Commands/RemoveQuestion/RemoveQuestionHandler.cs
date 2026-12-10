@@ -14,15 +14,10 @@ public sealed class RemoveQuestionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var removed = found.Value.RemoveQuestion(command.Question);
-        if (removed.IsFailure) return Failure(CourseVersionFailures.From(removed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version.RemoveQuestion(command.Question).MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }
