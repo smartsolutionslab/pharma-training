@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
@@ -527,6 +528,7 @@ public class AgentConfirmationsTests
                 context.Request,
                 conversations,
                 dispatcher,
+                NullLoggerFactory.Instance,
                 cancellationToken);
             await result.ExecuteAsync(context);
         }
