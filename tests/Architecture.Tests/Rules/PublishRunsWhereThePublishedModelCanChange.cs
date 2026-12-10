@@ -73,19 +73,23 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
         var (publish, problem) = Workflows.Load("publish.yml");
         if (publish is null) return [problem!];
 
-        return Violations(publish, RepositoryFiles(RepositoryRoot()));
+        var root = RepositoryRoot();
+        return Violations(publish, RepositoryFiles(root), file => File.ReadAllText(Path.Combine(root, file)));
     }
 
     /// <summary>
     /// The violations of <paramref name="publish"/>, a workflow's root mapping, where <paramref name="files"/> are the
-    /// repository's files by their path from its root, with <c>/</c> between directories.
+    /// repository's files by their path from its root, with <c>/</c> between directories, and <paramref name="read"/>
+    /// gives a file's text by that path.
     /// </summary>
     public static IEnumerable<string> Violations(
         YamlNode publish,
-        IReadOnlyCollection<string> files)
+        IReadOnlyCollection<string> files,
+        Func<string, string> read)
     {
         Ensure.That(publish).IsNotNull();
         Ensure.That(files).IsNotNull();
+        Ensure.That(read).IsNotNull();
 
         var on = Workflows.Value(publish, "on");
         var (patterns, pullRequestViolations) = PullRequestPaths(on);
