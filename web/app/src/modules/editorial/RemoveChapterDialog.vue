@@ -21,7 +21,8 @@ interface RemoveChapterDialogProps {
   removing: boolean;
 }
 
-// Asks before a chapter is deleted, naming it and how many questions go with it.
+// Asks before a chapter is deleted, naming it and how many questions go with it. Once confirmed, it stays until the
+// host answers: neither Cancel, Escape, a click outside nor the close button dismisses it meanwhile.
 const { chapter, questions, removing } = defineProps<RemoveChapterDialogProps>();
 const emit = defineEmits<{ confirm: [chapter: EditorialChapterDto]; cancel: []; closed: [event: Event] }>();
 const { t } = useI18n();
@@ -30,8 +31,8 @@ const asked = computed(() => questions.filter((each) => each.chapterId === chapt
 </script>
 
 <template>
-  <Dialog :open="chapter !== undefined" @update:open="(open) => !open && emit('cancel')">
-    <DialogContent @close-auto-focus="(event: Event) => emit('closed', event)">
+  <Dialog :open="chapter !== undefined" @update:open="(open) => !open && !removing && emit('cancel')">
+    <DialogContent :close-disabled="removing" @close-auto-focus="(event: Event) => emit('closed', event)">
       <DialogHeader>
         <DialogTitle>{{ t('editorial.chapters.removeConfirm.title') }}</DialogTitle>
         <DialogDescription v-if="chapter !== undefined" class="flex flex-col gap-2">
@@ -41,7 +42,7 @@ const asked = computed(() => questions.filter((each) => each.chapterId === chapt
       </DialogHeader>
       <DialogFooter>
         <DialogClose as-child>
-          <Button type="button" variant="outline">{{ t('editorial.cancel') }}</Button>
+          <Button type="button" variant="outline" :disabled="removing">{{ t('editorial.cancel') }}</Button>
         </DialogClose>
         <Button
           type="button"

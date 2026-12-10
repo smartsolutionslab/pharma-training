@@ -331,6 +331,12 @@ const removeButton = (chapter: EditorialChapterDto | undefined) => () =>
  */
 let focusAfterRemoval: FocusTarget[] = [];
 
+/** Asks whether to delete the chapter, without the focus targets of an earlier deletion. */
+function askToRemove(chapter: EditorialChapterDto) {
+  focusAfterRemoval = [];
+  removing.value = chapter;
+}
+
 /** Deletes the chapter asked about, and reports how that went. */
 async function confirmRemove(chapter: EditorialChapterDto) {
   const chapters = version.value?.chapters ?? [];
@@ -442,7 +448,7 @@ function removeDialogClosed(event: Event) {
           :chapters="version.chapters"
           :editable="editable"
           @edit="(chapter) => (form = { chapter })"
-          @remove="(chapter) => (removing = chapter)"
+          @remove="askToRemove"
           @reorder="reorder"
         />
         <EmptyState v-else>
