@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCalls;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDrafting;
@@ -23,16 +23,8 @@ public static class TestDrafter
     /// </summary>
     public const int MaxOutputTokensPerQuestion = 1_280;
 
-    private static readonly JsonSerializerOptions AnswerJson = new(JsonSerializerDefaults.Web)
-    {
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-        NumberHandling = JsonNumberHandling.Strict,
-        Converters = { new JsonStringEnumConverter<TestDraftAnswerType>(
-            namingPolicy: null,
-            allowIntegerValues: false) },
-    };
+    private static readonly JsonSerializerOptions AnswerJson = ModelAnswers.StrictOptions(
+        new JsonStringEnumConverter<TestDraftAnswerType>(namingPolicy: null, allowIntegerValues: false));
 
     private static readonly ChatResponseFormat ResponseFormat =
         ChatResponseFormat.ForJsonSchema<TestDraftAnswer>(
@@ -84,26 +76,15 @@ public static class TestDrafter
 
     private static Result<TestDraftAnswer, ApiError> Read(string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return Unreadable();
+        var answer = ModelAnswers.Read<TestDraftAnswer>(text, AnswerJson, IsWhole);
+        if (!answer.HasValue) return Unreadable();
 
-        TestDraftAnswer? answer;
-        try
-        {
-            answer = JsonSerializer.Deserialize<TestDraftAnswer>(text, AnswerJson);
-        }
-        catch (JsonException)
-        {
-            return Unreadable();
-        }
-
-        // The serializer refuses a null property, but not a null element of a list: those are checked here.
-        if (answer is null || answer.Questions.Any(question => question is null || question.Options.Any(option => option is null)))
-        {
-            return Unreadable();
-        }
-
-        return Success(answer);
+        return Success(answer.Value);
     }
+
+    /// <summary>No question and no option of the answer is null.</summary>
+    private static bool IsWhole(TestDraftAnswer answer) =>
+        !answer.Questions.Any(question => question is null || question.Options.Any(option => option is null));
 
     private static Result<TestDraftAnswer, ApiError> Unreadable() =>
         Failure(CourseVersionFailures.AiTestDraftMalformed(TestDraftDefect.Unreadable));
