@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Contracts.Compliance;
@@ -193,11 +195,85 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
         store.Commits.ShouldBe(0);
     }
 
+    /// <summary>
+    /// A follow-up opens an assignment of the learner in the pharmacy, so it holds the learner there before it reads their
+    /// membership, as an assignment does and a membership's end does (docs/adr/0065): an ending either committed before and
+    /// is read, or waits until the follow-up is saved and then cancels it.
+    /// </summary>
+    [Fact]
+    public async Task The_learner_is_held_in_the_pharmacy_before_their_membership_is_read()
+    {
+        await MemberAsync();
+        var completed = CompletedYearly();
+
+        await Consumer().HandleAsync(Requested(completed.Id.Value), TestContext.Current.CancellationToken);
+
+        members.HeldMemberships.ShouldBe([(pharmacy, learner)]);
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-members");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-members"),
+            $"the learner was held after their membership was read: {string.Join(", ", calls)}");
+        FollowUps(completed).ShouldHaveSingleItem();
+    }
+
+    /// <summary>
+    /// A hold a membership's end keeps past the lock timeout throws, so the request is tried again (1…32 s), then
+    /// dead-lettered; no follow-up is created meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_throws_so_the_request_is_tried_again_and_creates_no_follow_up()
+    {
+        await MemberAsync();
+        var completed = CompletedYearly();
+        members.HoldsTimeOut = true;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => Consumer().HandleAsync(
+            Requested(completed.Id.Value),
+            TestContext.Current.CancellationToken));
+
+        FollowUps(completed).ShouldBeEmpty();
+        store.Stored.ShouldHaveSingleItem().ShouldBeSameAs(completed);
+        store.Published.ShouldBeEmpty();
+        store.Commits.ShouldBe(0);
+    }
+
+    /// <summary>
+    /// Two deliveries of one request handled at once (#678's review): the second asks for the follow-up before the first
+    /// has saved it, then waits for the first's hold of the learner and, once given it, finds the first's follow-up as the
+    /// learner's active assignment of the course. It is a duplicate all the same, so it creates nothing and logs nothing,
+    /// as a redelivery does; it does not report that the learner had an active assignment of the course.
+    /// </summary>
+    [Fact]
+    public async Task A_request_delivered_twice_at_once_is_a_silent_duplicate_for_the_delivery_that_waited_for_the_hold()
+    {
+        await MemberAsync();
+        var completed = CompletedYearly();
+        var requested = Requested(completed.Id.Value);
+        var waited = new FakeLogger<AssignmentFollowUpRequestedV1Consumer>();
+
+        // The first delivery holds the learner, creates the follow-up and commits while the second waits for the hold,
+        // after the second found no follow-up yet.
+        members.NextHoldWaitsFor = () => Consumer().HandleAsync(requested, TestContext.Current.CancellationToken);
+        await Consumer(waited).HandleAsync(requested, TestContext.Current.CancellationToken);
+
+        members.NextHoldWaitsFor.ShouldBeNull("the second delivery never waited for the first's hold");
+        FollowUps(completed).ShouldHaveSingleItem();
+        store.Stored.Count.ShouldBe(2);
+        store.Published.OfType<CourseAssignedV1>().ShouldHaveSingleItem();
+        store.Commits.ShouldBe(1);
+        waited.Collector.GetSnapshot().Select(record => record.Message).ShouldBeEmpty(
+            "the delivery that waited for the hold is a duplicate, which logs nothing, as a redelivery does");
+    }
+
     private static AssignmentFollowUpRequestedV1 Requested(Guid assignment) =>
         new(assignment) { Metadata = new EventMetadata(Guid.CreateVersion7(), IssuedAt) };
 
     private AssignmentFollowUpRequestedV1Consumer Consumer() =>
-        new(store, members, store, time, NullLogger<AssignmentFollowUpRequestedV1Consumer>.Instance);
+        Consumer(NullLogger<AssignmentFollowUpRequestedV1Consumer>.Instance);
+
+    private AssignmentFollowUpRequestedV1Consumer Consumer(ILogger<AssignmentFollowUpRequestedV1Consumer> logger) =>
+        new(store, members, store, time, logger);
 
     private Task<MembershipId> MemberAsync() => ComplianceMembers.StartAsync(
         members,

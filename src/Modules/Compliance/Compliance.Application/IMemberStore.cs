@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
@@ -29,6 +30,19 @@ public interface IMemberStore
         CancellationToken cancellationToken);
 
     void Add(MembershipChange change);
+
+    /// <summary>
+    /// Holds each person's memberships in the pharmacy until the unit of work commits or is discarded: one
+    /// transaction-scoped advisory lock per person and pharmacy, taken in ascending order of the person's id, each
+    /// waited for at most 5 s. Every use case that opens an assignment of a person in a pharmacy, and the consumer that
+    /// ends their membership there, calls it before it reads the person's membership, so they run one after the other
+    /// (docs/adr/0065). A wait past the bound answers <see cref="SaveDeadlocked"/>; the transaction is failed then, and
+    /// the caller saves nothing.
+    /// </summary>
+    Task<Result<Unit, LostRace>> HoldMembershipsAsync(
+        PharmacyId pharmacy,
+        IReadOnlyCollection<PersonId> persons,
+        CancellationToken cancellationToken);
 
     /// <summary>The person's memberships in the pharmacy that have not ended, each as it stands now with its changes.</summary>
     Task<IReadOnlyList<CurrentMembership>> ActiveMembershipsAsync(

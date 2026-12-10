@@ -11,13 +11,18 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// <c>Metadata.EventIdentifier</c>: for a fact only ever inserted that is stronger, since it also absorbs a re-publish
 /// under a new identifier.
 /// <para>
-/// Unless the person still has another membership in the pharmacy that has not ended (a re-invited person has a new
-/// one), it then cancels their open and in-progress assignments there (#30): by the leaving person, the only person the
-/// event names, for the reason <see cref="ChangeReason.MembershipEnded"/>, at Compliance's clock. Completed assignments
-/// and those in other pharmacies are never loaded, so never touched. A redelivery sweeps again, so an assignment another
-/// request committed while the first delivery ran is cancelled then; what is already cancelled is not loaded again.
-/// It commits only when it stored or cancelled something. A save that lost a race on an assignment throws, and the
-/// retry is idempotent. Nothing is announced to other modules.
+/// It first holds the person in the pharmacy (<see cref="IMemberStore.HoldMembershipsAsync"/>), the hold every use case
+/// that opens an assignment of the person there (AssignCourse, a recurring assignment's follow-up) takes before it
+/// reads their membership. Unless the person still has another membership in the pharmacy that has not ended (a
+/// re-invited person has a new one), it then cancels their open and in-progress assignments there (#30): by the leaving
+/// person, the only person the event names, for the reason <see cref="ChangeReason.MembershipEnded"/>, at Compliance's
+/// clock. So an assignment committed before the hold is found and cancelled by this sweep, and a use case that waited
+/// for the hold reads the ending and refuses the person: none stays open (docs/adr/0065). Completed assignments and
+/// those in other pharmacies are never loaded, so never touched. A redelivery sweeps again, which is harmless, but the
+/// outcome does not rely on it; what is already cancelled is not loaded again. A hold waited for past its bound throws,
+/// so the delivery is tried again. It commits only when it stored or cancelled something, and the hold ends with the
+/// transaction, committed or discarded with the delivery's scope. A save that lost a race on an assignment throws, and
+/// the retry is idempotent. Nothing is announced to other modules.
 /// </para>
 /// </summary>
 public sealed class MembershipEndedV1Consumer(
@@ -38,6 +43,12 @@ public sealed class MembershipEndedV1Consumer(
         var membership = MembershipId.From(message.MembershipId);
         var person = PersonId.From(message.PersonId);
         var pharmacy = PharmacyId.From(message.PharmacyId);
+
+        var held = await members.HoldMembershipsAsync(pharmacy, [person], cancellationToken);
+        if (held.IsFailure)
+        {
+            throw new InvalidOperationException($"The end of a membership in pharmacy {pharmacy.Value} waited past the lock timeout for the person's hold there (SqlState {held.Error.SqlState()}); the delivery is tried again.");
+        }
 
         var changed = false;
         if (!await members.IsEndedAsync(membership, cancellationToken))
