@@ -53,22 +53,54 @@ public class BackendFailsWithoutAScopeTests
     public void The_shape_ci_yml_has_passes_the_rule() => Violations(Current).ShouldBeEmpty();
 
     /// <summary>
-    /// The step that reads changes' result is what fails backend when the scope could not be computed. Under a
-    /// condition that a failed or skipped changes makes false, the step is skipped and backend passes.
+    /// The step that reads changes' result is what fails backend when the scope could not be computed. Under any
+    /// condition but <c>always()</c> alone, one that a failed or skipped changes can make false, the step may be skipped
+    /// and backend passes; the rule names the step and its condition.
     /// </summary>
     [Theory]
     [InlineData("needs.changes.outputs.backend == 'true'")]
     [InlineData("${{ needs.changes.outputs.backend == 'true' }}")]
     [InlineData("needs.changes.result == 'success'")]
+    [InlineData("always() && needs.changes.outputs.backend == 'true'")]
+    [InlineData("success()")]
+    [InlineData("${{ !cancelled() }}")]
     public void A_scope_step_that_runs_only_under_a_condition_fails_the_rule(string condition)
     {
         var workflow = Current.Replace(ScopeStep, $"{ScopeStep}\n        if: {condition}", StringComparison.Ordinal);
 
         var violation = Violations(workflow).ShouldHaveSingleItem(condition);
 
+        violation.ShouldContain("The scope was computed", Case.Sensitive, violation);
         violation.ShouldContain("needs.changes.result", Case.Sensitive, violation);
         violation.ShouldContain(condition, Case.Sensitive, violation);
         violation.ShouldContain("always()", Case.Sensitive, violation);
+    }
+
+    /// <summary>A step that continues on error cannot fail backend, whatever it reads.</summary>
+    [Fact]
+    public void A_scope_step_that_continues_on_error_fails_the_rule()
+    {
+        var workflow = Current.Replace(
+            ScopeStep,
+            $"{ScopeStep}\n        continue-on-error: true",
+            StringComparison.Ordinal);
+
+        var violation = Violations(workflow).ShouldHaveSingleItem();
+
+        violation.ShouldContain("The scope was computed", Case.Sensitive, violation);
+        violation.ShouldContain("needs.changes.result", Case.Sensitive, violation);
+        violation.ShouldContain("continue-on-error: true", Case.Sensitive, violation);
+    }
+
+    [Fact]
+    public void A_scope_step_that_does_not_continue_on_error_passes_the_rule()
+    {
+        var workflow = Current.Replace(
+            ScopeStep,
+            $"{ScopeStep}\n        continue-on-error: false",
+            StringComparison.Ordinal);
+
+        Violations(workflow).ShouldBeEmpty();
     }
 
     [Theory]
