@@ -208,3 +208,5 @@ if (frontendUrlParameter is not null)
 builder.KeepContainersBetweenRuns();
 
 builder.Build().Run();
+
+// verify #783: an AppHost change publishes in one job; this pull request is never merged.
