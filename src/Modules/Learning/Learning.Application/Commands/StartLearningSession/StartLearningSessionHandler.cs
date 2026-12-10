@@ -55,7 +55,8 @@ public sealed class StartLearningSessionHandler(
             return Failure(LearningSessionFailures.CourseVersionRetired(command.Version.Value));
         }
 
-        var session = Start(command, copy.Value, SessionRun.From(runs.Count + 1));
+        var now = time.GetUtcNow();
+        var session = Start(command, copy.Value, SessionRun.From(runs.Count + 1), now);
 
         // Saving clears the pending events, so the start is taken before, with the version Marten stores it at: the
         // session's version before the save plus its place among the pending events, counted from 1.
@@ -71,15 +72,16 @@ public sealed class StartLearningSessionHandler(
         // (a resume announces nothing), so the outbox commit no longer takes the request's token. The announcement's
         // marker is committed with it, so a sweep never announces it again.
         await unitOfWork.PublishAsync(started.ToIntegrationEvent());
-        announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = time.GetUtcNow() });
+        announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = now });
         await unitOfWork.CommitAsync(CancellationToken.None);
         return Success(new LearningSessionStart(session.Id.Value, Created: true));
     }
 
-    private LearningSession Start(
+    private static LearningSession Start(
         StartLearningSession command,
         CourseVersionCopy version,
-        SessionRun run)
+        SessionRun run,
+        DateTimeOffset now)
     {
         var chapters = version.Chapters.OrderBy(chapter => chapter.Position).ToList();
         return LearningSession.Start(
@@ -90,7 +92,7 @@ public sealed class StartLearningSessionHandler(
             ChaptersOf(chapters, ChapterKind.Text),
             ChaptersOf(chapters, ChapterKind.Pdf),
             ChaptersOf(chapters, ChapterKind.Video),
-            Timestamp.From(time.GetUtcNow()));
+            Timestamp.From(now));
     }
 
     private static List<ChapterId> ChaptersOf(
