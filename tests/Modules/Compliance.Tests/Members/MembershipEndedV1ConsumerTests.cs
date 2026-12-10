@@ -303,7 +303,7 @@ public class MembershipEndedV1ConsumerTests
 
     /// <summary>
     /// The ending holds the person in the pharmacy before it reads anything of their membership, the hold every use case
-    /// that opens an assignment of the person there takes first (docs/adr/0064): an assignment saved before is swept, and
+    /// that opens an assignment of the person there takes first (docs/adr/0065): an assignment saved before is swept, and
     /// one that waited reads the ending.
     /// </summary>
     [Fact]

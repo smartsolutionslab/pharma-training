@@ -15,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// It deduplicates on the completed assignment, not on <c>Metadata.EventIdentifier</c>: a follow-up records the
 /// assignment it follows, so a redelivery finds it and does nothing. Before it reads the learner's membership, it holds
 /// the learner in the pharmacy (<see cref="IMemberStore.HoldMembershipsAsync"/>), as an assignment and a membership's
-/// end there do (docs/adr/0064): an ending either committed before and is read, or waits until the follow-up is saved
+/// end there do (docs/adr/0065): an ending either committed before and is read, or waits until the follow-up is saved
 /// and then cancels it. Two deliveries handled at once therefore run one after the other, and the one that waited asks
 /// for the follow-up again once it holds the learner, finds the other's and does nothing, as a redelivery does; the
 /// unique index stays as the second line (docs/adr/0026). A hold waited for past its bound throws, so the request is

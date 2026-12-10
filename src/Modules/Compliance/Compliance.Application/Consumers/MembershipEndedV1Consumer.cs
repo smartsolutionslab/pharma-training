@@ -17,7 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 /// re-invited person has a new one), it then cancels their open and in-progress assignments there (#30): by the leaving
 /// person, the only person the event names, for the reason <see cref="ChangeReason.MembershipEnded"/>, at Compliance's
 /// clock. So an assignment committed before the hold is found and cancelled by this sweep, and a use case that waited
-/// for the hold reads the ending and refuses the person: none stays open (docs/adr/0064). Completed assignments and
+/// for the hold reads the ending and refuses the person: none stays open (docs/adr/0065). Completed assignments and
 /// those in other pharmacies are never loaded, so never touched. A redelivery sweeps again, which is harmless, but the
 /// outcome does not rely on it; what is already cancelled is not loaded again. A hold waited for past its bound throws,
 /// so the delivery is tried again. It commits only when it stored or cancelled something, and the hold ends with the

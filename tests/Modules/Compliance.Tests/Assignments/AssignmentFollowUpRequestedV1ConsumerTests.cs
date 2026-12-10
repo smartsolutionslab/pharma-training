@@ -197,7 +197,7 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
 
     /// <summary>
     /// A follow-up opens an assignment of the learner in the pharmacy, so it holds the learner there before it reads their
-    /// membership, as an assignment does and a membership's end does (docs/adr/0064): an ending either committed before and
+    /// membership, as an assignment does and a membership's end does (docs/adr/0065): an ending either committed before and
     /// is read, or waits until the follow-up is saved and then cancels it.
     /// </summary>
     [Fact]

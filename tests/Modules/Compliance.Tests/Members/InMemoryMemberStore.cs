@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Members;
 /// <summary>
 /// The members, the endings and the changes of memberships in memory, and the module's unit of work over them: what is added is
 /// stored only once committed. A hold of persons in a pharmacy is recorded, in the order of the calls, and answers that it
-/// waited past its lock timeout while <see cref="HoldsTimeOut"/> is set (docs/adr/0064); it is given only after the work
+/// waited past its lock timeout while <see cref="HoldsTimeOut"/> is set (docs/adr/0065); it is given only after the work
 /// <see cref="NextHoldWaitsFor"/> names, once, has finished.
 /// </summary>
 internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IComplianceUnitOfWork

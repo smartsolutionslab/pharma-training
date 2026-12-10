@@ -302,7 +302,7 @@ internal static class ComplianceDatabase
     }
 
     /// <summary>
-    /// Opens a transaction that holds the person in the pharmacy (#678, docs/adr/0064): the transaction-scoped advisory
+    /// Opens a transaction that holds the person in the pharmacy (#678, docs/adr/0065): the transaction-scoped advisory
     /// lock an assignment of the person there and the end of their membership there take before they read the person's
     /// membership, so each waits for it until the transaction ends, at most its lock timeout. The key must match
     /// <c>MemberStore</c>'s, as <c>OrganisationDatabase.HoldErasurePersonAsync</c> matches <c>ErasureLocks</c>. Disposing
@@ -413,7 +413,7 @@ internal static class ComplianceDatabase
     }
 
     /// <summary>
-    /// The name of the person's hold in the pharmacy (#678, docs/adr/0064), the key held as <c>hashtextextended(name, 0)</c>.
+    /// The name of the person's hold in the pharmacy (#678, docs/adr/0065), the key held as <c>hashtextextended(name, 0)</c>.
     /// It must match <c>MemberStore</c>'s.
     /// </summary>
     private static string PersonInPharmacyKey(

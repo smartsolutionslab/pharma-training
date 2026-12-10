@@ -19,7 +19,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Comman
 /// already-exists.
 /// <para>
 /// Before it reads who is a member, it holds each learner in the pharmacy, as the end of a membership there does
-/// (docs/adr/0064): an ending either committed before and is read, so the learner is refused, or waits until the
+/// (docs/adr/0065): an ending either committed before and is read, so the learner is refused, or waits until the
 /// assignment is saved and then cancels it. A hold waited for past its bound answers 409 compliance.concurrent-save,
 /// with nothing saved or announced. The holds end with the commit, or with the request's scope when nothing is created.
 /// </para>

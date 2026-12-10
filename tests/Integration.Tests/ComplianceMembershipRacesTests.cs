@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>
 /// An assignment and the end of its learner's membership in the same pharmacy at the same moment (#678): each holds the
 /// person in the pharmacy before it reads their membership, so whichever holds first commits first and the other reads
-/// what it committed, and in no order does an assignment stay open for a person who left (docs/adr/0064). Each
+/// what it committed, and in no order does an assignment stay open for a person who left (docs/adr/0065). Each
 /// interleaving is forced through a gate, a transaction the test holds on a row or key one side must wait for, and
 /// followed by what Compliance's database shows (who waits behind the gate in <c>pg_locks</c>, the envelope's status in
 /// its inbox), never by a sleep. Members and courses reach Compliance as their events, delivered and awaited one after

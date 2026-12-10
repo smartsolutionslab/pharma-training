@@ -36,7 +36,7 @@ public interface IMemberStore
     /// transaction-scoped advisory lock per person and pharmacy, taken in ascending order of the person's id, each
     /// waited for at most 5 s. Every use case that opens an assignment of a person in a pharmacy, and the consumer that
     /// ends their membership there, calls it before it reads the person's membership, so they run one after the other
-    /// (docs/adr/0064). A wait past the bound answers <see cref="SaveDeadlocked"/>; the transaction is failed then, and
+    /// (docs/adr/0065). A wait past the bound answers <see cref="SaveDeadlocked"/>; the transaction is failed then, and
     /// the caller saves nothing.
     /// </summary>
     Task<Result<Unit, LostRace>> HoldMembershipsAsync(

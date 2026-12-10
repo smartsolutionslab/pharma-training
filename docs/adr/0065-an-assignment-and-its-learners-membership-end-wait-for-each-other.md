@@ -1,4 +1,4 @@
-# 0064: An assignment and the end of its learner's membership wait for each other
+# 0065: An assignment and the end of its learner's membership wait for each other
 
 **Status:** Accepted (#678; the owner answered Q1 on 2026-12-09: the follow-up holds too). Amends ADR 0026, whose accepted window this closes. Relies on ADR 0002 (a lost race answers 409 through the use case), 0003 (the capability is checked first), 0015 (the membership copies are insert-only), 0027 (the code is the contract), 0036 (transaction-scoped advisory holds, 5 s for the hold's statement alone), 0053 (a consumer that throws is retried, then dead-lettered) and 0060 (the assistant's assignment runs Compliance's handler through the edge).
 

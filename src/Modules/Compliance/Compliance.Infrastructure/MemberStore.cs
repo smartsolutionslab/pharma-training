@@ -14,7 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Infrastructure;
 /// ever updated but a name a person's erasure forgets (#115), a change being a row of its own, so two deliveries of one
 /// event race only on its primary key. A person's memberships in a pharmacy are held under a transaction-scoped
 /// advisory lock of their own, <c>compliance.person-in-pharmacy:{person}:{pharmacy}</c>, waited for at most
-/// <see cref="HoldTimeout"/> (docs/adr/0064); Compliance's erasure hold, <c>compliance.person:{person}</c>, is another.
+/// <see cref="HoldTimeout"/> (docs/adr/0065); Compliance's erasure hold, <c>compliance.person:{person}</c>, is another.
 /// </summary>
 public sealed partial class MemberStore(
     ComplianceDbContext context,

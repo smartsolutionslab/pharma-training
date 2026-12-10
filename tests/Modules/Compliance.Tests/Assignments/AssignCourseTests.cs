@@ -437,7 +437,7 @@ public class AssignCourseTests
     }
 
     /// <summary>
-    /// An assignment and the end of a learner's membership in the pharmacy wait for each other (docs/adr/0064): the
+    /// An assignment and the end of a learner's membership in the pharmacy wait for each other (docs/adr/0065): the
     /// handler holds each learner there, once, before it reads who is a member, so an ending either committed before and
     /// is read, or waits until the assignment is saved and then cancels it.
     /// </summary>
@@ -460,7 +460,7 @@ public class AssignCourseTests
     /// <summary>
     /// The read of who already has an active assignment of the course comes after the hold too (#678's review): a
     /// follow-up or a membership's end that holds a learner first has committed by then, so the handler decides on what
-    /// it left, never on what it was about to change (docs/adr/0064).
+    /// it left, never on what it was about to change (docs/adr/0065).
     /// </summary>
     [Fact]
     public async Task The_learners_are_held_in_the_pharmacy_before_their_active_assignments_of_the_course_are_read()
