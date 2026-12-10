@@ -9,6 +9,7 @@ import {
   type EditorialCourseVersionDto,
   type EditorialCourseVersionStatus,
   type EditorialQuestionDto,
+  getGetEditorialCourseVersionsIdQueryKey,
   getGetEditorialCourseVersionsQueryKey,
 } from '@/api/generated';
 import { setLanguage, t } from '@/i18n';
@@ -1161,6 +1162,19 @@ describe('a new version', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: version.title })).toHaveFocus());
   });
 
+  // A drafted version already in the cache (prefetched, or read before) shows at once: its heading takes the focus too.
+  test('once a new draft already in the cache shows, its heading has the focus', async () => {
+    const user = userEvent.setup();
+    const { router, queryClient } = await renderPage();
+    queryClient.setQueryData(getGetEditorialCourseVersionsIdQueryKey(nextVersionId), successor());
+
+    await user.click(newVersionButton());
+
+    await waitFor(() => expect(router.currentRoute.value.path).toBe(`/editorial/versions/${nextVersionId}`));
+    await screen.findByText('Version 3');
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: version.title })).toHaveFocus());
+  });
+
   test('marks every inbox page stale: the new draft is listed among the drafts', async () => {
     const user = userEvent.setup();
     const { queryClient, router } = await renderPage();
@@ -1564,5 +1578,81 @@ describe('going from one version to another', () => {
       expect(reads().filter(({ path }) => path === `/editorial/course-versions/${otherId}`).length).toBeGreaterThan(1),
     );
     expect(puts).toHaveLength(2);
+  });
+
+  // The other way round: a version left and opened again gets a view of its own, but its orders still go out one at a
+  // time. An order still waiting when the version was left must not be sent after a newer move made since.
+  test('a version opened again sends its newest order last: an order waiting from before is not sent after it', async () => {
+    const user = userEvent.setup();
+    const puts: { path: string; body: unknown; answer: (response: Response) => void }[] = [];
+    let answerAtOnce = false;
+    const answering = host.getMockImplementation();
+    host.mockImplementation(async (input, init) => {
+      const url = new URL(String(input), 'http://localhost');
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url.pathname === `/api/editorial/course-versions/${otherId}`) {
+        return Response.json({ ...versionOf('Draft'), id: otherId, number: 3 });
+      }
+      if (method === 'PUT' && url.pathname.endsWith('/chapters/order')) {
+        const path = url.pathname.replace(/^\/api/, '');
+        const body = JSON.parse(String(init?.body)) as unknown;
+        if (answerAtOnce) {
+          puts.push({ path, body, answer: () => undefined });
+          return Response.json({});
+        }
+        return new Promise<Response>((resolve) => {
+          puts.push({ path, body, answer: resolve });
+        });
+      }
+      if (answering === undefined) {
+        throw new Error('The host has no answers.');
+      }
+      return answering(input, init);
+    });
+    const router = createAppRouter(createMemoryHistory());
+    await router.push(`/editorial/versions/${versionId}`);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(RouterView, {
+      global: { plugins: [router, [VueQueryPlugin, { queryClient }]], provide: { [authKey]: signedInAsEditor } },
+    });
+    await screen.findByText('Version 2');
+
+    // The first order is on its way, the second waits for it.
+    await user.click(moveUp(handwashing));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    await user.click(moveUp(handwashing));
+    await waitFor(() => expect(shownOrder()).toEqual([handwashing.title, introduction.title, handout.title]));
+    expect(puts).toHaveLength(1);
+
+    // Away to another version and back; the host reads the version as last moved, and the editor moves again.
+    version = versionOf('Draft', [handwashing, introduction, handout]);
+    await router.push(`/editorial/versions/${otherId}`);
+    await screen.findByText('Version 3');
+    await router.push(`/editorial/versions/${versionId}`);
+    await screen.findByText('Version 2');
+    await waitFor(() => expect(shownOrder()).toEqual([handwashing.title, introduction.title, handout.title]));
+    await user.click(moveUp(handout));
+    await waitFor(() => expect(shownOrder()).toEqual([handwashing.title, handout.title, introduction.title]));
+    const readsBefore = reads().length;
+
+    answerAtOnce = true;
+    for (const put of puts) {
+      put.answer(Response.json({}));
+    }
+
+    // Once nothing more is to be sent, the version is read again and the page no longer asks before it is left.
+    await waitFor(() => expect(reads().length).toBeGreaterThan(readsBefore));
+    await waitFor(() => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      expect(leaving.defaultPrevented).toBe(false);
+    });
+    const sentToFirst = puts
+      .filter(({ path }) => path === `/editorial/course-versions/${versionId}/chapters/order`)
+      .map(({ body }) => body);
+    expect(sentToFirst).toEqual([
+      { chapters: [introduction.id, handwashing.id, handout.id] },
+      { chapters: [handwashing.id, handout.id, introduction.id] },
+    ]);
   });
 });
