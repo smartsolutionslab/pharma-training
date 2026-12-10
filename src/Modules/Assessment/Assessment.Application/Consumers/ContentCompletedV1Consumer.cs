@@ -95,3 +95,5 @@ public sealed partial class ContentCompletedV1Consumer(
         Guid eventIdentifier,
         Guid session);
 }
+
+// verify #783: a consumer is part of the published model; this pull request is never merged.
