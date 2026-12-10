@@ -55,8 +55,12 @@ public class ExaminationViewProjectionTests
         await fixture.ChangeAsync(examination =>
         {
             examination.StartAttempt(AttemptId.New(), [AttemptFixture.Q1, AttemptFixture.Q2], Now);
-            examination.Answer(AttemptFixture.Q2, [AttemptFixture.B], Now);
-            examination.Answer(AttemptFixture.Q2, [AttemptFixture.B, AttemptFixture.C], Now);
+            examination.Answer(AttemptFixture.Q2, [AttemptFixture.B], Answerables.Of(fixture.Definition), Now);
+            examination.Answer(
+                AttemptFixture.Q2,
+                [AttemptFixture.B, AttemptFixture.C],
+                Answerables.Of(fixture.Definition),
+                Now);
         });
 
         var attempt = ExaminationViews.Project(fixture.Stream()).Attempts.ShouldHaveSingleItem();
@@ -90,7 +94,8 @@ public class ExaminationViewProjectionTests
         await fixture.AttemptThroughTheDomainAsync([AttemptFixture.D], [AttemptFixture.E]);
         await fixture.AttemptThroughTheDomainAsync([AttemptFixture.D], [AttemptFixture.E]);
         await fixture.AttemptThroughTheDomainAsync([AttemptFixture.D], [AttemptFixture.E]);
-        await fixture.ChangeAsync(examination => examination.Unlock(Now));
+        var completed = Timestamp.From(AttemptFixture.Now.AddDays(1));
+        await fixture.ChangeAsync(examination => examination.Unlock(completed, completed));
         await fixture.AttemptThroughTheDomainAsync([AttemptFixture.A], [AttemptFixture.B, AttemptFixture.C]);
         fixture.Stream().ShouldContain(domainEvent => domainEvent is ExaminationExhausted);
         fixture.Stream().ShouldContain(domainEvent => domainEvent is ExaminationUnlocked);
