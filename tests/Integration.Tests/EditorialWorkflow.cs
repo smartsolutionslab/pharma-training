@@ -18,6 +18,15 @@ internal static class EditorialWorkflow
     /// </summary>
     public const string Publisher = "editor-c";
 
+    /// <summary>The first word of each title <see cref="ReadyToSubmitAsync"/> gives a course; a Guid follows.</summary>
+    public const string CourseTitleStem = "Hygiene";
+
+    /// <summary>The title of the text chapter <see cref="AddChapterAsync"/> gives every course.</summary>
+    public const string ChapterTitle = "Händehygiene";
+
+    /// <summary>The text of the text chapter <see cref="AddChapterAsync"/> gives every course.</summary>
+    public const string ChapterText = "Vor und nach …";
+
     private static readonly Uri Courses = new("/editorial/courses", UriKind.Relative);
 
     /// <summary>Talks to the storage emulator directly, as the editor's browser does with a signed upload URL.</summary>
@@ -36,7 +45,7 @@ internal static class EditorialWorkflow
         Guid id;
         using (var created = await client.PostAsJsonAsync(
             Courses,
-            new { title = $"Hygiene {Guid.CreateVersion7()}" },
+            new { title = $"{CourseTitleStem} {Guid.CreateVersion7()}" },
             cancellationToken))
         {
             created.StatusCode.ShouldBe(HttpStatusCode.Created, $"POST {Courses} answered {(int)created.StatusCode}.");
@@ -81,7 +90,7 @@ internal static class EditorialWorkflow
 
         using var added = await client.PostAsJsonAsync(
             VersionPath(id, "chapters"),
-            new { title = "Händehygiene", text = "Vor und nach …" },
+            new { title = ChapterTitle, text = ChapterText },
             cancellationToken);
         added.StatusCode.ShouldBe(
             HttpStatusCode.Created,
