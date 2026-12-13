@@ -86,9 +86,9 @@ and a path that makes the run full makes it full.
 | `tests/Integration.Tests/<Class>.cs` (a test class) | that class, in the integration job |
 | `web/app/src/modules/<m>/**` | the web app, plus the end-to-end specs tagged `@<m>` |
 | `web/app/e2e/<name>.spec.ts` | the web app's checks are not needed; that spec runs |
-| `web/app/openapi.json` | the web app |
-| any other file under `web/` | the web app, plus every end-to-end spec |
-| Markdown under `docs/`, or at the root | only the test files that name the changed file; none if no test names it |
+| `web/app/openapi.json` | the web app, plus the tests that read it (below) |
+| any other file under `web/` | the web app, plus every end-to-end spec, plus the tests that read it (below) |
+| Markdown under `docs/`, or at the root | only the tests that read it (below); none if no test names it |
 | anything else (`src/Kernel`, `BuildingBlocks*`, `Contracts`, `Host`, `Edge`, `AppHost`, `ServiceDefaults`, `MigrationRunner`, `DemoSeeder`, `tests/Fakes`, other test projects, `Directory.*`, `global.json`, `.config/`, `.github/`, `build/`, `.editorconfig`, `fabric.yaml`, an unknown path) | full |
 
 - **Why a module is safe to scope.** Modules never reference each other and talk only through `src/Contracts`, which is
@@ -97,20 +97,25 @@ and a path that makes the run full makes it full.
 - **The rules match path prefixes; they do not read the project graph.** The project files use globs and link shared
   source (`src/Modules/*/*.*/*.csproj`, `../../src/Host/**/*.cs`), which a graph script would have to evaluate the way
   MSBuild does. Prefixes are predictable, and a table test checks every rule.
+- **A changed file outside the code rows also runs the tests that read it** (as built in #782, ADR 0066). That applies to `openapi.json`, every other file under `web/`, and Markdown.
+  - A test source names the file between quotes.
+  - A reader under `tests/` sets `backend`, a web test sets `web`, and an e2e spec sets `e2e`.
+  - Every reader joins `doc-tests`.
+  - So an `openapi.json`-only change runs `OpenApiDocumentTests`. A README-only change runs the rules that read the README, such as `DeployChecksTheResourceProvidersFirst`. A change to `web/Dockerfile` runs `WebBuildRunsOnTheNodeItShips` and `AppHostEdgeTests`.
 - **The outputs** are written to `$GITHUB_OUTPUT`:
   - `scope`: `none`, `partial` or `full`;
   - `backend`, `web`, `e2e`: `true` or `false`;
   - `modules`: a JSON array;
   - `integration-classes` and `e2e-specs`: what a changed test file selects;
-  - `doc-tests`: the test files that name a changed document.
+  - `doc-tests`: the test files that read a changed file outside the code rows. Some are helpers rather than test classes (`ErrorCodeCatalog.cs`); P2 and P4 map each to the test project, or the integration classes, that contain it.
 
 ### 4.2 Jobs
 
 | Job | Runs when | What changes |
 | --- | --- | --- |
 | `changes` | always | new; about 20 seconds |
-| `unit` | `backend` | Only the affected test projects run, side by side (`test.sh`, section 5 F2):<br>• `tests/Modules/<M>.Tests`;<br>• every test project whose project file names `src/Modules/<M>/` or a glob over `src/Modules/`;<br>• `Architecture.Tests`.<br>The coverage gate checks only the modules in scope, and the Kernel only in a full run. The format check covers only the changed C# files, whitespace only (F3). |
-| `integration` | `backend`, or `integration-classes` not empty | Selects the classes tagged with the scope's modules or `All`, plus the changed classes; platform classes run only in a full run. The shard count comes from the selected weight, 1 to 4, through a matrix the `changes` job outputs. |
+| `unit` | `backend` | Only the affected test projects run, side by side (`test.sh`, section 5 F2):<br>• `tests/Modules/<M>.Tests`;<br>• every test project whose project file names `src/Modules/<M>/` or a glob over `src/Modules/`, except `Integration.Tests`, which only the `integration` job runs;<br>• `Architecture.Tests`;<br>• the test project of every `doc-tests` entry under `tests/`, other than `Integration.Tests`.<br>The coverage gate checks only the modules in scope, and the Kernel only in a full run. The format check covers only the changed C# files, whitespace only (F3). |
+| `integration` | `backend`, or `integration-classes` not empty | Selects the classes tagged with the scope's modules or `All`, plus the changed classes and the classes of every `doc-tests` entry under `tests/Integration.Tests/` (a helper such as `ErrorCodeCatalog.cs` selects the classes that use it); platform classes run only in a full run. The shard count comes from the selected weight, 1 to 4, through a matrix the `changes` job outputs. |
 | `backend` | always | Fails unless `changes` succeeded and `unit` and `integration` succeeded or were not needed for the scope. |
 | `frontend` | `web` | It still fails first when `web-image` did not succeed, as today. |
 | `web-image` | `web` | |
@@ -185,10 +190,10 @@ All are lane `infra`. P1 to P3 depend on no upstream issue and can start at once
 
 | # | Change | Depends on |
 | --- | --- | --- |
-| P1 | The `changes` job and `affected.sh` under the name and path F1 gives them (U6), with its table test. `unit`, `integration` and `web-image` take their scope; `backend` passes for a job that was not needed. The label `ci:full`. An ADR records D1 to D3. | |
-| P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). | P1 |
-| P3 | `publish` only when the published model can change, both environments in one job. | |
-| P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. | P1, F2, F3 |
+| P1 | The `changes` job and `affected.sh` under the name and path F1 gives them (U6), with its table test. `unit`, `integration` and `web-image` take their scope; `backend` passes for a job that was not needed. The label `ci:full`. An ADR records D1 to D3. Done: #794, ADR 0066. | |
+| P2 | Traits on every integration test class, the test that fails a class without one, selection and the shard count in `integration-shard.sh` and the `integration` matrix (section 4.3). The integration classes of every `doc-tests` entry are selected too. | P1 |
+| P3 | `publish` only when the published model can change, both environments in one job. Done: #793. | |
+| P4 | Take F2 and F3 byte-identical (ADR ahead of the generator); `unit` runs only the affected test projects, side by side, with the gate per module and the format check per changed file. The test project of every `doc-tests` entry runs too; `Integration.Tests` never runs in `unit`. | P1, F2, F3 |
 | P5 | Take F1's gating of `frontend` and `e2e`, and F4, byte-identical. Tag every end-to-end spec. Measure 3 and 4 Playwright workers, and keep the faster one that stays green on three full runs. | P1, F1, F4 |
 | P6 | After P1 to P5: the median run time and jobs per push over ten pull-request runs, against section 1, recorded in the ADR. Refresh `shard-weights.txt`. | P2 to P5 |
 
