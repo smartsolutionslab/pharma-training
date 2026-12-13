@@ -50,4 +50,4 @@
   - that the services' blob calls resolve to the blob endpoint, while a browser's upload and read still reach the public endpoint.
 - Reading a vault secret by hand (`az keyvault secret show`) from outside the network no longer works. A secret an operator needs is read from inside the environment, as a Key Vault reference of the temporary app.
 - The templates look their subnets up by name, and the blobs' zone falls back to public DNS for a name it holds no record of (`resolutionPolicy: 'NxDomainRedirect'`). Another storage account's blob host, which Azure also resolves through `privatelink.blob`, still resolves from inside the network (#415).
-- CI's publish jobs compile every published Bicep file, these templates included (`az bicep build`).
+- CI's publish job compiles every published Bicep file of both environments, these templates included (`bicep build --pattern`, #783).
