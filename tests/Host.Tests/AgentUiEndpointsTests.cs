@@ -68,8 +68,9 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     /// <summary>
     /// A run AG-UI's types read but cannot turn into a conversation (#750): a message of a role it knows no chat role
     /// for, media it cannot decode, of no media type or whose source it does not know, a link that is not one, a tool
-    /// call whose arguments are not JSON. Each is the caller's mistake, refused with the code for a body that is not a
-    /// run and its one message, never with the library's exception text, and nothing is dispatched.
+    /// call whose arguments are not JSON, or a null for the messages, a message, a tool call or its function. Each is
+    /// the caller's mistake, refused with the code for a body that is not a run and its one message, never with the
+    /// library's exception text, and nothing is dispatched.
     /// </summary>
     [Theory]
     [InlineData("reasoning")]
@@ -79,6 +80,10 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     [InlineData("unknown-source")]
     [InlineData("unparsable-url")]
     [InlineData("arguments-not-json")]
+    [InlineData("messages-null")]
+    [InlineData("message-null")]
+    [InlineData("tool-call-null")]
+    [InlineData("function-null")]
     public async Task A_run_that_is_not_a_conversation_is_refused_as_invalid_input_without_the_librarys_text(string message)
     {
         var answer = await PostAsync(new MemoryStream(Encoding.UTF8.GetBytes(RunOf(Malformed(message)))));
@@ -209,8 +214,21 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
               { "id": "message-3", "role": "tool", "toolCallId": "call-1", "content": "[]" }
             ]
             """,
+        "messages-null" => "null",
+        "message-null" => "[null]",
+        "tool-call-null" => AssistantCalling("null"),
+        "function-null" => AssistantCalling("""{ "id": "call-1", "type": "function", "function": null }"""),
         _ => throw new InvalidOperationException($"The test knows no malformed run '{kind}'."),
     };
+
+    /// <summary>A user's message, then an assistant's whose one tool call is the one given, as JSON.</summary>
+    private static string AssistantCalling(string toolCall) =>
+        $$"""
+        [
+          { "id": "message-1", "role": "user", "content": "Find my courses." },
+          { "id": "message-2", "role": "assistant", "toolCalls": [{{toolCall}}] }
+        ]
+        """;
 
     private static string UserSaying(string part) =>
         $$"""[{ "id": "message-1", "role": "user", "content": [{ "type": "text", "text": "What does this show?" }, {{part}}] }]""";
