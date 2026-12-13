@@ -53,9 +53,10 @@ public sealed class AssignmentConfiguration : IEntityTypeConfiguration<Assignmen
             .IsUnique()
             .HasFilter("status IN ('Open', 'InProgress')")
             .HasDatabaseName("ux_assignments_active_learner_pharmacy_course");
-        // "One follow-up per assignment", backed twice: the follow-up consumer asks HasFollowUpAsync, and this index
-        // refuses a second writer's row, so a redelivery that raced the first throws and its retry finds the follow-up
-        // (docs/adr/0026). PostgreSQL counts NULLs as distinct, so assignments made by hand never collide here.
+        // "One follow-up per assignment", backed twice: the follow-up consumer asks HasFollowUpAsync, again once it holds
+        // the learner (docs/adr/0065), and this index refuses a second writer's row should one get past that, which
+        // throws and whose retry finds the follow-up (docs/adr/0026). PostgreSQL counts NULLs as distinct, so assignments
+        // made by hand never collide here.
         builder.HasIndex(assignment => assignment.Follows).IsUnique().HasDatabaseName("ux_assignments_follows_assignment_id");
         builder.HasIndex(assignment => assignment.Pharmacy).HasDatabaseName("ix_assignments_pharmacy_id");
         builder.HasIndex(assignment => assignment.Learner).HasDatabaseName("ix_assignments_learner_id");

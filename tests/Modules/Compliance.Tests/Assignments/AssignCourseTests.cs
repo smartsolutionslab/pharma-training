@@ -29,7 +29,10 @@ public class AssignCourseTests
     private readonly FakeTimeProvider time = new(Monday);
     private readonly InMemoryMemberStore members = new();
     private readonly InMemoryCourseVersionStore courses = new();
-    private readonly InMemoryAssignmentStore assignments = new();
+    private readonly InMemoryAssignmentStore assignments;
+
+    // The assignment store records its reads in the member store's call log, so a test sees the order of both.
+    public AssignCourseTests() => assignments = new InMemoryAssignmentStore(members.MembershipCalls);
 
     [Fact]
     public async Task A_manager_assigns_a_course_to_several_members_and_each_is_announced()
@@ -431,6 +434,77 @@ public class AssignCourseTests
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Stored.ShouldBeEmpty();
         assignments.Published.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// An assignment and the end of a learner's membership in the pharmacy wait for each other (docs/adr/0065): the
+    /// handler holds each learner there, once, before it reads who is a member, so an ending either committed before and
+    /// is read, or waits until the assignment is saved and then cancels it.
+    /// </summary>
+    [Fact]
+    public async Task The_learners_are_held_in_the_pharmacy_before_their_memberships_are_read()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Anna, Ben, Anna]);
+
+        result.IsSuccess.ShouldBeTrue();
+        members.HeldMemberships.ShouldBe([(Pharmacy, Anna), (Pharmacy, Ben)], ignoreOrder: true);
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-members");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-members"),
+            $"the learners were held after their memberships were read: {string.Join(", ", calls)}");
+    }
+
+    /// <summary>
+    /// The read of who already has an active assignment of the course comes after the hold too (#678's review): a
+    /// follow-up or a membership's end that holds a learner first has committed by then, so the handler decides on what
+    /// it left, never on what it was about to change (docs/adr/0065).
+    /// </summary>
+    [Fact]
+    public async Task The_learners_are_held_in_the_pharmacy_before_their_active_assignments_of_the_course_are_read()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Anna, Ben]);
+
+        result.IsSuccess.ShouldBeTrue();
+        var calls = members.MembershipCalls;
+        calls.ShouldContain("active-learners");
+        calls.IndexOf("hold").ShouldBeLessThan(
+            calls.IndexOf("active-learners"),
+            $"the learners' active assignments were read before they were held: {string.Join(", ", calls)}");
+    }
+
+    /// <summary>A hold the membership's end keeps past the lock timeout is a lost race: 409, try again (docs/adr/0002).</summary>
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_answers_concurrent_save_and_saves_nothing()
+    {
+        await SeedAsync();
+        members.HoldsTimeOut = true;
+
+        var result = await AssignAsync([Anna]);
+
+        result.IsFailure.ShouldBeTrue("the learner was assigned although holding them in the pharmacy timed out");
+        result.Error.Code.ShouldBe("compliance.concurrent-save");
+        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        assignments.Stored.ShouldBeEmpty();
+        assignments.Published.ShouldBeEmpty();
+        assignments.Commits.ShouldBe(0);
+    }
+
+    /// <summary>The capability is checked first (docs/adr/0003): a caller who may not assign holds nobody.</summary>
+    [Fact]
+    public async Task Nothing_is_held_for_a_caller_who_may_not_assign()
+    {
+        await SeedAsync();
+
+        var result = await AssignAsync([Ben], by: Anna);
+
+        result.Error.Code.ShouldBe("compliance.capability-missing");
+        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        members.HeldMemberships.ShouldBeEmpty();
     }
 
     /// <summary>The manager, Anna and Ben as members of the pharmacy, and the course at version 1; answers the manager's membership.</summary>

@@ -4,7 +4,7 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
 /// A transaction a test holds on rows or a table (a pharmacy's row and its memberships' rows, or the invitation
-/// recipients' table); committing it lets the requests waiting on them go on.
+/// recipients' table), or Compliance's rows and keys; committing it lets the requests waiting on them go on.
 /// </summary>
 public sealed class PharmacyLock(
     NpgsqlConnection connection,

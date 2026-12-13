@@ -11,9 +11,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// The assignments table in memory, and the module's unit of work over it: what is added is stored, and what is
 /// published is sent, only once committed. An assignment is active while it is open or in progress, as the partial
 /// unique index counts it. <see cref="LoseNextCommit"/> makes the next <see cref="TryCommitAsync"/> lose a race, as a
-/// save does that deadlocked with another or whose rows another save changed.
+/// save does that deadlocked with another or whose rows another save changed. Its reads of active learners are recorded in
+/// <see cref="Calls"/>, a list it may share with the member store's call log, so a test sees the order of both.
 /// </summary>
-internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUnitOfWork
+internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAssignmentStore, IComplianceUnitOfWork
 {
     private readonly List<Assignment> added = [];
     private readonly List<IntegrationEvent> queued = [];
@@ -26,6 +27,9 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
     public List<IntegrationEvent> Published { get; } = [];
 
     public int Commits { get; private set; }
+
+    /// <summary>What was asked of the assignments, in order: the read <c>active-learners</c>.</summary>
+    public List<string> Calls { get; } = calls ?? [];
 
     public Task<Option<Assignment>> ReadAsync(
         AssignmentId assignment,
@@ -56,6 +60,7 @@ internal sealed class InMemoryAssignmentStore : IAssignmentStore, IComplianceUni
         IReadOnlyCollection<PersonId> learners,
         CancellationToken cancellationToken)
     {
+        Calls.Add("active-learners");
         IReadOnlySet<PersonId> active = Stored
             .Where(assignment => assignment.Pharmacy == pharmacy
                 && assignment.Course == course

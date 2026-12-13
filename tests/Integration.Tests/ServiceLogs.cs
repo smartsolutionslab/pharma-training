@@ -8,7 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>
 /// What the fixture keeps of every service host's log for the whole run (#590): each service's last line with the time it
 /// was seen, and each envelope its receive log names as delivered from Service Bus. An inbox wait that times out reads
-/// both, to tell a late delivery from a lost one. Watched from before the start, so nothing a host logs is missed.
+/// both, to tell a late delivery from a lost one. Watched from before the start, so nothing a host logs is missed. A test
+/// may also watch every line a service logs for a while (<see cref="WatchLines"/>).
 /// </summary>
 public sealed class ServiceLogs : IAsyncDisposable
 {
@@ -22,6 +23,8 @@ public sealed class ServiceLogs : IAsyncDisposable
     private readonly ConcurrentDictionary<string, Throttling> throttling = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, Task> instances = new(StringComparer.Ordinal);
+
+    private readonly ConcurrentDictionary<WatchedLines, byte> watches = new();
 
     private Task watching = Task.CompletedTask;
 
@@ -61,6 +64,20 @@ public sealed class ServiceLogs : IAsyncDisposable
 
     /// <summary>The service's lines naming Service Bus throttling (error 50002, <c>ServiceBusy</c>), or <c>null</c> where it logged none this run.</summary>
     public Throttling? ThrottlingOf(string service) => throttling.GetValueOrDefault(service);
+
+    /// <summary>
+    /// Keeps every line <paramref name="service"/> logs from now on, in order, until the watch is disposed (#678's
+    /// review): for a test that looks for what a request of its own made the host log, a warning's header and message
+    /// lines included.
+    /// </summary>
+    public WatchedLines WatchLines(string service)
+    {
+        Ensure.That(service).IsNotNullOrWhiteSpace();
+
+        var watch = new WatchedLines(service, ended => watches.TryRemove(ended, out _));
+        watches[watch] = 0;
+        return watch;
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -129,6 +146,14 @@ public sealed class ServiceLogs : IAsyncDisposable
         string content,
         DateTimeOffset seen)
     {
+        foreach (var watch in watches.Keys)
+        {
+            if (string.Equals(watch.Service, service, StringComparison.Ordinal))
+            {
+                watch.Add(content);
+            }
+        }
+
         last[service] = new LastLine(content, seen);
         if (NamesThrottling(content))
         {

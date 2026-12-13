@@ -301,6 +301,58 @@ public class MembershipEndedV1ConsumerTests
         open.History.ShouldHaveSingleItem().Reason.ShouldBe(ChangeReason.MembershipEnded);
     }
 
+    /// <summary>
+    /// The ending holds the person in the pharmacy before it reads anything of their membership, the hold every use case
+    /// that opens an assignment of the person there takes first (docs/adr/0065): an assignment saved before is swept, and
+    /// one that waited reads the ending.
+    /// </summary>
+    [Fact]
+    public async Task The_person_is_held_in_the_pharmacy_before_anything_of_their_membership_is_read()
+    {
+        var store = new InMemoryMemberStore();
+        var membership = await ComplianceMembers.StartAsync(store, leaver, pharmacy, MembershipRole.Employee);
+
+        await ConsumerOf(store).HandleAsync(
+            MembershipEvents.Ended(membership.Value, leaver.Value, pharmacy.Value),
+            TestContext.Current.CancellationToken);
+
+        store.HeldMemberships.ShouldBe([(pharmacy, leaver)]);
+        var calls = store.MembershipCalls;
+        calls.ShouldContain("is-ended");
+        calls[0].ShouldBe("hold", $"the membership was read before the person was held: {string.Join(", ", calls)}");
+    }
+
+    /// <summary>
+    /// A hold an assignment keeps past the lock timeout throws, so Wolverine tries the delivery again (1…32 s), then
+    /// dead-letters it; nothing is stored or cancelled meanwhile.
+    /// </summary>
+    [Fact]
+    public async Task A_hold_past_the_lock_timeout_throws_so_the_delivery_is_tried_again_and_stores_nothing()
+    {
+        var store = new InMemoryMemberStore();
+        var membership = MembershipId.From(Guid.CreateVersion7());
+
+        // Stored as if committed earlier, so the act is the only commit there could be.
+        store.Members.Add(Member.Started(
+            membership,
+            leaver,
+            pharmacy,
+            MemberName.From("Ada Lovelace"),
+            JobFunction.Pta,
+            MembershipRole.Employee));
+        var open = Seed(leaver, pharmacy);
+        store.HoldsTimeOut = true;
+
+        await Should.ThrowAsync<InvalidOperationException>(() => ConsumerOf(store).HandleAsync(
+            MembershipEvents.Ended(membership.Value, leaver.Value, pharmacy.Value),
+            TestContext.Current.CancellationToken));
+
+        store.Commits.ShouldBe(0);
+        store.Endings.ShouldBeEmpty();
+        open.Status.ShouldBe(AssignmentStatus.Open);
+        open.History.ShouldBeEmpty();
+    }
+
     private MembershipEndedV1Consumer ConsumerOf(InMemoryMemberStore store) => new(store, assignments, store, time);
 
     /// <summary>An open assignment of a course of its own, stored as if committed earlier.</summary>
