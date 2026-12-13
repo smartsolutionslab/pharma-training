@@ -176,6 +176,31 @@ public class AgentUiTests(AspireFixture aspire)
         response.Content.Headers.ContentType?.MediaType.ShouldBe("text/event-stream");
     }
 
+    /// <summary>
+    /// #775: a run whose messages, a message, a tool call or its function is null is refused through the edge with the
+    /// code of a run that is not a conversation, never a 500 and before the model sees it. Only these runs use
+    /// editor-b, whom no other test runs an agent as, so four of the caller's budget (AspireFixture.AgentRunLimit) are
+    /// theirs.
+    /// </summary>
+    [Theory]
+    [InlineData("""null""")]
+    [InlineData("""[null]""")]
+    [InlineData("""[{ "id": "message-1", "role": "user", "content": "Find my courses." }, { "id": "message-2", "role": "assistant", "toolCalls": [null] }]""")]
+    [InlineData("""[{ "id": "message-1", "role": "user", "content": "Find my courses." }, { "id": "message-2", "role": "assistant", "toolCalls": [{ "id": "call-1", "type": "function", "function": null }] }]""")]
+    public async Task A_run_holding_a_null_is_refused_as_invalid_input(string messages)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var caller = await aspire.CreateHostClientAsync("editor-b");
+        var run = JsonNode.Parse(Run)!.AsObject();
+        run["messages"] = JsonNode.Parse(messages);
+
+        using var response = await PostAsync(caller, "/agents/assistant", run.ToJsonString(), cancellationToken);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, body);
+        body.ShouldContain("agents.invalid-input");
+    }
+
     [Fact]
     public async Task An_anonymous_caller_is_refused()
     {
