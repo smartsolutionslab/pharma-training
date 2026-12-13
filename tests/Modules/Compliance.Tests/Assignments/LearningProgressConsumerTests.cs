@@ -6,6 +6,7 @@ using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consumers;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
+using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Progress;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Progress;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
@@ -152,6 +153,41 @@ public class LearningProgressConsumerTests
         assignment.TestAccess.ShouldBe(TestAccess.Available);
         assignment.TestAccessChangedAt.ShouldBe(Timestamp.From(At(3)));
         assignment.StartedAt.ShouldBe(Timestamp.From(At(1)));
+    }
+
+    /// <summary>
+    /// A start Compliance already holds is announced again, under a new identifier and a later instant: Learning's
+    /// sweep re-announces a stored start whose first announcement left after all (#679), in a rolling deploy's gap or
+    /// after a rollback and a deploy forward. It changes nothing (owner decision on #679, ADR 0023 D5): an assignment
+    /// that became open since the first announcement, the follow-up of the recurring assignment the learner completed
+    /// or one a manager assigned again, stays open and unstarted, the copy stays as it was kept, and nothing is
+    /// committed.
+    /// </summary>
+    [Theory]
+    [InlineData("follow-up")]
+    [InlineData("assigned again")]
+    public async Task A_start_announced_again_leaves_an_assignment_opened_since_untouched(string opened)
+    {
+        var recurring = Assign(anna, hygiene, RecurrenceInterval.Yearly);
+        var started = LearningEvents.Started(anna, hygiene, At(1));
+        await DeliverAsync(started);
+        recurring.Complete(CertificateId.From(Guid.CreateVersion7()), Timestamp.From(At(2))).IsSuccess.ShouldBeTrue();
+        var openedSince = opened switch
+        {
+            "follow-up" => Store(recurring.FollowUp(AssignmentId.New(), Timestamp.From(At(3))).Value),
+            "assigned again" => Assign(anna, hygiene, assignedAt: At(3)),
+            _ => throw new InvalidOperationException($"No assignment opens by {opened}."),
+        };
+        var commits = store.Commits;
+
+        await DeliverAsync(started with { Metadata = new EventMetadata(Guid.CreateVersion7(), At(4)) });
+
+        openedSince.Status.ShouldBe(AssignmentStatus.Open);
+        openedSince.StartedAt.ShouldBeNull();
+        var kept = progress.Starts.ShouldHaveSingleItem();
+        kept.Id.ShouldBe(LearningSessionId.From(started.SessionId));
+        kept.StartedAt.ShouldBe(Timestamp.From(At(1)));
+        store.Commits.ShouldBe(commits, "a start whose copy Compliance already holds commits nothing");
     }
 
     [Theory]
@@ -314,20 +350,28 @@ public class LearningProgressConsumerTests
             _ => throw new InvalidOperationException($"No progress event is called {kind}."),
         };
 
-    /// <summary>A stored assignment of the learner and course, in a pharmacy of its own, assigned on Monday.</summary>
+    /// <summary>
+    /// A stored assignment of the learner and course, in a pharmacy of its own, once or with the recurrence, assigned
+    /// on Monday unless <paramref name="assignedAt"/> says otherwise.
+    /// </summary>
     private Assignment Assign(
         Guid learner,
-        Guid course)
-    {
-        var assignment = Assignment.Assign(
+        Guid course,
+        RecurrenceInterval? recurrence = null,
+        DateTimeOffset? assignedAt = null) =>
+        Store(Assignment.Assign(
             AssignmentId.New(),
             PersonId.From(learner),
             PharmacyId.From(Guid.CreateVersion7()),
             CourseId.From(course),
             DueDate.On(CalendarDate.From(new DateOnly(2027, 3, 31))),
-            null,
+            recurrence,
             Manager,
-            Timestamp.From(Monday)).Value;
+            Timestamp.From(assignedAt ?? Monday)).Value);
+
+    /// <summary>Stores the assignment, as a commit that added it would.</summary>
+    private Assignment Store(Assignment assignment)
+    {
         store.Stored.Add(assignment);
         return assignment;
     }

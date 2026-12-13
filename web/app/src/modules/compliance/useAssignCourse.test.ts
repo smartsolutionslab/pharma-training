@@ -6,6 +6,7 @@ import {
   type AssignComplianceCourseRequest,
   getGetCatalogCoursesQueryKey,
   getGetCompliancePharmaciesIdMatrixQueryKey,
+  getGetOrganisationPharmaciesMineQueryKey,
 } from '@/api/generated';
 import { useAssignCourse } from './useAssignCourse';
 
@@ -50,6 +51,8 @@ const matrixKeys = [
 ];
 const otherMatrixKey = getGetCompliancePharmaciesIdMatrixQueryKey(otherPharmacy, { page: 1, pageSize: 50 });
 const emptyMatrix = { courses: [], members: { items: [], totalCount: 0, page: 1, pageSize: 50 } };
+/** The caller's memberships as the shell holds them (useMyPharmacies). */
+const membershipsKey = getGetOrganisationPharmaciesMineQueryKey({ page: 1, pageSize: 100 });
 
 function renderAssignment() {
   const used: { assignment?: ReturnType<typeof useAssignCourse> } = {};
@@ -66,6 +69,7 @@ function renderAssignment() {
   for (const key of [...matrixKeys, otherMatrixKey]) {
     queryClient.setQueryData(key, emptyMatrix);
   }
+  queryClient.setQueryData(membershipsKey, { items: [], totalCount: 0, page: 1, pageSize: 100 });
   render(Assignment, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   if (used.assignment === undefined) {
     throw new Error('The component did not set up.');
@@ -178,6 +182,19 @@ describe('a refusal of the whole request', () => {
       kind: 'notAvailable',
       message: { key, values: expect.any(Object) },
     });
+  });
+
+  // The pharmacy is gone, or the caller is no member any more (#691): the memberships are read again, so the shell lets
+  // go of it and it is not offered again. Missing the capability leaves the memberships as they are.
+  test.each([
+    [404, 'compliance.pharmacy-not-found', true],
+    [403, 'compliance.capability-missing', false],
+  ])('%i %s marks the memberships stale: %s', async (status, code, stale) => {
+    host.mockImplementation(async () => problem(status, code, 'SERVER WORDS'));
+    const { assignment, queryClient } = renderAssignment();
+
+    await expect(assignment.assign(pharmacy, request)).resolves.toMatchObject({ kind: 'notAvailable' });
+    expect(queryClient.getQueryState(membershipsKey)?.isInvalidated).toBe(stale);
   });
 
   test.each([

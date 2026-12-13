@@ -5,10 +5,11 @@ using static SmartSolutionsLab.PharmaTraining.Integration.Tests.LearningSessions
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
-/// A content completion Learning stored but never announced is announced by its sweep (#277). The crash between the
-/// report's append and its outbox commit is simulated by its outcome: a <c>ContentCompleted</c> in the session's stream,
-/// with no marker and no envelope. A report that announces its completion records the marker in the same commit, so the
-/// sweep never announces it again.
+/// A content completion (#277) or a session start (#679) Learning stored but never announced is announced by its sweep.
+/// The crash between the append and the outbox commit is simulated by its outcome: a <c>ContentCompleted</c> in the
+/// session's stream, or a new session's stream starting with its <c>SessionStarted</c>, with no marker and no envelope.
+/// A report that announces its completion, and a start that announces its session, records the marker in the same
+/// commit, so the sweep never announces it again.
 /// </summary>
 public class LearningAnnouncementSweepTests(AspireFixture aspire)
 {
@@ -69,6 +70,63 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
         (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(
             1,
             "the report's commit did not record the announcement it carried");
+    }
+
+    [Fact]
+    public async Task A_stored_session_start_that_was_never_announced_reaches_compliance()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        var published = Published(Guid.CreateVersion7(), ShortVideoSeconds);
+        await DeliverAsync(aspire, published, cancellationToken);
+        var session = Guid.CreateVersion7();
+
+        var version = await PlantStartAsync(
+            aspire,
+            new PlantedSessionStarted(
+                session,
+                SubjectOf(client),
+                published.CourseId,
+                published.CourseVersionId,
+                [ChapterOf(published, "Text")],
+                [ChapterOf(published, "Pdf")],
+                [ChapterOf(published, "Video")],
+                TimeProvider.System.GetUtcNow()),
+            cancellationToken);
+
+        version.ShouldBe(1, "a session's SessionStarted starts its stream");
+        await AnnouncementSweeps.WaitUntilAsync(
+            async () => await ComplianceDatabase.CountAsync(
+                aspire,
+                "select count(*) from compliance.learning_session_starts where id = @id",
+                session,
+                cancellationToken) == 1,
+            $"Compliance kept no start of session {session}, whose stored start was never announced,",
+            cancellationToken);
+        (await CountAnnouncedAsync(aspire, session, version, cancellationToken)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_start_records_its_announcement()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        await MemberAsync(aspire, SubjectOf(client), cancellationToken);
+        var published = Published(Guid.CreateVersion7(), ShortVideoSeconds);
+        await DeliverAsync(aspire, published, cancellationToken);
+
+        var session = await StartedAsync(client, published, cancellationToken);
+
+        var version = await StoredVersionAsync(aspire, session.Id, "session_started", cancellationToken);
+        version.ShouldBe(1);
+        (await CountAnnouncedAsync(aspire, session.Id, version, cancellationToken)).ShouldBe(
+            1,
+            "the start's commit did not record the announcement it carried");
+
+        // A sweep marks a start only once older than the grace period: a marker written sooner is the start's own.
+        (await AnnouncedAfterStoredAsync(aspire, session.Id, version, cancellationToken)).ShouldBeLessThan(
+            AspireFixture.AnnouncementGracePeriod,
+            "the marker was written by the sweep, not by the start's own commit");
     }
 
     private static async Task<SessionBody> StartedAsync(

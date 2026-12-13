@@ -1,6 +1,6 @@
 # 0023: Test access follows the latest lock or relearned content
 
-**Status:** Accepted (#32); last consequence amended for #307 (owner decision of 2026-11-24). The owner decided on 2026-11-23, on #32, that an assignment locked after three failed attempts stays locked until the learner has worked through the content again (`ContentCompleted`), not until a new session starts (decision (b)). This overrides the domain README where they differed.
+**Status:** Accepted (#32); last consequence amended for #307 (owner decision of 2026-11-24); D5 amended for #679 (owner decision of 2026-12-10). The owner decided on 2026-11-23, on #32, that an assignment locked after three failed attempts stays locked until the learner has worked through the content again (`ContentCompleted`), not until a new session starts (decision (b)). This overrides the domain README where they differed.
 
 ## Context
 
@@ -15,7 +15,7 @@
 - **D2. A start no longer unlocks.** `MarkStarted(at)` (`LearningSessionStartedV1`) puts an open assignment in progress; the earliest start wins.
 - **D3. Locks and unlocks that happened before the assignment was assigned do not concern it; a start does** (owner decision on #247): Learning announces a session once, so a learner who began before the course was assigned is learning all the same, and the start puts the assignment in progress at the time it happened. A completed or cancelled assignment ignores all three. A lock while the assignment is still open is kept: it shows once the assignment is in progress, so a lock that overtakes the start is harmless.
 - **D4. An event reaches every active assignment of the person and course, in every pharmacy.** One learning session serves the learner's assignments of the course in all their pharmacies, as a certificate completes them all. `SessionId` and `CourseVersionId` select nothing (any version's session counts), but are guarded as not empty. With no active assignment the consumer returns without committing.
-- **D5. The consumers do not deduplicate on `Metadata.EventIdentifier`.** The register makes a redelivery, a replay and a reordering change nothing by themselves, which also covers an old event under a new identifier. A save that lost a race to another event of the same assignment (row version, ADR 0002) throws, and Wolverine's retry reloads and applies again.
+- **D5. The consumers do not deduplicate on `Metadata.EventIdentifier`.** The register makes a redelivery, a replay and a reordering change nothing by themselves, which also covers an old event under a new identifier. A save that lost a race to another event of the same assignment (row version, ADR 0002) throws, and Wolverine's retry reloads and applies again. Since #679 a start whose copy is held changes nothing, not even an assignment opened since its first delivery (owner decision of 2026-12-10, ADR 0028); see ADR 0016.
 
 ## Rejected
 

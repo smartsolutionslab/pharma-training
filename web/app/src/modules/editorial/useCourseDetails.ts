@@ -18,7 +18,11 @@ export function useCourseDetails(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(toValue(versionId)) });
-  const mutation = { onSettled: refresh };
+  // Stale is the version the change was sent for, even when the page shows another one by the time the host answers.
+  const mutation = {
+    onSettled: (_data: unknown, _error: unknown, variables: { id: string }) =>
+      queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
+  };
   const describing = usePutEditorialCourseVersionsIdDescription({ mutation });
   const removing = useDeleteEditorialCourseVersionsIdThumbnail({ mutation });
 

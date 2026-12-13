@@ -48,7 +48,8 @@ const figures = computed(() =>
     <EmptyState v-else-if="figures === undefined || figures.assignments === 0">
       <template #icon><Users /></template>
       {{ t('home.team.empty') }}
-      <template #action>
+      <!-- Offered only to whom the host lets assign (#692); the backend's policy decides, the page follows it. -->
+      <template v-if="pharmacy.canAssignCourses" #action>
         <Button as-child>
           <RouterLink to="/compliance/assign">{{ t('modules.compliance.pages.assign.title') }}</RouterLink>
         </Button>

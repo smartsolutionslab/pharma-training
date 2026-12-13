@@ -5,6 +5,7 @@ import {
   type ComplianceRefusedLearnerDto,
   getGetCatalogCoursesQueryKey,
   getGetCompliancePharmaciesIdMatrixQueryKey,
+  getGetOrganisationPharmaciesMineQueryKey,
   usePostCompliancePharmaciesIdAssignments,
 } from '@/api/generated';
 import { ApiError } from '@/api/baseApi';
@@ -41,7 +42,8 @@ function isDueDateCode(code: string): code is DueDateCode {
 /**
  * Assigns a course in a pharmacy (POST /compliance/pharmacies/{id}/assignments, #37). A course the host no longer
  * assigns marks every cached catalog page stale, so the course step reads it again. An assignment that assigned someone
- * marks every cached page of the pharmacy's team matrix (#36) stale, so it shows the new cells on the way back.
+ * marks every cached page of the pharmacy's team matrix (#36) stale, so it shows the new cells on the way back. A
+ * pharmacy the host does not find for the caller marks their memberships stale, so the shell lets go of it.
  */
 export function useAssignCourse() {
   const queryClient = useQueryClient();
@@ -62,6 +64,11 @@ export function useAssignCourse() {
         return { kind: 'courseGone' };
       case 'compliance.capability-missing':
       case 'compliance.pharmacy-not-found':
+        // The pharmacy is gone, or the caller is no member any more: the memberships are read again, so the shell lets
+        // go of it and it is not offered again (#691), as the team matrix does.
+        if (code === 'compliance.pharmacy-not-found') {
+          void queryClient.invalidateQueries({ queryKey: getGetOrganisationPharmaciesMineQueryKey() });
+        }
         return {
           kind: 'notAvailable',
           message: errorMessage(error, 'compliance.assign.notAllowed', {

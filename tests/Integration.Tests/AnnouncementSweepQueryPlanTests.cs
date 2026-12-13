@@ -21,6 +21,7 @@ public class AnnouncementSweepQueryPlanTests(AspireFixture aspire)
 
     [Theory]
     [InlineData("learning-database", "learning", "content_completed")]
+    [InlineData("learning-database", "learning", "session_started")]
     [InlineData("assessment-database", "assessment", "examination_passed")]
     [InlineData("assessment-database", "assessment", "attempt_submitted")]
     [InlineData("assessment-database", "assessment", "examination_exhausted")]
