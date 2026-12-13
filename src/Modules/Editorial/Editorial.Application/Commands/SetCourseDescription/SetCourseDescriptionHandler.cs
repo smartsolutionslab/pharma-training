@@ -13,15 +13,10 @@ public sealed class SetCourseDescriptionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var described = found.Value.Describe(command.Description);
-        if (described.IsFailure) return Failure(CourseVersionFailures.From(described.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version.Describe(command.Description).MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }

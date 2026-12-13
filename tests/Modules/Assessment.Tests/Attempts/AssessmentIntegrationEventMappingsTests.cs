@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Examinations;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
@@ -60,7 +61,7 @@ public class AssessmentIntegrationEventMappingsTests
     {
         var examination = Opened();
         examination.StartAttempt(AttemptId.New(), [Question], At).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [Right], At).IsSuccess.ShouldBeTrue();
+        examination.Answer(Question, [Right], Answerables.Of(DefinitionOf(examination)), At).IsSuccess.ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Passed);
 
         Should.Throw<GuardException>(() => Pending<AttemptSubmitted>(examination).ToIntegrationEvent(examination));
@@ -106,7 +107,7 @@ public class AssessmentIntegrationEventMappingsTests
     {
         var attempt = AttemptId.New();
         examination.StartAttempt(attempt, [Question], At).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [Wrong], At).IsSuccess.ShouldBeTrue();
+        examination.Answer(Question, [Wrong], Answerables.Of(DefinitionOf(examination)), At).IsSuccess.ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Failed);
         return attempt;
     }

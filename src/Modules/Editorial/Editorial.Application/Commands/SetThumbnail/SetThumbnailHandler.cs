@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.SetThumbnail;
 
@@ -19,21 +20,24 @@ public sealed class SetThumbnailHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => SetAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
-        var accepts = found.Value.AcceptsUploads();
+    private async Task<Result<Unit, ApiError>> SetAsync(
+        CourseVersion version,
+        SetThumbnail command,
+        CancellationToken cancellationToken)
+    {
+        var accepts = version.AcceptsUploads();
         if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
 
         var accepted = await ThumbnailUploads.AcceptAsync(blobs, command.File, command.Version, cancellationToken);
         if (accepted.IsFailure) return Failure(accepted.Error);
 
-        var changed = found.Value.SetThumbnail(command.File);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return version.SetThumbnail(command.File).MapError(error => CourseVersionFailures.From(error));
     }
 }

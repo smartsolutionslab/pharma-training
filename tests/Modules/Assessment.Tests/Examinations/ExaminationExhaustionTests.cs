@@ -50,7 +50,7 @@ public class ExaminationExhaustionTests
         var examination = Open();
         Exhaust(examination, from: 1);
 
-        examination.Unlock(T4);
+        examination.Unlock(T4, T4).IsSuccess.ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
         examination.ExhaustedAt.ShouldBe(T3);
@@ -61,7 +61,7 @@ public class ExaminationExhaustionTests
     {
         var examination = Open();
         Exhaust(examination, from: 1);
-        examination.Unlock(T4);
+        examination.Unlock(T4, T4).IsSuccess.ShouldBeTrue();
 
         Exhaust(examination, from: 5);
 
@@ -87,7 +87,7 @@ public class ExaminationExhaustionTests
         {
             var now = At(hour);
             examination.StartAttempt(AttemptId.New(), [Question], now).IsSuccess.ShouldBeTrue();
-            examination.Answer(Question, [Wrong], now).IsSuccess.ShouldBeTrue();
+            examination.Answer(Question, [Wrong], Answerables.Of(Definition), now).IsSuccess.ShouldBeTrue();
             examination.Submit(Definition, now).Value.ShouldBe(AttemptOutcome.Failed);
         }
     }

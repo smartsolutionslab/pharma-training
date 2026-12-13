@@ -22,16 +22,25 @@ public sealed class ReturnToDraftHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => ReturnAsync(version, command, cancellationToken),
+            cancellationToken);
+    }
 
+    private async Task<Result<Unit, ApiError>> ReturnAsync(
+        CourseVersion version,
+        ReturnToDraft command,
+        CancellationToken cancellationToken)
+    {
         // Held until the commit, as the erasure holds them, so the name is either forgotten after this return or not
         // stored at all: an erased editor's account and token can outlive their erasure (#115). Held after the load,
         // which reads in a snapshot transaction of its own; the hold begins the transaction the commit ends.
         await erased.HoldAsync(command.Editor, cancellationToken);
         var name = await erased.IsErasedAsync(command.Editor, cancellationToken) ? null : command.EditorName;
 
-        var returned = found.Value.ReturnToDraft(
+        var returned = version.ReturnToDraft(
             command.Editor,
             name,
             command.Reason,
@@ -41,9 +50,6 @@ public sealed class ReturnToDraftHandler(
         // The record is saved in the version's own transaction, under its row version: a reaction would run after the
         // commit and is never retried, so the audit trail could lose a return (ADR 0013).
         versions.AddReturn(returned.Value);
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
         return Success(Unit.Value);
     }

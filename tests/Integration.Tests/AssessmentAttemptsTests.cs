@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Npgsql;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentAttempts;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.AssessmentDatabase;
 
@@ -475,6 +476,105 @@ public class AssessmentAttemptsTests(AspireFixture aspire)
         (await EditorialWorkflow.CodeOfAsync(
             fourth,
             cancellationToken)).ShouldBe("assessment.examination-not-unlocked");
+    }
+
+    /// <summary>The examination's view is written in the start's own transaction, holding the attempt the start answered (#697, ADR 0064).</summary>
+    [Fact]
+    public async Task A_start_writes_the_examinations_view_inline()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
+        (await ViewedAttemptsAsync(opened.ExaminationId, cancellationToken)).ShouldBeEmpty();
+
+        using var started = await StartAsync(client, opened.ExaminationId, cancellationToken);
+
+        started.StatusCode.ShouldBe(HttpStatusCode.Created, await started.Content.ReadAsStringAsync(cancellationToken));
+        var attempt = await BodyOfAsync<AttemptBody>(started, cancellationToken);
+        (await ViewedAttemptsAsync(opened.ExaminationId, cancellationToken)).ShouldBe([attempt.Id]);
+    }
+
+    /// <summary>
+    /// An examination opened before its view existed has no view, and then a blank one that never saw it open: each
+    /// start on it is answered from a replay of its stream, and answering and submitting in between are not held up
+    /// (#697).
+    /// </summary>
+    [Fact]
+    public async Task A_start_on_an_examination_older_than_its_view_answers_from_a_replay()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = await aspire.CreateHostClientAsync("employee-a");
+        var opened = await OpenExaminationAsync(aspire, client, cancellationToken);
+        (await CountAsync(
+            aspire,
+            "with deleted as (delete from assessment.mt_doc_examinationview where id = @id returning 1) select count(*) from deleted",
+            opened.ExaminationId,
+            cancellationToken)).ShouldBe(1);
+        var location = $"/assessment/examinations/by-session/{opened.Completed.SessionId}";
+
+        using (var first = await StartAsync(client, opened.ExaminationId, cancellationToken))
+        {
+            first.StatusCode.ShouldBe(HttpStatusCode.Created, await first.Content.ReadAsStringAsync(cancellationToken));
+            first.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe(location);
+            (await BodyOfAsync<AttemptBody>(first, cancellationToken)).Number.ShouldBe(1);
+        }
+
+        var question = opened.Definition.Questions[0];
+        using (var answered = await AnswerAsync(
+            client,
+            opened.ExaminationId,
+            question.QuestionId,
+            Right(question),
+            cancellationToken))
+        {
+            answered.StatusCode.ShouldBe(
+                HttpStatusCode.NoContent,
+                await answered.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        using (var submitted = await SubmitAsync(client, opened.ExaminationId, cancellationToken))
+        {
+            submitted.StatusCode.ShouldBe(
+                HttpStatusCode.OK,
+                await submitted.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        using var second = await StartAsync(client, opened.ExaminationId, cancellationToken);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.Created, await second.Content.ReadAsStringAsync(cancellationToken));
+        second.Headers.Location.ShouldNotBeNull().OriginalString.ShouldBe(location);
+        (await BodyOfAsync<AttemptBody>(second, cancellationToken)).Number.ShouldBe(2);
+    }
+
+    /// <summary>The ids of the attempts in the examination's view, oldest first; the view must exist and have seen the examination open.</summary>
+    private async Task<List<Guid>> ViewedAttemptsAsync(
+        Guid examinationId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            select attempt->>'Id'
+            from assessment.mt_doc_examinationview view,
+                 jsonb_array_elements(view.data->'Attempts') with ordinality as attempts(attempt, position)
+            where view.id = @id and (view.data->>'Opened')::boolean
+            order by position
+            """,
+            connection);
+        command.Parameters.AddWithValue("id", examinationId);
+        await using var exists = new NpgsqlCommand(
+            "select count(*) from assessment.mt_doc_examinationview where id = @id and (data->>'Opened')::boolean",
+            connection);
+        exists.Parameters.AddWithValue("id", examinationId);
+        ((long)(await exists.ExecuteScalarAsync(cancellationToken))!).ShouldBe(1, "the examination's view saw it open");
+        List<Guid> attempts = [];
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            attempts.Add(Guid.Parse(reader.GetString(0)));
+        }
+
+        return attempts;
     }
 
     private static Guid SessionOf(JsonElement received) => received.GetProperty("sessionId").GetGuid();

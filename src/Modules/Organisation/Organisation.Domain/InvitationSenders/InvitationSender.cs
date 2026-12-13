@@ -56,7 +56,7 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
     /// the cap, with the start of the day after it; a refusal changes nothing. A stored day that no longer counts
     /// restarts the tally at one on today.
     /// </summary>
-    public Result<Unit, DomainError> RequestMail(
+    public Result<Unit, SenderMailError> RequestMail(
         Timestamp now,
         DailyMailCap cap)
     {

@@ -94,7 +94,7 @@ public class InvitationMailedTests
 
         pharmacy.ClearDomainEvents();
 
-        pharmacy.RecordInvitationMailed(target, InvitationVersion.First).Error.ShouldBeOfType<NoOpenInvitation>();
+        pharmacy.RecordInvitationMailed(target, InvitationVersion.First).Error.Value.ShouldBeOfType<NoOpenInvitation>();
 
         pharmacy.Membership(membership).InvitationMailedFor.ShouldBeNull();
         pharmacy.DomainEvents.ShouldBeEmpty();

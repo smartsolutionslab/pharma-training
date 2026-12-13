@@ -200,6 +200,62 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_read_that_finds_nothing_is_answered_as_no_text_without_a_parse_and_frees_its_slot()
+    {
+        var extractor = Bounded(honouring, 1);
+
+        var extracted = await extractor.ExtractAsync(
+            _ => Task.FromResult(Option<ReadOnlyMemory<byte>>.None),
+            Cancellation);
+
+        extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
+        honouring.Entered.ShouldBe(0, "nothing was read, so nothing is parsed");
+        var next = extractor.ExtractAsync(Pdf, Cancellation);
+        await honouring.Started(0);
+        honouring.Finish(0, BlockingPdfTextParser.Answer);
+        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer, "the slot was freed");
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_throws_to_the_caller_and_frees_its_slot()
+    {
+        var extractor = Bounded(honouring, 1);
+
+        await Should.ThrowAsync<IOException>(() => extractor.ExtractAsync(
+            _ => throw new IOException("storage unavailable"),
+            Cancellation));
+
+        honouring.Entered.ShouldBe(0);
+        var next = extractor.ExtractAsync(Pdf, Cancellation);
+        await honouring.Started(0);
+        honouring.Finish(0, BlockingPdfTextParser.Answer);
+        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer, "the slot was freed");
+    }
+
+    [Fact]
+    public async Task A_request_refused_as_busy_never_reads_its_pdf()
+    {
+        var extractor = Bounded(honouring, 1);
+        var holding = extractor.ExtractAsync(Pdf, Cancellation);
+        await honouring.Started(0);
+        var reads = 0;
+
+        var refused = extractor.ExtractAsync(
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Option<ReadOnlyMemory<byte>>.Some(Pdf));
+            },
+            Cancellation);
+        time.Advance(BoundedPdfTextExtractor.SlotWait);
+
+        (await refused).IsFailure.ShouldBeTrue();
+        reads.ShouldBe(0);
+        honouring.Finish(0, BlockingPdfTextParser.Answer);
+        (await holding).Value.ShouldBe(BlockingPdfTextParser.Answer);
+    }
+
+    [Fact]
     public async Task An_abandoned_parse_keeps_its_slot_until_its_thread_ends()
     {
         var extractor = Bounded(ignoring, 1);

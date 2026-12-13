@@ -36,7 +36,7 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
     /// <paramref name="now"/> is trusted; one a cooldown or more ahead is not, and is replaced by <paramref name="now"/>,
     /// so no faulty instant locks an address out for more than two cooldowns.
     /// </summary>
-    public Result<Unit, DomainError> RequestMail(
+    public Result<Unit, RecipientMailError> RequestMail(
         Timestamp now,
         RecipientCooldown cooldown)
     {

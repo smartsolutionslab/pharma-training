@@ -50,7 +50,7 @@ public class InvitationLinkLimitTests
         var refused = pharmacy.IssueInvitationLink(membership, sixth, Now());
 
         refused.IsSuccess.ShouldBeFalse("a sixth link was issued for one invitation version");
-        refused.Error.Code.ShouldBe(LimitReached);
+        refused.Error.Value.ShouldBeOfType<InvitationLinkLimitReached>().Code.ShouldBe(LimitReached);
         pharmacy.DomainEvents.ShouldBeEmpty();
         Accepts(pharmacy, sixth).ShouldBeFalse("the refused sixth link opens the invitation");
         Accepts(pharmacy, issued[0]).ShouldBeTrue("the first link stopped working when the sixth was refused");

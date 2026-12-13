@@ -35,10 +35,8 @@ public sealed class LearningSessionStartedV1Consumer(
         var session = LearningSessionId.From(message.SessionId);
         var person = PersonId.From(message.PersonId);
         var course = CourseId.From(message.CourseId);
-        // A publisher's clock ahead of Compliance's would otherwise hold off every later lock or unlock: an event
-        // stamped in the future counts as having happened when it was received (docs/adr/0023); the copy keeps that too.
-        var received = time.GetUtcNow();
-        var at = Timestamp.From(message.Metadata.OccurredAt < received ? message.Metadata.OccurredAt : received);
+        // The copy keeps when the event counts as having happened, as the assignment does (docs/adr/0023).
+        var at = EventTime.Of(message, time);
         var kept = false;
         if (!await progress.HasSessionStartAsync(session, cancellationToken))
         {

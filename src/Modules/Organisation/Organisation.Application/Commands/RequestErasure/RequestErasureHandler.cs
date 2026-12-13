@@ -72,7 +72,7 @@ public sealed class RequestErasureHandler(
             if (releasable.IsFailure)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return Failure(Refusal(releasable.Error));
+                return Failure(ErasureFailures.From(releasable.Error));
             }
         }
 
@@ -83,7 +83,7 @@ public sealed class RequestErasureHandler(
             if (released.IsFailure)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return Failure(Refusal(released.Error));
+                return Failure(ErasureFailures.From(released.Error));
             }
         }
 
@@ -129,13 +129,5 @@ public sealed class RequestErasureHandler(
         }
 
         return Success(new RequestedErasure(erasure.Id.Value, Created: true));
-    }
-
-    /// <summary>The last-manager refusal is the erasure's own; any other refusal is mapped as the pharmacies map it.</summary>
-    private static ApiError Refusal(DomainError error)
-    {
-        if (error is LastManagerCannotLeave) return ErasureFailures.LastManager();
-
-        return PharmacyFailures.From(error);
     }
 }

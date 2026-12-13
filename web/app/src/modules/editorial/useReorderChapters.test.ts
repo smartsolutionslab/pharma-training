@@ -315,3 +315,74 @@ test('an order still being saved when the list is gone keeps the page asking unt
   await done;
   expect(asksBeforeLeaving()).toBe(false);
 });
+
+/** A list of the version reordering it, on the query client given: two such lists show one version. */
+function mountReordering(queryClient: QueryClient) {
+  const used: { reordering?: ReturnType<typeof useReorderChapters> } = {};
+  const Reordering = defineComponent({
+    setup() {
+      used.reordering = useReorderChapters(versionId);
+      return () => null;
+    },
+  });
+  const { unmount } = render(Reordering, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
+  if (used.reordering === undefined) {
+    throw new Error('The component did not set up.');
+  }
+  return { reordering: used.reordering, unmount };
+}
+
+// A version's orders go out one at a time however many lists show it (#689): the page mounts a list of its own each
+// time the version is opened, and a list opened again joins the orders still on their way from the one before.
+test('a list of the version opened again joins its orders on their way: the newest is sent last, an older one never after it', async () => {
+  const puts = holdEach();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  queryClient.setQueryData(versionKey, version);
+  const mount = () => mountReordering(queryClient);
+  const before = mount();
+  void before.reordering.reorder([c.id, a.id, b.id]);
+  await waitFor(() => expect(puts).toHaveLength(1));
+  void before.reordering.reorder([c.id, b.id, a.id]);
+  before.unmount();
+
+  const again = mount();
+  const done = again.reordering.reorder([b.id, c.id, a.id]);
+  expect(asksBeforeLeaving()).toBe(true);
+  puts[0]?.answer(Response.json({}));
+  await waitFor(() => expect(puts).toHaveLength(2));
+  puts[1]?.answer(Response.json({}));
+  await done;
+
+  expect(puts.map(({ body }) => body)).toEqual([{ chapters: [c.id, a.id, b.id] }, { chapters: [b.id, c.id, a.id] }]);
+  expect(cachedOrder(queryClient)).toEqual([b.id, c.id, a.id]);
+  expect(queryClient.getQueryState(versionKey)?.isInvalidated).toBe(true);
+  expect(asksBeforeLeaving()).toBe(false);
+  expect(notify.failure).not.toHaveBeenCalled();
+});
+
+test('an order refused after the list that made it is gone is reported once, and a list opened again is not left waiting', async () => {
+  const puts = holdEach();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  queryClient.setQueryData(versionKey, version);
+  const mount = () => mountReordering(queryClient);
+  const before = mount();
+  const first = before.reordering.reorder([c.id, a.id, b.id]);
+  await waitFor(() => expect(puts).toHaveLength(1));
+  before.unmount();
+  const again = mount();
+  const waited = again.reordering.reorder([c.id, b.id, a.id]);
+
+  puts[0]?.answer(new Response('', { status: 500 }));
+  await first;
+  await waited;
+
+  expect(notify.failure).toHaveBeenCalledOnce();
+  expect(cachedOrder(queryClient)).toEqual([a.id, b.id, c.id]);
+  expect(puts).toHaveLength(1);
+  expect(asksBeforeLeaving()).toBe(false);
+
+  // The queue is idle again: the next move goes out at once.
+  void again.reordering.reorder([b.id, a.id, c.id]);
+  await waitFor(() => expect(puts).toHaveLength(2));
+  expect(puts[1]?.body).toEqual({ chapters: [b.id, a.id, c.id] });
+});

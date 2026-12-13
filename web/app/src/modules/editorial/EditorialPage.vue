@@ -55,6 +55,8 @@ const route = useRoute();
 const router = useRouter();
 const query = computed(() => parseInboxQuery(route.query));
 const { versions: rows, page, isPending, isError } = useCourseVersions(query);
+/** Only an inbox that never came is reported: a read again in the background that failed keeps the page it had. */
+const failed = computed(() => isError.value && page.value === undefined);
 const creating = ref(false);
 
 // A page past the last one (an old link, a list that got shorter) shows the last page, which takes its place in the
@@ -112,7 +114,7 @@ function turnTo(next: InboxQuery['page']) {
           </TabsTrigger>
         </TabsList>
         <TabsContent v-for="status in inboxStatuses" :key="status" :value="status">
-          <p v-if="isError" role="alert">{{ t('editorial.inbox.loadFailed') }}</p>
+          <p v-if="failed" role="alert">{{ t('editorial.inbox.loadFailed') }}</p>
           <DataTable
             v-else
             :columns="columns"

@@ -61,7 +61,7 @@ public class AgentUiTests(AspireFixture aspire)
         using var response = await PostAsync(caller, "/agents/assistant", Run, cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("text/event-stream");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/event-stream");
         var events = Events(await response.Content.ReadAsStringAsync(cancellationToken));
         Types(events).First().ShouldBe("RUN_STARTED");
         Types(events).Last().ShouldBe("RUN_FINISHED");
@@ -119,7 +119,7 @@ public class AgentUiTests(AspireFixture aspire)
         using var refused = await PostAsync(visitor, "/agents/assistant", Run, cancellationToken);
         var body = await refused.Content.ReadAsStringAsync(cancellationToken);
         refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests, body);
-        refused.Headers.RetryAfter?.Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
+        refused.Headers.RetryAfter.ShouldNotBeNull("Retry-After").Delta.ShouldNotBeNull("Retry-After in seconds").ShouldBeGreaterThan(TimeSpan.Zero);
         body.ShouldContain("agents.limit-reached");
 
         using var developer = await aspire.CreateHostClientAsync("developer");

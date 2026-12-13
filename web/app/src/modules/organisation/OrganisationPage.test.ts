@@ -1,5 +1,9 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  getGetOrganisationPharmaciesIdInvitationsQueryKey,
+  getGetOrganisationPharmaciesIdMembersQueryKey,
+} from '@/api/generated';
 import { i18n, setLanguage, t } from '@/i18n';
 import {
   anna,
@@ -25,6 +29,7 @@ import {
   you,
 } from './teamFixtures';
 import { titleKey } from './titleKey';
+import { teamParams } from './useTeam';
 
 // The members and invitations page (#12) replaces the module's sample at /organisation. A manager sees the pharmacy's
 // active members, by name: their name, job function and role in the glossary's words, and since when, as a date in the
@@ -225,6 +230,35 @@ test('invitations that cannot be loaded are reported in their section, and the m
   const alert = await within(await waitFor(() => invitationsSection())).findByRole('alert');
   expect(alert).toHaveTextContent(t('organisation.team.invitations.loadFailed'));
   expect(await rowOf('Anna Albers')).toBeTruthy();
+});
+
+// TanStack Query keeps the data it had when a read in the background fails: isError is true, the list is still there.
+test('members read again in the background that fail keep the members shown', async () => {
+  const { queryClient } = await renderTeamPage();
+  await rowOf('Anna Albers');
+  host.membersAnswer = async () => new Response('', { status: 500 });
+  const key = getGetOrganisationPharmaciesIdMembersQueryKey(markt.id, teamParams);
+
+  await queryClient.invalidateQueries({ queryKey: key });
+  await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe('error'));
+
+  expect(within(membersSection()).getByText('Anna Albers')).toBeInTheDocument();
+  expect(within(membersSection()).queryByText(t('organisation.team.members.loadFailed'))).not.toBeInTheDocument();
+});
+
+test('invitations read again in the background that fail keep the invitations shown', async () => {
+  const { queryClient } = await renderTeamPage();
+  await rowOf('ben@example.com');
+  host.invitationsAnswer = async () => new Response('', { status: 500 });
+  const key = getGetOrganisationPharmaciesIdInvitationsQueryKey(markt.id, teamParams);
+
+  await queryClient.invalidateQueries({ queryKey: key });
+  await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe('error'));
+
+  expect(within(invitationsSection()).getByText('ben@example.com')).toBeInTheDocument();
+  expect(
+    within(invitationsSection()).queryByText(t('organisation.team.invitations.loadFailed')),
+  ).not.toBeInTheDocument();
 });
 
 // ADR 0003: the shell lets in a membership that may assign courses only; the page itself needs the capability to

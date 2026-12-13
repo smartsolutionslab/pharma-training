@@ -65,17 +65,28 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     }
 
     /// <summary>
-    /// ContentCompleted again after the reopened chapters were worked through: three new attempts. Only an exhausted
-    /// examination unlocks; for any other this changes nothing.
+    /// ContentCompleted again after the reopened chapters were worked through: three new attempts. Only a completion that
+    /// occurred after the exhaustion unlocks, so a redelivered or replayed older one grants nothing (docs/adr/0012, #696).
+    /// For an examination that is not exhausted this changes nothing.
     /// </summary>
-    public void Unlock(Timestamp now)
+    /// <param name="completedAt">When the content was completed, as the completion's publisher recorded it.</param>
+    /// <param name="now">When the examination unlocks.</param>
+    public Result<Unit, ExaminationError> Unlock(
+        Timestamp completedAt,
+        Timestamp now)
     {
+        Ensure.That(completedAt).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status == ExaminationStatus.Exhausted)
+        if (Status != ExaminationStatus.Exhausted || ExhaustedAt is not { } exhaustedAt) return Success(Unit.Value);
+
+        if (completedAt <= exhaustedAt)
         {
-            Raise(new ExaminationUnlocked(Id, now));
+            return Failure(ExaminationErrors.CompletionPredatesExhaustion(Id, completedAt, exhaustedAt));
         }
+
+        Raise(new ExaminationUnlocked(Id, now));
+        return Success(Unit.Value);
     }
 
     /// <param name="attempt">The new attempt's id.</param>
@@ -98,18 +109,40 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         return Success(attempt);
     }
 
+    /// <summary>
+    /// Records the answer to a question of the open attempt: only the question's own options, and exactly one for a single
+    /// choice question, so an answer that breaks either never lands in the stream (#696).
+    /// </summary>
+    /// <param name="question">The question answered.</param>
+    /// <param name="chosen">The options chosen.</param>
+    /// <param name="questions">The version's questions as an answer may choose from them; the attempt's are among them.</param>
+    /// <param name="now">When the answer was given.</param>
     public Result<Unit, ExaminationError> Answer(
         QuestionVersionId question,
         IReadOnlyList<AnswerOptionId> chosen,
+        IReadOnlyCollection<AnswerableQuestion> questions,
         Timestamp now)
     {
         Ensure.That(question).IsNotNull();
         Ensure.That(chosen).IsNotNull();
+        Ensure.That(questions).IsNotNull();
         Ensure.That(now).IsNotNull();
 
         if (OpenAttempt is not { } attempt) return Failure(ExaminationErrors.NoOpenAttempt(Id));
 
         if (!attempt.Questions.Contains(question)) return Failure(ExaminationErrors.QuestionNotInAttempt(Id, question));
+
+        // The attempt's questions come from the version's definition: one missing from it is a bug, not a caller's error.
+        var answerable = questions.SingleOrDefault(candidate => candidate.Question == question)
+            ?? throw new InvalidOperationException(
+                $"The question {question} of the open attempt of examination {Id} is not among its version's questions.");
+        var foreign = chosen.FirstOrDefault(option => !answerable.Options.Contains(option));
+        if (foreign is not null) return Failure(ExaminationErrors.OptionNotInQuestion(Id, question, foreign));
+
+        if (answerable.Choice == QuestionChoice.SingleChoice && chosen.Count > 1)
+        {
+            return Failure(ExaminationErrors.SingleChoiceTakesOneOption(Id, question));
+        }
 
         Raise(new QuestionAnswered(Id, attempt.Id, question, [.. chosen], now));
         return Success(Unit.Value);

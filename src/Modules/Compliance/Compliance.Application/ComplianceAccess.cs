@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Members;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
@@ -71,5 +72,30 @@ public static class ComplianceAccess
 
         var memberships = await members.ActiveMembershipsInPharmacyAsync(pharmacy, cancellationToken);
         return memberships.Any(membership => membership.Person != person && membership.Grants(capability));
+    }
+
+    /// <summary>
+    /// A manager does not manage their own assignment while another manager of the pharmacy can (#284, the orchestrator's
+    /// default on #269): moving or withdrawing it is refused with <see cref="AssignmentFailures.OwnAssignment"/>. A sole
+    /// manager does, and the history shows it as a self-change. Anyone else's assignment asks nothing more.
+    /// </summary>
+    public static async Task<Result<Unit, ApiError>> MayManageAsync(
+        IMemberStore members,
+        Assignment assignment,
+        PersonId by,
+        PharmacyId pharmacy,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(assignment).IsNotNull();
+        Ensure.That(by).IsNotNull();
+
+        if (assignment.Learner != by) return Success(Unit.Value);
+
+        if (await AnotherHoldsAsync(members, by, pharmacy, Capability.AssignCourses, cancellationToken))
+        {
+            return Failure(AssignmentFailures.OwnAssignment());
+        }
+
+        return Success(Unit.Value);
     }
 }

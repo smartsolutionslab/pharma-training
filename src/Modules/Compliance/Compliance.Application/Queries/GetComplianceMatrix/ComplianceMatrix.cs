@@ -111,10 +111,7 @@ public sealed class ComplianceMatrix
                 .LastOrDefault();
             var state = shown.StateOn(today);
             var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.CompletedAt is { } completedAt
-                ? CalendarDate.From(completedAt.DayInGermany().Value.AddMonths(ValidityOf(
-                    shown,
-                    column,
-                    certifiedVersions).Value))
+                ? column.ValidityOf(CertifiedVersionOf(shown, certifiedVersions)).ValidUntil(completedAt)
                 : null;
             cells.Add(new ComplianceMatrixCell(
                 column.Course,
@@ -129,24 +126,18 @@ public sealed class ComplianceMatrix
     }
 
     /// <summary>
-    /// The months a completion stays valid (#287): the validity of the version the certificate that completed it was
-    /// issued for, from Compliance's copy of CertificateIssued; without a copy, or for a version Compliance has not
-    /// received, the latest version's.
+    /// The version the certificate that completed the assignment was issued for (#287), from Compliance's copy of
+    /// CertificateIssued; none without a certificate or a copy, and the course then counts its latest version's validity.
     /// </summary>
-    private static ValidityMonths ValidityOf(
+    private static Option<CourseVersionId> CertifiedVersionOf(
         Assignment shown,
-        PublishedCourse course,
         IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions)
     {
         if (shown.Certificate is not { } certificate || !certifiedVersions.TryGetValue(certificate, out var version))
         {
-            return course.Latest.Validity;
+            return Option<CourseVersionId>.None;
         }
 
-        return course.FindVersion(version) switch
-        {
-            Some<CourseVersion> certified => certified.Value.Validity,
-            None => course.Latest.Validity,
-        };
+        return Option<CourseVersionId>.Some(version);
     }
 }

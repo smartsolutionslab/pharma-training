@@ -1,4 +1,4 @@
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.PdfText;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCalls;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentReviewing;
@@ -28,108 +28,27 @@ public sealed record ContentReviewRequest(
     {
         Ensure.That(version).IsNotNull();
 
-        List<(ChapterId Id, ChapterTitle Title, ContentReviewSource Source, string Text)> texts = [];
-        List<ChapterId> leftOut = [];
-        List<ChapterId> truncated = [];
-        foreach (var chapter in version.Chapters)
-        {
-            if (chapter is { Kind: ChapterKind.Text, Text: { } markdown })
-            {
-                texts.Add((chapter.Id, chapter.Title, ContentReviewSource.Text, markdown.Value));
-            }
-            else if (chapter is { Kind: ChapterKind.Pdf, Extraction: PdfTextExtraction.Complete or PdfTextExtraction.Truncated, ExtractedText: { } extracted })
-            {
-                texts.Add((chapter.Id, chapter.Title, ContentReviewSource.Pdf, extracted.Value));
-                if (chapter.Extraction == PdfTextExtraction.Truncated)
-                {
-                    truncated.Add(chapter.Id);
-                }
-            }
-            else
-            {
-                leftOut.Add(chapter.Id);
-            }
-        }
+        var selection = ChapterTexts.Select(version);
+        if (selection.Texts.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
 
-        if (texts.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
-
-        var fixedCharacters = texts.Where(chapter => chapter.Source == ContentReviewSource.Text).Sum(chapter => (long)chapter.Title.Value.Length + chapter.Text.Length);
+        // Only the text chapters' titles are fixed; a PDF's share pays for its own title (ADR 0009 D4, unlike 0008 D6).
+        var fixedCharacters = ChapterTexts.FixedCharacters(selection, PdfTitles.PaidFromTheirPdfsShare);
         if (fixedCharacters > MaxCharacters) return Failure(ContentReviewFailures.TooMuchContent());
 
-        var allowances = PdfAllowances(texts, MaxCharacters - fixedCharacters);
+        var sent = ChapterTexts.Excerpt(
+            version,
+            selection,
+            MaxCharacters - fixedCharacters,
+            PdfTitles.PaidFromTheirPdfsShare);
+        if (sent.Texts.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
+
         List<ContentReviewChapter> chapters = [];
-        foreach (var (id, title, source, text) in texts)
+        foreach (var (id, title, kind, text) in sent.Texts)
         {
-            var sent = text;
-            if (source == ContentReviewSource.Pdf)
-            {
-                sent = PdfExcerpt.Cut(text, allowances[id]);
-                if (PdfExcerpt.IsBlank(sent))
-                {
-                    leftOut.Add(id);
-                    truncated.Remove(id);
-                    continue;
-                }
-
-                if (sent.Length < text.Length && !truncated.Contains(id))
-                {
-                    truncated.Add(id);
-                }
-            }
-
-            chapters.Add(new ContentReviewChapter(chapters.Count + 1, id, title, source, sent));
+            var source = kind == ChapterKind.Pdf ? ContentReviewSource.Pdf : ContentReviewSource.Text;
+            chapters.Add(new ContentReviewChapter(chapters.Count + 1, id, title, source, text));
         }
 
-        if (chapters.Count == 0) return Failure(ContentReviewFailures.NoTextChapters());
-
-        return Success(new ContentReviewRequest(
-            chapters,
-            InVersionOrder(version, leftOut),
-            InVersionOrder(version, truncated)));
+        return Success(new ContentReviewRequest(chapters, sent.LeftOutChapters, sent.TruncatedChapters));
     }
-
-    /// <summary>
-    /// How many characters of its text each PDF chapter may send out of <paramref name="budget"/>, which pays for its title
-    /// too: shortest title and text first, a PDF within an even share of what is left keeps its whole text, and the rest
-    /// split what remains evenly. A PDF whose share does not hold its title, or whose cut to its share would be blank, gets
-    /// nothing and costs nothing, so the PDFs after it share its characters.
-    /// </summary>
-    private static Dictionary<ChapterId, int> PdfAllowances(
-        IReadOnlyList<(ChapterId Id, ChapterTitle Title, ContentReviewSource Source, string Text)> texts,
-        long budget)
-    {
-        var pdfs = texts
-            .Where(chapter => chapter.Source == ContentReviewSource.Pdf)
-            .OrderBy(chapter => (long)chapter.Title.Value.Length + chapter.Text.Length)
-            .ToList();
-        Dictionary<ChapterId, int> allowances = [];
-        var left = budget;
-        for (var index = 0; index < pdfs.Count; index++)
-        {
-            var share = left / (pdfs.Count - index);
-            var title = pdfs[index].Title.Value.Length;
-            if (share <= title)
-            {
-                allowances[pdfs[index].Id] = 0;
-                continue;
-            }
-
-            var allowance = (int)Math.Min(pdfs[index].Text.Length, share - title);
-            if (PdfExcerpt.IsBlank(PdfExcerpt.Cut(pdfs[index].Text, allowance)))
-            {
-                allowances[pdfs[index].Id] = 0;
-                continue;
-            }
-
-            allowances[pdfs[index].Id] = allowance;
-            left -= title + allowance;
-        }
-
-        return allowances;
-    }
-
-    private static List<ChapterId> InVersionOrder(
-        CourseVersion version,
-        List<ChapterId> chapters) =>
-        [.. version.Chapters.Select(chapter => chapter.Id).Where(chapters.Contains)];
 }

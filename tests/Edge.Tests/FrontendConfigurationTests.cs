@@ -28,16 +28,18 @@ public class FrontendConfigurationTests
         response.StatusCode.ShouldBe(
             HttpStatusCode.OK,
             $"An anonymous GET {path} answered {(int)response.StatusCode}: {body}");
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/json", $"GET {path} should answer JSON.");
+        response.Content.Headers.ContentType.ShouldNotBeNull($"GET {path} should have a content type.").MediaType.ShouldBe(
+            "application/json",
+            $"GET {path} should answer JSON.");
         var configuration = JsonNode.Parse(body) as JsonObject;
         configuration.ShouldNotBeNull($"GET {path} answered no JSON object: {body}");
         string.Join(", ", configuration.Select(member => member.Key).Order(StringComparer.Ordinal)).ShouldBe(
             "clientId, environment, oidcAuthority",
             $"GET {path} should answer oidcAuthority, clientId and environment alone: {body}");
-        configuration["oidcAuthority"]?.GetValue<string>().ShouldBe(
+        configuration["oidcAuthority"].ShouldNotBeNull("oidcAuthority").GetValue<string>().ShouldBe(
             EdgeHost.Authority,
             "oidcAuthority should be the edge's own Authentication:Authority.");
-        configuration["clientId"]?.GetValue<string>().ShouldBe(
+        configuration["clientId"].ShouldNotBeNull("clientId").GetValue<string>().ShouldBe(
             "pharma-training-web",
             "clientId should be the realm's web client.");
     }
@@ -81,7 +83,9 @@ public class FrontendConfigurationTests
             document?["paths"]?.AsObject().Select(path => path.Key).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>());
         var operation = document?["paths"]?["/config.json"]?["get"];
         operation.ShouldNotBeNull($"The OpenAPI document describes no GET /config.json, so no client is generated for it. Its paths: {paths}");
-        operation?["responses"]?["200"]?["content"]?["application/json"]?["schema"]?["$ref"]?.GetValue<string>()
+        var reference = operation["responses"]?["200"]?["content"]?["application/json"]?["schema"]?["$ref"];
+        reference.ShouldNotBeNull("GET /config.json should answer a schema by reference.")
+            .GetValue<string>()
             .ShouldBe(
                 "#/components/schemas/FrontendConfiguration",
                 "GET /config.json should answer the schema FrontendConfiguration, a name no module uses.");
@@ -90,19 +94,22 @@ public class FrontendConfigurationTests
         schema.ShouldNotBeNull("The OpenAPI document has no schema FrontendConfiguration.");
         string.Join(
             ", ",
-            schema?["properties"]?.AsObject().Select(property => property.Key).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()).ShouldBe(
+            schema["properties"]?.AsObject().Select(property => property.Key).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()).ShouldBe(
                 "clientId, environment, oidcAuthority",
                 "FrontendConfiguration should have oidcAuthority, clientId and environment alone.");
         string.Join(
             ", ",
-            schema?["required"]?.AsArray().Select(name => name?.GetValue<string>()).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string?>()).ShouldBe(
+            schema["required"]?.AsArray().Select(name => name?.GetValue<string>()).Order(StringComparer.Ordinal) ?? Enumerable.Empty<string?>()).ShouldBe(
                 "clientId, environment, oidcAuthority",
                 "Every one of FrontendConfiguration's properties should be required, so the generated type has no optional members.");
         foreach (var property in new[] { "oidcAuthority", "clientId", "environment" })
         {
-            schema?["properties"]?[property]?["type"]?.ToJsonString().ShouldBe(
-                "\"string\"",
-                $"FrontendConfiguration.{property} should be a string that is never null.");
+            var type = schema["properties"]?[property]?["type"];
+            type.ShouldNotBeNull($"FrontendConfiguration.{property} should have a type.")
+                .ToJsonString()
+                .ShouldBe(
+                    "\"string\"",
+                    $"FrontendConfiguration.{property} should be a string that is never null.");
         }
     }
 

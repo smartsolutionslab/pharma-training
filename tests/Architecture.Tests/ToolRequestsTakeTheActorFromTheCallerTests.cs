@@ -183,5 +183,28 @@ public class ToolRequestsTakeTheActorFromTheCallerTests
             StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("Subject (ProbePersonIdentifier)")]
+    [InlineData("LearnerIdentifiers (IReadOnlyList<Guid>)")]
+    [InlineData("OwnerIdentifier (Guid)")]
+    public void A_person_named_as_an_identifier_fails_the_rule(string member)
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes()).ToList();
+
+        violations.ShouldContain(violation => violation.Contains(
+            $"{nameof(ProbeToolQueryNamingPeopleByIdentifier)}.{member} names a person",
+            StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Identifiers_marked_as_the_acting_and_chosen_persons_pass_the_rule()
+    {
+        var violations = new ToolRequestsTakeTheActorFromTheCaller().Violations(Probes());
+
+        violations.ShouldNotContain(violation => violation.Contains(
+            nameof(ProbeToolQueryMarkingEveryIdentifier),
+            StringComparison.Ordinal));
+    }
+
     private static ArchitectureModel Probes() => ArchitectureModel.Of([typeof(ProbeAgentTools).Assembly], []);
 }

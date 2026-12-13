@@ -1,4 +1,5 @@
 using System.Globalization;
+using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Courses;
 
@@ -13,6 +14,13 @@ public sealed record ValidityMonths : IValueObject<int>
     {
         Ensure.That(value).AtLeast(1);
         return new ValidityMonths(value);
+    }
+
+    /// <summary>The last day a completion at that instant keeps the course valid: its day in Germany, this many months on.</summary>
+    public CalendarDate ValidUntil(Timestamp completedAt)
+    {
+        Ensure.That(completedAt).IsNotNull();
+        return CalendarDate.From(completedAt.DayInGermany().Value.AddMonths(Value));
     }
 
     public override string ToString() => Value.ToString(CultureInfo.InvariantCulture);

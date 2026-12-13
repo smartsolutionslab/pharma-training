@@ -22,18 +22,22 @@ public sealed class RetireCourseVersionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => RetireAsync(version, command),
+            cancellationToken);
+    }
 
-        var version = found.Value;
+    private async Task<Result<Unit, ApiError>> RetireAsync(
+        CourseVersion version,
+        RetireCourseVersion command)
+    {
         var retired = version.Retire(command.Editor, Timestamp.From(time.GetUtcNow()));
         if (retired.IsFailure) return Failure(CourseVersionFailures.From(retired.Error));
 
         await unitOfWork.PublishAsync(version.ToCourseVersionRetiredV1());
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
 
         return Success(Unit.Value);
     }

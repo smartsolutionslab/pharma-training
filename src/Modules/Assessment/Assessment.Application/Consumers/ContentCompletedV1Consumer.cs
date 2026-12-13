@@ -63,13 +63,11 @@ public sealed partial class ContentCompletedV1Consumer(
                 _ => same,
                 "The session's examination belongs to another learner, course or course version.");
 
-            // Only a completion Learning published after the last exhaustion earns new attempts: a redelivery or a replay of
-            // an older one, even one whose handled marker was never committed, finds the examination as it is (docs/adr/0012).
-            if (examination.ExhaustedAt is { } exhaustedAt && Timestamp.From(message.Metadata.OccurredAt) > exhaustedAt)
-            {
-                examination.Unlock(now);
-            }
-            else if (examination.Status == ExaminationStatus.Exhausted)
+            // Only a completion Learning published after the last exhaustion earns new attempts, the examination's own rule: a
+            // redelivery or a replay of an older one, even one whose handled marker was never committed, finds it as it is
+            // (docs/adr/0012, #696).
+            var unlocked = examination.Unlock(Timestamp.From(message.Metadata.OccurredAt), now);
+            if (unlocked.IsFailure)
             {
                 // The rule compares Learning's clock with Assessment's: if skew ever strands a learner, it shows here.
                 LogCompletionPredatesExhaustion(logger, id.Value, eventIdentifier, message.SessionId);

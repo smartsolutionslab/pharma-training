@@ -35,10 +35,12 @@ public sealed partial class ReleaseCourseVersionContentHandler(
             return Success(Unit.Value);
         }
 
-        var version = found.Value;
-        var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
-        await unitOfWork.PublishAsync(version.ToCourseVersionPublishedV3(content));
-        await unitOfWork.PublishAsync(version.ToTestDefinitionPublishedV2(questions));
+        var announcement = await CourseVersionAnnouncement.SignContentAsync(
+            found.Value,
+            writes,
+            urls,
+            cancellationToken);
+        await announcement.PublishAsync(unitOfWork);
         await unitOfWork.CommitAsync(cancellationToken);
         return Success(Unit.Value);
     }

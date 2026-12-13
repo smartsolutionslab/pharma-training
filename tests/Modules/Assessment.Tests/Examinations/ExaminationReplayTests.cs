@@ -66,7 +66,7 @@ public class ExaminationReplayTests
         Attempt(examination, Wrong);
         Attempt(examination, Wrong);
         Attempt(examination, Wrong);
-        examination.Unlock(Now);
+        examination.Unlock(Timestamp.From(Now.Value.AddMinutes(1)), Now).IsSuccess.ShouldBeTrue();
 
         var replayed = Replay(examination);
 
@@ -80,8 +80,8 @@ public class ExaminationReplayTests
     {
         var examination = Open();
         examination.StartAttempt(AttemptId.New(), [GlovesQuestion, HygieneQuestion], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(HygieneQuestion, [Right], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(GlovesQuestion, [Right], Now).IsSuccess.ShouldBeTrue();
+        examination.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
+        examination.Answer(GlovesQuestion, [Right], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
 
         var replayed = Replay(examination);
 
@@ -111,8 +111,8 @@ public class ExaminationReplayTests
         var open = Open();
         var attempt = AttemptId.New();
         open.StartAttempt(attempt, [GlovesQuestion, HygieneQuestion], Now).IsSuccess.ShouldBeTrue();
-        open.Answer(HygieneQuestion, [Wrong], Now).IsSuccess.ShouldBeTrue();
-        open.Answer(HygieneQuestion, [Right], Now).IsSuccess.ShouldBeTrue();
+        open.Answer(HygieneQuestion, [Wrong], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
+        open.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
         var exhausted = Open();
         Fail(exhausted, wrong: HygieneQuestion);
         Fail(exhausted, wrong: GlovesQuestion);
@@ -162,7 +162,7 @@ public class ExaminationReplayTests
         AnswerOptionId chosen)
     {
         examination.StartAttempt(AttemptId.New(), [Question], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [chosen], Now).IsSuccess.ShouldBeTrue();
+        examination.Answer(Question, [chosen], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
         examination.Submit(Definition, Now).IsSuccess.ShouldBeTrue();
     }
 
@@ -171,8 +171,16 @@ public class ExaminationReplayTests
         QuestionVersionId wrong)
     {
         examination.StartAttempt(AttemptId.New(), [HygieneQuestion, GlovesQuestion], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(HygieneQuestion, [wrong == HygieneQuestion ? Wrong : Right], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(GlovesQuestion, [wrong == GlovesQuestion ? Wrong : Right], Now).IsSuccess.ShouldBeTrue();
+        examination.Answer(
+            HygieneQuestion,
+            [wrong == HygieneQuestion ? Wrong : Right],
+            Answerables.Of(TwoChapters),
+            Now).IsSuccess.ShouldBeTrue();
+        examination.Answer(
+            GlovesQuestion,
+            [wrong == GlovesQuestion ? Wrong : Right],
+            Answerables.Of(TwoChapters),
+            Now).IsSuccess.ShouldBeTrue();
         examination.Submit(TwoChapters, Now).Value.ShouldBe(AttemptOutcome.Failed);
     }
 

@@ -1129,6 +1129,8 @@ export const de = {
         'Ihr Test wurde inzwischen geändert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
       'concurrent-save':
         'Gleichzeitig wurde eine andere Änderung an Ihrem Test gespeichert; es wurde nichts gespeichert. Versuchen Sie es erneut.',
+      'completion-predates-exhaustion':
+        'Sie haben die Inhalte abgeschlossen, bevor der Test gesperrt wurde; das schaltet keine neuen Versuche frei. Arbeiten Sie die Kapitel erneut durch.',
       'examination-not-found': 'Diesen Test gibt es für Sie nicht.',
       'examination-not-unlocked':
         'Der Test ist gerade nicht freigeschaltet. Laden Sie die Seite neu, um Ihren aktuellen Stand zu sehen.',

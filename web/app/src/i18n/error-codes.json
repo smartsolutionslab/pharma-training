@@ -40,6 +40,11 @@
     "message": "Something with that name or key already exists."
   },
   {
+    "code": "assessment.completion-predates-exhaustion",
+    "status": 409,
+    "message": "The content was completed before the examination was exhausted, so it unlocks no new attempts."
+  },
+  {
     "code": "assessment.concurrent-save",
     "status": 409,
     "message": "Another change to the examination was saved at the same moment; try again."

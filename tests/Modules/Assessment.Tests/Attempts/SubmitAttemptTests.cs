@@ -185,7 +185,8 @@ public class SubmitAttemptTests
             await fixture.AttemptThroughTheDomainAsync([D], [B, C]);
         }
 
-        await fixture.ChangeAsync(examination => examination.Unlock(Timestamp.From(Now.AddDays(1))));
+        var completed = Timestamp.From(Now.AddDays(1));
+        await fixture.ChangeAsync(examination => examination.Unlock(completed, completed));
 
         for (var attempt = 0; attempt < 3; attempt++)
         {

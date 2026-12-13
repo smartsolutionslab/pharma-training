@@ -1,35 +1,39 @@
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
-/// <summary>Everything the Pharmacy aggregate refuses, each with its own code; the Application maps them to an ApiError.</summary>
+/// <summary>
+/// Everything the Pharmacy aggregate refuses, each with its own code; the Application maps them to an ApiError. A
+/// factory whose error is a case of one operation's union returns that union; one whose error is a case of several
+/// returns the error itself, which converts to each of them.
+/// </summary>
 public static class PharmacyErrors
 {
-    public static DomainError AlreadyMemberOrInvited(
+    public static InviteError AlreadyMemberOrInvited(
         PharmacyId pharmacy,
         EmailAddress email) => new AlreadyMemberOrInvited(pharmacy, email);
 
-    public static DomainError NoOpenInvitation(
+    public static NoOpenInvitation NoOpenInvitation(
         PharmacyId pharmacy,
         MembershipId membership) => new NoOpenInvitation(pharmacy, membership);
 
     /// <summary>Issuing a link for an invitation that has run out; accepting one is <see cref="AcceptedAfterExpiry"/>.</summary>
-    public static DomainError InvitationExpired(
+    public static InvitationExpired InvitationExpired(
         PharmacyId pharmacy,
         MembershipId membership) => new InvitationExpired(pharmacy, membership);
 
     /// <summary>Issuing a link for an invitation version that holds <see cref="Pharmacy.MaxInvitationLinksPerVersion"/> already.</summary>
-    public static DomainError InvitationLinkLimitReached(
+    public static IssueInvitationLinkError InvitationLinkLimitReached(
         PharmacyId pharmacy,
         MembershipId membership) => new InvitationLinkLimitReached(pharmacy, membership);
 
     /// <summary>Renewing an invitation within its cooldown, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
-    public static DomainError InvitationRenewedTooSoon(
+    public static RenewInvitationError InvitationRenewedTooSoon(
         PharmacyId pharmacy,
         MembershipId membership,
         Timestamp retryAt,
         Timestamp refusedAt) => new InvitationRenewedTooSoon(pharmacy, membership, retryAt, refusedAt);
 
     /// <summary>Requesting an invitation mail beyond the pharmacy's daily cap, before <paramref name="retryAt"/>, refused at <paramref name="refusedAt"/>.</summary>
-    public static DomainError TooManyInvitationsToday(
+    public static TooManyInvitationsToday TooManyInvitationsToday(
         PharmacyId pharmacy,
         Timestamp retryAt,
         Timestamp refusedAt) => new TooManyInvitationsToday(pharmacy, retryAt, refusedAt);
@@ -49,9 +53,9 @@ public static class PharmacyErrors
         PharmacyId pharmacy,
         PersonId person) => new PersonAlreadyMember(pharmacy, person);
 
-    public static DomainError NoActiveMembership(
+    public static MembershipChangeError NoActiveMembership(
         PharmacyId pharmacy,
         MembershipId membership) => new NoActiveMembership(pharmacy, membership);
 
-    public static DomainError LastManagerCannotLeave(PharmacyId pharmacy) => new LastManagerCannotLeave(pharmacy);
+    public static LastManagerCannotLeave LastManagerCannotLeave(PharmacyId pharmacy) => new(pharmacy);
 }

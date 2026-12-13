@@ -72,6 +72,8 @@ test('an editor adds a text chapter, edits its title and deletes it; a reload sh
 
   await expect(page.getByRole('status').filter({ hasText: /Das Kapitel „Einführung. wurde gelöscht\./ })).toBeVisible();
   await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
+  // The delete button went with the chapter: the focus is on the chapters' heading, not on the body (#688).
+  await expect(page.getByRole('heading', { level: 2, name: 'Kapitel', exact: true })).toBeFocused();
   await page.reload();
   await expect(page.getByText('Diese Version hat noch keine Kapitel.')).toBeVisible();
 });

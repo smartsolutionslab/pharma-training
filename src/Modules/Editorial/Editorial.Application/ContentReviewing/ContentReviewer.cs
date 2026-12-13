@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ModelCalls;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.ContentReviewing;
@@ -35,11 +35,13 @@ public static class ContentReviewer
     private const int OutputTokenCeiling = 128_000;
 
     /// <summary>Strict numbers; kinds by their names alone, read by <see cref="ContentReviewAnswerKindConverter"/>.</summary>
-    private static readonly JsonSerializerOptions AnswerJson = Options(new ContentReviewAnswerKindConverter());
+    private static readonly JsonSerializerOptions AnswerJson =
+        ModelAnswers.StrictOptions(new ContentReviewAnswerKindConverter());
 
     /// <summary>The same shape for the schema, whose exporter lists the kinds' names only for the enum converter.</summary>
     private static readonly JsonSerializerOptions SchemaJson =
-        Options(new JsonStringEnumConverter<ContentReviewAnswerKind>(namingPolicy: null, allowIntegerValues: false));
+        ModelAnswers.StrictOptions(
+            new JsonStringEnumConverter<ContentReviewAnswerKind>(namingPolicy: null, allowIntegerValues: false));
 
     private static readonly ChatResponseFormat ResponseFormat =
         ChatResponseFormat.ForJsonSchema<ContentReviewAnswer>(SchemaJson, SchemaName, "Hints on a course's chapters.");
@@ -89,16 +91,10 @@ public static class ContentReviewer
 
     private static Result<ContentReviewAnswer, ApiError> Read(string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return Unreadable();
-
-        ContentReviewAnswer? answer;
+        Option<ContentReviewAnswer> answer;
         try
         {
-            answer = JsonSerializer.Deserialize<ContentReviewAnswer>(text, AnswerJson);
-        }
-        catch (JsonException)
-        {
-            return Unreadable();
+            answer = ModelAnswers.Read<ContentReviewAnswer>(text, AnswerJson, IsWhole);
         }
         catch (ArgumentException)
         {
@@ -106,20 +102,13 @@ public static class ContentReviewer
             return Unreadable();
         }
 
-        // The serializer refuses a null property, but not a null element of a list: those are checked here.
-        if (answer is null || answer.Hints.Any(hint => hint is null)) return Unreadable();
+        if (!answer.HasValue) return Unreadable();
 
-        return Success(answer);
+        return Success(answer.Value);
     }
 
-    private static JsonSerializerOptions Options(JsonConverter kinds) => new(JsonSerializerDefaults.Web)
-    {
-        NumberHandling = JsonNumberHandling.Strict,
-        RespectNullableAnnotations = true,
-        RespectRequiredConstructorParameters = true,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-        Converters = { kinds },
-    };
+    /// <summary>No hint of the answer is null.</summary>
+    private static bool IsWhole(ContentReviewAnswer answer) => !answer.Hints.Any(hint => hint is null);
 
     private static Result<ContentReviewAnswer, ApiError> Unreadable() =>
         Failure(ContentReviewFailures.Malformed(ContentReviewDefect.Unreadable));

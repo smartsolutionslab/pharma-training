@@ -1,7 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
-using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.RequestChapterUpload;
 
@@ -25,24 +24,18 @@ public sealed class RequestChapterUploadHandler(
             return Failure(CourseVersionFailures.InvalidUploadKind());
         }
 
-        if (query.Version == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Version));
-
-        var version = CourseVersionId.From(query.Version);
-        var found = await versions.FindAsync(version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(query.Version));
-
-        var accepts = found.Value.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
-
         var kind = query.Kind.ToDomain();
-        var name = ChapterUploads.NameFor(version, kind);
-        var url = await urls.CreateUploadUrlAsync(
-            name,
-            BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
+        var signed = await IssuedUploads.SignForDraftAsync(
+            versions,
+            urls,
+            query.Version,
+            version => ChapterUploads.NameFor(version, kind),
             cancellationToken);
+        if (signed.IsFailure) return Failure(signed.Error);
+
         return Success(new ChapterUpload(
-            name,
-            url,
+            signed.Value.Name,
+            signed.Value.Url,
             ChapterUploads.ContentTypeOf(kind),
             ChapterUploads.MaxBytesOf(kind)).ToDto());
     }

@@ -14,17 +14,12 @@ public sealed class ReplaceTextChapterHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindForUpdateAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(command.Version.Value));
-
-        var changed = found.Value.ReplaceChapter(
-            Chapter.OfText(command.Chapter, command.Title, command.Text),
-            command.Editor);
-        if (changed.IsFailure) return Failure(CourseVersionFailures.From(changed.Error));
-
-        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(CourseVersionFailures.LostRace(saved.Error, command.Version.Value));
-
-        return Success(Unit.Value);
+        return await versions.ChangeAsync(
+            unitOfWork,
+            command.Version,
+            version => version
+                .ReplaceChapter(Chapter.OfText(command.Chapter, command.Title, command.Text), command.Editor)
+                .MapError(error => CourseVersionFailures.From(error)),
+            cancellationToken);
     }
 }
