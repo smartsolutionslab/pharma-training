@@ -10,9 +10,19 @@
     "message": "The answer to the assistant's request for confirmation does not fit the conversation; nothing was sent."
   },
   {
+    "code": "agents.invalid-input",
+    "status": 400,
+    "message": "The request is not a conversation the assistant can take."
+  },
+  {
     "code": "agents.limit-reached",
     "status": 429,
     "message": "You have reached your limit of requests to the assistant; try again later."
+  },
+  {
+    "code": "agents.not-found",
+    "status": 404,
+    "message": "There is no agent of that name."
   },
   {
     "code": "agents.run-too-large",

@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Agents.AI;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Abstractions;
 using OpenAI;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
@@ -151,6 +152,7 @@ public class AgentRunHistoryTests
             context.Request,
             conversations,
             dispatcher,
+            NullLoggerFactory.Instance,
             cancellationToken);
         await result.ExecuteAsync(context);
 

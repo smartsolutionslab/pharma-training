@@ -180,6 +180,13 @@ published versions alone, never a PDF's extracted text, and its search serves no
     it. A signed-in caller's body of unknown length the edge holds up to 1 MiB and forwards with its length, and the
     service decides on that; above 1 MiB the edge answers a bare 413 of its own, without the code, and that run is not
     counted. Every run the service refuses still counts against the budget.
+  - **Amended 2026-12-10 (#750): a run that is not a conversation is refused with 400 `agents.invalid-input`.** That is
+    a body that is not an AG-UI run, and also one AG-UI's types read but cannot turn into chat messages: a message of a
+    role without a chat role (`reasoning`, `activity`), media that does not decode, has no media type or a link that
+    does not parse, a tool call whose arguments are not JSON. These escaped as 500 before. An agent no service lists is
+    404 `agents.not-found`, from the service and from the edge's `POST /agents/{name}` alike. Both are `ApiError`
+    records in `src/BuildingBlocks/Agents` (`AgentRunInvalid`, `AgentNotFound`), exported to `error-codes.json` with
+    one message each (ADR 0027): no exception text and no agent name reaches the caller.
 - **The agent panel speaks AG-UI** at `POST /<module>/agents/{name}` on the module's service, forwarded by the edge.
   The web app's `src/agents/connectAgent.ts` is the one call to the host written by hand, since the generated client
   cannot read a server-sent event stream; lint refuses any other.
