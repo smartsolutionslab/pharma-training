@@ -261,34 +261,68 @@ internal static class LearningDatabase
     public static async Task<long> PlantCompletionAsync(
         AspireFixture aspire,
         PlantedContentCompleted completed,
+        CancellationToken cancellationToken) =>
+        await PlantCompletionAsync(
+            await ConnectionStringAsync(aspire, cancellationToken),
+            completed,
+            cancellationToken);
+
+    /// <summary>
+    /// Appends a <c>ContentCompleted</c> as <see cref="PlantCompletionAsync(AspireFixture, PlantedContentCompleted, CancellationToken)"/>
+    /// does, in the Learning event store of the database <paramref name="connectionString"/> names, a probe database of
+    /// a test's own the MigrationRunner made.
+    /// </summary>
+    public static async Task<long> PlantCompletionAsync(
+        string connectionString,
+        PlantedContentCompleted completed,
         CancellationToken cancellationToken)
     {
         Ensure.That(completed).IsNotNull();
 
-        var connectionString = await aspire.App.GetConnectionStringAsync("learning-database", cancellationToken)
-            ?? throw new InvalidOperationException("Learning's database has no connection string.");
-        await using var store = DocumentStore.For(options =>
-        {
-            options.Connection(connectionString);
-            options.DatabaseSchemaName = "learning";
-            options.Events.DatabaseSchemaName = "learning";
-            options.AutoCreateSchemaObjects = AutoCreate.None;
-            options.UseSystemTextJsonForSerialization();
-            options.Events.MapEventType<PlantedContentCompleted>("content_completed");
-        });
+        await using var store = PlantingStore(connectionString);
         await using var session = store.LightweightSession();
         var planted = session.Events.Append(completed.Session, completed).Events.ShouldHaveSingleItem();
         await session.SaveChangesAsync(cancellationToken);
-
-        await using var connection = await OpenAsync(aspire, cancellationToken);
-        await using var command = new NpgsqlCommand(
-            "select version from learning.mt_events where id = @id",
-            connection);
-        command.Parameters.AddWithValue("id", planted.Id);
-        return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Learning's event store holds no event {planted.Id}."));
+        return await StoredVersionOfAsync(connectionString, planted.Id, cancellationToken);
     }
 
-    /// <summary>The stream version of the stream's only event of the stored type (<c>content_completed</c>).</summary>
+    /// <summary>
+    /// Starts the session's stream in Learning's event store with its <c>SessionStarted</c>, with no marker and no
+    /// announcement, as a crash between the start's append and its outbox commit leaves it (#679); answers the stream
+    /// version Marten stored it at. The session's view is not projected, as the start's own append would project it.
+    /// </summary>
+    public static async Task<long> PlantStartAsync(
+        AspireFixture aspire,
+        PlantedSessionStarted started,
+        CancellationToken cancellationToken) =>
+        await PlantStartAsync(
+            await ConnectionStringAsync(aspire, cancellationToken),
+            started,
+            cancellationToken);
+
+    /// <summary>
+    /// Starts the session's stream as <see cref="PlantStartAsync(AspireFixture, PlantedSessionStarted, CancellationToken)"/>
+    /// does, in the Learning event store of the database <paramref name="connectionString"/> names, a probe database of
+    /// a test's own the MigrationRunner made.
+    /// </summary>
+    public static async Task<long> PlantStartAsync(
+        string connectionString,
+        PlantedSessionStarted started,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(started).IsNotNull();
+
+        await using var store = PlantingStore(connectionString);
+        await using var session = store.LightweightSession();
+        var planted = session.Events.StartStream(started.Session, started).Events.ShouldHaveSingleItem();
+        await session.SaveChangesAsync(cancellationToken);
+        return await StoredVersionOfAsync(connectionString, planted.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// The stream version of the stream's only event of the stored <paramref name="type"/>, the name Marten stores it
+    /// under (<c>content_completed</c>, <c>session_started</c>).
+    /// </summary>
     public static async Task<long> StoredVersionAsync(
         AspireFixture aspire,
         Guid stream,
@@ -316,15 +350,55 @@ internal static class LearningDatabase
         AspireFixture aspire,
         Guid stream,
         long version,
+        CancellationToken cancellationToken) =>
+        await CountAnnouncedAsync(
+            await ConnectionStringAsync(aspire, cancellationToken),
+            stream,
+            version,
+            cancellationToken);
+
+    /// <summary>How many markers the Learning database <paramref name="connectionString"/> names holds for the stored event at the stream's version.</summary>
+    public static async Task<long> CountAnnouncedAsync(
+        string connectionString,
+        Guid stream,
+        long version,
         CancellationToken cancellationToken)
     {
-        await using var connection = await OpenAsync(aspire, cancellationToken);
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
             "select count(*) from learning.announced_events where stream_id = @stream and stream_version = @version",
             connection);
         command.Parameters.AddWithValue("stream", stream);
         command.Parameters.AddWithValue("version", version);
         return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>
+    /// How long after the stored event at the stream's version Learning wrote its marker (#679). The event's own commit
+    /// writes it as soon as its handler gets from the append to the outbox commit; a sweep only once the event is older
+    /// than the sweep's grace period.
+    /// </summary>
+    public static async Task<TimeSpan> AnnouncedAfterStoredAsync(
+        AspireFixture aspire,
+        Guid stream,
+        long version,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            select marker.announced_at - stored.timestamp
+            from learning.announced_events marker
+            join learning.mt_events stored
+                on stored.stream_id = marker.stream_id and stored.version = marker.stream_version
+            where marker.stream_id = @stream and marker.stream_version = @version
+            """,
+            connection);
+        command.Parameters.AddWithValue("stream", stream);
+        command.Parameters.AddWithValue("version", version);
+        var after = await command.ExecuteScalarAsync(cancellationToken);
+        return after.ShouldBeOfType<TimeSpan>($"Learning holds no marker of stream {stream} at version {version}");
     }
 
     /// <summary>How many sessions the learner has on the version, as Learning's session view holds them.</summary>
@@ -359,11 +433,46 @@ internal static class LearningDatabase
         AspireFixture aspire,
         CancellationToken cancellationToken)
     {
-        var connectionString = await aspire.App.GetConnectionStringAsync("learning-database", cancellationToken)
-            ?? throw new InvalidOperationException("Learning's database has no connection string.");
-        var connection = new NpgsqlConnection(connectionString);
+        var connection = new NpgsqlConnection(await ConnectionStringAsync(aspire, cancellationToken));
         await connection.OpenAsync(cancellationToken);
         return connection;
+    }
+
+    private static async Task<string> ConnectionStringAsync(
+        AspireFixture aspire,
+        CancellationToken cancellationToken) =>
+        await aspire.App.GetConnectionStringAsync("learning-database", cancellationToken)
+            ?? throw new InvalidOperationException("Learning's database has no connection string.");
+
+    /// <summary>
+    /// A Marten store over Learning's event store that writes the planted events under the type names Learning's store
+    /// reads them by, and changes no schema.
+    /// </summary>
+    private static DocumentStore PlantingStore(string connectionString) =>
+        DocumentStore.For(options =>
+        {
+            options.Connection(connectionString);
+            options.DatabaseSchemaName = "learning";
+            options.Events.DatabaseSchemaName = "learning";
+            options.AutoCreateSchemaObjects = AutoCreate.None;
+            options.UseSystemTextJsonForSerialization();
+            options.Events.MapEventType<PlantedContentCompleted>("content_completed");
+            options.Events.MapEventType<PlantedSessionStarted>("session_started");
+        });
+
+    /// <summary>The stream version Marten stored the event at.</summary>
+    private static async Task<long> StoredVersionOfAsync(
+        string connectionString,
+        Guid eventId,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "select version from learning.mt_events where id = @id",
+            connection);
+        command.Parameters.AddWithValue("id", eventId);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Learning's event store holds no event {eventId}."));
     }
 
     public sealed record EventMetadata(
