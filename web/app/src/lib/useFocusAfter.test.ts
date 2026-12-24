@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { defineComponent, h, ref } from 'vue';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { useFocusAfter } from './useFocusAfter';
 
 const People = defineComponent({
@@ -109,4 +109,26 @@ test('a target that cannot take focus is passed over for the next one', async ()
   await userEvent.click(screen.getByRole('button', { name: 'Move focus' }));
 
   await waitFor(() => expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus());
+});
+
+test('focuses nothing once the component has gone', async () => {
+  // An element that outlives the component, so only its being gone keeps the focus from moving.
+  const elsewhere = document.createElement('button');
+  document.body.append(elsewhere);
+  onTestFinished(() => elsewhere.remove());
+  let focusAfter: ReturnType<typeof useFocusAfter> = async () => {};
+  const { unmount } = render(
+    defineComponent({
+      setup() {
+        focusAfter = useFocusAfter();
+        return () => h('p', 'Page');
+      },
+    }),
+  );
+
+  const focusing = focusAfter(elsewhere);
+  unmount();
+  await focusing;
+
+  expect(elsewhere).not.toHaveFocus();
 });

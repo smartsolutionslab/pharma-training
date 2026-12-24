@@ -85,22 +85,28 @@ function isModuleCode(code: unknown): code is string {
   return typeof code === 'string' && code.trim() !== '' && code !== 'invalid-argument' && code.includes('.');
 }
 
-/** Sends one request with what every request carries, read afresh for each attempt. */
-function send(url: string, init: RequestInit) {
+/** Sends one request with what every request carries and the token this attempt uses. */
+function send(url: string, init: RequestInit, token: string | undefined) {
   const headers = new Headers(init.headers);
-  const token = accessToken();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
   return fetch(`/api${url}`, { ...init, headers });
 }
 
+function renewedSince(token: string | undefined): boolean {
+  const current = accessToken();
+  return current !== undefined && current !== token;
+}
+
 /** Every generated call (src/api/generated.ts) goes through here; /api reaches the host. */
 export async function apiFetch<T>(url: string, init: RequestInit): Promise<T> {
-  let response = await send(url, init);
+  const token = accessToken();
+  let response = await send(url, init, token);
   // A 401 to a token that still looked valid here: once the sign-in client renews it, the request is asked once more.
-  if (response.status === 401 && (await reauthorize.renew())) {
-    response = await send(url, init);
+  // Another request may have renewed it while this one was under way; renewing again could fail and sign the user out.
+  if (response.status === 401 && (renewedSince(token) || (await reauthorize.renew()))) {
+    response = await send(url, init, accessToken());
   }
   if (response.ok && isBinary(response.headers.get('Content-Type'))) {
     return (await binaryOf(response)) as T;
