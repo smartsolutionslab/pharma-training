@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Host.Messaging;
 /// Wolverine's own Azure Service Bus mapping, guarded on receipt (docs/adr/0053, keeping what ADR 0011's mapper did besides
 /// the broker user): anything but a module's integration event in JSON gets a type no handler has, so no handler of
 /// Wolverine's own takes it and it is dead-lettered; a message Wolverine's mapping cannot read is refused the same way rather
-/// than retried without end; and the publisher's <c>source</c>, which becomes a dead letter's text column, has its control
+/// than retried without end; and the publisher's <c>source</c> and <c>saga-id</c>, which become a dead letter's text columns, have their control
 /// characters escaped, since PostgreSQL refuses a NUL there (#230, #232, #338). Which topic an event may come through is
 /// <see cref="EventTopics"/>'s check, before every consumer.
 /// </summary>
@@ -91,11 +91,16 @@ public sealed class IncomingEnvelopeGuard(IAzureServiceBusEnvelopeMapper inner) 
             Refuse(envelope, incoming, "no integration event of a module in " + Json);
         }
 
-        // The publisher's source header becomes the dead letter's source column, text, which PostgreSQL refuses with a NUL
+        // The publisher's source and saga-id headers become the dead letter's columns of text, which PostgreSQL refuses with a NUL
         // (22021): the event could then never be dead-lettered (#338).
         if (envelope.Source is not null)
         {
             envelope.Source = Printable(envelope.Source);
+        }
+
+        if (envelope.SagaId is not null)
+        {
+            envelope.SagaId = Printable(envelope.SagaId);
         }
     }
 
