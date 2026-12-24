@@ -10,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 /// The unit of work of an event-sourced module on Marten. The events its aggregate stores staged and the integration
 /// events it published commit in one transaction of the module's event store, through Wolverine's outbox
 /// (IntegrateWithWolverine), which sends them once that transaction commits. What the module recorded through its DbContext (a
-/// table its queries read) is saved after them.
+/// table its queries read) is saved after them, and a transaction the use case opened on it, such as one holding an advisory
+/// lock, is committed with it.
 /// </summary>
 public abstract class MartenUnitOfWork<TContext>(
     TContext context,
@@ -58,5 +59,9 @@ public abstract class MartenUnitOfWork<TContext>(
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        if (context.Database.CurrentTransaction is not null)
+        {
+            await context.Database.CommitTransactionAsync(cancellationToken);
+        }
     }
 }
