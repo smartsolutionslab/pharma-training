@@ -175,13 +175,7 @@ public sealed partial class DeployWorkflowSetsEveryPublishedParameter : IArchite
 
     private static string[] ModuleNames()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        var services = directory is null ? string.Empty : Path.Combine(directory.FullName, "src", "Services");
+        var services = Path.Combine(Repository.Root, "src", "Services");
         return !Directory.Exists(services)
             ? []
             : [.. Directory.EnumerateFiles(services, "Host.csproj", SearchOption.AllDirectories)

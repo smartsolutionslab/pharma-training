@@ -12,7 +12,11 @@ public sealed class AssessmentDbContextFactory : IDesignTimeDbContextFactory<Ass
         const string connectionString = "Server=localhost";
         const string schema = AssessmentDbContext.Schema;
         var options = new DbContextOptionsBuilder<AssessmentDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new AssessmentDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new AssessmentDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

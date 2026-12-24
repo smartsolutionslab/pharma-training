@@ -27,7 +27,7 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         var tree = Path.Combine(root, ScannedTree);
         if (!Directory.Exists(tree)) return [];
 
@@ -123,16 +123,4 @@ public sealed class AzureIdentityStaysInStorage : IArchitectureRule
         name == AllowedNamespace || name.StartsWith(AllowedNamespace + ".", StringComparison.Ordinal);
 
     private static int Line(SyntaxNode node) => node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
 }

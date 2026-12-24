@@ -1,0 +1,138 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { ApiError, apiFetch } from './baseApi';
+
+// The realm and client the edge would name at runtime, under which oidc-client-ts stores the user.
+const oidcConfig = vi.hoisted(() => ({
+  authority: 'https://auth.example.test/realms/pharma-training',
+  client_id: 'pharma-training-web',
+}));
+vi.mock('@/auth/runtimeConfig', () => ({
+  loadedRuntimeConfig: () => ({ oidcAuthority: oidcConfig.authority, clientId: oidcConfig.client_id }),
+}));
+
+// The host, as every generated call reaches it.
+const host = vi.fn<typeof fetch>();
+vi.stubGlobal('fetch', host);
+afterEach(() => host.mockReset());
+
+// The sign-in client's own reauthorization, over an identity provider each test answers for; asked counts the requests
+// that asked it for a renewal.
+// Every test starts with a reauthorization of its own, so no renewal carries over from the one before.
+const identity = vi.hoisted(() => ({
+  asked: vi.fn(),
+  renew: vi.fn<() => Promise<boolean>>(),
+  signIn: vi.fn(),
+  startAgain: () => {},
+}));
+vi.mock('@/auth/reauthorize', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/auth/reauthorize')>();
+  const started = () =>
+    real.createReauthorization(
+      () => {
+        identity.asked();
+        return identity.renew;
+      },
+      () => identity.signIn,
+    );
+  let reauthorization = started();
+  identity.startAgain = () => {
+    reauthorization = started();
+  };
+  return {
+    ...real,
+    reauthorize: { renew: () => reauthorization.renew(), signIn: () => reauthorization.signIn() },
+  };
+});
+afterEach(() => {
+  vi.clearAllMocks();
+  identity.startAgain();
+});
+
+// The host accepts the renewed token alone.
+function acceptingTheRenewedToken() {
+  host.mockImplementation(async (_url, init) =>
+    new Headers(init?.headers).get('Authorization') === 'Bearer renewed'
+      ? Response.json({ name: 'developer' })
+      : new Response('Expired', { status: 401 }),
+  );
+}
+
+function renewing() {
+  identity.renew.mockImplementation(async () => {
+    sessionStorage.setItem(
+      `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
+      JSON.stringify({ access_token: 'renewed', token_type: 'Bearer', profile: { sub: 'developer' } }),
+    );
+    return true;
+  });
+}
+
+test('a 401 to a token that looked valid renews it and asks once more, with the renewed token', async () => {
+  sessionStorage.setItem(
+    `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
+    JSON.stringify({ access_token: 'refused', token_type: 'Bearer', profile: { sub: 'developer' } }),
+  );
+  acceptingTheRenewedToken();
+  renewing();
+
+  await expect(apiFetch('/me', { method: 'GET' })).resolves.toEqual({ name: 'developer' });
+  expect(host).toHaveBeenCalledTimes(2);
+  expect(identity.signIn).not.toHaveBeenCalled();
+});
+
+test('a renewal that fails sends the user to sign in again, and the 401 says the sign-in client has it', async () => {
+  sessionStorage.setItem(
+    `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
+    JSON.stringify({ access_token: 'refused', token_type: 'Bearer', profile: { sub: 'developer' } }),
+  );
+  acceptingTheRenewedToken();
+  identity.renew.mockResolvedValue(false);
+
+  const failure = await apiFetch('/me', { method: 'GET' }).catch((error: unknown) => error);
+
+  expect(failure).toEqual(expect.objectContaining({ status: 401, signingIn: true }));
+  expect(failure).toBeInstanceOf(ApiError);
+  expect(host).toHaveBeenCalledTimes(1);
+  expect(identity.signIn).toHaveBeenCalledTimes(1);
+});
+
+test('a 401 to the renewed token too sends the user to sign in again', async () => {
+  sessionStorage.setItem(
+    `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
+    JSON.stringify({ access_token: 'refused', token_type: 'Bearer', profile: { sub: 'developer' } }),
+  );
+  host.mockImplementation(async () => new Response('Refused', { status: 401 }));
+  renewing();
+
+  await expect(apiFetch('/me', { method: 'GET' })).rejects.toEqual(
+    expect.objectContaining({ status: 401, signingIn: true }),
+  );
+  expect(host).toHaveBeenCalledTimes(2);
+  expect(identity.signIn).toHaveBeenCalledTimes(1);
+});
+
+test('requests the host refuses at once share one renewal', async () => {
+  sessionStorage.setItem(
+    `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
+    JSON.stringify({ access_token: 'refused', token_type: 'Bearer', profile: { sub: 'developer' } }),
+  );
+  acceptingTheRenewedToken();
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  identity.renew.mockImplementation(async () => {
+    await released;
+    sessionStorage.setItem(
+      `oidc.user:${oidcConfig.authority}:${oidcConfig.client_id}`,
+      JSON.stringify({ access_token: 'renewed', token_type: 'Bearer', profile: { sub: 'developer' } }),
+    );
+    return true;
+  });
+
+  const both = Promise.all([apiFetch('/me', { method: 'GET' }), apiFetch('/me', { method: 'GET' })]);
+  await vi.waitFor(() => expect(identity.asked).toHaveBeenCalledTimes(2));
+  release();
+
+  await expect(both).resolves.toEqual([{ name: 'developer' }, { name: 'developer' }]);
+  expect(identity.renew).toHaveBeenCalledTimes(1);
+  expect(host).toHaveBeenCalledTimes(4);
+});

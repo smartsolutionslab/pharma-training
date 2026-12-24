@@ -99,7 +99,7 @@ jobs:
       # CLI through dnx here: dnx is a /bin/sh script, and dash drops every Parameters__* variable, whose names hold '-'.
       - name: The Aspire CLI
         run: |
-          dotnet tool install aspire.cli --version 17.0.0 --tool-path "$HOME/.aspire/bin"
+          dotnet tool install aspire.cli --version 17.0.1 --tool-path "$HOME/.aspire/bin"
           "$HOME/.aspire/bin/aspire" setup --install-path "$HOME/.aspire"
       # Once, for every publish below (--no-build). In the default configuration, never -c Release: that is the build
       # `aspire publish --no-build` runs.

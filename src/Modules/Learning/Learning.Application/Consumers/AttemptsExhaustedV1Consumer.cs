@@ -17,6 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// </summary>
 public sealed class AttemptsExhaustedV1Consumer(
     ILearningAggregateStore sessions,
+    ILearningUnitOfWork unitOfWork,
     TimeProvider time)
 {
     public async Task HandleAsync(
@@ -62,6 +63,7 @@ public sealed class AttemptsExhaustedV1Consumer(
         if (((IEventSourced)session).PendingEvents.Count > 0)
         {
             await sessions.SaveAsync(session, cancellationToken);
+            await unitOfWork.CommitAsync(cancellationToken);
         }
     }
 }

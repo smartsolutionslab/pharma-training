@@ -138,7 +138,7 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         await using var dataSource = VectorTables.DataSource(connectionString);
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
-        var raw = new ModuleVectorIndex<EditorialDbContext>(dataSource, generator);
+        var raw = new ModuleVectorIndex<EditorialDbContext>(() => dataSource, generator);
         await using var rivals = new Rivals(raw, generator);
 
         var indexed = await PublishedWithAnIndexedPdfPassageAsync(
@@ -171,7 +171,7 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         await using var dataSource = VectorTables.DataSource(connectionString);
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
-        var raw = new ModuleVectorIndex<EditorialDbContext>(dataSource, generator);
+        var raw = new ModuleVectorIndex<EditorialDbContext>(() => dataSource, generator);
         await using var rivals = new Rivals(raw, generator);
         var indexed = await PublishedWithAnIndexedPdfPassageAsync(
             editor,

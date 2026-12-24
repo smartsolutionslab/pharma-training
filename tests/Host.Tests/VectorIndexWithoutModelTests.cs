@@ -64,11 +64,15 @@ public sealed class VectorIndexWithoutModelTests
         thrown.Parameter.ShouldBe("azure-openai-endpoint");
     }
 
-    /// <summary>The registrations every service host makes (its Program.cs), with a database but no AzureOpenAI settings.</summary>
+    /// <summary>The registrations every service host makes (its Program.cs), with a database but without the model's endpoint.</summary>
     private static ServiceProvider ServicesWithoutModel()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:database"] = "Host=unused.invalid" })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:database"] = "Host=unused.invalid",
+                ["AzureOpenAI:ApiKey"] = "unused",
+            })
             .Build();
         var services = new ServiceCollection();
         services.AddLogging();

@@ -39,7 +39,7 @@ public class ReportProgressTests
 
     public ReportProgressTests()
     {
-        announced = new InMemoryAnnouncedEvents(sessions.Steps);
+        announced = new InMemoryAnnouncedEvents(sessions);
         membership = MembershipCopyRows.Started(learner);
         memberships.Hold(membership);
         copies.Hold(CopyOf(version, CourseVersionCopies.VideoSeconds));
@@ -184,7 +184,7 @@ public class ReportProgressTests
         sessions.Commits.ShouldBe(1);
         sessions.Streams[session.Value].OfType<ContentCompleted>().ShouldHaveSingleItem();
 
-        // The session is stored before its announcement is published, marked as announced and committed.
+        // One commit stores the session, its announcement and the marker that it was announced.
         sessions.Steps.ShouldBe([Saved, Saved, Saved, Queued, InMemoryAnnouncedEvents.Marked, Committed]);
     }
 
@@ -237,13 +237,13 @@ public class ReportProgressTests
         await ReportAsync(session, Handbook, 100);
         sessions.Steps.Clear();
         time.Advance(FilmDuration);
-        sessions.LoseNextSave();
+        sessions.LoseNextCommit();
 
         var reported = await ReportAsync(session, Film, 95);
 
         reported.IsFailure.ShouldBeTrue("the lost append was answered as a success");
         reported.Error.Code.ShouldBe("learning.session-changed");
-        announced.Added.ShouldBeEmpty();
+        announced.Committed.ShouldBeEmpty();
         sessions.Steps.ShouldBeEmpty();
     }
 
@@ -321,7 +321,7 @@ public class ReportProgressTests
         var session = await StartedAsync();
         var stored = sessions.Streams[session.Value].Count;
         time.Advance(FilmDuration);
-        sessions.LoseNextSave(LostRaces.Deadlocked("40P01"));
+        sessions.LoseNextCommit(LostRaces.Deadlocked("40P01"));
 
         var reported = await ReportAsync(session, Film, 60);
 
@@ -337,7 +337,7 @@ public class ReportProgressTests
         var session = await StartedAsync();
         var stored = sessions.Streams[session.Value].Count;
         time.Advance(FilmDuration);
-        sessions.LoseNextSave();
+        sessions.LoseNextCommit();
 
         var reported = await ReportAsync(session, Film, 60);
 
@@ -356,7 +356,7 @@ public class ReportProgressTests
         await ReportAsync(session, Handbook, 100);
         sessions.Steps.Clear();
         time.Advance(FilmDuration);
-        sessions.LoseNextSave();
+        sessions.LoseNextCommit();
 
         var reported = await ReportAsync(session, Film, 95);
 
@@ -445,21 +445,27 @@ public class ReportProgressTests
     }
 
     /// <summary>
-    /// The player reports the end of the last chapter and the tab closes. Once the session is stored, its completion is
-    /// in the stream and no later report stores anything, so the announcement must be committed even though the caller
-    /// has gone, or it is never published.
+    /// The player reports the end of the last chapter and the tab closes before the commit: the session and its
+    /// announcement are one commit, so neither is stored, and the next report completes and announces the content.
     /// </summary>
     [Fact]
-    public async Task Completing_the_content_is_announced_even_when_the_caller_goes_away_after_the_save()
+    public async Task Completing_the_content_for_a_caller_that_goes_away_before_the_commit_stores_nothing_and_the_next_report_announces_it()
     {
         var session = await StartedAsync();
         await ReportAsync(session, Intro, 100);
         await ReportAsync(session, Handbook, 100);
         time.Advance(FilmDuration);
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        sessions.CancelAfterNextSave(caller);
+        sessions.CancelBeforeNextCommit(caller);
 
-        await Handler().HandleAsync(new ReportProgress(session, learner, Film, ProgressPercent.From(95)), caller.Token);
+        await Should.ThrowAsync<OperationCanceledException>(() => Handler().HandleAsync(
+            new ReportProgress(session, learner, Film, ProgressPercent.From(95)),
+            caller.Token));
+
+        sessions.Streams[session.Value].OfType<ContentCompleted>().ShouldBeEmpty();
+        sessions.Published.ShouldBeEmpty();
+
+        (await ReportAsync(session, Film, 95)).IsSuccess.ShouldBeTrue();
 
         sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<ContentCompletedV1>().SessionId.ShouldBe(session.Value);
         sessions.Commits.ShouldBe(1);
@@ -616,7 +622,7 @@ public class ReportProgressTests
     {
         var id = LearningSessionId.For(learner, courseVersion, SessionRun.First);
         var session = LearningSession.Start(id, learner, course, courseVersion, [Intro], [Handbook], [Film], Now());
-        await sessions.SaveAsync(session, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(session);
         sessions.Steps.Clear();
         return id;
     }
@@ -628,7 +634,7 @@ public class ReportProgressTests
     {
         var session = (await sessions.LoadAsync<LearningSession>(id, TestContext.Current.CancellationToken)).Value;
         change(session);
-        await sessions.SaveAsync(session, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(session);
         sessions.Steps.Clear();
     }
 

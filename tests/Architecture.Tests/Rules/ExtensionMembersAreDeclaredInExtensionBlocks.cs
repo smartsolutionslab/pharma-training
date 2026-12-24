@@ -8,32 +8,27 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// An extension member is declared in a C# 14 <c>extension(Receiver receiver) { ... }</c> block inside its static
 /// class, never as a static method whose first parameter carries <c>this</c>. The block names the receiver once for every
 /// member that extends it, and it is the only form that can also declare extension properties and static members.
-/// Sources under <c>src/</c> and <c>tests/</c> are parsed, not grepped; EF Core migrations are generated and exempt.
+/// Sources under <c>src/</c> and <c>tests/</c> are parsed, not grepped; code a tool writes (<see cref="GeneratedCode"/>) is exempt.
 /// </summary>
 public sealed class ExtensionMembersAreDeclaredInExtensionBlocks : IArchitectureRule
 {
-    private static readonly string[] SourceFolders = ["src", "tests"];
-
-    private static readonly CSharpParseOptions ParseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
-
     public string Description => "Extension members are declared in extension(...) blocks, never with a this parameter.";
 
     public IEnumerable<string> Violations(ArchitectureModel model)
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
-        return SourceFiles(root).SelectMany(path => Violations(
-            path,
-            File.ReadAllText(Path.Combine(root, path)))).ToList();
+        return Sources.All
+            .Where(tree => !GeneratedCode.Holds(tree.FilePath))
+            .SelectMany(Violations)
+            .ToList();
     }
 
-    /// <summary>The violations in one source file; <paramref name="path"/> is relative to the repository root.</summary>
-    public static IEnumerable<string> Violations(
-        string path,
-        string source)
+    /// <summary>The violations in one source file, its path relative to the project root.</summary>
+    private static IEnumerable<string> Violations(SyntaxTree tree)
     {
-        var syntax = CSharpSyntaxTree.ParseText(source, ParseOptions).GetRoot();
+        var path = tree.FilePath;
+        var syntax = tree.GetRoot();
         foreach (var method in syntax.DescendantNodes().OfType<MethodDeclarationSyntax>())
         {
             var parameters = method.ParameterList.Parameters;
@@ -43,29 +38,5 @@ public sealed class ExtensionMembersAreDeclaredInExtensionBlocks : IArchitecture
                 yield return $"{path}:{line}: {method.Identifier.ValueText} is an extension method with a this parameter. Declare it in an extension({parameters[0].Type} {parameters[0].Identifier.ValueText}) {{ ... }} block of its static class instead.";
             }
         }
-    }
-
-    private static IEnumerable<string> SourceFiles(string root) =>
-        SourceFolders
-            .SelectMany(folder => Directory.EnumerateFiles(
-                Path.Combine(root, folder),
-                "*.cs",
-                SearchOption.AllDirectories))
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(path => !path.Contains("/bin/", StringComparison.Ordinal)
-                && !path.Contains("/obj/", StringComparison.Ordinal)
-                && !path.Contains("/Migrations/", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal);
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 }

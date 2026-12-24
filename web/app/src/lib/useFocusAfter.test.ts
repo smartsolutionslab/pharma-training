@@ -1,96 +1,112 @@
-import { cleanup, render, screen } from '@testing-library/vue';
-import { afterEach, expect, onTestFinished, test } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/vue';
+import userEvent from '@testing-library/user-event';
 import { defineComponent, h, ref } from 'vue';
-import { type FocusTarget, useFocusAfter } from './useFocusAfter';
+import { expect, test } from 'vitest';
+import { useFocusAfter } from './useFocusAfter';
 
-afterEach(cleanup);
+const People = defineComponent({
+  props: { initial: { type: Array<string>, required: true } },
+  setup(props) {
+    const people = ref([...props.initial]);
+    const focusAfter = useFocusAfter();
 
-/** Whether the page shows its second button; the tests take it away and bring it back. */
-const showsSecond = ref(true);
-let focusAfter: (targets: FocusTarget[], change?: Promise<unknown>) => Promise<HTMLElement | undefined>;
+    const remove = (name: string) => {
+      const index = people.value.indexOf(name);
+      const neighbour = people.value[index + 1] ?? people.value[index - 1];
+      people.value = people.value.filter((person) => person !== name);
+      void focusAfter(neighbour === undefined ? undefined : `remove-${neighbour}`, 'people');
+    };
 
-// A page with a heading that can take the focus, a disabled button, and a button that comes and goes.
-const Page = defineComponent({
-  setup() {
-    focusAfter = useFocusAfter();
     return () =>
-      h('div', [
-        h('h2', { id: 'heading', tabindex: -1 }, 'Chapters'),
-        h('button', { id: 'disabled', type: 'button', disabled: true }, 'Disabled'),
-        showsSecond.value ? h('button', { id: 'second', type: 'button' }, 'Second') : null,
+      h('section', [
+        h('h2', { id: 'people', tabindex: -1 }, 'People'),
+        h(
+          'ul',
+          people.value.map((person) =>
+            h('li', { key: person }, [
+              h(
+                'button',
+                { id: `remove-${person}`, type: 'button', onClick: () => remove(person) },
+                `Remove ${person}`,
+              ),
+            ]),
+          ),
+        ),
       ]);
   },
 });
 
-function renderPage(second = true) {
-  showsSecond.value = second;
-  return render(Page);
-}
+// A disabled button takes no focus, so the heading after it is the target focus lands on.
+const PastADisabledButton = defineComponent({
+  setup() {
+    const focusAfter = useFocusAfter();
 
-test('focuses the first target that is on the page, in the order given', async () => {
-  renderPage();
-
-  const focused = await focusAfter(['missing', 'second', 'heading']);
-
-  expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus();
-  expect(focused).toBe(screen.getByRole('button', { name: 'Second' }));
+    return () => [
+      h('button', { id: 'archived', type: 'button', disabled: true }, 'Archived'),
+      h('h2', { id: 'people', tabindex: -1 }, 'People'),
+      h('button', { type: 'button', onClick: () => void focusAfter('archived', 'people') }, 'Move focus'),
+    ];
+  },
 });
 
-test('passes over a disabled target', async () => {
-  renderPage();
+const Opener = defineComponent({
+  setup() {
+    const open = ref(false);
+    const opener = ref<HTMLButtonElement>();
+    const focusAfter = useFocusAfter();
 
-  await focusAfter(['disabled', 'heading']);
-
-  expect(screen.getByRole('heading', { name: 'Chapters' })).toHaveFocus();
-});
-
-test('finds a target by a function as well as by its id', async () => {
-  renderPage();
-
-  await focusAfter([() => null, () => screen.queryByRole('button', { name: 'Second' })]);
-
-  expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus();
-});
-
-test('waits for the change and for the page to show it before it looks for the targets', async () => {
-  renderPage(false);
-  let done = () => {};
-  const change = new Promise<void>((resolve) => {
-    // The change is done before Vue has rendered what it changed.
-    done = () => {
-      resolve();
-      showsSecond.value = true;
+    const close = () => {
+      open.value = false;
+      void focusAfter(opener.value);
     };
-  });
 
-  const focusing = focusAfter(['second', 'heading'], change);
-  done();
-  await focusing;
-
-  expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus();
+    return () => [
+      h('button', { ref: opener, type: 'button', onClick: () => (open.value = true) }, 'Edit'),
+      open.value
+        ? h('div', { role: 'dialog', 'aria-label': 'Edit' }, [h('button', { type: 'button', onClick: close }, 'Close')])
+        : null,
+    ];
+  },
 });
 
-test('with no target on the page, leaves the focus where it is', async () => {
-  renderPage(false);
-  const heading = screen.getByRole('heading', { name: 'Chapters' });
-  heading.focus();
+test('after a row is removed focus moves to the row that took its place', async () => {
+  render(People, { props: { initial: ['Ada', 'Grace', 'Linus'] } });
 
-  const focused = await focusAfter(['second', 'missing']);
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Grace' }));
 
-  expect(focused).toBeUndefined();
-  expect(heading).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Linus' })).toHaveFocus());
 });
 
-test('focuses nothing once the component has gone', async () => {
-  const { unmount } = renderPage();
-  // An element that outlives the component, so only its being gone keeps the focus from moving.
-  const elsewhere = document.createElement('button');
-  document.body.append(elsewhere);
-  onTestFinished(() => elsewhere.remove());
+test('after the last row is removed focus moves to the row before it', async () => {
+  render(People, { props: { initial: ['Ada', 'Grace'] } });
 
-  const focusing = focusAfter([() => elsewhere]);
-  unmount();
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Grace' }));
 
-  expect(await focusing).toBeUndefined();
-  expect(elsewhere).not.toHaveFocus();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Ada' })).toHaveFocus());
+});
+
+test('after the only row is removed focus moves to the next target still there, the heading', async () => {
+  render(People, { props: { initial: ['Ada'] } });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Remove Ada' }));
+
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus());
+});
+
+test('after a dialog closes focus returns to the button that opened it', async () => {
+  render(Opener);
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus());
+});
+
+test('a target that cannot take focus is passed over for the next one', async () => {
+  render(PastADisabledButton);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Move focus' }));
+
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'People' })).toHaveFocus());
 });

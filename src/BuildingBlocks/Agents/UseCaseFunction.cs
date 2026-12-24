@@ -160,12 +160,12 @@ internal sealed class UseCaseFunction : AIFunction
 
         if (await ToolAccess.RefusalAsync(request) is { } refusal) return $"Refused: {refusal}";
 
-        var dispatch = typeof(IDispatcher)
-            .GetMethod(readsOnly ? nameof(IDispatcher.QueryAsync) : nameof(IDispatcher.SendAsync))!
-            .MakeGenericMethod(result);
-        var handled = (Task)dispatch.Invoke(dispatcher, [message, cancellationToken])!;
+        var dispatch = typeof(IDispatcher).GetMethod(readsOnly ? nameof(IDispatcher.QueryAsync) : nameof(IDispatcher.SendAsync))
+            ?? throw new InvalidOperationException("The dispatcher has no method to send the request with.");
+        var handled = dispatch.MakeGenericMethod(result).Invoke(dispatcher, [message, cancellationToken]) as Task
+            ?? throw new InvalidOperationException("The dispatcher returned no task.");
         await handled;
-        return Answer(handled.GetType().GetProperty(nameof(Task<object>.Result))!.GetValue(handled)!);
+        return Answer(Read(handled, nameof(Task<object>.Result)));
     }
 
     /// <summary>
@@ -191,6 +191,13 @@ internal sealed class UseCaseFunction : AIFunction
             StringComparer.OrdinalIgnoreCase);
         return [.. called.Where(key => !keys.Contains(key) || byCase[key] > 1)];
     }
+
+    /// <summary>A property's value, read by reflection; a property that is missing or holds null is a bug in this class.</summary>
+    private static object Read(
+        object from,
+        string property) =>
+        from.GetType().GetProperty(property)?.GetValue(from)
+            ?? throw new InvalidOperationException($"{from.GetType()} has no {property} to read.");
 
     /// <summary>The arguments did not become the request: the model is told why, and the request is not sent.</summary>
     private string Refused(Exception exception) => $"The arguments are not a {request.Name}: {exception.Message}";
@@ -220,13 +227,13 @@ internal sealed class UseCaseFunction : AIFunction
             return JsonSerializer.SerializeToElement(outcome, type, Json);
         }
 
-        if ((bool)type.GetProperty(nameof(Result<object, object>.IsSuccess))!.GetValue(outcome)!)
+        if ((bool)Read(outcome, nameof(Result<object, object>.IsSuccess)))
         {
-            var value = type.GetProperty(nameof(Result<object, object>.Value))!.GetValue(outcome);
+            var value = type.GetProperty(nameof(Result<object, object>.Value))?.GetValue(outcome);
             return JsonSerializer.SerializeToElement(value, type.GetGenericArguments()[0], Json);
         }
 
-        var error = type.GetProperty(nameof(Result<object, object>.Error))!.GetValue(outcome)!;
+        var error = Read(outcome, nameof(Result<object, object>.Error));
         return error is ApiError apiError
             ? $"Failed: {apiError.Code}: {apiError.Message}"
             : $"Failed: {JsonSerializer.Serialize(error, error.GetType(), Json)}";
@@ -260,7 +267,8 @@ internal sealed class UseCaseFunction : AIFunction
         var schema = JsonSerializer.SerializeToNode(AIJsonUtilities.CreateJsonSchema(
             request,
             serializerOptions: SchemaJson,
-            inferenceOptions: inference))!;
+            inferenceOptions: inference))
+            ?? throw new InvalidOperationException($"{request.Name} has no schema.");
         Rebase(schema, optional);
         if (confirmed && schema is JsonObject closed)
         {

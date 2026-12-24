@@ -3,6 +3,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -12,17 +13,23 @@ public static class PersistenceRegistration
 
     extension(IServiceCollection services)
     {
-        /// <summary>Registers the module's DbContext, if its Infrastructure project has one, with a health check.</summary>
-        public IServiceCollection AddModuleDbContext<TModule>(IConfiguration configuration)
-            where TModule : IModule
+        /// <summary>Registers the DbContext of the module <paramref name="module"/> is in, if its Infrastructure project has one, with a health check.</summary>
+        public IServiceCollection AddModuleDbContextOf(
+            Type module,
+            IConfiguration configuration)
         {
-            var context = ModuleAssemblies.Of<TModule>("Infrastructure").GetTypes()
+            Ensure.That(module).IsNotNull();
+            var context = ModuleAssemblies.Of(module, "Infrastructure").GetTypes()
                 .SingleOrDefault(type => type is { IsClass: true, IsAbstract: false } && typeof(ModuleDbContext).IsAssignableFrom(type));
 
             return context is null ? services : services.AddModuleDbContext(context, configuration);
         }
 
-        /// <summary>Registers one module DbContext type, with a health check.</summary>
+        /// <summary>
+        /// Registers one module DbContext type, with a health check, and what its constructor takes beside its options:
+        /// <see cref="ModuleDbContextDependencies"/>, one per context, and the services the project's choices put in it. So
+        /// a context resolves wherever it is registered: in a host, in the MigrationRunner and in a test's container.
+        /// </summary>
         public IServiceCollection AddModuleDbContext(
             Type context,
             IConfiguration configuration)
@@ -35,8 +42,15 @@ public static class PersistenceRegistration
             var schema = (string)(context.GetField("Schema")?.GetValue(null)
                 ?? throw new InvalidOperationException($"{context.Name} declares no Schema constant."));
 
-            typeof(PersistenceRegistration)
-                .GetMethod(nameof(Register), BindingFlags.NonPublic | BindingFlags.Static)!
+            // One per context instance: a dependency may keep state for the context it belongs to.
+            services.TryAddTransient<ModuleDbContextDependencies>();
+            // One per context: it keeps that context's pending events. Its reactions are the modules' own registrations.
+            services.AddLogging().TryAddTransient<SmartSolutionsLab.PharmaTraining.BuildingBlocks.DomainEvents.DomainEventDispatch>();
+            var register = typeof(PersistenceRegistration).GetMethod(
+                nameof(Register),
+                BindingFlags.NonPublic | BindingFlags.Static)
+                ?? throw new InvalidOperationException($"{nameof(PersistenceRegistration)} has no {nameof(Register)}.");
+            register
                 .MakeGenericMethod(context)
                 .Invoke(null, [services, connectionString, schema]);
             return services;
@@ -52,7 +66,7 @@ public static class PersistenceRegistration
         services.AddDbContext<TContext>(options =>
         {
             options.UseNpgsql(
-                connectionString,
+                DatabaseDataSource.For(connectionString),
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
         });
         services.AddHealthChecks().AddDbContextCheck<TContext>(typeof(TContext).Name);

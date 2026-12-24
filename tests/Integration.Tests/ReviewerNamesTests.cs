@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
@@ -108,7 +107,7 @@ public class ReviewerNamesTests(AspireFixture aspire)
         CancellationToken cancellationToken)
     {
         var options = new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options;
-        await using var context = new EditorialDbContext(options, NoServices.Instance);
+        await using var context = new EditorialDbContext(options, NoReactions.Dependencies());
         await new ReviewerNames(context).ForgetAsync(PersonId.From(person), cancellationToken);
     }
 }

@@ -1,0 +1,28 @@
+import { render, screen } from '@testing-library/vue';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, test } from 'vitest';
+import { setLanguage } from '@/i18n';
+import { LoadFailure } from '.';
+
+// The pack's own tests read the English texts.
+beforeEach(() => setLanguage('en-GB', { remember: false }));
+
+test('a failed load says so as an alert and asks the query again on Try again', async () => {
+  const { emitted } = render(LoadFailure, { slots: { default: 'The invoices could not be loaded.' } });
+
+  expect(screen.getByRole('alert')).toHaveTextContent('The invoices could not be loaded.');
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(emitted('retry')).toHaveLength(1);
+});
+
+test('without its own sentence a failed load says that it could not be loaded', () => {
+  render(LoadFailure);
+
+  expect(screen.getByRole('alert')).toHaveTextContent('This could not be loaded.');
+});
+
+test('while the query is asked again Try again cannot be pressed twice', () => {
+  render(LoadFailure, { props: { retrying: true } });
+
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+});

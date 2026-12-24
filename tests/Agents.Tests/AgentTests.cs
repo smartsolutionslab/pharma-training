@@ -29,7 +29,8 @@ public sealed class AgentTests
 
         answer.IsSuccess.ShouldBeTrue();
         answer.Value.ShouldBe("The tool said: 3");
-        dispatcher.Requests.ShouldBe([new AskAboutWords("How many words are in 'one two three'?"), new CountWords("one two three")]);
+        object[] sent = [new AskAboutWords("How many words are in 'one two three'?"), new CountWords("one two three")];
+        dispatcher.Requests.ShouldBe(sent);
         model.Offered[0].ShouldContain("count_words");
     }
 
@@ -37,7 +38,7 @@ public sealed class AgentTests
     public void A_use_case_is_offered_under_its_name_with_its_record_as_the_input_schema()
     {
         var tool = DispatcherTool.For<CountWords>(
-            new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider())),
+            WithoutHandlers(),
             "Counts the words of a text.");
 
         tool.Name.ShouldBe("count_words");
@@ -81,7 +82,7 @@ public sealed class AgentTests
     public void A_paged_query_is_offered_with_its_page_and_page_size_as_whole_numbers_within_their_bounds()
     {
         var tool = DispatcherTool.For<ListWords>(
-            new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider())),
+            WithoutHandlers(),
             "Lists the words of a text.");
 
         var properties = tool.JsonSchema.GetProperty("properties");
@@ -118,14 +119,12 @@ public sealed class AgentTests
     public void A_page_that_may_be_absent_is_offered_as_a_whole_number_within_its_bounds_or_null()
     {
         var tool = DispatcherTool.For<BrowseWords>(
-            new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider())),
+            WithoutHandlers(),
             "Browses the words of a text.");
 
         var page = tool.JsonSchema.GetProperty("properties").GetProperty("page");
-        page.GetProperty("type").EnumerateArray().Select(type => type.GetString()).ShouldBe(
-            ["integer", "null"],
-            ignoreOrder: true,
-            customMessage: page.GetRawText());
+        var types = page.GetProperty("type").EnumerateArray().Select(type => type.GetString());
+        types.ShouldBe(["integer", "null"], ignoreOrder: true, customMessage: page.GetRawText());
         page.GetProperty("minimum").GetInt32().ShouldBe(1, page.GetRawText());
         page.GetProperty("maximum").GetInt32().ShouldBe(Page.Maximum, page.GetRawText());
         tool.JsonSchema.GetProperty("properties").GetProperty("pageSize").GetProperty("type").GetString().ShouldBe("integer");
@@ -139,13 +138,32 @@ public sealed class AgentTests
         await using var services = Services(model);
         var dispatcher = services.GetRequiredService<RecordingDispatcher>();
         var tool = DispatcherTool.For<BrowseWords>(dispatcher, "Browses the words of a text.");
+        Dictionary<string, object?> arguments = new() { ["text"] = "a b c", ["page"] = null, ["pageSize"] = 2 };
 
         var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "a b c", ["page"] = null, ["pageSize"] = 2 })],
+            [with(arguments)],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldBe("{\"items\":[\"a\",\"b\"],\"totalCount\":3,\"page\":1,\"pageSize\":2}");
+        answer.ShouldNotBeNull().ToString().ShouldBe("{\"items\":[\"a\",\"b\"],\"totalCount\":3,\"page\":1,\"pageSize\":2}");
         dispatcher.Requests.OfType<BrowseWords>().ShouldHaveSingleItem().Page.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_page_that_may_be_absent_must_still_be_given_and_a_call_without_it_is_refused_before_dispatch()
+    {
+        using var caller = Caller();
+        using var model = new ToolCallingChatClient("unused", new Dictionary<string, object?>());
+        await using var services = Services(model);
+        var dispatcher = services.GetRequiredService<RecordingDispatcher>();
+        var tool = DispatcherTool.For<BrowseWords>(dispatcher, "Browses the words of a text.");
+        Dictionary<string, object?> arguments = new() { ["text"] = "a b c", ["pageSize"] = 2 };
+
+        var answer = await tool.InvokeAsync(
+            [with(arguments)],
+            TestContext.Current.CancellationToken);
+
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a BrowseWords");
+        dispatcher.Requests.ShouldNotContain(request => request is BrowseWords);
     }
 
     [Fact]
@@ -191,28 +209,30 @@ public sealed class AgentTests
     [Fact]
     public async Task Arguments_no_json_can_build_the_request_from_are_refused_before_dispatch()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
         var tool = DispatcherTool.For<FindShelf>(dispatcher, "Finds a shelf.");
+        Dictionary<string, object?> arguments = new() { ["code"] = new Dictionary<string, object?> { ["value"] = "A1" } };
 
         var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["code"] = new Dictionary<string, object?> { ["value"] = "A1" } })],
+            [with(arguments)],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a FindShelf");
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a FindShelf");
         dispatcher.Requests.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task Arguments_a_constructor_refuses_are_refused_before_dispatch()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
         var tool = DispatcherTool.For<LabelShelf>(dispatcher, "Labels a shelf.");
+        Dictionary<string, object?> arguments = new() { ["label"] = new Dictionary<string, object?> { ["value"] = " " } };
 
         var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["label"] = new Dictionary<string, object?> { ["value"] = " " } })],
+            [with(arguments)],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a LabelShelf");
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a LabelShelf");
         dispatcher.Requests.ShouldBeEmpty();
     }
 
@@ -277,7 +297,7 @@ public sealed class AgentTests
     [Fact]
     public void A_request_that_contains_itself_as_an_option_is_offered_with_a_schema_that_ends()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var schema = DispatcherTool.For<Trail>(dispatcher, "Follows a trail.").JsonSchema;
 
@@ -289,18 +309,16 @@ public sealed class AgentTests
     [Fact]
     public void An_optional_record_with_repeated_properties_keeps_its_references_resolvable()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var schema = DispatcherTool.For<MatchPair>(dispatcher, "Matches a pair.").JsonSchema;
 
         var pair = Resolved(schema, ValueOrNull(schema.GetProperty("properties").GetProperty("pair")));
         foreach (var item in new[] { "first", "second" })
         {
-            Resolved(
-                schema,
-                pair.GetProperty("properties").GetProperty(item)).GetProperty("properties").GetProperty("name").GetProperty("type").GetString().ShouldBe(
-                "string",
-                item);
+            var type = Resolved(schema, pair.GetProperty("properties").GetProperty(item))
+                .GetProperty("properties").GetProperty("name").GetProperty("type").GetString();
+            type.ShouldBe("string", item);
         }
 
         References(schema).ShouldAllBe(reference => Resolves(schema, reference));
@@ -309,7 +327,7 @@ public sealed class AgentTests
     [Fact]
     public void A_request_with_an_option_inside_a_collection_cannot_become_a_tool()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<Tally>(
             dispatcher,
@@ -321,24 +339,24 @@ public sealed class AgentTests
     [Fact]
     public async Task An_optional_argument_with_a_constructor_default_is_still_required()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
         var tool = DispatcherTool.For<Search>(dispatcher, "Searches.");
+        Dictionary<string, object?> arguments = new() { ["text"] = "invoices" };
 
         var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "invoices" })],
+            [with(arguments)],
             TestContext.Current.CancellationToken);
 
-        tool.JsonSchema.GetProperty("required").EnumerateArray().Select(name => name.GetString()).ShouldBe(
-            ["text", "limit"],
-            ignoreOrder: true);
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a Search");
+        var required = tool.JsonSchema.GetProperty("required").EnumerateArray().Select(name => name.GetString());
+        required.ShouldBe(["text", "limit"], ignoreOrder: true);
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a Search");
         dispatcher.Requests.ShouldBeEmpty();
     }
 
     [Fact]
     public void A_request_with_a_collection_of_options_by_inheritance_cannot_become_a_tool()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<Budget>(
             dispatcher,
@@ -350,7 +368,7 @@ public sealed class AgentTests
     [Fact]
     public void A_request_with_a_list_of_inherited_collections_of_options_cannot_become_a_tool()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<Ledger>(
             dispatcher,
@@ -362,7 +380,7 @@ public sealed class AgentTests
     [Fact]
     public void An_optional_enum_admits_its_names_and_null()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var status = DispatcherTool.For<FindByStatus>(
             dispatcher,
@@ -449,7 +467,7 @@ public sealed class AgentTests
     [Fact]
     public void Only_a_command_or_a_query_becomes_a_tool()
     {
-        var dispatcher = new RecordingDispatcher(new Dispatcher(new ServiceCollection().BuildServiceProvider()));
+        var dispatcher = WithoutHandlers();
 
         var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<NothingToCount>(
             dispatcher,
@@ -472,6 +490,13 @@ public sealed class AgentTests
         return (answer, dispatcher);
     }
 
+    /// <summary>A dispatcher that keeps what it is sent and reaches no handler, for a test that sends nothing.</summary>
+    private static RecordingDispatcher WithoutHandlers()
+    {
+        var noHandlers = new Dispatcher(new ServiceCollection().BuildServiceProvider().GetRequiredService);
+        return new RecordingDispatcher(noHandlers);
+    }
+
     /// <summary>A signed-in caller of a host whose endpoints send the sample agent's requests, each requiring sign-in alone.</summary>
     private static AgentCaller Caller() =>
         AgentCaller.SignedIn(
@@ -485,18 +510,17 @@ public sealed class AgentTests
     private static JsonElement ValueOrNull(JsonElement property)
     {
         var choices = property.GetProperty("anyOf").EnumerateArray().ToList();
+        var nullType = "{\"type\":\"null\"}";
         choices.Count.ShouldBe(2, property.GetRawText());
-        choices.ShouldContain(choice => choice.GetRawText() == "{\"type\":\"null\"}", property.GetRawText());
-        return choices.Single(choice => choice.GetRawText() != "{\"type\":\"null\"}");
+        choices.ShouldContain(choice => choice.GetRawText() == nullType, property.GetRawText());
+        return choices.Single(choice => choice.GetRawText() != nullType);
     }
 
     /// <summary>The schema a node stands for: the node, or what its <c>$ref</c> points at in the tool's schema.</summary>
     private static JsonElement Resolved(
         JsonElement root,
         JsonElement node) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(
-            "$ref",
-            out var reference) ? Pointed(
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty("$ref", out var reference) ? Pointed(
             root,
             reference.GetString()!)!.Value : node;
 
@@ -517,10 +541,7 @@ public sealed class AgentTests
             var name = segment.Replace(
                 "~1",
                 "/",
-                StringComparison.Ordinal).Replace(
-                "~0",
-                "~",
-                StringComparison.Ordinal);
+                StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
             if (node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var child))
             {
                 node = child;
@@ -554,7 +575,7 @@ public sealed class AgentTests
     private static ServiceProvider Services(IChatClient model) =>
         new ServiceCollection()
             .AddSingleton(model)
-            .AddScoped<Dispatcher>()
+            .AddScoped<Dispatcher>(provider => new Dispatcher(provider.GetRequiredService))
             .AddScoped<RecordingDispatcher>(provider => new RecordingDispatcher(provider.GetRequiredService<Dispatcher>()))
             .AddScoped<IDispatcher>(provider => provider.GetRequiredService<RecordingDispatcher>())
             .AddScoped<IQueryHandler<AskAboutWords, Result<string, ApiError>>, AskAboutWordsHandler>()

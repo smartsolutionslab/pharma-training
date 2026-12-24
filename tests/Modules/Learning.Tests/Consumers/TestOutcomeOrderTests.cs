@@ -75,14 +75,14 @@ public class TestOutcomeOrderTests
     }
 
     private Task PassAsync(LearningSessionId session) =>
-        new TestPassedV1Consumer(sessions.Store).HandleAsync(
+        new TestPassedV1Consumer(sessions.Store, sessions.Store).HandleAsync(
             sessions.Passed(session),
             TestContext.Current.CancellationToken);
 
     private Task ExhaustAsync(
         LearningSessionId session,
         params ChapterId[] failed) =>
-        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Time).HandleAsync(
+        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Store, sessions.Time).HandleAsync(
             sessions.Exhausted(session, failed),
             TestContext.Current.CancellationToken);
 }

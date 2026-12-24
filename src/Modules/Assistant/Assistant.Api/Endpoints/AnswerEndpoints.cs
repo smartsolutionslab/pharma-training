@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.AskTheAssistant;

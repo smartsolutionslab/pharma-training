@@ -9,7 +9,11 @@ public interface IAggregateStore
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced;
 
-    /// <summary>Appends the aggregate's pending events to its stream; fails if another save appended to it since it was loaded.</summary>
+    /// <summary>
+    /// Saves the aggregate's pending events. On Marten it only stages them: the module's unit of work stores them in
+    /// CommitAsync, which fails if another save appended to the stream since the aggregate was loaded. On KurrentDB it
+    /// appends them to the stream at once, and fails then if another save appended to it since it was loaded.
+    /// </summary>
     Task SaveAsync(
         IEventSourced aggregate,
         CancellationToken cancellationToken);

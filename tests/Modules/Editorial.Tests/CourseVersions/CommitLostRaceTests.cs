@@ -1,4 +1,5 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ using Wolverine;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Tests.CourseVersions;
 
 /// <summary>
-/// <c>ModuleUnitOfWork.TryCommitAsync</c>, through Editorial's unit of work, without a database. When PostgreSQL ends a
+/// <c>RaceAnsweringUnitOfWork.TryCommitAsync</c>, through Editorial's unit of work, without a database. When PostgreSQL ends a
 /// save as a deadlock (40P01) or a serialization failure (40001), even at the COMMIT that SaveChangesAsync issues for
 /// its own transaction (where a deferred key check closes the cycle), EFCore.PG reports it as a
 /// <see cref="DbUpdateConcurrencyException"/> around the <see cref="PostgresException"/>; observed against PostgreSQL
@@ -47,7 +48,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -67,7 +68,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -77,7 +78,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             VersionChange,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -87,7 +88,7 @@ public class CommitLostRaceTests
             "An error occurred while saving the entity changes.",
             Ended(PostgresErrorCodes.UniqueViolation)));
 
-        await Should.ThrowAsync<DbUpdateException>(() => new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<DbUpdateException>(() => UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -99,7 +100,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -113,7 +114,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -123,7 +124,7 @@ public class CommitLostRaceTests
     {
         await using var services = OutboxFailingWith(Ended(sqlState));
 
-        var thrown = await Should.ThrowAsync<PostgresException>(() => new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<PostgresException>(() => UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
         thrown.SqlState.ShouldBe(sqlState);
     }
 
@@ -136,7 +137,7 @@ public class CommitLostRaceTests
             "The transaction could not be committed.",
             Ended(sqlState)));
 
-        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() => UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
         thrown.InnerException.ShouldBeOfType<PostgresException>().SqlState.ShouldBe(sqlState);
     }
 
@@ -151,7 +152,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -172,7 +173,7 @@ public class CommitLostRaceTests
         var ended = Ended(sqlState);
         await using var services = OutboxFailingWith(Wrapped(ended, wrapping));
 
-        await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken);
+        await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken);
 
         // An aggregate's other failure is logged too, on a record of its own; the lost race is the one record about it.
         var record = services.GetFakeLogCollector().GetSnapshot().Where(each => each.Exception is PostgresException).ShouldHaveSingleItem();
@@ -191,7 +192,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -208,7 +209,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
 
         var record = services.GetFakeLogCollector().GetSnapshot().Where(each => ReferenceEquals(
             each.Exception,
@@ -231,7 +232,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
 
         var records = services.GetFakeLogCollector().GetSnapshot();
         var record = records.Where(each => ReferenceEquals(
@@ -257,7 +258,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
 
         var records = services.GetFakeLogCollector().GetSnapshot();
         records.Where(each => ReferenceEquals(
@@ -276,7 +277,7 @@ public class CommitLostRaceTests
             new InvalidOperationException("The envelopes could not be flushed."),
             Ended(PostgresErrorCodes.UniqueViolation)));
 
-        var thrown = await Should.ThrowAsync<AggregateException>(() => new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<AggregateException>(() => UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
         thrown.InnerExceptions.Count.ShouldBe(2);
     }
 
@@ -285,19 +286,9 @@ public class CommitLostRaceTests
     {
         await using var services = OutboxFailingWith(new DbUpdateConcurrencyException("The row version moved on."));
 
-        await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken);
+        await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken);
 
         services.GetFakeLogCollector().GetSnapshot().ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task A_deadlock_without_a_logger_registered_is_still_lost_to_a_deadlock()
-    {
-        await using var services = OutboxFailingWith(Ended(PostgresErrorCodes.DeadlockDetected), logging: false);
-
-        ShouldHaveLostTo(
-            Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     private const string Bare = "bare";
@@ -336,7 +327,7 @@ public class CommitLostRaceTests
         var ended = Ended(sqlState);
         await using var services = OutboxFailingWith(failure: null, flushFailure: ended);
 
-        var thrown = await Should.ThrowAsync<PostgresException>(() => new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<PostgresException>(() => UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(ended);
         services.GetFakeLogCollector().GetSnapshot().ShouldBeEmpty();
@@ -347,7 +338,7 @@ public class CommitLostRaceTests
     {
         await using var services = OutboxFailingWith(Ended(PostgresErrorCodes.DeadlockDetected));
 
-        await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken);
+        await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken);
 
         await services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>().DidNotReceive().FlushOutgoingMessagesAsync();
     }
@@ -357,7 +348,7 @@ public class CommitLostRaceTests
     {
         await using var services = OutboxFailingWith(failure: null);
 
-        (await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        (await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
 
         var outbox = services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>();
         await outbox.Received(1).FlushOutgoingMessagesAsync();
@@ -384,7 +375,7 @@ public class CommitLostRaceTests
             scraper);
         var outbox = services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>();
 
-        (await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        (await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
 
         saves.ShouldBe(["scraped", "saved"]);
         await scraper.Received(1).ScrapeEvents(outbox.DbContext, (MessageContext)outbox);
@@ -400,7 +391,7 @@ public class CommitLostRaceTests
 
         ShouldHaveLostTo(
             Deadlock,
-            await new EditorialUnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
+            await UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
     }
 
     private const string Deadlock = "a deadlock";
@@ -421,6 +412,15 @@ public class CommitLostRaceTests
         lostTo.ShouldBe(expected);
     }
 
+    /// <summary>Editorial's unit of work over the outbox, the scrapers and the logging of <paramref name="services"/>, as the host's container builds it.</summary>
+    private static EditorialUnitOfWork UnitOfWork(ServiceProvider services) =>
+        new(
+            services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>(),
+            new IntegrationEventMetadata(TimeProvider.System),
+            services.GetServices<IDomainEventScraper>(),
+            services.GetRequiredService<ILogger<EditorialUnitOfWork>>(),
+            services.GetRequiredService<IDbContextOutbox<EditorialDbContext>>().DbContext);
+
     private static PostgresException Ended(string sqlState) =>
         new($"the transaction was ended ({sqlState})", "ERROR", "ERROR", sqlState);
 
@@ -430,7 +430,6 @@ public class CommitLostRaceTests
     /// </summary>
     private static ServiceProvider OutboxFailingWith(
         Exception? failure,
-        bool logging = true,
         Exception? flushFailure = null)
     {
         var options = new DbContextOptionsBuilder<EditorialDbContext>()
@@ -440,13 +439,10 @@ public class CommitLostRaceTests
         var services = new ServiceCollection();
         var outbox = Substitute.For<IDbContextOutbox<EditorialDbContext>>();
         services.AddSingleton(outbox);
-        if (logging)
-        {
-            services.AddFakeLogging();
-        }
+        services.AddFakeLogging();
 
         var provider = services.BuildServiceProvider();
-        outbox.DbContext.Returns(new EditorialDbContext(options, provider));
+        outbox.DbContext.Returns(new EditorialDbContext(options, ModuleDbContextDependencies.ForDesignTime()));
         outbox.FlushOutgoingMessagesAsync().Returns(flushFailure is null ? Task.CompletedTask : Task.FromException(flushFailure));
 
         // Wolverine's own save-and-flush, which TryCommitAsync falls back to where domain-event scrapers are registered,
@@ -468,11 +464,11 @@ public class CommitLostRaceTests
         services.AddSingleton(scraper);
         var runtime = Substitute.For<IWolverineRuntime>();
         runtime.Options.Returns(new WolverineOptions());
-        var provider = services.AddSingleton<IDbContextOutbox<EditorialDbContext>>(container => new WolverineContextOutbox(
+        var provider = services.AddSingleton<IDbContextOutbox<EditorialDbContext>>(_ => new WolverineContextOutbox(
                 runtime,
                 new EditorialDbContext(
                     new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql("Host=unused.invalid").AddInterceptors(save).Options,
-                    container)))
+                    ModuleDbContextDependencies.ForDesignTime())))
             .BuildServiceProvider();
         return provider;
     }

@@ -1,15 +1,11 @@
 using System.Reflection;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 
@@ -51,11 +47,9 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
         string environment,
         Dictionary<string, AuthorizationOptions> policies)
     {
-        using var host = (IMappedHost)Activator.CreateInstance(
-            typeof(MappedHost<>).MakeGenericType(entryPoint),
-            environment)!;
+        var services = MappedHosts.Of(entryPoint, environment);
         List<string> violations = [];
-        foreach (var endpoint in host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
+        foreach (var endpoint in services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>())
         {
             if (endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Assembly is not { } assembly || Module(assembly) is not { } owner)
             {
@@ -69,9 +63,13 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
                     violations.Add($"{Name(endpoint)} requires the policy {policy}, which the module {owner} does not register.");
                 }
 
-                violations.AddRange(policies
-                    .Where(other => other.Key != owner && other.Value.GetPolicy(policy) is not null)
-                    .Select(other => $"{Name(endpoint)} requires the policy {policy}, which the module {other.Key} registers too; name a module's policies <module>.<permission>."));
+                foreach (var (module, registered) in policies)
+                {
+                    if (module != owner && registered.GetPolicy(policy) is not null)
+                    {
+                        violations.Add($"{Name(endpoint)} requires the policy {policy}, which the module {module} registers too; name a module's policies <module>.<permission>.");
+                    }
+                }
             }
         }
 
@@ -110,31 +108,5 @@ public sealed class EveryEndpointPolicyIsRegisteredByItsModule : IArchitectureRu
         var methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [];
         var route = "/" + endpoint.RoutePattern.RawText?.TrimStart('/');
         return methods.Count == 0 ? route : $"{string.Join(',', methods)} {route}";
-    }
-
-    private interface IMappedHost : IDisposable
-    {
-        IServiceProvider Services { get; }
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started: no hosted service runs, so the configuration Aspire
-    /// would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost<TEntryPoint>(string environment) : WebApplicationFactory<TEntryPoint>, IMappedHost
-        where TEntryPoint : class
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
-            builder.UseSetting("Messaging:Subscription", "unused");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
-            builder.UseSetting("Mail:From", "noreply@example.com");
-            builder.UseSetting("Frontend:BaseUrl", "https://app.example");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
     }
 }

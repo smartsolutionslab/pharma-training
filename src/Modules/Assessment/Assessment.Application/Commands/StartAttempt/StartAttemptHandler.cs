@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 public sealed class StartAttemptHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies,
+    IAssessmentUnitOfWork unitOfWork,
     TimeProvider time)
     : ICommandHandler<StartAttempt, Result<AttemptId, ApiError>>
 {
@@ -37,7 +38,8 @@ public sealed class StartAttemptHandler(
         var started = examination.StartAttempt(attempt, order, Timestamp.From(time.GetUtcNow()));
         if (started.IsFailure) return Failure(ExaminationFailures.From(started.Error));
 
-        var saved = await store.TrySaveAsync(examination, cancellationToken);
+        await store.SaveAsync(examination, cancellationToken);
+        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
 
         return Success(attempt);

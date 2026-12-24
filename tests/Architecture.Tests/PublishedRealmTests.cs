@@ -372,7 +372,7 @@ public class PublishedRealmTests
 
     private static JsonNode Read(string relativePath)
     {
-        var path = Path.Combine(RepositoryRoot(), relativePath);
+        var path = Path.Combine(Repository.Root, relativePath);
         File.Exists(path).ShouldBeTrue($"{relativePath} does not exist.");
         return JsonNode.Parse(File.ReadAllText(path)) ?? throw new ShouldAssertException($"{relativePath} is empty.");
     }
@@ -471,17 +471,5 @@ public class PublishedRealmTests
 
                 break;
         }
-    }
-
-    /// <summary>The project root: the directory above the test output that holds build.proj, as WorkflowActionsArePinned finds it.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 }

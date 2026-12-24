@@ -16,7 +16,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 public class ExhaustionCycleTests
 {
     private readonly AttemptFixture fixture = new();
-    private readonly InMemoryHandledContentCompletions handled = new();
+    private readonly InMemoryHandledContentCompletions handled;
+
+    public ExhaustionCycleTests()
+    {
+        handled = new InMemoryHandledContentCompletions(fixture.Store);
+    }
 
     [Fact]
     public async Task A_completion_after_the_announced_lock_unlocks_three_new_attempts_which_lock_and_announce_again()

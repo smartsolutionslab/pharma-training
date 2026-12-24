@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -9,7 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
 /// or the deployment's secret store. A key is found by its name (<c>ApiKey</c>, <c>api-key</c>, ...); another secret by
 /// the last segment of its name, ignoring case, <c>-</c> and <c>_</c>: one ending in <c>secret</c>, <c>password</c>,
 /// <c>passwd</c> or <c>token</c>, or <c>pwd</c> itself; a password inside a connection string by its <c>Password=</c>
-/// or <c>Pwd=</c> part, and one inside a URI by its user-info (<c>amqp://user:password@host</c>), whatever the setting
+/// or <c>Pwd=</c> part with a value, read as a connection string is (<c>Password=""</c> is empty, and a quoted
+/// <c>Application Name="a;Password=b"</c> holds none), and one inside a URI by its user-info (<c>amqp://user:password@host</c>), whatever the setting
 /// is named. An empty or blank value is no secret. A violation names the file and the setting, never the value.
 /// With a model, a value with the prefix model providers' keys carry (<c>sk-</c>) is a key too.
 /// </summary>
@@ -19,6 +21,8 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
 
     private static readonly string[] SecretNameEndings = ["secret", "password", "passwd", "token"];
 
+    private static readonly string[] PasswordKeywords = ["password", "pwd"];
+
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     public string Description => "No appsettings*.json holds an API key, a secret, a password or a token; each is an Aspire secret parameter (AddParameter(..., secret: true)).";
@@ -27,7 +31,7 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         List<string> violations = [];
         foreach (var path in SettingsFiles(root))
         {
@@ -101,18 +105,32 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
             return $"{file}: '{key}' holds a secret; make it an Aspire secret parameter and set it with dotnet user-secrets, never in a settings file.";
         }
 
-        if (PasswordPart().IsMatch(value))
+        if (HoldsPasswordInConnectionString(value))
         {
             return $"{file}: '{key}' holds a password in a connection string; a connection string comes from Aspire, its password from an Aspire secret parameter, never from a settings file.";
         }
 
+        if (HoldsCredentialInWebUri(value))
+        {
+            return $"{file}: '{key}' holds a credential in a URI; an http(s) URI's user-info is a credential (a token or basic auth), so it comes from an Aspire secret parameter, never from a settings file.";
+        }
+
         if (HoldsPasswordInUri(value))
         {
-            return $"{file}: '{key}' holds a password in a URI; a connection string comes from Aspire, its password from an Aspire secret parameter, never from a settings file.";
+            return $"{file}: '{key}' holds a password in a URI; the password comes from an Aspire secret parameter, never from a settings file.";
         }
 
         return null;
     }
+
+    /// <summary>
+    /// An absolute http or https URI with any user-info: a token as the user name (<c>https://ghp_…@github.com</c>) or
+    /// basic auth. Other schemes keep a user name without a password (<c>amqp://guest@broker</c>).
+    /// </summary>
+    private static bool HoldsCredentialInWebUri(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        && uri.UserInfo.Length > 0;
 
     /// <summary>An absolute URI whose user-info holds a password (<c>amqp://user:password@host</c>, <c>redis://:password@host</c>).</summary>
     private static bool HoldsPasswordInUri(string value)
@@ -123,19 +141,27 @@ public sealed partial class NoSecretInSettings : IArchitectureRule
         return colon >= 0 && colon < uri.UserInfo.Length - 1;
     }
 
-    /// <summary>A connection string's <c>Password=</c> or <c>Pwd=</c> part with a value.</summary>
-    [GeneratedRegex(@"(?:^|;)\s*(?:password|pwd)\s*=\s*[^;\s]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex PasswordPart();
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
+    /// <summary>
+    /// A connection string whose <c>Password</c> or <c>Pwd</c> has a value, read with quoting as the providers read it.
+    /// A value that is not a well-formed connection string falls back to a <c>Password=</c> or <c>Pwd=</c> part with a value.
+    /// </summary>
+    private static bool HoldsPasswordInConnectionString(string value)
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
+        DbConnectionStringBuilder builder;
+        try
         {
-            directory = directory.Parent;
+            builder = new DbConnectionStringBuilder { ConnectionString = value };
+        }
+        catch (ArgumentException)
+        {
+            return PasswordPart().IsMatch(value);
         }
 
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
+        return PasswordKeywords.Any(name =>
+            builder.TryGetValue(name, out var password) && !string.IsNullOrWhiteSpace(password as string));
     }
+
+    /// <summary>A <c>Password=</c> or <c>Pwd=</c> part with a value, for a value that is no well-formed connection string.</summary>
+    [GeneratedRegex(@"(?:^|;)\s*(?:password|pwd)\s*=\s*[^;\s]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PasswordPart();
 }

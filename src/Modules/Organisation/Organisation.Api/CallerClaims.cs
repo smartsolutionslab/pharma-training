@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Api;
@@ -15,10 +16,7 @@ public static class CallerClaims
     {
         Ensure.That(user).IsNotNull();
 
-        if (Guid.TryParse(First(user, "sub", ClaimTypes.NameIdentifier), out var subject) && subject != Guid.Empty)
-        {
-            return Option<PersonId>.Some(PersonId.From(subject));
-        }
+        if (user.SubjectId() is { } person) return Option<PersonId>.Some(PersonId.From(person));
 
         return Option<PersonId>.None;
     }

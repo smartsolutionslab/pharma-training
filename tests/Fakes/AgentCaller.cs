@@ -44,8 +44,12 @@ public sealed class AgentCaller : IDisposable
     /// <summary>A request of the signed-in user <paramref name="name"/> to a host with these endpoints.</summary>
     public static AgentCaller SignedIn(
         string name,
-        params Endpoint[] endpoints) =>
-        new(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, name)], "Test")), endpoints);
+        params Endpoint[] endpoints)
+    {
+        var claim = new Claim(ClaimTypes.Name, name);
+        var identity = new ClaimsIdentity([claim], "Test");
+        return new AgentCaller(new ClaimsPrincipal(identity), endpoints);
+    }
 
     /// <summary>
     /// A request of the signed-in user <paramref name="name"/>, whose access token's subject (<c>sub</c>) is
@@ -62,15 +66,17 @@ public sealed class AgentCaller : IDisposable
             endpoints);
 
     /// <summary>A request of no one signed in to a host with these endpoints.</summary>
-    public static AgentCaller Anonymous(params Endpoint[] endpoints) => new(
-        new ClaimsPrincipal(new ClaimsIdentity()),
-        endpoints);
+    public static AgentCaller Anonymous(params Endpoint[] endpoints)
+    {
+        var nobody = new ClaimsIdentity();
+        return new AgentCaller(new ClaimsPrincipal(nobody), endpoints);
+    }
 
     /// <summary>
     /// An endpoint that sends <typeparamref name="TRequest"/>, as <c>.Sends&lt;TRequest&gt;()</c> marks it: it requires
     /// the named policies, or a signed-in user alone when none is named.
     /// </summary>
-    public static Endpoint Sending<TRequest>(params string[] policies)
+    public static Endpoint Sending<TRequest>(params ReadOnlySpan<string> policies)
         where TRequest : class
     {
         var endpoint = Endpoint<TRequest>();

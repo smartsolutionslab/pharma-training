@@ -1,7 +1,8 @@
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.Tests;
 
@@ -10,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.Tests;
 /// blob service's endpoint is refused before any request is made, so a message cannot make the module fetch from an
 /// arbitrary host. The blob service is a local endpoint that counts what it is asked.
 /// </summary>
-public sealed class AzureBlobCopiesTests : IDisposable
+public sealed class AzureBlobCopiesTests : IAsyncLifetime
 {
     private const string Account = "probeaccount";
 
@@ -72,7 +73,9 @@ public sealed class AzureBlobCopiesTests : IDisposable
         failure.Message.ShouldContain("ConnectionStrings:blobs");
     }
 
-    public void Dispose() => service.Dispose();
+    public async ValueTask InitializeAsync() => await service.StartAsync(TestContext.Current.CancellationToken);
+
+    public ValueTask DisposeAsync() => service.DisposeAsync();
 
     private AzureBlobCopies Copies()
     {
@@ -84,56 +87,33 @@ public sealed class AzureBlobCopiesTests : IDisposable
     }
 
     /// <summary>A blob endpoint on the loopback interface that counts every request and refuses it.</summary>
-    private sealed class CountingBlobService : IDisposable
+    private sealed class CountingBlobService : IAsyncDisposable
     {
-        private readonly HttpListener listener = new();
+        private LoopbackHttpServer? server;
 
         private int requests;
 
-        public CountingBlobService()
-        {
-            Endpoint = new Uri($"http://127.0.0.1:{FreePort()}/");
-            listener.Prefixes.Add(Endpoint.AbsoluteUri);
-            listener.Start();
-            _ = Task.Run(AnswerAsync);
-        }
-
-        public Uri Endpoint { get; }
+        public Uri Endpoint => server?.Address ?? throw new InvalidOperationException("The service is not started.");
 
         public int Requests => Volatile.Read(ref requests);
 
-        public void Dispose() => listener.Close();
+        public async Task StartAsync(CancellationToken cancellationToken) =>
+            server = await LoopbackHttpServer.StartAsync(AnswerAsync, cancellationToken);
 
-        private static int FreePort()
+        public async ValueTask DisposeAsync()
         {
-            using var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            return ((IPEndPoint)probe.LocalEndpoint).Port;
+            if (server is not null)
+            {
+                await server.DisposeAsync();
+            }
         }
 
-        private async Task AnswerAsync()
+        private Task AnswerAsync(HttpContext context)
         {
-            while (listener.IsListening)
-            {
-                HttpListenerContext context;
-                try
-                {
-                    context = await listener.GetContextAsync();
-                }
-                catch (HttpListenerException)
-                {
-                    return;
-                }
-                catch (ObjectDisposedException)
-                {
-                    return;
-                }
-
-                Interlocked.Increment(ref requests);
-                context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
-                context.Response.Headers["x-ms-error-code"] = "AuthorizationFailure";
-                context.Response.Close();
-            }
+            Interlocked.Increment(ref requests);
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            context.Response.Headers["x-ms-error-code"] = "AuthorizationFailure";
+            return Task.CompletedTask;
         }
     }
 }

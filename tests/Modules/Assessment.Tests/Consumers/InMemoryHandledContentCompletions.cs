@@ -4,8 +4,8 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.ReadModels
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
 
-/// <summary>The content completions Assessment handled, in memory, and its unit of work: what is added counts only once committed.</summary>
-internal sealed class InMemoryHandledContentCompletions : IHandledContentCompletions, IAssessmentUnitOfWork
+/// <summary>The content completions Assessment handled, in memory, and its unit of work: a commit stores the streams first and then what was added, as the real one does.</summary>
+internal sealed class InMemoryHandledContentCompletions(InMemoryAssessmentAggregateStore examinations) : IHandledContentCompletions, IAssessmentUnitOfWork
 {
     private readonly List<HandledContentCompletion> added = [];
     private bool throwOnNextCommit;
@@ -14,7 +14,7 @@ internal sealed class InMemoryHandledContentCompletions : IHandledContentComplet
 
     public int Commits { get; private set; }
 
-    /// <summary>The next commit fails, as a crash or a lost connection would, and what was added is lost with its scope.</summary>
+    /// <summary>The next commit fails once the streams are stored, as a crash or a lost connection would, and what was added is lost with its scope.</summary>
     public void ThrowOnNextCommit() => throwOnNextCommit = true;
 
     /// <summary>Removes the identifier's marker, as a marker whose commit failed on every retry.</summary>
@@ -31,6 +31,7 @@ internal sealed class InMemoryHandledContentCompletions : IHandledContentComplet
 
     public Task CommitAsync(CancellationToken cancellationToken)
     {
+        examinations.CommitStaged();
         if (throwOnNextCommit)
         {
             throwOnNextCommit = false;

@@ -17,9 +17,7 @@ public sealed class AskAboutWordsHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        var response = await WordsAgent.Create(
-            model,
-            dispatcher).RunAsync(
+        var response = await WordsAgent.Create(model, dispatcher).RunAsync(
             query.Question,
             cancellationToken: cancellationToken);
         return Success(response.Text);

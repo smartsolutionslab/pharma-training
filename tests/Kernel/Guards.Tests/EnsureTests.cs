@@ -8,38 +8,58 @@ public partial class EnsureTests
 
     [Fact]
     public void A_string_that_meets_every_guard_passes_them_all() =>
-        Should.NotThrow(() => Ensure.That("INV-0001", "number")
+        Should.NotThrow(() => Ensure.That(
+                    "INV-0001",
+                    "number")
             .IsNotNull()
             .IsNotNullOrWhiteSpace()
             .HasMinLength(3)
             .HasMaxLength(20)
-            .StartsWith("INV-", StringComparison.Ordinal)
-            .Matches(InvoiceNumber(), "must be INV- and digits")
-            .Satisfies(text => text.Length == 8, "must be eight characters"));
+            .StartsWith(
+                "INV-",
+                StringComparison.Ordinal)
+            .Matches(
+                InvoiceNumber(),
+                "must be INV- and digits")
+            .Satisfies(
+                text => text.Length == 8,
+                "must be eight characters"));
 
     [Fact]
     public void A_null_string_fails_its_null_guard() =>
-        Should.Throw<GuardException>(() => Ensure.That((string)null!, "number").IsNotNull())
+        Should.Throw<GuardException>(() => Ensure.That(
+                    (string)null!,
+                    "number").IsNotNull())
             .Message.ShouldStartWith("number must not be null.");
 
     [Fact]
     public void A_blank_string_fails_its_blank_guard() =>
-        Should.Throw<GuardException>(() => Ensure.That(" ", "number").IsNotNullOrWhiteSpace())
+        Should.Throw<GuardException>(() => Ensure.That(
+                    " ",
+                    "number").IsNotNullOrWhiteSpace())
             .Message.ShouldStartWith("number must not be null or whitespace.");
 
     [Fact]
     public void A_short_string_fails_its_minimum_length() =>
-        Should.Throw<GuardException>(() => Ensure.That("IN", "number").HasMinLength(3))
+        Should.Throw<GuardException>(() => Ensure.That(
+                    "IN",
+                    "number").HasMinLength(3))
             .Message.ShouldStartWith("number must be at least 3 character(s).");
 
     [Fact]
     public void A_long_string_fails_its_maximum_length() =>
-        Should.Throw<GuardException>(() => Ensure.That("INV-0001", "number").HasMaxLength(4))
+        Should.Throw<GuardException>(() => Ensure.That(
+                    "INV-0001",
+                    "number").HasMaxLength(4))
             .Message.ShouldStartWith("number must be no more than 4 character(s).");
 
     [Fact]
     public void A_string_without_the_prefix_fails_it() =>
-        Should.Throw<GuardException>(() => Ensure.That("ORD-1", "number").StartsWith("INV-", StringComparison.Ordinal))
+        Should.Throw<GuardException>(() => Ensure.That(
+                    "ORD-1",
+                    "number").StartsWith(
+                    "INV-",
+                    StringComparison.Ordinal))
             .Message.ShouldStartWith("number must start with 'INV-'.");
 
     [Fact]
@@ -124,11 +144,17 @@ public partial class EnsureTests
 
         Should.Throw<GuardException>(() => Ensure.That(quantity).AtLeast(1))
             .Message.ShouldStartWith("quantity must be >= 1; got 0.");
-        Should.Throw<GuardException>(() => Ensure.That(quantity).InRange(1, 10))
+        Should.Throw<GuardException>(() => Ensure.That(quantity).InRange(
+                    1,
+                    10))
             .Message.ShouldStartWith("quantity must be in [1, 10]; got 0.");
-        Should.Throw<GuardException>(() => Ensure.That(quantity + 11).InRange(1, 10))
+        Should.Throw<GuardException>(() => Ensure.That(quantity + 11).InRange(
+                    1,
+                    10))
             .Message.ShouldStartWith("quantity + 11 must be in [1, 10]; got 11.");
-        Should.Throw<GuardException>(() => Ensure.That(quantity).Satisfies(value => value > 0, "must be positive"))
+        Should.Throw<GuardException>(() => Ensure.That(quantity).Satisfies(
+                    value => value > 0,
+                    "must be positive"))
             .Message.ShouldStartWith("quantity: must be positive");
     }
 

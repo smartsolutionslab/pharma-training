@@ -149,7 +149,7 @@ public class AnswerQuestionTests
     public async Task An_answer_whose_save_deadlocked_is_refused_as_a_concurrent_save_and_stores_nothing()
     {
         await StartedAsync();
-        fixture.Store.LoseNextSave(LostRaces.Deadlocked("40P01"));
+        fixture.Store.LoseNextCommit(LostRaces.Deadlocked("40P01"));
 
         var answered = await fixture.AnswerAsync(Q1, A);
 
@@ -163,7 +163,7 @@ public class AnswerQuestionTests
     public async Task A_lost_race_is_refused()
     {
         await StartedAsync();
-        fixture.Store.LoseNextSave();
+        fixture.Store.LoseNextCommit();
 
         var answered = await fixture.AnswerAsync(Q1, A);
 

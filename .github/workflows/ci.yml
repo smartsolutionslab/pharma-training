@@ -16,6 +16,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The token can read the repository and nothing else: the pull request's code, and every package its build installs,
+# runs with it.
+permissions:
+  contents: read
+
 jobs:
   # What the change affects (#782, docs/adr/0066): .github/scripts/affected.sh sorts a pull request's changed paths into
   # its scope table, and the jobs below that read these outputs run only what it selects. A pull request is diffed from
@@ -105,10 +110,13 @@ jobs:
         with:
           global-json-file: global.json
       # The AppHost uses the Aspire CLI bundle (DCP and dashboard); set it up before anything builds the AppHost.
-      - run: dnx --yes aspire.cli@17.0.0 -- setup --install-path "$HOME/.aspire"
+      - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
       - name: Check formatting
         run: bash .github/scripts/format.sh --verify-no-changes
       - run: dotnet build build.proj -c Release
+      # Once, here: every shard of integration runs the same code.
+      - name: Wolverine's generated code is current
+        run: bash .github/scripts/codegen.sh --verify-no-changes
       - name: Test
         run: bash .github/scripts/test.sh --reports coverage --no-gate --skip tests/Integration.Tests/Integration.Tests.csproj
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -141,7 +149,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: dnx --yes aspire.cli@17.0.0 -- setup --install-path "$HOME/.aspire"
+      - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
       - run: dotnet build build.proj -c Release
       # The integration tests start the whole application, the web app included.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -245,6 +253,37 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+      - name: The workspace installs only releases a day old
+        run: v=$(pnpm config get minimumReleaseAge); [[ "$v" =~ ^[0-9]+$ ]] && (( v >= 1440 )) || { echo "::error::web/pnpm-workspace.yaml sets no minimumReleaseAge of a day (1440) or more; it has '$v' (AGENTS.md, Frontend workspace)."; exit 1; }
+        working-directory: web
+      - name: The workspace excludes only exact versions from the release age
+        run: |
+          if ! excluded=$(pnpm config get minimumReleaseAgeExclude --json); then
+            echo "::error::pnpm could not read minimumReleaseAgeExclude of web/pnpm-workspace.yaml (AGENTS.md, Frontend workspace)."
+            exit 1
+          fi
+          if [[ -n "${excluded//[[:space:]]/}" ]]; then
+            node -e '
+              const exact = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+              const clean = (text) => String(text).replace(/[\x00-\x1f\x7f]/g, "?");
+              const fail = (message) => { console.log(`::error::${message}`); process.exit(1); };
+              let entries;
+              try {
+                entries = JSON.parse(process.argv[1]);
+              } catch {
+                fail(`pnpm printed minimumReleaseAgeExclude as ${clean(process.argv[1])}, which is not JSON (AGENTS.md, Frontend workspace).`);
+              }
+              if (!Array.isArray(entries) || !entries.every((entry) => typeof entry === "string")) {
+                fail(`web/pnpm-workspace.yaml sets minimumReleaseAgeExclude to ${JSON.stringify(entries)}, which is not a list of "<package>@<version>" (AGENTS.md, Frontend workspace).`);
+              }
+              const bad = entries.filter((entry) => !exact.test(entry));
+              for (const entry of bad) {
+                console.log(`::error::web/pnpm-workspace.yaml excludes \x27${clean(entry)}\x27 from minimumReleaseAge, which is not an exact version; list only "<package>@<version>" (AGENTS.md, Frontend workspace).`);
+              }
+              process.exit(bad.length === 0 ? 0 : 1);
+            ' "$excluded"
+          fi
+        working-directory: web
       - name: The lockfile is committed
         run: test -f web/pnpm-lock.yaml || { echo "::error::web/pnpm-lock.yaml is missing. Run pnpm install in web/ and commit it (README, First steps)."; exit 1; }
       - run: pnpm install --frozen-lockfile
@@ -302,7 +341,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: dnx --yes aspire.cli@17.0.0 -- setup --install-path "$HOME/.aspire"
+      - run: dnx --yes aspire.cli@17.0.1 -- setup --install-path "$HOME/.aspire"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json

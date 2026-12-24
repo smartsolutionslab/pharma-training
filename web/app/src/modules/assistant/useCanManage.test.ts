@@ -1,4 +1,5 @@
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
+import { VueQueryPlugin } from '@tanstack/vue-query';
+import { createQueryClient } from '@/providers/query';
 import { cleanup, render, screen } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
@@ -19,10 +20,10 @@ const Probe = defineComponent({
   },
 });
 
-// A query client of its own per test, so no answer is cached from the test before; it does not retry, so a failure
-// shows at once.
+// The app's query client, one of its own per test, so no answer is cached from the test before; it asks again without
+// waiting, so a failure shows at once.
 function renderProbe() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient({ retryDelay: 0 });
   render(Probe, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
 }
 

@@ -60,9 +60,10 @@ public class AgentUiTests(AspireFixture aspire)
 
         using var response = await PostAsync(caller, "/agents/assistant", Run, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(cancellationToken));
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/event-stream");
-        var events = Events(await response.Content.ReadAsStringAsync(cancellationToken));
+        var events = Events(body);
         Types(events).First().ShouldBe("RUN_STARTED");
         Types(events).Last().ShouldBe("RUN_FINISHED");
 

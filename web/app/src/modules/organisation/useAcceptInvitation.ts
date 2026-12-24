@@ -11,6 +11,7 @@ import { ApiError } from '@/api/baseApi';
 import { t } from '@/i18n';
 import { type ErrorMessage, errorMessage } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 import { takeInvitationToken } from './invitationLink';
 import { useOpenPharmacy } from './useOpenPharmacy';
 
@@ -111,7 +112,7 @@ export function useAcceptInvitation() {
   const queryClient = useQueryClient();
   const { open } = useOpenPharmacy();
   const router = useRouter();
-  const { mutateAsync } = usePostOrganisationInvitationsAccept();
+  const { mutateAsync } = usePostOrganisationInvitationsAccept({ mutation: { onError: reportedByTheScreen } });
 
   let token: string | undefined;
   // Each attempt's number: an answer to an attempt a newer one replaced is not shown.

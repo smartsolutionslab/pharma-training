@@ -206,7 +206,7 @@ public class SubmitAttemptTests
         (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
         await fixture.AnswerAsync(Q1, D);
         fixture.Steps.Clear();
-        fixture.Store.LoseNextSave();
+        fixture.Store.LoseNextCommit();
 
         var submitted = await fixture.SubmitAsync();
 
@@ -253,7 +253,7 @@ public class SubmitAttemptTests
         await fixture.AnswerAsync(Q1, A);
         await fixture.AnswerAsync(Q2, B, C);
         fixture.Steps.Clear();
-        fixture.Store.LoseNextSave();
+        fixture.Store.LoseNextCommit();
 
         var submitted = await fixture.SubmitAsync();
 
@@ -343,7 +343,7 @@ public class SubmitAttemptTests
         await fixture.AnswerAsync(Q1, A);
         await fixture.AnswerAsync(Q2, B, C);
         fixture.Steps.Clear();
-        fixture.Store.LoseNextSave();
+        fixture.Store.LoseNextCommit();
 
         var submitted = await fixture.SubmitAsync();
 

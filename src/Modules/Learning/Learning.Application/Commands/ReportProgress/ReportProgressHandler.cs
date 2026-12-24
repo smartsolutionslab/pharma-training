@@ -15,10 +15,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// percent or chapter with 400. The check reads Learning's eventually consistent copy of the memberships, so a report
 /// processed while an ending is still on its way may land, the window ADR 0017 accepts, as for starting a session.
 /// For an active member another person's session is not found, like an unknown one. A report that adds nothing stores
-/// nothing. The session is stored before its ContentCompleted, raised once per cycle, is published as
-/// ContentCompletedV1 and committed, with a marker per announced completion in the same commit (#277): a completion
-/// stored without its marker, because that commit never happened, is announced by the module's announcement sweep
-/// (ReannounceContentCompletions, docs/adr/0016). A report that lost the append race to another one answers
+/// nothing. The session's events are committed together with the ContentCompletedV1 its ContentCompleted, raised once per
+/// cycle, is announced as, and with the announced completion's marker (#277), so the module's announcement sweep
+/// (ReannounceContentCompletions, docs/adr/0016) never announces it again. A report that lost the append race to another one answers
 /// learning.session-changed and publishes nothing; the server does not retry it. A video report faster than playback,
 /// judged against the duration in Learning's copy of the session's version, answers learning.progress-too-fast and
 /// stores nothing (ADR 0024).
@@ -68,22 +67,17 @@ public sealed class ReportProgressHandler(
             .ToList();
         // Of two reports that loaded the same version of the stream, only one append lands; the other one stores and
         // announces nothing.
-        var saved = await store.TrySaveAsync(session, cancellationToken);
-        if (saved.IsFailure) return Failure(LearningSessionFailures.LostRace(saved.Error, command.Session.Value));
+        await store.SaveAsync(session, cancellationToken);
 
-        // The append has landed: a caller who goes away now must not cancel the announcement, or it is lost for good
-        // (no later report stores anything again), so the outbox commit no longer takes the request's token. Each
-        // announcement's marker is committed with it, so the sweep never announces it again.
-        if (completed.Count > 0)
+        // Each announcement and its marker are committed with the event they announce, so the sweep never announces it again.
+        foreach (var (content, streamVersion) in completed)
         {
-            foreach (var (content, streamVersion) in completed)
-            {
-                await unitOfWork.PublishAsync(content.ToIntegrationEvent());
-                announced.Add(new AnnouncedEvent { StreamId = command.Session.Value, StreamVersion = streamVersion, AnnouncedAt = now });
-            }
-
-            await unitOfWork.CommitAsync(CancellationToken.None);
+            await unitOfWork.PublishAsync(content.ToIntegrationEvent());
+            announced.Add(new AnnouncedEvent { StreamId = command.Session.Value, StreamVersion = streamVersion, AnnouncedAt = now });
         }
+
+        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
+        if (saved.IsFailure) return Failure(LearningSessionFailures.LostRace(saved.Error, command.Session.Value));
 
         return Success(Unit.Value);
     }

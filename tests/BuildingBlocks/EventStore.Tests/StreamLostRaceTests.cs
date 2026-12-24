@@ -2,6 +2,7 @@ using System.Data;
 using JasperFx.Events;
 using Marten;
 using Marten.Exceptions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
@@ -11,12 +12,12 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore.Tests;
 
 /// <summary>
-/// <see cref="MartenAggregateStore.TrySaveAsync"/>, without a database: Marten's session ends the save as Marten 9.59
-/// ends it, a 40001 in a <see cref="ConcurrentUpdateException"/>, a 40P01 (after Marten's own retries) in a
-/// <see cref="MartenCommandException"/>, and another append in the expected-version check's exception. Another append on the stream since it was loaded is a race lost
-/// to a version that moved on (the module's changed code, load again); a deadlock or serialization failure, the events
-/// and the inline projections being written in one transaction, is a race lost to a deadlock (concurrent-save, try
-/// again). Anything else still throws.
+/// <see cref="RaceAnsweringMartenUnitOfWork{TContext}.TryCommitAsync"/>, without a database: Marten's session ends the
+/// save as Marten 10.4 ends it, a 40001 in a <see cref="ConcurrentUpdateException"/>, a 40P01 (after Marten's own
+/// retries) in a <see cref="MartenCommandException"/>, and another append in the expected-version check's exception.
+/// Another append on the stream since it was loaded is a race lost to a version that moved on (the module's changed
+/// code, load again); a deadlock or serialization failure, the events and the inline projections being written in one
+/// transaction, is a race lost to a deadlock (concurrent-save, try again). Anything else still throws.
 /// </summary>
 public class StreamLostRaceTests
 {
@@ -29,7 +30,7 @@ public class StreamLostRaceTests
     {
         var store = StoreFailingWith(new EventStreamUnexpectedMaxEventIdException("The stream moved on."));
 
-        ShouldHaveLostTo(VersionChange, await store.TrySaveAsync(Loaded(), TestContext.Current.CancellationToken));
+        ShouldHaveLostTo(VersionChange, await CommitAsync(store));
     }
 
     [Theory]
@@ -39,7 +40,7 @@ public class StreamLostRaceTests
     {
         var store = StoreFailingWith(AsMartenThrows(Ended(sqlState)));
 
-        ShouldHaveLostTo(Deadlock, await store.TrySaveAsync(Loaded(), TestContext.Current.CancellationToken));
+        ShouldHaveLostTo(Deadlock, await CommitAsync(store));
     }
 
     [Fact]
@@ -49,7 +50,7 @@ public class StreamLostRaceTests
             new EventStreamUnexpectedMaxEventIdException("The stream moved on."),
             AsMartenThrows(Ended(PostgresErrorCodes.DeadlockDetected))));
 
-        ShouldHaveLostTo(Deadlock, await store.TrySaveAsync(Loaded(), TestContext.Current.CancellationToken));
+        ShouldHaveLostTo(Deadlock, await CommitAsync(store));
     }
 
     /// <summary>
@@ -61,10 +62,8 @@ public class StreamLostRaceTests
     {
         var ended = Ended(PostgresErrorCodes.DeadlockDetected);
 
-        await StoreFailingWith(AsMartenThrows(ended)).TrySaveAsync(Loaded(), TestContext.Current.CancellationToken);
-        await StoreFailingWith(new EventStreamUnexpectedMaxEventIdException("The stream moved on.")).TrySaveAsync(
-            Loaded(),
-            TestContext.Current.CancellationToken);
+        await CommitAsync(StoreFailingWith(AsMartenThrows(ended)));
+        await CommitAsync(StoreFailingWith(new EventStreamUnexpectedMaxEventIdException("The stream moved on.")));
 
         var record = logger.Collector.GetSnapshot().ShouldHaveSingleItem();
         record.Level.ShouldBe(LogLevel.Warning);
@@ -77,10 +76,37 @@ public class StreamLostRaceTests
     {
         var store = StoreFailingWith(Ended(PostgresErrorCodes.UniqueViolation));
 
-        var thrown = await Should.ThrowAsync<PostgresException>(() => store.TrySaveAsync(
-            Loaded(),
-            TestContext.Current.CancellationToken));
+        var thrown = await Should.ThrowAsync<PostgresException>(() => CommitAsync(store));
         thrown.SqlState.ShouldBe(PostgresErrorCodes.UniqueViolation);
+    }
+
+    /// <summary>
+    /// The module's own rows are saved after the events' transaction committed, so a deadlock there is no lost race: the
+    /// events are stored, and answering "nothing was stored, try again" would be wrong.
+    /// </summary>
+    [Fact]
+    public async Task A_deadlock_after_the_events_were_stored_still_throws()
+    {
+        var failure = new DbUpdateException(
+            "An error occurred while saving the entity changes.",
+            Ended(PostgresErrorCodes.DeadlockDetected));
+
+        var thrown = await Should.ThrowAsync<DbUpdateException>(() => CommitAsync(
+            StoreFailingWith(failure: null),
+            failure));
+
+        thrown.ShouldBeSameAs(failure);
+        logger.Collector.GetSnapshot().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_commit_that_loses_no_race_stores_the_events_once_and_answers_success()
+    {
+        var store = StoreFailingWith(failure: null);
+
+        (await CommitAsync(store)).IsSuccess.ShouldBeTrue();
+
+        store.HasStagedEvents.ShouldBeFalse("a second commit would store the events again");
     }
 
     /// <summary>Fails unless the save lost a race, and lost it to <paramref name="expected"/>.</summary>
@@ -97,7 +123,7 @@ public class StreamLostRaceTests
         lostTo.ShouldBe(expected);
     }
 
-    /// <summary>The exception Marten 9.59 throws around a PostgreSQL failure that ended a save: 40001 and 40P01 apart.</summary>
+    /// <summary>The exception Marten 10.4 throws around a PostgreSQL failure that ended a save: 40001 and 40P01 apart.</summary>
     private static Exception AsMartenThrows(PostgresException ended) => ended.SqlState == PostgresErrorCodes.SerializationFailure
         ? new ConcurrentUpdateException(ended)
         : new MartenCommandException(new NpgsqlCommand("insert into mt_events"), ended);
@@ -117,14 +143,26 @@ public class StreamLostRaceTests
         return aggregate;
     }
 
-    private readonly FakeLogger<TestAggregateStore> logger = new();
+    private readonly FakeLogger<TestUnitOfWork> logger = new();
 
-    private TestAggregateStore StoreFailingWith(Exception failure)
+    /// <summary>Stages an append to a loaded stream and commits it, as a use case does.</summary>
+    private async Task<Result<Unit, LostRace>> CommitAsync(
+        TestAggregateStore store,
+        Exception? contextFailure = null)
+    {
+        await using var context = new TestDbContext(contextFailure);
+        await store.SaveAsync(Loaded(), TestContext.Current.CancellationToken);
+        return await new TestUnitOfWork(context, store, logger).TryCommitAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static TestAggregateStore StoreFailingWith(Exception? failure)
     {
         var session = Substitute.For<IDocumentSession>();
-        session.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(failure));
+        session.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(failure is null ? Task.CompletedTask : Task.FromException(failure));
         var documents = Substitute.For<IDocumentStore>();
         documents.LightweightSession(Arg.Any<IsolationLevel>()).Returns(session);
-        return new TestAggregateStore(documents, logger);
+        var store = new TestAggregateStore(documents);
+        store.StageIn(new MartenStagedEvents());
+        return store;
     }
 }

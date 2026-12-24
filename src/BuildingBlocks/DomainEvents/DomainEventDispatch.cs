@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.DomainEvents;
 
@@ -19,8 +20,13 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.DomainEvents;
 /// transaction it did not begin or that has application savepoints) fails before saving.
 /// One instance per context instance: it keeps that context's pending events.
 /// </summary>
-public sealed partial class DomainEventDispatch(IServiceProvider services) : ISaveChangesInterceptor, IDbTransactionInterceptor
+[ResolvesAtRunTime("a reaction's type is known only by the event raised, and each reaction runs in a scope of its own")]
+public sealed partial class DomainEventDispatch : ISaveChangesInterceptor, IDbTransactionInterceptor
 {
+    // None for a context built without the application (dotnet ef): it has no reactions to run and refuses such a save.
+    private readonly IServiceScopeFactory? scopes;
+    private readonly ILogger<DomainEventDispatch> logger;
+    private readonly List<DomainEventReactionRegistration> registrations;
     private readonly List<Saving> saving = [];
     private readonly List<Pending> pending = [];
     private DbTransaction? pendingFor;
@@ -28,12 +34,38 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
     private DbTransaction? withSavepoints;
     private bool insideSave;
 
+    public DomainEventDispatch(
+        IServiceScopeFactory scopes,
+        ILogger<DomainEventDispatch> logger,
+        IEnumerable<DomainEventReactionRegistration> registrations)
+    {
+        Ensure.That(scopes).IsNotNull();
+        Ensure.That(logger).IsNotNull();
+        Ensure.That(registrations).IsNotNull();
+
+        this.scopes = scopes;
+        this.logger = logger;
+        this.registrations = [.. registrations];
+    }
+
+    private DomainEventDispatch()
+    {
+        logger = NullLogger<DomainEventDispatch>.Instance;
+        registrations = [];
+    }
+
+    /// <summary>
+    /// For a context built without the application, as <c>dotnet ef</c> builds one: it builds its model and writes
+    /// migrations, and a save with domain events is refused, since nothing could run their reactions.
+    /// </summary>
+    public static DomainEventDispatch ForDesignTime() => new();
+
     public InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
         InterceptionResult<int> result)
     {
         Ensure.That(eventData).IsNotNull();
-        Collect(eventData.Context!, isAsync: false);
+        Collect(ContextOf(eventData), isAsync: false);
         return result;
     }
 
@@ -43,7 +75,7 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
         CancellationToken cancellationToken = default)
     {
         Ensure.That(eventData).IsNotNull();
-        Collect(eventData.Context!, isAsync: true);
+        Collect(ContextOf(eventData), isAsync: true);
         return ValueTask.FromResult(result);
     }
 
@@ -64,7 +96,7 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
     {
         Ensure.That(eventData).IsNotNull();
         insideSave = false;
-        await DeliverAsync(Saved(eventData.Context!), cancellationToken);
+        await DeliverAsync(Saved(ContextOf(eventData)), cancellationToken);
         return result;
     }
 
@@ -148,9 +180,11 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
 
         List<Pending> committed = [.. pending];
         ClearPending();
-        foreach (var retained in committed.Where(item => item.RetainedBy is not null).GroupBy(item => item.RetainedBy!))
+        foreach (var retained in committed.GroupBy(item => item.RetainedBy))
         {
-            retained.Key.RemoveDomainEvents([.. retained.Select(item => item.Event)]);
+            if (retained.Key is not { } aggregate) continue;
+
+            aggregate.RemoveDomainEvents([.. retained.Select(item => item.Event)]);
         }
 
         await DeliverAsync([.. committed.Select(item => item.Event)], cancellationToken);
@@ -246,9 +280,9 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
             return $"{name} has domain events to dispatch; save with SaveChangesAsync: reactions are asynchronous.";
         }
 
-        if (services.GetService(typeof(IServiceScopeFactory)) is null || services.GetService(typeof(ILogger<DomainEventDispatch>)) is null)
+        if (scopes is null)
         {
-            return $"{name} was created without the application's services (or without logging), so it cannot run the reactions of its domain events or report their failures.";
+            return $"{name} was created without the application's services (by its design-time factory), so it cannot run the reactions of its domain events or report their failures.";
         }
 
         if (System.Transactions.Transaction.Current is not null)
@@ -265,6 +299,9 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
             ? $"{name} has domain events to dispatch in a transaction with savepoints; a rollback to one would undo changes whose events were already pending. Save the events outside savepoints."
             : null;
     }
+
+    private static DbContext ContextOf(DbContextEventData eventData) =>
+        eventData.Context ?? throw new InvalidOperationException("A save without a DbContext raises no domain events.");
 
     /// <summary>The events of a successful save: delivered now without a transaction, pending its commit within one.</summary>
     private List<IDomainEvent> Saved(DbContext context)
@@ -302,28 +339,14 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
 
     /// <summary>
     /// Runs after the caller's changes are committed, while the caller's own work after the commit (accepting changes,
-    /// flushing an outbox) has yet to run. So nothing here throws into the caller: every failure is logged. The logger
-    /// is resolvable, because a save without one was refused.
+    /// flushing an outbox) has yet to run. So nothing here throws into the caller: every failure is logged.
     /// </summary>
     private async Task DeliverAsync(
         List<IDomainEvent> events,
         CancellationToken cancellationToken)
     {
-        if (events.Count == 0) return;
-
-        var logger = services.GetRequiredService<ILogger<DomainEventDispatch>>();
-        List<DomainEventReactionRegistration> registrations;
-        IServiceScopeFactory scopes;
-        try
-        {
-            registrations = [.. services.GetServices<DomainEventReactionRegistration>()];
-            scopes = services.GetRequiredService<IServiceScopeFactory>();
-        }
-        catch (Exception exception)
-        {
-            DispatchFailed(logger, exception, events.Count);
-            return;
-        }
+        // A save with events was refused without the application's services, so there is a scope factory here.
+        if (events.Count == 0 || scopes is null) return;
 
         for (var index = 0; index < events.Count; index++)
         {
@@ -353,25 +376,22 @@ public sealed partial class DomainEventDispatch(IServiceProvider services) : ISa
         {
             await using var scope = scopes.CreateAsyncScope();
             var reaction = scope.ServiceProvider.GetRequiredService(registration.Reaction);
-            var react = typeof(IDomainEventReaction<>).MakeGenericType(registration.Event).GetMethod(nameof(IDomainEventReaction<IDomainEvent>.ReactAsync))!;
-            await (Task)react.Invoke(
+            var react = typeof(IDomainEventReaction<>).MakeGenericType(registration.Event).GetMethod(nameof(IDomainEventReaction<IDomainEvent>.ReactAsync))
+                ?? throw new InvalidOperationException($"{registration.Reaction} has no ReactAsync.");
+            var reacting = react.Invoke(
                 reaction,
                 BindingFlags.DoNotWrapExceptions,
                 null,
                 [domainEvent, cancellationToken],
-                null)!;
+                null) as Task
+                ?? throw new InvalidOperationException($"{registration.Reaction} returned no task.");
+            await reacting;
         }
         catch (Exception exception)
         {
             ReactionFailed(logger, exception, registration.Reaction.FullName, domainEvent.GetType().Name);
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Dispatching domain events failed before any reaction ran; {Count} committed events were not delivered.")]
-    private static partial void DispatchFailed(
-        ILogger logger,
-        Exception exception,
-        int count);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The domain-event reaction {Reaction} failed on {DomainEvent}; the changes that raised the event are committed, and nothing retries the reaction.")]
     private static partial void ReactionFailed(

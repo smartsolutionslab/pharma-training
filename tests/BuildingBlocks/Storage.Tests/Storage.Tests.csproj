@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../../Fakes/LoopbackHttpServer.cs" Link="Fakes/LoopbackHttpServer.cs" />
     <ProjectReference Include="../../../src/BuildingBlocks/BuildingBlocks.csproj" />
   </ItemGroup>
 

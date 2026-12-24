@@ -33,26 +33,28 @@ public class ResultTests
     public void Match_takes_the_branch_of_the_outcome()
     {
         Result<int, ApiError>.Success(42).Match(
-            value => value.ToString(CultureInfo.InvariantCulture),
-            error => error.Code).ShouldBe("42");
+                    value => value.ToString(CultureInfo.InvariantCulture),
+                    error => error.Code).ShouldBe("42");
         Result<int, ApiError>.Failure(NotFound).Match(
-            value => value.ToString(CultureInfo.InvariantCulture),
-            error => error.Code).ShouldBe("billing.invoice-not-found");
+                    value => value.ToString(CultureInfo.InvariantCulture),
+                    error => error.Code).ShouldBe("billing.invoice-not-found");
     }
 
     [Fact]
     public void Match_needs_both_branches() =>
-        Should.Throw<ArgumentException>(() => Result<int, ApiError>.Success(42).Match(null!, error => error.Code));
+        Should.Throw<ArgumentException>(() => Result<int, ApiError>.Success(42).Match(
+                    null!,
+                    error => error.Code));
 
     [Fact]
     public void Map_error_translates_a_failure_and_keeps_a_success()
     {
         Result<int, DomainError>.Success(42).MapError(error => ApiError.From(
-            error,
-            HttpStatusCode.Conflict)).Value.ShouldBe(42);
+                    error,
+                    HttpStatusCode.Conflict)).Value.ShouldBe(42);
         Result<int, DomainError>.Failure(new InvoiceOverdue()).MapError(error => ApiError.From(
-            error,
-            HttpStatusCode.Conflict)).Error.Code.ShouldBe("billing.invoice-overdue");
+                    error,
+                    HttpStatusCode.Conflict)).Error.Code.ShouldBe("billing.invoice-overdue");
     }
 
     [Fact]

@@ -1051,6 +1051,8 @@ export const en: MessageSchema = {
     },
   },
   toasts: {
+    staleData: 'The latest data could not be loaded; what is shown may be out of date.',
+    notSaved: 'The change could not be saved.',
     region: 'Notifications',
     close: 'Close notification',
   },
@@ -1068,6 +1070,13 @@ export const en: MessageSchema = {
     next: 'Next page',
   },
   ui: {
+    loadFailure: {
+      failed: 'This could not be loaded.',
+      retry: 'Try again',
+    },
+    pager: {
+      position: 'Page {page} of {pages}',
+    },
     close: 'Close',
     sidebar: {
       toggle: 'Toggle sidebar',
@@ -1086,6 +1095,7 @@ export const en: MessageSchema = {
   errors: {
     'invalid-argument': 'A value is not valid. Check your entries and try again.',
     'already-exists': 'This was just created already. Reload the page and check its current state.',
+    'concurrency-conflict': 'Another change was saved at the same moment; nothing was changed. Try again.',
     'model-not-configured':
       "No language model is set up, so AI features are not available. Contact the platform's operators.",
     agents: {
@@ -1115,6 +1125,7 @@ export const en: MessageSchema = {
       'test-definition-missing': 'The test of this course version is not ready yet. Try again later.',
     },
     assistant: {
+      'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
       'answer-limit-reached': 'You have asked the assistant too many questions. Try again later.',
       'course-ambiguous': 'More than one course has this title. Name the course exactly.',
       'course-not-found': 'No course has this title.',
@@ -1136,6 +1147,7 @@ export const en: MessageSchema = {
         'The pharmacy has more members or the catalog more courses than the assistant reads. Assign the course on the compliance page.',
     },
     catalog: {
+      'identity-incomplete': 'Your sign-in names no person. Please sign in again.',
       'course-version-not-found': 'This course version does not exist.',
     },
     certification: {

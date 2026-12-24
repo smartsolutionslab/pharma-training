@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using Npgsql;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
@@ -11,7 +12,7 @@ public static class VectorTables
     /// <summary>The size of every stored vector: the embeddings model's, text-embedding-3-small. A model of another size needs tables of that size, made by a migration step of the project's own, and every record embedded again.</summary>
     public const int Dimensions = 1536;
 
-    /// <summary>The key of the data source the indexes use, which knows the <c>vector</c> type.</summary>
+    /// <summary>The key of the way to the data source the indexes use: the host's one data source, which knows the <c>vector</c> type and outlives every service provider.</summary>
     public const string DataSourceKey = "vectors";
 
     /// <summary>
@@ -19,7 +20,7 @@ public static class VectorTables
     /// </summary>
     public const string GeneratorKey = "vectors";
 
-    /// <summary>A data source for the connection string that reads and writes <c>vector</c> values.</summary>
+    /// <summary>A data source of its own for the connection string that reads and writes <c>vector</c> values, for a caller that owns and disposes it.</summary>
     public static NpgsqlDataSource DataSource(string connectionString)
     {
         var builder = new NpgsqlDataSourceBuilder(connectionString);
@@ -61,8 +62,7 @@ public static class VectorTables
         Ensure.That(connectionString).IsNotNullOrWhiteSpace();
         Ensure.That(schemas).IsNotNull();
 
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await DatabaseDataSource.For(connectionString).OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await ExecuteAsync(connection, "SELECT pg_advisory_xact_lock(hashtext('vector tables'))", cancellationToken);
         await ExecuteAsync(connection, "CREATE EXTENSION IF NOT EXISTS vector SCHEMA public", cancellationToken);

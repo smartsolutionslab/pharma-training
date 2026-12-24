@@ -12,7 +12,11 @@ public sealed class EditorialDbContextFactory : IDesignTimeDbContextFactory<Edit
         const string connectionString = "Server=localhost";
         const string schema = EditorialDbContext.Schema;
         var options = new DbContextOptionsBuilder<EditorialDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new EditorialDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new EditorialDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
-using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Api;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Infrastructure;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail.Tests;
 
@@ -98,7 +98,7 @@ public class MailRegistrationTests
             "ConnectionStrings:database",
             "Host=localhost")]);
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddModuleInfrastructure<CatalogModule>(builder.Configuration);
+        builder.Services.AddCatalogInfrastructure(builder.Configuration);
         builder.Services.ShouldNotContain(
             service => service.ServiceType == typeof(IMailSender),
             "the infrastructure of a module that sends no mail registered a mail sender");

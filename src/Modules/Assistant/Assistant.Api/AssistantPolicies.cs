@@ -14,6 +14,8 @@ public sealed class AssistantPolicies : IModulePolicies
     {
         Ensure.That(policies).IsNotNull();
 
-        policies.AddPolicy(AssistantPolicyNames.Manage, policy => policy.RequireRole("manager"));
+        policies.AddPolicy(
+            AssistantPolicyNames.Manage,
+            policy => policy.RequireRole("manager"));
     }
 }

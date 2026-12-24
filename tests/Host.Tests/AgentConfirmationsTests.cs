@@ -482,7 +482,7 @@ public class AgentConfirmationsTests
             .AddSingleton<ICommandHandler<RecordWords, Result<int, ApiError>>>(handler)
             .BuildServiceProvider();
         var tool = DispatcherTool.ForConfirmedCommand<RecordWords>(
-            new Dispatcher(services),
+            new Dispatcher(services.GetRequiredService),
             "Records the words of a text.");
         var agent = model.AsAIAgent(new ChatClientAgentOptions
         {

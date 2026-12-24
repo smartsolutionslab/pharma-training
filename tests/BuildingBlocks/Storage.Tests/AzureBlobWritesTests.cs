@@ -1,8 +1,9 @@
 using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using Azure;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.Tests;
 
@@ -14,7 +15,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.Tests;
 /// storage service is a local endpoint that answers every request with the status and error code the test chooses, and
 /// records what it was sent.
 /// </summary>
-public sealed class AzureBlobWritesTests : IDisposable
+public sealed class AzureBlobWritesTests : IAsyncLifetime
 {
     private const string Account = "probeaccount";
 
@@ -144,7 +145,9 @@ public sealed class AzureBlobWritesTests : IDisposable
         failure.Message.ShouldContain("ConnectionStrings:blobs");
     }
 
-    public void Dispose() => service.Dispose();
+    public async ValueTask InitializeAsync() => await service.StartAsync(TestContext.Current.CancellationToken);
+
+    public ValueTask DisposeAsync() => service.DisposeAsync();
 
     private AzureBlobWrites Writes()
     {
@@ -164,9 +167,9 @@ public sealed class AzureBlobWritesTests : IDisposable
         byte[] Body);
 
     /// <summary>A blob endpoint on the loopback interface that answers every request with one status and error code.</summary>
-    private sealed class RecordingBlobService : IDisposable
+    private sealed class RecordingBlobService : IAsyncDisposable
     {
-        private readonly HttpListener listener = new();
+        private LoopbackHttpServer? server;
 
         private readonly List<SentRequest> requests = [];
 
@@ -174,15 +177,7 @@ public sealed class AzureBlobWritesTests : IDisposable
 
         private string? errorCode;
 
-        public RecordingBlobService()
-        {
-            Endpoint = new Uri($"http://127.0.0.1:{FreePort()}/");
-            listener.Prefixes.Add(Endpoint.AbsoluteUri);
-            listener.Start();
-            _ = Task.Run(AnswerAsync);
-        }
-
-        public Uri Endpoint { get; }
+        public Uri Endpoint => server?.Address ?? throw new InvalidOperationException("The service is not started.");
 
         public IReadOnlyList<SentRequest> Requests
         {
@@ -203,61 +198,44 @@ public sealed class AzureBlobWritesTests : IDisposable
             this.errorCode = errorCode;
         }
 
-        public void Dispose() => listener.Close();
+        public async Task StartAsync(CancellationToken cancellationToken) =>
+            server = await LoopbackHttpServer.StartAsync(AnswerAsync, cancellationToken);
 
-        private static int FreePort()
+        public async ValueTask DisposeAsync()
         {
-            using var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            return ((IPEndPoint)probe.LocalEndpoint).Port;
+            if (server is not null)
+            {
+                await server.DisposeAsync();
+            }
         }
 
-        private async Task AnswerAsync()
+        private async Task AnswerAsync(HttpContext context)
         {
-            while (listener.IsListening)
+            using var body = new MemoryStream();
+            await context.Request.Body.CopyToAsync(body, context.RequestAborted);
+            lock (requests)
             {
-                HttpListenerContext context;
-                try
-                {
-                    context = await listener.GetContextAsync();
-                }
-                catch (HttpListenerException)
-                {
-                    return;
-                }
-                catch (ObjectDisposedException)
-                {
-                    return;
-                }
+                requests.Add(new SentRequest(
+                    context.Request.Method,
+                    context.Request.Path,
+                    context.Request.Headers.IfNoneMatch,
+                    context.Request.Headers["x-ms-blob-content-type"],
+                    body.ToArray()));
+            }
 
-                using var body = new MemoryStream();
-                await context.Request.InputStream.CopyToAsync(body);
-                lock (requests)
-                {
-                    requests.Add(new SentRequest(
-                        context.Request.HttpMethod,
-                        context.Request.Url?.AbsolutePath ?? string.Empty,
-                        context.Request.Headers["If-None-Match"],
-                        context.Request.Headers["x-ms-blob-content-type"],
-                        body.ToArray()));
-                }
-
-                var response = context.Response;
-                response.Headers["x-ms-request-id"] = Guid.CreateVersion7().ToString();
-                response.Headers["x-ms-version"] = "2025-01-05";
-                response.StatusCode = (int)status;
-                if (errorCode is not null)
-                {
-                    response.Headers["x-ms-error-code"] = errorCode;
-                }
-                else
-                {
-                    response.Headers["ETag"] = "\"0x8DCB1A2B3C4D5E6\"";
-                    response.Headers["Last-Modified"] = "Fri, 20 Nov 2026 10:00:00 GMT";
-                    response.Headers["x-ms-request-server-encrypted"] = "true";
-                }
-
-                response.Close();
+            var response = context.Response;
+            response.Headers["x-ms-request-id"] = Guid.CreateVersion7().ToString();
+            response.Headers["x-ms-version"] = "2025-01-05";
+            response.StatusCode = (int)status;
+            if (errorCode is not null)
+            {
+                response.Headers["x-ms-error-code"] = errorCode;
+            }
+            else
+            {
+                response.Headers.ETag = "\"0x8DCB1A2B3C4D5E6\"";
+                response.Headers.LastModified = "Fri, 20 Nov 2026 10:00:00 GMT";
+                response.Headers["x-ms-request-server-encrypted"] = "true";
             }
         }
     }

@@ -204,7 +204,7 @@ public class AttemptsExhaustedV1ConsumerTests
     {
         var session = await sessions.CompletedAsync();
         var exhausted = sessions.Exhausted(session, sessions.Handbook);
-        sessions.Store.LoseNextSave();
+        sessions.Store.LoseNextCommit();
 
         await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(exhausted));
         await HandleAsync(OutcomeSessions.Redelivered(exhausted));
@@ -227,7 +227,7 @@ public class AttemptsExhaustedV1ConsumerTests
     }
 
     private Task HandleAsync(AttemptsExhaustedV1 message) =>
-        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Time).HandleAsync(
+        new AttemptsExhaustedV1Consumer(sessions.Store, sessions.Store, sessions.Time).HandleAsync(
             message,
             TestContext.Current.CancellationToken);
 }

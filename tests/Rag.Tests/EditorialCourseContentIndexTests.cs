@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Integration.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,7 +28,6 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
     private static readonly ReviewerName AuthorsName = ReviewerName.From("Erika Editor");
     private static readonly CourseDescription Description = CourseDescription.From("Was die Apotheke täglich für saubere Hände tut.");
 
-    private readonly ServiceProvider services = new ServiceCollection().AddLogging().BuildServiceProvider();
     private readonly FakeEmbeddingGenerator generator = new(VectorTables.Dimensions);
     private readonly NpgsqlDataSource dataSource;
     private readonly EditorialDbContext context;
@@ -40,8 +40,8 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         dataSource = VectorTables.DataSource(connectionString);
         context = new EditorialDbContext(
             new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options,
-            services);
-        raw = new ModuleVectorIndex<EditorialDbContext>(dataSource, generator);
+            NoReactions.Dependencies());
+        raw = new ModuleVectorIndex<EditorialDbContext>(() => dataSource, generator);
         index = new CourseContentIndex(context, raw, NullLogger<CourseContentIndex>.Instance);
     }
 
@@ -128,7 +128,6 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         await context.DisposeAsync();
         await dataSource.DisposeAsync();
         generator.Dispose();
-        await services.DisposeAsync();
     }
 
     /// <summary>The key of a chapter's first passage, as the index keys it (#616 D3).</summary>

@@ -1,7 +1,7 @@
 # Written by fabric. These choices are fixed for this project (ADR-0001 of the generator).
 fabric: 1
-generator: 0.10.0
-catalog: sha256:c37d58df90531045b421acb80c8fece85292a3046ff37b0c3cd0bdbb836c3c5f
+generator: 0.12.0
+catalog: sha256:ba1aba008703a3a09f15282d2c2e4a4cfd61b71d8c984c835645a26046bdba56
 name: pharma-training
 namespace: SmartSolutionsLab.PharmaTraining
 profile: saas-services-vue
@@ -53,7 +53,9 @@ project:
   frontend.test.extras: [accessibility]
   frontend.color-scheme: blue
   frontend.font: inter
+  backend.blob-storage: none
   backend.data-access.reads: ef-core
+  backend.email: none
 settings:
   backend.llm.extras.evals.threshold: 4
 module-defaults:

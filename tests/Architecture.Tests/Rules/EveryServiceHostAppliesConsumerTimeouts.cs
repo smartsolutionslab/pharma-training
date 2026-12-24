@@ -45,14 +45,7 @@ public sealed class EveryServiceHostAppliesConsumerTimeouts : IArchitectureRule
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment(Environments.Production);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
-            builder.UseSetting("Messaging:Subscription", "unused");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
-            builder.UseSetting("Mail:From", "noreply@example.com");
-            builder.UseSetting("Frontend:BaseUrl", "https://app.example");
+            MappedHosts.Configure(builder, Environments.Production);
             builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
         }
     }
