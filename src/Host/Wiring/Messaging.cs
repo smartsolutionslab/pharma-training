@@ -57,6 +57,11 @@ public static class Messaging
 
             services.AddWolverine(options =>
             {
+                // Compiled into each host, this class names the host's assembly, where its generated handler code is. Left to
+                // itself, Wolverine takes the one Marten settled on first in the process, BuildingBlocks, and an event-sourced
+                // service does not start outside development.
+                options.ApplicationAssembly = typeof(Messaging).Assembly;
+
                 // In development the handler code is generated as the host starts. Anywhere else the host runs the code
                 // .github/scripts/codegen.sh wrote into Internal/Generated, which is committed, and compiles nothing
                 // (see docs/adr).
