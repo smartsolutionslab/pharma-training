@@ -40,7 +40,8 @@ test('the assistant answers in the panel, streaming its text after its tool ran 
   await signIn(page);
 
   await page.getByRole('link', { name: 'Assistent' }).click();
-  await expect(page.getByRole('heading', { name: 'Assistent' })).toBeVisible();
+  // Level 1: the start page shows the same panel under an h2 "KI-Assistent", and a message typed there goes with that page.
+  await expect(page.getByRole('heading', { level: 1, name: 'Assistent' })).toBeVisible();
   const messages = page.getByRole('list', { name: 'Nachrichten' });
   const toolCalls = messages.getByRole('listitem').filter({ hasText: 'search_course_content' });
 
