@@ -80,6 +80,18 @@ public class TalkToTheAssistantTests
         instructions.ShouldContain("panel", Case.Insensitive);
     }
 
+    [Fact]
+    public async Task The_instructions_keep_a_member_without_a_name_out_of_assign_course()
+    {
+        using var model = new FakeChatClient("Gern.");
+        await using var services = Services(model);
+
+        await TalkAsync(services, "Weise Lena Lernt den Kurs Hygiene zu.", TestContext.Current.CancellationToken);
+
+        var instructions = SystemText(model.Requests.ShouldHaveSingleItem(), model.Options.ShouldHaveSingleItem());
+        instructions.ShouldContain("A member without a name cannot be assigned a course by name");
+    }
+
     [Theory]
     [InlineData("D")]
     [InlineData("N")]

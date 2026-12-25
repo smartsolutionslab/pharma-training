@@ -427,6 +427,26 @@ public sealed class EdgeModulesTests : IDisposable
         value.Members.Items[1].Name.ShouldBe("Ben");
     }
 
+    /// <summary>A name may be null, never left out: without the key the contract broke.</summary>
+    [Fact]
+    public async Task A_member_row_without_the_name_key_fails_as_the_module_unavailable()
+    {
+        var insulin = Guid.CreateVersion7();
+        var row = Row(Guid.CreateVersion7(), null, Cell(insulin, "Overdue", "2026-11-30"))
+            .Replace("\"name\":null,", string.Empty, StringComparison.Ordinal);
+        row.ShouldNotContain("\"name\"");
+        edge.Answer(HttpStatusCode.OK, Matrix([Column(insulin, "Insulin")], [row], totalCount: 1));
+
+        var result = await Modules<ITeamCompliance>(Signed("Bearer " + CallerToken)).ListOverdueCoursesAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            PageSize.Default,
+            TestContext.Current.CancellationToken);
+
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
     [Fact]
     public async Task A_member_without_an_overdue_course_has_none_listed()
     {

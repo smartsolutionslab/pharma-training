@@ -102,6 +102,26 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         value.Items[1].Name.ShouldBe("Anna Schmidt");
     }
 
+    /// <summary>A name may be null, never left out: without the key the contract broke.</summary>
+    [Fact]
+    public async Task A_member_row_without_the_name_key_fails_as_the_module_unavailable()
+    {
+        edge.Answer(
+            HttpStatusCode.OK,
+            $$"""
+            {"items":[{"personId":"{{Guid.CreateVersion7():D}}","jobFunction":"Pta"}],"totalCount":1,"page":1,"pageSize":100}
+            """);
+
+        var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            SizeOf(100),
+            TestContext.Current.CancellationToken);
+
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-unavailable");
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, "assistant.module-refused")]
     [InlineData(HttpStatusCode.NotFound, "assistant.module-not-found")]
