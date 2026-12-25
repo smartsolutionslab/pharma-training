@@ -46,7 +46,7 @@ public static class IssuedUploads
     /// <paramref name="notAccepted"/>. Answers the blob the lookup found, whose ETag a later read carries. The caller
     /// checks first that the name was issued.
     /// </summary>
-    public static async Task<Result<StoredBlob, ApiError>> AcceptAsync(
+    public static async Task<Result<StoredBlob>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
         ExpectedUpload expected,
@@ -60,15 +60,15 @@ public static class IssuedUploads
 
         // An issued name is a blob name: the module wrote it.
         var stored = await blobs.FindAsync(BlobName.From(file.Value), cancellationToken);
-        if (!stored.HasValue) return Failure(CourseVersionFailures.UploadNotFound());
+        if (!stored.HasValue) return CourseVersionFailures.UploadNotFound();
 
-        if (!IsWhatIsExpected(stored.Value, expected)) return Failure(notAccepted);
+        if (!IsWhatIsExpected(stored.Value, expected)) return notAccepted;
 
         // The read carries the found blob's ETag: a blob replaced since its lookup answers no bytes and is refused.
         var start = await blobs.ReadStartAsync(stored.Value, expected.SignatureLength, cancellationToken);
-        if (!expected.StartsAsExpected(start)) return Failure(notAccepted);
+        if (!expected.StartsAsExpected(start)) return notAccepted;
 
-        return Success(stored.Value);
+        return stored.Value;
     }
 
     /// <summary>
@@ -76,7 +76,7 @@ public static class IssuedUploads
     /// and takes uploads: the empty Guid and a version the store does not find are not found, and a version that takes
     /// no upload is refused with its own rule. Nothing is stored.
     /// </summary>
-    public static async Task<Result<SignedUpload, ApiError>> SignForDraftAsync(
+    public static async Task<Result<SignedUpload>> SignForDraftAsync(
         ICourseVersionStore versions,
         IBlobUrls urls,
         Guid version,
@@ -87,21 +87,20 @@ public static class IssuedUploads
         Ensure.That(urls).IsNotNull();
         Ensure.That(nameFor).IsNotNull();
 
-        if (version == Guid.Empty) return Failure(CourseVersionFailures.NotFound(version));
+        if (version == Guid.Empty) return CourseVersionFailures.NotFound(version);
 
         var id = CourseVersionId.From(version);
-        var found = await versions.FindAsync(id, cancellationToken);
-        if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(version));
+        var draft = await versions.FindAsync(id, cancellationToken);
+        if (draft is null) return CourseVersionFailures.NotFound(version);
 
-        var accepts = found.Value.AcceptsUploads();
-        if (accepts.IsFailure) return Failure(CourseVersionFailures.From(accepts.Error));
+        if (draft.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;
 
         var name = nameFor(id);
         var url = await urls.CreateUploadUrlAsync(
             name,
             BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
             cancellationToken);
-        return Success(new SignedUpload(name, url));
+        return new SignedUpload(name, url);
     }
 
     private static bool IsWhatIsExpected(

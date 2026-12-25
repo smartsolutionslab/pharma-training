@@ -33,9 +33,9 @@ public sealed class PublishCourseVersionHandler(
     ReviewSettings review,
     TimeProvider time,
     ILogger<PublishCourseVersionHandler> logger)
-    : ICommandHandler<PublishCourseVersion, Result<Unit, ApiError>>
+    : ICommandHandler<PublishCourseVersion, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         PublishCourseVersion command,
         CancellationToken cancellationToken)
     {
@@ -48,7 +48,7 @@ public sealed class PublishCourseVersionHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Unit, ApiError>> PublishAsync(
+    private async Task<Result<Unit>> PublishAsync(
         CourseVersion version,
         PublishCourseVersion command,
         CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ public sealed class PublishCourseVersionHandler(
         var predecessors = await versions.ListPublishedForUpdateAsync(version.Course, cancellationToken);
 
         var published = version.Publish(command.Editor, review.Policy, Timestamp.From(time.GetUtcNow()));
-        if (published.IsFailure) return Failure(CourseVersionFailures.From(published.Error));
+        if (published.WithApiErrors() is ApiError refused) return refused;
 
         foreach (var predecessor in predecessors.Where(predecessor => predecessor.Id != version.Id))
         {
@@ -73,6 +73,6 @@ public sealed class PublishCourseVersionHandler(
         await announcement.PublishAsync(unitOfWork);
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

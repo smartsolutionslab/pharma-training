@@ -11,4 +11,4 @@ public sealed record ApproveQuestion(
     CourseVersionId Version,
     QuestionId Question,
     PersonId Approver,
-    ReviewerName ApproverName) : ICommand<Result<Unit, ApiError>>;
+    ReviewerName ApproverName) : ICommand<Result<Unit>>;

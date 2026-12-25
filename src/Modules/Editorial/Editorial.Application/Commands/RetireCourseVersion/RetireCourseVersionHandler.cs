@@ -14,9 +14,9 @@ public sealed class RetireCourseVersionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<RetireCourseVersion, Result<Unit, ApiError>>
+    : ICommandHandler<RetireCourseVersion, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RetireCourseVersion command,
         CancellationToken cancellationToken)
     {
@@ -29,16 +29,16 @@ public sealed class RetireCourseVersionHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Unit, ApiError>> RetireAsync(
+    private async Task<Result<Unit>> RetireAsync(
         CourseVersion version,
         RetireCourseVersion command)
     {
         var retired = version.Retire(command.Editor, Timestamp.From(time.GetUtcNow()));
-        if (retired.IsFailure) return Failure(CourseVersionFailures.From(retired.Error));
+        if (retired.WithApiErrors() is ApiError refused) return refused;
 
         await unitOfWork.PublishAsync(version.ToCourseVersionRetiredV1());
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

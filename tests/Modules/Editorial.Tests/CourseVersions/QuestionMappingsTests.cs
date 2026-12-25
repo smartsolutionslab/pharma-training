@@ -86,7 +86,7 @@ public class QuestionMappingsTests
         version.ApplyAiTestDraft(
             [MultipleChoice(chapter)],
             QuestionId.New,
-            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed();
 
         var dto = version.Questions.ShouldHaveSingleItem().ToDto(1);
 
@@ -103,7 +103,7 @@ public class QuestionMappingsTests
         version.ApplyAiTestDraft(
             [MultipleChoice(chapter)],
             QuestionId.New,
-            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed();
 
         var dto = version.ToDto();
 
@@ -118,7 +118,7 @@ public class QuestionMappingsTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         next.Questions.ShouldHaveSingleItem().ToDto(1).Origin.ShouldBe(EditorialQuestionOrigin.Copied);
     }
@@ -141,7 +141,7 @@ public class QuestionMappingsTests
     public void A_version_lists_its_questions_in_their_order_counted_from_one()
     {
         var version = DraftWithQuestion(out var chapter, out var first);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
 
         var dto = version.ToDto();
 

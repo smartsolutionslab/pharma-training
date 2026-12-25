@@ -19,7 +19,7 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     }
 
     public FakePdfTextExtractor(PdfChapterText answer)
-        : this(Result<PdfChapterText, PdfReadersBusy>.Success(answer))
+        : this((Result<PdfChapterText, PdfReadersBusy>)answer)
     {
     }
 
@@ -35,18 +35,17 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     public static PdfChapterText Truncated(string text) => new(PdfTextExtraction.Truncated, PdfText.From(text));
 
     /// <summary>An extractor whose readers are all busy: every PDF is refused, to retry at <paramref name="retryAt"/>.</summary>
-    public static FakePdfTextExtractor Busy(DateTimeOffset retryAt) => new(Failure(new PdfReadersBusy(retryAt)));
+    public static FakePdfTextExtractor Busy(DateTimeOffset retryAt) => new(new PdfReadersBusy(retryAt));
 
     public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
-        Func<CancellationToken, Task<Option<ReadOnlyMemory<byte>>>> read,
+        Func<CancellationToken, Task<ReadOnlyMemory<byte>?>> read,
         CancellationToken cancellationToken)
     {
-        if (answer.IsFailure) return answer;
+        if (answer is PdfReadersBusy) return answer;
 
-        var pdf = await read(cancellationToken);
-        if (!pdf.HasValue) return Success(NoText);
+        if (await read(cancellationToken) is not { } pdf) return NoText;
 
-        Read.Add(pdf.Value.ToArray());
+        Read.Add(pdf.ToArray());
         return answer;
     }
 }

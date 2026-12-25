@@ -114,25 +114,22 @@ public sealed class Question : Entity<QuestionId>
     }
 
     /// <summary>Single choice: exactly one correct option. Multiple choice: at least one. Always at least two options.</summary>
-    internal Option<CourseVersionWorkflowError> Defect(QuestionId id)
+    internal CourseVersionWorkflowError? Defect(QuestionId id)
     {
         var correct = options.Count(option => option.Correctness == Correctness.Correct);
-        if (options.Count < 2)
-        {
-            return Option<CourseVersionWorkflowError>.Some(CourseVersionErrors.Workflow.TooFewAnswers(id));
-        }
+        if (options.Count < 2) return CourseVersionErrors.Workflow.TooFewAnswers(id);
 
         if (Type == QuestionType.SingleChoice && correct != 1)
         {
-            return Option<CourseVersionWorkflowError>.Some(CourseVersionErrors.Workflow.SingleChoiceNeedsOneCorrect(id));
+            return CourseVersionErrors.Workflow.SingleChoiceNeedsOneCorrect(id);
         }
 
         if (Type == QuestionType.MultipleChoice && correct == 0)
         {
-            return Option<CourseVersionWorkflowError>.Some(CourseVersionErrors.Workflow.MultipleChoiceNeedsACorrect(id));
+            return CourseVersionErrors.Workflow.MultipleChoiceNeedsACorrect(id);
         }
 
-        return Option<CourseVersionWorkflowError>.None;
+        return null;
     }
 
     /// <summary>

@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// </summary>
 public sealed record PublishCourseVersion(
     CourseVersionId Version,
-    PersonId Editor) : ICommand<Result<Unit, ApiError>>;
+    PersonId Editor) : ICommand<Result<Unit>>;

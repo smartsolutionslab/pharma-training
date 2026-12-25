@@ -104,7 +104,7 @@ public sealed class WorkflowEndpoints : IEndpoint
     /// A return by a caller without a usable name, or with a reason the caller got wrong, is refused before it is
     /// dispatched, the name first; any other is dispatched with both trimmed.
     /// </summary>
-    private static async Task<Result<Unit, ApiError>> ReturnAsync(
+    private static async Task<Result<Unit>> ReturnAsync(
         Guid id,
         HttpRequest http,
         JsonSerializerOptions options,
@@ -113,14 +113,13 @@ public sealed class WorkflowEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var name = EditorialCaller.NameOf(user);
-        if (!name.HasValue) return Failure(CourseVersionFailures.ReviewerNameMissing());
+        if (EditorialCaller.NameOf(user) is not { } name) return CourseVersionFailures.ReviewerNameMissing();
 
         var request = await ReadAsync(http, options, cancellationToken);
-        if (!request.TryToReturnReason(out var reason)) return Failure(CourseVersionFailures.InvalidReturnReason());
+        if (!request.TryToReturnReason(out var reason)) return CourseVersionFailures.InvalidReturnReason();
 
         return await dispatcher.SendAsync(
-            new ReturnToDraft(id.ToCourseVersionId(), editor, name.Value, reason),
+            new ReturnToDraft(id.ToCourseVersionId(), editor, name, reason),
             cancellationToken);
     }
 
@@ -185,16 +184,15 @@ public sealed class WorkflowEndpoints : IEndpoint
     private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ByEditorAsync(
         Guid id,
         ClaimsPrincipal user,
-        Func<PersonId, Task<Result<Unit, ApiError>>> step)
+        Func<PersonId, Task<Result<Unit>>> step)
     {
-        if (id == Guid.Empty) return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
+        if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
-        var editor = EditorialCaller.PersonOf(user);
-        if (!editor.HasValue)
+        if (EditorialCaller.PersonOf(user) is not { } editor)
         {
-            return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+            return CourseVersionFailures.IdentityIncomplete().ToProblem();
         }
 
-        return (await step(editor.Value)).ToHttpResult();
+        return (await step(editor)).ToHttpResult();
     }
 }

@@ -11,15 +11,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class RequestThumbnailUploadHandler(
     ICourseVersionStore versions,
     IBlobUrls urls)
-    : IQueryHandler<RequestThumbnailUpload, Result<EditorialThumbnailUploadDto, ApiError>>
+    : IQueryHandler<RequestThumbnailUpload, Result<EditorialThumbnailUploadDto>>
 {
-    public async Task<Result<EditorialThumbnailUploadDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialThumbnailUploadDto>> HandleAsync(
         RequestThumbnailUpload query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (!Enum.IsDefined(query.Type)) return Failure(CourseVersionFailures.InvalidThumbnailType());
+        if (!Enum.IsDefined(query.Type)) return CourseVersionFailures.InvalidThumbnailType();
 
         var signed = await IssuedUploads.SignForDraftAsync(
             versions,
@@ -27,12 +27,14 @@ public sealed class RequestThumbnailUploadHandler(
             query.Version,
             version => ThumbnailUploads.NameFor(version, query.Type),
             cancellationToken);
-        if (signed.IsFailure) return Failure(signed.Error);
-
-        return Success(new ThumbnailUpload(
-            signed.Value.Name,
-            signed.Value.Url,
-            ThumbnailUploads.ContentTypeOf(query.Type),
-            ThumbnailUploads.MaxBytes).ToDto());
+        return signed switch
+        {
+            ApiError error => error,
+            SignedUpload upload => new ThumbnailUpload(
+                upload.Name,
+                upload.Url,
+                ThumbnailUploads.ContentTypeOf(query.Type),
+                ThumbnailUploads.MaxBytes).ToDto(),
+        };
     }
 }

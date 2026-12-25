@@ -51,7 +51,7 @@ internal static class QuestionDrafts
         out QuestionId question)
     {
         var version = DraftWithChapter(out chapter);
-        question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         return version;
     }
 
@@ -61,7 +61,7 @@ internal static class QuestionDrafts
         out QuestionId question)
     {
         var version = DraftWithQuestion(out chapter, out question);
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }
 }

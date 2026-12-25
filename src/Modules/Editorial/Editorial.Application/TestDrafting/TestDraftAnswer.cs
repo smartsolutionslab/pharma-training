@@ -11,7 +11,7 @@ public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestion> Ques
     /// Too few options or the wrong correct ones are accepted for the editor to fix, and so is a split over the chapters
     /// other than their quotas. Any other defect fails the whole answer.
     /// </summary>
-    public Result<IReadOnlyList<DraftedQuestion>, ApiError> ToDraftedQuestions(TestDraftRequest request)
+    public Result<IReadOnlyList<DraftedQuestion>> ToDraftedQuestions(TestDraftRequest request)
     {
         Ensure.That(request).IsNotNull();
 
@@ -48,9 +48,9 @@ public sealed record TestDraftAnswer(IReadOnlyList<TestDraftAnswerQuestion> Ques
         }
 
         IReadOnlyList<DraftedQuestion> questions = drafted;
-        return Success(questions);
+        return questions;
     }
 
-    private static Result<IReadOnlyList<DraftedQuestion>, ApiError> Malformed(TestDraftDefect defect) =>
-        Failure(CourseVersionFailures.AiTestDraftMalformed(defect));
+    private static Result<IReadOnlyList<DraftedQuestion>> Malformed(TestDraftDefect defect) =>
+        CourseVersionFailures.AiTestDraftMalformed(defect);
 }

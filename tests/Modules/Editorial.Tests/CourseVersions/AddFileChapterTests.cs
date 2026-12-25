@@ -41,8 +41,8 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
-        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.Value]);
+        added.ShouldSucceed();
+        version.Chapters.Select(chapter => chapter.Id.Value).ShouldBe([first.Value, added.ShouldSucceed()]);
         var chapter = version.Chapters[1];
         chapter.Kind.ShouldBe(ChapterKind.Pdf);
         chapter.Title.ShouldBe(ChapterTitle.From("Hygieneplan"));
@@ -64,9 +64,9 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        added.ShouldSucceed();
         var chapter = version.Chapters.ShouldHaveSingleItem();
-        chapter.Id.Value.ShouldBe(added.Value);
+        chapter.Id.Value.ShouldBe(added.ShouldSucceed());
         chapter.Kind.ShouldBe(ChapterKind.Video);
         chapter.File.ShouldBe(BlobReference.From(file));
         chapter.Duration.ShouldBe(VideoDuration.From(90));
@@ -94,7 +94,7 @@ public class AddFileChapterTests
             Command(version.Id, kind, file, Duration(kind)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        added.ShouldSucceed();
         version.Chapters.ShouldHaveSingleItem().File.ShouldBe(BlobReference.From(file));
     }
 
@@ -112,7 +112,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.invalid-chapter-file",
             HttpStatusCode.BadRequest);
         blobs.Lookups.ShouldBe(0);
@@ -133,7 +133,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.invalid-chapter-file",
             HttpStatusCode.BadRequest);
         store.Commits.ShouldBe(0);
@@ -149,7 +149,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.upload-not-found", HttpStatusCode.Conflict);
+        ShouldBeRefused(added.ShouldBeRefused(), "editorial.upload-not-found", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(1);
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -174,7 +174,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             because);
@@ -197,18 +197,18 @@ public class AddFileChapterTests
         var first = await Handler().HandleAsync(
             Command(version.Id, kind, file, Duration(kind)),
             TestContext.Current.CancellationToken);
-        first.IsSuccess.ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
+        first.ShouldSucceed();
 
         var second = await Handler().HandleAsync(
             Command(version.Id, kind, file, Duration(kind)),
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            second.IsFailure ? second.Error : null,
+            second.ShouldBeRefused(),
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "one blob is the file of one chapter of a version");
-        version.Chapters.ShouldHaveSingleItem().Id.Value.ShouldBe(first.Value);
+        version.Chapters.ShouldHaveSingleItem().Id.Value.ShouldBe(first.ShouldSucceed());
         store.Commits.ShouldBe(1);
     }
 
@@ -225,7 +225,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             "the declared content type is the uploader's word, not the file's");
@@ -245,7 +245,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        ShouldBeRefused(added.ShouldBeRefused(), "editorial.not-a-draft", HttpStatusCode.Conflict);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(chapter);
         store.Commits.ShouldBe(0);
     }
@@ -260,7 +260,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, IssuedName(version.Id, ".pdf")),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        ShouldBeRefused(added.ShouldBeRefused(), "editorial.not-a-draft", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(0);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(chapter);
         store.Commits.ShouldBe(0);
@@ -279,7 +279,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(added.IsFailure ? added.Error : null, "editorial.not-a-draft", HttpStatusCode.Conflict);
+        ShouldBeRefused(added.ShouldBeRefused(), "editorial.not-a-draft", HttpStatusCode.Conflict);
         blobs.Lookups.ShouldBe(0);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(chapter);
         store.Commits.ShouldBe(0);
@@ -295,7 +295,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         blobs.Lookups.ShouldBe(0);
@@ -313,7 +313,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "the copied chapter holds the file, which sits under the version it was copied from");
@@ -333,7 +333,7 @@ public class AddFileChapterTests
         var version = Draft();
         var holder = ChapterId.New();
         var file = BlobReference.From(IssuedName(version.Id, extension));
-        version.AddChapter(FileChapter(holder, kind, file)).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(FileChapter(holder, kind, file)) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
 
         var added = await Handler().HandleAsync(
@@ -341,7 +341,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.file-in-use",
             HttpStatusCode.Conflict,
             "another chapter of the version holds the file; the in-use check comes before the storage's");
@@ -370,7 +370,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        added.ShouldSucceed();
         reads.Read.ShouldHaveSingleItem().ShouldBe(
             content,
             "the extractor reads the whole uploaded file, not only its leading bytes");
@@ -394,9 +394,9 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Pdf, file),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        added.ShouldSucceed();
         var chapter = version.Chapters.ShouldHaveSingleItem();
-        chapter.Id.Value.ShouldBe(added.Value);
+        chapter.Id.Value.ShouldBe(added.ShouldSucceed());
         chapter.Extraction.ShouldBe(PdfTextExtraction.NoText);
         chapter.ExtractedText.ShouldBeNull();
         store.Commits.ShouldBe(1);
@@ -416,11 +416,11 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.pdf-readers-busy",
             HttpStatusCode.TooManyRequests,
             "every PDF reader is busy");
-        added.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
+        added.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(retryAt);
         version.Chapters.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -438,7 +438,7 @@ public class AddFileChapterTests
             Command(version.Id, ChapterKind.Video, file, VideoDuration.From(90)),
             TestContext.Current.CancellationToken);
 
-        added.IsSuccess.ShouldBeTrue(added.IsFailure ? added.Error.Code : string.Empty);
+        added.ShouldSucceed();
         reads.Read.ShouldBeEmpty();
         blobs.StartReads.ShouldBe(1, "only the video's leading bytes are read");
         var chapter = version.Chapters.ShouldHaveSingleItem();
@@ -462,7 +462,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             "fewer bytes than the file had when it was found are no file to record");
@@ -485,7 +485,7 @@ public class AddFileChapterTests
             TestContext.Current.CancellationToken);
 
         ShouldBeRefused(
-            added.IsFailure ? added.Error : null,
+            added.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest);
         reads.Read.ShouldBeEmpty();

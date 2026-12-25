@@ -28,7 +28,7 @@ public sealed class CourseContentSearchEndpoints : IEndpoint
             "/course-content/search",
             async (string? question, int? count, IDispatcher dispatcher, CancellationToken cancellationToken) =>
                 (await dispatcher.QueryAsync(
-                    new SearchCourseContent(question ?? string.Empty, count ?? DefaultCount),
+                    new SearchCourseContent(question, count ?? DefaultCount),
                     cancellationToken)).ToHttpResult())
             .RequireAuthorization()
             .RequireUserRateLimit(EditorialModelLimits.ContentSearch);

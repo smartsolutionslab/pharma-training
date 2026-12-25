@@ -29,15 +29,15 @@ public class ListCourseVersionsTests
             1,
             "Arbeitsschutz",
             EditorialCourseVersionStatus.Draft);
-        drafts.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
-        drafts.Value.TotalCount.ShouldBe(1);
+        drafts.ShouldSucceed().Items.ShouldHaveSingleItem().ShouldBe(expected);
+        drafts.ShouldSucceed().TotalCount.ShouldBe(1);
         var expectedEditorialCourseVersionSummaryDto = new EditorialCourseVersionSummaryDto(
             published.Id.Value,
             published.Course.Value,
             1,
             "Betäubungsmittel",
             EditorialCourseVersionStatus.Published);
-        publishedOnes.Value.Items.ShouldHaveSingleItem().ShouldBe(expectedEditorialCourseVersionSummaryDto);
+        publishedOnes.ShouldSucceed().Items.ShouldHaveSingleItem().ShouldBe(expectedEditorialCourseVersionSummaryDto);
     }
 
     [Fact]
@@ -50,16 +50,16 @@ public class ListCourseVersionsTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         store.Stored.AddRange([first, Draft("Zytostatika"), next, Draft("Arbeitsschutz")]);
 
         var listed = await new ListCourseVersionsHandler(store).HandleAsync(
             new ListCourseVersions(null, Page.First, PageSize.Default),
             TestContext.Current.CancellationToken);
 
-        listed.Value.Items.Select(version => (version.Title, version.Number)).ShouldBe(
+        listed.ShouldSucceed().Items.Select(version => (version.Title, version.Number)).ShouldBe(
             [("Arbeitsschutz", 1), ("Hygiene 2027", 2), ("Hygiene 2027", 1), ("Zytostatika", 1)]);
-        listed.Value.TotalCount.ShouldBe(4);
+        listed.ShouldSucceed().TotalCount.ShouldBe(4);
     }
 
     [Fact]
@@ -72,10 +72,10 @@ public class ListCourseVersionsTests
             new ListCourseVersions(CourseVersionStatus.Draft, PageOf(2), PageSizeOf(2)),
             TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldHaveSingleItem().Title.ShouldBe("Cleo");
-        page.Value.TotalCount.ShouldBe(3);
-        page.Value.Page.ShouldBe(2);
-        page.Value.PageSize.ShouldBe(2);
+        page.ShouldSucceed().Items.ShouldHaveSingleItem().Title.ShouldBe("Cleo");
+        page.ShouldSucceed().TotalCount.ShouldBe(3);
+        page.ShouldSucceed().Page.ShouldBe(2);
+        page.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public class ListCourseVersionsTests
                 new ListCourseVersions(null, Page.First, PageSize.Default),
                 TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldBeEmpty();
-        page.Value.TotalCount.ShouldBe(0);
+        page.ShouldSucceed().Items.ShouldBeEmpty();
+        page.ShouldSucceed().TotalCount.ShouldBe(0);
     }
 
     private static Page PageOf(int value) =>

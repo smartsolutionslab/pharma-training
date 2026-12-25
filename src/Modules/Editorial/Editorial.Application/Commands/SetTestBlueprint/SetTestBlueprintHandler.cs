@@ -10,9 +10,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class SetTestBlueprintHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<SetTestBlueprint, Result<Unit, ApiError>>
+    : ICommandHandler<SetTestBlueprint, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetTestBlueprint command,
         CancellationToken cancellationToken)
     {
@@ -23,7 +23,7 @@ public sealed class SetTestBlueprintHandler(
             command.Version,
             version => version
                 .SetBlueprint(command.Blueprint, command.Editor)
-                .MapError(error => CourseVersionFailures.From(error)),
+                .WithApiErrors(),
             cancellationToken);
     }
 }

@@ -5,9 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class RemoveThumbnailHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<RemoveThumbnail, Result<Unit, ApiError>>
+    : ICommandHandler<RemoveThumbnail, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RemoveThumbnail command,
         CancellationToken cancellationToken)
     {
@@ -16,7 +16,7 @@ public sealed class RemoveThumbnailHandler(
         return await versions.ChangeAsync(
             unitOfWork,
             command.Version,
-            version => version.RemoveThumbnail().MapError(error => CourseVersionFailures.From(error)),
+            version => version.RemoveThumbnail().WithApiErrors(),
             cancellationToken);
     }
 }

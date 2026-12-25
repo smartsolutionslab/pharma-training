@@ -164,9 +164,8 @@ public static class EditorialIntegrationEventMappings
             Ensure.That(readUrl).IsNotNull();
 
             var thumbnail = version.Thumbnail ?? throw new UnreachableException($"The version {version.Id.Value} has no thumbnail to release.");
-            var type = ThumbnailUploads.TypeOf(thumbnail).Match(
-                known => known,
-                () => throw new UnreachableException($"The thumbnail '{thumbnail.Value}' was signed though it has no thumbnail's extension."));
+            var type = ThumbnailUploads.TypeOf(thumbnail)
+                ?? throw new UnreachableException($"The thumbnail '{thumbnail.Value}' was signed though it has no thumbnail's extension.");
             return new CourseThumbnailReleasedV1(version.Id.Value, type.ToV1(), readUrl.Url, readUrl.ExpiresAt);
         }
     }

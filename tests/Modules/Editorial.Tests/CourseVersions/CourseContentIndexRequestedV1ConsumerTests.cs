@@ -76,7 +76,7 @@ public class CourseContentIndexRequestedV1ConsumerTests
     public async Task A_request_for_a_course_with_no_published_version_replaces_its_passages_with_none()
     {
         var retired = Published("Hygiene 2027");
-        retired.Retire(Author, Now).IsSuccess.ShouldBeTrue();
+        (retired.Retire(Author, Now) is Unit).ShouldBeTrue();
         store.Stored.Add(retired);
         store.Stored.Add(InReview("Lagerung 2027"));
 
@@ -96,8 +96,8 @@ public class CourseContentIndexRequestedV1ConsumerTests
         store.Stored.Add(successor);
         index.WhileReplacing = () =>
         {
-            published.Retire(Author, Now).IsSuccess.ShouldBeTrue();
-            successor.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+            (published.Retire(Author, Now) is Unit).ShouldBeTrue();
+            (successor.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         };
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => HandleAsync(published.Course));

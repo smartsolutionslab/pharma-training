@@ -34,7 +34,7 @@ public sealed class UploadEndpoints : IEndpoint
                     cancellationToken);
                 if (request is not { Kind: var kind } || !Enum.IsDefined(kind))
                 {
-                    return Result<EditorialChapterUploadDto, ApiError>.Failure(CourseVersionFailures.InvalidUploadKind()).ToHttpResult();
+                    return CourseVersionFailures.InvalidUploadKind().ToProblem();
                 }
 
                 return (await dispatcher.QueryAsync(

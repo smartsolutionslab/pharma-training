@@ -6,9 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class AddTextChapterHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<AddTextChapter, Result<Guid, ApiError>>
+    : ICommandHandler<AddTextChapter, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         AddTextChapter command,
         CancellationToken cancellationToken)
     {
@@ -19,10 +19,12 @@ public sealed class AddTextChapterHandler(
             command.Version,
             version => version
                 .AddChapter(Chapter.OfText(ChapterId.New(), command.Title, command.Text))
-                .MapError(error => CourseVersionFailures.From(error)),
+                .WithApiErrors(),
             cancellationToken);
-        if (added.IsFailure) return Failure(added.Error);
-
-        return Success(added.Value.Value);
+        return added switch
+        {
+            ApiError error => error,
+            ChapterId chapter => chapter.Value,
+        };
     }
 }
