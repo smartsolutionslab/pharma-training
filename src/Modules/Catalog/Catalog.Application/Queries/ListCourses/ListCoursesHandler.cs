@@ -22,7 +22,7 @@ public sealed class ListCoursesHandler(
         {
             // One lookup for the page, and a URL signed only for a version whose copy is recorded: a row means the copy is there.
             var thumbnails = await versions.FindThumbnailsAsync(
-                [.. page.Items.Select(version => version.Id)],
+                [.. page.Items.Select(version => version.Id.Value)],
                 cancellationToken);
             foreach (var thumbnail in thumbnails)
             {
@@ -34,7 +34,7 @@ public sealed class ListCoursesHandler(
         }
 
         var dtos = new PagedResult<CatalogCourseDto>(
-            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id)))],
+            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id.Value)))],
             page.TotalCount,
             page.Page,
             page.PageSize);

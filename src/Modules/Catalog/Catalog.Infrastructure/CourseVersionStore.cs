@@ -12,34 +12,34 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Infrastructure;
 public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersionStore
 {
     public Task<bool> ExistsAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersion>().AnyAsync(version => version.Id == courseVersionId, cancellationToken);
 
     public void Add(CourseVersion version) => context.Add(version);
 
     public Task<bool> IsRetiredAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersionRetirement>().AnyAsync(
-            retirement => retirement.CourseVersionId == courseVersionId,
+            retirement => retirement.Id == courseVersionId,
             cancellationToken);
 
     public void Add(CourseVersionRetirement retirement) => context.Add(retirement);
 
     public async Task<Option<CourseVersion>> FindAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()
-            .Include(version => version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId))
+            .Include(version => version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.Id))
             .SingleOrDefaultAsync(version => version.Id == courseVersionId, cancellationToken) is { } version
             ? Option<CourseVersion>.Some(version)
             : Option<CourseVersion>.None;
 
     public Task<bool> HasNewerVersionAsync(
-        Guid courseId,
-        int versionNumber,
+        CourseIdentifier courseId,
+        VersionNumber versionNumber,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersion>().AnyAsync(
             version => version.CourseId == courseId && version.VersionNumber > versionNumber,
@@ -57,7 +57,7 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
         var retirements = context.Set<CourseVersionRetirement>();
         // A course's current version is its highest, and the course is listed only while that one is not retired.
         var current = versions
-            .Where(version => !retirements.Any(retirement => retirement.CourseVersionId == version.Id))
+            .Where(version => !retirements.Any(retirement => retirement.Id == version.Id))
             .Where(version => !versions.Any(other => other.CourseId == version.CourseId && other.VersionNumber > version.VersionNumber));
         var total = await current.CountAsync(cancellationToken);
         var items = await current

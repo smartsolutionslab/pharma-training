@@ -31,27 +31,27 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
     public int ThumbnailQueries { get; private set; }
 
     public Task<bool> ExistsAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(version => version.Id == courseVersionId));
 
     public void Add(CourseVersion version) => addedVersions.Add(version);
 
     public Task<bool> IsRetiredAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Retirements.Any(retirement => retirement.CourseVersionId == courseVersionId));
+        Task.FromResult(Retirements.Any(retirement => retirement.Id == courseVersionId));
 
     public void Add(CourseVersionRetirement retirement) => addedRetirements.Add(retirement);
 
     public Task<Option<CourseVersion>> FindAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Id == courseVersionId) is { } version ? Option<CourseVersion>.Some(version) : Option<CourseVersion>.None);
 
     public Task<bool> HasNewerVersionAsync(
-        Guid courseId,
-        int versionNumber,
+        CourseIdentifier courseId,
+        VersionNumber versionNumber,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.Any(version => version.CourseId == courseId && version.VersionNumber > versionNumber));
 
@@ -61,10 +61,10 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
         CancellationToken cancellationToken)
     {
         List<CourseVersion> current = [.. Stored
-            .Where(version => !Retirements.Any(retirement => retirement.CourseVersionId == version.Id))
+            .Where(version => !Retirements.Any(retirement => retirement.Id == version.Id))
             .Where(version => !Stored.Any(other => other.CourseId == version.CourseId && other.VersionNumber > version.VersionNumber))
-            .OrderBy(version => version.Title, StringComparer.Ordinal)
-            .ThenBy(version => version.CourseId)];
+            .OrderBy(version => version.Title.Value, StringComparer.Ordinal)
+            .ThenBy(version => version.CourseId.Value)];
         List<CourseVersion> items = [.. current.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
         return Task.FromResult(new PagedResult<CourseVersion>(items, current.Count, page.Value, pageSize.Value));
     }

@@ -19,8 +19,8 @@ public class CourseVersionRetiredV1ConsumerTests
             TestContext.Current.CancellationToken);
 
         var retirement = store.Retirements.ShouldHaveSingleItem();
-        retirement.CourseVersionId.ShouldBe(courseVersionId);
-        retirement.CourseId.ShouldBe(courseId);
+        retirement.Id.Value.ShouldBe(courseVersionId);
+        retirement.CourseId.Value.ShouldBe(courseId);
         store.Commits.ShouldBe(2);
     }
 
@@ -34,7 +34,7 @@ public class CourseVersionRetiredV1ConsumerTests
         await consumer.HandleAsync(retired, TestContext.Current.CancellationToken);
         await consumer.HandleAsync(retired, TestContext.Current.CancellationToken);
 
-        store.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(retired.CourseVersionId);
+        store.Retirements.ShouldHaveSingleItem().Id.Value.ShouldBe(retired.CourseVersionId);
         store.Commits.ShouldBe(1);
     }
 
@@ -56,7 +56,7 @@ public class CourseVersionRetiredV1ConsumerTests
         await consumer.HandleAsync(first, TestContext.Current.CancellationToken);
         await consumer.HandleAsync(again, TestContext.Current.CancellationToken);
 
-        store.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
+        store.Retirements.ShouldHaveSingleItem().Id.Value.ShouldBe(courseVersionId);
         store.Commits.ShouldBe(1);
     }
 
@@ -70,7 +70,7 @@ public class CourseVersionRetiredV1ConsumerTests
         await new CourseVersionRetiredV1Consumer(store, store).HandleAsync(
             CourseVersionEvents.Retired(courseId, courseVersionId),
             TestContext.Current.CancellationToken);
-        store.Retirements.ShouldHaveSingleItem().CourseVersionId.ShouldBe(courseVersionId);
+        store.Retirements.ShouldHaveSingleItem().Id.Value.ShouldBe(courseVersionId);
         await PublishedVersions.PublishAsync(store, courseId, courseVersionId, 1, "Hygiene");
 
         var version = await new GetCourseVersionHandler(store, Substitute.For<IBlobUrls>()).HandleAsync(

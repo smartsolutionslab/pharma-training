@@ -12,12 +12,12 @@ public static class CourseVersionMappings
             Ensure.That(version).IsNotNull();
 
             return new CatalogCourseDto(
-                version.CourseId,
-                version.Id,
-                version.VersionNumber,
-                version.Title,
-                version.ValidityMonths,
-                version.Description,
+                version.CourseId.Value,
+                version.Id.Value,
+                version.VersionNumber.Value,
+                version.Title.Value,
+                version.ValidityMonths.Value,
+                version.Description?.Value,
                 thumbnailUrl);
         }
 
@@ -28,28 +28,32 @@ public static class CourseVersionMappings
         {
             Ensure.That(version).IsNotNull();
 
+            var chapters = version.Chapters
+                .OrderBy(chapter => chapter.Position.Value)
+                .ThenBy(chapter => chapter.Id.Value)
+                .Select(ToCatalogChapterDto);
             return new CatalogCourseVersionDto(
-                version.CourseId,
-                version.Id,
-                version.VersionNumber,
-                version.Title,
-                version.ValidityMonths,
+                version.CourseId.Value,
+                version.Id.Value,
+                version.VersionNumber.Value,
+                version.Title.Value,
+                version.ValidityMonths.Value,
                 status == CatalogCourseVersionStatus.Retired,
                 status,
-                [.. version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.ChapterId).Select(ToCatalogChapterDto)],
-                version.Description,
+                [.. chapters],
+                version.Description?.Value,
                 thumbnailUrl);
         }
     }
 
     private static CatalogChapterDto ToCatalogChapterDto(CourseChapter chapter) =>
         new(
-            chapter.ChapterId,
-            chapter.Position,
-            chapter.Title,
+            chapter.Id.Value,
+            chapter.Position.Value,
+            chapter.Title.Value,
             ToCatalogChapterKind(chapter.Kind),
-            chapter.VideoDurationSeconds,
-            chapter.Text);
+            chapter.VideoDurationSeconds?.Value,
+            chapter.Text?.Value);
 
     private static CatalogChapterKind ToCatalogChapterKind(ChapterKind kind) => kind switch
     {
