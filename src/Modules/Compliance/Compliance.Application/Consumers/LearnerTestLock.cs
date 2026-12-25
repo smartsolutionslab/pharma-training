@@ -7,7 +7,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.Consum
 
 /// <summary>
 /// Locks or unlocks the test of every active assignment of the learner's course, in every pharmacy, at the time the event
-/// counts as having happened (<see cref="EventTime"/>), and commits. Without an active assignment nothing is saved.
+/// counts as having happened (<see cref="EventTimeMappings"/>), and commits. Without an active assignment nothing is saved.
 /// </summary>
 public static class LearnerTestLock
 {

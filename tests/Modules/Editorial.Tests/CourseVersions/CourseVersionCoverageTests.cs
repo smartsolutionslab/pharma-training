@@ -32,7 +32,6 @@ public class CourseVersionCoverageTests
     [InlineData("replace a chapter")]
     [InlineData("remove a chapter")]
     [InlineData("reorder the chapters")]
-    [InlineData("rename")]
     [InlineData("set the blueprint")]
     [InlineData("apply an ai test draft")]
     [InlineData("add a question")]
@@ -215,15 +214,13 @@ public class CourseVersionCoverageTests
     }
 
     [Fact]
-    public void A_draft_is_renamed_and_given_a_blueprint()
+    public void A_draft_is_given_a_blueprint()
     {
         var version = Draft();
         var blueprint = new TestBlueprint(QuestionCount.From(5), ScorePercent.From(70), RecurrenceInterval.From(24));
 
-        version.Rename(CourseTitle.From("Hygiene 2028")).IsSuccess.ShouldBeTrue();
         version.SetBlueprint(blueprint, Author).IsSuccess.ShouldBeTrue();
 
-        version.Title.ShouldBe(CourseTitle.From("Hygiene 2028"));
         version.Blueprint.ShouldBe(blueprint);
     }
 
@@ -657,7 +654,6 @@ public class CourseVersionCoverageTests
             "replace a chapter" => version.ReplaceChapter(TextChapter(chapter, "Neu", "Neu: …"), Author).Error,
             "remove a chapter" => version.RemoveChapter(chapter).Error,
             "reorder the chapters" => version.ReorderChapters([chapter]).Error,
-            "rename" => version.Rename(CourseTitle.From("Anders")).Error,
             "set the blueprint" => version.SetBlueprint(TestBlueprint.Default, Author).Error,
             "apply an ai test draft" => version.ApplyAiTestDraft(
                 [SingleChoice(chapter)],

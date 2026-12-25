@@ -1,6 +1,6 @@
 # 0055: The generated samples are removed
 
-**Status:** Accepted (#507). Makes a scoped exception to ADR 0027 point 4 (a released error code is never removed).
+**Status:** Accepted (#507); extended to the Assistant module's probe and policy with #709, below. Makes a scoped exception to ADR 0027 point 4 (a released error code is never removed).
 Narrows, for the seven modules this project has, the sentences of AGENTS.md ("Module sample (base)", "Authorization:
 by role") and `docs/adr/fabric/backend-authorization-roles.md` that describe each module's sample, its
 `<module>.manage` policy and its `permissions/manage` probe. Relies on ADR 0005 (the deployed realm is imported once)
@@ -61,3 +61,11 @@ and ADR 0041 (an erasure leaves an account holding a staff role alone).
   carry them.
 - Stored `sample_created` events stay in Learning's and Assessment's event stores, readable through the sample types
   those two Domain projects keep; nothing reads them.
+
+## Amendment (#709): the Assistant's probe and policy go too
+
+The `assistant` module came later (ADR 0059) with the probe `GET /assistant/permissions/manage` and the policy
+`assistant.manage`. Only its own page asked the probe, to show an empty "Verwalten" heading, and nothing else named the
+policy. Both go as they did in the seven modules above: the route answers `404` and leaves the OpenAPI document,
+`AssistantPolicyNames` and `AssistantPolicies` stay as empty files, and `AssistantRoleTests`, which guarded only that
+policy, goes with it. The probe answered no error code of its own.

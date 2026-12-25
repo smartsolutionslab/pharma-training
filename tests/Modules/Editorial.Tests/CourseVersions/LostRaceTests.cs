@@ -113,16 +113,6 @@ public class LostRaceTests
         ShouldBeChanged(reordered.Error);
     }
 
-    [Fact]
-    public async Task A_unit_of_work_that_cannot_lose_a_race_commits_and_says_so()
-    {
-        IEditorialUnitOfWork unitOfWork = store;
-
-        (await unitOfWork.TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
-
-        store.Commits.ShouldBe(1);
-    }
-
     private void ShouldBeChanged(ApiError error)
     {
         error.ShouldBe(new CourseVersionChanged(version.Id.Value));

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
@@ -31,7 +32,8 @@ public class TestBlueprintMappingsTests
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
-        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -46,7 +48,8 @@ public class TestBlueprintMappingsTests
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
-        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 

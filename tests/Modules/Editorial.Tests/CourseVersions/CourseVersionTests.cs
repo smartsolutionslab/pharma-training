@@ -134,7 +134,7 @@ public class CourseVersionTests
         var version = Submitted(approveAll: true);
         version.Publish(Author, ReviewPolicy.SingleEditor, Now);
 
-        version.Rename(CourseTitle.From("Anders")).Error.ShouldBeOfType<NotADraft>();
+        version.Describe(CourseDescription.From("Anders")).Error.ShouldBeOfType<NotADraft>();
     }
 
     [Fact]

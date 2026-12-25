@@ -41,9 +41,10 @@
     <ProjectReference Include="../Services/*/Host/Host.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" ExcludeAssets="all" Private="false" />
   </ItemGroup>
 
-  <!-- Every module's Application and the contracts, built but neither referenced nor run: the broker grants each service's user
-       the exchanges of the events its consumers take and of its own module's events, which Wiring/MessagingTopology.cs reads
-       from these assemblies as metadata (docs/adr/0011). A new module's Application matches the glob; nothing lists one. -->
+  <!-- Every module's Application and the contracts, built but neither referenced nor run: every event has a topic
+       and every module that consumes it a subscription, which Wiring/MessagingTopology.cs reads from these assemblies as
+       metadata, and what each service may send and receive (docs/adr/0053). A new module's Application matches the glob;
+       nothing lists one. -->
   <ItemGroup>
     <ProjectReference Include="../Modules/*/*.Application/*.Application.csproj;../Contracts/Contracts.csproj" ReferenceOutputAssembly="false" Private="false" IsAspireProjectResource="false" OutputItemType="MessagingAssembly" />
   </ItemGroup>

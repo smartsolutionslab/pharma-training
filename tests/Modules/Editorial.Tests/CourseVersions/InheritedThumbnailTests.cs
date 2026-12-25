@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
@@ -42,7 +43,8 @@ public class InheritedThumbnailTests
             urls,
             new InMemoryBlobWrites(),
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(next.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
@@ -69,7 +71,8 @@ public class InheritedThumbnailTests
             urls,
             new InMemoryBlobWrites(),
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
@@ -84,7 +87,8 @@ public class InheritedThumbnailTests
         version.SetThumbnail(BlobReference.From($"course-versions/{version.Id.Value:D}/thumbnails/{Guid.CreateVersion7():D}.svg")).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 

@@ -272,7 +272,7 @@ public class SubmitAttemptTests
     /// announcements, so they are stored together or not at all: one for each event the submit stores, keyed on the
     /// examination's stream and the version Marten stores the event at (the examination's version before the save plus its
     /// place among the pending events). A pass marks its AttemptSubmitted too, whose announcement is the pass's TestPassedV1,
-    /// so the sweep of failures never finds it.
+    /// so the sweep of failures of a release before #709 never finds it.
     /// </summary>
     [Fact]
     public async Task A_passing_submit_records_its_announcement_in_the_same_commit()

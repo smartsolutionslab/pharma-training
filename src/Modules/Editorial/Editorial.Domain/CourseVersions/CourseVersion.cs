@@ -100,21 +100,9 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
     /// <summary>
     /// The next version of a published one: a copy of its chapters and questions with new ids. Approved questions
-    /// stay approved until their chapter, they themselves or the test's settings change. Internal, for the Domain's tests:
-    /// every caller outside the Domain drafts through the overload told which reviewers are erased (#115).
-    /// </summary>
-    internal Result<CourseVersion, DomainError> DraftNext(
-        CourseVersionId id,
-        PersonId editor,
-        Func<ChapterId> newChapterId,
-        Func<QuestionId> newQuestionId,
-        Func<AnswerOptionId> newOptionId) =>
-        DraftNext(id, editor, newChapterId, newQuestionId, newOptionId, new HashSet<PersonId>());
-
-    /// <summary>
-    /// <see cref="DraftNext(CourseVersionId, PersonId, Func{ChapterId}, Func{QuestionId}, Func{AnswerOptionId})"/>, leaving
-    /// out the names of <paramref name="erasedReviewers"/> (#115): a question one of them approved is copied approved,
-    /// under their id, without the name kept beside it.
+    /// stay approved until their chapter, they themselves or the test's settings change. It leaves out the names of
+    /// <paramref name="erasedReviewers"/> (#115): a question one of them approved is copied approved, under their id,
+    /// without the name kept beside it.
     /// </summary>
     public Result<CourseVersion, DomainError> DraftNext(
         CourseVersionId id,
@@ -262,16 +250,6 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         var byId = chapters.ToDictionary(chapter => chapter.Id);
         chapters.Clear();
         chapters.AddRange(order.Select(id => byId[id]));
-        return Success(Unit.Value);
-    }
-
-    public Result<Unit, DomainError> Rename(CourseTitle title)
-    {
-        Ensure.That(title).IsNotNull();
-
-        if (!IsDraft) return Failure(CourseVersionErrors.NotADraft(Id, Status));
-
-        Title = title;
         return Success(Unit.Value);
     }
 

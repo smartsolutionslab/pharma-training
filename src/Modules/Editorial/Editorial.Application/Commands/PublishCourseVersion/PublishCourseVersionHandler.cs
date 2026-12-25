@@ -4,7 +4,6 @@ using SmartSolutionsLab.PharmaTraining.Contracts.Editorial;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Commands.PublishCourseVersion;
 
@@ -33,7 +32,7 @@ public sealed class PublishCourseVersionHandler(
     IBlobWrites writes,
     ReviewSettings review,
     TimeProvider time,
-    ILogger<PublishCourseVersionHandler>? logger = null)
+    ILogger<PublishCourseVersionHandler> logger)
     : ICommandHandler<PublishCourseVersion, Result<Unit, ApiError>>
 {
     public async Task<Result<Unit, ApiError>> HandleAsync(
@@ -69,7 +68,7 @@ public sealed class PublishCourseVersionHandler(
             version,
             writes,
             urls,
-            logger ?? NullLogger<PublishCourseVersionHandler>.Instance,
+            logger,
             cancellationToken);
         await announcement.PublishAsync(unitOfWork);
         await unitOfWork.PublishAsync(new CourseContentIndexRequestedV1(version.Course.Value));

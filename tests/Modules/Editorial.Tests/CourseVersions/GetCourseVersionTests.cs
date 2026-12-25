@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using System.Net;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
@@ -20,7 +21,8 @@ public class GetCourseVersionTests
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
-        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -62,7 +64,8 @@ public class GetCourseVersionTests
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
-        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -73,7 +76,10 @@ public class GetCourseVersionTests
     public async Task An_unknown_id_and_the_empty_guid_are_not_found()
     {
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
-        var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore(), fakeBlobUrls);
+        var handler = new GetCourseVersionHandler(
+            new InMemoryCourseVersionStore(),
+            fakeBlobUrls,
+            NullLogger<GetCourseVersionHandler>.Instance);
 
         var unknown = await handler.HandleAsync(
             new GetCourseVersion(Guid.CreateVersion7()),

@@ -138,7 +138,8 @@ public class RepublishCourseDetailsTests
             publishUrls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
     }

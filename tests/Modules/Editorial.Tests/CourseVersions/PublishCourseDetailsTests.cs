@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Contracts;
@@ -160,7 +161,8 @@ public class PublishCourseDetailsTests
             signer,
             new InMemoryBlobWrites(),
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
@@ -218,5 +220,12 @@ public class PublishCourseDetailsTests
         version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
     }
 
-    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(store, store, urls, writes, review, time);
+    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(
+        store,
+        store,
+        urls,
+        writes,
+        review,
+        time,
+        NullLogger<PublishCourseVersionHandler>.Instance);
 }

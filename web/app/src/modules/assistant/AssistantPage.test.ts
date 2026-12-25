@@ -12,9 +12,6 @@ import AssistantPage from './AssistantPage.vue';
 // page gives its agent panel that pharmacy as the run's AG-UI state, read as each run starts; with none selected, the
 // run carries no pharmacy. The panel itself is the real one, posting to a fetch the test answers.
 
-// The page's permission probe has its own test (useCanManage.test.ts); here it refuses, so the page shows the panel only.
-vi.mock('./useCanManage', () => ({ useCanManage: () => 'refused' }));
-
 // The signed-in user's token, as src/auth/accessToken reads it for every call to the host.
 vi.mock('@/auth/accessToken', () => ({ accessToken: () => 'token-of-developer' }));
 

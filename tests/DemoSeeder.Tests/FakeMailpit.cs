@@ -22,6 +22,7 @@ public sealed class FakeMailpit(FakeTimeProvider time)
         string subject,
         string text)
     {
+        // A tick apart, so the newest mail is newest even when the clock stands still.
         var caughtMail = new CaughtMail(
             Guid.CreateVersion7().ToString("N")[..22],
             to,

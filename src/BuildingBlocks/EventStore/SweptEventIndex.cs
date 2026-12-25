@@ -9,7 +9,8 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 /// (#337): a plain build holds a SHARE lock on <c>mt_events</c> for as long as it reads the table, and appends from the
 /// replicas still running during a rolling deploy would wait for it. A concurrent build that fails leaves an invalid index
 /// of its name behind, which <c>if not exists</c> would keep for good, so a run first drops an invalid one. The lock waits
-/// of both are bounded by the runner's setting <see cref="IndexLockTimeout"/> (#351, #359).
+/// of both are bounded by the runner's setting <see cref="IndexLockTimeout"/> (#351, #359). The index of a type no sweep
+/// reads any more is dropped the same way (#709).
 /// </summary>
 public sealed class SweptEventIndex
 {
@@ -57,7 +58,7 @@ public sealed class SweptEventIndex
     /// <summary>Answers whether an index of this name exists and is invalid, as a concurrent build that failed leaves it.</summary>
     public string IsInvalidQuery { get; }
 
-    /// <summary>Drops the index without stopping the writers of <c>mt_events</c>; a run sends it only for an invalid one.</summary>
+    /// <summary>Drops the index without stopping the writers of <c>mt_events</c>; a run sends it for an invalid one and for a retired one.</summary>
     public string DropStatement { get; }
 
     /// <summary>The index's name for the events of <paramref name="storedType"/>.</summary>

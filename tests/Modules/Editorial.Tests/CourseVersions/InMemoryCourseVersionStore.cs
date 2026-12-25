@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
@@ -189,6 +190,16 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         Commits++;
         return Task.CompletedTask;
     }
+
+    /// <summary>Commits; nothing in memory can lose a race.</summary>
+    public async Task<Result<Unit, LostRace>> TryCommitAsync(CancellationToken cancellationToken)
+    {
+        await CommitAsync(cancellationToken);
+        return Success(Unit.Value);
+    }
+
+    /// <summary>Nothing to roll back: no transaction is ever open.</summary>
+    public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task CommitOneOfSeveralAsync(CancellationToken cancellationToken)
     {
