@@ -49,7 +49,7 @@ public sealed class ConfirmedCommandTests
         var call = request.ToolCall.ShouldBeOfType<FunctionCallContent>();
         call.CallId.ShouldBe(CallId);
         call.Name.ShouldBe(ToolName);
-        call.Arguments.ShouldNotBeNull()["text"]?.ToString().ShouldBe("one two three");
+        call.Arguments.ShouldNotBeNull()["text"].ShouldNotBeNull().ToString().ShouldBe("one two three");
         handler.Received.ShouldBeEmpty();
     }
 
@@ -217,7 +217,7 @@ public sealed class ConfirmedCommandTests
             [with(new Dictionary<string, object?> { ["text"] = "one two three" })],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: RecordWords");
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: RecordWords");
         handler.Received.ShouldBeEmpty();
     }
 

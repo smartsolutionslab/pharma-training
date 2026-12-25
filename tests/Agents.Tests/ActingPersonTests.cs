@@ -33,7 +33,7 @@ public sealed class ActingPersonTests
             [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7(), ["ReadBy"] = Guid.CreateVersion7() })],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldBe($"{subject} read a b");
+        answer.ShouldNotBeNull().ToString().ShouldBe($"{subject} read a b");
         dispatcher.Requests.OfType<WordsReadBy>().ShouldHaveSingleItem().ReadBy.ShouldBe(Reader.From(subject));
     }
 
@@ -49,7 +49,7 @@ public sealed class ActingPersonTests
             [with(new Dictionary<string, object?> { ["text"] = "a b" })],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldBe($"{subject} read a b");
+        answer.ShouldNotBeNull().ToString().ShouldBe($"{subject} read a b");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class ActingPersonTests
             [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() })],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         dispatcher.Requests.ShouldBeEmpty();
     }
 
@@ -77,7 +77,7 @@ public sealed class ActingPersonTests
             [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() })],
             TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         dispatcher.Requests.ShouldBeEmpty();
     }
 
@@ -104,7 +104,7 @@ public sealed class ActingPersonTests
             TestContext.Current.CancellationToken);
 
         tool.JsonSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name).ShouldBe(["text"]);
-        answer?.ToString().ShouldBe($"{subject} read a b");
+        answer.ShouldNotBeNull().ToString().ShouldBe($"{subject} read a b");
         dispatcher.Requests.OfType<WordsReadByGuid>().ShouldHaveSingleItem().ReadBy.ShouldBe(subject);
     }
 

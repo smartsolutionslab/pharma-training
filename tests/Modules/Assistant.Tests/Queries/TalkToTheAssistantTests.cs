@@ -249,7 +249,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("search_course_content");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 
@@ -309,7 +309,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("list_my_open_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await myAssignments.DidNotReceiveWithAnyArgs().ListOpenCoursesAsync(
             default,
             default!,
@@ -384,7 +384,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("list_team_overdue_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await teamCompliance.DidNotReceiveWithAnyArgs().ListOverdueCoursesAsync(
             default,
             default!,
@@ -437,7 +437,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("list_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await courseCatalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(
             default!,
             default!,
