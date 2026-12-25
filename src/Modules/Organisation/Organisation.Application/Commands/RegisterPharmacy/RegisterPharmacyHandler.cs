@@ -23,19 +23,19 @@ public sealed class RegisterPharmacyHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.FounderEmail.IsVerified) return Failure(PharmacyFailures.EmailNotVerified());
+        if (!command.FounderEmail.IsVerified) return PharmacyFailures.EmailNotVerified();
 
         var held = await erasures.HoldPersonAsync(command.Founder, cancellationToken);
         if (held.IsFailure)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(ErasureFailures.LostRace(held.Error));
+            return ErasureFailures.LostRace(held.Error);
         }
 
         if ((await erasures.FindPendingForAsync(command.Founder, cancellationToken)).HasValue)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(ErasureFailures.Pending());
+            return ErasureFailures.Pending();
         }
 
         var now = Timestamp.From(time.GetUtcNow());
@@ -61,6 +61,6 @@ public sealed class RegisterPharmacyHandler(
         }
 
         await unitOfWork.CommitAsync(cancellationToken);
-        return Success(pharmacy.Id.Value);
+        return pharmacy.Id.Value;
     }
 }

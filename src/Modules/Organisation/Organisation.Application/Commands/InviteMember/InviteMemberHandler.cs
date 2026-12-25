@@ -34,24 +34,24 @@ public sealed class InviteMemberHandler(
         Ensure.That(command).IsNotNull();
 
         var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
+        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
 
         var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         // Held before the lookup and before the recipient and sender rows, in the erasure's lock order (#513).
         var held = await erasures.HoldAddressesAsync([command.Email], cancellationToken);
         if (held.IsFailure)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value));
+            return PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value);
         }
 
         if (await erasures.IsPendingForAddressAsync(command.Pharmacy, command.Email, cancellationToken))
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(ErasureFailures.Pending());
+            return ErasureFailures.Pending();
         }
 
         // The whole operation (its mail limits, its request time and expiry) runs on the database's clock, which every
@@ -69,7 +69,7 @@ public sealed class InviteMemberHandler(
         {
             // Ends the transaction that holds the address now, as every refusal after the hold does (#513's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.From(invited.Error));
+            return PharmacyFailures.From(invited.Error);
         }
 
         // Counted on the address and the sender in the same commit as the pharmacy (docs/adr/0004).
@@ -88,7 +88,7 @@ public sealed class InviteMemberHandler(
             // Ends the transaction the count opened now, so a request waiting for a row it held goes on at once rather
             // than when the scope disposes the context (docs/adr/0004).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(counted.Error);
+            return counted.Error;
         }
 
         foreach (var requested in pharmacy.DomainEvents.OfType<MemberInvited>())
@@ -102,9 +102,9 @@ public sealed class InviteMemberHandler(
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
+            return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
         }
 
-        return Success(invited.Value.Value);
+        return invited.Value.Value;
     }
 }

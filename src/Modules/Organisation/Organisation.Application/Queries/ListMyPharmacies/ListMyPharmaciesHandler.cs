@@ -19,6 +19,6 @@ public sealed class ListMyPharmaciesHandler(IPharmacyStore pharmacies)
             cancellationToken);
         List<MyPharmacyDto> items = [.. page.Items.SelectMany(pharmacy => pharmacy.ActiveMembershipOf(query.Person)
             .Match<IEnumerable<MyPharmacyDto>>(membership => [pharmacy.ToMyPharmacyDto(membership)], () => []))];
-        return Success(new PagedResult<MyPharmacyDto>(items, page.TotalCount, page.Page, page.PageSize));
+        return new PagedResult<MyPharmacyDto>(items, page.TotalCount, page.Page, page.PageSize);
     }
 }

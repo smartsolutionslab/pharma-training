@@ -14,11 +14,11 @@ public sealed class GetErasureHandler(IErasureStore erasures) : IQueryHandler<Ge
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return Failure(ErasureFailures.NotFound(query.Id));
+        if (query.Id == Guid.Empty) return ErasureFailures.NotFound(query.Id);
 
         var found = await erasures.FindAsync(ErasureId.From(query.Id), cancellationToken);
-        if (!found.HasValue) return Failure(ErasureFailures.NotFound(query.Id));
+        if (found is not { } foundValue) return ErasureFailures.NotFound(query.Id);
 
-        return Success(found.Value.ToDto());
+        return foundValue.ToDto();
     }
 }

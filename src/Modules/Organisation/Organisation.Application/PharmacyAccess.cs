@@ -21,11 +21,11 @@ public static class PharmacyAccess
             Ensure.That(person).IsNotNull();
 
             var membership = pharmacy.ActiveMembershipOf(person);
-            if (!membership.HasValue) return Failure(PharmacyFailures.NotFound(pharmacy.Id.Value));
+            if (!membership.HasValue) return PharmacyFailures.NotFound(pharmacy.Id.Value);
 
-            if (!membership.Value.Role.Grants(capability)) return Failure(PharmacyFailures.CapabilityMissing());
+            if (!membership.Value.Role.Grants(capability)) return PharmacyFailures.CapabilityMissing();
 
-            return Success(membership.Value);
+            return membership.Value;
         }
     }
 }

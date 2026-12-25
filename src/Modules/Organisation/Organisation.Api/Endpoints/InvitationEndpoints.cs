@@ -151,7 +151,7 @@ public sealed class InvitationEndpoints : IEndpoint
             {
                 // Who accepts comes from the token alone, never from the body.
                 var caller = CallerClaims.Of(user);
-                if (!caller.HasValue)
+                if (caller is not { } callerValue)
                 {
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
                 }
@@ -162,8 +162,8 @@ public sealed class InvitationEndpoints : IEndpoint
                 }
 
                 // The verified address is the only proof that the caller is the invitee; the use case refuses an unverified one.
-                var email = caller.Value.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
-                var command = new AcceptInvitation(token, caller.Value.Person, caller.Value.Name, email);
+                var email = callerValue.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
+                var command = new AcceptInvitation(token, callerValue.Person, callerValue.Name, email);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization()
             .RequireUserRateLimit(OrganisationLimits.AcceptInvitation);

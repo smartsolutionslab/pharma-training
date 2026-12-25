@@ -25,7 +25,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        changed.IsSuccess.ShouldBeTrue();
+        (changed is Unit).ShouldBeTrue();
         changed.Value.ShouldBe(Unit.Value);
         pharmacy.Membership(anna).JobFunction.ShouldBe(JobFunction.Pka);
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Employee);
@@ -62,7 +62,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        same.IsSuccess.ShouldBeTrue();
+        (same is Unit).ShouldBeTrue();
         pharmacy.Membership(anna).Version.ShouldBe(MembershipVersion.First);
         store.Published.ShouldBeEmpty();
     }
@@ -78,7 +78,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.last-manager");
         pharmacy.Membership(founder).Version.ShouldBe(MembershipVersion.First);
         store.Published.ShouldBeEmpty();
@@ -98,7 +98,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pka, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        lost.IsSuccess.ShouldBeFalse();
+        (lost is ApiError).ShouldBeTrue();
         lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
         lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Published.ShouldBeEmpty();
@@ -117,7 +117,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, anna, Owner, JobFunction.Pta, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        promoted.IsSuccess.ShouldBeTrue();
+        (promoted is Unit).ShouldBeTrue();
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Manager);
         store.Commits.ShouldBe(1);
     }
@@ -133,7 +133,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.last-manager");
         refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(founder).Role.ShouldBe(MembershipRole.Manager);
@@ -154,7 +154,7 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        stepped.IsSuccess.ShouldBeTrue();
+        (stepped is Unit).ShouldBeTrue();
         pharmacy.Membership(founder).Role.ShouldBe(MembershipRole.Employee);
         store.Commits.ShouldBe(1);
     }
@@ -176,8 +176,8 @@ public class ChangeMembershipTests
             new ChangeMembership(pharmacy.Id, founder, Owner, JobFunction.Pharmacist, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
 
-        same.IsSuccess.ShouldBeTrue();
-        stillManager.IsSuccess.ShouldBeTrue();
+        (same is Unit).ShouldBeTrue();
+        (stillManager is Unit).ShouldBeTrue();
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
     }

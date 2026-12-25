@@ -40,7 +40,7 @@ public sealed class InvitationRecipientStore(OrganisationDbContext context) : II
             """,
             $"SELECT 1 AS \"Value\" FROM organisation.invitation_recipients WHERE id = {missing.Id.Value} FOR UPDATE",
             cancellationToken);
-        if (held.IsFailure) return Failure(held.Error);
+        if (held.IsFailure) return held.Error;
 
         return Success(await context.Set<InvitationRecipient>().SingleAsync(
             recipient => recipient.Id == missing.Id,

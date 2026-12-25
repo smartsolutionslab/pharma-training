@@ -24,7 +24,7 @@ public class RevokeInvitationTests
             new RevokeInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        revoked.IsSuccess.ShouldBeTrue();
+        (revoked is Unit).ShouldBeTrue();
         var membership = pharmacy.Membership(invitation);
         membership.Status.ShouldBe(MembershipStatus.Revoked);
         membership.InvitationLinks.ShouldBeEmpty();
@@ -41,9 +41,9 @@ public class RevokeInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var revoked = TestPharmacies.Invite(pharmacy, "revoked@example.org");
-        pharmacy.RevokeInvitation(revoked).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(revoked) is Unit).ShouldBeTrue();
         var ended = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
-        pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         var elsewhere = TestPharmacies.Invite(
             TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store),
@@ -57,7 +57,7 @@ public class RevokeInvitationTests
                 new RevokeInvitation(pharmacy.Id, membership, Owner),
                 TestContext.Current.CancellationToken);
 
-            refused.IsSuccess.ShouldBeFalse($"{membership} was revoked");
+            (refused is ApiError).ShouldBeTrue($"{membership} was revoked");
             refused.Error.Code.ShouldBe("organisation.no-open-invitation");
             refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         }
@@ -83,10 +83,10 @@ public class RevokeInvitationTests
             new RevokeInvitation(pharmacy.Id, invitation, Ben),
             TestContext.Current.CancellationToken);
 
-        employee.IsSuccess.ShouldBeFalse("an employee revoked an invitation");
+        (employee is ApiError).ShouldBeTrue("an employee revoked an invitation");
         employee.Error.Code.ShouldBe("organisation.capability-missing");
         employee.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
-        stranger.IsSuccess.ShouldBeFalse("a stranger revoked an invitation");
+        (stranger is ApiError).ShouldBeTrue("a stranger revoked an invitation");
         stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
         stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
@@ -106,7 +106,7 @@ public class RevokeInvitationTests
             new RevokeInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        lost.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
+        (lost is ApiError).ShouldBeTrue("the lost commit was answered as a success");
         lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
         lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);

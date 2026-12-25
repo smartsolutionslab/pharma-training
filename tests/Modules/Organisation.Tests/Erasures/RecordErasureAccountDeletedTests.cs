@@ -33,7 +33,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        recorded.IsSuccess.ShouldBeTrue();
+        (recorded is Unit).ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start.AddHours(3)));
         erasure.Person.ShouldBeNull("recording the account's step forgets the person (#539)");
         store.Commits.ShouldBe(1);
@@ -50,7 +50,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-account-exists");
         refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
@@ -69,7 +69,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        recorded.IsSuccess.ShouldBeTrue();
+        (recorded is Unit).ShouldBeTrue();
         erasure.Steps.Single(step => step.Module == ErasureModule.Keycloak).CompletedAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(0);
         await accounts.DidNotReceiveWithAnyArgs().FindAsync(default!, TestContext.Current.CancellationToken);
@@ -84,7 +84,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(unknown),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.ShouldBe(ErasureFailures.NotFound(unknown.Value));
         store.Commits.ShouldBe(0);
     }
@@ -104,7 +104,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-person-unknown");
         refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
@@ -128,7 +128,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-confirmation-pending");
         refused.Error.Status.ShouldBe(System.Net.HttpStatusCode.Conflict);
         erasure.HasCompleted(ErasureModule.Keycloak).ShouldBeFalse();
@@ -148,7 +148,7 @@ public class RecordErasureAccountDeletedTests
             new RecordErasureAccountDeleted(erasure.Id),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.concurrent-save");
     }
 

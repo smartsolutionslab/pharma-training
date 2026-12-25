@@ -68,16 +68,16 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
         {
             MailDay = UtcDay.Of(now);
             MailsThatDay = InvitationMailCount.Zero.Next();
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         if (MailsThatDay.Value >= cap.Value)
         {
-            return Failure(InvitationSenderErrors.TooManyToday(Id, counted.Value.Next().Start, now));
+            return InvitationSenderErrors.TooManyToday(Id, counted.Value.Next().Start, now);
         }
 
         MailsThatDay = MailsThatDay.Next();
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>

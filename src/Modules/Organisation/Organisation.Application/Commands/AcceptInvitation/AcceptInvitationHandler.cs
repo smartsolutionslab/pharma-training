@@ -27,20 +27,20 @@ public sealed class AcceptInvitationHandler(
         Ensure.That(command).IsNotNull();
 
         // Before the link is looked up, so an unverified account learns nothing about it.
-        if (!command.Email.IsVerified) return Failure(PharmacyFailures.EmailNotVerified());
+        if (!command.Email.IsVerified) return PharmacyFailures.EmailNotVerified();
 
         // Before the link is looked up too, so the refusal reveals nothing about it (#513).
         var held = await erasures.HoldPersonAsync(command.Person, cancellationToken);
         if (held.IsFailure)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.InvitationLostRace(held.Error));
+            return PharmacyFailures.InvitationLostRace(held.Error);
         }
 
         if ((await erasures.FindPendingForAsync(command.Person, cancellationToken)).HasValue)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(ErasureFailures.Pending());
+            return ErasureFailures.Pending();
         }
 
         var found = await pharmacies.LoadByInvitationAsync(InvitationTokenHash.Of(command.Token), cancellationToken);
@@ -48,7 +48,7 @@ public sealed class AcceptInvitationHandler(
         if (!found.HasValue)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.InvitationLinkNotFound());
+            return PharmacyFailures.InvitationLinkNotFound();
         }
 
         // Read only once the link is found, so an unverified account or an unknown link costs no clock read.
@@ -58,7 +58,7 @@ public sealed class AcceptInvitationHandler(
         if (accepted.IsFailure)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.From(accepted.Error));
+            return PharmacyFailures.From(accepted.Error);
         }
 
         foreach (var started in pharmacy.DomainEvents.OfType<MembershipStarted>())
@@ -71,9 +71,9 @@ public sealed class AcceptInvitationHandler(
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.InvitationLostRace(saved.Error));
+            return PharmacyFailures.InvitationLostRace(saved.Error);
         }
 
-        return Success(pharmacy.Id.Value);
+        return pharmacy.Id.Value;
     }
 }

@@ -109,7 +109,7 @@ public class PharmacyCoverageTests
         var token = Token();
         var membership = Invite(pharmacy, AnnaMail, token);
 
-        pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
 
         var revoked = pharmacy.Memberships.Single(m => m.Id == membership);
         revoked.Status.ShouldBe(MembershipStatus.Revoked);
@@ -141,13 +141,13 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         pharmacy.RevokeInvitation(Invite(pharmacy, AnnaMail));
 
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var membership = Invite(pharmacy, AnnaMail);
 
-        pharmacy.RenewInvitation(membership, Now.PlusDays(20), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        (pharmacy.RenewInvitation(membership, Now.PlusDays(20), InvitationMailLimits.Default) is Unit).ShouldBeTrue();
 
         pharmacy.DomainEvents.OfType<MemberInvited>().Last()
             .ShouldBe(new MemberInvited(pharmacy.Id, membership, Now.PlusDays(20 + Pharmacy.InvitationValidityDays)));
@@ -213,7 +213,7 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var anna = Join(pharmacy);
 
-        pharmacy.EndMembership(anna, Now.PlusDays(5)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(anna, Now.PlusDays(5)) is Unit).ShouldBeTrue();
 
         var ended = pharmacy.Memberships.Single(m => m.Id == anna);
         ended.Status.ShouldBe(MembershipStatus.Ended);
@@ -232,7 +232,7 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var anna = Join(pharmacy);
 
-        pharmacy.ChangeMembership(anna, JobFunction.Pka, MembershipRole.Manager).IsSuccess.ShouldBeTrue();
+        (pharmacy.ChangeMembership(anna, JobFunction.Pka, MembershipRole.Manager) is Unit).ShouldBeTrue();
 
         var changed = pharmacy.Memberships.Single(m => m.Id == anna);
         changed.JobFunction.ShouldBe(JobFunction.Pka);
@@ -255,7 +255,7 @@ public class PharmacyCoverageTests
         var pharmacy = Register();
         var anna = Join(pharmacy);
 
-        pharmacy.ChangeMembership(anna, JobFunction.Pta, MembershipRole.Employee).IsSuccess.ShouldBeTrue();
+        (pharmacy.ChangeMembership(anna, JobFunction.Pta, MembershipRole.Employee) is Unit).ShouldBeTrue();
 
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldBeEmpty();
     }
@@ -278,7 +278,7 @@ public class PharmacyCoverageTests
         var founder = pharmacy.Memberships.Single().Id;
         Join(pharmacy, MembershipRole.Manager);
 
-        pharmacy.ChangeMembership(founder, JobFunction.Pharmacist, MembershipRole.Employee).IsSuccess.ShouldBeTrue();
+        (pharmacy.ChangeMembership(founder, JobFunction.Pharmacist, MembershipRole.Employee) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -345,7 +345,7 @@ public class PharmacyCoverageTests
             InvitationMailLimits.Default).Value;
         if (token is not null)
         {
-            pharmacy.IssueInvitationLink(membership, token, Now).IsSuccess.ShouldBeTrue();
+            (pharmacy.IssueInvitationLink(membership, token, Now) is Timestamp).ShouldBeTrue();
         }
 
         return membership;
@@ -357,7 +357,7 @@ public class PharmacyCoverageTests
     {
         var token = Token();
         var membership = Invite(pharmacy, AnnaMail, token, role);
-        pharmacy.AcceptInvitation(token, Anna, AnnaName, AnnaMail, Now).IsSuccess.ShouldBeTrue();
+        (pharmacy.AcceptInvitation(token, Anna, AnnaName, AnnaMail, Now) is Unit).ShouldBeTrue();
         return membership;
     }
 

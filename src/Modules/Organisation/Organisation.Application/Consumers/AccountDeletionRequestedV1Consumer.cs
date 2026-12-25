@@ -36,13 +36,13 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
 
         var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
-        if (!found.HasValue)
+        if (found is not { } foundValue)
         {
             ErasureGone(logger, message.ErasureId);
             return;
         }
 
-        var erasure = found.Value;
+        var erasure = foundValue;
         if (erasure.HasCompleted(ErasureModule.Keycloak))
         {
             AlreadyDeleted(logger, message.ErasureId);

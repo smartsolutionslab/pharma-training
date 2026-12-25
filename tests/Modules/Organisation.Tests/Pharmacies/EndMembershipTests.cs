@@ -27,7 +27,7 @@ public class EndMembershipTests
         var ended = await new EndMembershipHandler(store, store, time)
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
-        ended.IsSuccess.ShouldBeTrue();
+        (ended is Unit).ShouldBeTrue();
         ended.Value.ShouldBe(Unit.Value);
         var membership = pharmacy.Membership(anna);
         membership.Status.ShouldBe(MembershipStatus.Ended);
@@ -48,7 +48,7 @@ public class EndMembershipTests
             new EndMembership(pharmacy.Id, founder, Owner),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.last-manager");
         refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
@@ -69,7 +69,7 @@ public class EndMembershipTests
             new EndMembership(pharmacy.Id, founder, Owner),
             TestContext.Current.CancellationToken);
 
-        ended.IsSuccess.ShouldBeTrue();
+        (ended is Unit).ShouldBeTrue();
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Ended);
         store.Commits.ShouldBe(1);
         store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipEndedV1>().PersonId.ShouldBe(Owner.Value);
@@ -134,7 +134,7 @@ public class EndMembershipTests
         var pharmacy = TestPharmacies.Register(Owner);
         var invited = TestPharmacies.Invite(pharmacy, "invited@example.org");
         var ended = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
-        pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         var elsewhere = TestPharmacies.FounderOf(TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store));
         var handler = Handler(store);

@@ -37,10 +37,10 @@ public class InvitationLinkLimitTests
         for (var each = 0; each < Cap; each++)
         {
             var token = Token();
-            pharmacy.IssueInvitationLink(
+            (pharmacy.IssueInvitationLink(
                 membership,
                 token,
-                Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
+                Now()) is Timestamp).ShouldBeTrue($"link {each + 1} of {Cap} was refused");
             issued.Add(token);
         }
 
@@ -49,7 +49,7 @@ public class InvitationLinkLimitTests
 
         var refused = pharmacy.IssueInvitationLink(membership, sixth, Now());
 
-        refused.IsSuccess.ShouldBeFalse("a sixth link was issued for one invitation version");
+        (refused is IssueInvitationLinkError).ShouldBeTrue("a sixth link was issued for one invitation version");
         refused.Error.Value.ShouldBeOfType<InvitationLinkLimitReached>().Code.ShouldBe(LimitReached);
         pharmacy.DomainEvents.ShouldBeEmpty();
         Accepts(pharmacy, sixth).ShouldBeFalse("the refused sixth link opens the invitation");
@@ -67,10 +67,10 @@ public class InvitationLinkLimitTests
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
         for (var each = 0; each < Cap; each++)
         {
-            pharmacy.IssueInvitationLink(
+            (pharmacy.IssueInvitationLink(
                 membership,
                 Token(),
-                Now()).IsSuccess.ShouldBeTrue($"link {each + 1} of {Cap} was refused");
+                Now()) is Timestamp).ShouldBeTrue($"link {each + 1} of {Cap} was refused");
         }
 
         pharmacy.Stored(store);

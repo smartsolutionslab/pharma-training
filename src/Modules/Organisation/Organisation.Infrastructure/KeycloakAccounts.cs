@@ -48,12 +48,12 @@ public sealed class KeycloakAccounts(
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var user = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
         var staff = await HoldsStaffRoleAsync(person, token, cancellationToken);
-        if (!staff.HasValue) return Option<Account>.None;
+        if (staff is not { } staffValue) return Option<Account>.None;
 
         var account = new Account(
             VerifiedAddress(user.RootElement),
             IsServiceAccount(user.RootElement),
-            staff.Value);
+            staffValue);
         return Option<Account>.Some(account);
     }
 
@@ -107,7 +107,7 @@ public sealed class KeycloakAccounts(
     /// <c>realm-management</c> client; none when the user is gone by now. An answer of another shape throws: a guard that
     /// cannot read the roles must not let the account be deleted.
     /// </summary>
-    private async Task<Option<bool>> HoldsStaffRoleAsync(
+    private async Task<bool?> HoldsStaffRoleAsync(
         PersonId person,
         string token,
         CancellationToken cancellationToken)
@@ -117,7 +117,7 @@ public sealed class KeycloakAccounts(
             new Uri($"{UserUri(person).AbsoluteUri}/role-mappings/realm/composite"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound) return Option<bool>.None;
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
 
         if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("roles", response.StatusCode);
 
@@ -130,9 +130,9 @@ public sealed class KeycloakAccounts(
         }
 
         var admin = await HoldsRealmManagementRoleAsync(person, token, cancellationToken);
-        if (!admin.HasValue) return Option<bool>.None;
+        if (admin is not { } adminValue) return null;
 
-        return Option<bool>.Some(staff || admin.Value);
+        return staff || adminValue;
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ public sealed class KeycloakAccounts(
     /// administrator, who is staff though they may hold no staff realm role. None when the user is gone by now. It fails
     /// closed like the realm read: any other status, or an answer of another shape, throws.
     /// </summary>
-    private async Task<Option<bool>> HoldsRealmManagementRoleAsync(
+    private async Task<bool?> HoldsRealmManagementRoleAsync(
         PersonId person,
         string token,
         CancellationToken cancellationToken)
@@ -151,13 +151,13 @@ public sealed class KeycloakAccounts(
             new Uri($"{UserUri(person).AbsoluteUri}/role-mappings/clients/{Uri.EscapeDataString(client)}/composite"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound) return Option<bool>.None;
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
 
         if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("client roles", response.StatusCode);
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var roles = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
-        return Option<bool>.Some(RoleNames(roles.RootElement, "client roles").Count > 0);
+        return RoleNames(roles.RootElement, "client roles").Count > 0;
     }
 
     /// <summary>

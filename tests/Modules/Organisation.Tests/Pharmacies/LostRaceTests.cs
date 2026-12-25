@@ -65,7 +65,7 @@ public class LostRaceTests
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
             InvitationMailLimits.Default).Value;
-        pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var acceptInvitation = new AcceptInvitation(
@@ -76,7 +76,7 @@ public class LostRaceTests
         var accepted = await BothClocks.Accept(store, new FakeTimeProvider(TestPharmacies.RegisteredAt.Value))
             .HandleAsync(acceptInvitation, TestContext.Current.CancellationToken);
 
-        accepted.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
+        (accepted is ApiError).ShouldBeTrue("the lost commit was answered as a success");
         var error = accepted.Error;
         error.ShouldBe(PharmacyFailures.InvitationChanged());
         error.Code.ShouldBe("organisation.invitation-changed");
@@ -93,7 +93,7 @@ public class LostRaceTests
         var unitOfWork = new InMemoryPharmacyStore();
         IOrganisationUnitOfWork organisation = unitOfWork;
 
-        (await organisation.TryCommitAsync(TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+        ((await organisation.TryCommitAsync(TestContext.Current.CancellationToken)) is Unit).ShouldBeTrue();
 
         unitOfWork.Commits.ShouldBe(1);
     }

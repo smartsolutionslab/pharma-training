@@ -40,7 +40,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.erasure-refused-last-manager");
         refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         managed.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
@@ -84,7 +84,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Ended);
         store.Published.OfType<MembershipEndedV1>().ShouldHaveSingleItem()
             .ShouldBe(new MembershipEndedV1(membership.Value, person.Value, pharmacy.Id.Value, Start));
@@ -105,7 +105,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         first.Membership(inFirst).Status.ShouldBe(MembershipStatus.Ended);
         second.Membership(inSecond).Status.ShouldBe(MembershipStatus.Ended);
         IEnumerable<MembershipEndedV1> expected =
@@ -127,7 +127,7 @@ public class RequestErasureTests
         home.Stored(store);
         var second = TestPharmacies.Register(Owner, "Markt-Apotheke");
         var former = TestPharmacies.AddMember(second, person, MembershipRole.Employee);
-        second.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (second.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         var toPersonInSecond = TestPharmacies.Invite(second, address.Value, TestPharmacies.RegisteredAt.PlusDays(2));
         var toSomeoneElse = TestPharmacies.Invite(second, "someone-else@example.org");
         second.Stored(store);
@@ -139,7 +139,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         second.Membership(toPersonInSecond).Status.ShouldBe(MembershipStatus.Revoked, "the person was a member there");
         second.Membership(toSomeoneElse).Status.ShouldBe(MembershipStatus.Invited);
         var open = third.Membership(toAddressInThird);
@@ -163,7 +163,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         var erasure = store.StoredErasures.ShouldHaveSingleItem();
         erasure.Id.Value.ShouldBe(requested.Value.Id);
         requested.Value.Created.ShouldBeTrue();
@@ -188,9 +188,9 @@ public class RequestErasureTests
         var address = pharmacy.Membership(membership).Email;
         pharmacy.Stored(store);
 
-        (await Handler().HandleAsync(
+        ((await Handler().HandleAsync(
             new RequestErasure(person, Support),
-            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+            TestContext.Current.CancellationToken)) is RequestedErasure).ShouldBeTrue();
 
         pharmacy.Membership(membership).Name.ShouldBe(DisplayName.From("Erika Erased"));
         pharmacy.Membership(membership).Email.ShouldBe(address);
@@ -208,7 +208,7 @@ public class RequestErasureTests
             new RequestErasure(stranger, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         pharmacy.Membership(member).Status.ShouldBe(MembershipStatus.Active);
         store.Published.ShouldHaveSingleItem().ShouldBe(new ErasureConfirmationMailRequestedV1(
             requested.Value.Id,
@@ -230,7 +230,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        lost.IsFailure.ShouldBeTrue();
+        (lost is ApiError).ShouldBeTrue();
         lost.Error.Code.ShouldBe("organisation.concurrent-save");
         lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Published.ShouldBeEmpty();
@@ -251,7 +251,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         requested.Value.ShouldBe(new RequestedErasure(pending.Id.Value, Created: false));
         store.StoredErasures.ShouldHaveSingleItem().ShouldBeSameAs(pending);
         pharmacy.Membership(membership).Status.ShouldBe(
@@ -273,7 +273,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue("the pending erasure is the answer, although the person is now the last manager");
+        (requested is RequestedErasure).ShouldBeTrue("the pending erasure is the answer, although the person is now the last manager");
         requested.Value.ShouldBe(new RequestedErasure(pending.Id.Value, Created: false));
         managed.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
         managed.DomainEvents.ShouldBeEmpty();
@@ -291,7 +291,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         requested.Value.Created.ShouldBeTrue();
         requested.Value.Id.ShouldNotBe(someoneElses.Id.Value);
         store.StoredErasures.Count.ShouldBe(2);
@@ -312,7 +312,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         requested.Value.Created.ShouldBeFalse();
         requested.Value.Id.ShouldBe(handled.Id.Value);
         store.Published.ShouldBeEmpty();
@@ -331,7 +331,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         requested.Value.Created.ShouldBeTrue();
         requested.Value.Id.ShouldNotBe(handled.Id.Value);
         var created = store.StoredErasures.Single(erasure => erasure.Id.Value == requested.Value.Id);
@@ -352,7 +352,7 @@ public class RequestErasureTests
             new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support),
             TestContext.Current.CancellationToken);
 
-        fifth.IsSuccess.ShouldBeTrue();
+        (fifth is RequestedErasure).ShouldBeTrue();
         store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldBeEmpty("five erasures within the hour are not more than five");
 
         var sixth = await Handler().HandleAsync(
@@ -387,7 +387,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         requested.Value.Created.ShouldBeTrue();
         store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldHaveSingleItem()
             .ShouldBe(new ErasureAlertMailRequestedV1(requested.Value.Id, Support.Value, Start, 6, Hour));
@@ -468,7 +468,7 @@ public class RequestErasureTests
             new RequestErasure(lastManager, Support),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         store.Published.ShouldBeEmpty();
 
         var requested = await Handler().HandleAsync(
@@ -493,7 +493,7 @@ public class RequestErasureTests
             new RequestErasure(PersonId.From(Guid.CreateVersion7()), Support),
             TestContext.Current.CancellationToken);
 
-        second.IsSuccess.ShouldBeTrue();
+        (second is RequestedErasure).ShouldBeTrue();
         store.Published.OfType<ErasureAlertMailRequestedV1>().ShouldBeEmpty("two within ten minutes are not more than two");
 
         var third = await Handler(settings).HandleAsync(
@@ -520,7 +520,7 @@ public class RequestErasureTests
         var second = EmailAddress.From($"erika-{person.Value:N}@example.net");
         var elsewhere = TestPharmacies.Register(Owner, "Markt-Apotheke");
         var former = AcceptAs(elsewhere, person, second);
-        elsewhere.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (elsewhere.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         elsewhere.Stored(store);
         var held = string.Join(
             ',',
@@ -530,7 +530,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        requested.IsSuccess.ShouldBeTrue();
+        (requested is RequestedErasure).ShouldBeTrue();
         store.ErasureSteps.ShouldBe(["hold person", "find pending", $"hold addresses {held}", "load"]);
     }
 
@@ -580,7 +580,7 @@ public class RequestErasureTests
             new RequestErasure(person, Support),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("an erasure whose hold timed out was requested");
+        (refused is ApiError).ShouldBeTrue("an erasure whose hold timed out was requested");
         refused.Error.Code.ShouldBe("organisation.concurrent-save");
         refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Active);
@@ -616,20 +616,20 @@ public class RequestErasureTests
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
+        (pharmacy.AcceptInvitation(
             token,
             person,
             DisplayName.From("Erika Erased"),
             address,
-            TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            TestPharmacies.RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 

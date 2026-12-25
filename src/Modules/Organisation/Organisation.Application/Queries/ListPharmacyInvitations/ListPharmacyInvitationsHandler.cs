@@ -15,10 +15,10 @@ public sealed class ListPharmacyInvitationsHandler(IPharmacyStore pharmacies)
         Ensure.That(query).IsNotNull();
 
         var found = await pharmacies.FindAsync(query.Pharmacy, cancellationToken);
-        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(query.Pharmacy.Value));
+        if (!found.HasValue) return PharmacyFailures.NotFound(query.Pharmacy.Value);
 
         var access = found.Value.Require(query.By, Capability.ManageMembers);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var page = await pharmacies.ListInvitedMembershipsAsync(
             query.Pharmacy,
@@ -26,6 +26,6 @@ public sealed class ListPharmacyInvitationsHandler(IPharmacyStore pharmacies)
             query.PageSize,
             cancellationToken);
         List<PharmacyInvitationDto> items = [.. page.Items.Select(membership => membership.ToPharmacyInvitationDto())];
-        return Success(new PagedResult<PharmacyInvitationDto>(items, page.TotalCount, page.Page, page.PageSize));
+        return new PagedResult<PharmacyInvitationDto>(items, page.TotalCount, page.Page, page.PageSize);
     }
 }

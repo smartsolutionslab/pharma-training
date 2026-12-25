@@ -84,38 +84,38 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         {
             timeOutNextRecipientLock = false;
             Discard();
-            return Task.FromResult<Result<InvitationRecipient, LostRace>>(Failure(LockTimedOut));
+            return Task.FromResult<Result<InvitationRecipient, LostRace>>(LockTimedOut);
         }
 
         var id = InvitationRecipientId.For(address);
         if ((StoredRecipients.SingleOrDefault(recipient => recipient.Id == id) ?? addedRecipients.SingleOrDefault(recipient => recipient.Id == id)) is { } known)
         {
-            return Task.FromResult<Result<InvitationRecipient, LostRace>>(Success(known));
+            return Task.FromResult<Result<InvitationRecipient, LostRace>>(known);
         }
 
         var created = InvitationRecipient.NotYetMailed(address);
         addedRecipients.Add(created);
-        return Task.FromResult<Result<InvitationRecipient, LostRace>>(Success(created));
+        return Task.FromResult<Result<InvitationRecipient, LostRace>>(created);
     }
 
     public void Add(Erasure erasure) => addedErasures.Add(erasure);
 
     /// <summary>The stored erasure itself, so what a command changes on it is what the next read finds once committed.</summary>
-    public Task<Option<Erasure>> LoadAsync(
+    public Task<Erasure?> LoadAsync(
         ErasureId id,
         CancellationToken cancellationToken) => Task.FromResult(LookupErasure(id));
 
-    public Task<Option<Erasure>> FindAsync(
+    public Task<Erasure?> FindAsync(
         ErasureId id,
         CancellationToken cancellationToken) => Task.FromResult(LookupErasure(id));
 
     /// <summary>The one stored erasure that still holds the person, as the database's unique index filtered to pending ones finds it (#514).</summary>
-    public Task<Option<Erasure>> FindPendingForAsync(
+    public Task<Erasure?> FindPendingForAsync(
         PersonId person,
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("find pending");
-        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? Option<Erasure>.Some(erasure) : Option<Erasure>.None);
+        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? (Erasure?)erasure : (Erasure?)null);
     }
 
     /// <summary>Holds the person until the unit of work ends (#513); here it only records the step.</summary>
@@ -177,9 +177,9 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     /// <summary>A hold as <see cref="HoldsTimeOut"/> says: the lost race of a wait past the lock timeout (55P03), or held.</summary>
     private Result<Unit, LostRace> Held()
     {
-        if (HoldsTimeOut) return Failure(LostRaces.Deadlocked("55P03"));
+        if (HoldsTimeOut) return LostRaces.Deadlocked("55P03");
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>Every stored pharmacy where the person is or was a member: a membership of theirs, whatever its status (#513).</summary>
@@ -236,17 +236,17 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         {
             timeOutNextSenderLock = false;
             Discard();
-            return Task.FromResult<Result<InvitationSender, LostRace>>(Failure(LockTimedOut));
+            return Task.FromResult<Result<InvitationSender, LostRace>>(LockTimedOut);
         }
 
         if ((StoredSenders.SingleOrDefault(sender => sender.Id == id) ?? addedSenders.SingleOrDefault(sender => sender.Id == id)) is { } known)
         {
-            return Task.FromResult<Result<InvitationSender, LostRace>>(Success(known));
+            return Task.FromResult<Result<InvitationSender, LostRace>>(known);
         }
 
         var created = InvitationSender.NotYetMailed(id, now);
         addedSenders.Add(created);
-        return Task.FromResult<Result<InvitationSender, LostRace>>(Success(created));
+        return Task.FromResult<Result<InvitationSender, LostRace>>(created);
     }
 
     /// <summary>The next recipient loaded for a mail waits for its row past the lock timeout (55P03, #375).</summary>
@@ -380,11 +380,11 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         {
             loseNextCommit = false;
             Discard();
-            return Failure(how);
+            return how;
         }
 
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>Discards what the command added or queued, as the rolled-back transaction does, and counts the rollback.</summary>
@@ -409,8 +409,8 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         queued.Clear();
     }
 
-    private Option<Erasure> LookupErasure(ErasureId id) =>
-        StoredErasures.SingleOrDefault(erasure => erasure.Id == id) is { } erasure ? Option<Erasure>.Some(erasure) : Option<Erasure>.None;
+    private Erasure? LookupErasure(ErasureId id) =>
+        StoredErasures.SingleOrDefault(erasure => erasure.Id == id) is { } erasure ? erasure : null;
 
     private static PagedResult<Membership> PageOf(
         List<Membership> all,

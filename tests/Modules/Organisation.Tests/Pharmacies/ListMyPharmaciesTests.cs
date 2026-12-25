@@ -39,7 +39,7 @@ public class ListMyPharmaciesTests
         var invitedOnly = Register("Adler-Apotheke", Owner);
         Invite(invitedOnly);
         var left = Register("Bären-Apotheke", Owner);
-        left.EndMembership(Join(left), Now).IsSuccess.ShouldBeTrue();
+        (left.EndMembership(Join(left), Now) is Unit).ShouldBeTrue();
         var active = Register("Cleo-Apotheke", Owner);
         Join(active);
         store.Stored.AddRange([invitedOnly, left, active]);
@@ -118,21 +118,21 @@ public class ListMyPharmaciesTests
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, Now).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, Now) is Timestamp).ShouldBeTrue();
         return token;
     }
 
     private static MembershipId Join(Pharmacy pharmacy)
     {
         var token = Invite(pharmacy);
-        pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now).IsSuccess.ShouldBeTrue();
+        (pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now) is Unit).ShouldBeTrue();
         return pharmacy.ActiveMembershipOf(Anna).Value.Id;
     }
 

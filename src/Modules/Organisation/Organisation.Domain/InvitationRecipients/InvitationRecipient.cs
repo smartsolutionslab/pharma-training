@@ -48,11 +48,11 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
         if (LastMailedAt < now.Plus(cooldown.Value))
         {
             var retryAt = LastMailedAt.Plus(cooldown.Value);
-            if (now < retryAt) return Failure(InvitationRecipientErrors.MailedRecently(Id, retryAt, now));
+            if (now < retryAt) return InvitationRecipientErrors.MailedRecently(Id, retryAt, now);
         }
 
         LastMailedAt = now;
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>

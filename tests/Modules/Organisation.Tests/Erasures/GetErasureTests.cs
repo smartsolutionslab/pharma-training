@@ -32,7 +32,7 @@ public class GetErasureTests
             new GetErasure(erasure.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.IsSuccess.ShouldBeTrue();
+        (read is OrganisationErasureDto).ShouldBeTrue();
         var dto = read.Value;
         dto.Id.ShouldBe(erasure.Id.Value);
         dto.RequestedAt.ShouldBe(Start);

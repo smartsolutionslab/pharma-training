@@ -21,14 +21,14 @@ public sealed class ChangeMembershipHandler(
         Ensure.That(command).IsNotNull();
 
         var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
+        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
 
         var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var changed = pharmacy.ChangeMembership(command.Membership, command.JobFunction, command.Role);
-        if (changed.IsFailure) return Failure(PharmacyFailures.From(changed.Error));
+        if (changed.IsFailure) return PharmacyFailures.From(changed.Error);
 
         foreach (var change in pharmacy.DomainEvents.OfType<MembershipChanged>())
         {
@@ -36,8 +36,8 @@ public sealed class ChangeMembershipHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
+        if (saved.IsFailure) return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

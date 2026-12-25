@@ -59,13 +59,13 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
 
         var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
-        if (!found.HasValue)
+        if (found is not { } foundValue)
         {
             ErasureGone(logger, message.ErasureId);
             return;
         }
 
-        var erasure = found.Value;
+        var erasure = foundValue;
         if (erasure.Confirmation != ErasureConfirmation.Pending)
         {
             AlreadyHandled(logger, message.ErasureId);

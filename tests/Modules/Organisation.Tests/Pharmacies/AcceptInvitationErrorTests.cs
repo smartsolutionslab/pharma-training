@@ -78,7 +78,7 @@ public class AcceptInvitationErrorTests
             EmailAddress.From("anna@example.org"),
             TestPharmacies.RegisteredAt));
 
-        accepted.IsFailure.ShouldBeTrue();
+        (accepted is AcceptInvitationError).ShouldBeTrue();
         accepted.Error.Value.ShouldBeOfType<InvitationNotFound>();
         PharmacyFailures.From(accepted.Error).Code.ShouldBe("organisation.invitation-not-found");
     }

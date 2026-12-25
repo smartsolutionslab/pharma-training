@@ -33,20 +33,20 @@ public sealed class RecordErasureAccountDeletedHandler(
         Ensure.That(command).IsNotNull();
 
         var found = await erasures.LoadAsync(command.Erasure, cancellationToken);
-        if (!found.HasValue) return Failure(ErasureFailures.NotFound(command.Erasure.Value));
+        if (found is not { } foundValue) return ErasureFailures.NotFound(command.Erasure.Value);
 
-        var erasure = found.Value;
-        if (erasure.HasCompleted(ErasureModule.Keycloak)) return Success(Unit.Value);
+        var erasure = foundValue;
+        if (erasure.HasCompleted(ErasureModule.Keycloak)) return Unit.Value;
 
         // Organisation forgets the person in the commit that records the confirmation and its own step. Before that, the
         // erasure's hold on the person is what refuses a second request and new invitations, so it is never let go early.
-        if (!erasure.HasCompleted(ErasureModule.Organisation)) return Failure(ErasureFailures.ConfirmationPending());
+        if (!erasure.HasCompleted(ErasureModule.Organisation)) return ErasureFailures.ConfirmationPending();
 
-        if (erasure.Person is not { } person) return Failure(ErasureFailures.PersonUnknown());
+        if (erasure.Person is not { } person) return ErasureFailures.PersonUnknown();
 
         if ((await accounts.FindAsync(person, cancellationToken)).HasValue)
         {
-            return Failure(ErasureFailures.AccountExists());
+            return ErasureFailures.AccountExists();
         }
 
         erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(time.GetUtcNow()));
@@ -54,9 +54,9 @@ public sealed class RecordErasureAccountDeletedHandler(
         if (saved.IsFailure)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(ErasureFailures.LostRace(saved.Error));
+            return ErasureFailures.LostRace(saved.Error);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

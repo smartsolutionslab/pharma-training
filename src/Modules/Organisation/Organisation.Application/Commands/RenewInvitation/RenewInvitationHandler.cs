@@ -26,11 +26,11 @@ public sealed class RenewInvitationHandler(
         Ensure.That(command).IsNotNull();
 
         var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
+        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
 
         var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         // A renewal mails the address again, as an invite does, so it is refused alike while its erasure is pending (#513).
         // A membership that is no open invitation is left to the pharmacy, which refuses it as before.
@@ -41,13 +41,13 @@ public sealed class RenewInvitationHandler(
             if (held.IsFailure)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return Failure(PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value));
+                return PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value);
             }
 
             if (await erasures.IsPendingForAddressAsync(command.Pharmacy, address, cancellationToken))
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return Failure(ErasureFailures.Pending());
+                return ErasureFailures.Pending();
             }
         }
 
@@ -62,7 +62,7 @@ public sealed class RenewInvitationHandler(
             // Ends the transaction that holds the address now, as every refusal after the hold does (#513's review); with
             // no hold taken, there is nothing to roll back and this does nothing.
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.From(changed.Error));
+            return PharmacyFailures.From(changed.Error);
         }
 
         // Counted on the renewed membership's address and on the manager who renews, in the same commit as the pharmacy
@@ -84,7 +84,7 @@ public sealed class RenewInvitationHandler(
             // Ends the transaction the count opened now, so a request waiting for a row it held goes on at once rather
             // than when the scope disposes the context (docs/adr/0004).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(counted.Error);
+            return counted.Error;
         }
 
         foreach (var requested in pharmacy.DomainEvents.OfType<MemberInvited>())
@@ -98,9 +98,9 @@ public sealed class RenewInvitationHandler(
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
+            return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

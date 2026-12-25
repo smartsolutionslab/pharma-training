@@ -29,7 +29,7 @@ public sealed class PharmacyEndpoints : IEndpoint
             {
                 // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
                 var caller = CallerClaims.Of(user);
-                if (!caller.HasValue)
+                if (caller is not { } callerValue)
                 {
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToCreatedHttpResult(Location);
                 }
@@ -45,7 +45,7 @@ public sealed class PharmacyEndpoints : IEndpoint
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidJobFunction()).ToCreatedHttpResult(Location);
                 }
 
-                var founder = caller.Value;
+                var founder = callerValue;
                 // Only a verified address may found a pharmacy; the use case refuses an unverified one.
                 var email = founder.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
                 var command = new RegisterPharmacy(name, jobFunction.ToDomain(), founder.Person, founder.Name, email);

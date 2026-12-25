@@ -29,13 +29,13 @@ public sealed partial class ComplianceErasureCompletedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
 
         var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
-        if (!found.HasValue)
+        if (found is not { } foundValue)
         {
             ErasureUnknown(logger, message.ErasureId);
             return;
         }
 
-        found.Value.CompleteStep(ErasureModule.Compliance, time.ToTimestamp());
+        foundValue.CompleteStep(ErasureModule.Compliance, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

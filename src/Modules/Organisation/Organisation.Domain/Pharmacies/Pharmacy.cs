@@ -103,7 +103,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (memberships.Any(m => m.Email == email && m.Status is MembershipStatus.Invited or MembershipStatus.Active))
         {
-            return Failure(PharmacyErrors.AlreadyMemberOrInvited(Id, email));
+            return PharmacyErrors.AlreadyMemberOrInvited(Id, email);
         }
 
         var tomorrow = DailyCapReached(now, limits.DailyMailCap);
@@ -116,7 +116,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         CountInvitationMail(now);
         memberships.Add(Membership.Invited(id, email, jobFunction, role, now, expiresAt));
         Raise(new MemberInvited(Id, id, expiresAt));
-        return Success(id);
+        return id;
     }
 
     /// <summary>
@@ -141,7 +141,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         var renewableFrom = invited.RenewableFrom(now, limits.RenewCooldown);
         if (renewableFrom.HasValue && now < renewableFrom.Value)
         {
-            return Failure(PharmacyErrors.InvitationRenewedTooSoon(Id, membership, renewableFrom.Value, now));
+            return PharmacyErrors.InvitationRenewedTooSoon(Id, membership, renewableFrom.Value, now);
         }
 
         var tomorrow = DailyCapReached(now, limits.DailyMailCap);
@@ -154,7 +154,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         CountInvitationMail(now);
         invited.RenewInvitation(now, expiresAt);
         Raise(new MemberInvited(Id, membership, expiresAt));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -178,11 +178,11 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         // A link that would be dead on arrival is never issued; the manager renews a lapsed invitation.
         if (expiresAt < now) return Failure<IssueInvitationLinkError>(PharmacyErrors.InvitationExpired(Id, membership));
 
-        if (invited.HoldsMostLinks()) return Failure(PharmacyErrors.InvitationLinkLimitReached(Id, membership));
+        if (invited.HoldsMostLinks()) return PharmacyErrors.InvitationLinkLimitReached(Id, membership);
 
         invited.IssueLink(InvitationTokenHash.Of(token));
         Raise(new InvitationLinkIssued(Id, membership));
-        return Success(expiresAt);
+        return expiresAt;
     }
 
     /// <summary>
@@ -207,7 +207,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             Raise(new InvitationLinkWithdrawn(Id, membership));
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -228,7 +228,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         invited.RecordMailed(version);
         Raise(new InvitationMailed(Id, membership, version));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <param name="token">The secret from the invitation link.</param>
@@ -252,21 +252,21 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         var hash = InvitationTokenHash.Of(token);
         if (memberships.SingleOrDefault(m => m.Status == MembershipStatus.Invited && m.Holds(hash)) is not { } invited)
         {
-            return Failure(PharmacyErrors.InvitationNotFound(Id));
+            return PharmacyErrors.InvitationNotFound(Id);
         }
 
-        if (invited.InvitationExpiresAt! < now) return Failure(PharmacyErrors.AcceptedAfterExpiry(Id, invited.Id));
+        if (invited.InvitationExpiresAt! < now) return PharmacyErrors.AcceptedAfterExpiry(Id, invited.Id);
 
-        if (invited.Email != email) return Failure(PharmacyErrors.InvitationForAnotherAddress(Id, invited.Id));
+        if (invited.Email != email) return PharmacyErrors.InvitationForAnotherAddress(Id, invited.Id);
 
         if (memberships.Any(m => m.Person == person && m.Status == MembershipStatus.Active))
         {
-            return Failure(PharmacyErrors.PersonAlreadyMember(Id, person));
+            return PharmacyErrors.PersonAlreadyMember(Id, person);
         }
 
         invited.Activate(person, name, now);
         Raise(new MembershipStarted(Id, invited.Id, person, name, invited.JobFunction, invited.Role, now));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     public Result<Unit, OpenInvitationError> RevokeInvitation(MembershipId membership)
@@ -280,7 +280,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         invited.Revoke();
         Raise(new InvitationRevoked(Id, membership));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     public Result<Unit, MembershipChangeError> EndMembership(
@@ -292,7 +292,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (Find(membership) is not { Status: MembershipStatus.Active } active)
         {
-            return Failure(PharmacyErrors.NoActiveMembership(Id, membership));
+            return PharmacyErrors.NoActiveMembership(Id, membership);
         }
 
         if (active.IsActiveManager && memberships.Count(m => m.IsActiveManager) == 1)
@@ -302,7 +302,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         active.End(now);
         Raise(new MembershipEnded(Id, membership, active.Person!, now));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     public Result<Unit, MembershipChangeError> ChangeMembership(
@@ -314,7 +314,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
 
         if (Find(membership) is not { Status: MembershipStatus.Active } active)
         {
-            return Failure(PharmacyErrors.NoActiveMembership(Id, membership));
+            return PharmacyErrors.NoActiveMembership(Id, membership);
         }
 
         if (active.IsActiveManager && role != MembershipRole.Manager && memberships.Count(m => m.IsActiveManager) == 1)
@@ -322,11 +322,11 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             return Failure<MembershipChangeError>(PharmacyErrors.LastManagerCannotLeave(Id));
         }
 
-        if (active.JobFunction == jobFunction && active.Role == role) return Success(Unit.Value);
+        if (active.JobFunction == jobFunction && active.Role == role) return Unit.Value;
 
         active.Change(jobFunction, role);
         Raise(new MembershipChanged(Id, membership, active.Person!, active.Name!, jobFunction, role, active.Version));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -345,10 +345,10 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
         Ensure.That(addresses).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (!memberships.Any(m => m.Person == person)) return Success(Unit.Value);
+        if (!memberships.Any(m => m.Person == person)) return Unit.Value;
 
         var releasable = MayReleaseForErasure(person);
-        if (releasable.IsFailure) return releasable;
+        if (releasable is ErasureReleaseError) return releasable;
 
         var active = memberships.SingleOrDefault(m => m.Person == person && m.Status == MembershipStatus.Active);
         if (active is not null)
@@ -363,7 +363,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             Raise(new InvitationRevoked(Id, invited.Id));
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -380,7 +380,7 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             return Failure<ErasureReleaseError>(PharmacyErrors.LastManagerCannotLeave(Id));
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>

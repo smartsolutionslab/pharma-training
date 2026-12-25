@@ -50,7 +50,7 @@ public sealed class ErasureEndpoints : IEndpoint
         var recorded = await dispatcher.SendAsync(
             new RecordErasureAccountDeleted(id.ToErasureId()),
             cancellationToken);
-        if (recorded.IsFailure) return Result<OrganisationErasureDto, ApiError>.Failure(recorded.Error).ToHttpResult();
+        if (recorded is ApiError error) return Result<OrganisationErasureDto, ApiError>.Failure(error).ToHttpResult();
 
         return (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult();
     }
@@ -67,7 +67,7 @@ public sealed class ErasureEndpoints : IEndpoint
         // The empty Guid is no person's: PersonId.From refuses it, which the host answers with 400 invalid-argument.
         var command = new RequestErasure(request.ToPersonId(), caller.Value);
         var requested = await dispatcher.SendAsync(command, cancellationToken);
-        if (requested.IsFailure) return Refused(requested.Error);
+        if (requested is ApiError error) return Refused(error);
 
         return (await dispatcher.QueryAsync(new GetErasure(requested.Value.Id), cancellationToken))
             .ToCreatedOrOkHttpResult(requested.Value.Created, Location);

@@ -189,11 +189,11 @@ public class InvitationLinkWithdrawalTests
         var (pharmacy, membership) = Invited();
         var kept = Token();
         var withdrawn = Token();
-        pharmacy.IssueInvitationLink(membership, kept, Now()).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, withdrawn, Now()).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, kept, Now()) is Timestamp).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, withdrawn, Now()) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
-        pharmacy.WithdrawInvitationLink(membership, withdrawn).IsSuccess.ShouldBeTrue();
+        (pharmacy.WithdrawInvitationLink(membership, withdrawn) is Unit).ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(kept)]);
         var raised = pharmacy.DomainEvents.OfType<InvitationLinkWithdrawn>().ShouldHaveSingleItem();
@@ -206,10 +206,10 @@ public class InvitationLinkWithdrawalTests
     {
         var (pharmacy, membership) = Invited();
         var kept = Token();
-        pharmacy.IssueInvitationLink(membership, kept, Now()).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, kept, Now()) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
-        pharmacy.WithdrawInvitationLink(membership, Token()).IsSuccess.ShouldBeTrue();
+        (pharmacy.WithdrawInvitationLink(membership, Token()) is Unit).ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(kept)]);
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -224,7 +224,7 @@ public class InvitationLinkWithdrawalTests
         var target = membership;
         if (which == "revoked")
         {
-            pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+            (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         }
         else
         {

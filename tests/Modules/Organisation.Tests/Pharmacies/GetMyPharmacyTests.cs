@@ -41,14 +41,13 @@ public class GetMyPharmacyTests
     {
         var store = new InMemoryPharmacyStore();
         var pharmacy = Register();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default)
-            .IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         store.Stored.Add(pharmacy);
         var handler = new GetMyPharmacyHandler(store);
 

@@ -48,12 +48,12 @@ public class PharmacyTests
         var anna = pharmacy.Memberships.Single(m => m.Id == membership);
         anna.InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
 
-        pharmacy.AcceptInvitation(
+        (pharmacy.AcceptInvitation(
             token,
             Anna,
             DisplayName.From("Anna Berger"),
             AnnaMail,
-            Now.PlusDays(2)).IsSuccess.ShouldBeTrue();
+            Now.PlusDays(2)) is Unit).ShouldBeTrue();
 
         anna.Status.ShouldBe(MembershipStatus.Active);
         anna.Name.ShouldBe(DisplayName.From("Anna Berger"));
@@ -103,7 +103,7 @@ public class PharmacyTests
         var fresh = Token();
 
         pharmacy.RenewInvitation(membership, Now.PlusDays(20), InvitationMailLimits.Default);
-        pharmacy.IssueInvitationLink(membership, fresh, Now.PlusDays(20)).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, fresh, Now.PlusDays(20)) is Timestamp).ShouldBeTrue();
 
         pharmacy.Memberships.Single(m => m.Id == membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(fresh)]);
         pharmacy.AcceptInvitation(
@@ -112,12 +112,12 @@ public class PharmacyTests
             DisplayName.From("Anna Berger"),
             AnnaMail,
             Now.PlusDays(21)).Error.Value.ShouldBeOfType<InvitationNotFound>();
-        pharmacy.AcceptInvitation(
+        (pharmacy.AcceptInvitation(
             fresh,
             Anna,
             DisplayName.From("Anna Berger"),
             AnnaMail,
-            Now.PlusDays(21)).IsSuccess.ShouldBeTrue();
+            Now.PlusDays(21)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class PharmacyTests
         var revoked = pharmacy.Memberships.Single(m => m.Id == membership);
         revoked.InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
 
-        pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
 
         revoked.InvitationLinks.ShouldBeEmpty();
         pharmacy.AcceptInvitation(
@@ -174,12 +174,12 @@ public class PharmacyTests
             AnnaMail,
             Timestamp.From(expiresAt.Value.AddTicks(1)))
             .Error.Value.ShouldBeOfType<InvitationExpired>();
-        onTime.AcceptInvitation(
+        (onTime.AcceptInvitation(
             onTimeToken,
             Anna,
             DisplayName.From("Anna Berger"),
             AnnaMail,
-            expiresAt).IsSuccess.ShouldBeTrue();
+            expiresAt) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -208,22 +208,22 @@ public class PharmacyTests
         var first = Register();
         var firstToken = Token();
         var firstMembership = Invite(first, AnnaMail, firstToken);
-        first.AcceptInvitation(
+        (first.AcceptInvitation(
             firstToken,
             Anna,
             DisplayName.From("Anna Berger"),
             AnnaMail,
-            Now).IsSuccess.ShouldBeTrue();
+            Now) is Unit).ShouldBeTrue();
         var second = Register();
         var secondToken = Token();
         var secondMembership = Invite(second, AnnaMail, secondToken);
 
-        second.AcceptInvitation(
+        (second.AcceptInvitation(
             secondToken,
             Anna,
             DisplayName.From("Anna Berger"),
             AnnaMail,
-            Now).IsSuccess.ShouldBeTrue();
+            Now) is Unit).ShouldBeTrue();
 
         first.Memberships.Single(m => m.Id == firstMembership).Status.ShouldBe(MembershipStatus.Active);
         first.Memberships.Single(m => m.Id == firstMembership).Person.ShouldBe(Anna);
@@ -247,12 +247,12 @@ public class PharmacyTests
         var presented = why == "unknown" ? Token() : token;
         pharmacy.ClearDomainEvents();
 
-        pharmacy.AcceptInvitation(
+        (pharmacy.AcceptInvitation(
             presented,
             person,
             DisplayName.From("Anna Berger"),
             email,
-            now).IsFailure.ShouldBeTrue();
+            now) is AcceptInvitationError).ShouldBeTrue();
 
         pharmacy.DomainEvents.ShouldBeEmpty();
         var open = pharmacy.Memberships.Single(m => m.Id == membership);
@@ -286,7 +286,7 @@ public class PharmacyTests
         Invite(pharmacy, AnnaMail, token, MembershipRole.Manager);
         pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now);
 
-        pharmacy.EndMembership(founder, Now).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(founder, Now) is Unit).ShouldBeTrue();
 
         pharmacy.DomainEvents.OfType<MembershipEnded>().ShouldHaveSingleItem().Person.ShouldBe(Owner);
     }
@@ -300,13 +300,13 @@ public class PharmacyTests
         pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now);
         pharmacy.EndMembership(first, Now);
 
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
     }
 
     [Fact]
@@ -319,7 +319,7 @@ public class PharmacyTests
 
         var issued = pharmacy.IssueInvitationLink(membership, token, Later(1));
 
-        issued.IsSuccess.ShouldBeTrue();
+        (issued is Timestamp).ShouldBeTrue();
         issued.Value.ShouldBe(Now.PlusDays(14));
         pharmacy.Memberships.Single(m => m.Id == membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
         var raised = pharmacy.DomainEvents.OfType<InvitationLinkIssued>().SingleOrDefault();
@@ -341,12 +341,12 @@ public class PharmacyTests
         var membership = Invite(pharmacy, AnnaMail);
         InvitationToken[] links = [Token(), Token()];
 
-        pharmacy.IssueInvitationLink(membership, links[0], Later(1)).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, links[1], Later(2)).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, links[0], Later(1)) is Timestamp).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, links[1], Later(2)) is Timestamp).ShouldBeTrue();
 
         pharmacy.Memberships.Single(m => m.Id == membership).InvitationLinks.Select(link => link.Hash)
             .ShouldBe([InvitationTokenHash.Of(links[0]), InvitationTokenHash.Of(links[1])]);
-        pharmacy.AcceptInvitation(links[accepted], Anna, DisplayName.From("Anna Berger"), AnnaMail, Later(3)).IsSuccess
+        (pharmacy.AcceptInvitation(links[accepted], Anna, DisplayName.From("Anna Berger"), AnnaMail, Later(3)) is Unit)
             .ShouldBeTrue($"link {accepted + 1} of 2 issued for one version does not open the invitation");
     }
 
@@ -356,10 +356,10 @@ public class PharmacyTests
         var pharmacy = Register();
         var membership = Invite(pharmacy, AnnaMail);
         InvitationToken[] links = [Token(), Token()];
-        pharmacy.IssueInvitationLink(membership, links[0], Later(1)).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, links[1], Later(2)).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, links[0], Later(1)) is Timestamp).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, links[1], Later(2)) is Timestamp).ShouldBeTrue();
 
-        pharmacy.RenewInvitation(membership, Later(10), InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        (pharmacy.RenewInvitation(membership, Later(10), InvitationMailLimits.Default) is Unit).ShouldBeTrue();
 
         var renewed = pharmacy.Memberships.Single(m => m.Id == membership);
         renewed.InvitationLinks.ShouldBeEmpty();
@@ -399,7 +399,7 @@ public class PharmacyTests
 
         var issued = pharmacy.IssueInvitationLink(membership, Token(), Later(1));
 
-        issued.IsSuccess.ShouldBeFalse($"a link was issued for the {which} membership: should be NoOpenInvitation but was SuccessOutcome");
+        (issued is IssueInvitationLinkError).ShouldBeTrue($"a link was issued for the {which} membership: should be NoOpenInvitation but was SuccessOutcome");
         issued.Error.Value.ShouldBeOfType<NoOpenInvitation>();
         pharmacy.Memberships.SelectMany(m => m.InvitationLinks, (m, link) => (m.Id, link.Hash)).ShouldBe(before);
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -416,7 +416,7 @@ public class PharmacyTests
 
         var issued = pharmacy.IssueInvitationLink(membership, Token(), Timestamp.From(expiresAt.Value.AddTicks(1)));
 
-        issued.IsSuccess.ShouldBeFalse("a link was issued for an invitation that had run out: should be InvitationExpired but was SuccessOutcome");
+        (issued is IssueInvitationLinkError).ShouldBeTrue("a link was issued for an invitation that had run out: should be InvitationExpired but was SuccessOutcome");
         issued.Error.Value.ShouldBeOfType<InvitationExpired>();
         pharmacy.Memberships.Single(m => m.Id == membership).InvitationLinks.Select(link => link.Hash).ShouldBe([InvitationTokenHash.Of(token)]);
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -435,13 +435,13 @@ public class PharmacyTests
         var pharmacy = Register();
         var membership = MembershipId.New();
 
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
 
         var invited = pharmacy.Memberships.Single(m => m.Id == membership);
         invited.InvitationLinks.ShouldBeEmpty();
@@ -455,18 +455,18 @@ public class PharmacyTests
     {
         var pharmacy = Register();
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         var first = Token();
-        pharmacy.IssueInvitationLink(membership, first, Later(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, first, Later(1)) is Timestamp).ShouldBeTrue();
         var later = Now.PlusDays(daysLater);
 
-        pharmacy.RenewInvitation(membership, later, InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+        (pharmacy.RenewInvitation(membership, later, InvitationMailLimits.Default) is Unit).ShouldBeTrue();
 
         var renewed = pharmacy.Memberships.Single(m => m.Id == membership);
         renewed.InvitationLinks.ShouldBeEmpty();
@@ -515,9 +515,9 @@ public class PharmacyTests
         var token = Token();
         var anna = Accepted(pharmacy, Invite(pharmacy, AnnaMail, token), token);
 
-        pharmacy.ChangeMembership(anna, JobFunction.Pka, MembershipRole.Employee).IsSuccess.ShouldBeTrue();
+        (pharmacy.ChangeMembership(anna, JobFunction.Pka, MembershipRole.Employee) is Unit).ShouldBeTrue();
         pharmacy.Memberships.Single(m => m.Id == anna).Version.ShouldBe(MembershipVersion.From(2));
-        pharmacy.ChangeMembership(anna, JobFunction.Pka, MembershipRole.Manager).IsSuccess.ShouldBeTrue();
+        (pharmacy.ChangeMembership(anna, JobFunction.Pka, MembershipRole.Manager) is Unit).ShouldBeTrue();
 
         pharmacy.Memberships.Single(m => m.Id == anna).Version.ShouldBe(MembershipVersion.From(3));
         var changes = pharmacy.DomainEvents.OfType<MembershipChanged>().ToList();
@@ -541,7 +541,7 @@ public class PharmacyTests
         var token = Token();
         var anna = Accepted(pharmacy, Invite(pharmacy, AnnaMail, token), token);
 
-        pharmacy.ChangeMembership(anna, JobFunction.Pta, MembershipRole.Employee).IsSuccess.ShouldBeTrue();
+        (pharmacy.ChangeMembership(anna, JobFunction.Pta, MembershipRole.Employee) is Unit).ShouldBeTrue();
 
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldBeEmpty();
         pharmacy.Memberships.Single(m => m.Id == anna).Version.ShouldBe(MembershipVersion.First);
@@ -574,7 +574,7 @@ public class PharmacyTests
             InvitationMailLimits.Default).Value;
         if (token is not null)
         {
-            pharmacy.IssueInvitationLink(membership, token, Now).IsSuccess.ShouldBeTrue();
+            (pharmacy.IssueInvitationLink(membership, token, Now) is Timestamp).ShouldBeTrue();
         }
 
         return membership;
@@ -586,7 +586,7 @@ public class PharmacyTests
         Pharmacy pharmacy,
         MembershipId membership)
     {
-        pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         return membership;
     }
 
@@ -595,7 +595,7 @@ public class PharmacyTests
         MembershipId membership,
         InvitationToken token)
     {
-        pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now).IsSuccess.ShouldBeTrue();
+        (pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now) is Unit).ShouldBeTrue();
         return membership;
     }
 

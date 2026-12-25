@@ -84,7 +84,7 @@ public class RegisterPharmacyTests
             Command("Stadt-Apotheke", verified: false),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.email-not-verified");
         refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
         store.Stored.ShouldBeEmpty();
@@ -107,7 +107,7 @@ public class RegisterPharmacyTests
             Command("Stadt-Apotheke"),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("a founder whose erasure is pending registered a pharmacy");
+        (refused is ApiError).ShouldBeTrue("a founder whose erasure is pending registered a pharmacy");
         refused.Error.Code.ShouldBe("organisation.erasure-pending");
         refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Stored.ShouldBeEmpty();
@@ -126,7 +126,7 @@ public class RegisterPharmacyTests
             Command("Stadt-Apotheke"),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("a registration whose hold timed out was saved");
+        (refused is ApiError).ShouldBeTrue("a registration whose hold timed out was saved");
         refused.Error.Code.ShouldBe("organisation.concurrent-save");
         refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         store.Stored.ShouldBeEmpty();

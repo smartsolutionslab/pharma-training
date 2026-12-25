@@ -72,14 +72,13 @@ public class InvitationLimitEndpointTests
         var store = new InMemoryPharmacyStore();
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne)
-            .IsSuccess.ShouldBeTrue();
+            capOfOne) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero));
 
@@ -203,14 +202,13 @@ public class InvitationLimitEndpointTests
         var store = new InMemoryPharmacyStore();
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne)
-            .IsSuccess.ShouldBeTrue();
+            capOfOne) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var refusedAt = new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero);
         var host = new FakeTimeProvider(refusedAt.AddHours(-1));

@@ -17,7 +17,7 @@ public class PharmacyAccessTests
 
         var refused = pharmacy.Require(PersonId.From(Guid.CreateVersion7()), Capability.ManageMembers);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");
         refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -30,7 +30,7 @@ public class PharmacyAccessTests
 
         var refused = pharmacy.Require(Anna, Capability.ManageMembers);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.capability-missing");
         refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -40,11 +40,11 @@ public class PharmacyAccessTests
     {
         var pharmacy = TestPharmacies.Register(Owner);
         var anna = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Manager);
-        pharmacy.EndMembership(anna, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(anna, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
 
         var refused = pharmacy.Require(Anna, Capability.ManageMembers);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");
         refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -58,9 +58,9 @@ public class PharmacyAccessTests
         var owner = pharmacy.Require(Owner, Capability.ManageMembers);
         var anna = pharmacy.Require(Anna, Capability.ManageMembers);
 
-        owner.IsSuccess.ShouldBeTrue();
+        (owner is Membership).ShouldBeTrue();
         owner.Value.ShouldBeSameAs(pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)));
-        anna.IsSuccess.ShouldBeTrue();
+        (anna is Membership).ShouldBeTrue();
         anna.Value.Person.ShouldBe(Anna);
     }
 

@@ -19,14 +19,14 @@ public sealed class EndMembershipHandler(
         Ensure.That(command).IsNotNull();
 
         var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return Failure(PharmacyFailures.NotFound(command.Pharmacy.Value));
+        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
 
         var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var ended = pharmacy.EndMembership(command.Membership, Timestamp.From(time.GetUtcNow()));
-        if (ended.IsFailure) return Failure(PharmacyFailures.From(ended.Error));
+        if (ended.IsFailure) return PharmacyFailures.From(ended.Error);
 
         foreach (var membershipEnded in pharmacy.DomainEvents.OfType<MembershipEnded>())
         {
@@ -34,8 +34,8 @@ public sealed class EndMembershipHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value));
+        if (saved.IsFailure) return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }
