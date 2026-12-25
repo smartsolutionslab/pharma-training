@@ -53,12 +53,13 @@ public class GetLearningSessionTests
         session.Value.CourseId.ShouldBe(version.CourseId);
         session.Value.CourseVersionId.ShouldBe(version.Id);
         session.Value.Status.ShouldBe(LearningSessionStatus.InProgress);
-        session.Value.Chapters.ShouldBe(
+        IReadOnlyList<LearningSessionChapterDto> expected =
         [
             new LearningSessionChapterDto(Film, 1, LearningChapterKind.Video, 0, false),
             new LearningSessionChapterDto(Intro, 2, LearningChapterKind.Text, 0, false),
             new LearningSessionChapterDto(Handbook, 3, LearningChapterKind.Pdf, 0, false),
-        ]);
+        ];
+        session.Value.Chapters.ShouldBe(expected);
     }
 
     [Fact]

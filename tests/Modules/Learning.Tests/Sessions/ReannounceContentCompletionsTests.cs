@@ -304,17 +304,21 @@ public class ReannounceContentCompletionsTests
     private static AnnouncementSweepSettings Settings(
         string? gracePeriod = null,
         string? lookback = null,
-        string? batchSize = null) =>
-        AnnouncementSweepSettings.From(
+        string? batchSize = null)
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Learning:AnnouncementSweep:GracePeriod", gracePeriod),
+            new KeyValuePair<string, string?>("Learning:AnnouncementSweep:Lookback", lookback),
+            new KeyValuePair<string, string?>("Learning:AnnouncementSweep:BatchSize", batchSize),
+        ];
+
+        return AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
-                .AddInMemoryCollection(
-                [
-                    new KeyValuePair<string, string?>("Learning:AnnouncementSweep:GracePeriod", gracePeriod),
-                    new KeyValuePair<string, string?>("Learning:AnnouncementSweep:Lookback", lookback),
-                    new KeyValuePair<string, string?>("Learning:AnnouncementSweep:BatchSize", batchSize),
-                ])
+                .AddInMemoryCollection(initialData)
                 .Build(),
             "Learning");
+    }
 
     private Task<Result<Unit, ApiError>> PassAsync(AnnouncementSweepSettings settings) =>
         new ReannounceContentCompletionsHandler(unannounced, announced, unitOfWork, settings, time, logger)

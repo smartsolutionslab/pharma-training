@@ -25,11 +25,12 @@ public sealed class CourseVersionRetiredV1Consumer(
 
         if (await versions.IsRetiredAsync(message.ToCourseVersionId(), cancellationToken)) return;
 
-        versions.Add(new CourseVersionRetirement
+        var courseVersionRetirement = new CourseVersionRetirement
         {
             CourseVersionId = message.CourseVersionId,
             CourseId = message.CourseId,
-        });
+        };
+        versions.Add(courseVersionRetirement);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

@@ -115,7 +115,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
-        versions.Add(new CourseVersionCopy
+        var courseVersionCopy = new CourseVersionCopy
         {
             Id = message.CourseVersionId,
             CourseId = message.CourseId,
@@ -128,7 +128,8 @@ public sealed partial class CourseVersionPublishedV3Consumer(
                 Kind = KindOf(chapter.Kind),
                 VideoDurationSeconds = chapter.VideoDurationSeconds,
             })],
-        });
+        };
+        versions.Add(courseVersionCopy);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }
