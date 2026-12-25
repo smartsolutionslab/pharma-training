@@ -10,8 +10,10 @@ internal sealed class OptionJsonConverterFactory : JsonConverterFactory
     {
         Ensure.That(typeToConvert).IsNotNull();
 
-        return typeToConvert.IsGenericType && typeToConvert.GetGenericTypeDefinition() == typeof(Option<>);
+        return IsOption(typeToConvert);
     }
+
+    internal static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
 
     public override JsonConverter CreateConverter(
         Type typeToConvert,

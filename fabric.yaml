@@ -1,7 +1,7 @@
 # Written by fabric. These choices are fixed for this project (ADR-0001 of the generator).
 fabric: 1
-generator: 0.12.0
-catalog: sha256:ba1aba008703a3a09f15282d2c2e4a4cfd61b71d8c984c835645a26046bdba56
+generator: 0.13.0
+catalog: sha256:8313a8314b652a98b0c208b9436eea5ad86587ec692fb151f07c93484068155c
 name: pharma-training
 namespace: SmartSolutionsLab.PharmaTraining
 profile: saas-services-vue
