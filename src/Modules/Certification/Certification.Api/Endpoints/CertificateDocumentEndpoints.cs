@@ -32,7 +32,7 @@ public sealed class CertificateDocumentEndpoints : IEndpoint
     {
         if (CertificationCaller.PersonOf(user) is not { } caller)
         {
-            return Result<CertificationDocumentUrlDto, ApiError>.Failure(CertificateFailures.IdentityIncomplete()).ToHttpResult();
+            return CertificateFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.QueryAsync(

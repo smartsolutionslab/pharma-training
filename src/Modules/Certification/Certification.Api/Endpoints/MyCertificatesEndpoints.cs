@@ -33,7 +33,7 @@ public sealed class MyCertificatesEndpoints : IEndpoint
     {
         if (CertificationCaller.PersonOf(user) is not { } caller)
         {
-            return Result<PagedResult<HeldCertificateDto>, ApiError>.Failure(CertificateFailures.IdentityIncomplete()).ToHttpResult();
+            return CertificateFailures.IdentityIncomplete().ToProblem();
         }
 
         var query = new ListMyCertificates(caller.Value, page ?? Page.First, pageSize ?? PageSize.Default);

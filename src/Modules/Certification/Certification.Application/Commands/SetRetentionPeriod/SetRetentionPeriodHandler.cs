@@ -27,8 +27,8 @@ public sealed partial class SetRetentionPeriodHandler(
 
         if (command.Caller is not { } caller) return CertificateFailures.IdentityIncomplete();
 
-        // The empty Guid is no pharmacy; nobody is a member of it.
-        if (command.Pharmacy is not { } pharmacy) return ExportFailures.PharmacyNotFound(Guid.Empty);
+        // The route's empty Guid names no pharmacy; nobody is a member of it.
+        if (command.Pharmacy is not { } pharmacy) return ExportFailures.PharmacyNotNamed();
 
         var access = await CertificationAccess.RequireAsync(
             memberships,
