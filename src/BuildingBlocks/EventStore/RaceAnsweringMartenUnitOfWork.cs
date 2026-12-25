@@ -32,8 +32,8 @@ public abstract partial class RaceAnsweringMartenUnitOfWork<TContext>(
     /// a stream since its aggregate was loaded (Marten's expected-version check refuses it with
     /// <see cref="EventStreamUnexpectedMaxEventIdException"/>), and <see cref="SaveDeadlocked"/> for a deadlock (40P01) or
     /// serialization failure (40001). A stream created twice (<see cref="ExistingStreamIdCollisionException"/>) is neither:
-    /// it stays the host's 409 already-exists (docs/adr/0010). What the module's DbContext saves comes after the events'
-    /// transaction, so its failure (<see cref="DbUpdateException"/>) never answers as a race that stored nothing.
+    /// it stays the host's 409 already-exists (docs/adr/0010). Beside staged events, what the module's DbContext saves comes
+    /// after their transaction, so its failure (<see cref="DbUpdateException"/>) never answers as a race that stored nothing.
     /// </summary>
     public async Task<Result<Unit, LostRace>> TryCommitAsync(CancellationToken cancellationToken)
     {
