@@ -20,7 +20,7 @@ public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDef
             cancellationToken);
     }
 
-    public async Task<Option<TestDefinitionCopy>> FindAsync(
+    public async Task<TestDefinitionCopy?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken)
     {
@@ -32,7 +32,7 @@ public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDef
             .ThenInclude(question => question.Options.OrderBy(option => option.Position))
             .AsSplitQuery()
             .SingleOrDefaultAsync(definition => definition.CourseVersionId == version.Value, cancellationToken);
-        return copy is null ? Option<TestDefinitionCopy>.None : Option<TestDefinitionCopy>.Some(copy);
+        return copy is null ? null : copy;
     }
 
     public void Add(TestDefinitionCopy definition)

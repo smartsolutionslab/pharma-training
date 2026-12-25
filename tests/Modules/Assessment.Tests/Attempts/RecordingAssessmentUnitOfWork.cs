@@ -50,7 +50,7 @@ internal sealed class RecordingAssessmentUnitOfWork(
         {
             queued.Clear();
             markers?.RollBack();
-            return Task.FromResult<Result<Unit, LostRace>>(Failure(lost.Value));
+            return Task.FromResult<Result<Unit, LostRace>>(lost.Value);
         }
 
         var onlyStores = queued.Count == 0 && examinations?.Saves != stored;
@@ -63,6 +63,6 @@ internal sealed class RecordingAssessmentUnitOfWork(
             steps.Add(Committed);
         }
 
-        return Task.FromResult<Result<Unit, LostRace>>(Success(Unit.Value));
+        return Task.FromResult<Result<Unit, LostRace>>(Unit.Value);
     }
 }

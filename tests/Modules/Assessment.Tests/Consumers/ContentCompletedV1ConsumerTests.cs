@@ -146,10 +146,10 @@ public class ContentCompletedV1ConsumerTests
         Stream(completed)[^1].ShouldBeOfType<ExaminationUnlocked>().UnlockedAt.ShouldBe(Timestamp.From(Start.AddDays(2)));
         var examination = await LoadAsync(completed);
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
-        examination.StartAttempt(
+        (examination.StartAttempt(
             AttemptId.New(),
             [Question],
-            Timestamp.From(time.GetUtcNow())).IsSuccess.ShouldBeTrue();
+            Timestamp.From(time.GetUtcNow())) is AttemptId).ShouldBeTrue();
         examination.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
         handled.Handled.Count.ShouldBe(2);
     }
@@ -416,8 +416,8 @@ public class ContentCompletedV1ConsumerTests
         AnswerOptionId chosen)
     {
         var now = Timestamp.From(time.GetUtcNow());
-        examination.StartAttempt(AttemptId.New(), [Question], now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [chosen], Answerables.Of(definition), now).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(AttemptId.New(), [Question], now) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [chosen], Answerables.Of(definition), now) is Unit).ShouldBeTrue();
         return examination.Submit(definition, now).Value;
     }
 }

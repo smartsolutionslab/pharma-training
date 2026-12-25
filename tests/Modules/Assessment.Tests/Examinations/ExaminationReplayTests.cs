@@ -74,12 +74,12 @@ public class ExaminationReplayTests
         Attempt(examination, Wrong);
         Attempt(examination, Wrong);
         Attempt(examination, Wrong);
-        examination.Unlock(Timestamp.From(Now.Value.AddMinutes(1)), Now).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(Timestamp.From(Now.Value.AddMinutes(1)), Now) is Unit).ShouldBeTrue();
 
         var replayed = Replay(examination);
 
         replayed.Status.ShouldBe(ExaminationStatus.Unlocked);
-        replayed.StartAttempt(AttemptId.New(), [Question], Now).IsSuccess.ShouldBeTrue();
+        (replayed.StartAttempt(AttemptId.New(), [Question], Now) is AttemptId).ShouldBeTrue();
         replayed.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
     }
 
@@ -87,9 +87,9 @@ public class ExaminationReplayTests
     public void Replaying_an_open_attempt_keeps_its_answers_for_the_submit()
     {
         var examination = Open();
-        examination.StartAttempt(AttemptId.New(), [GlovesQuestion, HygieneQuestion], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(GlovesQuestion, [Right], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(AttemptId.New(), [GlovesQuestion, HygieneQuestion], Now) is AttemptId).ShouldBeTrue();
+        (examination.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
+        (examination.Answer(GlovesQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
 
         var replayed = Replay(examination);
 
@@ -118,9 +118,9 @@ public class ExaminationReplayTests
     {
         var open = Open();
         var attempt = AttemptId.New();
-        open.StartAttempt(attempt, [GlovesQuestion, HygieneQuestion], Now).IsSuccess.ShouldBeTrue();
-        open.Answer(HygieneQuestion, [Wrong], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
-        open.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now).IsSuccess.ShouldBeTrue();
+        (open.StartAttempt(attempt, [GlovesQuestion, HygieneQuestion], Now) is AttemptId).ShouldBeTrue();
+        (open.Answer(HygieneQuestion, [Wrong], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
+        (open.Answer(HygieneQuestion, [Right], Answerables.Of(TwoChapters), Now) is Unit).ShouldBeTrue();
         var exhausted = Open();
         Fail(exhausted, wrong: HygieneQuestion);
         Fail(exhausted, wrong: GlovesQuestion);
@@ -169,26 +169,26 @@ public class ExaminationReplayTests
         Examination examination,
         AnswerOptionId chosen)
     {
-        examination.StartAttempt(AttemptId.New(), [Question], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [chosen], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
-        examination.Submit(Definition, Now).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(AttemptId.New(), [Question], Now) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [chosen], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
+        (examination.Submit(Definition, Now) is AttemptOutcome).ShouldBeTrue();
     }
 
     private static void Fail(
         Examination examination,
         QuestionVersionId wrong)
     {
-        examination.StartAttempt(AttemptId.New(), [HygieneQuestion, GlovesQuestion], Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(
+        (examination.StartAttempt(AttemptId.New(), [HygieneQuestion, GlovesQuestion], Now) is AttemptId).ShouldBeTrue();
+        (examination.Answer(
             HygieneQuestion,
             [wrong == HygieneQuestion ? Wrong : Right],
             Answerables.Of(TwoChapters),
-            Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(
+            Now) is Unit).ShouldBeTrue();
+        (examination.Answer(
             GlovesQuestion,
             [wrong == GlovesQuestion ? Wrong : Right],
             Answerables.Of(TwoChapters),
-            Now).IsSuccess.ShouldBeTrue();
+            Now) is Unit).ShouldBeTrue();
         examination.Submit(TwoChapters, Now).Value.ShouldBe(AttemptOutcome.Failed);
     }
 

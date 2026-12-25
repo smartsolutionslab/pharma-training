@@ -19,24 +19,24 @@ public sealed class GetAttemptResultHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+        if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+            return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
         var examination = loaded.Value;
         var attempt = examination.Attempts.SingleOrDefault(candidate => candidate.Id.Value == query.AttemptId && candidate.Outcome is not null);
-        if (attempt is null) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+        if (attempt is null) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue)
+        if (copy is not { } copyValue)
         {
             throw new InvalidOperationException($"The test definition of course version {examination.CourseVersion} is gone, although examination {examination.Id} scored an attempt on it.");
         }
 
-        return Success(examination.ToAssessmentAttemptResultDto(attempt, copy.Value));
+        return examination.ToAssessmentAttemptResultDto(attempt, copyValue);
     }
 }

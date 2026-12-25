@@ -23,7 +23,7 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        started.IsSuccess.ShouldBeTrue();
+        (started is AttemptId).ShouldBeTrue();
         var stored = fixture.Stream().OfType<AttemptStarted>().ShouldHaveSingleItem();
         stored.Attempt.ShouldBe(started.Value);
         stored.Number.ShouldBe(AttemptNumber.First);
@@ -40,7 +40,7 @@ public class StartAttemptTests
 
         var current = await fixture.CurrentAttemptAsync();
 
-        current.IsSuccess.ShouldBeTrue();
+        (current is AssessmentAttemptDto).ShouldBeTrue();
         current.Value.Id.ShouldBe(started.Value.Value);
         current.Value.Number.ShouldBe(1);
         current.Value.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(
@@ -72,12 +72,12 @@ public class StartAttemptTests
     public async Task Starting_while_an_attempt_is_open_is_refused()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         var saves = fixture.Saves;
 
         var again = await fixture.StartAsync();
 
-        again.IsFailure.ShouldBeTrue();
+        (again is ApiError).ShouldBeTrue();
         again.Error.Code.ShouldBe("assessment.examination-not-unlocked");
         again.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().OfType<AttemptStarted>().ShouldHaveSingleItem();
@@ -105,7 +105,7 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        started.IsFailure.ShouldBeTrue();
+        (started is ApiError).ShouldBeTrue();
         started.Error.Code.ShouldBe("assessment.examination-not-unlocked");
         started.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().Count.ShouldBe(stored);
@@ -118,7 +118,7 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        started.IsFailure.ShouldBeTrue();
+        (started is ApiError).ShouldBeTrue();
         started.Error.Code.ShouldBe("assessment.test-definition-missing");
         started.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().ShouldHaveSingleItem().ShouldBeOfType<ExaminationOpened>();
@@ -132,7 +132,7 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync(by: PersonId.From(Guid.CreateVersion7()));
 
-        started.IsFailure.ShouldBeTrue();
+        (started is ApiError).ShouldBeTrue();
         started.Error.Code.ShouldBe("assessment.examination-not-found");
         started.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         fixture.Stream().ShouldHaveSingleItem();
@@ -146,7 +146,7 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync(examination: ExaminationId.New());
 
-        started.IsFailure.ShouldBeTrue();
+        (started is ApiError).ShouldBeTrue();
         started.Error.Code.ShouldBe("assessment.examination-not-found");
         started.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         fixture.Saves.ShouldBe(0);
@@ -160,7 +160,7 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        started.IsFailure.ShouldBeTrue("the lost append was answered as a success");
+        (started is ApiError).ShouldBeTrue("the lost append was answered as a success");
         started.Error.Code.ShouldBe("assessment.examination-changed");
         started.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().ShouldHaveSingleItem().ShouldBeOfType<ExaminationOpened>();
@@ -171,7 +171,7 @@ public class StartAttemptTests
     {
         await fixture.OpenAsync();
         var first = await fixture.StartAsync();
-        (await fixture.SubmitAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
 
         var second = await fixture.StartAsync();
 

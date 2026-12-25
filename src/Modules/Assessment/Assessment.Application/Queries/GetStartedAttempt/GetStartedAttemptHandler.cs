@@ -25,7 +25,7 @@ public sealed class GetStartedAttemptHandler(
 
         if (query.ExaminationId == Guid.Empty || query.AttemptId == Guid.Empty)
         {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+            return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
         var id = ExaminationId.From(query.ExaminationId);
@@ -36,25 +36,25 @@ public sealed class GetStartedAttemptHandler(
             var viewed = view.Attempts.Find(candidate => candidate.Id == query.AttemptId);
             if (view.LearnerId != query.Learner || viewed is null)
             {
-                return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+                return ExaminationFailures.NotFound(query.ExaminationId);
             }
 
             var copy = await CopyAsync(id, CourseVersionId.From(view.CourseVersionId), cancellationToken);
-            return Success(view.ToAssessmentStartedAttemptDto(viewed, copy));
+            return view.ToAssessmentStartedAttemptDto(viewed, copy);
         }
 
         var loaded = await store.LoadAsync<Examination>(id, cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+            return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
         var examination = loaded.Value;
         var attempt = examination.Attempts.FirstOrDefault(candidate => candidate.Id.Value == query.AttemptId);
-        if (attempt is null) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+        if (attempt is null) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var replayedCopy = await CopyAsync(id, examination.CourseVersion, cancellationToken);
-        return Success(examination.ToAssessmentStartedAttemptDto(attempt, replayedCopy));
+        return examination.ToAssessmentStartedAttemptDto(attempt, replayedCopy);
     }
 
     private async Task<TestDefinitionCopy> CopyAsync(
@@ -63,11 +63,11 @@ public sealed class GetStartedAttemptHandler(
         CancellationToken cancellationToken)
     {
         var copy = await copies.FindAsync(version, cancellationToken);
-        if (!copy.HasValue)
+        if (copy is not { } copyValue)
         {
             throw new InvalidOperationException($"The test definition of course version {version} is gone, although examination {examination} started an attempt on it.");
         }
 
-        return copy.Value;
+        return copyValue;
     }
 }

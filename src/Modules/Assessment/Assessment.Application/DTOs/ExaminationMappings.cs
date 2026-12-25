@@ -12,7 +12,7 @@ public static class ExaminationMappings
 {
     extension(Examination examination)
     {
-        public AssessmentExaminationDto ToAssessmentExaminationDto(Option<TestDefinitionCopy> copy)
+        public AssessmentExaminationDto ToAssessmentExaminationDto(TestDefinitionCopy? copy)
         {
             Ensure.That(examination).IsNotNull();
 

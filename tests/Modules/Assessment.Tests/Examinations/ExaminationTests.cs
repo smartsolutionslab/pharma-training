@@ -119,7 +119,7 @@ public class ExaminationTests
 
         examination.StartAttempt(AttemptId.New(), [Q1, Q2], Now).Error.Value.ShouldBeOfType<ExaminationNotUnlocked>();
 
-        examination.Unlock(Later, Later).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(Later, Later) is Unit).ShouldBeTrue();
         StartAttempt(examination);
         examination.Attempts[^1].Number.ShouldBe(AttemptNumber.First);
     }
@@ -151,7 +151,7 @@ public class ExaminationTests
     {
         var examination = Open();
         List<QuestionVersionId> shuffled = [Q2, Q1];
-        examination.StartAttempt(AttemptId.New(), shuffled, Now).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(AttemptId.New(), shuffled, Now) is AttemptId).ShouldBeTrue();
 
         shuffled.Reverse();
         shuffled.Add(QuestionVersionId.From(Guid.CreateVersion7()));
@@ -166,8 +166,8 @@ public class ExaminationTests
         var examination = Open();
         StartAttempt(examination);
         List<AnswerOptionId> chosen = [A];
-        examination.Answer(Q1, chosen, Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Q2, [B, C], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
+        (examination.Answer(Q1, chosen, Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
+        (examination.Answer(Q2, [B, C], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
 
         chosen.Add(D);
 
@@ -182,7 +182,7 @@ public class ExaminationTests
         examination.CurrentAttempt.HasValue.ShouldBeFalse();
         var attempt = AttemptId.New();
 
-        examination.StartAttempt(attempt, [Q2, Q1], Now).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(attempt, [Q2, Q1], Now) is AttemptId).ShouldBeTrue();
 
         examination.CurrentAttempt.HasValue.ShouldBeTrue();
         examination.CurrentAttempt.Value.Id.ShouldBe(attempt);
@@ -190,7 +190,7 @@ public class ExaminationTests
 
         examination.Answer(Q1, [A], Answerables.Of(Definition), Now);
         examination.Answer(Q2, [B, C], Answerables.Of(Definition), Now);
-        examination.Submit(Definition, Now).IsSuccess.ShouldBeTrue();
+        (examination.Submit(Definition, Now) is AttemptOutcome).ShouldBeTrue();
 
         examination.CurrentAttempt.HasValue.ShouldBeFalse();
     }
@@ -201,8 +201,8 @@ public class ExaminationTests
         var examination = Open();
         StartAttempt(examination);
 
-        examination.Answer(Q1, [D], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
-        examination.Answer(Q1, [A], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
+        (examination.Answer(Q1, [D], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
+        (examination.Answer(Q1, [A], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
 
         var answers = examination.CurrentAttempt.Value.Answers;
         answers[Q1].ShouldBe([A]);
@@ -228,7 +228,7 @@ public class ExaminationTests
         Fail(examination, wrong: Q1);
         examination.AttemptsSinceUnlock.Select(attempt => attempt.FailedChapters.ShouldHaveSingleItem()).ShouldBe([Hygiene, Gloves, Hygiene]);
 
-        examination.Unlock(Later, Later).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(Later, Later) is Unit).ShouldBeTrue();
 
         examination.AttemptsSinceUnlock.ShouldBeEmpty();
         StartAttempt(examination);
@@ -250,7 +250,7 @@ public class ExaminationTests
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
         examination.ChaptersToRelearn.ShouldBe([Hygiene, Gloves], ignoreOrder: true);
 
-        examination.Unlock(Later, Later).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(Later, Later) is Unit).ShouldBeTrue();
 
         examination.ChaptersToRelearn.ShouldBeEmpty();
     }

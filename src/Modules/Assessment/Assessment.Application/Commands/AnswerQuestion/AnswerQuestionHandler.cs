@@ -27,7 +27,7 @@ public sealed class AnswerQuestionHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(command.Examination.Value));
+            return ExaminationFailures.NotFound(command.Examination.Value);
         }
 
         var examination = loaded.Value;
@@ -38,13 +38,13 @@ public sealed class AnswerQuestionHandler(
             command.Chosen,
             questions,
             Timestamp.From(time.GetUtcNow()));
-        if (answered.IsFailure) return Failure(ExaminationFailures.From(answered.Error));
+        if (answered.IsFailure) return ExaminationFailures.From(answered.Error);
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
+        if (saved.IsFailure) return ExaminationFailures.LostRace(saved.Error, command.Examination.Value);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     private static AnswerableQuestion Answerable(TestQuestionCopy question) =>

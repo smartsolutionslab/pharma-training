@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Infrastructure.Eve
 /// <summary>The examinations' views, which <see cref="ExaminationViewProjection"/> keeps inline with their streams.</summary>
 public sealed class ExaminationViews(IDocumentStore store) : IExaminationViews
 {
-    public async Task<Option<ExaminationView>> FindAsync(
+    public async Task<ExaminationView?> FindAsync(
         ExaminationId id,
         CancellationToken cancellationToken)
     {
@@ -16,7 +16,7 @@ public sealed class ExaminationViews(IDocumentStore store) : IExaminationViews
 
         await using var session = store.QuerySession();
         return await session.LoadAsync<ExaminationView>(id.Value, cancellationToken) is { } view
-            ? Option<ExaminationView>.Some(view)
-            : Option<ExaminationView>.None;
+            ? view
+            : null;
     }
 }

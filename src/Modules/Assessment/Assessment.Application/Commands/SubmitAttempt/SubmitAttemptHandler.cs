@@ -36,27 +36,27 @@ public sealed class SubmitAttemptHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(command.Examination.Value));
+            return ExaminationFailures.NotFound(command.Examination.Value);
         }
 
         var examination = loaded.Value;
         if (!examination.CurrentAttempt.HasValue)
         {
-            return Failure(ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id)));
+            return ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id));
         }
 
         var attempt = examination.CurrentAttempt.Value.Id;
 
         // An attempt started on the copy, and a copy is never removed: a missing one is a broken store.
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue)
+        if (copy is not { } copyValue)
         {
             throw new InvalidOperationException($"The test definition of course version {examination.CourseVersion} is gone, although examination {examination.Id} started an attempt on it.");
         }
 
         var now = time.GetUtcNow();
-        var submitted = examination.Submit(copy.Value.ToDefinition(), Timestamp.From(now));
-        if (submitted.IsFailure) return Failure(ExaminationFailures.From(submitted.Error));
+        var submitted = examination.Submit(copyValue.ToDefinition(), Timestamp.From(now));
+        if (submitted.IsFailure) return ExaminationFailures.From(submitted.Error);
 
         // Saving clears the pending events, so what is announced is taken before, and with it the version Marten stores
         // each event at: the examination's version before the save plus its place among the pending events, counted from 1.
@@ -80,9 +80,9 @@ public sealed class SubmitAttemptHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
+        if (saved.IsFailure) return ExaminationFailures.LostRace(saved.Error, command.Examination.Value);
 
-        return Success(attempt);
+        return attempt;
     }
 
     /// <summary>What the examination's pending events announce to other modules, in the order the stream will hold them.</summary>

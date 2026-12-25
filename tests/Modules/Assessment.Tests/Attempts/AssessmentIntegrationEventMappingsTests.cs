@@ -60,8 +60,8 @@ public class AssessmentIntegrationEventMappingsTests
     public void A_passed_AttemptSubmitted_is_no_failure_to_announce()
     {
         var examination = Opened();
-        examination.StartAttempt(AttemptId.New(), [Question], At).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [Right], Answerables.Of(DefinitionOf(examination)), At).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(AttemptId.New(), [Question], At) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [Right], Answerables.Of(DefinitionOf(examination)), At) is Unit).ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Passed);
 
         Should.Throw<GuardException>(() => Pending<AttemptSubmitted>(examination).ToIntegrationEvent(examination));
@@ -106,8 +106,8 @@ public class AssessmentIntegrationEventMappingsTests
     private static AttemptId Fail(Examination examination)
     {
         var attempt = AttemptId.New();
-        examination.StartAttempt(attempt, [Question], At).IsSuccess.ShouldBeTrue();
-        examination.Answer(Question, [Wrong], Answerables.Of(DefinitionOf(examination)), At).IsSuccess.ShouldBeTrue();
+        (examination.StartAttempt(attempt, [Question], At) is AttemptId).ShouldBeTrue();
+        (examination.Answer(Question, [Wrong], Answerables.Of(DefinitionOf(examination)), At) is Unit).ShouldBeTrue();
         examination.Submit(DefinitionOf(examination), At).Value.ShouldBe(AttemptOutcome.Failed);
         return attempt;
     }

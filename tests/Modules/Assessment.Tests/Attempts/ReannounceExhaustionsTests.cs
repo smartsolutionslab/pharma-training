@@ -42,7 +42,7 @@ public class ReannounceExhaustionsTests
 
         var passed = await PassAsync();
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         var announcedLock = unitOfWork.Published.ShouldHaveSingleItem().ShouldBeOfType<AttemptsExhaustedV1>();
         (announcedLock.SessionId, announcedLock.PersonId, announcedLock.CourseId, announcedLock.CourseVersionId)
             .ShouldBe((examination.Session.Value, examination.Learner.Value, examination.Course.Value, examination.Version.Value));
@@ -65,7 +65,7 @@ public class ReannounceExhaustionsTests
 
         var passed = await PassAsync();
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unitOfWork.Commits.ShouldBe(0);
         announced.Added.ShouldBeEmpty();
         var skipped = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ShouldHaveSingleItem();

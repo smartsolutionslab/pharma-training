@@ -20,7 +20,7 @@ public class GetExaminationBySessionTests
 
         var read = await fixture.BySessionAsync();
 
-        read.IsSuccess.ShouldBeTrue();
+        (read is AssessmentExaminationDto).ShouldBeTrue();
         var expected = new AssessmentExaminationDto(
             ExaminationId.For(fixture.Session).Value,
             fixture.Session.Value,
@@ -41,7 +41,7 @@ public class GetExaminationBySessionTests
 
         var read = await fixture.BySessionAsync(by: Guid.CreateVersion7());
 
-        read.IsFailure.ShouldBeTrue();
+        (read is ApiError).ShouldBeTrue();
         read.Error.Code.ShouldBe("assessment.examination-not-found");
         read.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -55,7 +55,7 @@ public class GetExaminationBySessionTests
 
         var read = await fixture.BySessionAsync(session: empty ? Guid.Empty : Guid.CreateVersion7());
 
-        read.IsFailure.ShouldBeTrue();
+        (read is ApiError).ShouldBeTrue();
         read.Error.Code.ShouldBe("assessment.examination-not-found");
         read.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -67,7 +67,7 @@ public class GetExaminationBySessionTests
 
         var read = await fixture.BySessionAsync();
 
-        read.IsSuccess.ShouldBeTrue();
+        (read is AssessmentExaminationDto).ShouldBeTrue();
         read.Value.Status.ShouldBe(AssessmentExaminationStatus.Unlocked);
         read.Value.MaxAttempts.ShouldBeNull();
         read.Value.AttemptsUsed.ShouldBe(0);
@@ -78,7 +78,7 @@ public class GetExaminationBySessionTests
     {
         await fixture.OpenAsync();
         var started = await fixture.StartAsync();
-        (await fixture.AnswerAsync(Q2, C, B)).IsSuccess.ShouldBeTrue();
+        ((await fixture.AnswerAsync(Q2, C, B)) is Unit).ShouldBeTrue();
 
         var read = await fixture.BySessionAsync();
 

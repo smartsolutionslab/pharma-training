@@ -33,7 +33,7 @@ public class ExaminationRulesTests
 
         var answered = examination.Answer(Q1, [NewOption()], Answerables.Of(Definition), Now);
 
-        answered.IsFailure.ShouldBeTrue("an option the question does not offer was accepted");
+        (answered is ExaminationError).ShouldBeTrue("an option the question does not offer was accepted");
         answered.Error.Value.ShouldBeOfType<OptionNotInQuestion>().Question.ShouldBe(Q1);
     }
 
@@ -45,7 +45,7 @@ public class ExaminationRulesTests
 
         var answered = examination.Answer(Q1, [A, D], Answerables.Of(Definition), Now);
 
-        answered.IsFailure.ShouldBeTrue("two options were accepted for a single-choice question");
+        (answered is ExaminationError).ShouldBeTrue("two options were accepted for a single-choice question");
         answered.Error.Value.ShouldBeOfType<SingleChoiceTakesOneOption>().Question.ShouldBe(Q1);
     }
 
@@ -72,7 +72,7 @@ public class ExaminationRulesTests
         var examination = Exhausted();
         var later = Timestamp.From(Now.Value.AddMinutes(1));
 
-        examination.Unlock(later, later).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(later, later) is Unit).ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
         examination.AttemptsSinceUnlock.ShouldBeEmpty();
@@ -83,7 +83,7 @@ public class ExaminationRulesTests
     {
         var examination = Open();
 
-        examination.Unlock(Now, Now).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(Now, Now) is Unit).ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
     }
@@ -94,7 +94,7 @@ public class ExaminationRulesTests
         var examination = Open();
         examination.StartAttempt(AttemptId.New(), [Q1], Now);
 
-        examination.Answer(Q1, [A], Answerables.Of(Definition), Now).IsSuccess.ShouldBeTrue();
+        (examination.Answer(Q1, [A], Answerables.Of(Definition), Now) is Unit).ShouldBeTrue();
     }
 
     [Fact]

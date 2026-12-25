@@ -24,24 +24,24 @@ public sealed class StartAttemptHandler(
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(command.Examination.Value));
+            return ExaminationFailures.NotFound(command.Examination.Value);
         }
 
         var examination = loaded.Value;
         var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue) return Failure(ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value));
+        if (copy is not { } copyValue) return ExaminationFailures.TestDefinitionMissing(examination.CourseVersion.Value);
 
         var attempt = AttemptId.New();
         var order = AttemptShuffle.Questions(
             attempt,
-            copy.Value.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
+            copyValue.Questions.Select(question => QuestionVersionId.From(question.QuestionId)));
         var started = examination.StartAttempt(attempt, order, Timestamp.From(time.GetUtcNow()));
-        if (started.IsFailure) return Failure(ExaminationFailures.From(started.Error));
+        if (started.IsFailure) return ExaminationFailures.From(started.Error);
 
         await store.SaveAsync(examination, cancellationToken);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
+        if (saved.IsFailure) return ExaminationFailures.LostRace(saved.Error, command.Examination.Value);
 
-        return Success(attempt);
+        return attempt;
     }
 }

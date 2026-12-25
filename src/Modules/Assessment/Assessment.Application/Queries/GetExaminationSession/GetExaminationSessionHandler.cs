@@ -13,14 +13,14 @@ public sealed class GetExaminationSessionHandler(IAssessmentAggregateStore store
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+        if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+            return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        return Success(loaded.Value.Session.Value);
+        return loaded.Value.Session.Value;
     }
 }

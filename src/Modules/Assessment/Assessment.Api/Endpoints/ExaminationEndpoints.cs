@@ -76,14 +76,14 @@ public sealed class ExaminationEndpoints : IEndpoint
         var started = await dispatcher.SendAsync(
             new StartAttempt(id.ToExaminationId(), learner.Value),
             cancellationToken);
-        if (started.IsFailure) return Refused(started.Error);
+        if (started is ApiError error) return Refused(error);
 
         // The attempt the start created, by its id, from the examination's view (ADR 0064): a submit that landed since
         // may have closed it, and the stream is not replayed again for the answer.
         var read = await dispatcher.QueryAsync(
             new GetStartedAttempt(id, started.Value.Value, learner.Value.Value),
             cancellationToken);
-        if (read.IsFailure) return Refused(read.Error);
+        if (read is ApiError readError) return Refused(readError);
 
         return Result<AssessmentAttemptDto, ApiError>.Success(read.Value.Attempt)
             .ToCreatedHttpResult(_ => $"/assessment/examinations/by-session/{read.Value.SessionId}");
@@ -143,9 +143,9 @@ public sealed class ExaminationEndpoints : IEndpoint
         var submitted = await dispatcher.SendAsync(
             new SubmitAttempt(id.ToExaminationId(), learner.Value),
             cancellationToken);
-        if (submitted.IsFailure)
+        if (submitted is ApiError error)
         {
-            return Result<AssessmentAttemptResultDto, ApiError>.Failure(submitted.Error).ToHttpResult();
+            return Result<AssessmentAttemptResultDto, ApiError>.Failure(error).ToHttpResult();
         }
 
         return (await dispatcher.QueryAsync(

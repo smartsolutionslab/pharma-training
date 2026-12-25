@@ -19,17 +19,17 @@ public sealed class GetExaminationBySessionHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.SessionId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.SessionId));
+        if (query.SessionId == Guid.Empty) return ExaminationFailures.NotFound(query.SessionId);
 
         var loaded = await store.LoadAsync<Examination>(
             ExaminationId.For(LearningSessionId.From(query.SessionId)),
             cancellationToken);
         if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(query.SessionId));
+            return ExaminationFailures.NotFound(query.SessionId);
         }
 
         var copy = await copies.FindAsync(loaded.Value.CourseVersion, cancellationToken);
-        return Success(loaded.Value.ToAssessmentExaminationDto(copy));
+        return loaded.Value.ToAssessmentExaminationDto(copy);
     }
 }

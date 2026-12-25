@@ -16,23 +16,23 @@ internal sealed class InMemoryExaminationViews(InMemoryAssessmentAggregateStore 
 {
     private readonly Dictionary<Guid, int> forgotten = [];
 
-    public Task<Option<ExaminationView>> FindAsync(
+    public Task<ExaminationView?> FindAsync(
         ExaminationId id,
         CancellationToken cancellationToken)
     {
         Ensure.That(id).IsNotNull();
 
-        if (!store.Streams.TryGetValue(id.Value, out var stream)) return Task.FromResult(Option<ExaminationView>.None);
+        if (!store.Streams.TryGetValue(id.Value, out var stream)) return Task.FromResult((ExaminationView?)null);
 
         if (!forgotten.TryGetValue(id.Value, out var before))
         {
-            return Task.FromResult(Option<ExaminationView>.Some(ExaminationViews.Project(stream)));
+            return Task.FromResult((ExaminationView?)ExaminationViews.Project(stream));
         }
 
-        if (stream.Count == before) return Task.FromResult(Option<ExaminationView>.None);
+        if (stream.Count == before) return Task.FromResult((ExaminationView?)null);
 
         var view = ExaminationViews.ProjectOnto(new ExaminationView { Id = id.Value }, stream.Skip(before));
-        return Task.FromResult(Option<ExaminationView>.Some(view));
+        return Task.FromResult((ExaminationView?)view);
     }
 
     /// <summary>The examination's events so far were stored before the projection existed.</summary>
