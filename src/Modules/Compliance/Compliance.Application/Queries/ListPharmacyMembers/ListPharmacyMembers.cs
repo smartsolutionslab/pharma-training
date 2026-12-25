@@ -14,4 +14,4 @@ public sealed record ListPharmacyMembers(
     JobFunction? JobFunction,
     Page Page,
     PageSize PageSize)
-    : IQuery<Result<PagedResult<ComplianceMemberDto>, ApiError>>;
+    : IQuery<Result<PagedResult<ComplianceMemberDto>>>;

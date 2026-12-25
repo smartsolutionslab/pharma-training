@@ -93,9 +93,9 @@ public class AssignmentMappingsTests
         var started = Monday.AddHours(1);
         var completed = Monday.AddHours(2);
         assignment.MarkStarted(Timestamp.From(started));
-        assignment.Complete(
+        (assignment.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(completed)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(completed)) is Unit).ShouldBeTrue();
 
         var dto = assignment.ToDto();
 
@@ -161,11 +161,11 @@ public class AssignmentMappingsTests
             null,
             Manager,
             Timestamp.From(Monday)).Value;
-        assignment.ChangeDueDate(EndOfApril, Manager, null, Timestamp.From(Monday.AddDays(1))).IsSuccess.ShouldBeTrue();
-        assignment.Cancel(
+        (assignment.ChangeDueDate(EndOfApril, Manager, null, Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
+        (assignment.Cancel(
             Anna,
             ChangeReason.MembershipEnded,
-            Timestamp.From(Monday.AddDays(2))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(Monday.AddDays(2))) is Unit).ShouldBeTrue();
 
         var dto = assignment.ToDto();
 

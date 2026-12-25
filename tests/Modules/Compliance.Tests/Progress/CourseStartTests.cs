@@ -24,9 +24,9 @@ public class CourseStartTests
     {
         var start = CourseStart.For(Running(first), Published([first, second]));
 
-        start.HasValue.ShouldBeTrue();
-        start.Value.Version.ShouldBe(first);
-        start.Value.Kind.ShouldBe(CourseStartKind.Resume);
+        start.ShouldNotBeNull();
+        start.Version.ShouldBe(first);
+        start.Kind.ShouldBe(CourseStartKind.Resume);
     }
 
     [Fact]
@@ -34,8 +34,9 @@ public class CourseStartTests
     {
         var start = CourseStart.For(Running(first), Published([first, second], retired: [first]));
 
-        start.Value.Version.ShouldBe(first);
-        start.Value.Kind.ShouldBe(CourseStartKind.Resume);
+        start.ShouldNotBeNull();
+        start.Version.ShouldBe(first);
+        start.Kind.ShouldBe(CourseStartKind.Resume);
     }
 
     [Fact]
@@ -43,8 +44,9 @@ public class CourseStartTests
     {
         var start = CourseStart.For(Running(second), Published([first, second], retired: [second]));
 
-        start.Value.Version.ShouldBe(second);
-        start.Value.Kind.ShouldBe(CourseStartKind.Resume);
+        start.ShouldNotBeNull();
+        start.Version.ShouldBe(second);
+        start.Kind.ShouldBe(CourseStartKind.Resume);
     }
 
     [Fact]
@@ -54,26 +56,27 @@ public class CourseStartTests
 
         var start = CourseStart.For(Running(unknown), Published([first]));
 
-        start.Value.Version.ShouldBe(unknown);
-        start.Value.Kind.ShouldBe(CourseStartKind.Resume);
+        start.ShouldNotBeNull();
+        start.Version.ShouldBe(unknown);
+        start.Kind.ShouldBe(CourseStartKind.Resume);
     }
 
     [Fact]
     public void Without_a_session_the_current_version_is_begun()
     {
-        var start = CourseStart.For(Option<LearningSessionStart>.None, Published([first, second]));
+        var start = CourseStart.For(null, Published([first, second]));
 
-        start.HasValue.ShouldBeTrue();
-        start.Value.Version.ShouldBe(second);
-        start.Value.Kind.ShouldBe(CourseStartKind.Begin);
+        start.ShouldNotBeNull();
+        start.Version.ShouldBe(second);
+        start.Kind.ShouldBe(CourseStartKind.Begin);
     }
 
     [Fact]
     public void Without_a_session_and_with_the_latest_version_retired_nothing_is_started()
     {
-        var start = CourseStart.For(Option<LearningSessionStart>.None, Published([first, second], retired: [second]));
+        var start = CourseStart.For(null, Published([first, second], retired: [second]));
 
-        start.HasValue.ShouldBeFalse();
+        start.ShouldBeNull();
     }
 
     [Fact]
@@ -87,17 +90,17 @@ public class CourseStartTests
             Timestamp.From(Monday));
 
         Should.Throw<GuardException>(() => CourseStart.For(
-            Option<LearningSessionStart>.Some(elsewhere),
+            elsewhere,
             Published([first])));
     }
 
-    private Option<LearningSessionStart> Running(CourseVersionId version) =>
-        Option<LearningSessionStart>.Some(LearningSessionStart.Of(
+    private LearningSessionStart? Running(CourseVersionId version) =>
+        LearningSessionStart.Of(
             LearningSessionId.From(Guid.CreateVersion7()),
             Learner,
             course,
             version,
-            Timestamp.From(Monday)));
+            Timestamp.From(Monday));
 
     /// <summary>The course with the versions numbered in the order given, the retired ones among them retired.</summary>
     private PublishedCourse Published(

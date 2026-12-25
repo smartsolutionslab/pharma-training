@@ -71,9 +71,9 @@ public sealed class PersonErasureRequestedV1Consumer(
         foreach (var assignment in await assignments.ActiveOfLearnerInEveryPharmacyAsync(person, cancellationToken))
         {
             var cancelled = assignment.Cancel(person, ChangeReason.MembershipEnded, now);
-            if (cancelled.IsFailure)
+            if (cancelled is AssignmentError refusal)
             {
-                throw new UnreachableException($"An active assignment {assignment.Id} was refused cancelling: {cancelled.Error}.");
+                throw new UnreachableException($"An active assignment {assignment.Id} was refused cancelling: {refusal}.");
             }
         }
 

@@ -11,7 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application;
 public interface IAssignmentStore
 {
     /// <summary>The assignment, whatever its status or pharmacy, read without tracking.</summary>
-    Task<Option<Assignment>> ReadAsync(
+    Task<Assignment?> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken);
 
@@ -41,13 +41,13 @@ public interface IAssignmentStore
     void Add(Assignment assignment);
 
     /// <summary>The assignment if it belongs to the pharmacy, tracked so a commit saves its changes.</summary>
-    Task<Option<Assignment>> FindInPharmacyAsync(
+    Task<Assignment?> FindInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken);
 
     /// <summary>The assignment if it belongs to the pharmacy, read without tracking.</summary>
-    Task<Option<Assignment>> ReadInPharmacyAsync(
+    Task<Assignment?> ReadInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken);

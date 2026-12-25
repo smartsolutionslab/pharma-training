@@ -16,9 +16,9 @@ public sealed class GetComplianceMatrixHandler(
     ICourseVersionStore courses,
     ILearnerProgressStore progress,
     TimeProvider time)
-    : IQueryHandler<GetComplianceMatrix, Result<ComplianceMatrixDto, ApiError>>
+    : IQueryHandler<GetComplianceMatrix, Result<ComplianceMatrixDto>>
 {
-    public async Task<Result<ComplianceMatrixDto, ApiError>> HandleAsync(
+    public async Task<Result<ComplianceMatrixDto>> HandleAsync(
         GetComplianceMatrix query,
         CancellationToken cancellationToken)
     {
@@ -30,8 +30,17 @@ public sealed class GetComplianceMatrixHandler(
             query.Pharmacy,
             Capability.ViewTeamCompliance,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await BuildAsync(query, cancellationToken),
+        };
+    }
 
+    private async Task<ComplianceMatrixDto> BuildAsync(
+        GetComplianceMatrix query,
+        CancellationToken cancellationToken)
+    {
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
         var memberships = await members.ActiveMembershipsInPharmacyAsync(query.Pharmacy, cancellationToken);
 
@@ -53,13 +62,13 @@ public sealed class GetComplianceMatrixHandler(
         List<CertificateId> completedBy =
         [
             .. inPharmacy
-                .Where(assignment => assignment.Status == AssignmentStatus.Completed)
-                .Select(assignment => assignment.Certificate)
-                .OfType<CertificateId>()
+                .Select(assignment => assignment.Completion)
+                .OfType<CompletedWith>()
+                .Select(completion => completion.Certificate)
                 .Distinct(),
         ];
         var certificates = await progress.FindCertificatesAsync(completedBy, cancellationToken);
         var matrix = ComplianceMatrix.Of(rows, inPharmacy, published, certificates, today);
-        return Success(matrix.ToDto(query.Page, query.PageSize));
+        return matrix.ToDto(query.Page, query.PageSize);
     }
 }

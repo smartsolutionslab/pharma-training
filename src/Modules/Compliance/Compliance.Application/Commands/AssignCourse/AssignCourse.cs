@@ -17,7 +17,7 @@ public sealed record AssignCourse(
     DueDate DueDate,
     RecurrenceInterval? Recurrence,
     PersonId By)
-    : ICommand<Result<ComplianceCourseAssignmentDto, ApiError>>
+    : ICommand<Result<ComplianceCourseAssignmentDto>>
 {
     /// <summary>The most distinct learners one request assigns.</summary>
     public const int MaximumLearners = 100;
