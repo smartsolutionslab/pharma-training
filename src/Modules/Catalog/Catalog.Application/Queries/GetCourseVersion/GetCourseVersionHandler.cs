@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.G
 public sealed class GetCourseVersionHandler(
     ICourseVersionStore versions,
     IBlobUrls urls)
-    : IQueryHandler<GetCourseVersion, Result<CatalogCourseVersionDto, ApiError>>
+    : IQueryHandler<GetCourseVersion, Result<CatalogCourseVersionDto>>
 {
-    public async Task<Result<CatalogCourseVersionDto, ApiError>> HandleAsync(
+    public async Task<Result<CatalogCourseVersionDto>> HandleAsync(
         GetCourseVersion query,
         CancellationToken cancellationToken)
     {
@@ -30,9 +30,9 @@ public sealed class GetCourseVersionHandler(
             cancellationToken);
         var thumbnail = await versions.FindThumbnailAsync(id, cancellationToken);
         Uri? thumbnailUrl = null;
-        if (thumbnail.HasValue)
+        if (thumbnail is { } found)
         {
-            thumbnailUrl = await urls.SignReadUrlAsync(query.Id, thumbnail.Value.Type, cancellationToken);
+            thumbnailUrl = await urls.SignReadUrlAsync(query.Id, found.Type, cancellationToken);
         }
 
         return versionValue.ToCatalogCourseVersionDto(StatusOf(isRetired, isSuperseded), thumbnailUrl);
