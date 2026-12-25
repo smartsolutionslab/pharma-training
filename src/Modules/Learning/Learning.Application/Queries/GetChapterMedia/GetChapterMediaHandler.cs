@@ -19,9 +19,9 @@ public sealed class GetChapterMediaHandler(
     ILearningSessions sessions,
     IStoredBlobs blobs,
     IBlobUrls urls)
-    : IQueryHandler<GetChapterMedia, Result<LearningMediaUrlDto, ApiError>>
+    : IQueryHandler<GetChapterMedia, Result<LearningMediaUrlDto>>
 {
-    public async Task<Result<LearningMediaUrlDto, ApiError>> HandleAsync(
+    public async Task<Result<LearningMediaUrlDto>> HandleAsync(
         GetChapterMedia query,
         CancellationToken cancellationToken)
     {
@@ -35,9 +35,8 @@ public sealed class GetChapterMediaHandler(
         if (placements.Count == 0) return LearningMediaFailures.ChapterNotFound(query.ChapterId);
 
         var read = await NewestWithASessionAsync(placements, PersonId.From(query.Learner), cancellationToken);
-        if (read is not { } readValue) return LearningMediaFailures.NoSessionOnVersion(query.ChapterId);
+        if (read is not { } placement) return LearningMediaFailures.NoSessionOnVersion(query.ChapterId);
 
-        var placement = readValue;
         if (placement.Kind is not (ChapterKind.Pdf or ChapterKind.Video))
         {
             return LearningMediaFailures.HasNoMedia(query.ChapterId);

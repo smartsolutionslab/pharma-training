@@ -87,10 +87,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
 
         if (Status == SessionStatus.Finished) return LearningSessionErrors.FinishedAlready(Id);
 
-        if (!chapters.TryGetValue(chapter, out var kind))
-        {
-            return LearningSessionErrors.ChapterNotInCourse(Id, chapter);
-        }
+        if (!chapters.TryGetValue(chapter, out var kind)) return LearningSessionErrors.ChapterNotInCourse(Id, chapter);
 
         if (reported <= progress[chapter]) return Unit.Value;
 

@@ -15,9 +15,9 @@ public sealed class GetLearningSessionHandler(
     ILearningSessions sessions,
     ICourseVersionCopies versions,
     IMembershipCopies memberships)
-    : IQueryHandler<GetLearningSession, Result<LearningSessionDto, ApiError>>
+    : IQueryHandler<GetLearningSession, Result<LearningSessionDto>>
 {
-    public async Task<Result<LearningSessionDto, ApiError>> HandleAsync(
+    public async Task<Result<LearningSessionDto>> HandleAsync(
         GetLearningSession query,
         CancellationToken cancellationToken)
     {
@@ -26,12 +26,11 @@ public sealed class GetLearningSessionHandler(
         var found = query.Id == Guid.Empty
             ? (LearningSessionView?)null
             : await sessions.FindAsync(LearningSessionId.From(query.Id), cancellationToken);
-        if (!found.HasValue || found.Value.LearnerId != query.Learner)
+        if (found is not { } session || session.LearnerId != query.Learner)
         {
             return await NotTheCallersAsync(query, cancellationToken);
         }
 
-        var session = found.Value;
         var version = await versions.FindAsync(CourseVersionId.From(session.CourseVersionId), cancellationToken);
         if (version is not { } versionValue)
         {
@@ -43,7 +42,7 @@ public sealed class GetLearningSessionHandler(
     }
 
     /// <summary>Not found for an active member, as before; anyone else is told that they are no active member.</summary>
-    private async Task<Result<LearningSessionDto, ApiError>> NotTheCallersAsync(
+    private async Task<Result<LearningSessionDto>> NotTheCallersAsync(
         GetLearningSession query,
         CancellationToken cancellationToken)
     {

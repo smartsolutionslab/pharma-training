@@ -10,7 +10,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application;
 /// </summary>
 public static class LearnerAccess
 {
-    public static async Task<Result<Unit, ApiError>> RequireActiveMemberAsync(
+    public static async Task<Result<Unit>> RequireActiveMemberAsync(
         IMembershipCopies memberships,
         PersonId person,
         CancellationToken cancellationToken)

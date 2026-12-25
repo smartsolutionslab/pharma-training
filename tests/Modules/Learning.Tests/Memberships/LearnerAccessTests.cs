@@ -40,10 +40,10 @@ public class LearnerAccessTests
             TestContext.Current.CancellationToken);
 
         (access is ApiError).ShouldBeTrue();
-        access.Error.ShouldBe(LearningSessionFailures.MembershipMissing());
-        access.Error.Code.ShouldBe("learning.membership-missing");
-        access.Error.Message.ShouldBe("You are not an active member of any pharmacy; a membership that just started may not have reached Learning yet.");
-        access.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        access.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.MembershipMissing());
+        access.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        access.Value.ShouldBeAssignableTo<ApiError>().Message.ShouldBe("You are not an active member of any pharmacy; a membership that just started may not have reached Learning yet.");
+        access.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public class LearnerAccessTests
             TestContext.Current.CancellationToken);
 
         (access is ApiError).ShouldBeTrue();
-        access.Error.Code.ShouldBe("learning.membership-missing");
-        access.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        access.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        access.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]

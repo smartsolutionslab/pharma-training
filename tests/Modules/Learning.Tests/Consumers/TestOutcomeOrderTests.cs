@@ -69,8 +69,8 @@ public class TestOutcomeOrderTests
                 TestContext.Current.CancellationToken);
 
         (reported is ApiError).ShouldBeTrue("a progress report on a passed session was accepted");
-        reported.Error.Code.ShouldBe("learning.session-finished");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-finished");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Stream(session).Count.ShouldBe(stored);
     }
 

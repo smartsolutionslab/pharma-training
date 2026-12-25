@@ -29,9 +29,9 @@ public sealed class StartLearningSessionHandler(
     ILearningUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
     TimeProvider time)
-    : ICommandHandler<StartLearningSession, Result<LearningSessionStart, ApiError>>
+    : ICommandHandler<StartLearningSession, Result<LearningSessionStart>>
 {
-    public async Task<Result<LearningSessionStart, ApiError>> HandleAsync(
+    public async Task<Result<LearningSessionStart>> HandleAsync(
         StartLearningSession command,
         CancellationToken cancellationToken)
     {

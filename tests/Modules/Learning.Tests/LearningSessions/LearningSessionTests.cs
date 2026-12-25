@@ -78,12 +78,13 @@ public class LearningSessionTests
     {
         var session = Start();
 
-        session.RecordProgress(
+        var refused = session.RecordProgress(
             ChapterId.From(Guid.CreateVersion7()),
             ProgressPercent.Complete,
             null,
-            Now)
-            .Error.Value.ShouldBeOfType<ChapterNotInCourse>();
+            Now);
+
+        RefusalOf(refused).ShouldBeOfType<ChapterNotInCourse>();
     }
 
     [Fact]
@@ -133,11 +134,12 @@ public class LearningSessionTests
         session.Finish(Now);
         var stored = Pending(session).Count;
 
-        session.RecordProgress(
+        var refused = session.RecordProgress(
             Intro,
             ProgressPercent.Complete,
             DurationOf(Intro),
-            Now).Error.Value.ShouldBeOfType<SessionFinishedAlready>();
+            Now);
+        RefusalOf(refused).ShouldBeOfType<SessionFinishedAlready>();
         (session.ReopenChapters(Notice(), [Intro], Now) is Unit).ShouldBeTrue();
 
         Pending(session).Count.ShouldBe(stored);
@@ -226,7 +228,7 @@ public class LearningSessionTests
         var reopened = session.ReopenChapters(Notice(), [Handbook, ChapterId.From(Guid.CreateVersion7())], Now);
 
         (reopened is DomainError).ShouldBeTrue("a lock naming a chapter the session does not have was accepted");
-        reopened.Error.ShouldBeOfType<ChapterNotInCourse>().Code.ShouldBe("learning.chapter-not-in-course");
+        (reopened is DomainError refusal ? refusal : null).ShouldBeOfType<ChapterNotInCourse>().Code.ShouldBe("learning.chapter-not-in-course");
         Pending(session).Count.ShouldBe(stored);
         session.Status.ShouldBe(SessionStatus.ContentCompleted);
         session.CompletedChapters.ShouldBe([Intro, Handbook, Film], ignoreOrder: true);
@@ -262,6 +264,10 @@ public class LearningSessionTests
         replayed.CompletedChapters.ShouldBe(original.CompletedChapters, ignoreOrder: true);
         replayed.Learner.ShouldBe(original.Learner);
     }
+
+    /// <summary>The case of the error a refused report holds, or <see langword="null"/> for a report that was accepted.</summary>
+    private static object? RefusalOf(Result<Unit, RecordProgressError> reported) =>
+        reported is RecordProgressError refusal ? refusal.Value : null;
 
     private static LearningSession Start() =>
         LearningSession.Start(

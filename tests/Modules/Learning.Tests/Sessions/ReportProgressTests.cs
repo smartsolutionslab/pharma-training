@@ -113,8 +113,8 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, ActiveMember(), Film, 60);
 
         (reported is ApiError).ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.session-not-found");
-        reported.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-not-found");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
     }
@@ -127,8 +127,8 @@ public class ReportProgressTests
         var reported = await ReportAsync(unknown, Film, 60);
 
         (reported is ApiError).ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.session-not-found");
-        reported.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-not-found");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.NotFound);
         sessions.Streams.ShouldBeEmpty();
         sessions.Saves.ShouldBe(0);
     }
@@ -142,8 +142,8 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, ChapterId.From(Guid.CreateVersion7()), 100);
 
         (reported is ApiError).ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.chapter-not-in-course");
-        reported.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.chapter-not-in-course");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         sessions.Saves.ShouldBe(saves);
     }
 
@@ -158,8 +158,8 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 60);
 
         (reported is ApiError).ShouldBeTrue();
-        reported.Error.Code.ShouldBe("learning.session-finished");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-finished");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
     }
@@ -242,7 +242,7 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 95);
 
         (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
-        reported.Error.Code.ShouldBe("learning.session-changed");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
         announced.Committed.ShouldBeEmpty();
         sessions.Steps.ShouldBeEmpty();
     }
@@ -326,7 +326,7 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 60);
 
         (reported is ApiError).ShouldBeTrue("the deadlocked append was answered as a success");
-        reported.Error.Code.ShouldBe("learning.concurrent-save");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.concurrent-save");
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         announced.Added.ShouldBeEmpty();
     }
@@ -342,9 +342,9 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 60);
 
         (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
-        reported.Error.ShouldBe(LearningSessionFailures.Changed(session.Value));
-        reported.Error.Code.ShouldBe("learning.session-changed");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        reported.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(LearningSessionFailures.Changed(session.Value));
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Conflict);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
     }
 
@@ -361,7 +361,7 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 95);
 
         (reported is ApiError).ShouldBeTrue("the lost append was answered as a success");
-        reported.Error.Code.ShouldBe("learning.session-changed");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.session-changed");
         sessions.Published.ShouldBeEmpty();
         sessions.Commits.ShouldBe(0);
         sessions.Steps.ShouldBeEmpty();
@@ -426,7 +426,7 @@ public class ReportProgressTests
 
         ShouldBeRefusedAsNonMember(another);
         ShouldBeRefusedAsNonMember(unknown);
-        another.Error.ShouldBe(unknown.Error);
+        another.Value.ShouldBeAssignableTo<ApiError>().ShouldBe(unknown.Value.ShouldBeAssignableTo<ApiError>());
         sessions.Steps.ShouldBeEmpty();
     }
 
@@ -482,8 +482,8 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 95);
 
         (reported is ApiError).ShouldBeTrue("a jump to 95 % five seconds after the start was accepted");
-        reported.Error.Code.ShouldBe("learning.progress-too-fast");
-        reported.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.progress-too-fast");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         sessions.Streams[session.Value].Count.ShouldBe(stored);
         sessions.Saves.ShouldBe(saves);
         sessions.Published.ShouldBeEmpty();
@@ -518,7 +518,7 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 95);
 
         (early is ApiError).ShouldBeTrue("95 % of a 60 s film after 45 s was accepted");
-        early.Error.Code.ShouldBe("learning.progress-too-fast");
+        early.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.progress-too-fast");
         (reported is Unit).ShouldBeTrue("95 % of a 60 s film after 46 s was refused");
         CompletedChapters(session).ShouldBe([Film]);
     }
@@ -534,7 +534,7 @@ public class ReportProgressTests
         var reported = await ReportAsync(session, Film, 95);
 
         (refused is ApiError).ShouldBeTrue("a jump to 95 % five seconds after the start was accepted");
-        refused.Error.Code.ShouldBe("learning.progress-too-fast");
+        refused.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.progress-too-fast");
         (reported is Unit).ShouldBeTrue();
         CompletedChapters(session).ShouldBe([Film]);
     }
@@ -561,11 +561,11 @@ public class ReportProgressTests
         await Should.ThrowAsync<InvalidOperationException>(() => ReportAsync(session, Film, 95));
     }
 
-    private static void ShouldBeRefusedAsNonMember(Result<Unit, ApiError> reported)
+    private static void ShouldBeRefusedAsNonMember(Result<Unit> reported)
     {
         (reported is ApiError).ShouldBeTrue("the handler let a person who is no active member report progress");
-        reported.Error.Code.ShouldBe("learning.membership-missing");
-        reported.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        reported.Value.ShouldBeAssignableTo<ApiError>().Code.ShouldBe("learning.membership-missing");
+        reported.Value.ShouldBeAssignableTo<ApiError>().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     /// <summary>Another person, an active member of a pharmacy of their own.</summary>
@@ -600,13 +600,13 @@ public class ReportProgressTests
         return session;
     }
 
-    private Task<Result<Unit, ApiError>> ReportAsync(
+    private Task<Result<Unit>> ReportAsync(
         LearningSessionId session,
         ChapterId chapter,
         int percent) =>
         ReportAsync(session, learner, chapter, percent);
 
-    private Task<Result<Unit, ApiError>> ReportAsync(
+    private Task<Result<Unit>> ReportAsync(
         LearningSessionId session,
         PersonId by,
         ChapterId chapter,

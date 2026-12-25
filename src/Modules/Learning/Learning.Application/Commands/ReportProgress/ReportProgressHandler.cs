@@ -29,9 +29,9 @@ public sealed class ReportProgressHandler(
     IAnnouncedEvents announced,
     ICourseVersionCopies versions,
     TimeProvider time)
-    : ICommandHandler<ReportProgress, Result<Unit, ApiError>>
+    : ICommandHandler<ReportProgress, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReportProgress command,
         CancellationToken cancellationToken)
     {
@@ -43,16 +43,15 @@ public sealed class ReportProgressHandler(
         if (access is ApiError error) return error;
 
         var loaded = await store.LoadAsync<LearningSession>(command.Session, cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
+        if (loaded is not { } session || session.Learner != command.Learner)
         {
             return LearningSessionFailures.SessionNotFound(command.Session.Value);
         }
 
-        var session = loaded.Value;
         var duration = await versions.FindVideoDurationAsync(session.CourseVersion, command.Chapter, cancellationToken);
         var now = time.GetUtcNow();
         var recorded = session.RecordProgress(command.Chapter, command.Progress, duration, Timestamp.From(now));
-        if (recorded.IsFailure) return LearningSessionFailures.From(recorded.Error);
+        if (recorded is RecordProgressError refusal) return LearningSessionFailures.From(refusal);
 
         // Saving clears the pending events, so what is announced is taken before, with the version Marten stores each
         // at: the session's version before the save plus its place among the pending events, counted from 1.
@@ -77,7 +76,7 @@ public sealed class ReportProgressHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return LearningSessionFailures.LostRace(saved.Error, command.Session.Value);
+        if (saved is LostRace race) return LearningSessionFailures.LostRace(race, command.Session.Value);
 
         return Unit.Value;
     }

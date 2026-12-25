@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// <summary>Starts the learner's session on the course version, or resumes the one not finished yet (idempotent).</summary>
 public sealed record StartLearningSession(
     PersonId Learner,
-    CourseVersionId Version) : ICommand<Result<LearningSessionStart, ApiError>>;
+    CourseVersionId Version) : ICommand<Result<LearningSessionStart>>;

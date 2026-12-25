@@ -52,12 +52,31 @@ public sealed class LearningSessionEndpoints : IEndpoint
         var started = await dispatcher.SendAsync(
             new StartLearningSession(learner.Value, request.ToCourseVersionId()),
             cancellationToken);
-        if (started is ApiError error) return Refused(error);
+        return started switch
+        {
+            ApiError error => Refused(error),
+            LearningSessionStart start => await ReadStartedAsync(
+                start,
+                learner.Value.Value,
+                dispatcher,
+                cancellationToken),
+        };
+    }
 
-        return (await dispatcher.QueryAsync(
-            new GetLearningSession(started.Value.Id, learner.Value.Value),
-            cancellationToken))
-            .ToCreatedOrOkHttpResult(started.Value.Created, Location);
+    /// <summary>201 with the session's location when the call started it, 200 when it resumed one.</summary>
+    private static async Task<Results<Created<LearningSessionDto>, Ok<LearningSessionDto>, ProblemHttpResult>> ReadStartedAsync(
+        LearningSessionStart start,
+        Guid learner,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
+    {
+        var read = await dispatcher.QueryAsync(new GetLearningSession(start.Id, learner), cancellationToken);
+        return read switch
+        {
+            ApiError error => error.ToProblem(),
+            LearningSessionDto session when start.Created => TypedResults.Created(Location(session), session),
+            LearningSessionDto session => TypedResults.Ok(session),
+        };
     }
 
     private static async Task<Results<Ok<LearningSessionDto>, ProblemHttpResult>> ReadAsync(

@@ -203,13 +203,13 @@ public class VideoPaceTests
         finished.Finish(Start);
         var open = Started();
 
-        Report(finished, Film, 95, At(1)).Error.Value.ShouldBeOfType<SessionFinishedAlready>();
-        open.RecordProgress(
+        RefusalOf(Report(finished, Film, 95, At(1))).ShouldBeOfType<SessionFinishedAlready>();
+        var foreign = open.RecordProgress(
             ChapterId.From(Guid.CreateVersion7()),
             ProgressPercent.From(95),
             FilmDuration,
-            At(1))
-            .Error.Value.ShouldBeOfType<ChapterNotInCourse>();
+            At(1));
+        RefusalOf(foreign).ShouldBeOfType<ChapterNotInCourse>();
     }
 
     [Fact]
@@ -242,8 +242,12 @@ public class VideoPaceTests
     private static void ShouldBeTooFast(Result<Unit, RecordProgressError> reported)
     {
         (reported is RecordProgressError).ShouldBeTrue("the report was accepted although the video cannot have been watched that fast");
-        reported.Error.Value.ShouldBeOfType<ProgressTooFast>().Code.ShouldBe("learning.progress-too-fast");
+        RefusalOf(reported).ShouldBeOfType<ProgressTooFast>().Code.ShouldBe("learning.progress-too-fast");
     }
+
+    /// <summary>The case of the error a refused report holds, or <see langword="null"/> for a report that was accepted.</summary>
+    private static object? RefusalOf(Result<Unit, RecordProgressError> reported) =>
+        reported is RecordProgressError refusal ? refusal.Value : null;
 
     /// <summary>Reports as the handler does: with the video's duration from Learning's copy, none for text and PDF.</summary>
     private static Result<Unit, RecordProgressError> Report(

@@ -64,10 +64,12 @@ public class ReannounceSessionStartsTests
 
         await Should.ThrowAsync<DatabaseUnavailable>(() => StartAsync(lostLearner));
 
-        sessions.Streams.Keys.ShouldBe([delivered.Value.Id], "the start whose commit failed stored its session");
-        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.Id);
+        sessions.Streams.Keys.ShouldBe(
+            [delivered.Value.ShouldBeOfType<LearningSessionStart>().Id],
+            "the start whose commit failed stored its session");
+        sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id);
         announced.Committed.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
-            .ShouldBe([(delivered.Value.Id, 1L, Now)]);
+            .ShouldBe([(delivered.Value.ShouldBeOfType<LearningSessionStart>().Id, 1L, Now)]);
         time.Advance(TimeSpan.FromMinutes(3));
         var commits = sessions.Commits;
 
@@ -235,7 +237,7 @@ public class ReannounceSessionStartsTests
         return sessions.Streams[session.Id.Value].ShouldHaveSingleItem().ShouldBeOfType<SessionStarted>();
     }
 
-    private Task<Result<LearningSessionStart, ApiError>> StartAsync(PersonId learner) =>
+    private Task<Result<LearningSessionStart>> StartAsync(PersonId learner) =>
         new StartLearningSessionHandler(copies, memberships, sessions, sessions, sessions, announced, time)
             .HandleAsync(new StartLearningSession(learner, Version), TestContext.Current.CancellationToken);
 
