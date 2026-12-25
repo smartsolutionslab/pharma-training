@@ -302,12 +302,11 @@ public class CourseVersionPublishedV3ConsumerTests
         ChapterKindV1 sent,
         ChapterKind stored)
     {
-        var published = Publish(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            1,
-            "Hygiene",
-            [new CourseChapterV1(Guid.CreateVersion7(), 1, "Kapitel", sent, null, null, null)]);
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(Guid.CreateVersion7(), 1, "Kapitel", sent, null, null, null),
+        ];
+        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", chapters);
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 

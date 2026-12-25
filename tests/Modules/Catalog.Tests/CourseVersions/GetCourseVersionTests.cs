@@ -56,7 +56,7 @@ public class GetCourseVersionTests
         var text = chapters.Single(chapter => chapter.Position == 1);
         var video = chapters.Single(chapter => chapter.Position == 2);
         var pdf = chapters.Single(chapter => chapter.Position == 3);
-        version.Chapters.ShouldBe(
+        IReadOnlyList<CatalogChapterDto> expected =
         [
             new CatalogChapterDto(
                 text.ChapterId,
@@ -67,7 +67,8 @@ public class GetCourseVersionTests
                 "# Grundlagen\n\nKühlkette **immer** einhalten."),
             new CatalogChapterDto(video.ChapterId, 2, "Lagerung", CatalogChapterKind.Video, 420, null),
             new CatalogChapterDto(pdf.ChapterId, 3, "Checkliste", CatalogChapterKind.Pdf, null, null),
-        ]);
+        ];
+        version.Chapters.ShouldBe(expected);
         var json = JsonSerializer.Serialize(version, JsonSerializerOptions.Web);
         json.ShouldNotContain("\"file\"");
         json.ShouldNotContain("blobs/");

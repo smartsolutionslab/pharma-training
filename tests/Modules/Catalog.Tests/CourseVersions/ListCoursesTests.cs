@@ -40,14 +40,15 @@ public class ListCoursesTests
             new ListCourses(PageOf(2), PageSizeOf(2)),
             TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldHaveSingleItem().ShouldBe(new CatalogCourseDto(
+        var expected = new CatalogCourseDto(
             cleo,
             cleoVersion,
             4,
             "Cleo",
             24,
             "Was Cleo lehrt.",
-            null));
+            null);
+        page.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
         page.Value.TotalCount.ShouldBe(3);
         page.Value.Page.ShouldBe(2);
         page.Value.PageSize.ShouldBe(2);
