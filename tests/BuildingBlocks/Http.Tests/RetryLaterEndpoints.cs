@@ -91,7 +91,17 @@ public sealed class RetryLaterEndpoints : IEndpoint
             Result<Unit> changed = Unit.Value;
             return changed.ToNoContentHttpResult();
         });
+        endpoints.MapPost("/union-idempotent", (bool created) =>
+        {
+            Result<string> requested = Value;
+            return requested.ToCreatedOrOkHttpResult(created, value => $"/refusals/{value}");
+        });
 
+        endpoints.MapPost("/union-idempotent-later", (bool created, TimeProvider time) =>
+        {
+            Result<string> refused = Later(time);
+            return refused.ToCreatedOrOkHttpResult(created, value => $"/refusals/{value}");
+        });
         endpoints.MapGet("/union-later", (TimeProvider time) =>
         {
             Result<string> refused = Later(time);
