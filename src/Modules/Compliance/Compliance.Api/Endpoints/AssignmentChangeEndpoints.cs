@@ -41,12 +41,15 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var target = Target(id, assignmentId, user);
-        if (target is ApiError error) return Result<ComplianceAssignmentDto, ApiError>.Failure(error).ToHttpResult();
+        if (ComplianceCaller.PersonOf(user) is not { } caller)
+        {
+            return AssignmentFailures.IdentityIncomplete().ToProblem();
+        }
 
-        var (pharmacy, assignment, caller) = target.Value;
+        if (Unknown(id, assignmentId) is { } unknown) return unknown.ToProblem();
+
         return (await dispatcher.QueryAsync(
-            new GetAssignment(pharmacy, assignment, caller),
+            new GetAssignment(id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller),
             cancellationToken)).ToHttpResult();
     }
 
@@ -58,23 +61,31 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var target = Target(id, assignmentId, user);
-        if (target is ApiError error) return Refused(error);
+        if (ComplianceCaller.PersonOf(user) is not { } caller)
+        {
+            return AssignmentFailures.IdentityIncomplete().ToProblem();
+        }
+
+        if (Unknown(id, assignmentId) is { } unknown) return unknown.ToProblem();
 
         // A body without a due date is not read as 0001-01-01 and then told the date is past.
-        if (request.DueDate is not { } dueDate) return Refused(AssignmentFailures.DueDateMissing());
+        if (request.DueDate is not { } dueDate) return AssignmentFailures.DueDateMissing().ToProblem();
 
         // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
         ChangeReason? reason = null;
         if (!string.IsNullOrWhiteSpace(request.Reason))
         {
-            if (!request.TryToChangeReason(out var given)) return Refused(AssignmentFailures.InvalidChangeReason());
+            if (!request.TryToChangeReason(out var given)) return AssignmentFailures.InvalidChangeReason().ToProblem();
 
             reason = given;
         }
 
-        var (pharmacy, assignment, caller) = target.Value;
-        var command = new ChangeAssignmentDueDate(pharmacy, assignment, dueDate.ToDueDate(), reason, caller);
+        var command = new ChangeAssignmentDueDate(
+            id.ToPharmacyId(),
+            assignmentId.ToAssignmentId(),
+            dueDate.ToDueDate(),
+            reason,
+            caller);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
     }
 
@@ -85,34 +96,30 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var target = Target(id, assignmentId, user);
-        if (target is ApiError error) return Refused(error);
+        if (ComplianceCaller.PersonOf(user) is not { } caller)
+        {
+            return AssignmentFailures.IdentityIncomplete().ToProblem();
+        }
 
-        var (pharmacy, assignment, caller) = target.Value;
+        if (Unknown(id, assignmentId) is { } unknown) return unknown.ToProblem();
+
         return (await dispatcher.SendAsync(
-            new CancelAssignment(pharmacy, assignment, caller),
+            new CancelAssignment(id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller),
             cancellationToken)).ToHttpResult();
     }
 
     /// <summary>
-    /// The caller and the assignment the route names. A caller without a usable subject is refused first; the empty Guid
-    /// is no pharmacy and no assignment Compliance holds, and each is not found like any other.
+    /// Not found, when the route names the empty Guid: it is no pharmacy and no assignment Compliance holds, and each is
+    /// not found like any other.
     /// </summary>
-    private static Result<(PharmacyId Pharmacy, AssignmentId Assignment, PersonId Caller), ApiError> Target(
+    private static ApiError? Unknown(
         Guid id,
-        Guid assignmentId,
-        ClaimsPrincipal user)
+        Guid assignmentId)
     {
-        var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue) return AssignmentFailures.IdentityIncomplete();
-
         if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id);
 
         if (assignmentId == Guid.Empty) return AssignmentFailures.AssignmentNotFound(assignmentId);
 
-        return (id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller.Value);
+        return null;
     }
-
-    private static Results<Ok<Unit>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<Unit, ApiError>.Failure(error).ToHttpResult();
 }

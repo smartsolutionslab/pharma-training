@@ -35,10 +35,7 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
         AssignmentId assignment,
         CancellationToken cancellationToken)
     {
-        var found = Stored.FirstOrDefault(stored => stored.Id == assignment);
-        if (found is null) return Task.FromResult((Assignment?)null);
-
-        return Task.FromResult((Assignment?)found);
+        return Task.FromResult(Stored.FirstOrDefault(stored => stored.Id == assignment));
     }
 
     public Task<bool> HasFollowUpAsync(
@@ -188,9 +185,6 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
         PharmacyId pharmacy,
         AssignmentId id)
     {
-        var found = Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
-        if (found is null) return null;
-
-        return found;
+        return Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
     }
 }

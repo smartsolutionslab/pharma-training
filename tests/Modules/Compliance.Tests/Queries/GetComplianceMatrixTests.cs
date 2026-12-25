@@ -45,9 +45,9 @@ public class GetComplianceMatrixTests
 
         var result = await MatrixAsync(PersonId.From(Guid.CreateVersion7()));
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public class GetComplianceMatrixTests
 
         var result = await MatrixAsync(Anna);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.capability-missing");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         Course("Hygiene");
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         matrix.Courses.ShouldBeEmpty();
         matrix.Members.Items.Select(row => row.Name).ShouldBe(["Anna Arndt", "Berta Braun", "Mara Manager"]);
@@ -92,7 +92,7 @@ public class GetComplianceMatrixTests
         Assigned(Berta, firstAid, InThreeWeeks);
         Assigned(Anna, elsewhere, InThreeWeeks, PharmacyId.From(Guid.CreateVersion7()));
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         matrix.Courses.Select(course => (course.CourseId, course.Title)).ShouldBe([(firstAid.Value, "erste Hilfe"), (hygiene.Value, "Hygiene")]);
         matrix.Members.Items.SelectMany(row => row.Cells).ShouldAllBe(cell => cell.CourseId != elsewhere.Value);
@@ -108,7 +108,7 @@ public class GetComplianceMatrixTests
         var berta = Assigned(Berta, hygiene, InThreeWeeks);
         (berta.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         matrix.Courses.ShouldBeEmpty();
         matrix.Members.Items.ShouldAllBe(row => row.Cells.Count == 0);
@@ -157,7 +157,7 @@ public class GetComplianceMatrixTests
             Earlier) is Unit).ShouldBeTrue();
         Assigned(Berta, firstAid, InThreeWeeks);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCourseDto(
             firstAid.Value,
@@ -171,6 +171,32 @@ public class GetComplianceMatrixTests
         matrix.Members.Items.ShouldAllBe(row => row.Cells.Count == 0);
         matrix.Assignments.ShouldBe(0);
         matrix.ComplianceRate.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_member_whose_name_was_erased_is_the_first_row_with_an_empty_name()
+    {
+        await ComplianceMembers.StartAsync(
+            members,
+            Manager,
+            Pharmacy,
+            MembershipRole.Manager,
+            "Mara Manager",
+            JobFunction.Pharmacist);
+        var erased = PersonId.From(Guid.CreateVersion7());
+        await ComplianceMembers.StartAsync(
+            members,
+            erased,
+            Pharmacy,
+            MembershipRole.Employee,
+            "Zoe Zander",
+            JobFunction.Pta);
+        members.Members.Single(member => member.Person == erased).EraseName();
+
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
+
+        matrix.Members.Items.Select(row => row.PersonId).ShouldBe([erased.Value, Manager.Value]);
+        matrix.Members.Items.Select(row => row.Name).ShouldBe([string.Empty, "Mara Manager"]);
     }
 
     [Fact]
@@ -194,7 +220,7 @@ public class GetComplianceMatrixTests
         var hygiene = Course("Hygiene");
         Assigned(Berta, hygiene, InThreeWeeks);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
@@ -227,7 +253,7 @@ public class GetComplianceMatrixTests
             CertificateId.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 4, 23, 30, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var cells = RowOf(matrix, Anna).Cells;
         IReadOnlyList<ComplianceMatrixCellDto> expected =
@@ -287,7 +313,7 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         Assigned(Anna, Course("Hygiene"), due, at: Timestamp.From(instant.AddDays(-30)));
 
-        var matrix = (await MatrixAsync(Manager, clock: new FakeTimeProvider(instant))).Value;
+        var matrix = (await MatrixAsync(Manager, clock: new FakeTimeProvider(instant))).ShouldSucceed();
 
         RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().State.ShouldBe(expected);
     }
@@ -306,7 +332,7 @@ public class GetComplianceMatrixTests
             Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 31, 0, TimeSpan.Zero))).Value;
         assignments.Stored.Add(followUp);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCellDto(
             hygiene.Value,
@@ -339,7 +365,7 @@ public class GetComplianceMatrixTests
         var cancelled = Assigned(Anna, hygiene, InThreeWeeks, at: reassignedAt);
         (cancelled.Cancel(Manager, ChangeReason.From("Doppelt zugewiesen"), reassignedAt) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCellDto(
             hygiene.Value,
@@ -407,7 +433,7 @@ public class GetComplianceMatrixTests
         Assigned(Anna, hygiene, InThreeWeeks);
         Assigned(Berta, hygiene, LastFriday);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         matrix.Members.Items.Select(row => (row.PersonId, row.Name, row.JobFunction)).ShouldBe(
         [
@@ -451,7 +477,7 @@ public class GetComplianceMatrixTests
             CertificateId.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCellDto(
             firstAid.Value,
@@ -498,7 +524,7 @@ public class GetComplianceMatrixTests
                 completedAt,
                 System.Globalization.CultureInfo.InvariantCulture))) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager, clock: new FakeTimeProvider(instant))).Value;
+        var matrix = (await MatrixAsync(Manager, clock: new FakeTimeProvider(instant))).ShouldSucceed();
 
         var cell = RowOf(matrix, Anna).Cells.ShouldHaveSingleItem();
         cell.State.ShouldBe(ComplianceAssignmentState.Completed);
@@ -527,7 +553,7 @@ public class GetComplianceMatrixTests
             CertificateId.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(new DateOnly(2026, 10, 1));
         (matrix.Assignments, matrix.CompliantAssignments, matrix.OverdueAssignments, matrix.ComplianceRate).ShouldBe((1, 0, 0, 0.0));
@@ -548,7 +574,7 @@ public class GetComplianceMatrixTests
             ValidityMonths.From(6)));
         CompletedOn(Anna, hygiene, first);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(new DateOnly(2028, 4, 1));
         (matrix.Assignments, matrix.CompliantAssignments, matrix.OverdueAssignments, matrix.ComplianceRate).ShouldBe((1, 1, 0, 1.0));
@@ -568,7 +594,7 @@ public class GetComplianceMatrixTests
             ValidityMonths.From(24)));
         CompletedOn(Anna, hygiene, first);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(new DateOnly(2026, 10, 1));
         (matrix.Assignments, matrix.CompliantAssignments, matrix.OverdueAssignments, matrix.ComplianceRate).ShouldBe((1, 0, 0, 0.0));
@@ -587,7 +613,7 @@ public class GetComplianceMatrixTests
             ValidityMonths.From(6)));
         CompletedOn(Anna, hygiene, CourseVersionId.From(Guid.CreateVersion7()));
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ValidUntil.ShouldBe(new DateOnly(2026, 10, 1));
     }
@@ -606,7 +632,7 @@ public class GetComplianceMatrixTests
                     Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         }
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
@@ -634,7 +660,7 @@ public class GetComplianceMatrixTests
             CertificateId.From(Guid.CreateVersion7()),
             Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         IReadOnlyList<ComplianceMatrixCourseDto> expected =
         [
@@ -658,7 +684,7 @@ public class GetComplianceMatrixTests
         Assigned(Berta, hygiene, InThreeWeeks);
         Assigned(Berta, firstAid, InThreeWeeks);
 
-        var matrix = (await MatrixAsync(Manager, JobFunction.Pta)).Value;
+        var matrix = (await MatrixAsync(Manager, JobFunction.Pta)).ShouldSucceed();
 
         matrix.Members.Items.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
         matrix.Members.TotalCount.ShouldBe(1);
@@ -684,8 +710,8 @@ public class GetComplianceMatrixTests
         Assigned(Berta, hygiene, InThreeWeeks);
         Assigned(Manager, firstAid, InThreeWeeks);
 
-        var first = (await MatrixAsync(Manager, page: PageOf(1), pageSize: PageSizeOf(2))).Value;
-        var second = (await MatrixAsync(Manager, page: PageOf(2), pageSize: PageSizeOf(2))).Value;
+        var first = (await MatrixAsync(Manager, page: PageOf(1), pageSize: PageSizeOf(2))).ShouldSucceed();
+        var second = (await MatrixAsync(Manager, page: PageOf(2), pageSize: PageSizeOf(2))).ShouldSucceed();
 
         first.Members.Items.Select(row => row.PersonId).ShouldBe([Anna.Value, Berta.Value]);
         second.Members.Items.ShouldHaveSingleItem().PersonId.ShouldBe(Manager.Value);
@@ -711,7 +737,7 @@ public class GetComplianceMatrixTests
         Assigned(Anna, hygiene, InThreeWeeks);
         Assigned(Anna, CourseId.From(Guid.CreateVersion7()), LastFriday);
 
-        var matrix = (await MatrixAsync(Manager)).Value;
+        var matrix = (await MatrixAsync(Manager)).ShouldSucceed();
 
         var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
@@ -831,7 +857,7 @@ public class GetComplianceMatrixTests
         return assignment;
     }
 
-    private Task<Result<ComplianceMatrixDto, ApiError>> MatrixAsync(
+    private Task<Result<ComplianceMatrixDto>> MatrixAsync(
         PersonId by,
         JobFunction? jobFunction = null,
         Page? page = null,

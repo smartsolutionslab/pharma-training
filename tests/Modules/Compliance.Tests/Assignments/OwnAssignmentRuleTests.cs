@@ -31,7 +31,7 @@ public class OwnAssignmentRuleTests
 
         var may = await MayManageAsync(AssignedTo(Manager), Manager);
 
-        may.Error.ShouldBe(AssignmentFailures.OwnAssignment());
+        may.ShouldBeRefused().ShouldBe(AssignmentFailures.OwnAssignment());
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class OwnAssignmentRuleTests
         ((await MayManageAsync(AssignedTo(Anna), Manager)) is Unit).ShouldBeTrue();
     }
 
-    private Task<Result<Unit, ApiError>> MayManageAsync(
+    private Task<Result<Unit>> MayManageAsync(
         Assignment assignment,
         PersonId by) =>
         ComplianceAccess.MayManageAsync(members, assignment, by, Pharmacy, TestContext.Current.CancellationToken);

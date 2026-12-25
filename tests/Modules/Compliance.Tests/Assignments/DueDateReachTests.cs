@@ -45,7 +45,7 @@ public class DueDateReachTests
     {
         var dueDate = DueDate.On(CalendarDate.From(Today.Value.AddYears(10).AddDays(1)));
 
-        Assign(dueDate).Error.ShouldBe(AssignmentErrors.DueDateTooFar(dueDate));
+        Assign(dueDate).ShouldBeRefused().ShouldBe(AssignmentErrors.DueDateTooFar(dueDate));
     }
 
     private static Result<Assignment, AssignmentError> Assign(DueDate dueDate) =>

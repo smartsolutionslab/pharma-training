@@ -16,9 +16,9 @@ public sealed class ChangeAssignmentDueDateHandler(
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<ChangeAssignmentDueDate, Result<Unit, ApiError>>
+    : ICommandHandler<ChangeAssignmentDueDate, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ChangeAssignmentDueDate command,
         CancellationToken cancellationToken)
     {
@@ -30,8 +30,17 @@ public sealed class ChangeAssignmentDueDateHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access is ApiError error) return error;
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await FindAndChangeAsync(command, cancellationToken),
+        };
+    }
 
+    private async Task<Result<Unit>> FindAndChangeAsync(
+        ChangeAssignmentDueDate command,
+        CancellationToken cancellationToken)
+    {
         var now = Timestamp.From(time.GetUtcNow());
         if (command.DueDate.IsTooFarFrom(now.DayInGermany()))
         {
@@ -39,21 +48,32 @@ public sealed class ChangeAssignmentDueDateHandler(
         }
 
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
-        if (found is not { } foundValue) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
+        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
 
         var mayManage = await ComplianceAccess.MayManageAsync(
             members,
-            foundValue,
+            assignment,
             command.By,
             command.Pharmacy,
             cancellationToken);
-        if (mayManage is ApiError mayManageError) return mayManageError;
+        return mayManage switch
+        {
+            ApiError error => error,
+            Unit => await ChangeAsync(assignment, command, now, cancellationToken),
+        };
+    }
 
-        var changed = foundValue.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
-        if (changed.IsFailure) return AssignmentFailures.From(changed.Error);
+    private async Task<Result<Unit>> ChangeAsync(
+        Assignment assignment,
+        ChangeAssignmentDueDate command,
+        Timestamp now,
+        CancellationToken cancellationToken)
+    {
+        var changed = assignment.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
+        if (changed is AssignmentError refusal) return AssignmentFailures.From(refusal);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return AssignmentFailures.LostRace(saved.Error);
+        if (saved is LostRace race) return AssignmentFailures.LostRace(race);
 
         return Unit.Value;
     }

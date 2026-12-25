@@ -35,9 +35,9 @@ public sealed class AssignCourseHandler(
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto, ApiError>>
+    : ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto>>
 {
-    public async Task<Result<ComplianceCourseAssignmentDto, ApiError>> HandleAsync(
+    public async Task<Result<ComplianceCourseAssignmentDto>> HandleAsync(
         AssignCourse command,
         CancellationToken cancellationToken)
     {
@@ -55,8 +55,19 @@ public sealed class AssignCourseHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access is ApiError error) return error;
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await AssignAsync(command, learners, cancellationToken),
+        };
+    }
 
+    /// <summary>What the caller may do: assigns the course to the learners who can take it.</summary>
+    private async Task<Result<ComplianceCourseAssignmentDto>> AssignAsync(
+        AssignCourse command,
+        List<PersonId> learners,
+        CancellationToken cancellationToken)
+    {
         var now = Timestamp.From(time.GetUtcNow());
         var today = now.DayInGermany();
         if (command.DueDate.AsDate() < today)
@@ -69,16 +80,15 @@ public sealed class AssignCourseHandler(
             return AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate));
         }
 
-        var course = await courses.FindCourseAsync(command.Course, cancellationToken);
-        if (!course.HasValue) return AssignmentFailures.CourseNotFound(command.Course.Value);
-
-        if (!course.Value.CurrentVersion().HasValue)
+        if (await courses.FindCourseAsync(command.Course, cancellationToken) is not { } course)
         {
-            return AssignmentFailures.CourseRetired(command.Course.Value);
+            return AssignmentFailures.CourseNotFound(command.Course.Value);
         }
 
+        if (course.CurrentVersion() is null) return AssignmentFailures.CourseRetired(command.Course.Value);
+
         var held = await members.HoldMembershipsAsync(command.Pharmacy, learners, cancellationToken);
-        if (held.IsFailure) return AssignmentFailures.LostRace(held.Error);
+        if (held is LostRace lostHold) return AssignmentFailures.LostRace(lostHold);
 
         var activeMembers = await members.ActiveMembersAsync(command.Pharmacy, learners, cancellationToken);
         var alreadyActive = await assignments.ActiveLearnersAsync(
@@ -106,7 +116,7 @@ public sealed class AssignCourseHandler(
                 continue;
             }
 
-            var assignment = Assignment.Assign(
+            var assigning = Assignment.Assign(
                 AssignmentId.New(),
                 learner,
                 command.Pharmacy,
@@ -115,10 +125,15 @@ public sealed class AssignCourseHandler(
                 command.Recurrence,
                 command.By,
                 now);
-            if (assignment.IsFailure) return AssignmentFailures.From(assignment.Error);
-
-            created.Add(assignment.Value);
-            assigned.Add(new LearnerAssigned(learner, assignment.Value.Id));
+            switch (assigning)
+            {
+                case AssignmentError refusal:
+                    return AssignmentFailures.From(refusal);
+                case Assignment assignment:
+                    created.Add(assignment);
+                    assigned.Add(new LearnerAssigned(learner, assignment.Id));
+                    break;
+            }
         }
 
         if (created.Count > 0)
@@ -133,7 +148,7 @@ public sealed class AssignCourseHandler(
             }
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-            if (saved.IsFailure) return AssignmentFailures.LostRace(saved.Error);
+            if (saved is LostRace lostSave) return AssignmentFailures.LostRace(lostSave);
         }
 
         return new AssignmentBatch(assigned, refused).ToDto();

@@ -81,7 +81,7 @@ public class CertificateIssuedV1FollowUpRequestTests
 
         store.Published.ShouldBeEmpty();
         followUp.Status.ShouldBe(AssignmentStatus.Open);
-        followUp.Certificate.ShouldBeNull();
+        followUp.Completion.ShouldBeOfType<NotCompleted>();
         store.Commits.ShouldBe(0);
     }
 

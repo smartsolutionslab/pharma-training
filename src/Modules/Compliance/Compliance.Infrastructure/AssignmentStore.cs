@@ -17,15 +17,10 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
 
     public async Task<Assignment?> ReadAsync(
         AssignmentId assignment,
-        CancellationToken cancellationToken)
-    {
-        var found = await context.Set<Assignment>()
+        CancellationToken cancellationToken) =>
+        await context.Set<Assignment>()
             .AsNoTracking()
             .FirstOrDefaultAsync(stored => stored.Id == assignment, cancellationToken);
-        if (found is null) return null;
-
-        return found;
-    }
 
     public Task<bool> HasFollowUpAsync(
         AssignmentId assignment,
@@ -83,23 +78,17 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
     public async Task<Assignment?> FindInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
-        CancellationToken cancellationToken)
-    {
-        var found = await context.Set<Assignment>()
+        CancellationToken cancellationToken) =>
+        await context.Set<Assignment>()
             .FirstOrDefaultAsync(stored => stored.Id == assignment && stored.Pharmacy == pharmacy, cancellationToken);
-        return Found(found);
-    }
 
     public async Task<Assignment?> ReadInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
-        CancellationToken cancellationToken)
-    {
-        var found = await context.Set<Assignment>()
+        CancellationToken cancellationToken) =>
+        await context.Set<Assignment>()
             .AsNoTracking()
             .FirstOrDefaultAsync(stored => stored.Id == assignment && stored.Pharmacy == pharmacy, cancellationToken);
-        return Found(found);
-    }
 
     public async Task<IReadOnlyList<Assignment>> ActiveOfLearnerInPharmacyAsync(
         PersonId learner,
@@ -121,11 +110,4 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
                 && assignment.Pharmacy == pharmacy)
             .Where(IsActive)
             .ToListAsync(cancellationToken);
-
-    private static Assignment? Found(Assignment? assignment)
-    {
-        if (assignment is null) return null;
-
-        return assignment;
-    }
 }

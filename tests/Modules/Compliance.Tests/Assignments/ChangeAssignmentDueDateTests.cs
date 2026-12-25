@@ -93,8 +93,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null, by: Anna);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -113,8 +113,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(own.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.own-assignment");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.own-assignment");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         own.DueDate.ShouldBe(EndOfMarch);
         own.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -160,8 +160,8 @@ public class ChangeAssignmentDueDateTests
             reason: null,
             by: PersonId.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignments.Commits.ShouldBe(0);
     }
@@ -173,8 +173,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(AssignmentId.New(), EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -190,8 +190,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(elsewhere.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         elsewhere.DueDate.ShouldBe(EndOfMarch);
         elsewhere.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -204,8 +204,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, DueDate.From(new DateOnly(2027, 2, 28)), reason: null);
 
-        result.Error.Code.ShouldBe("compliance.due-date-in-the-past");
-        result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.due-date-in-the-past");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -218,8 +218,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, DueDate.From(new DateOnly(2037, 3, 2)), reason: null);
 
-        result.Error.Code.ShouldBe("compliance.due-date-too-far");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.due-date-too-far");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignments.Commits.ShouldBe(0);
     }
@@ -245,8 +245,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-active");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-active");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldNotContain(change => change.Kind == AssignmentChangeKind.DueDateChanged);
         assignments.Commits.ShouldBe(0);
@@ -260,8 +260,8 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.Error.Code.ShouldBe("compliance.assignments-changed");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignments-changed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -321,7 +321,7 @@ public class ChangeAssignmentDueDateTests
         return assignment;
     }
 
-    private Task<Result<Unit, ApiError>> ChangeAsync(
+    private Task<Result<Unit>> ChangeAsync(
         AssignmentId assignment,
         DueDate dueDate,
         ChangeReason? reason,

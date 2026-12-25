@@ -37,22 +37,21 @@ public sealed class MyAssignmentEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue) return Refused(AssignmentFailures.IdentityIncomplete());
+        if (ComplianceCaller.PersonOf(user) is not { } caller)
+        {
+            return AssignmentFailures.IdentityIncomplete().ToProblem();
+        }
 
-        if (pharmacyId is not { } id) return Refused(AssignmentFailures.PharmacyMissing());
+        if (pharmacyId is not { } id) return AssignmentFailures.PharmacyMissing().ToProblem();
 
         // The empty Guid is no pharmacy Compliance holds; it is not found like any other.
-        if (id == Guid.Empty) return Refused(AssignmentFailures.PharmacyNotFound(id));
+        if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id).ToProblem();
 
         var query = new ListMyAssignments(
-            caller.Value,
+            caller,
             id.ToPharmacyId(),
             page ?? Page.First,
             pageSize ?? PageSize.Default);
         return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
     }
-
-    private static Results<Ok<PagedResult<ComplianceMyAssignmentDto>>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>.Failure(error).ToHttpResult();
 }

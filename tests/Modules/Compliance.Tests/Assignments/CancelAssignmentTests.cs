@@ -78,8 +78,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(assignment.Id);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-active");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-active");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
         assignment.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -92,8 +92,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(assignment.Id, by: Anna);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         assignment.Status.ShouldBe(AssignmentStatus.Open);
         assignment.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -112,8 +112,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(own.Id);
 
-        result.Error.Code.ShouldBe("compliance.own-assignment");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.own-assignment");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         own.Status.ShouldBe(AssignmentStatus.Open);
         own.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -155,8 +155,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(assignment.Id, by: PersonId.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignment.Status.ShouldBe(AssignmentStatus.Open);
         assignments.Commits.ShouldBe(0);
     }
@@ -168,8 +168,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(AssignmentId.New());
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -185,8 +185,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(elsewhere.Id);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         elsewhere.Status.ShouldBe(AssignmentStatus.Open);
         elsewhere.History.ShouldBeEmpty();
         assignments.Commits.ShouldBe(0);
@@ -200,8 +200,8 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(assignment.Id);
 
-        result.Error.Code.ShouldBe("compliance.assignments-changed");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignments-changed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Commits.ShouldBe(0);
     }
 
@@ -242,7 +242,7 @@ public class CancelAssignmentTests
         return assignment;
     }
 
-    private Task<Result<Unit, ApiError>> CancelAsync(
+    private Task<Result<Unit>> CancelAsync(
         AssignmentId assignment,
         PersonId? by = null) =>
         new CancelAssignmentHandler(members, assignments, assignments, time)

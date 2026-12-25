@@ -55,8 +55,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        (result is PagedResult<ComplianceMemberDto>).ShouldBeTrue();
-        result.Value.TotalCount.ShouldBe(4);
+        result.ShouldSucceed().TotalCount.ShouldBe(4);
         IReadOnlyList<ComplianceMemberDto> expected =
         [
             new ComplianceMemberDto(anna.Value, "anna Arndt", ComplianceJobFunction.Pta),
@@ -64,7 +63,38 @@ public class ListPharmacyMembersTests
             new ComplianceMemberDto(clara.Value, "Clara Cramer", ComplianceJobFunction.Trainee),
             new ComplianceMemberDto(Manager.Value, "Mara Manager", ComplianceJobFunction.Pharmacist),
         ];
-        result.Value.Items.ShouldBe(expected);
+        result.ShouldSucceed().Items.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task A_member_whose_name_was_erased_comes_first_with_an_empty_name()
+    {
+        var store = new InMemoryMemberStore();
+        await ComplianceMembers.StartAsync(
+            store,
+            Manager,
+            Pharmacy,
+            MembershipRole.Manager,
+            "Mara Manager",
+            JobFunction.Pharmacist);
+        var erased = PersonId.From(Guid.CreateVersion7());
+        await ComplianceMembers.StartAsync(
+            store,
+            erased,
+            Pharmacy,
+            MembershipRole.Employee,
+            "Zoe Zander",
+            JobFunction.Pta);
+        store.Members.Single(member => member.Person == erased).EraseName();
+
+        var result = await ListAsync(store, Manager);
+
+        IReadOnlyList<ComplianceMemberDto> expected =
+        [
+            new ComplianceMemberDto(erased.Value, string.Empty, ComplianceJobFunction.Pta),
+            new ComplianceMemberDto(Manager.Value, "Mara Manager", ComplianceJobFunction.Pharmacist),
+        ];
+        result.ShouldSucceed().Items.ShouldBe(expected);
     }
 
     [Fact]
@@ -104,9 +134,9 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager, JobFunction.Pta);
 
-        result.Value.Items.Select(row => row.PersonId).ShouldBe([anna.Value, clara.Value]);
-        result.Value.Items.ShouldAllBe(row => row.JobFunction == ComplianceJobFunction.Pta);
-        result.Value.TotalCount.ShouldBe(2);
+        result.ShouldSucceed().Items.Select(row => row.PersonId).ShouldBe([anna.Value, clara.Value]);
+        result.ShouldSucceed().Items.ShouldAllBe(row => row.JobFunction == ComplianceJobFunction.Pta);
+        result.ShouldSucceed().TotalCount.ShouldBe(2);
     }
 
     [Fact]
@@ -145,9 +175,9 @@ public class ListPharmacyMembersTests
             anna.Value,
             "Anna Arndt",
             ComplianceJobFunction.Pharmacist);
-        pharmacists.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
-        ptas.Value.Items.ShouldBeEmpty();
-        ptas.Value.TotalCount.ShouldBe(0);
+        pharmacists.ShouldSucceed().Items.ShouldHaveSingleItem().ShouldBe(expected);
+        ptas.ShouldSucceed().Items.ShouldBeEmpty();
+        ptas.ShouldSucceed().TotalCount.ShouldBe(0);
     }
 
     [Fact]
@@ -190,8 +220,8 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.Value.Items.Select(row => row.Name).ShouldBe(["Mara Manager", "Zoe Zander"]);
-        result.Value.Items[1].PersonId.ShouldBe(anna.Value);
+        result.ShouldSucceed().Items.Select(row => row.Name).ShouldBe(["Mara Manager", "Zoe Zander"]);
+        result.ShouldSucceed().Items[1].PersonId.ShouldBe(anna.Value);
     }
 
     [Fact]
@@ -210,8 +240,8 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.Value.Items.ShouldHaveSingleItem().PersonId.ShouldBe(Manager.Value);
-        result.Value.TotalCount.ShouldBe(1);
+        result.ShouldSucceed().Items.ShouldHaveSingleItem().PersonId.ShouldBe(Manager.Value);
+        result.ShouldSucceed().TotalCount.ShouldBe(1);
     }
 
     [Fact]
@@ -228,8 +258,8 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.Value.Items.ShouldHaveSingleItem().PersonId.ShouldBe(Manager.Value);
-        result.Value.TotalCount.ShouldBe(1);
+        result.ShouldSucceed().Items.ShouldHaveSingleItem().PersonId.ShouldBe(Manager.Value);
+        result.ShouldSucceed().TotalCount.ShouldBe(1);
     }
 
     [Fact]
@@ -261,8 +291,8 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.Value.TotalCount.ShouldBe(2);
-        result.Value.Items.Where(row => row.PersonId == anna.Value).ShouldHaveSingleItem()
+        result.ShouldSucceed().TotalCount.ShouldBe(2);
+        result.ShouldSucceed().Items.Where(row => row.PersonId == anna.Value).ShouldHaveSingleItem()
             .ShouldBe(new ComplianceMemberDto(anna.Value, "Anna Neu", ComplianceJobFunction.Pharmacist));
     }
 
@@ -280,7 +310,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.Value.Items.Select(row => row.PersonId).ShouldBe([first.Value, second.Value, Manager.Value]);
+        result.ShouldSucceed().Items.Select(row => row.PersonId).ShouldBe([first.Value, second.Value, Manager.Value]);
     }
 
     [Fact]
@@ -300,10 +330,10 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager, page: PageOf(2), pageSize: PageSizeOf(2));
 
-        result.Value.Items.Select(row => row.Name).ShouldBe(["Clara Cramer", "Dora Dietz"]);
-        result.Value.TotalCount.ShouldBe(5);
-        result.Value.Page.ShouldBe(2);
-        result.Value.PageSize.ShouldBe(2);
+        result.ShouldSucceed().Items.Select(row => row.Name).ShouldBe(["Clara Cramer", "Dora Dietz"]);
+        result.ShouldSucceed().TotalCount.ShouldBe(5);
+        result.ShouldSucceed().Page.ShouldBe(2);
+        result.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -320,10 +350,10 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager, page: PageOf(3), pageSize: PageSizeOf(2));
 
-        result.Value.Items.ShouldBeEmpty();
-        result.Value.TotalCount.ShouldBe(2);
-        result.Value.Page.ShouldBe(3);
-        result.Value.PageSize.ShouldBe(2);
+        result.ShouldSucceed().Items.ShouldBeEmpty();
+        result.ShouldSucceed().TotalCount.ShouldBe(2);
+        result.ShouldSucceed().Page.ShouldBe(3);
+        result.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -334,9 +364,9 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, PersonId.From(Guid.CreateVersion7()));
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -359,9 +389,9 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -373,9 +403,9 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, employee);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.capability-missing");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -399,9 +429,9 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.capability-missing");
+        error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -419,11 +449,10 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, anna);
 
-        (result is PagedResult<ComplianceMemberDto>).ShouldBeTrue();
-        result.Value.Items.ShouldHaveSingleItem().PersonId.ShouldBe(anna.Value);
+        result.ShouldSucceed().Items.ShouldHaveSingleItem().PersonId.ShouldBe(anna.Value);
     }
 
-    private static Task<Result<PagedResult<ComplianceMemberDto>, ApiError>> ListAsync(
+    private static Task<Result<PagedResult<ComplianceMemberDto>>> ListAsync(
         InMemoryMemberStore store,
         PersonId by,
         JobFunction? jobFunction = null,

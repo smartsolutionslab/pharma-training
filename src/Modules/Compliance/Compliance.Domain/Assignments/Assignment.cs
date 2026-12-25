@@ -13,6 +13,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
 {
     private readonly List<AssignmentChange> history = [];
 
+    /// <summary>EF Core loads through it too, and then sets what it does not take.</summary>
     private Assignment(
         AssignmentId id,
         PersonId learner,
@@ -23,7 +24,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         PersonId assignedBy,
         Timestamp assignedAt,
         AssignmentId? follows)
-        : this(id)
+        : base(id)
     {
         Learner = learner;
         Pharmacy = pharmacy;
@@ -37,25 +38,19 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         TestAccess = TestAccess.Available;
     }
 
-    /// <summary>For EF Core, which sets the rest through the backing fields.</summary>
-    private Assignment(AssignmentId id)
-        : base(id)
-    {
-    }
+    public PersonId Learner { get; }
 
-    public PersonId Learner { get; } = default!;
+    public PharmacyId Pharmacy { get; }
 
-    public PharmacyId Pharmacy { get; } = default!;
+    public CourseId Course { get; }
 
-    public CourseId Course { get; } = default!;
-
-    public DueDate DueDate { get; private set; } = default!;
+    public DueDate DueDate { get; private set; }
 
     public RecurrenceInterval? Recurrence { get; }
 
-    public PersonId AssignedBy { get; } = default!;
+    public PersonId AssignedBy { get; }
 
-    public Timestamp AssignedAt { get; } = default!;
+    public Timestamp AssignedAt { get; }
 
     public AssignmentStatus Status { get; private set; }
 
@@ -66,15 +61,23 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
     /// <summary>When the lock or unlock last applied to the test happened; null until the first (docs/adr/0023).</summary>
     public Timestamp? TestAccessChangedAt { get; private set; }
 
-    public Timestamp? CompletedAt { get; private set; }
-
-    public CertificateId? Certificate { get; private set; }
+    /// <summary>The completion as the certificate that brought it leaves it, or that there is none yet.</summary>
+    public AssignmentCompletion Completion =>
+        Certificate is { } certificate && CompletedAt is { } completedAt
+            ? new CompletedWith(certificate, completedAt)
+            : new NotCompleted();
 
     /// <summary>The assignment this one follows up, when it was created by <see cref="FollowUp"/>; null for one assigned by hand.</summary>
     public AssignmentId? Follows { get; }
 
     /// <summary>A read-only view: a cast does not lead back to the list behind it.</summary>
     public IReadOnlyList<AssignmentChange> History => history.AsReadOnly();
+
+    /// <summary>A column of the completion, set with <see cref="Certificate"/>; read <see cref="Completion"/>.</summary>
+    private Timestamp? CompletedAt { get; set; }
+
+    /// <summary>A column of the completion, set with <see cref="CompletedAt"/>; read <see cref="Completion"/>.</summary>
+    private CertificateId? Certificate { get; set; }
 
     private bool IsActive => Status is AssignmentStatus.Open or AssignmentStatus.InProgress;
 
@@ -253,13 +256,10 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         Ensure.That(id).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status != AssignmentStatus.Completed || Recurrence is null || CompletedAt is null)
-        {
-            return null;
-        }
+        if (Completion is not CompletedWith { At: var completedAt } || Recurrence is null) return null;
 
-        var dueDate = DueDate.On(CompletedAt.DayInGermany().Plus(Recurrence));
-        var assignedAt = now > CompletedAt ? now : CompletedAt;
+        var dueDate = DueDate.On(completedAt.DayInGermany().Plus(Recurrence));
+        var assignedAt = now > completedAt ? now : completedAt;
         var next = new Assignment(id, Learner, Pharmacy, Course, dueDate, Recurrence, AssignedBy, assignedAt, Id);
         next.Raise(new CourseAssigned(id, Learner, Pharmacy, Course, dueDate));
         return next;
@@ -273,7 +273,7 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
         return Status switch
         {
             AssignmentStatus.Cancelled => AssignmentState.Cancelled,
-            AssignmentStatus.Completed when CompletedAt is not null && DueDate.IsMissedBy(CompletedAt) => AssignmentState.CompletedLate,
+            AssignmentStatus.Completed when Completion is CompletedWith { At: var at } && DueDate.IsMissedBy(at) => AssignmentState.CompletedLate,
             AssignmentStatus.Completed => AssignmentState.Completed,
             _ when today > DueDate.AsDate() => AssignmentState.Overdue,
             AssignmentStatus.InProgress when TestAccess == TestAccess.LockedAfterFailedAttempts => AssignmentState.Locked,

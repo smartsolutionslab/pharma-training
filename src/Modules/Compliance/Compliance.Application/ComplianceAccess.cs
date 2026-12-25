@@ -16,7 +16,7 @@ public static class ComplianceAccess
     /// or was dead-lettered, and Compliance cannot tell which one ended. It fails closed: the capability holds only when
     /// every one of them grants it, and then one of them is returned.
     /// </summary>
-    public static async Task<Result<CurrentMembership, ApiError>> RequireAsync(
+    public static async Task<Result<CurrentMembership>> RequireAsync(
         IMemberStore members,
         PersonId person,
         PharmacyId pharmacy,
@@ -39,7 +39,7 @@ public static class ComplianceAccess
     }
 
     /// <summary>That the person has a membership in the pharmacy that has not ended, whatever its role; else not found (docs/adr/0003).</summary>
-    public static async Task<Result<Unit, ApiError>> RequireMembershipAsync(
+    public static async Task<Result<Unit>> RequireMembershipAsync(
         IMemberStore members,
         PersonId person,
         PharmacyId pharmacy,
@@ -79,7 +79,7 @@ public static class ComplianceAccess
     /// default on #269): moving or withdrawing it is refused with <see cref="AssignmentFailures.OwnAssignment"/>. A sole
     /// manager does, and the history shows it as a self-change. Anyone else's assignment asks nothing more.
     /// </summary>
-    public static async Task<Result<Unit, ApiError>> MayManageAsync(
+    public static async Task<Result<Unit>> MayManageAsync(
         IMemberStore members,
         Assignment assignment,
         PersonId by,

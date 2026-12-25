@@ -11,4 +11,4 @@ public sealed record ChangeAssignmentDueDate(
     DueDate DueDate,
     ChangeReason? Reason,
     PersonId By)
-    : ICommand<Result<Unit, ApiError>>;
+    : ICommand<Result<Unit>>;

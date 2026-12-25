@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Compliance;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Application.IntegrationEvents;
 using SmartSolutionsLab.PharmaTraining.Modules.Compliance.Domain.Assignments;
@@ -41,18 +42,17 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
 
         var id = message.ToAssignmentId();
         var found = await assignments.ReadAsync(id, cancellationToken);
-        if (found is not { } foundValue)
+        if (found is not { } completed)
         {
             throw new InvalidOperationException($"Assignment {id} was requested a follow-up but is not stored.");
         }
 
         if (await assignments.HasFollowUpAsync(id, cancellationToken)) return;
 
-        var completed = foundValue;
         var held = await members.HoldMembershipsAsync(completed.Pharmacy, [completed.Learner], cancellationToken);
-        if (held.IsFailure)
+        if (held is LostRace race)
         {
-            throw new InvalidOperationException($"The follow-up of assignment {id} waited past the lock timeout for its learner's hold in pharmacy {completed.Pharmacy.Value} (SqlState {held.Error.SqlState()}); the request is tried again.");
+            throw new InvalidOperationException($"The follow-up of assignment {id} waited past the lock timeout for its learner's hold in pharmacy {completed.Pharmacy.Value} (SqlState {race.SqlState()}); the request is tried again.");
         }
 
         // Another delivery of the request that held the learner first saved the follow-up while this one waited.
@@ -79,13 +79,11 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
             return;
         }
 
-        var followUp = completed.FollowUp(AssignmentId.New(), time.ToTimestamp());
-        if (followUp is not { } followUpValue)
+        if (completed.FollowUp(AssignmentId.New(), time.ToTimestamp()) is not { } next)
         {
             throw new InvalidOperationException($"Assignment {id} was requested a follow-up but is {completed.Status}, recurring: {completed.Recurrence is not null}.");
         }
 
-        var next = followUpValue;
         assignments.Add(next);
         foreach (var assigned in next.DomainEvents.OfType<CourseAssigned>())
         {

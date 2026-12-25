@@ -73,10 +73,10 @@ public class ListMyAssignmentsTests
                 null,
                 null),
         ];
-        result.Value.Items.ShouldBe(expected);
-        result.Value.TotalCount.ShouldBe(1);
-        result.Value.Page.ShouldBe(1);
-        result.Value.PageSize.ShouldBe(PageSize.Default.Value);
+        result.ShouldSucceed().Items.ShouldBe(expected);
+        result.ShouldSucceed().TotalCount.ShouldBe(1);
+        result.ShouldSucceed().Page.ShouldBe(1);
+        result.ShouldSucceed().PageSize.ShouldBe(PageSize.Default.Value);
     }
 
     /// <summary>A query reads without tracking (AGENTS.md, CQRS logical), so the list never asks for tracked assignments.</summary>
@@ -88,7 +88,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.Value.Items.ShouldHaveSingleItem();
+        result.ShouldSucceed().Items.ShouldHaveSingleItem();
         assignments.TrackedReadsOfLearnerInPharmacy.ShouldBe(0);
     }
 
@@ -107,7 +107,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.Value.Items.Select(row => row.AssignmentId).ShouldBe(
+        result.ShouldSucceed().Items.Select(row => row.AssignmentId).ShouldBe(
         [
             overdueFirst.Id.Value,
             overdueLater.Id.Value,
@@ -117,7 +117,7 @@ public class ListMyAssignmentsTests
             sameTitle[0],
             sameTitle[1],
         ]);
-        result.Value.Items.Select(row => row.State).ShouldBe(
+        result.ShouldSucceed().Items.Select(row => row.State).ShouldBe(
         [
             ComplianceAssignmentState.Overdue,
             ComplianceAssignmentState.Overdue,
@@ -127,7 +127,7 @@ public class ListMyAssignmentsTests
             ComplianceAssignmentState.Open,
             ComplianceAssignmentState.Open,
         ]);
-        result.Value.TotalCount.ShouldBe(7);
+        result.ShouldSucceed().TotalCount.ShouldBe(7);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna, clock: justAfterMidnight);
 
-        result.Value.Items.Select(row => (row.AssignmentId, row.State)).ShouldBe(
+        result.ShouldSucceed().Items.Select(row => (row.AssignmentId, row.State)).ShouldBe(
         [
             (dueYesterday.Id.Value, ComplianceAssignmentState.Overdue),
             (dueToday.Id.Value, ComplianceAssignmentState.Open),
@@ -163,7 +163,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.Value.Items.Select(row => (row.AssignmentId, row.State)).ShouldBe(
+        result.ShouldSucceed().Items.Select(row => (row.AssignmentId, row.State)).ShouldBe(
         [
             (lockedAndOverdue.Id.Value, ComplianceAssignmentState.Overdue),
             (locked.Id.Value, ComplianceAssignmentState.Locked),
@@ -181,7 +181,7 @@ public class ListMyAssignmentsTests
         assignment.MarkStarted(Timestamp.From(Earlier.Value.AddDays(1)));
         Started(Anna, hygiene.Course, hygiene.Version, Earlier.Value.AddDays(1));
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.StartCourseVersionId.ShouldBe(hygiene.Version.Value);
         row.ContinuesSession.ShouldBeTrue();
@@ -196,7 +196,7 @@ public class ListMyAssignmentsTests
         var current = Version(hygiene.Course, 2, "Hygiene");
         Assigned(Anna, hygiene.Course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.StartCourseVersionId.ShouldBe(current.Value);
         row.ContinuesSession.ShouldBeFalse();
@@ -210,7 +210,7 @@ public class ListMyAssignmentsTests
         courses.Retirements.Add(CourseVersionRetirement.Of(hygiene.Version, hygiene.Course));
         Assigned(Anna, hygiene.Course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.StartCourseVersionId.ShouldBeNull();
         row.ContinuesSession.ShouldBeFalse();
@@ -232,7 +232,7 @@ public class ListMyAssignmentsTests
             Timestamp.From(Earlier.Value.AddDays(-9))));
         Assigned(Anna, hygiene.Course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.StartCourseVersionId.ShouldBe(current.Value);
         row.ContinuesSession.ShouldBeFalse();
@@ -247,7 +247,7 @@ public class ListMyAssignmentsTests
         Version(hygiene.Course, 2, "Hygiene");
         Assigned(Anna, hygiene.Course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.StartCourseVersionId.ShouldBe(hygiene.Version.Value);
         row.ContinuesSession.ShouldBeTrue();
@@ -265,7 +265,7 @@ public class ListMyAssignmentsTests
         Started(Anna, firstAid.Course, firstAid.Version, Earlier.Value.AddDays(1));
         var assignment = Assigned(Anna, hygiene.Course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.AssignmentId.ShouldBe(assignment.Id.Value);
         row.StartCourseVersionId.ShouldBe(current.Value);
@@ -280,7 +280,7 @@ public class ListMyAssignmentsTests
         Version(hygiene.Course, 2, "Hygiene neu");
         Assigned(Anna, hygiene.Course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.CourseTitle.ShouldBe("Hygiene neu");
         row.CourseId.ShouldBe(hygiene.Course.Value);
@@ -294,8 +294,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Berta);
 
-        (result is PagedResult<ComplianceMyAssignmentDto>).ShouldBeTrue();
-        result.Value.Items.ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
+        result.ShouldSucceed().Items.ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
     }
 
     [Fact]
@@ -310,9 +309,9 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -324,9 +323,9 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("compliance.pharmacy-not-found");
+        error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -338,10 +337,10 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna, PageOf(2), PageSizeOf(1));
 
-        result.Value.Items.ShouldHaveSingleItem().AssignmentId.ShouldBe(second.Id.Value);
-        result.Value.TotalCount.ShouldBe(2);
-        result.Value.Page.ShouldBe(2);
-        result.Value.PageSize.ShouldBe(1);
+        result.ShouldSucceed().Items.ShouldHaveSingleItem().AssignmentId.ShouldBe(second.Id.Value);
+        result.ShouldSucceed().TotalCount.ShouldBe(2);
+        result.ShouldSucceed().Page.ShouldBe(2);
+        result.ShouldSucceed().PageSize.ShouldBe(1);
     }
 
     [Fact]
@@ -366,7 +365,7 @@ public class ListMyAssignmentsTests
         Version(course, 2, "Hygiene", "Text B");
         Assigned(Anna, course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.Description.ShouldBe("Text B");
     }
@@ -380,7 +379,7 @@ public class ListMyAssignmentsTests
         Version(course, 2, "Hygiene");
         Assigned(Anna, course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.Description.ShouldBeNull();
     }
@@ -396,7 +395,7 @@ public class ListMyAssignmentsTests
         Thumbnail(latest, ThumbnailType.Webp);
         Assigned(Anna, course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         var name = BlobName.From($"course-versions/{latest.Value:D}/thumbnail.webp");
         row.ThumbnailUrl.ShouldBe(SignedFor(name));
@@ -417,7 +416,7 @@ public class ListMyAssignmentsTests
         Version(course, 2, "Hygiene");
         Assigned(Anna, course, InThreeWeeks);
 
-        var row = (await ListAsync(Anna)).Value.Items.ShouldHaveSingleItem();
+        var row = (await ListAsync(Anna)).ShouldSucceed().Items.ShouldHaveSingleItem();
 
         row.ThumbnailUrl.ShouldBeNull();
         urls.ReceivedCalls().ShouldBeEmpty();
@@ -436,7 +435,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna, PageOf(2), PageSizeOf(1));
 
-        result.Value.Items.ShouldHaveSingleItem().ThumbnailUrl.ShouldBe(SignedFor(BlobName.From($"course-versions/{firstAid.Version.Value:D}/thumbnail.png")));
+        result.ShouldSucceed().Items.ShouldHaveSingleItem().ThumbnailUrl.ShouldBe(SignedFor(BlobName.From($"course-versions/{firstAid.Version.Value:D}/thumbnail.png")));
         urls.ReceivedCalls().Count().ShouldBe(1);
     }
 
@@ -455,7 +454,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.Value.Items.Count.ShouldBe(3);
+        result.ShouldSucceed().Items.Count.ShouldBe(3);
         courses.ThumbnailQueries.ShouldBe(1);
         urls.ReceivedCalls().Count().ShouldBe(2);
     }
@@ -467,7 +466,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.Value.Items.ShouldBeEmpty();
+        result.ShouldSucceed().Items.ShouldBeEmpty();
         courses.ThumbnailQueries.ShouldBe(0);
         urls.ReceivedCalls().ShouldBeEmpty();
     }
@@ -598,7 +597,7 @@ public class ListMyAssignmentsTests
             version,
             Timestamp.From(at)));
 
-    private Task<Result<PagedResult<ComplianceMyAssignmentDto>, ApiError>> ListAsync(
+    private Task<Result<PagedResult<ComplianceMyAssignmentDto>>> ListAsync(
         PersonId learner,
         Page? page = null,
         PageSize? pageSize = null,
