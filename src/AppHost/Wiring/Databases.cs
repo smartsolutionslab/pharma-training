@@ -78,13 +78,14 @@ public static class Databases
                     PrivateNetwork.DenyPublicAccess(infrastructure, flexibleServer);
                     // The modules' vector tables need pgvector, which a Flexible Server creates only once it is allowlisted; the
                     // MigrationRunner creates the extension as the administrator (docs/adr/0059).
-                    infrastructure.Add(new PostgreSqlFlexibleServerConfiguration("vectorExtension")
+                    var extensions = new PostgreSqlFlexibleServerConfiguration("vectorExtension")
                     {
                         Parent = flexibleServer,
                         Name = "azure.extensions",
                         Value = "VECTOR",
                         Source = "user-override",
-                    });
+                    };
+                    infrastructure.Add(extensions);
                     WriteRoleConnectionStrings(infrastructure, flexibleServer);
                 });
             server.AddDatabase($"{KeycloakDatabase}-database", KeycloakDatabase);
@@ -214,7 +215,7 @@ public static class Databases
             var role = RoleName(databaseName);
             BicepValue<string> salt = databaseName;
             var password = BicepFunction.CreateGuid(rolesKey, salt);
-            infrastructure.Add(new KeyVaultSecret(Infrastructure.NormalizeBicepIdentifier($"{resourceName}_app_connectionString"))
+            var connectionString = new KeyVaultSecret(Infrastructure.NormalizeBicepIdentifier($"{resourceName}_app_connectionString"))
             {
                 Name = RoleSecretName(resourceName),
                 Properties = new SecretProperties
@@ -222,16 +223,18 @@ public static class Databases
                     Value = BicepFunction.Interpolate($"Host={flexibleServer.FullyQualifiedDomainName};Username={role};Password={password};Database={databaseName}"),
                 },
                 Parent = vault,
-            });
+            };
+            infrastructure.Add(connectionString);
 
             if (databaseName == KeycloakDatabase)
             {
-                infrastructure.Add(new KeyVaultSecret(Infrastructure.NormalizeBicepIdentifier($"{resourceName}_password"))
+                var passwordSecret = new KeyVaultSecret(Infrastructure.NormalizeBicepIdentifier($"{resourceName}_password"))
                 {
                     Name = $"{resourceName}{PasswordSecretSuffix}",
                     Properties = new SecretProperties { Value = password },
                     Parent = vault,
-                });
+                };
+                infrastructure.Add(passwordSecret);
             }
         }
     }
