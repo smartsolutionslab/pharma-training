@@ -20,9 +20,14 @@ public class ExaminationExhaustionTests
     private static readonly AnswerOptionId Wrong = AnswerOptionId.From(Guid.CreateVersion7());
     private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
 
+    private static readonly DefinedQuestion[] Questions =
+    [
+        new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+    ];
+
     private static readonly TestDefinition Definition = new(
         Version,
-        [new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right])],
+        Questions,
         ScorePercent.From(100),
         AttemptNumber.From(3));
 

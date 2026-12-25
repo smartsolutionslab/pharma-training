@@ -75,12 +75,11 @@ public class ExaminationStartEndpointTests
 
         await using var scope = app.Services.CreateAsyncScope();
         using var response = new MemoryStream();
+        IEnumerable<Claim> claims = [new Claim("sub", fixture.Learner.Value.ToString())];
         var context = new DefaultHttpContext
         {
             RequestServices = scope.ServiceProvider,
-            User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("sub", fixture.Learner.Value.ToString())],
-                authenticationType: "Bearer")),
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer")),
         };
         context.Request.Method = HttpMethods.Post;
         context.Request.RouteValues["id"] = fixture.Examination.Value.ToString();

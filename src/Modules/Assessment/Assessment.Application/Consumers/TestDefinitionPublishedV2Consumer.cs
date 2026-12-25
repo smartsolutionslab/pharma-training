@@ -156,7 +156,7 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
         CancellationToken cancellationToken)
     {
         Refuse(message, document);
-        definitions.Add(new TestDefinitionCopy
+        var testDefinitionCopy = new TestDefinitionCopy
         {
             CourseVersionId = message.CourseVersionId,
             CourseId = message.CourseId,
@@ -180,7 +180,8 @@ public sealed partial class TestDefinitionPublishedV2Consumer(
                     IsCorrect = option.IsCorrect,
                 })],
             })],
-        });
+        };
+        definitions.Add(testDefinitionCopy);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

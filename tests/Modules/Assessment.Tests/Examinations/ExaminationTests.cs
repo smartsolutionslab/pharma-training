@@ -21,12 +21,15 @@ public class ExaminationTests
     private static readonly QuestionVersionId Q1 = QuestionVersionId.From(Guid.CreateVersion7());
     private static readonly QuestionVersionId Q2 = QuestionVersionId.From(Guid.CreateVersion7());
 
+    private static readonly DefinedQuestion[] Questions =
+    [
+        new DefinedQuestion(Q1, Hygiene, [A, D], [A]),
+        new DefinedQuestion(Q2, Gloves, [B, C, D], [B, C]),
+    ];
+
     private static readonly TestDefinition Definition = new(
         Version,
-        [
-            new DefinedQuestion(Q1, Hygiene, [A, D], [A]),
-            new DefinedQuestion(Q2, Gloves, [B, C, D], [B, C]),
-        ],
+        Questions,
         ScorePercent.From(100),
         AttemptNumber.From(3));
 

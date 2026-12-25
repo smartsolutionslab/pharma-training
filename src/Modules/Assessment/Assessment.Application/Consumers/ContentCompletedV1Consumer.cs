@@ -79,12 +79,13 @@ public sealed partial class ContentCompletedV1Consumer(
         }
 
         await examinations.SaveAsync(examination, cancellationToken);
-        handled.Add(new HandledContentCompletion
+        var handledContentCompletion = new HandledContentCompletion
         {
             EventIdentifier = eventIdentifier,
             SessionId = message.SessionId,
             HandledAt = now.Value,
-        });
+        };
+        handled.Add(handledContentCompletion);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

@@ -17,9 +17,11 @@ public class ExaminationRulesTests
     private static readonly AnswerOptionId A = NewOption(), D = NewOption();
     private static readonly QuestionVersionId Q1 = QuestionVersionId.From(Guid.CreateVersion7());
 
+    private static readonly DefinedQuestion[] Questions = [new DefinedQuestion(Q1, Hygiene, [A, D], [A])];
+
     private static readonly TestDefinition Definition = new(
         Version,
-        [new DefinedQuestion(Q1, Hygiene, [A, D], [A])],
+        Questions,
         ScorePercent.From(100),
         AttemptNumber.From(3));
 

@@ -102,17 +102,21 @@ public class ReannounceExhaustionsTests
     private static AnnouncementSweepSettings Settings(
         string? gracePeriod = null,
         string? lookback = null,
-        string? batchSize = null) =>
-        AnnouncementSweepSettings.From(
+        string? batchSize = null)
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:GracePeriod", gracePeriod),
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:Lookback", lookback),
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:BatchSize", batchSize),
+        ];
+
+        return AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
-                .AddInMemoryCollection(
-                [
-                    new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:GracePeriod", gracePeriod),
-                    new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:Lookback", lookback),
-                    new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:BatchSize", batchSize),
-                ])
+                .AddInMemoryCollection(initialData)
                 .Build(),
             "Assessment");
+    }
 
     /// <summary>Three failed attempts through the domain; the examination's ExaminationExhausted at its version, with the examination.</summary>
     private async Task<PlantedExaminationEvent<ExaminationExhausted>> ExhaustedAsync()
