@@ -101,6 +101,7 @@ modules:
     module.cqrs: logical
     module.communication: [integration-events]
   catalog:
-    module.style: crud
-    module.cqrs: none
+    module.style: ddd
+    module.ddd-depth: strict
+    module.cqrs: logical
     module.communication: [integration-events]
