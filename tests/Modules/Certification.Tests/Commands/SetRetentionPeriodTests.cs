@@ -104,7 +104,7 @@ public class SetRetentionPeriodTests
     {
         Start(MembershipRole.Manager);
 
-        var result = await HandleAsync(Option<PharmacyId>.Some(pharmacy), 7, Option<PersonId>.None);
+        var result = await HandleAsync(pharmacy, 7, null);
 
         ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
     }
@@ -112,7 +112,7 @@ public class SetRetentionPeriodTests
     [Fact]
     public async Task The_empty_pharmacy_id_is_not_found_and_nothing_is_stored()
     {
-        var result = await HandleAsync(Option<PharmacyId>.None, 7, Option<PersonId>.Some(manager));
+        var result = await HandleAsync(null, 7, manager);
 
         ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
@@ -120,7 +120,7 @@ public class SetRetentionPeriodTests
     [Fact]
     public async Task A_caller_who_is_no_person_is_forbidden_before_the_pharmacy_is_looked_at()
     {
-        var result = await HandleAsync(Option<PharmacyId>.None, 7, Option<PersonId>.None);
+        var result = await HandleAsync(null, 7, null);
 
         ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
     }
@@ -159,7 +159,7 @@ public class SetRetentionPeriodTests
     {
         Start(MembershipRole.Manager);
 
-        var result = await HandleAsync(Option<PharmacyId>.Some(pharmacy), years, Option<PersonId>.None);
+        var result = await HandleAsync(pharmacy, years, null);
 
         ShouldBeRefused(result, HttpStatusCode.Forbidden, "certification.identity-incomplete");
     }
@@ -169,7 +169,7 @@ public class SetRetentionPeriodTests
     [InlineData(null)]
     public async Task The_empty_pharmacy_id_is_not_found_whatever_the_period(int? years)
     {
-        var result = await HandleAsync(Option<PharmacyId>.None, years, Option<PersonId>.Some(manager));
+        var result = await HandleAsync(null, years, manager);
 
         ShouldBeRefused(result, HttpStatusCode.NotFound, "certification.pharmacy-not-found");
     }
@@ -276,7 +276,7 @@ public class SetRetentionPeriodTests
     {
         Start(MembershipRole.Manager);
 
-        await HandleAsync(Option<PharmacyId>.Some(pharmacy), 7, Option<PersonId>.None);
+        await HandleAsync(pharmacy, 7, null);
 
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
@@ -284,7 +284,7 @@ public class SetRetentionPeriodTests
     [Fact]
     public async Task A_period_for_the_empty_pharmacy_id_is_not_logged()
     {
-        await HandleAsync(Option<PharmacyId>.None, 7, Option<PersonId>.Some(manager));
+        await HandleAsync(null, 7, manager);
 
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
@@ -304,12 +304,12 @@ public class SetRetentionPeriodTests
     }
 
     private Task<Result<Unit>> HandleAsync(int? years) =>
-        HandleAsync(Option<PharmacyId>.Some(pharmacy), years, Option<PersonId>.Some(manager));
+        HandleAsync(pharmacy, years, manager);
 
     private Task<Result<Unit>> HandleAsync(
-        Option<PharmacyId> where,
+        PharmacyId? where,
         int? years,
-        Option<PersonId> caller) =>
+        PersonId? caller) =>
         new SetRetentionPeriodHandler(memberships, retention, logger)
             .HandleAsync(
                 new SetRetentionPeriod(where, RequestedRetentionYears.From(years), caller),

@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Com
 /// request as received (#422): who called, which pharmacy and the years, each of which the handler judges in turn.
 /// </summary>
 public sealed record SetRetentionPeriod(
-    Option<PharmacyId> Pharmacy,
+    PharmacyId? Pharmacy,
     RequestedRetentionYears Years,
-    Option<PersonId> Caller)
+    PersonId? Caller)
     : ICommand<Result<Unit>>;

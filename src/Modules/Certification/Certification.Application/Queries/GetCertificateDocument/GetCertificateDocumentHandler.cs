@@ -32,12 +32,11 @@ public sealed class GetCertificateDocumentHandler(
         if (query.CertificateId == Guid.Empty) return CertificateFailures.NotFound(query.CertificateId);
 
         var found = await certificates.FindAsync(CertificateId.From(query.CertificateId), cancellationToken);
-        if (!found.HasValue || found.Value.Holder != PersonId.From(query.Caller))
+        if (found is not { } certificate || certificate.Holder != PersonId.From(query.Caller))
         {
             return CertificateFailures.NotFound(query.CertificateId);
         }
 
-        var certificate = found.Value;
         if (certificate.Document != DocumentState.Stored || certificate.DocumentLocation is null)
         {
             return CertificateFailures.DocumentNotReady(query.CertificateId);

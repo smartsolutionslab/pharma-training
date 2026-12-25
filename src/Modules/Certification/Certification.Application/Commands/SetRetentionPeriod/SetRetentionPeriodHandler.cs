@@ -25,13 +25,11 @@ public sealed partial class SetRetentionPeriodHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        if (!command.Caller.HasValue) return CertificateFailures.IdentityIncomplete();
+        if (command.Caller is not { } caller) return CertificateFailures.IdentityIncomplete();
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (!command.Pharmacy.HasValue) return ExportFailures.PharmacyNotFound(Guid.Empty);
+        if (command.Pharmacy is not { } pharmacy) return ExportFailures.PharmacyNotFound(Guid.Empty);
 
-        var caller = command.Caller.Value;
-        var pharmacy = command.Pharmacy.Value;
         var access = await CertificationAccess.RequireAsync(
             memberships,
             caller,
@@ -46,8 +44,7 @@ public sealed partial class SetRetentionPeriodHandler(
         }
 
         // Read for the log only; the upsert below still replaces whatever is stored, so the last set wins.
-        var previous = (await retention.FindAsync(pharmacy, cancellationToken))
-            .Match<int?>(kept => kept.Period.Value, () => null);
+        var previous = (await retention.FindAsync(pharmacy, cancellationToken))?.Period.Value;
 
         await retention.SetAsync(PharmacyRetention.Chosen(pharmacy, period), cancellationToken);
 

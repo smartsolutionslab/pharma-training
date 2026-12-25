@@ -84,7 +84,7 @@ public static class CertificateExportIndex
         certificate.ValidUntil.ToString(),
         certificate.Score.Value.ToString(CultureInfo.InvariantCulture),
         certificate.VerificationCode.Value,
-        StoredPdfOf(certificate).HasValue ? EntryNameFor(certificate.Id) : PendingMarker,
+        StoredPdfOf(certificate) is not null ? EntryNameFor(certificate.Id) : PendingMarker,
     ];
 
     private static void AppendRow(

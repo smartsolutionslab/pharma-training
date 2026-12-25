@@ -65,9 +65,7 @@ public sealed class ExportPharmacyCertificatesHandler(
         var now = Timestamp.From(time.GetUtcNow());
 
         // The pharmacy's retention period (default five years), applied to every certificate as it stands now (#391).
-        var keptFor = (await retention.FindAsync(pharmacy, cancellationToken)).Match(
-            stored => stored.Period,
-            () => RetentionPeriod.Default);
+        var keptFor = (await retention.FindAsync(pharmacy, cancellationToken))?.Period ?? RetentionPeriod.Default;
         var chosen = await certificates.IssuedInPharmacyAsync(
             pharmacy,
             period.Start,
