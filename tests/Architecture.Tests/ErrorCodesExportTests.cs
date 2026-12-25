@@ -29,7 +29,7 @@ public class ErrorCodesExportTests
     {
         var expected = ErrorCatalog.Export(Entries);
 
-        var path = Path.Combine(RepositoryRoot(), "web", "app", "src", "i18n", "error-codes.json");
+        var path = Path.Combine(Repository.Root, "web", "app", "src", "i18n", "error-codes.json");
         var actual = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : string.Empty;
         if (actual != expected)
         {
@@ -64,6 +64,10 @@ public class ErrorCodesExportTests
             "already-exists",
             409,
             "Something with that name or key already exists."));
+        entries.ShouldContain(new ErrorCatalogEntry(
+            "concurrency-conflict",
+            409,
+            "Another request changed the same data at the same time."));
         entries.ShouldContain(new ErrorCatalogEntry("model-not-configured", 503, "The AI model is not configured."));
     }
 
@@ -102,15 +106,5 @@ public class ErrorCodesExportTests
             entry.Message.ShouldStartWith("Under four eyes, ", Case.Sensitive, code);
             entry.Status.ShouldBe(403, code);
         }
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "build.proj"))) return directory.FullName;
-        }
-
-        throw new InvalidOperationException("No build.proj above " + AppContext.BaseDirectory);
     }
 }

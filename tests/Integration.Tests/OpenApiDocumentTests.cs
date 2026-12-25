@@ -31,9 +31,8 @@ public class OpenApiDocumentTests(AspireFixture aspire)
             await File.WriteAllTextAsync(path, expected, TestContext.Current.CancellationToken);
         }
 
-        actual.ShouldBe(
-            expected,
-            "web/app/openapi.json was stale and has been rewritten: commit it and run pnpm codegen in web/app.");
+        var stale = "web/app/openapi.json was stale and has been rewritten: commit it and run pnpm codegen in web/app.";
+        actual.ShouldBe(expected, stale);
     }
 
     /// <summary>

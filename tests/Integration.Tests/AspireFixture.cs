@@ -1,14 +1,16 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
-using Aspire.Hosting.Dotnet;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 [assembly: AssemblyFixture(typeof(SmartSolutionsLab.PharmaTraining.Integration.Tests.AspireFixture))]
 
@@ -118,13 +120,21 @@ public sealed partial class AspireFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        var startup = Stopwatch.StartNew();
         using var timeout = new CancellationTokenSource(StartupTimeout);
-        var started = TimeProvider.System.GetTimestamp();
         // The demo seeder (#457) is off for the run: no test sees demo data or waits for it. DemoSeederTests runs it as a
         // process of its own against this run's endpoints.
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
-            ["--DemoSeeder:Enabled=false"],
-            timeout.Token);
+        IDistributedApplicationTestingBuilder builder;
+        try
+        {
+            builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+                ["--DemoSeeder:Enabled=false"],
+                timeout.Token);
+        }
+        catch (OperationCanceledException stalled) when (timeout.IsCancellationRequested)
+        {
+            throw Stalled("It was still creating the AppHost's builder.", stalled);
+        }
 
         // Tests start from empty containers: never a developer's data, never a password a volume remembers. The containers
         // end with the run, never a developer's persistent ones, which run mode keeps between runs (ContainerLifetimes).
@@ -310,7 +320,15 @@ public sealed partial class AspireFixture : IAsyncLifetime
         // Every client the tests take from the app refuses at once a request to a service whose host has stopped (#580).
         builder.Services.ConfigureHttpClientDefaults(http => http.AddHttpMessageHandler(() => new StoppedServiceGuard(StopOf)));
 
-        app = await builder.BuildAsync(timeout.Token);
+        try
+        {
+            app = await builder.BuildAsync(timeout.Token);
+        }
+        catch (OperationCanceledException stalled) when (timeout.IsCancellationRequested)
+        {
+            throw Stalled(StillWaitingFor(app, builder.Resources), stalled);
+        }
+
         logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<AspireFixture>();
 
         // Watched from before the start to the end of the run, so a service that ends, at start-up or later, is named in
@@ -326,34 +344,25 @@ public sealed partial class AspireFixture : IAsyncLifetime
                 stopWatching.Token);
         }
 
-        await app.StartAsync(timeout.Token);
-        await WaitUntilEveryServiceIsHealthyAsync(app, timeout.Token);
+        try
+        {
+            await app.StartAsync(timeout.Token);
+            // Every service host, so no test meets a service still starting; one that never gets there fails the start,
+            // named with its last state, instead of leaving tests to time out against it one by one (#543).
+            await Task.WhenAll(Services.Select(service => app.ResourceNotifications.WaitForResourceHealthyAsync(
+                service,
+                timeout.Token)));
+        }
+        catch (OperationCanceledException stalled) when (timeout.IsCancellationRequested)
+        {
+            throw Stalled(StillWaitingFor(app, builder.Resources), stalled);
+        }
+
         edge = app.GetEndpoint(EdgeResource, "http");
 
         // In the run's log, so a slow start shows how close it came to the limit before it ever reaches it.
-        startedIn = TimeProvider.System.GetElapsedTime(started);
+        startedIn = startup.Elapsed;
         LogStarted(logger, startedIn, StartupTimeout);
-    }
-
-    /// <summary>
-    /// Waits until every service host is healthy, so no test meets a service still starting; one that never gets there
-    /// fails the start, named with its last state, instead of leaving tests to time out against it one by one (#543).
-    /// </summary>
-    private async Task WaitUntilEveryServiceIsHealthyAsync(
-        DistributedApplication application,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.WhenAll(Services.Select(service => application.ResourceNotifications.WaitForResourceHealthyAsync(
-                service,
-                cancellationToken)));
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            var states = Services.Select(service => $"{service}: {serviceStates.GetValueOrDefault(service, "no state seen")}");
-            throw new TimeoutException($"Not every service host became healthy within {StartupTimeout}. Last states: {string.Join(", ", states)}.");
-        }
     }
 
     /// <summary>Records and logs each time a service host stops: enters Exited, Finished or FailedToStart from another state.</summary>
@@ -483,6 +492,40 @@ public sealed partial class AspireFixture : IAsyncLifetime
         ILogger logger,
         TimeSpan elapsed,
         TimeSpan startupTimeout);
+
+    /// <summary>
+    /// A start-up that ran out of time names what it was waiting for, so its log shows the cause without a re-run (fabric
+    /// #888).
+    /// </summary>
+    private static TimeoutException Stalled(
+        string waitingFor,
+        OperationCanceledException stalled) =>
+        new($"The application did not start within {StartupTimeout.TotalSeconds:F0} s. {waitingFor}", stalled);
+
+    /// <summary>
+    /// Every resource that is neither running and healthy nor finished cleanly, parameters aside, with its state and
+    /// health: what the start-up was still waiting for when it ran out of time.
+    /// </summary>
+    private static string StillWaitingFor(
+        DistributedApplication? started,
+        IEnumerable<IResource> resources)
+    {
+        if (started is null) return "It was still building the application.";
+
+        // A parameter is a value, not something that starts.
+        var waiting = resources
+            .Where(resource => resource is not ParameterResource)
+            .Select(resource => started.ResourceNotifications.TryGetCurrentState(resource.Name, out var current)
+                ? (resource.Name, State: current.Snapshot.State?.Text, Health: current.Snapshot.HealthStatus, current.Snapshot.ExitCode)
+                : (resource.Name, State: null, Health: null, ExitCode: null))
+            .Where(resource => !(resource.State == KnownResourceStates.Running && resource.Health is null or HealthStatus.Healthy)
+                && !(resource.State is not null && KnownResourceStates.TerminalStates.Contains(resource.State) && resource.ExitCode == 0))
+            .Select(resource => $"{resource.Name} ({resource.State ?? "not created"}, health {resource.Health?.ToString() ?? "unknown"})")
+            .ToList();
+        return waiting.Count == 0
+            ? "Every resource was running."
+            : $"Still waiting for: {string.Join(", ", waiting)}.";
+    }
 
     private sealed record TokenResponse([property: JsonPropertyName("access_token")] string AccessToken);
 }

@@ -1,4 +1,5 @@
 using Aspire.Hosting.Testing;
+using System.Text.Json;
 using JasperFx;
 using Marten;
 using Microsoft.Extensions.Configuration;
@@ -151,6 +152,56 @@ internal static class AssessmentDatabase
                 completed.CourseVersionId,
                 [Guid.CreateVersion7()],
                 exhaustedAt));
+        await session.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Appends the <c>AttemptSubmitted</c> of <paramref name="attempt"/>, failed as the examination's attempt before it, and
+    /// the <c>ExaminationExhausted</c> it leads to, with no markers and no announcements (#307), as a revision whose submit
+    /// announced in a second transaction could leave them.
+    /// </summary>
+    public static async Task PlantLockAsync(
+        AspireFixture aspire,
+        Guid stream,
+        SentCompletion completed,
+        Guid attempt,
+        IReadOnlyList<Guid> failedChapters,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenAsync(aspire, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "select data::text from assessment.mt_events where stream_id = @stream and type = 'attempt_submitted' order by version desc limit 1",
+            connection);
+        command.Parameters.AddWithValue("stream", stream);
+        var stored = (string)(await command.ExecuteScalarAsync(cancellationToken) ?? throw new InvalidOperationException($"Stream {stream} holds no submitted attempt to plant another like."));
+        var failed = JsonSerializer.Deserialize<PlantedAttemptSubmitted>(
+            stored,
+            JsonSerializerOptions.Web).ShouldNotBeNull();
+
+        var connectionString = await aspire.App.GetConnectionStringAsync("assessment-database", cancellationToken)
+            ?? throw new InvalidOperationException("Assessment's database has no connection string.");
+        await using var store = DocumentStore.For(options =>
+        {
+            options.Connection(connectionString);
+            options.DatabaseSchemaName = "assessment";
+            options.Events.DatabaseSchemaName = "assessment";
+            options.AutoCreateSchemaObjects = AutoCreate.None;
+            options.UseSystemTextJsonForSerialization();
+            options.Events.MapEventType<PlantedAttemptSubmitted>("attempt_submitted");
+            options.Events.MapEventType<PlantedExaminationExhausted>("examination_exhausted");
+        });
+        await using var session = store.LightweightSession();
+        var now = TimeProvider.System.GetUtcNow();
+        session.Events.Append(
+            stream,
+            failed with { Attempt = attempt, SubmittedAt = now },
+            new PlantedExaminationExhausted(
+                stream,
+                completed.SessionId,
+                completed.PersonId,
+                completed.CourseVersionId,
+                failedChapters,
+                now));
         await session.SaveChangesAsync(cancellationToken);
     }
 

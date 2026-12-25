@@ -1,6 +1,6 @@
 # 0016: Lost appends to a stream answer 409 through the use case
 
-**Status:** Accepted (#40); amended for #277: a sweep announces a stored completion or pass whose announcement never left; amended for #307 (owner decision of 2026-11-24, option A): Assessment's failures and locks are swept the same way; amended for #679 (owner decision of 2026-12-09, option A): Learning's session starts are swept the same way, and (owner decision of 2026-12-10) a start whose copy Compliance holds changes nothing there.
+**Status:** Accepted (#40); amended for #277: a sweep announces a stored completion or pass whose announcement never left; amended for #307 (owner decision of 2026-11-24, option A): Assessment's failures and locks are swept the same way; amended for #679 (owner decision of 2026-12-09, option A): Learning's session starts are swept the same way, and (owner decision of 2026-12-10) a start whose copy Compliance holds changes nothing there; amended for #676 (fabric 0.12.0): events, integration events and markers commit in one transaction, at the end.
 
 ## Context
 
@@ -69,3 +69,14 @@ This amends the section above, as ADR 0002 was amended for the EF Core modules w
 - A learner's client sees an occasional `409 learning.session-changed` when two of its reports overlap, or `409 learning.concurrent-save` when their saves deadlock (#384); it reports again.
 - Assessment's SubmitAttempt opted in the same way with #271 (`assessment.examination-changed`).
 - A Marten upgrade may rename the refusal's exception; the integration test above fails with a `500` if it does.
+
+## Amendment (#676): one transaction, answered at the commit
+
+fabric 0.12.0's `MartenAggregateStore.SaveAsync` only stages an aggregate's events; `MartenUnitOfWork.CommitAsync` stores them, the inline projections' writes and the integration events' envelopes in one transaction ([module-event-store-marten](fabric/module-event-store-marten.md)). Where this ADR says otherwise above, this holds:
+
+- **`TrySaveAsync` is gone; the lost race is answered at the commit.** `RaceAnsweringMartenUnitOfWork<TContext>.TryCommitAsync` (`src/BuildingBlocks/EventStore`) commits like `CommitAsync` and returns `Result<Unit, LostRace>` with the same two cases, and a module opts in by declaring it on its `I<Module>UnitOfWork`. The answers and codes of the use cases are unchanged.
+- **The marker is staged with the event** and commits in the same transaction, so a request that stores an event has announced it. A failure before the commit stores nothing: no event, no announcement, no marker. The gap between the append and the outbox's commit is closed for every event stored from this version on.
+- **The request's cancellation reaches the whole commit.** It used to stop at the append, so that a caller who left could not lose the announcement alone. Now a caller who leaves before the commit loses both, and the next request stores and announces them.
+- **An announcement commits with what it announces.** fabric 0.12.0's `CommitAsync` stored a published event in the event store's transaction and the DbContext's rows in a later one, so a failed second commit left Learning's erasure announced as complete without the person's tombstone. `MartenUnitOfWork` here commits an announcement without staged events in the DbContext's own transaction, with its rows, through Wolverine's EF Core outbox, as the modules without an event store do. A commit that would mix staged events, rows and an announcement throws before anything is stored; events and rows without an announcement keep the order of [ADR 0012](0012-examination-ids-are-derived-from-the-learning-session.md), the events first.
+- **The sweeps stay** for the events a revision before this one stored without announcing them. Removing them is a change of its own.
+- A deadlock that no use case answers is the host's `409 concurrency-conflict`, no longer a `500`.

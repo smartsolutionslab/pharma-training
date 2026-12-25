@@ -25,7 +25,7 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
             TestContext.Current.CancellationToken))!;
 
         List<string> violations = [];
-        foreach (var (path, item) in document["paths"]?.AsObject() ?? [])
+        foreach (var (path, item) in Paths(document))
         {
             var operation = item?["get"];
             var schema = operation?["responses"]?["200"]?["content"]?["application/json"]?["schema"];
@@ -55,7 +55,7 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
             TestContext.Current.CancellationToken))!;
 
         List<string> violations = [];
-        foreach (var (path, item) in document["paths"]?.AsObject() ?? [])
+        foreach (var (path, item) in Paths(document))
         {
             var operation = item?["get"];
             var schema = operation?["responses"]?["200"]?["content"]?["application/json"]?["schema"];
@@ -78,6 +78,14 @@ public class ListEndpointsArePagedTests(AspireFixture aspire)
 
         violations.ShouldBeEmpty(string.Join(Environment.NewLine, violations));
     }
+
+    /// <summary>
+    /// The paths the document describes. A document without <c>paths</c> is not the host's OpenAPI document, and a check
+    /// that read it as one without endpoints would pass having checked nothing.
+    /// </summary>
+    internal static JsonObject Paths(JsonNode document) =>
+        document["paths"] as JsonObject
+            ?? throw new InvalidOperationException("The OpenAPI document has no paths, so no list endpoint was checked.");
 
     private static bool IsArray(JsonNode schema) =>
         schema["type"] switch

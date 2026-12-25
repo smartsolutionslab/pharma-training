@@ -1,0 +1,39 @@
+using Npgsql;
+
+namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
+
+/// <summary>
+/// The one classification of PostgreSQL's errors by SQLSTATE, found anywhere in an exception's chain of inner exceptions:
+/// EF Core, Marten and Wolverine each wrap the provider's exception their own way, and raw SQL throws it bare.
+/// </summary>
+public static class PostgresErrors
+{
+    /// <summary>23505: a unique index or constraint refused the write.</summary>
+    public static bool IsUniqueViolation(Exception exception) =>
+        Has(exception, PostgresErrorCodes.UniqueViolation);
+
+    /// <summary>
+    /// 40001 (serialization failure), 40P01 (deadlock) or 55P03 (lock not available): the write lost to a concurrent one
+    /// and changed nothing, so sending it again may succeed.
+    /// </summary>
+    public static bool IsConcurrencyConflict(Exception exception) =>
+        Has(
+            exception,
+            PostgresErrorCodes.SerializationFailure,
+            PostgresErrorCodes.DeadlockDetected,
+            PostgresErrorCodes.LockNotAvailable);
+
+    private static bool Has(
+        Exception exception,
+        params ReadOnlySpan<string> states)
+    {
+        Ensure.That(exception).IsNotNull();
+
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgres && states.Contains(postgres.SqlState)) return true;
+        }
+
+        return false;
+    }
+}

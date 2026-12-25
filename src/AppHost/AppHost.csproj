@@ -11,6 +11,10 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <!-- Aspire.Hosting 17.0.x depends on YamlDotNet 18.1.0, which has a known high-severity vulnerability
+         (GHSA-r5w3-c3gf-w53h): referenced here, the version Directory.Packages.props pins wins in the AppHost and in
+         every test project that references it. -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
@@ -27,6 +31,14 @@
     <PackageReference Include="Azure.Storage.Blobs" />
     <!-- Reads the modules' Application assemblies and the contracts as metadata, never loading them (Wiring/MessagingTopology.cs). -->
     <PackageReference Include="System.Reflection.MetadataLoadContext" />
+  </ItemGroup>
+
+  <!-- The projects the AppHost runs, referenced for the build only: building the AppHost compiles them, and
+       AddDotnetProject runs each by its path. -->
+  <ItemGroup>
+    <ProjectReference Include="../MigrationRunner/MigrationRunner.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" ExcludeAssets="all" Private="false" />
+    <ProjectReference Include="../Edge/Edge.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" ExcludeAssets="all" Private="false" />
+    <ProjectReference Include="../Services/*/Host/Host.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" ExcludeAssets="all" Private="false" />
   </ItemGroup>
 
   <!-- Every module's Application and the contracts, built but neither referenced nor run: the broker grants each service's user

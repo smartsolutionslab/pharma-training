@@ -1,17 +1,31 @@
 import { getCurrentScope, nextTick, onScopeDispose } from 'vue';
 
-/** An element to focus: its id, or a function that finds it. */
-export type FocusTarget = string | (() => HTMLElement | null | undefined);
+/** Where focus may go: an element, its id, or nothing (a neighbour that did not exist). */
+export type FocusTarget = HTMLElement | string | null | undefined;
 
-const find = (target: FocusTarget) =>
-  (typeof target === 'string' ? document.getElementById(target) : target()) ?? undefined;
+function resolve(target: FocusTarget): HTMLElement | null {
+  if (typeof target === 'string') {
+    return document.getElementById(target);
+  }
+
+  return target?.isConnected === true ? target : null;
+}
+
+// A target still in the page may take no focus (a disabled button), so each is tried until focus lands on one.
+function focusFirst(targets: FocusTarget[]) {
+  for (const element of targets.map(resolve)) {
+    element?.focus();
+    if (element !== null && document.activeElement === element) {
+      return;
+    }
+  }
+}
 
 /**
- * Moves the focus once the page has caught up with a change: the returned `focusAfter(targets, change?)` waits for the
- * change (a mutation, a query read again) if it is given, then for Vue to render, and focuses the first of the targets,
- * in order, that is on the page and not disabled. It resolves to the element it focused, or to none when no target was
- * there or the component has gone meanwhile. Use it where the element that had the focus goes away, so the focus does
- * not fall to the body.
+ * Moves focus, once the page has rendered, to the first of the targets still in it that takes it: after a row is removed, the row
+ * that took its place, the one before it, then the list's heading (give it `tabindex="-1"`); after a dialog closes,
+ * the button that opened it. Without it focus falls to the page's body when the focused element goes. Once the
+ * component has gone it leaves focus alone, so it never takes it from the page that follows.
  */
 export function useFocusAfter() {
   let active = true;
@@ -20,15 +34,11 @@ export function useFocusAfter() {
       active = false;
     });
   }
-  return async function focusAfter(
-    targets: FocusTarget[],
-    change?: Promise<unknown>,
-  ): Promise<HTMLElement | undefined> {
-    await change;
+
+  return async (...targets: FocusTarget[]) => {
     await nextTick();
-    if (!active) return undefined;
-    const element = targets.map(find).find((each) => each !== undefined && !each.matches(':disabled'));
-    element?.focus();
-    return element;
+    if (active) {
+      focusFirst(targets);
+    }
   };
 }

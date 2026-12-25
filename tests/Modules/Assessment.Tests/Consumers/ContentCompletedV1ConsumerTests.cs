@@ -19,9 +19,14 @@ public class ContentCompletedV1ConsumerTests
     private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
 
     private readonly InMemoryAssessmentAggregateStore examinations = new();
-    private readonly InMemoryHandledContentCompletions handled = new();
+    private readonly InMemoryHandledContentCompletions handled;
     private readonly FakeTimeProvider time = new(Start);
     private readonly FakeLogger<ContentCompletedV1Consumer> logger = new();
+
+    public ContentCompletedV1ConsumerTests()
+    {
+        handled = new InMemoryHandledContentCompletions(examinations);
+    }
 
     [Fact]
     public async Task The_first_completion_of_a_session_opens_its_examination_unlocked()
@@ -388,14 +393,14 @@ public class ContentCompletedV1ConsumerTests
         }
 
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
-        await examinations.SaveAsync(examination, TestContext.Current.CancellationToken);
+        await examinations.StoreAsync(examination);
     }
 
     private async Task PassAsync(ContentCompletedV1 completed)
     {
         var examination = await LoadAsync(completed);
         Submit(examination, DefinitionFor(completed), Right).ShouldBe(AttemptOutcome.Passed);
-        await examinations.SaveAsync(examination, TestContext.Current.CancellationToken);
+        await examinations.StoreAsync(examination);
     }
 
     private AttemptOutcome Submit(

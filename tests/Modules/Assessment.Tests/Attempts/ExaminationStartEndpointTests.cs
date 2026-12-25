@@ -3,8 +3,8 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Api.Endpoints;
+using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Domain.Examinations.Events;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -60,10 +60,10 @@ public class ExaminationStartEndpointTests
     {
         var builder = WebApplication.CreateSlimBuilder();
         fixture.Register(builder.Services);
-        builder.Services.AddModuleHandlers<AssessmentModule>();
+        builder.Services.AddModuleHandlers(typeof(AssessmentApplicationModule));
         builder.Services.AddDispatcher();
         builder.Services.AddScoped<IDispatcher>(provider => new InterleavingDispatcher(
-            new Dispatcher(provider),
+            new Dispatcher(provider.GetRequiredService),
             afterStart));
         await using var app = builder.Build();
         new ExaminationEndpoints().Map(app);

@@ -15,8 +15,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 /// share one session; a transaction-level lock could not span the run's commits, one per version. The lock is released
 /// with <c>pg_advisory_unlock</c> when the run disposes it, and by PostgreSQL when the session ends any other way.
 /// <para>
-/// That session is the run's own: before it opens the connection, the lock points the scope's context at the same
-/// database with <c>Pooling=false</c>, and points it back at the pooled connection string once it closed it. So closing
+/// That session is the run's own: before it opens the connection, the lock gives the scope's context a connection to the
+/// same database with <c>Pooling=false</c>, and hands it back to the host's data source once it closed it. So closing
 /// it, on every path, ends the session and with it everything session-level: a lock that a cancelled
 /// <c>pg_try_advisory_lock</c> took on the server before the cancel landed, or one a failed rollback or unlock left
 /// held, never goes back to Npgsql's pool, where it would stay held on an idle connection, refusing every run, until
@@ -38,21 +38,23 @@ public sealed partial class EditorialRepublishLock(
 
     /// <summary>
     /// Takes the lock on a session of the run's own. It must be the scope's first use of the context's connection: it
-    /// points the context at an unpooled connection string, which cannot change while the connection is open, and a
+    /// gives the context an unpooled connection, which cannot change while the connection is open, and a
     /// connection the scope opened before would be a pooled session the lock could not end with the run.
     /// </summary>
     public async Task<Option<IAsyncDisposable>> TryTakeAsync(CancellationToken cancellationToken)
     {
         var pooled = context.Database.GetConnectionString()
             ?? throw new InvalidOperationException("Editorial's context has no connection string to take the republish's lock on.");
-        context.Database.SetConnectionString(new NpgsqlConnectionStringBuilder(pooled) { Pooling = false }.ConnectionString);
+        // The context's connection string names no password: only a clone of its connection carries it over.
+        var own = ((NpgsqlConnection)context.Database.GetDbConnection()).CloneWith(new NpgsqlConnectionStringBuilder(pooled) { Pooling = false }.ConnectionString);
+        context.Database.SetDbConnection(own, contextOwnsConnection: true);
         try
         {
             await context.Database.OpenConnectionAsync(cancellationToken);
         }
         catch
         {
-            context.Database.SetConnectionString(pooled);
+            context.Database.SetDbConnection(null);
             throw;
         }
 
@@ -63,32 +65,30 @@ public sealed partial class EditorialRepublishLock(
                 .SingleAsync(cancellationToken);
             if (!taken)
             {
-                await CloseAsync(context, pooled);
+                await CloseAsync(context);
                 return Option<IAsyncDisposable>.None;
             }
 
-            return Option<IAsyncDisposable>.Some(new Held(context, pooled, logger));
+            return Option<IAsyncDisposable>.Some(new Held(context, logger));
         }
         catch
         {
-            await CloseAsync(context, pooled);
+            await CloseAsync(context);
             throw;
         }
     }
 
     /// <summary>
-    /// Ends the run's own session, and everything it holds, and points the context back at the pool. A run that opened
-    /// the connection once more and left it open keeps it open after this close, and a connection string cannot change
+    /// Ends the run's own session, and everything it holds, and hands the context back to the host's data source. A run that opened
+    /// the connection once more and left it open keeps it open after this close, and a connection cannot change
     /// while it is: the context then stays on its own session, which disposing the scope, and with it the context, ends.
     /// </summary>
-    private static async Task CloseAsync(
-        EditorialDbContext context,
-        string pooled)
+    private static async Task CloseAsync(EditorialDbContext context)
     {
         await context.Database.CloseConnectionAsync();
         if (context.Database.GetDbConnection().State == ConnectionState.Closed)
         {
-            context.Database.SetConnectionString(pooled);
+            context.Database.SetDbConnection(null);
         }
     }
 
@@ -112,7 +112,6 @@ public sealed partial class EditorialRepublishLock(
     /// </summary>
     private sealed class Held(
         EditorialDbContext context,
-        string pooled,
         ILogger logger) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
@@ -141,7 +140,7 @@ public sealed partial class EditorialRepublishLock(
             }
             finally
             {
-                await CloseAsync(context, pooled);
+                await CloseAsync(context);
             }
         }
     }

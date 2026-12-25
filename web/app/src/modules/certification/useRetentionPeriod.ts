@@ -6,6 +6,7 @@ import {
   useGetCertificationPharmaciesIdRetentionPeriod,
   usePutCertificationPharmaciesIdRetentionPeriod,
 } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** What saving the period came to: ok, or a failure carrying what the call rejected with (shown by retentionRefusal). */
 export type RetentionChange = { ok: true } | { ok: false; error: unknown };
@@ -25,6 +26,7 @@ export function useRetentionPeriod(pharmacyId: MaybeRefOrGetter<string | undefin
   const queryClient = useQueryClient();
   const saving = usePutCertificationPharmaciesIdRetentionPeriod({
     mutation: {
+      onError: reportedByTheScreen,
       onSettled: (_data, _error, { id }) =>
         queryClient.invalidateQueries({ queryKey: getGetCertificationPharmaciesIdRetentionPeriodQueryKey(id) }),
     },

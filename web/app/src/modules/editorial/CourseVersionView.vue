@@ -20,6 +20,7 @@ import { notify } from '@/lib/notify';
 import { type FocusTarget, useFocusAfter } from '@/lib/useFocusAfter';
 import ChapterForm from './ChapterForm.vue';
 import ChapterList from './ChapterList.vue';
+import { removeButtonId } from './chapterButtons';
 import ConfirmWorkflowDialog from './ConfirmWorkflowDialog.vue';
 import CourseDetailsForm from './CourseDetailsForm.vue';
 import { inboxStatuses } from './inboxQuery';
@@ -327,9 +328,8 @@ async function returnVersion(reason: string): Promise<'done' | 'reasonRefused' |
 }
 
 const focusAfter = useFocusAfter();
-/** A chapter's delete button in the list, which names the chapter. */
-const removeButton = (chapter: EditorialChapterDto | undefined) => () =>
-  chapter === undefined ? null : document.querySelector<HTMLElement>(`[data-remove][data-chapter="${chapter.id}"]`);
+/** The id of a chapter's delete button in the list. */
+const removeButton = (chapter: EditorialChapterDto | undefined) => chapter && removeButtonId(chapter.id);
 /**
  * Where the focus goes once a chapter is gone with the button that had it: to the chapter after it, the one before it
  * when it was the last, and to the chapters' heading when none is left.
@@ -365,7 +365,7 @@ async function confirmRemove(chapter: EditorialChapterDto) {
 function removeDialogClosed(event: Event) {
   if (focusAfterRemoval.length === 0) return;
   event.preventDefault();
-  void focusAfter(focusAfterRemoval);
+  void focusAfter(...focusAfterRemoval);
   focusAfterRemoval = [];
 }
 </script>

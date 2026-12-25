@@ -143,5 +143,6 @@ public sealed class ActingPersonTests
         new(new Dispatcher(new ServiceCollection()
             .AddScoped<IQueryHandler<WordsReadBy, Result<string, ApiError>>, WordsReadByHandler>()
             .AddScoped<IQueryHandler<WordsReadByGuid, Result<string, ApiError>>, WordsReadByGuidHandler>()
-            .BuildServiceProvider()));
+            .BuildServiceProvider()
+            .GetRequiredService));
 }

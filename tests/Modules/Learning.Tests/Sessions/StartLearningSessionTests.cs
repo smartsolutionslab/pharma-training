@@ -37,7 +37,7 @@ public class StartLearningSessionTests
         copies.Hold(version);
         membership = MembershipCopyRows.Started(learner);
         memberships.Hold(membership);
-        announced = new InMemoryAnnouncedEvents(sessions.Steps);
+        announced = new InMemoryAnnouncedEvents(sessions);
     }
 
     private CourseVersionId Version => CourseVersionId.From(version.Id);
@@ -101,7 +101,7 @@ public class StartLearningSessionTests
             [ChapterId.From(Film)],
             now);
         finished.Finish(now);
-        await sessions.SaveAsync(finished, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(finished);
         time.Advance(TimeSpan.FromDays(365));
 
         var started = await StartAsync(learner);
@@ -209,7 +209,7 @@ public class StartLearningSessionTests
             [ChapterId.From(Film)],
             now);
         finished.Finish(now);
-        await sessions.SaveAsync(finished, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(finished);
         var saves = sessions.Saves;
         Retire(version.Id, version.CourseId);
         time.Advance(TimeSpan.FromDays(365));
@@ -334,11 +334,11 @@ public class StartLearningSessionTests
     [Fact]
     public async Task A_start_that_loses_the_race_records_no_marker()
     {
-        sessions.LoseNextSave();
+        sessions.LoseNextCommit();
 
         await Should.ThrowAsync<InvalidOperationException>(() => StartAsync(learner));
 
-        announced.Added.ShouldBeEmpty();
+        announced.Committed.ShouldBeEmpty();
     }
 
     [Fact]
@@ -392,7 +392,7 @@ public class StartLearningSessionTests
             [ChapterId.From(Film)],
             now);
         finished.Finish(now);
-        await sessions.SaveAsync(finished, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(finished);
         time.Advance(TimeSpan.FromDays(365));
 
         var started = await StartAsync(learner);
@@ -405,15 +405,23 @@ public class StartLearningSessionTests
         sessions.Commits.ShouldBe(1);
     }
 
-    /// <summary>A resume never announces the session again, so a start whose caller goes away once it is stored still commits its announcement.</summary>
+    /// <summary>A resume never announces the session again, so a start whose caller goes away before the commit stores no session either: the next start creates and announces it.</summary>
     [Fact]
-    public async Task A_new_session_is_announced_even_when_the_caller_goes_away_after_the_save()
+    public async Task A_start_whose_caller_goes_away_before_the_commit_stores_nothing_and_the_next_start_announces_it()
     {
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        sessions.CancelAfterNextSave(caller);
+        sessions.CancelBeforeNextCommit(caller);
 
-        var started = await Handler().HandleAsync(new StartLearningSession(learner, Version), caller.Token);
+        await Should.ThrowAsync<OperationCanceledException>(() => Handler().HandleAsync(
+            new StartLearningSession(learner, Version),
+            caller.Token));
 
+        sessions.Streams.ShouldBeEmpty();
+        sessions.Published.ShouldBeEmpty();
+
+        var started = await StartAsync(learner);
+
+        started.Value.Created.ShouldBeTrue();
         sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(started.Value.Id);
         sessions.Commits.ShouldBe(1);
     }
@@ -422,7 +430,7 @@ public class StartLearningSessionTests
     [Fact]
     public async Task A_start_that_loses_the_race_announces_nothing()
     {
-        sessions.LoseNextSave();
+        sessions.LoseNextCommit();
 
         await Should.ThrowAsync<InvalidOperationException>(() => StartAsync(learner));
 

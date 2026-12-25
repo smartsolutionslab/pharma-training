@@ -5,7 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// <summary>The assistant module's sample policy assistant.manage requires the realm role manager, which developer holds and visitor does not.</summary>
 public class AssistantRoleTests(AspireFixture aspire)
 {
-    private static readonly Uri ManagePermission = new("/assistant/permissions/manage", UriKind.Relative);
+    private static readonly Uri ManagePermission = new(
+        "/assistant/permissions/manage",
+        UriKind.Relative);
 
     [Fact]
     public async Task A_user_with_the_manager_role_is_allowed()

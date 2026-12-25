@@ -5,6 +5,7 @@ import {
   getGetEditorialCourseVersionsIdQueryKey,
   usePutEditorialCourseVersionsIdBlueprint,
 } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** What saving the blueprint came to: ok, or a failure carrying what the call rejected with (shown by errorText). */
 export type BlueprintChange = { ok: true } | { ok: false; error: unknown };
@@ -18,6 +19,7 @@ export function useTestBlueprint(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const saving = usePutEditorialCourseVersionsIdBlueprint({
     mutation: {
+      onError: reportedByTheScreen,
       onSettled: (_data, _error, variables) =>
         queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
     },

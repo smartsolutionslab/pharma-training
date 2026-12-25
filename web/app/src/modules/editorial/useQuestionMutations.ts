@@ -8,6 +8,7 @@ import {
   usePostEditorialCourseVersionsIdQuestionsQuestionIdApprove,
   usePutEditorialCourseVersionsIdQuestionsQuestionId,
 } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** What changing a question came to: ok, or a failure carrying what the call rejected with (shown by errorText). */
 export type QuestionChange = { ok: true } | { ok: false; error: unknown };
@@ -19,6 +20,7 @@ export type QuestionChange = { ok: true } | { ok: false; error: unknown };
 export function useQuestionMutations(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const mutation = {
+    onError: reportedByTheScreen,
     onSettled: (_data: unknown, _error: unknown, variables: { id: string }) =>
       queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
   };

@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
+using Wolverine.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -27,12 +30,17 @@ public class EditorialUnitOfWorkTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         await using var services = new ServiceCollection()
-            .AddLogging()
+            .AddTransient(_ => NoReactions.Dependencies())
             .AddDbContext<EditorialDbContext>(options => options.UseNpgsql(connectionString))
             .BuildServiceProvider();
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<EditorialDbContext>();
-        var unitOfWork = new EditorialUnitOfWork(scope.ServiceProvider);
+        var unitOfWork = new EditorialUnitOfWork(
+            Substitute.For<IDbContextOutbox<EditorialDbContext>>(),
+            new IntegrationEventMetadata(TimeProvider.System),
+            [],
+            NullLogger<EditorialUnitOfWork>.Instance,
+            context);
 
         await new ErasedPersonStore(context).HoldAsync(PersonId.From(Guid.CreateVersion7()), cancellationToken);
         await context.Database.ExecuteSqlRawAsync(DuplicatesCheckedAtCommit, cancellationToken);

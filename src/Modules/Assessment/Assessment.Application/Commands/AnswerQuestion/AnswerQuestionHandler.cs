@@ -14,6 +14,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 public sealed class AnswerQuestionHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies,
+    IAssessmentUnitOfWork unitOfWork,
     TimeProvider time)
     : ICommandHandler<AnswerQuestion, Result<Unit, ApiError>>
 {
@@ -39,7 +40,8 @@ public sealed class AnswerQuestionHandler(
             Timestamp.From(time.GetUtcNow()));
         if (answered.IsFailure) return Failure(ExaminationFailures.From(answered.Error));
 
-        var saved = await store.TrySaveAsync(examination, cancellationToken);
+        await store.SaveAsync(examination, cancellationToken);
+        var saved = await unitOfWork.TryCommitAsync(cancellationToken);
         if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
 
         return Success(Unit.Value);

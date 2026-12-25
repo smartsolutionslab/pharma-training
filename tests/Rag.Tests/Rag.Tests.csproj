@@ -13,6 +13,7 @@
     <ProjectReference Include="../../src/AppHost/AppHost.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Modules/*/*.Infrastructure/*.Infrastructure.csproj" />
+    <Compile Include="../Integration.Tests/NoReactions.cs" Link="NoReactions.cs" />
     <Compile Include="../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
   </ItemGroup>
 

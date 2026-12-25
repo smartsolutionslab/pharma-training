@@ -1,7 +1,6 @@
 using Aspire.Hosting.Testing;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Infrastructure.Persistence;
@@ -113,7 +112,7 @@ public class ErasureStepRacesTests(AspireFixture aspire)
     {
         var options = new DbContextOptionsBuilder<OrganisationDbContext>();
         options.UseNpgsql(connectionString);
-        return new OrganisationDbContext(options.Options, NoServices.Instance);
+        return new OrganisationDbContext(options.Options, NoReactions.Dependencies());
     }
 
     private static async Task<ErasureId> RequestAsync(

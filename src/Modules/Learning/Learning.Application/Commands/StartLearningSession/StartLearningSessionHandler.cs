@@ -16,10 +16,10 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Commands
 /// A retired version starts no new run; a run not finished yet is still resumed. A start that read the version as not
 /// retired just before its retirement was stored still starts: that session began before the retirement, and no lock
 /// is taken against it.
-/// A created session is announced as LearningSessionStartedV1 once its stream is stored, with the marker of its stored
-/// SessionStarted (the session's own stream, version 1) in the same commit (#679, docs/adr/0016): a start stored without
-/// its marker, because that commit never happened, is announced by the module's announcement sweep of starts
-/// (ReannounceSessionStarts). A resume announces nothing, and the losing concurrent start is refused before it publishes.
+/// A created session is committed together with its LearningSessionStartedV1 and the marker of its stored SessionStarted
+/// (the session's own stream, version 1; #679, docs/adr/0016), so the module's announcement sweep of starts
+/// (ReannounceSessionStarts) never announces it again. A resume announces nothing, and the losing concurrent start's
+/// commit is refused with its announcement.
 /// </summary>
 public sealed class StartLearningSessionHandler(
     ICourseVersionCopies versions,
@@ -68,12 +68,10 @@ public sealed class StartLearningSessionHandler(
             .Single();
         await store.SaveAsync(session, cancellationToken);
 
-        // The stream is stored: a caller who goes away now must not cancel the announcement, or it is lost for good
-        // (a resume announces nothing), so the outbox commit no longer takes the request's token. The announcement's
-        // marker is committed with it, so a sweep never announces it again.
+        // The announcement and its marker are committed with the start itself, so a sweep never announces it again.
         await unitOfWork.PublishAsync(started.ToIntegrationEvent());
         announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = now });
-        await unitOfWork.CommitAsync(CancellationToken.None);
+        await unitOfWork.CommitAsync(cancellationToken);
         return Success(new LearningSessionStart(session.Id.Value, Created: true));
     }
 

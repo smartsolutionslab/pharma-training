@@ -19,6 +19,7 @@ import {
 import { t } from '@/i18n';
 import type { ErrorMessage } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 import { refusesMembership, type TeamAction, teamFailureMessage, teamFailureText } from './teamErrors';
 
 /** A section of the page, whose heading a refusal of revoke or end shows under. */
@@ -35,11 +36,12 @@ const startPage = '/';
 export function useTeamActions(pharmacy: MaybeRefOrGetter<MyPharmacyDto | undefined>) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const inviting = usePostOrganisationPharmaciesIdInvitations();
-  const renewing = usePostOrganisationPharmaciesIdInvitationsMembershipIdRenew();
-  const revoking = useDeleteOrganisationPharmaciesIdInvitationsMembershipId();
-  const changing = usePatchOrganisationPharmaciesIdMembersMembershipId();
-  const ending = useDeleteOrganisationPharmaciesIdMembersMembershipId();
+  const own = { mutation: { onError: reportedByTheScreen } };
+  const inviting = usePostOrganisationPharmaciesIdInvitations(own);
+  const renewing = usePostOrganisationPharmaciesIdInvitationsMembershipIdRenew(own);
+  const revoking = useDeleteOrganisationPharmaciesIdInvitationsMembershipId(own);
+  const changing = usePatchOrganisationPharmaciesIdMembersMembershipId(own);
+  const ending = useDeleteOrganisationPharmaciesIdMembersMembershipId(own);
 
   /**
    * The last refused revoke or end, under its section's heading until the next action or another pharmacy. It keeps

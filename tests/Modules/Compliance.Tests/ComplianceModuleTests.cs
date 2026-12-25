@@ -18,6 +18,10 @@ public class ComplianceModuleTests
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:database"] = "Host=localhost" })
             .Build();
 
+        // The host adds Wolverine, whose outbox every unit of work takes by constructor; registered here, never started.
+        Wolverine.HostBuilderExtensions.AddWolverine(
+            services,
+            options => Wolverine.EntityFrameworkCore.WolverineEntityCoreExtensions.UseEntityFrameworkCoreTransactions(options));
         // The host provides the dispatcher, which a handler running an agent takes to send the agent's tool calls.
         services.AddDispatcher();
 
@@ -27,7 +31,9 @@ public class ComplianceModuleTests
         // The host registers the project's IChatClient; a module's test stands in for it and never calls a real model.
         services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(_ => new SmartSolutionsLab.PharmaTraining.Tests.Fakes.FakeChatClient("unused"));
 
-        new ComplianceModule().AddServices(services, configuration);
+        new ComplianceModule().AddServices(
+            services,
+            configuration);
         var buildContainer = () => services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }).Dispose();
 
         Should.NotThrow(buildContainer);

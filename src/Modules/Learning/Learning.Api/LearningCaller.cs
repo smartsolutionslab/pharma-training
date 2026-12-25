@@ -1,11 +1,11 @@
 using System.Security.Claims;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Identity;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.LearningSessions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Api;
 
 /// <summary>
-/// Reads the calling learner from the access token's subject, whether the handler kept its own name (<c>sub</c>) or
-/// mapped it to <see cref="ClaimTypes.NameIdentifier"/>. A subject that is missing, no Guid or the empty one is no person.
+/// Reads the calling learner from the access token's subject (<see cref="SubjectClaims.SubjectId"/>).
 /// </summary>
 public static class LearningCaller
 {
@@ -13,13 +13,7 @@ public static class LearningCaller
     {
         Ensure.That(user).IsNotNull();
 
-        var subject = new[] { "sub", ClaimTypes.NameIdentifier }
-            .Select(type => user.FindFirst(type)?.Value)
-            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-        if (Guid.TryParse(subject, out var person) && person != Guid.Empty)
-        {
-            return Option<PersonId>.Some(PersonId.From(person));
-        }
+        if (user.SubjectId() is { } person) return Option<PersonId>.Some(PersonId.From(person));
 
         return Option<PersonId>.None;
     }

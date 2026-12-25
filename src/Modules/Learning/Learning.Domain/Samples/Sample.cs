@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 using SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples.Events;
 
@@ -10,12 +11,16 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Domain.Samples;
 /// </summary>
 public sealed class Sample : EventSourcedAggregate<SampleId>
 {
+    // Filled by the sample's first event, which loading replays before anything reads it.
+    [AllowNull]
+    private SampleName name;
+
     // Only loading creates an empty sample, which its first event fills.
     private Sample()
     {
     }
 
-    public SampleName Name { get; private set; } = null!;
+    public SampleName Name => name;
 
     /// <summary>A new sample: what happened is raised as <see cref="SampleCreated"/> and applied by <see cref="Apply"/>.</summary>
     public static Sample Create(
@@ -33,6 +38,6 @@ public sealed class Sample : EventSourcedAggregate<SampleId>
     private void Apply(SampleCreated created)
     {
         Id = created.Id;
-        Name = created.Name;
+        name = created.Name;
     }
 }

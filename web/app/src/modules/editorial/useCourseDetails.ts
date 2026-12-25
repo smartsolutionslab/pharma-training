@@ -5,6 +5,7 @@ import {
   useDeleteEditorialCourseVersionsIdThumbnail,
   usePutEditorialCourseVersionsIdDescription,
 } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** What changing a version's details came to: ok, or a failure carrying what the call rejected with (errorText). */
 export type DetailsChange = { ok: true } | { ok: false; error: unknown };
@@ -20,6 +21,7 @@ export function useCourseDetails(versionId: MaybeRefOrGetter<string>) {
     queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(toValue(versionId)) });
   // Stale is the version the change was sent for, even when the page shows another one by the time the host answers.
   const mutation = {
+    onError: reportedByTheScreen,
     onSettled: (_data: unknown, _error: unknown, variables: { id: string }) =>
       queryClient.invalidateQueries({ queryKey: getGetEditorialCourseVersionsIdQueryKey(variables.id) }),
   };

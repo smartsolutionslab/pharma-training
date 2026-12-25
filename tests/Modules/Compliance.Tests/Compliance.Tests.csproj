@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/Modules/Compliance/Compliance.Api/Compliance.Api.csproj" />
+    <!-- The shared test doubles: the loopback HTTP server always, a model's or e-mail's fake with them. -->
     <Compile Include="../../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
   </ItemGroup>
 

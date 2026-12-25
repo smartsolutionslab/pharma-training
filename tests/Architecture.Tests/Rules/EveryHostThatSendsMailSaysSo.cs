@@ -26,7 +26,7 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
     {
         Ensure.That(model).IsNotNull();
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:database"] = "Host=localhost" })
             .Build();
@@ -93,15 +93,4 @@ public sealed class EveryHostThatSendsMailSaysSo : IArchitectureRule
 
     private static string? RawSendsMail(string project) =>
         XDocument.Load(project).Descendants().LastOrDefault(element => element.Name.LocalName == "SendsMail")?.Value;
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
-    }
 }

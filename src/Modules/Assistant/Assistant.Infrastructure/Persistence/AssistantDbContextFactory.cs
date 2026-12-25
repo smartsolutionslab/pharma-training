@@ -12,7 +12,11 @@ public sealed class AssistantDbContextFactory : IDesignTimeDbContextFactory<Assi
         const string connectionString = "Server=localhost";
         const string schema = AssistantDbContext.Schema;
         var options = new DbContextOptionsBuilder<AssistantDbContext>();
-        options.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
-        return new AssistantDbContext(options.Options, NoServices.Instance);
+        options.UseNpgsql(
+            connectionString,
+            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
+        return new AssistantDbContext(
+            options.Options,
+            ModuleDbContextDependencies.ForDesignTime());
     }
 }

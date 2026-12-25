@@ -129,7 +129,7 @@ public class GetChapterMediaTests
             [],
             now);
         finished.Finish(now);
-        await sessions.SaveAsync(finished, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(finished);
 
         var media = await Handler().HandleAsync(
             new GetChapterMedia(chapter, learner.Value),

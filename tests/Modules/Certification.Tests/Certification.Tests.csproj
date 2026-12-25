@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../src/Modules/Certification/Certification.Api/Certification.Api.csproj" />
+    <!-- The shared test doubles: the loopback HTTP server always, a model's or e-mail's fake with them. -->
     <Compile Include="../../Fakes/*.cs" Link="Fakes/%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <!-- The renderer's tests open the PDF it writes and compare its QR code with the library's own encoding (#50). -->

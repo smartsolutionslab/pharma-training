@@ -33,9 +33,8 @@ public sealed class ApplicationDatabase : IAsyncLifetime
         using var timeout = new CancellationTokenSource(StartupTimeout);
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(timeout.Token);
 
-        var postgres = builder.Resources.OfType<PostgresServerResource>().Single();
+        var postgres = builder.Resources.OfType<PostgresServerResource>().Single(resource => resource.Name == "postgres");
         builder.CreateResourceBuilder(postgres).AddDatabase("database");
-        // The AppHost adds each run with AddDotnetProject, so it is found by its name, <module>-migrations, not its type.
         var migrationRuns = builder.Resources
             .Where(resource => resource.Name.EndsWith(MigrationRun, StringComparison.Ordinal))
             .Select(resource => resource.Name)
@@ -44,7 +43,7 @@ public sealed class ApplicationDatabase : IAsyncLifetime
         [
             postgres,
             postgres.PasswordParameter,
-            .. builder.Resources.OfType<PostgresDatabaseResource>(),
+            .. builder.Resources.OfType<PostgresDatabaseResource>().Where(resource => resource.Parent == postgres),
             .. builder.Resources.Where(resource => migrationRuns.Contains(resource.Name)),
         ];
         if (postgres.UserNameParameter is { } user)
@@ -52,20 +51,13 @@ public sealed class ApplicationDatabase : IAsyncLifetime
             database.Add(user);
         }
 
-        // And whatever the runs wait for, such as the build every project added with AddDotnetProject waits for.
-        var waitedFor = new Queue<IResource>(database);
-        while (waitedFor.TryDequeue(out var resource))
-        {
-            foreach (var wait in resource.Annotations.OfType<WaitAnnotation>())
-            {
-                if (database.Add(wait.Resource))
-                {
-                    waitedFor.Enqueue(wait.Resource);
-                }
-            }
-        }
-
-        foreach (var resource in builder.Resources.Where(resource => !database.Contains(resource)).ToList())
+        // Aspire builds every AddDotnetProject project in one build resource of its own (__dotnet-project-build) that a
+        // migration run waits for; it stays, or the run waits for a build that never starts.
+        foreach (var resource in builder.Resources
+            .Where(resource => !database.Contains(resource) && !resource.Name.StartsWith(
+                "__dotnet-project-build",
+                StringComparison.Ordinal))
+            .ToList())
         {
             builder.Resources.Remove(resource);
         }

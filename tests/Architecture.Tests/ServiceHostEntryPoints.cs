@@ -6,7 +6,9 @@ namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests;
 public static class ServiceHostEntryPoints
 {
     public static IReadOnlyList<Type> All { get; } =
-        [.. Directory.EnumerateFiles(AppContext.BaseDirectory, "SmartSolutionsLab.PharmaTraining.Services.*.Host.dll")
+        [.. Directory.EnumerateFiles(
+            AppContext.BaseDirectory,
+            "SmartSolutionsLab.PharmaTraining.Services.*.Host.dll")
             .Order(StringComparer.Ordinal)
             .Select(path => Assembly.LoadFrom(path).GetType("Program", throwOnError: true)!)];
 }

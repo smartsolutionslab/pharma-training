@@ -7,6 +7,7 @@ import {
 } from '@/api/generated';
 import { errorText } from '@/i18n/errorText';
 import { notify } from '@/lib/notify';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** The version with its chapters in the order given, numbered from 1; a chapter the order does not name stays out. */
 function inOrder(version: EditorialCourseVersionDto, order: string[]): EditorialCourseVersionDto {
@@ -61,7 +62,7 @@ function askBeforeLeaving(event: BeforeUnloadEvent) {
  */
 export function useReorderChapters(versionId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
-  const { mutateAsync } = usePutEditorialCourseVersionsIdChaptersOrder();
+  const { mutateAsync } = usePutEditorialCourseVersionsIdChaptersOrder({ mutation: { onError: reportedByTheScreen } });
 
   /**
    * Sends the order, then any waiting one; on a refusal restores `accepted`, the version as the host last took it. It

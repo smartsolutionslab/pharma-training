@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
-using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
@@ -330,7 +329,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
         using var client = await aspire.CreateHostClientAsync("editor");
         var connectionString = await EditorialDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var options = new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options;
-        await using var context = new EditorialDbContext(options, NoServices.Instance);
+        await using var context = new EditorialDbContext(options, NoReactions.Dependencies());
 
         var logger = new FakeLogger<EditorialRepublishLock>();
 
@@ -369,7 +368,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
         var options = new DbContextOptionsBuilder<EditorialDbContext>().UseNpgsql(connectionString).Options;
         var logger = new FakeLogger<EditorialRepublishLock>();
         Exception? released = null;
-        await using (var context = new EditorialDbContext(options, NoServices.Instance))
+        await using (var context = new EditorialDbContext(options, NoReactions.Dependencies()))
         {
             var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
             taken.HasValue.ShouldBeTrue("no other run may hold the republish's lock while this test takes it");
@@ -404,7 +403,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
             .UseNpgsql(connectionString)
             .AddInterceptors(new UnlockTimesOut())
             .Options;
-        await using var context = new EditorialDbContext(options, NoServices.Instance);
+        await using var context = new EditorialDbContext(options, NoReactions.Dependencies());
         var logger = new FakeLogger<EditorialRepublishLock>();
 
         var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);
@@ -440,7 +439,7 @@ public class EditorialRepublishTests(AspireFixture aspire)
             .UseNpgsql(connectionString)
             .AddInterceptors(new UnlockHitsABug())
             .Options;
-        await using var context = new EditorialDbContext(options, NoServices.Instance);
+        await using var context = new EditorialDbContext(options, NoReactions.Dependencies());
         var logger = new FakeLogger<EditorialRepublishLock>();
 
         var taken = await new EditorialRepublishLock(context, logger).TryTakeAsync(cancellationToken);

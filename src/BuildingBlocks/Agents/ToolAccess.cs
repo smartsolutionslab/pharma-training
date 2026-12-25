@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 /// what every endpoint that sends the request requires (<see cref="SendsRequest"/>), as if they had called it. The policy
 /// stays where the endpoint declares it; the tool reads it from the host's endpoint table.
 /// </summary>
+[ResolvesAtRunTime("a tool is called inside the request that runs the agent, whose services decide what its caller may do")]
 internal static class ToolAccess
 {
     /// <summary>

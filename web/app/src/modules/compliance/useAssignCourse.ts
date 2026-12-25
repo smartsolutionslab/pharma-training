@@ -10,6 +10,7 @@ import {
 } from '@/api/generated';
 import { ApiError } from '@/api/baseApi';
 import { type ErrorMessage, errorMessage } from '@/i18n/errorText';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** The host's codes for a due date it refuses. */
 export type DueDateCode =
@@ -47,7 +48,9 @@ function isDueDateCode(code: string): code is DueDateCode {
  */
 export function useAssignCourse() {
   const queryClient = useQueryClient();
-  const { mutateAsync, isPending } = usePostCompliancePharmaciesIdAssignments();
+  const { mutateAsync, isPending } = usePostCompliancePharmaciesIdAssignments({
+    mutation: { onError: reportedByTheScreen },
+  });
 
   async function refusal(error: unknown): Promise<AssignOutcome> {
     if (!(error instanceof ApiError) || error.status >= 500 || error.failureCode === undefined) {

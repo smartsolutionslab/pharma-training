@@ -6,6 +6,7 @@ import type { EditorialChapterDto } from '@/api/generated';
 import MarkdownView from '@/components/MarkdownView.vue';
 import { Button } from '@/components/ui/button';
 import { formatDuration } from '@/lib/formatDuration';
+import { removeButtonId } from './chapterButtons';
 
 interface ChapterListProps {
   /** The chapters in the order to show them. */
@@ -193,8 +194,7 @@ function drop(event: DragEvent, target: number) {
             variant="ghost"
             size="icon"
             :aria-label="t('editorial.chapters.remove', { title: chapter.title })"
-            data-remove
-            :data-chapter="chapter.id"
+            :id="removeButtonId(chapter.id)"
             @click="emit('remove', chapter)"
           >
             <Trash2 aria-hidden="true" />

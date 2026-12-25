@@ -12,8 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- src/Host holds the code packs write once for every host (wiring, host-wide types); the edge compiles it as every service host does, and calls what the edge.* slots name. -->
-    <Compile Include="../Host/**/*.cs" Exclude="../Host/bin/**;../Host/obj/**" Link="Host/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Of the code packs write once for every host, the edge compiles only what they share with it, src/Host/Shared, and calls what the edge.* slots name; the rest is the services'. -->
+    <Compile Include="../Host/Shared/**/*.cs" Link="Host/Shared/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,13 +21,8 @@
     <PackageReference Include="Microsoft.Extensions.ServiceDiscovery.Yarp" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
-    <PackageReference Include="WolverineFx" />
-    <PackageReference Include="WolverineFx.RuntimeCompilation" />
-    <PackageReference Include="WolverineFx.Postgresql" />
-    <PackageReference Include="WolverineFx.AzureServiceBus" />
-
-    <PackageReference Include="AGUI.Formatting" />
-    <PackageReference Include="AGUI.Server" />
+    <!-- JwtBearer asks for 10.0.2 through Microsoft.IdentityModel.Tokens, which has a known vulnerability (NU1903). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
 </Project>

@@ -22,7 +22,9 @@ public class SampleNameTests
 
     [Fact]
     public void A_name_longer_than_the_maximum_is_refused() =>
-        Should.Throw<GuardException>(() => SampleName.From(new string('a', SampleName.MaxLength + 1)));
+        Should.Throw<GuardException>(() => SampleName.From(new string(
+                    'a',
+                    SampleName.MaxLength + 1)));
 
     [Fact]
     public void A_callers_name_of_one_to_the_maximum_characters_becomes_a_name()
@@ -43,5 +45,7 @@ public class SampleNameTests
 
     [Fact]
     public void A_callers_name_longer_than_the_maximum_is_no_name() =>
-        SampleName.TryFrom(new string('a', SampleName.MaxLength + 1), out _).ShouldBeFalse();
+        SampleName.TryFrom(new string(
+                    'a',
+                    SampleName.MaxLength + 1), out _).ShouldBeFalse();
 }

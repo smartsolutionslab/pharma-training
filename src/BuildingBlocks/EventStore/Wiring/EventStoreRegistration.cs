@@ -3,54 +3,124 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
 using JasperFx;
 using Marten;
-using Npgsql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Wolverine.Marten;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
 public static partial class EventStoreRegistration
 {
+    // The schema the host's messaging keeps Wolverine's envelopes in (src/Host/Wiring/Messaging.cs). A store left to
+    // choose would keep them in the module's schema, where no table holds them.
+    private const string MessageSchema = "wolverine";
+
     extension(IServiceCollection services)
     {
         /// <summary>
         /// Gives the module its own Marten store when its Infrastructure project has adapters over one: classes whose
-        /// constructor takes an <see cref="IDocumentStore"/> (among other services). Each adapter is registered as the module's Application
-        /// interfaces it implements (I&lt;Module&gt;AggregateStore, ...). The store never changes the database's schema; the
-        /// MigrationRunner applies it (<see cref="ApplyEventStoreSchemasAsync"/>).
+        /// constructor takes the module's I&lt;Module&gt;EventStore or an <see cref="IDocumentStore"/> (among other services).
+        /// The store is registered under I&lt;Module&gt;EventStore and integrated with Wolverine's outbox, so the
+        /// events a commit appends and the messages it sends share one transaction. Each adapter is registered once per scope, as
+        /// itself and as the module's Application interfaces it implements (I&lt;Module&gt;AggregateStore, ...). The store never changes the
+        /// database's schema; the MigrationRunner applies it (<see cref="ApplyEventStoreSchemasAsync"/>).
         /// </summary>
-        public IServiceCollection AddModuleEventStore<TModule>(IConfiguration configuration)
-            where TModule : IModule
+        public IServiceCollection AddModuleEventStore(
+            Type module,
+            IConfiguration configuration)
         {
+            Ensure.That(module).IsNotNull();
             Ensure.That(configuration).IsNotNull();
 
-            var module = ModuleEventStore.Of(ModuleAssemblies.Of<TModule>("Infrastructure"));
-            if (module is null) return services;
+            var infrastructure = ModuleAssemblies.Of(module, "Infrastructure");
+            var eventStore = ModuleEventStore.Of(infrastructure);
+            if (eventStore is null) return services;
 
             var connectionString = ModuleEventStore.ConnectionString(configuration);
-            var key = typeof(TModule).FullName!;
-            services.AddKeyedSingleton<IDocumentStore>(
-                key,
-                (_, _) => DocumentStore.For(options => module.Configure(options, connectionString, AutoCreate.None)));
+            OwnMethod(nameof(AddStore))
+                .MakeGenericMethod(eventStore.Store)
+                .Invoke(
+                    null,
+                    [services, eventStore, connectionString, ModuleAssemblies.Of(module, "Application")]);
 
-            var application = ModuleAssemblies.Of<TModule>("Application");
-            foreach (var adapter in module.Adapters)
+            return services;
+        }
+
+        /// <summary>
+        /// Integrates every module's event store with Wolverine's outbox (IntegrateWithWolverine): a commit that publishes
+        /// stores its outgoing messages in the event store's transaction. The host's, beside its messaging; a module's own
+        /// registrations stay valid without Wolverine.
+        /// </summary>
+        public IServiceCollection AddEventStoresToMessaging(IReadOnlyList<IModule> modules)
+        {
+            Ensure.That(modules).IsNotNull();
+
+            var stores = modules
+                .Select(module => ModuleEventStore.Of(ModuleAssemblies.Of(module, "Infrastructure")))
+                .OfType<ModuleEventStore>();
+            foreach (var module in stores)
             {
-                foreach (var contract in adapter.GetInterfaces().Where(contract => contract.Assembly == application))
-                {
-                    services.AddScoped(
-                        contract,
-                        provider => ActivatorUtilities.CreateInstance(
-                            provider,
-                            adapter,
-                            provider.GetRequiredKeyedService<IDocumentStore>(key)));
-                }
+                OwnMethod(nameof(IntegrateWithWolverine))
+                    .MakeGenericMethod(module.Store)
+                    .Invoke(null, [services]);
             }
 
             return services;
         }
     }
+
+    /// <summary>One of this class's own generic registrations, to close over a module's store type.</summary>
+    private static MethodInfo OwnMethod(string name) =>
+        typeof(EventStoreRegistration).GetMethod(
+            name,
+            BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException($"{nameof(EventStoreRegistration)} has no {name}.");
+
+    private static void AddStore<TStore>(
+        IServiceCollection services,
+        ModuleEventStore module,
+        string connectionString,
+        System.Reflection.Assembly application)
+        where TStore : class, IDocumentStore
+    {
+        services.AddMartenStore<TStore>(options => module.Configure(options, connectionString, AutoCreate.None));
+        services.AddKeyedScoped<MartenStagedEvents>(typeof(TStore));
+        foreach (var adapter in module.Adapters)
+        {
+            // One instance per scope behind all of its interfaces. Every Marten aggregate store stages in the scope's one log
+            // for the module's store, whatever store type it is declared over: the module's store is what it is given.
+            services.AddScoped(
+                adapter,
+                provider =>
+                {
+                    var instance = ActivatorUtilities.CreateInstance(
+                        provider,
+                        adapter,
+                        provider.GetRequiredService<TStore>());
+                    if (instance is IMartenAggregateStore writer)
+                    {
+                        writer.StageIn(provider.GetRequiredKeyedService<MartenStagedEvents>(typeof(TStore)));
+                        // Asked for only when a commit publishes: the host's messaging registers the factory, a module alone does not.
+                        writer.OpenOutboxedSessionsWith(messages => provider
+                            .GetRequiredService<Wolverine.Marten.Publishing.OutboxedSessionFactory<TStore>>()
+                            .OpenSession(messages));
+                    }
+
+                    return instance;
+                });
+            foreach (var contract in adapter.GetInterfaces().Where(contract => contract.Assembly == application))
+            {
+                services.AddScoped(contract, provider => provider.GetRequiredService(adapter));
+            }
+        }
+    }
+
+    private static void IntegrateWithWolverine<TStore>(IServiceCollection services)
+        where TStore : class, IDocumentStore =>
+        new MartenServiceCollectionExtensions.MartenStoreExpression<TStore>(services)
+            .IntegrateWithWolverine(integration => integration.SchemaName = MessageSchema);
 
     extension(IServiceProvider services)
     {

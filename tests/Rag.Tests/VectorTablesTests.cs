@@ -49,8 +49,8 @@ public sealed class VectorTablesTests(ApplicationDatabase database)
 
         (await ProblemsAsync(Schema, database.ConnectionString)).ShouldBeEmpty();
         (await ScalarAsync(
-            $"SELECT count(*)::text FROM {VectorTables.Table(Schema)}",
-            database.ConnectionString)).ShouldBe("1");
+                    $"SELECT count(*)::text FROM {VectorTables.Table(Schema)}",
+                    database.ConnectionString)).ShouldBe("1");
     }
 
     /// <summary>The project's name of a service's module's Infrastructure assembly: order-handling is OrderHandling's.</summary>

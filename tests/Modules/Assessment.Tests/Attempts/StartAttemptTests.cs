@@ -156,7 +156,7 @@ public class StartAttemptTests
     public async Task A_start_that_lost_the_race_is_refused_and_stores_nothing()
     {
         await fixture.OpenAsync();
-        fixture.Store.LoseNextSave();
+        fixture.Store.LoseNextCommit();
 
         var started = await fixture.StartAsync();
 

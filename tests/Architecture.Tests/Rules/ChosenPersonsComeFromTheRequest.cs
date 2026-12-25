@@ -1,12 +1,9 @@
 using System.Reflection;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
@@ -92,11 +89,9 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
         Type entryPoint,
         string environment)
     {
-        using var host = (IMappedHost)Activator.CreateInstance(
-            typeof(MappedHost<>).MakeGenericType(entryPoint),
-            environment)!;
-        IReadOnlyList<Endpoint> endpoints = [.. host.Services.GetRequiredService<EndpointDataSource>().Endpoints];
-        IReadOnlyList<ApiDescription> descriptions = [.. host.Services
+        var services = MappedHosts.Of(entryPoint, environment);
+        IReadOnlyList<Endpoint> endpoints = [.. services.GetRequiredService<EndpointDataSource>().Endpoints];
+        IReadOnlyList<ApiDescription> descriptions = [.. services
             .GetRequiredService<IApiDescriptionGroupCollectionProvider>().ApiDescriptionGroups.Items
             .SelectMany(group => group.Items)];
         return [.. Violations(
@@ -192,30 +187,4 @@ public sealed class ChosenPersonsComeFromTheRequest : IArchitectureRule
             .Select(member => (member.Property, member.Path, Attribute: ToolRequestsTakeTheActorFromTheCaller.ChosenPersonOf(member.Property)))
             .Where(member => member.Attribute is not null)
             .Select(member => (member.Path[(request.Name.Length + 1)..], member.Property.Name, member.Attribute!.Reason))];
-
-    private interface IMappedHost : IDisposable
-    {
-        IServiceProvider Services { get; }
-    }
-
-    /// <summary>
-    /// The host with every endpoint mapped but nothing started, as <see cref="EveryAgentToolRequestHasAnEndpoint"/> maps
-    /// it: no hosted service runs, so the configuration Aspire would provide only has to be present, never reachable.
-    /// </summary>
-    private sealed class MappedHost<TEntryPoint>(string environment) : WebApplicationFactory<TEntryPoint>, IMappedHost
-        where TEntryPoint : class
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment(environment);
-            builder.UseSetting("ConnectionStrings:database", "Host=localhost;Database=unused");
-            builder.UseSetting("ConnectionStrings:messaging", ServiceBusEmulator.ConnectionString());
-            builder.UseSetting("Messaging:Subscription", "unused");
-            builder.UseSetting("Authentication:Authority", "http://localhost/realms/unused");
-            builder.UseSetting("ConnectionStrings:mail", "smtp://localhost");
-            builder.UseSetting("Mail:From", "noreply@example.com");
-            builder.UseSetting("Frontend:BaseUrl", "https://app.example");
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
-    }
 }

@@ -2,6 +2,8 @@ using Wolverine.AzureServiceBus;
 using Wolverine;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using JasperFx;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventStore;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 
 namespace SmartSolutionsLab.PharmaTraining.Host.Tests;
@@ -91,6 +93,30 @@ public class MessagingStartupTests
         var options = provider.GetRequiredService<WolverineOptions>();
 
         options.Transports.GetOrCreate<AzureServiceBusTransport>().PrefetchCount.ShouldBe(20);
+    }
+
+    /// <summary>
+    /// #676: outside development a service runs the handler code generated into its own assembly. Wolverine searches the
+    /// assembly another of its libraries settled on first in the process unless the host names one; in an event-sourced
+    /// service that is Marten's, set up in BuildingBlocks, where no handler code is, and the service did not start.
+    /// </summary>
+    [Fact]
+    public async Task A_service_loads_its_handler_code_from_its_own_assembly_whatever_the_event_store_settled_on()
+    {
+        JasperFxOptions.RememberedApplicationAssembly = typeof(ModuleEventStore).Assembly;
+        try
+        {
+            var configuration = Configuration(Emulator, subscription: "learning");
+            await using var provider = new ServiceCollection().AddLogging().AddMessaging(
+                configuration,
+                []).BuildServiceProvider();
+
+            provider.GetRequiredService<WolverineOptions>().ApplicationAssembly.ShouldBe(typeof(MessagingStartupTests).Assembly);
+        }
+        finally
+        {
+            JasperFxOptions.ResetRememberedApplicationAssembly();
+        }
     }
 
     private static IConfiguration Configuration(

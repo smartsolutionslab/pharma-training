@@ -1,0 +1,45 @@
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace SmartSolutionsLab.PharmaTraining.Architecture.Tests.Rules;
+
+/// <summary>
+/// The AppHost adds every .NET project with <c>AddDotnetProject(name, path)</c>, and Aspire builds them all in one
+/// build at start. <c>AddProject</c>, by type or by path, and <c>AddCSharpApp</c> are obsolete in Aspire 17, and
+/// <c>AddBuiltProject</c>, the helper that ran a project from the AppHost's build, is gone with them. Sources are parsed,
+/// not grepped: a comment is prose.
+/// </summary>
+public sealed class TheAppHostRunsWhatItBuilt : IArchitectureRule
+{
+    private static readonly string[] Legacy = ["AddProject", "AddCSharpApp", "AddBuiltProject"];
+
+    public string Description => "The AppHost adds every .NET project with AddDotnetProject(name, path), never with AddProject, AddCSharpApp or AddBuiltProject, which Aspire 17 makes obsolete.";
+
+    public IEnumerable<string> Violations(ArchitectureModel model)
+    {
+        Ensure.That(model).IsNotNull();
+
+        List<string> violations = [];
+        foreach (var tree in Sources.All.Where(tree => tree.FilePath.StartsWith(
+            "src/AppHost/",
+            StringComparison.Ordinal)))
+        {
+            var path = tree.FilePath;
+            var source = tree.GetRoot();
+            foreach (var call in source.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            {
+                var name = call.Expression switch
+                {
+                    MemberAccessExpressionSyntax member => member.Name,
+                    SimpleNameSyntax simple => simple,
+                    _ => null,
+                };
+                if (name is not null && Legacy.Contains(name.Identifier.Text, StringComparer.Ordinal))
+                {
+                    violations.Add($"{path}:{name.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: adds a project with {name.Identifier.Text}, which Aspire 17 makes obsolete; add it with AddDotnetProject(name, path).");
+                }
+            }
+        }
+
+        return violations;
+    }
+}

@@ -12,7 +12,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Consumer
 /// never dropped: a malformed message, an unknown session, one whose learner, course or version differs, or an append
 /// that lost its race, whose retry reloads the stream. Nothing is published.
 /// </summary>
-public sealed class TestPassedV1Consumer(ILearningAggregateStore sessions)
+public sealed class TestPassedV1Consumer(
+    ILearningAggregateStore sessions,
+    ILearningUnitOfWork unitOfWork)
 {
     public async Task HandleAsync(
         TestPassedV1 message,
@@ -38,6 +40,7 @@ public sealed class TestPassedV1Consumer(ILearningAggregateStore sessions)
         if (((IEventSourced)session).PendingEvents.Count > 0)
         {
             await sessions.SaveAsync(session, cancellationToken);
+            await unitOfWork.CommitAsync(cancellationToken);
         }
     }
 }

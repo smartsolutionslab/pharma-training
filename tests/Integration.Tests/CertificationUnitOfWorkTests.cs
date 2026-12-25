@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Persistence;
+using Wolverine.EntityFrameworkCore;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
@@ -29,7 +32,7 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
         await using var services = await ServicesAsync(cancellationToken);
         await using var scope = services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<CertificationDbContext>();
-        var unitOfWork = new CertificationUnitOfWork(scope.ServiceProvider);
+        var unitOfWork = UnitOfWork(context);
         var person = PersonId.From(Guid.CreateVersion7());
 
         await new ErasedPersonStore(context).HoldAsync(person, cancellationToken);
@@ -58,7 +61,7 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
         await using (var scope = services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<CertificationDbContext>();
-            var unitOfWork = new CertificationUnitOfWork(scope.ServiceProvider);
+            var unitOfWork = UnitOfWork(context);
             await new ErasedPersonStore(context).HoldAsync(person, cancellationToken);
             context.Add(Started(person));
             await context.SaveChangesAsync(cancellationToken);
@@ -77,6 +80,15 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
         }
     }
 
+    /// <summary>The unit of work over the context the stores use; an abandon neither publishes nor commits, so its outbox is never called.</summary>
+    private static CertificationUnitOfWork UnitOfWork(CertificationDbContext context) =>
+        new(
+            Substitute.For<IDbContextOutbox<CertificationDbContext>>(),
+            new IntegrationEventMetadata(TimeProvider.System),
+            [],
+            NullLogger<CertificationUnitOfWork>.Instance,
+            context);
+
     private static Membership Started(PersonId person) =>
         Membership.Started(
             MembershipId.From(Guid.CreateVersion7()),
@@ -87,14 +99,13 @@ public class CertificationUnitOfWorkTests(AspireFixture aspire)
             Timestamp.From(TimeProvider.System.GetUtcNow()));
 
     /// <summary>
-    /// The context on Certification's real database, scoped as the host scopes it, with no reactions registered: the
-    /// unit of work resolves the very context the stores use from the scope.
+    /// The context on Certification's real database, scoped as the host scopes it, with no reactions registered.
     /// </summary>
     private async Task<ServiceProvider> ServicesAsync(CancellationToken cancellationToken)
     {
         var connectionString = await CertificationDatabase.ConnectionStringAsync(aspire, cancellationToken);
         return new ServiceCollection()
-            .AddLogging()
+            .AddTransient(_ => NoReactions.Dependencies())
             .AddDbContext<CertificationDbContext>(options => options.UseNpgsql(connectionString))
             .BuildServiceProvider();
     }

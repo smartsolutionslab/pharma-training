@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Tests.Sessions;
 /// <see cref="Steps"/>, which the unit of work shares, so a test sees that the marker is added before the commit that
 /// carries its announcement: committing the module's unit of work stores both together. Markers enlisted in the unit of
 /// work (#679) are also <see cref="Committed"/> by its commits, and those added since its last commit are dropped by a
-/// commit that fails, as the transaction rolls them back with the envelope.
+/// commit that fails, as the transaction rolls them back with the events and the envelope.
 /// </summary>
 internal sealed class InMemoryAnnouncedEvents(List<string> steps) : IAnnouncedEvents
 {

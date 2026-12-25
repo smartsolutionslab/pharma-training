@@ -51,12 +51,11 @@ public class ReannounceSessionStartsTests
     private CourseVersionId Version => CourseVersionId.From(version.Id);
 
     /// <summary>
-    /// The issue's case: the outbox commit fails after the append, so the request fails while the session stays stored,
-    /// and nothing announces it: a resume announces nothing. The next pass announces it, and only it: the start whose
-    /// commit happened carries its marker. A second pass announces nothing more.
+    /// The case of #679 cannot arise any more: the start and its announcement are one commit, so a start whose commit
+    /// fails leaves no session behind that nobody announced, and a pass finds nothing to announce.
     /// </summary>
     [Fact]
-    public async Task A_start_whose_outbox_commit_fails_after_the_append_is_announced_by_the_next_pass_and_only_it()
+    public async Task A_start_whose_commit_fails_stores_no_session_and_a_pass_finds_nothing_to_announce()
     {
         var announcedLearner = Member();
         var lostLearner = Member();
@@ -65,31 +64,17 @@ public class ReannounceSessionStartsTests
 
         await Should.ThrowAsync<DatabaseUnavailable>(() => StartAsync(lostLearner));
 
-        var lost = LearningSessionId.For(lostLearner, Version, SessionRun.First).Value;
-        var stored = sessions.Streams[lost].ShouldHaveSingleItem().ShouldBeOfType<SessionStarted>();
+        sessions.Streams.Keys.ShouldBe([delivered.Value.Id], "the start whose commit failed stored its session");
         sessions.Published.ShouldHaveSingleItem().ShouldBeOfType<LearningSessionStartedV1>().SessionId.ShouldBe(delivered.Value.Id);
-        announced.Committed.ShouldNotContain(
-            marker => marker.StreamId == lost,
-            "the commit that failed kept the marker of the announcement it rolled back");
+        announced.Committed.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
+            .ShouldBe([(delivered.Value.Id, 1L, Now)]);
         time.Advance(TimeSpan.FromMinutes(3));
-        var now = time.GetUtcNow();
         var commits = sessions.Commits;
 
-        var passed = await PassAsync(Settings());
+        (await PassAsync(Settings())).IsSuccess.ShouldBeTrue();
 
-        passed.IsSuccess.ShouldBeTrue();
-        sessions.Published.Count.ShouldBe(
-            2,
-            "the pass did not announce exactly the one start whose announcement never left");
-        sessions.Published[^1].ShouldBe(stored.ToIntegrationEvent());
-        announced.Committed.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
-            .ShouldBe([(delivered.Value.Id, 1L, Now), (lost, 1L, now)]);
-        sessions.Commits.ShouldBe(commits + 1);
-
-        await PassAsync(Settings());
-
-        sessions.Published.Count.ShouldBe(2, "a second pass announced a start whose marker is committed");
-        sessions.Commits.ShouldBe(commits + 1);
+        sessions.Published.Count.ShouldBe(1, "a pass announced a start whose marker is committed");
+        sessions.Commits.ShouldBe(commits);
     }
 
     [Fact]
@@ -242,7 +227,7 @@ public class ReannounceSessionStartsTests
             [],
             [],
             Timestamp.From(time.GetUtcNow()));
-        await sessions.SaveAsync(session, TestContext.Current.CancellationToken);
+        await sessions.StoreAsync(session);
         return sessions.Streams[session.Id.Value].ShouldHaveSingleItem().ShouldBeOfType<SessionStarted>();
     }
 

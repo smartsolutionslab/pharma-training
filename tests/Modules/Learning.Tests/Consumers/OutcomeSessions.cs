@@ -50,7 +50,7 @@ internal sealed class OutcomeSessions
     {
         var id = LearningSessionId.For(Learner, Version, SessionRun.First);
         var session = LearningSession.Start(id, Learner, Course, Version, [Intro], [Handbook], [Film], Now());
-        await Store.SaveAsync(session, TestContext.Current.CancellationToken);
+        await Store.StoreAsync(session);
         return id;
     }
 
@@ -88,7 +88,7 @@ internal sealed class OutcomeSessions
     {
         var session = await LoadAsync(id);
         change(session);
-        await Store.SaveAsync(session, TestContext.Current.CancellationToken);
+        await Store.StoreAsync(session);
     }
 
     public async Task<LearningSession> LoadAsync(LearningSessionId id) =>

@@ -110,6 +110,11 @@
     "message": "No course of the catalog has this title."
   },
   {
+    "code": "assistant.identity-incomplete",
+    "status": 403,
+    "message": "The access token names no person (its subject is missing or no Guid)."
+  },
+  {
     "code": "assistant.invalid-assignment",
     "status": 400,
     "message": "The course title or the learners' names are blank, too long, too many or repeated, or the due date is missing."
@@ -178,6 +183,11 @@
     "code": "catalog.course-version-not-found",
     "status": 404,
     "message": "There is no such course version."
+  },
+  {
+    "code": "catalog.identity-incomplete",
+    "status": 403,
+    "message": "The access token names no person (its subject is missing or no Guid)."
   },
   {
     "code": "certification.capability-missing",
@@ -348,6 +358,11 @@
     "code": "compliance.too-many-learners",
     "status": 400,
     "message": "Assign at most 100 persons at once."
+  },
+  {
+    "code": "concurrency-conflict",
+    "status": 409,
+    "message": "Another request changed the same data at the same time."
   },
   {
     "code": "editorial.ai-draft-malformed",

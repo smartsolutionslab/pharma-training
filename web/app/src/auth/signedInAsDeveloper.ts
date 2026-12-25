@@ -9,6 +9,11 @@ const developer: Auth = {
       ({
         profile: {
           preferred_username: 'developer',
+          name: 'Local Developer',
+          given_name: 'Local',
+          family_name: 'Developer',
+          email: 'developer@example.com',
+          email_verified: true,
           realm_access: { roles: ['manager'] },
         },
       }) as unknown as User,

@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.RateLimits;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Api;
 using Microsoft.Extensions.Configuration;

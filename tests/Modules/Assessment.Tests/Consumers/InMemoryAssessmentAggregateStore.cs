@@ -5,20 +5,21 @@ using SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Consumers;
 
 /// <summary>
-/// The module's event streams in memory: a save appends the aggregate's pending events to its stream, and a load
-/// replays them into a new aggregate, as the event store does. <see cref="LoseNextSave"/> makes the next save lose a
-/// race on its stream, as an append does when another one landed since the examination was loaded:
-/// <see cref="TrySaveAsync"/> answers how the race was lost, with nothing stored, and <see cref="SaveAsync"/> throws.
-/// Each save is recorded in <see cref="Steps"/>, which a unit of work may share to show the order.
+/// The module's event streams in memory, as the event store keeps them: a save only stages the aggregate's pending
+/// events, the module's unit of work stores what is staged with its commit, and a load replays a stream into a new
+/// aggregate. <see cref="LoseNextCommit"/> makes the next commit lose a race on a stream, as it does when another append
+/// landed since the examination was loaded, and store nothing. Each save is recorded in <see cref="Steps"/>, which a unit
+/// of work may share to show the order; a commit that lost its race drops the steps since its save.
 /// </summary>
 internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = null) : IAssessmentAggregateStore
 {
     public const string Saved = "save";
 
     private readonly Dictionary<Guid, List<IDomainEvent>> streams = [];
-    private bool loseNextSave;
+    private readonly List<StagedAppend> staged = [];
 
-    private LostRace how = LostRaces.VersionMovedOn();
+    private LostRace? losesTo;
+    private int stepsBefore;
 
     public IReadOnlyDictionary<Guid, List<IDomainEvent>> Streams => streams;
 
@@ -42,53 +43,62 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
         return Task.FromResult(Option<TAggregate>.Some(aggregate));
     }
 
+    /// <summary>Stages the aggregate's pending events; the module's unit of work stores them when it commits.</summary>
     public Task SaveAsync(
         IEventSourced aggregate,
         CancellationToken cancellationToken)
     {
-        if (loseNextSave)
+        if (staged.Count == 0)
         {
-            loseNextSave = false;
-            throw new InvalidOperationException($"The stream {aggregate.Id.Value} moved on since it was loaded.");
+            stepsBefore = Steps.Count;
         }
 
-        Append(aggregate);
+        staged.Add(new StagedAppend(aggregate.Id.Value, aggregate.Version, [.. aggregate.PendingEvents]));
+        aggregate.MarkStored();
+        Steps.Add(Saved);
         return Task.CompletedTask;
     }
 
-    /// <summary>What the module's store answers once it opts in to lost races (ADR 0016): how the race was lost, with nothing stored and the aggregate left unmarked.</summary>
-    public Task<Result<Unit, LostRace>> TrySaveAsync(
-        IEventSourced aggregate,
-        CancellationToken cancellationToken)
+    /// <summary>Stores what an earlier request or another use case committed to the stream, before the use case under test runs.</summary>
+    public async Task StoreAsync(IEventSourced aggregate)
     {
-        if (loseNextSave)
+        await SaveAsync(aggregate, CancellationToken.None);
+        CommitStaged();
+    }
+
+    /// <summary>The next commit, whichever way it is made, loses the race on its stream and stores nothing.</summary>
+    public void LoseNextCommit(LostRace? how = null) => losesTo = how ?? LostRaces.VersionMovedOn();
+
+    /// <summary>For the unit of work: stores what is staged, or answers how the race on a stream was lost, with nothing stored.</summary>
+    public Option<LostRace> CommitStaged()
+    {
+        if (losesTo is { } lost)
         {
-            loseNextSave = false;
-            return Task.FromResult<Result<Unit, LostRace>>(Failure(how));
+            losesTo = null;
+            staged.Clear();
+            Steps.RemoveRange(stepsBefore, Steps.Count - stepsBefore);
+            return Option<LostRace>.Some(lost);
         }
 
-        Append(aggregate);
-        return Task.FromResult<Result<Unit, LostRace>>(Success(Unit.Value));
-    }
-
-    /// <summary>The next save, whichever way it is made, loses the race on its stream and stores nothing.</summary>
-    public void LoseNextSave(LostRace? how = null)
-    {
-        loseNextSave = true;
-        this.how = how ?? LostRaces.VersionMovedOn();
-    }
-
-    private void Append(IEventSourced aggregate)
-    {
-        var history = streams.GetValueOrDefault(aggregate.Id.Value) ?? [];
-        if (history.Count != aggregate.Version)
+        foreach (var (stream, version, events) in staged)
         {
-            throw new InvalidOperationException($"The stream {aggregate.Id.Value} moved on since it was loaded.");
+            var history = streams.GetValueOrDefault(stream) ?? [];
+            if (history.Count != version)
+            {
+                throw new InvalidOperationException($"The stream {stream} moved on since it was loaded.");
+            }
+
+            streams[stream] = [.. history, .. events];
+            Saves++;
         }
 
-        streams[aggregate.Id.Value] = [.. history, .. aggregate.PendingEvents];
-        aggregate.MarkStored();
-        Saves++;
-        Steps.Add(Saved);
+        staged.Clear();
+        return Option<LostRace>.None;
     }
+
+    /// <summary>One save's events, appended to their stream at the version it was loaded at.</summary>
+    private sealed record StagedAppend(
+        Guid Stream,
+        long Version,
+        IReadOnlyList<IDomainEvent> Events);
 }

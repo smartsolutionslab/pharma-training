@@ -1,7 +1,8 @@
 using System.Reflection;
-using Npgsql;
+using JasperFx.CodeGeneration;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 using SmartSolutionsLab.PharmaTraining.Contracts;
 using SmartSolutionsLab.PharmaTraining.Host.Messaging;
 using Wolverine;
@@ -46,15 +47,34 @@ public static class Messaging
                 throw new InvalidOperationException("Connection string 'messaging' carries a key for a namespace; only the emulator's may (UseDevelopmentEmulator=true). Published, a service is given the namespace's address and reaches it under its own managed identity (docs/adr/0053).");
             }
 
-            // The purge of a person's stored messages (#115) runs over the service's own database, on a data source of its own,
-            // keyed so nothing else in the host takes it for its connections.
-            services.AddKeyedSingleton(nameof(PersonalMessagePurge), (_, _) => NpgsqlDataSource.Create(database));
-            services.AddSingleton<IPersonalMessagePurge>(provider => new PersonalMessagePurge(provider.GetRequiredKeyedService<NpgsqlDataSource>(nameof(PersonalMessagePurge))));
+            // The purge of a person's stored messages (#115) runs over the service's own database, on the host's one data source.
+            services.AddSingleton<IPersonalMessagePurge>(_ => new PersonalMessagePurge(DatabaseDataSource.For(database)));
+
+            var development = string.Equals(
+                configuration[HostDefaults.EnvironmentKey],
+                Environments.Development,
+                StringComparison.OrdinalIgnoreCase);
 
             services.AddWolverine(options =>
             {
-                // Handler code is generated at startup. For production, pre-generate it (see docs/adr).
-                options.UseRuntimeCompilation();
+                // Compiled into each host, this class names the host's assembly, where its generated handler code is. Left to
+                // itself, Wolverine takes the one Marten settled on first in the process, BuildingBlocks, and an event-sourced
+                // service does not start outside development.
+                options.ApplicationAssembly = typeof(Messaging).Assembly;
+
+                // In development the handler code is generated as the host starts. Anywhere else the host runs the code
+                // .github/scripts/codegen.sh wrote into Internal/Generated, which is committed, and compiles nothing
+                // (see docs/adr).
+                if (development)
+                {
+                    options.UseRuntimeCompilation();
+                    options.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
+                }
+                else
+                {
+                    options.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
+                }
+
                 // The storage the MigrationRunner built as the administrator, with this same configuration (docs/adr/0005).
                 // Published, the service logs in as its module's role, which holds no CREATE on the database: the check at
                 // start-up finds the storage complete and changes nothing, and a missing table fails the start.

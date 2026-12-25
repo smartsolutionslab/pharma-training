@@ -137,6 +137,26 @@ public class IncomingEnvelopeGuardTests
     }
 
     [Fact]
+    public void Control_characters_in_the_saga_id_are_escaped_so_the_event_can_be_dead_lettered()
+    {
+        var inner = Substitute.For<IAzureServiceBusEnvelopeMapper>();
+        inner.When(mapper => mapper.MapIncomingToEnvelope(Arg.Any<Envelope>(), Arg.Any<ServiceBusReceivedMessage>()))
+            .Do(call =>
+            {
+                var envelope = call.Arg<Envelope>();
+                envelope.MessageType = MembershipStarted;
+                envelope.SagaId = "saga\0id";
+            });
+        var mapped = new Envelope();
+
+        new IncomingEnvelopeGuard(inner).MapIncomingToEnvelope(
+            mapped,
+            Received(MembershipStarted, "application/json", Guid.CreateVersion7()));
+
+        mapped.SagaId.ShouldBe("saga\\u0000id");
+    }
+
+    [Fact]
     public void Sending_is_wolverines_own_mapping()
     {
         var inner = Substitute.For<IAzureServiceBusEnvelopeMapper>();

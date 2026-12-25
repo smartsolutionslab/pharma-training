@@ -87,7 +87,7 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
         var (publish, problem) = Workflows.Load("publish.yml");
         if (publish is null) return [problem!];
 
-        var root = RepositoryRoot();
+        var root = Repository.Root;
         return Violations(publish, RepositoryFiles(root), file => File.ReadAllText(Path.Combine(root, file)));
     }
 
@@ -280,18 +280,6 @@ public sealed partial class PublishRunsWhereThePublishedModelCanChange : IArchit
         }
 
         return files;
-    }
-
-    /// <summary>The project root: the directory above the test output that holds build.proj.</summary>
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "build.proj")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("build.proj not found above the test output directory.");
     }
 
     /// <summary>

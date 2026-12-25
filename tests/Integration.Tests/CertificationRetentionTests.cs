@@ -51,11 +51,9 @@ public class CertificationRetentionTests(AspireFixture aspire)
         var certificate = Issue(holder, issued);
         certificate.IsKeptByPharmaciesAt(asked, keptFor).ShouldBe(kept, "the case must be the domain's answer");
 
-        // The domain events of the planted certificate go to no reaction: these services register none.
-        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         var connectionString = await CertificationDatabase.ConnectionStringAsync(aspire, cancellationToken);
         var options = new DbContextOptionsBuilder<CertificationDbContext>().UseNpgsql(connectionString).Options;
-        await using (var context = new CertificationDbContext(options, services))
+        await using (var context = new CertificationDbContext(options, NoReactions.Dependencies()))
         {
             context.Add(Membership.Started(
                 MembershipId.From(Guid.CreateVersion7()),
@@ -68,7 +66,7 @@ public class CertificationRetentionTests(AspireFixture aspire)
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        await using (var context = new CertificationDbContext(options, services))
+        await using (var context = new CertificationDbContext(options, NoReactions.Dependencies()))
         {
             var found = await new CertificateStore(context).IssuedInPharmacyAsync(
                 pharmacy,

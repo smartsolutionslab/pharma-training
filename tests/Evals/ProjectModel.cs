@@ -18,14 +18,13 @@ public static class ProjectModel
             .AddUserSecrets("fabric-pharma-training-apphost")
             .AddEnvironmentVariables()
             .Build();
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["AzureOpenAI:Endpoint"] = Parameter(parameters, "azure-openai-endpoint", string.Empty),
-                ["AzureOpenAI:Deployment"] = Parameter(parameters, "azure-openai-deployment", "gpt-5-mini"),
-                ["AzureOpenAI:ApiKey"] = Parameter(parameters, "azure-openai-api-key", string.Empty),
-            })
-            .Build();
+        Dictionary<string, string?> settings = new()
+        {
+            ["AzureOpenAI:Endpoint"] = Parameter(parameters, "azure-openai-endpoint", string.Empty),
+            ["AzureOpenAI:Deployment"] = Parameter(parameters, "azure-openai-deployment", "gpt-5-mini"),
+            ["AzureOpenAI:ApiKey"] = Parameter(parameters, "azure-openai-api-key", string.Empty),
+        };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
         var services = new ServiceCollection().AddLogging();
         services.AddAzureOpenAIChatClient(configuration);

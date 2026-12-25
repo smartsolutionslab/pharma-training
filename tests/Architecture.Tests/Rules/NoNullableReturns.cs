@@ -16,8 +16,8 @@ public sealed class NoNullableReturns : IArchitectureRule
             .Where(assembly => assembly.GetName().Name!.EndsWith(
                 ".Domain",
                 StringComparison.Ordinal) || assembly.GetName().Name!.EndsWith(
-                    ".Application",
-                    StringComparison.Ordinal))
+                ".Application",
+                StringComparison.Ordinal))
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.IsPublic && !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)))
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)

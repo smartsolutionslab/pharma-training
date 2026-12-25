@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Http;
 
@@ -38,39 +36,24 @@ public static partial class ErrorResponses
     /// </summary>
     private sealed partial class GuardExceptionHandler(
         IProblemDetailsService problemDetails,
-        ILogger<GuardExceptionHandler> logger) : IExceptionHandler
+        ILogger<GuardExceptionHandler> logger) : ProblemExceptionHandler(problemDetails)
     {
         /// <summary>The code, title and status of every problem a failed guard answers.</summary>
         private static readonly InvalidArgument Refusal = new();
 
-        public async ValueTask<bool> TryHandleAsync(
-            HttpContext httpContext,
-            Exception exception,
-            CancellationToken cancellationToken)
+        protected override bool Recognises(Exception exception) => exception is GuardException;
+
+        protected override Problem Describe(Exception exception)
         {
-            Ensure.That(httpContext).IsNotNull();
-
-            if (exception is not GuardException guard) return false;
-
+            var guard = (GuardException)exception;
             LogRejected(logger, guard.ParamName, guard.Message);
 
-            httpContext.Response.StatusCode = (int)Refusal.Status;
-
-            // A caller that accepts no JSON still gets the status, without a body.
-            await problemDetails.TryWriteAsync(new ProblemDetailsContext
-            {
-                HttpContext = httpContext,
-                ProblemDetails =
-                {
-                    Status = (int)Refusal.Status,
-                    Title = Refusal.Message,
-                    // The guard's own message may be German or name the rejected value; it is logged above, never sent (ADR 0027).
-                    Detail = Refusal.Message,
-                    Extensions = { ["code"] = Refusal.Code },
-                },
-            });
-
-            return true;
+            // The guard's own message may be German or name the rejected value; it is logged above, never sent (ADR 0027).
+            return new Problem(
+                (int)Refusal.Status,
+                Refusal.Code,
+                Refusal.Message,
+                Refusal.Message);
         }
 
         [LoggerMessage(Level = LogLevel.Information, Message = "A guard rejected the request's {Parameter}: {Reason}")]

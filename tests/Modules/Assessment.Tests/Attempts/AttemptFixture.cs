@@ -43,8 +43,8 @@ internal sealed class AttemptFixture
     public AttemptFixture()
     {
         Store = new InMemoryAssessmentAggregateStore(Steps);
-        UnitOfWork = new RecordingAssessmentUnitOfWork(Steps);
         Announced = new InMemoryAnnouncedEvents(Steps);
+        UnitOfWork = new RecordingAssessmentUnitOfWork(Steps, Store, Announced);
         Views = new InMemoryExaminationViews(Store);
     }
 
@@ -143,9 +143,13 @@ internal sealed class AttemptFixture
             Copies.Definitions.Add(Copy());
         }
 
-        await Store.SaveAsync(
-            Domain.Examinations.Examination.Open(Examination, Session, Learner, Course, Version, Timestamp.From(Now)),
-            Token);
+        await Store.StoreAsync(Domain.Examinations.Examination.Open(
+            Examination,
+            Session,
+            Learner,
+            Course,
+            Version,
+            Timestamp.From(Now)));
         Steps.Clear();
     }
 
@@ -154,7 +158,7 @@ internal sealed class AttemptFixture
     {
         var examination = (await Store.LoadAsync<Examination>(Examination, Token)).Value;
         change(examination);
-        await Store.SaveAsync(examination, Token);
+        await Store.StoreAsync(examination);
         Steps.Clear();
     }
 
@@ -175,6 +179,7 @@ internal sealed class AttemptFixture
     {
         services.AddSingleton<IAssessmentAggregateStore>(Store);
         services.AddSingleton<ITestDefinitionCopies>(Copies);
+        services.AddSingleton<IAssessmentUnitOfWork>(UnitOfWork);
         services.AddSingleton<IExaminationViews>(Views);
         services.AddSingleton<TimeProvider>(Time);
         return services;
@@ -185,7 +190,7 @@ internal sealed class AttemptFixture
     public Task<Result<AttemptId, ApiError>> StartAsync(
         PersonId? by = null,
         ExaminationId? examination = null) =>
-        new StartAttemptHandler(Store, Copies, Time).HandleAsync(
+        new StartAttemptHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
             new StartAttempt(examination ?? Examination, by ?? Learner),
             Token);
 
@@ -198,7 +203,7 @@ internal sealed class AttemptFixture
         PersonId by,
         QuestionVersionId question,
         params AnswerOptionId[] chosen) =>
-        new AnswerQuestionHandler(Store, Copies, Time).HandleAsync(
+        new AnswerQuestionHandler(Store, Copies, UnitOfWork, Time).HandleAsync(
             new AnswerQuestion(Examination, by, question, chosen),
             Token);
 

@@ -11,6 +11,7 @@ import {
   useGetLearningSessionsId,
   usePostLearningSessions,
 } from '@/api/generated';
+import { reportedByTheScreen } from '@/lib/reportedByTheScreen';
 
 /** A chapter of the version as the player shows it: the catalog's content joined with the session's progress. */
 export interface PlayerChapter {
@@ -65,7 +66,9 @@ export function useCoursePlayer() {
 
   // The start's answer is read from the mutation, whose data is the latest start's alone; a start that lost a race is
   // posted again, and the second post is the latest.
-  const { mutateAsync: postStart, data: started } = usePostLearningSessions();
+  const { mutateAsync: postStart, data: started } = usePostLearningSessions({
+    mutation: { onError: reportedByTheScreen },
+  });
   const startError = ref<unknown>();
 
   async function startOnce(): Promise<LearningSessionDto> {
