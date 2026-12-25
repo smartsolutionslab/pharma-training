@@ -187,8 +187,6 @@ export const de = {
     unavailable: 'Der Assistent ist nicht verfügbar.',
   },
   assistant: {
-    manage: 'Verwalten',
-    permissionsFailed: 'Die Berechtigungen für den Assistenten konnten nicht geladen werden.',
     notTheSelectedPharmacy:
       '{pharmacy} ist nicht die ausgewählte Apotheke. Lehnen Sie ab, wählen Sie die Apotheke aus und fragen Sie erneut.',
   },
