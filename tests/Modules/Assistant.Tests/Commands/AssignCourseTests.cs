@@ -470,6 +470,30 @@ public sealed class AssignCourseTests
         result.Error.Code.ShouldBe("assistant.module-rejected");
     }
 
+    [Fact]
+    public async Task A_member_list_that_answers_nothing_throws_and_nothing_is_assigned()
+    {
+        CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => SendAsync(Command("Hygiene", ["Anna Schmidt"])));
+
+        await members.ReceivedWithAnyArgs(1).ListMembersAsync(
+            default,
+            default!,
+            default!,
+            TestContext.Current.CancellationToken);
+        await NothingWasAssignedAsync();
+    }
+
+    [Fact]
+    public async Task An_assignment_that_answers_nothing_throws_and_is_never_reported_as_done()
+    {
+        MembersAre(new PharmacyMember(Guid.CreateVersion7(), "Anna Schmidt"));
+        CoursesAre(new AssistantCourseDto(Guid.CreateVersion7(), "Hygiene"));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => SendAsync(Command("Hygiene", ["Anna Schmidt"])));
+    }
+
     private static AssignCourse Command(
         string courseTitle,
         IReadOnlyList<string> learners) =>
