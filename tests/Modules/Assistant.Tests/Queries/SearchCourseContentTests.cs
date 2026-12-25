@@ -29,9 +29,9 @@ public class SearchCourseContentTests
             new SearchCourseContent(question),
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.invalid-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.invalid-question");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 
@@ -47,9 +47,9 @@ public class SearchCourseContentTests
             searchCourseContent,
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.invalid-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.invalid-question");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 

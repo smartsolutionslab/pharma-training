@@ -41,9 +41,9 @@ public sealed class EdgeModulesResilienceTests
                 options.TotalRequestTimeout.Timeout = TimeSpan.FromMilliseconds(300);
             });
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
-        result.Error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-unavailable");
+        error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public sealed class EdgeModulesResilienceTests
                 options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);
             });
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-unavailable");
         edge.Attempts.ShouldBe(4, "one attempt plus the standard handler's three retries: the pipeline is attached");
     }
 
@@ -89,11 +89,11 @@ public sealed class EdgeModulesResilienceTests
             var attemptsWhileOpening = edge.Attempts;
             var whileOpen = await content.SearchAsync(Question, TestContext.Current.CancellationToken);
 
-            (opening is ApiError).ShouldBeTrue();
-            opening.Error.Code.ShouldBe("assistant.module-unavailable");
-            (whileOpen is ApiError).ShouldBeTrue();
-            whileOpen.Error.Code.ShouldBe("assistant.module-unavailable");
-            whileOpen.Error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            var openingError = opening.ShouldBeRefused();
+            openingError.Code.ShouldBe("assistant.module-unavailable");
+            var whileOpenError = whileOpen.ShouldBeRefused();
+            whileOpenError.Code.ShouldBe("assistant.module-unavailable");
+            whileOpenError.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
             edge.Attempts.ShouldBe(
                 attemptsWhileOpening,
                 "the circuit is open, so the call never reaches the edge");
@@ -104,7 +104,7 @@ public sealed class EdgeModulesResilienceTests
         }
     }
 
-    private static async Task<Result<AssistantCourseContentDto, ApiError>> SearchThroughTheHostAsync(
+    private static async Task<Result<AssistantCourseContentDto>> SearchThroughTheHostAsync(
         StubEdge edge,
         Action<HttpStandardResilienceOptions> shorten)
     {

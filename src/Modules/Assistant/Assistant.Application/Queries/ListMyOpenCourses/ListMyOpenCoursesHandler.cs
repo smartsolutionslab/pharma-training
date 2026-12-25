@@ -11,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 public sealed class ListMyOpenCoursesHandler(
     AssistantRun run,
     IMyAssignments myAssignments)
-    : IQueryHandler<ListMyOpenCourses, Result<PagedResult<AssistantOpenCourseDto>, ApiError>>
+    : IQueryHandler<ListMyOpenCourses, Result<PagedResult<AssistantOpenCourseDto>>>
 {
-    public async Task<Result<PagedResult<AssistantOpenCourseDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<AssistantOpenCourseDto>>> HandleAsync(
         ListMyOpenCourses query,
         CancellationToken cancellationToken)
     {

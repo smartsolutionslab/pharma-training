@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface ICourseContent
 {
     /// <summary>The passages nearest to the question, in Editorial's order.</summary>
-    Task<Result<AssistantCourseContentDto, ApiError>> SearchAsync(
+    Task<Result<AssistantCourseContentDto>> SearchAsync(
         string question,
         CancellationToken cancellationToken);
 }

@@ -62,7 +62,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        (result is PagedResult<PharmacyMember>).ShouldBeTrue();
+        var value = result.ShouldSucceed();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe($"http://host/compliance/pharmacies/{pharmacy:D}/members");
@@ -71,10 +71,10 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         query["pageSize"].ToString().ShouldBe("100");
         request.Authorization.ShouldBe("Bearer " + CallerToken, "Compliance decides whether the caller may assign");
         IReadOnlyList<PharmacyMember> expected = [new PharmacyMember(anna, "Anna Schmidt")];
-        result.Value.Items.ShouldBe(expected);
-        result.Value.TotalCount.ShouldBe(101);
-        result.Value.Page.ShouldBe(2);
-        result.Value.PageSize.ShouldBe(100);
+        value.Items.ShouldBe(expected);
+        value.TotalCount.ShouldBe(101);
+        value.Page.ShouldBe(2);
+        value.PageSize.ShouldBe(100);
     }
 
     [Theory]
@@ -92,8 +92,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe(code);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe(code);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             12,
             TestContext.Current.CancellationToken);
 
-        (result is CourseAssignmentOutcome).ShouldBeTrue();
+        var value = result.ShouldSucceed();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Post);
         request.Uri.ShouldBe(new Uri($"http://host/compliance/pharmacies/{pharmacy:D}/assignments"));
@@ -132,9 +132,9 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         root.GetProperty("personIds").EnumerateArray().Select(id => id.GetGuid()).ShouldBe([anna, ben]);
         root.GetProperty("dueDate").GetString().ShouldBe("2027-01-31");
         root.GetProperty("recurrenceMonths").GetInt32().ShouldBe(12);
-        result.Value.Assigned.ShouldBe([anna]);
+        value.Assigned.ShouldBe([anna]);
         IReadOnlyList<RefusedPerson> expected = [new RefusedPerson(ben, "compliance.learner-already-assigned")];
-        result.Value.Refused.ShouldBe(expected);
+        value.Refused.ShouldBe(expected);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             null,
             TestContext.Current.CancellationToken);
 
-        (result is CourseAssignmentOutcome).ShouldBeTrue();
+        result.ShouldSucceed();
         using var body = JsonDocument.Parse(edge.Requests.ShouldHaveSingleItem().Body.ShouldNotBeNull());
         body.RootElement.GetProperty("recurrenceMonths").ValueKind.ShouldBe(JsonValueKind.Null);
     }
@@ -173,8 +173,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             12,
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe(code);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe(code);
     }
 
     [Fact]
@@ -188,8 +188,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             12,
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.no-caller");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
 
@@ -202,8 +202,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.no-caller");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
 
@@ -224,8 +224,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
                 12,
                 TestContext.Current.CancellationToken);
 
-            (result is ApiError).ShouldBeTrue();
-            result.Error.Code.ShouldBe("assistant.module-unavailable");
+            var error = result.ShouldBeRefused();
+            error.Code.ShouldBe("assistant.module-unavailable");
             edge.Requests.Count.ShouldBe(1, "a POST gets one attempt; nothing opts it into retrying");
         }
         finally

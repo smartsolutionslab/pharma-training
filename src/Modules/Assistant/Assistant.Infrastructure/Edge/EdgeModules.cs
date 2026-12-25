@@ -46,7 +46,7 @@ public sealed class EdgeModules(
     /// <summary>The edge, as service discovery names it.</summary>
     public static Uri Address { get; } = new("http://host");
 
-    public async Task<Result<AssistantCourseContentDto, ApiError>> SearchAsync(
+    public async Task<Result<AssistantCourseContentDto>> SearchAsync(
         string question,
         CancellationToken cancellationToken)
     {
@@ -55,13 +55,14 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/editorial/course-content/search?question={Uri.EscapeDataString(question)}&count={PassageCount}");
-        var answer = await GetAsync<SearchAnswer>(path, cancellationToken);
-        if (answer is ApiError error) return error;
-
-        return answer.Value.ToAssistantCourseContentDto();
+        return await GetAsync<SearchAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            SearchAnswer found => found.ToAssistantCourseContentDto(),
+        };
     }
 
-    public async Task<Result<PagedResult<AssistantOpenCourseDto>, ApiError>> ListOpenCoursesAsync(
+    public async Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -73,29 +74,14 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/compliance/me/assignments?pharmacyId={pharmacy:D}&page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<AssignmentsAnswer>(path, cancellationToken);
-        if (answer is ApiError error) return error;
-
-        List<AssistantOpenCourseDto> courses = [];
-        foreach (var assignment in answer.Value.Items)
+        return await GetAsync<AssignmentsAnswer>(path, cancellationToken) switch
         {
-            if (!States.TryGetValue(assignment.State, out var state))
-            {
-                return AssistantFailures.ModuleUnavailable();
-            }
-
-            courses.Add(assignment.ToAssistantOpenCourseDto(state));
-        }
-
-        var pagedResult = new PagedResult<AssistantOpenCourseDto>(
-            courses,
-            answer.Value.TotalCount,
-            answer.Value.Page,
-            answer.Value.PageSize);
-        return pagedResult;
+            ApiError error => error,
+            AssignmentsAnswer assignments => OpenCourses(assignments),
+        };
     }
 
-    public async Task<Result<AssistantTeamOverdueDto, ApiError>> ListOverdueCoursesAsync(
+    public async Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -107,10 +93,101 @@ public sealed class EdgeModules(
         var path = string.Create(
             CultureInfo.InvariantCulture,
             $"/compliance/pharmacies/{pharmacy:D}/matrix?page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<MatrixAnswer>(path, cancellationToken);
-        if (answer is ApiError error) return error;
+        return await GetAsync<MatrixAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            MatrixAnswer matrix => TeamOverdue(matrix),
+        };
+    }
 
-        var matrix = answer.Value;
+    public async Task<Result<PagedResult<AssistantCourseDto>>> ListCoursesAsync(
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(page).IsNotNull();
+        Ensure.That(pageSize).IsNotNull();
+
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"/catalog/courses?page={page.Value}&pageSize={pageSize.Value}");
+        return await GetAsync<CoursesAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            CoursesAnswer courses => new PagedResult<AssistantCourseDto>(
+                [.. courses.Items.Select(course => course.ToAssistantCourseDto())],
+                courses.TotalCount,
+                courses.Page,
+                courses.PageSize),
+        };
+    }
+
+    public async Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
+        Guid pharmacy,
+        Page page,
+        PageSize pageSize,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(page).IsNotNull();
+        Ensure.That(pageSize).IsNotNull();
+
+        var path = string.Create(
+            CultureInfo.InvariantCulture,
+            $"/compliance/pharmacies/{pharmacy:D}/members?page={page.Value}&pageSize={pageSize.Value}");
+        return await GetAsync<MembersAnswer>(path, cancellationToken) switch
+        {
+            ApiError error => error,
+            MembersAnswer members => new PagedResult<PharmacyMember>(
+                [.. members.Items.Select(member => member.ToMember())],
+                members.TotalCount,
+                members.Page,
+                members.PageSize),
+        };
+    }
+
+    public async Task<Result<CourseAssignmentOutcome>> AssignAsync(
+        Guid pharmacy,
+        Guid course,
+        IReadOnlyList<Guid> personIds,
+        DateOnly dueDate,
+        int? recurrenceMonths,
+        CancellationToken cancellationToken)
+    {
+        Ensure.That(personIds).IsNotNull();
+
+        var path = string.Create(CultureInfo.InvariantCulture, $"/compliance/pharmacies/{pharmacy:D}/assignments");
+        var request = new AssignRequest(course, personIds, dueDate, recurrenceMonths);
+        var answer = await SendAsync<AssignAnswer>(
+            token => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), request, Json, token),
+            cancellationToken);
+        return answer switch
+        {
+            ApiError error => error,
+            AssignAnswer assigned => assigned.ToOutcome(),
+        };
+    }
+
+    /// <summary>The page of open courses as it came, unless one is in a state the assistant does not know.</summary>
+    private static Result<PagedResult<AssistantOpenCourseDto>> OpenCourses(AssignmentsAnswer assignments)
+    {
+        List<AssistantOpenCourseDto> courses = [];
+        foreach (var assignment in assignments.Items)
+        {
+            if (!States.TryGetValue(assignment.State, out var state)) return AssistantFailures.ModuleUnavailable();
+
+            courses.Add(assignment.ToAssistantOpenCourseDto(state));
+        }
+
+        return new PagedResult<AssistantOpenCourseDto>(
+            courses,
+            assignments.TotalCount,
+            assignments.Page,
+            assignments.PageSize);
+    }
+
+    /// <summary>The matrix's page, keeping only the members' overdue courses, unless the matrix broke its contract.</summary>
+    private static Result<AssistantTeamOverdueDto> TeamOverdue(MatrixAnswer matrix)
+    {
         var titles = new Dictionary<Guid, string>();
         foreach (var course in matrix.Courses)
         {
@@ -146,71 +223,6 @@ public sealed class EdgeModules(
         return matrix.ToAssistantTeamOverdueDto(members);
     }
 
-    public async Task<Result<PagedResult<AssistantCourseDto>, ApiError>> ListCoursesAsync(
-        Page page,
-        PageSize pageSize,
-        CancellationToken cancellationToken)
-    {
-        Ensure.That(page).IsNotNull();
-        Ensure.That(pageSize).IsNotNull();
-
-        var path = string.Create(
-            CultureInfo.InvariantCulture,
-            $"/catalog/courses?page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<CoursesAnswer>(path, cancellationToken);
-        if (answer is ApiError error) return error;
-
-        var pagedResult = new PagedResult<AssistantCourseDto>(
-            [.. answer.Value.Items.Select(course => course.ToAssistantCourseDto())],
-            answer.Value.TotalCount,
-            answer.Value.Page,
-            answer.Value.PageSize);
-        return pagedResult;
-    }
-
-    public async Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
-        Guid pharmacy,
-        Page page,
-        PageSize pageSize,
-        CancellationToken cancellationToken)
-    {
-        Ensure.That(page).IsNotNull();
-        Ensure.That(pageSize).IsNotNull();
-
-        var path = string.Create(
-            CultureInfo.InvariantCulture,
-            $"/compliance/pharmacies/{pharmacy:D}/members?page={page.Value}&pageSize={pageSize.Value}");
-        var answer = await GetAsync<MembersAnswer>(path, cancellationToken);
-        if (answer is ApiError error) return error;
-
-        var pagedResult = new PagedResult<PharmacyMember>(
-            [.. answer.Value.Items.Select(member => member.ToMember())],
-            answer.Value.TotalCount,
-            answer.Value.Page,
-            answer.Value.PageSize);
-        return pagedResult;
-    }
-
-    public async Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
-        Guid pharmacy,
-        Guid course,
-        IReadOnlyList<Guid> personIds,
-        DateOnly dueDate,
-        int? recurrenceMonths,
-        CancellationToken cancellationToken)
-    {
-        Ensure.That(personIds).IsNotNull();
-
-        var path = string.Create(CultureInfo.InvariantCulture, $"/compliance/pharmacies/{pharmacy:D}/assignments");
-        var request = new AssignRequest(course, personIds, dueDate, recurrenceMonths);
-        var answer = await SendAsync<AssignAnswer>(
-            token => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), request, Json, token),
-            cancellationToken);
-        if (answer is ApiError error) return error;
-
-        return answer.Value.ToOutcome();
-    }
-
     /// <summary>One fixed code per answer of the owning module (ADR 0027); its own problem details are never read.</summary>
     private static ApiError Refusal(HttpStatusCode status) => status switch
     {
@@ -224,19 +236,19 @@ public sealed class EdgeModules(
         _ => AssistantFailures.ModuleUnavailable(),
     };
 
-    private Task<Result<TAnswer, ApiError>> GetAsync<TAnswer>(
+    private Task<Result<TAnswer>> GetAsync<TAnswer>(
         string path,
         CancellationToken cancellationToken)
         where TAnswer : class, IAnswer =>
         SendAsync<TAnswer>(token => http.GetAsync(new Uri(path, UriKind.Relative), token), cancellationToken);
 
     /// <summary>Sends a request as the caller and reads the owning module's answer, or the failure it maps to.</summary>
-    private async Task<Result<TAnswer, ApiError>> SendAsync<TAnswer>(
+    private async Task<Result<TAnswer>> SendAsync<TAnswer>(
         Func<CancellationToken, Task<HttpResponseMessage>> send,
         CancellationToken cancellationToken)
         where TAnswer : class, IAnswer
     {
-        if (!CallerBearer.Of(accessor).HasValue) return AssistantFailures.NoCaller();
+        if (CallerBearer.Of(accessor) is null) return AssistantFailures.NoCaller();
 
         try
         {

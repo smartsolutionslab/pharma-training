@@ -16,9 +16,9 @@ public sealed class AskTheAssistantHandler(
     IChatClient model,
     IDispatcher dispatcher,
     AssistantRun run)
-    : IQueryHandler<AskTheAssistant, Result<AssistantAnswerDto, ApiError>>
+    : IQueryHandler<AskTheAssistant, Result<AssistantAnswerDto>>
 {
-    public async Task<Result<AssistantAnswerDto, ApiError>> HandleAsync(
+    public async Task<Result<AssistantAnswerDto>> HandleAsync(
         AskTheAssistant query,
         CancellationToken cancellationToken)
     {
@@ -30,9 +30,7 @@ public sealed class AskTheAssistantHandler(
         }
 
         // The tools this run sends stay in the question's pharmacy, or in none for none or the empty Guid (#684).
-        var pharmacy = query.Pharmacy is { } selected && selected != Guid.Empty
-            ? Option<Guid>.Some(selected)
-            : Option<Guid>.None;
+        var pharmacy = query.Pharmacy == Guid.Empty ? null : query.Pharmacy;
         run.StartAgentRun(pharmacy);
         IEnumerable<ChatMessage> conversation = [new ChatMessage(ChatRole.User, query.Question)];
         var messages = PharmacyContext.Before(pharmacy, conversation);

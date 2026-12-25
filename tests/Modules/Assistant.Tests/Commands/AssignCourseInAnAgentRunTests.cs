@@ -58,7 +58,7 @@ public sealed class AssignCourseInAnAgentRunTests
                 1,
                 PageSize.Maximum);
             members.ListMembersAsync(pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-                .Returns(Result<PagedResult<PharmacyMember>, ApiError>.Success(pagedResult));
+                .Returns(new Result<PagedResult<PharmacyMember>>(pagedResult));
         }
 
         IReadOnlyList<AssistantCourseDto> assistantCourseDtos = [new AssistantCourseDto(course, "Hygiene")];
@@ -68,7 +68,8 @@ public sealed class AssignCourseInAnAgentRunTests
             1,
             PageSize.Maximum);
         catalog.ListCoursesAsync(Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(otherPagedResult));
+            .Returns(new Result<PagedResult<AssistantCourseDto>>(otherPagedResult));
+        Result<CourseAssignmentOutcome> assigned = new CourseAssignmentOutcome([person], []);
         assignments.AssignAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
@@ -76,7 +77,7 @@ public sealed class AssignCourseInAnAgentRunTests
                 Arg.Any<DateOnly>(),
                 Arg.Any<int?>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<CourseAssignmentOutcome, ApiError>.Success(new CourseAssignmentOutcome([person], [])));
+            .Returns(assigned);
     }
 
     [Fact]
@@ -137,7 +138,7 @@ public sealed class AssignCourseInAnAgentRunTests
             new AssignCourse(Other, "Hygiene", ["Anna Schmidt"], DueDate, null),
             cancellationToken);
 
-        (result is AssistantCourseAssignmentDto).ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
+        result.ShouldSucceed("the endpoint's caller names the pharmacy in the route");
         await assignments.Received(1).AssignAsync(
             Other,
             course,
@@ -217,8 +218,7 @@ public sealed class AssignCourseInAnAgentRunTests
             TalkToTheAssistant.Start(Approved(pharmacy), State(state)),
             cancellationToken);
 
-        run.IsSuccess.ShouldBeTrue();
-        var stream = run.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
+        var stream = run.ShouldSucceed();
         List<ChatResponseUpdate> updates = [];
         await foreach (var update in stream.WithCancellation(cancellationToken))
         {

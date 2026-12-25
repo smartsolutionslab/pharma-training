@@ -103,7 +103,7 @@ public class AskTheAssistantContextTests
     }
 
     /// <summary>One question to the assistant, for <paramref name="pharmacy"/>, through its query and the dispatcher.</summary>
-    private static async Task<Result<AssistantAnswerDto, ApiError>> AskAsync(
+    private static async Task<Result<AssistantAnswerDto>> AskAsync(
         ServiceProvider services,
         string question,
         Guid? pharmacy,

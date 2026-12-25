@@ -11,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 public sealed class ListTeamOverdueCoursesHandler(
     AssistantRun run,
     ITeamCompliance teamCompliance)
-    : IQueryHandler<ListTeamOverdueCourses, Result<AssistantTeamOverdueDto, ApiError>>
+    : IQueryHandler<ListTeamOverdueCourses, Result<AssistantTeamOverdueDto>>
 {
-    public async Task<Result<AssistantTeamOverdueDto, ApiError>> HandleAsync(
+    public async Task<Result<AssistantTeamOverdueDto>> HandleAsync(
         ListTeamOverdueCourses query,
         CancellationToken cancellationToken)
     {

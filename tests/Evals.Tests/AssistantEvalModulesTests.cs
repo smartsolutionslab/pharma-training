@@ -61,13 +61,13 @@ public sealed class AssistantEvalModulesTests
 
         var result = await catalog.ListCoursesAsync(PageOf(1), SizeOf(100), TestContext.Current.CancellationToken);
 
-        (result is PagedResult<AssistantCourseDto>).ShouldBeTrue();
-        var titles = result.Value.Items.Select(course => course.Title).ToList();
+        var value = result.Value.ShouldBeOfType<PagedResult<AssistantCourseDto>>();
+        var titles = value.Items.Select(course => course.Title).ToList();
         titles.ShouldContain("Hygiene");
         titles.ShouldContain("Datenschutz am HV-Tisch");
         titles.ShouldContain("Kühlkette in der Apotheke");
         titles.ShouldBeUnique();
-        result.Value.TotalCount.ShouldBe(titles.Count);
+        value.TotalCount.ShouldBe(titles.Count);
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public sealed class AssistantEvalModulesTests
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        (result is PagedResult<PharmacyMember>).ShouldBeTrue();
-        var names = result.Value.Items.Select(member => member.Name).ToList();
+        var value = result.Value.ShouldBeOfType<PagedResult<PharmacyMember>>();
+        var names = value.Items.Select(member => member.Name).ToList();
         names.ShouldContain("Lena Lernt");
         names.ShouldContain("Anna Berger");
         names.ShouldContain("Jonas Weber");
@@ -100,8 +100,8 @@ public sealed class AssistantEvalModulesTests
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-not-found");
+        var error = result.Value.ShouldBeAssignableTo<ApiError>().ShouldNotBeNull();
+        error.Code.ShouldBe("assistant.module-not-found");
     }
 
     [Fact]
@@ -118,9 +118,9 @@ public sealed class AssistantEvalModulesTests
             null,
             TestContext.Current.CancellationToken);
 
-        (result is CourseAssignmentOutcome).ShouldBeTrue();
-        result.Value.Assigned.ShouldBe(people);
-        result.Value.Refused.ShouldBeEmpty();
+        var value = result.Value.ShouldBeOfType<CourseAssignmentOutcome>();
+        value.Assigned.ShouldBe(people);
+        value.Refused.ShouldBeEmpty();
     }
 
     private static Page PageOf(int value)
@@ -145,8 +145,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(pageSize),
             TestContext.Current.CancellationToken);
 
-        (result is PagedResult<AssistantOpenCourseDto>).ShouldBeTrue();
-        return result.Value;
+        return result.Value.ShouldBeOfType<PagedResult<AssistantOpenCourseDto>>();
     }
 
     private async Task<PagedResult<AssistantOverdueMemberDto>> OverdueMembersAsync(
@@ -159,7 +158,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(pageSize),
             TestContext.Current.CancellationToken);
 
-        (result is AssistantTeamOverdueDto).ShouldBeTrue();
-        return result.Value.Members;
+        var value = result.Value.ShouldBeOfType<AssistantTeamOverdueDto>();
+        return value.Members;
     }
 }

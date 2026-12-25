@@ -10,20 +10,17 @@ internal static class CallerBearer
 {
     private const string Scheme = "Bearer ";
 
-    public static Option<string> Of(IHttpContextAccessor accessor)
+    public static string? Of(IHttpContextAccessor accessor)
     {
         var headers = accessor.HttpContext?.Request.Headers.Authorization;
-        if (headers is not { Count: 1 } values) return Option<string>.None;
+        if (headers is not { Count: 1 } values) return null;
 
         var authorization = values[0];
-        if (authorization is null || !authorization.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase))
-        {
-            return Option<string>.None;
-        }
+        if (authorization is null || !authorization.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)) return null;
 
         var token = authorization[Scheme.Length..].Trim();
-        if (token.Length == 0) return Option<string>.None;
+        if (token.Length == 0) return null;
 
-        return Option<string>.Some(token);
+        return token;
     }
 }

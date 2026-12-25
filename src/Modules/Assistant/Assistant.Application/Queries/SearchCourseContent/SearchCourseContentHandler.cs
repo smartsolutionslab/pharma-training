@@ -9,9 +9,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// goes back as the tool's own result and nowhere else (#616 D12).
 /// </summary>
 public sealed class SearchCourseContentHandler(ICourseContent courseContent)
-    : IQueryHandler<SearchCourseContent, Result<AssistantCourseContentDto, ApiError>>
+    : IQueryHandler<SearchCourseContent, Result<AssistantCourseContentDto>>
 {
-    public async Task<Result<AssistantCourseContentDto, ApiError>> HandleAsync(
+    public async Task<Result<AssistantCourseContentDto>> HandleAsync(
         SearchCourseContent query,
         CancellationToken cancellationToken)
     {
