@@ -37,6 +37,23 @@ public static class ResultHttpExtensions
                 TValue value => TypedResults.Created(location(value), value),
             };
         }
+
+        /// <summary>
+        /// 201 with the value and its location when this call created it, 200 with the value when it found one already
+        /// there, or the error's problem answer: for a create that is idempotent.
+        /// </summary>
+        public Results<Created<TValue>, Ok<TValue>, ProblemHttpResult> ToCreatedOrOkHttpResult(
+            bool created,
+            Func<TValue, string> location)
+        {
+            Ensure.That(location).IsNotNull();
+
+            return result switch
+            {
+                ApiError error => error.ToProblem(),
+                TValue value => created ? TypedResults.Created(location(value), value) : TypedResults.Ok(value),
+            };
+        }
     }
 
     extension(Result<Unit> result)

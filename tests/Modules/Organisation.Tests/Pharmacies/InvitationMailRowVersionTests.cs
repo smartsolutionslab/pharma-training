@@ -36,7 +36,7 @@ public sealed class InvitationMailRowVersionTests : IDisposable
         var invited = TestPharmacies.Invite(pharmacy, "bert@example.org");
         context.Attach(pharmacy);
 
-        pharmacy.IssueInvitationLink(invited, NewToken(), TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(invited, NewToken(), TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         await BumpAsync();
 
         context.Entry(pharmacy).State.ShouldBe(EntityState.Unchanged);
@@ -47,10 +47,10 @@ public sealed class InvitationMailRowVersionTests : IDisposable
     public async Task Recording_an_invitation_mail_updates_the_membership_and_leaves_the_pharmacy_alone()
     {
         var invited = TestPharmacies.Invite(pharmacy, "bert@example.org");
-        pharmacy.IssueInvitationLink(invited, NewToken(), TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(invited, NewToken(), TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         context.Attach(pharmacy);
 
-        pharmacy.RecordInvitationMailed(invited, MembershipOf(invited).InvitationVersion).IsSuccess.ShouldBeTrue();
+        (pharmacy.RecordInvitationMailed(invited, MembershipOf(invited).InvitationVersion) is Unit).ShouldBeTrue();
         await BumpAsync();
 
         context.Entry(pharmacy).State.ShouldBe(EntityState.Unchanged);
@@ -62,10 +62,10 @@ public sealed class InvitationMailRowVersionTests : IDisposable
     {
         var invited = TestPharmacies.Invite(pharmacy, "bert@example.org");
         var token = NewToken();
-        pharmacy.IssueInvitationLink(invited, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(invited, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         context.Attach(pharmacy);
 
-        pharmacy.WithdrawInvitationLink(invited, token).IsSuccess.ShouldBeTrue();
+        (pharmacy.WithdrawInvitationLink(invited, token) is Unit).ShouldBeTrue();
         await BumpAsync();
 
         context.Entry(pharmacy).State.ShouldBe(EntityState.Unchanged);
@@ -87,10 +87,10 @@ public sealed class InvitationMailRowVersionTests : IDisposable
     public async Task A_revoked_invitation_still_updates_the_pharmacy()
     {
         var invited = TestPharmacies.Invite(pharmacy, "bert@example.org");
-        pharmacy.IssueInvitationLink(invited, NewToken(), TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(invited, NewToken(), TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         context.Attach(pharmacy);
 
-        pharmacy.RevokeInvitation(invited).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(invited) is Unit).ShouldBeTrue();
         await BumpAsync();
 
         context.Entry(pharmacy).State.ShouldBe(EntityState.Modified);

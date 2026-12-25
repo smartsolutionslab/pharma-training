@@ -37,20 +37,16 @@ public sealed class InvitationEndpoints : IEndpoint
             "/pharmacies/{id:guid}/invitations",
             async (Guid id, Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<PagedResult<PharmacyInvitationDto>, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
-                if (Unknown(id) is { } unknown)
-                {
-                    return Result<PagedResult<PharmacyInvitationDto>, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id) is { } unknown) return unknown.ToProblem();
 
                 var query = new ListPharmacyInvitations(
                     id.ToPharmacyId(),
-                    person.Value,
+                    person,
                     page ?? Page.First,
                     pageSize ?? PageSize.Default);
                 return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
@@ -64,37 +60,24 @@ public sealed class InvitationEndpoints : IEndpoint
                 string Location(Guid membership) => $"/organisation/pharmacies/{id}";
 
                 // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToCreatedHttpResult(Location);
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
                 // An empty id names nothing: answered as not found before anything else, as renew and revoke do.
-                if (Unknown(id) is { } unknown)
-                {
-                    return Result<Guid, ApiError>.Failure(unknown).ToCreatedHttpResult(Location);
-                }
+                if (Unknown(id) is { } unknown) return unknown.ToProblem();
 
-                if (!request.TryToEmailAddress(out var email))
-                {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidEmail()).ToCreatedHttpResult(Location);
-                }
+                if (!request.TryToEmailAddress(out var email)) return PharmacyFailures.InvalidEmail().ToProblem();
 
                 // The enums' converters also read numbers, so an undefined one is the caller's mistake, never a mapping's bug.
-                if (!Enum.IsDefined(request.JobFunction))
-                {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidJobFunction()).ToCreatedHttpResult(Location);
-                }
+                if (!Enum.IsDefined(request.JobFunction)) return PharmacyFailures.InvalidJobFunction().ToProblem();
 
-                if (!Enum.IsDefined(request.Role))
-                {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidMembershipRole()).ToCreatedHttpResult(Location);
-                }
+                if (!Enum.IsDefined(request.Role)) return PharmacyFailures.InvalidMembershipRole().ToProblem();
 
                 var command = new InviteMember(
                     id.ToPharmacyId(),
-                    person.Value,
+                    person,
                     email,
                     request.JobFunction.ToDomain(),
                     request.Role.ToDomain());
@@ -106,20 +89,14 @@ public sealed class InvitationEndpoints : IEndpoint
             "/pharmacies/{id:guid}/invitations/{membershipId:guid}/renew",
             async (Guid id, Guid membershipId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
-                if (Unknown(
-                    id,
-                    membershipId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
 
-                var command = new RenewInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person.Value);
+                var command = new RenewInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -128,20 +105,14 @@ public sealed class InvitationEndpoints : IEndpoint
             "/pharmacies/{id:guid}/invitations/{membershipId:guid}",
             async (Guid id, Guid membershipId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
-                if (Unknown(
-                    id,
-                    membershipId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
 
-                var command = new RevokeInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person.Value);
+                var command = new RevokeInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
@@ -150,20 +121,16 @@ public sealed class InvitationEndpoints : IEndpoint
             async (AcceptOrganisationInvitationRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 // Who accepts comes from the token alone, never from the body.
-                var caller = CallerClaims.Of(user);
-                if (!caller.HasValue)
-                {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
-                }
+                if (CallerClaims.Of(user) is not { } caller) return PharmacyFailures.IdentityIncomplete().ToProblem();
 
                 if (!request.TryToInvitationToken(out var token))
                 {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidInvitationToken()).ToHttpResult();
+                    return PharmacyFailures.InvalidInvitationToken().ToProblem();
                 }
 
                 // The verified address is the only proof that the caller is the invitee; the use case refuses an unverified one.
-                var email = caller.Value.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
-                var command = new AcceptInvitation(token, caller.Value.Person, caller.Value.Name, email);
+                var email = caller.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
+                var command = new AcceptInvitation(token, caller.Person, caller.Name, email);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization()
             .RequireUserRateLimit(OrganisationLimits.AcceptInvitation);

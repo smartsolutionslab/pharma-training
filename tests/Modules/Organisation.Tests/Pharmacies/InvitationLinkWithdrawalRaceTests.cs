@@ -66,14 +66,14 @@ public class InvitationLinkWithdrawalRaceTests
             founder.Email!,
             JobFunction.Pharmacist,
             TestPharmacies.RegisteredAt);
-        revoked.Invite(
+        (revoked.Invite(
             membership,
             Anna,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        revoked.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (revoked.RevokeInvitation(membership) is Unit).ShouldBeTrue();
         revoked.ClearDomainEvents();
         store.Stored[store.Stored.IndexOf(pharmacy)] = revoked;
     }

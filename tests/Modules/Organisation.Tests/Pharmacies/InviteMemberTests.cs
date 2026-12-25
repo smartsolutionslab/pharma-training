@@ -49,9 +49,9 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pka, MembershipRole.Manager),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
-        var membership = pharmacy.Memberships.SingleOrDefault(candidate => candidate.Id.Value == invited.Value);
-        membership.ShouldNotBeNull($"no membership {invited.Value} was stored");
+        (invited is Guid).ShouldBeTrue();
+        var membership = pharmacy.Memberships.SingleOrDefault(candidate => candidate.Id.Value == invited.ShouldSucceed());
+        membership.ShouldNotBeNull($"no membership {invited.ShouldSucceed()} was stored");
         membership.Status.ShouldBe(MembershipStatus.Invited);
         membership.Email.ShouldBe(Invitee);
         membership.JobFunction.ShouldBe(JobFunction.Pka);
@@ -74,9 +74,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         var requested = store.Published.ShouldHaveSingleItem().ShouldBeOfType<InvitationMailRequestedV1>();
-        requested.MembershipId.ShouldBe(invited.Value);
+        requested.MembershipId.ShouldBe(invited.ShouldSucceed());
         requested.PharmacyId.ShouldBe(pharmacy.Id.Value);
         store.Commits.ShouldBe(1);
     }
@@ -94,8 +94,8 @@ public class InviteMemberTests
             request.Token);
 
         request.IsCancellationRequested.ShouldBeTrue();
-        invited.IsSuccess.ShouldBeTrue();
-        store.Published.ShouldHaveSingleItem().ShouldBeOfType<InvitationMailRequestedV1>().MembershipId.ShouldBe(invited.Value);
+        (invited is Guid).ShouldBeTrue();
+        store.Published.ShouldHaveSingleItem().ShouldBeOfType<InvitationMailRequestedV1>().MembershipId.ShouldBe(invited.ShouldSucceed());
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
-        pharmacy.Membership(MembershipId.From(invited.Value)).InvitationLinks.ShouldBeEmpty();
+        (invited is Guid).ShouldBeTrue();
+        pharmacy.Membership(MembershipId.From(invited.ShouldSucceed())).InvitationLinks.ShouldBeEmpty();
     }
 
     [Fact]
@@ -124,9 +124,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Anna, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("an employee's invitation was accepted");
-        refused.Error.Code.ShouldBe("organisation.capability-missing");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        (refused is ApiError).ShouldBeTrue("an employee's invitation was accepted");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         pharmacy.Memberships.ShouldNotContain(membership => membership.Email == Invitee);
         store.Commits.ShouldBe(0);
     }
@@ -145,12 +145,12 @@ public class InviteMemberTests
             new InviteMember(PharmacyId.New(), Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        stranger.IsSuccess.ShouldBeFalse("a stranger's invitation was accepted");
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        unknown.IsSuccess.ShouldBeFalse("an invitation to an unknown pharmacy was accepted");
-        unknown.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (stranger is ApiError).ShouldBeTrue("a stranger's invitation was accepted");
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        (unknown is ApiError).ShouldBeTrue("an invitation to an unknown pharmacy was accepted");
+        unknown.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Memberships.ShouldNotContain(membership => membership.Email == Invitee);
         store.Commits.ShouldBe(0);
     }
@@ -172,9 +172,9 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, address, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-            refused.IsSuccess.ShouldBeFalse($"{address} was invited again");
-            refused.Error.Code.ShouldBe("organisation.already-member-or-invited");
-            refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+            (refused is ApiError).ShouldBeTrue($"{address} was invited again");
+            refused.ShouldBeRefused().Code.ShouldBe("organisation.already-member-or-invited");
+            refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         }
 
         pharmacy.Memberships.Count.ShouldBe(2);
@@ -192,9 +192,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        lost.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
-        lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (lost is ApiError).ShouldBeTrue("the lost commit was answered as a success");
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
+        lost.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
@@ -205,14 +205,13 @@ public class InviteMemberTests
         var store = new InMemoryPharmacyStore();
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("first@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne)
-            .IsSuccess.ShouldBeTrue();
+            capOfOne) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var memberships = pharmacy.Memberships.Count;
         var time = new FakeTimeProvider(Start);
@@ -232,9 +231,9 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("a second invitation mail was requested on a day capped at one");
-        refused.Error.Code.ShouldBe("organisation.too-many-invitations-today");
-        refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        (refused is ApiError).ShouldBeTrue("a second invitation mail was requested on a day capped at one");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-today");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
         var expected = new DateTimeOffset(
             2027,
             4,
@@ -243,7 +242,7 @@ public class InviteMemberTests
             0,
             0,
             TimeSpan.Zero);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
         pharmacy.Memberships.Count.ShouldBe(memberships);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -254,14 +253,13 @@ public class InviteMemberTests
     {
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("ahead@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start.AddDays(3)),
-            InvitationMailLimits.Default)
-            .IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var logger = new FakeLogger<InviteMemberHandler>();
 
@@ -280,7 +278,7 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
         warning.Message.ShouldContain(pharmacy.Id.Value.ToString());
         warning.Message.ShouldContain("2027-04-04");
@@ -293,14 +291,13 @@ public class InviteMemberTests
     {
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("ahead@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start.AddDays(1)),
-            InvitationMailLimits.Default)
-            .IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var logger = new FakeLogger<InviteMemberHandler>();
 
@@ -319,7 +316,7 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldBeEmpty();
     }
 
@@ -347,11 +344,11 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         pharmacy.InvitationMailDay.ShouldBe(
             UtcDay.Of(Timestamp.From(Start)),
             "the mail was counted on the host's day, three days ahead of the database's");
-        var membership = pharmacy.Memberships.Single(candidate => candidate.Id.Value == invited.Value);
+        var membership = pharmacy.Memberships.Single(candidate => candidate.Id.Value == invited.ShouldSucceed());
         membership.InvitationRequestedAt.ShouldBe(Timestamp.From(Start));
         membership.InvitationExpiresAt.ShouldBe(Timestamp.From(Start.AddDays(14)));
     }
@@ -372,7 +369,7 @@ public class InviteMemberTests
             MembershipRole.Employee);
         var invited = await Handler(store).HandleAsync(inviteMember, TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         store.Commits.ShouldBe(1);
         var recipient = store.StoredRecipients.ShouldHaveSingleItem("the invite stored no recipient");
         recipient.Id.ShouldBe(InvitationRecipientId.For(Invitee));
@@ -390,21 +387,20 @@ public class InviteMemberTests
         var other = TestPharmacies.Register(Ben, "Rosen-Apotheke").Stored(store);
         var pharmacy = TestPharmacies.Register(Owner).Stored(store);
         var time = new FakeTimeProvider(Start);
-        (await Handler(store, time).HandleAsync(
+        ((await Handler(store, time).HandleAsync(
             new InviteMember(other.Id, Ben, Invitee, JobFunction.Pta, MembershipRole.Employee),
-            TestContext.Current.CancellationToken))
-            .IsSuccess.ShouldBeTrue();
+            TestContext.Current.CancellationToken)) is Guid).ShouldBeTrue();
         time.Advance(TimeSpan.FromMinutes(4));
 
         var refused = await Handler(store, time).HandleAsync(
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("an address another pharmacy mailed 4 minutes ago was mailed again");
-        refused.Error.Code.ShouldBe("organisation.recipient-mailed-recently");
-        refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
-        refused.Error.Message.ShouldNotContain(other.Id.Value.ToString());
+        (refused is ApiError).ShouldBeTrue("an address another pharmacy mailed 4 minutes ago was mailed again");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.recipient-mailed-recently");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
+        refused.ShouldBeRefused().Message.ShouldNotContain(other.Id.Value.ToString());
         store.Commits.ShouldBe(1);
         store.Published.ShouldHaveSingleItem();
         store.StoredRecipients.ShouldHaveSingleItem().LastMailedAt.ShouldBe(Timestamp.From(Start));
@@ -420,8 +416,8 @@ public class InviteMemberTests
         var first = await Handler(store, time).HandleAsync(
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
-        first.IsSuccess.ShouldBeTrue();
-        pharmacy.RevokeInvitation(MembershipId.From(first.Value)).IsSuccess.ShouldBeTrue();
+        (first is Guid).ShouldBeTrue();
+        (pharmacy.RevokeInvitation(MembershipId.From(first.ShouldSucceed())) is Unit).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
         time.Advance(TimeSpan.FromMinutes(1));
 
@@ -429,9 +425,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("a revoke and re-invite mailed the address again a minute later");
-        refused.Error.Code.ShouldBe("organisation.recipient-mailed-recently");
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
+        (refused is ApiError).ShouldBeTrue("a revoke and re-invite mailed the address again a minute later");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.recipient-mailed-recently");
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
         store.Commits.ShouldBe(1);
         store.Published.ShouldHaveSingleItem();
         store.StoredRecipients.ShouldHaveSingleItem().LastMailedAt.ShouldBe(
@@ -455,17 +451,19 @@ public class InviteMemberTests
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee);
-        (await Handler(store, time, capOfOne).HandleAsync(inviteMember, TestContext.Current.CancellationToken))
-            .IsSuccess.ShouldBeTrue();
+        var invited = await Handler(store, time, capOfOne).HandleAsync(
+            inviteMember,
+            TestContext.Current.CancellationToken);
+        (invited is Guid).ShouldBeTrue();
         time.Advance(TimeSpan.FromHours(1));
 
         var refused = await Handler(store, time, capOfOne).HandleAsync(
             new InviteMember(second.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("a sender capped at one mail a day sent a second from another pharmacy");
-        refused.Error.Code.ShouldBe("organisation.too-many-invitations-sent-today");
-        refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        (refused is ApiError).ShouldBeTrue("a sender capped at one mail a day sent a second from another pharmacy");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-sent-today");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
         var expected = new DateTimeOffset(
             2027,
             4,
@@ -474,7 +472,7 @@ public class InviteMemberTests
             0,
             0,
             TimeSpan.Zero);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
         store.Commits.ShouldBe(1);
         store.Published.ShouldHaveSingleItem();
         store.StoredRecipients.ShouldNotContain(
@@ -513,9 +511,9 @@ public class InviteMemberTests
             MembershipRole.Employee);
         var anotherSender = await handler.HandleAsync(command, TestContext.Current.CancellationToken);
 
-        invitee.IsSuccess.ShouldBeTrue();
-        anotherAddress.IsSuccess.ShouldBeTrue("an address was refused because another address was mailed a moment ago");
-        anotherSender.IsSuccess.ShouldBeTrue("a sender was refused because another sender reached the daily cap");
+        (invitee is Guid).ShouldBeTrue();
+        (anotherAddress is Guid).ShouldBeTrue("an address was refused because another address was mailed a moment ago");
+        (anotherSender is Guid).ShouldBeTrue("a sender was refused because another sender reached the daily cap");
         store.StoredSenders.Where(sender => sender.Id == Owner).ShouldHaveSingleItem("the owner's mails were not counted").MailsThatDay.Value.ShouldBe(2);
         store.StoredSenders.Where(sender => sender.Id == Anna).ShouldHaveSingleItem("Anna's mail was not counted").MailsThatDay.Value.ShouldBe(1);
         store.StoredRecipients.Count.ShouldBe(3);
@@ -527,19 +525,18 @@ public class InviteMemberTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner).Stored(store);
         var time = new FakeTimeProvider(Start);
-        (await Handler(store, time).HandleAsync(
+        ((await Handler(store, time).HandleAsync(
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
-            TestContext.Current.CancellationToken))
-            .IsSuccess.ShouldBeTrue();
+            TestContext.Current.CancellationToken)) is Guid).ShouldBeTrue();
         time.Advance(TimeSpan.FromMinutes(1));
 
         var refused = await Handler(store, time).HandleAsync(
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.already-member-or-invited");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.already-member-or-invited");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -553,14 +550,13 @@ public class InviteMemberTests
             RecipientCooldown.From(TimeSpan.FromMinutes(10)),
             DailyMailCap.From(1));
         var full = TestPharmacies.Register(Owner);
-        full.Invite(
+        (full.Invite(
             MembershipId.New(),
             EmailAddress.From("first@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            pharmacyCapOfOne)
-            .IsSuccess.ShouldBeTrue();
+            pharmacyCapOfOne) is MembershipId).ShouldBeTrue();
         full.Stored(store);
         var open = TestPharmacies.Register(Owner, "Rosen-Apotheke").Stored(store);
         var another = TestPharmacies.Register(Owner, "Linden-Apotheke").Stored(store);
@@ -592,12 +588,12 @@ public class InviteMemberTests
             MembershipRole.Employee);
         var senderCap = await handler.HandleAsync(inviteMember, TestContext.Current.CancellationToken);
 
-        pharmacyCap.IsSuccess.ShouldBeFalse();
-        pharmacyCap.Error.Code.ShouldBe("organisation.too-many-invitations-today");
-        recipientCooldown.IsSuccess.ShouldBeFalse();
-        recipientCooldown.Error.Code.ShouldBe("organisation.recipient-mailed-recently");
-        senderCap.IsSuccess.ShouldBeFalse();
-        senderCap.Error.Code.ShouldBe("organisation.too-many-invitations-sent-today");
+        (pharmacyCap is ApiError).ShouldBeTrue();
+        pharmacyCap.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-today");
+        (recipientCooldown is ApiError).ShouldBeTrue();
+        recipientCooldown.ShouldBeRefused().Code.ShouldBe("organisation.recipient-mailed-recently");
+        (senderCap is ApiError).ShouldBeTrue();
+        senderCap.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-sent-today");
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
@@ -629,8 +625,8 @@ public class InviteMemberTests
             MembershipRole.Employee);
         var senderCap = await handler.HandleAsync(inviteMember, TestContext.Current.CancellationToken);
 
-        recipientCooldown.Error.Code.ShouldBe("organisation.recipient-mailed-recently");
-        senderCap.Error.Code.ShouldBe("organisation.too-many-invitations-sent-today");
+        recipientCooldown.ShouldBeRefused().Code.ShouldBe("organisation.recipient-mailed-recently");
+        senderCap.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-sent-today");
         store.Rollbacks.ShouldBe(2, "a refusal left its held rows to the end of the scope");
         store.Commits.ShouldBe(0);
     }
@@ -646,7 +642,7 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
         store.Rollbacks.ShouldBe(1, "a lock timeout left its transaction to the end of the scope");
     }
 
@@ -662,8 +658,8 @@ public class InviteMemberTests
             TestContext.Current.CancellationToken);
         await store.CommitAsync(TestContext.Current.CancellationToken);
 
-        lost.IsSuccess.ShouldBeFalse();
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
+        (lost is ApiError).ShouldBeTrue();
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
         store.StoredRecipients.ShouldBeEmpty();
         store.StoredSenders.ShouldBeEmpty();
     }
@@ -679,9 +675,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
         store.StoredSenders.ShouldBeEmpty();
@@ -699,9 +695,9 @@ public class InviteMemberTests
             TestContext.Current.CancellationToken);
         await store.CommitAsync(TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Published.ShouldBeEmpty();
         store.StoredRecipients.ShouldBeEmpty();
         store.StoredSenders.ShouldBeEmpty();
@@ -730,7 +726,7 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem("a sender's mail day three days ahead was not logged");
         warning.Message.ShouldContain(Owner.Value.ToString());
         warning.Message.ShouldContain("2027-04-04");
@@ -770,7 +766,7 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning)
             .ShouldHaveSingleItem($"a recipient's instant {minutesAhead} minutes ahead was discarded without a warning");
         warning.Message.ShouldContain(storedInstant, Case.Sensitive, "the warning does not name the stored instant");
@@ -832,7 +828,7 @@ public class InviteMemberTests
                 new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
                 TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         store.StoredRecipients.ShouldHaveSingleItem().LastMailedAt.ShouldBe(
             Timestamp.From(Start),
             "the address was counted on the host's clock");
@@ -857,7 +853,7 @@ public class InviteMemberTests
         var erased = PersonId.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var former = AcceptAs(pharmacy, erased, Invitee);
-        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         PendingErasureOf(store, erased);
         var mailDay = pharmacy.InvitationMailDay;
@@ -867,9 +863,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("an invitation to an address whose erasure is pending was accepted");
-        refused.Error.Code.ShouldBe("organisation.erasure-pending");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue("an invitation to an address whose erasure is pending was accepted");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-pending");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Memberships.ShouldNotContain(membership => membership.Status == MembershipStatus.Invited);
         pharmacy.InvitationMailDay.ShouldBe(mailDay);
         pharmacy.InvitationMailsThatDay.ShouldBe(mailsThatDay);
@@ -886,9 +882,9 @@ public class InviteMemberTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner).Stored(store);
 
-        (await Handler(store).HandleAsync(
+        ((await Handler(store).HandleAsync(
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
-            TestContext.Current.CancellationToken)).IsSuccess.ShouldBeTrue();
+            TestContext.Current.CancellationToken)) is Guid).ShouldBeTrue();
 
         store.ErasureSteps.ShouldBe([$"hold addresses {Invitee.Value}", "pending address"]);
     }
@@ -902,7 +898,7 @@ public class InviteMemberTests
         var pharmacy = TestPharmacies.Register(Owner);
         TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
         var former = AcceptAs(pharmacy, erased, Invitee);
-        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         PendingErasureOf(store, erased);
 
@@ -910,7 +906,7 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Anna, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("organisation.capability-missing");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
         store.ErasureSteps.ShouldBeEmpty();
     }
 
@@ -930,7 +926,7 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         store.Commits.ShouldBe(1);
     }
 
@@ -945,7 +941,7 @@ public class InviteMemberTests
         var erased = PersonId.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var former = AcceptAs(pharmacy, erased, Invitee);
-        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         var erasure = PendingErasureOf(store, erased);
         erasure.ConfirmationHandled(ErasureConfirmation.Mailed, Timestamp.From(Start));
@@ -955,7 +951,7 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        invited.IsSuccess.ShouldBeTrue();
+        (invited is Guid).ShouldBeTrue();
         store.Commits.ShouldBe(1);
     }
 
@@ -971,9 +967,9 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("an invitation whose hold timed out was saved");
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue("an invitation whose hold timed out was saved");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Memberships.ShouldNotContain(membership => membership.Status == MembershipStatus.Invited);
         store.ErasureSteps.ShouldBe([$"hold addresses {Invitee.Value}"]);
         store.Published.ShouldBeEmpty();
@@ -996,7 +992,7 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("organisation.already-member-or-invited");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.already-member-or-invited");
         store.Rollbacks.ShouldBe(1, "the refusal left the address's hold to the end of the scope");
         store.Commits.ShouldBe(0);
     }
@@ -1013,7 +1009,7 @@ public class InviteMemberTests
             new InviteMember(pharmacy.Id, Owner, Invitee, JobFunction.Pta, MembershipRole.Employee),
             TestContext.Current.CancellationToken);
 
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
         store.Rollbacks.ShouldBe(1, "the lost race left the address's hold to the end of the scope");
     }
 
@@ -1025,20 +1021,20 @@ public class InviteMemberTests
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
+        (pharmacy.AcceptInvitation(
             token,
             person,
             DisplayName.From("Erika Erased"),
             address,
-            TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            TestPharmacies.RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 

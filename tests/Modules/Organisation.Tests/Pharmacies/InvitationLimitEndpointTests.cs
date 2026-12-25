@@ -47,7 +47,7 @@ public class InvitationLimitEndpointTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(4));
@@ -72,14 +72,13 @@ public class InvitationLimitEndpointTests
         var store = new InMemoryPharmacyStore();
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne)
-            .IsSuccess.ShouldBeTrue();
+            capOfOne) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero));
 
@@ -169,7 +168,7 @@ public class InvitationLimitEndpointTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var host = new FakeTimeProvider(Start.AddDays(3));
         var database = new FakeTimeProvider(Start.AddMinutes(4));
@@ -203,14 +202,13 @@ public class InvitationLimitEndpointTests
         var store = new InMemoryPharmacyStore();
         var capOfOne = new InvitationMailLimits(RenewCooldown.From(TimeSpan.FromMinutes(10)), DailyMailCap.From(1));
         var pharmacy = TestPharmacies.Register(Owner);
-        pharmacy.Invite(
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("anna@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            capOfOne)
-            .IsSuccess.ShouldBeTrue();
+            capOfOne) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var refusedAt = new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero);
         var host = new FakeTimeProvider(refusedAt.AddHours(-1));
@@ -290,13 +288,13 @@ public class InvitationLimitEndpointTests
             recipientAndSender,
             NullLogger<RenewInvitationHandler>.Instance);
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>())
             .Returns(call => invite.HandleAsync(
-                (InviteMember)call.ArgAt<ICommand<Result<Guid, ApiError>>>(0),
+                (InviteMember)call.ArgAt<ICommand<Result<Guid>>>(0),
                 call.ArgAt<CancellationToken>(1)));
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
             .Returns(call => renew.HandleAsync(
-                (RenewInvitation)call.ArgAt<ICommand<Result<Unit, ApiError>>>(0),
+                (RenewInvitation)call.ArgAt<ICommand<Result<Unit>>>(0),
                 call.ArgAt<CancellationToken>(1)));
         return dispatcher;
     }

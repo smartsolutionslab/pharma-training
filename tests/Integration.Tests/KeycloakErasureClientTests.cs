@@ -101,8 +101,8 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
         var found = await accounts.FindAsync(PersonId.From(subject), cancellationToken);
 
-        found.HasValue.ShouldBeTrue("the token's subject is a user of the realm, the client's service account");
-        found.Value.IsServiceAccount.ShouldBeTrue("an erasure naming the client's service account must not delete it");
+        found.ShouldNotBeNull("the token's subject is a user of the realm, the client's service account");
+        found.IsServiceAccount.ShouldBeTrue("an erasure naming the client's service account must not delete it");
         (await keycloak.UserStatusAsync(subject, cancellationToken)).ShouldBe(HttpStatusCode.OK);
     }
 
@@ -134,11 +134,11 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
 
             var found = await accounts.FindAsync(PersonId.From(user), cancellationToken);
 
-            found.HasValue.ShouldBeTrue("the user exists in the realm");
-            found.Value.HoldsStaffRole.ShouldBe(
+            found.ShouldNotBeNull("the user exists in the realm");
+            found.HoldsStaffRole.ShouldBe(
                 delegated,
                 "a realm-management client role, and only one, marks a delegated realm administrator");
-            found.Value.IsServiceAccount.ShouldBeFalse();
+            found.IsServiceAccount.ShouldBeFalse();
         }
         finally
         {

@@ -105,7 +105,7 @@ public class ErasureAlertMailRequestedV1ConsumerTests
     {
         var erasureAlertSettings = new ErasureAlertSettings
         {
-            OwnerAddress = owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner),
+            OwnerAddress = owner,
         };
 
         return new(erasureAlertSettings, mails, logger);

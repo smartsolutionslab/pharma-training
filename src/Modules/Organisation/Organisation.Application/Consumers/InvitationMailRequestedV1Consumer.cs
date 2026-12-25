@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Mail;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Contracts.Organisation;
 using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 
@@ -50,14 +51,12 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         Ensure.That(message.MembershipId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var found = await pharmacies.LoadAsync(message.ToPharmacyId(), cancellationToken);
-        if (!found.HasValue)
+        if (await pharmacies.LoadAsync(message.ToPharmacyId(), cancellationToken) is not { } pharmacy)
         {
             PharmacyGone(logger, message.MembershipId);
             return;
         }
 
-        var pharmacy = found.Value;
         var membership = message.ToMembershipId();
         if (pharmacy.Memberships.SingleOrDefault(m => m.Id == membership) is { Status: MembershipStatus.Invited } open
             && open.InvitationMailedFor == open.InvitationVersion)
@@ -68,9 +67,9 @@ public sealed partial class InvitationMailRequestedV1Consumer(
 
         var token = InvitationTokens.Next();
         var issued = pharmacy.IssueInvitationLink(membership, token, await clock.NowAsync(cancellationToken));
-        if (issued.IsFailure)
+        if (issued is IssueInvitationLinkError refused)
         {
-            switch (issued.Error)
+            switch (refused)
             {
                 case NoOpenInvitation notOpen:
                     NotOpen(logger, notOpen.Code, message.MembershipId);
@@ -89,12 +88,13 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         // Composed before the commit, so a missing web app address fails before anything is written.
         var link = links.LinkTo($"/invitations/accept#token={token.Value}");
         var invited = pharmacy.Memberships.Single(m => m.Id == membership);
+        if (invited is not { Email: { } address, InvitationExpiresAt: { } expiresAt })
+        {
+            throw new InvalidOperationException("An open invitation holds its address and its expiry.");
+        }
+
         var version = invited.InvitationVersion;
-        var mail = InvitationMails.Compose(
-            pharmacy.Name,
-            invited.Email!,
-            issued.Value,
-            link); // an open invitation holds its address
+        var mail = InvitationMails.Compose(pharmacy.Name, address, expiresAt, link);
 
         // A lost race throws, so Wolverine retries and the retry reloads the pharmacy; nothing is mailed for it.
         await unitOfWork.CommitAsync(cancellationToken);
@@ -133,9 +133,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         // changed since.
         try
         {
-            if (pharmacy.RecordInvitationMailed(
-                membership,
-                version).IsFailure || (await unitOfWork.TryCommitAsync(cancellationToken)).IsFailure)
+            if (pharmacy.RecordInvitationMailed(membership, version) is OpenInvitationError
+                || await unitOfWork.TryCommitAsync(cancellationToken) is LostRace)
             {
                 MailedButNotRecorded(logger, message.MembershipId, version.Value);
             }
@@ -162,13 +161,13 @@ public sealed partial class InvitationMailRequestedV1Consumer(
     {
         try
         {
-            if (pharmacy.WithdrawInvitationLink(membership, token).IsFailure)
+            if (pharmacy.WithdrawInvitationLink(membership, token) is OpenInvitationError)
             {
                 LinkAlreadyGone(logger, membership.Value);
                 return;
             }
 
-            if ((await unitOfWork.TryCommitAsync(CancellationToken.None)).IsSuccess) return;
+            if (await unitOfWork.TryCommitAsync(CancellationToken.None) is Unit) return;
 
             // A renewal, accept or revoke that won the race cleared the links itself; anything else left this one stored.
             if (await MovedOnAsync(pharmacy.Id, membership, version))
@@ -193,8 +192,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         InvitationVersion version)
     {
         var stored = await pharmacies.FindAsync(pharmacy, CancellationToken.None);
-        return !stored.HasValue
-            || !stored.Value.Memberships.Any(m => m.Id == membership && m.Status == MembershipStatus.Invited && m.InvitationVersion == version);
+        return stored is null
+            || !stored.Memberships.Any(m => m.Id == membership && m.Status == MembershipStatus.Invited && m.InvitationVersion == version);
     }
 
     private async Task<bool> StillHoldsThisLinkAsync(
@@ -205,8 +204,8 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         CancellationToken cancellationToken)
     {
         var stored = await pharmacies.FindAsync(pharmacy, cancellationToken);
-        return stored.HasValue
-            && stored.Value.Memberships.Any(m => m.Id == membership
+        return stored is not null
+            && stored.Memberships.Any(m => m.Id == membership
                 && m.Status == MembershipStatus.Invited
                 && m.InvitationVersion == version
                 && m.InvitationLinks.Any(link => link.Hash == issued));

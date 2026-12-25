@@ -32,14 +32,14 @@ public class InvitationMailedTests
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
 
         pharmacy.Membership(membership).InvitationVersion.ShouldBe(InvitationVersion.First);
-        pharmacy.RenewInvitation(
+        (pharmacy.RenewInvitation(
             membership,
             Timestamp.From(time.GetUtcNow().AddMinutes(10)),
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.RenewInvitation(
+            InvitationMailLimits.Default) is Unit).ShouldBeTrue();
+        (pharmacy.RenewInvitation(
             membership,
             Timestamp.From(time.GetUtcNow().AddMinutes(20)),
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is Unit).ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationVersion.ShouldBe(InvitationVersion.From(3));
         pharmacy.Membership(membership).InvitationVersion.Value.ShouldBe(3);
@@ -58,7 +58,7 @@ public class InvitationMailedTests
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
         pharmacy.ClearDomainEvents();
 
-        pharmacy.RecordInvitationMailed(membership, InvitationVersion.First).IsSuccess.ShouldBeTrue();
+        (pharmacy.RecordInvitationMailed(membership, InvitationVersion.First) is Unit).ShouldBeTrue();
 
         pharmacy.Membership(membership).InvitationMailedFor.ShouldBe(InvitationVersion.First);
         var raised = pharmacy.DomainEvents.OfType<InvitationMailed>().ShouldHaveSingleItem();
@@ -79,13 +79,13 @@ public class InvitationMailedTests
         switch (which)
         {
             case "renewed":
-                pharmacy.RenewInvitation(
+                (pharmacy.RenewInvitation(
                     membership,
                     Timestamp.From(time.GetUtcNow().AddMinutes(10)),
-                    InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+                    InvitationMailLimits.Default) is Unit).ShouldBeTrue();
                 break;
             case "revoked":
-                pharmacy.RevokeInvitation(membership).IsSuccess.ShouldBeTrue();
+                (pharmacy.RevokeInvitation(membership) is Unit).ShouldBeTrue();
                 break;
             default:
                 target = MembershipId.New();
@@ -94,7 +94,8 @@ public class InvitationMailedTests
 
         pharmacy.ClearDomainEvents();
 
-        pharmacy.RecordInvitationMailed(target, InvitationVersion.First).Error.Value.ShouldBeOfType<NoOpenInvitation>();
+        var recorded = pharmacy.RecordInvitationMailed(target, InvitationVersion.First);
+        recorded.ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>();
 
         pharmacy.Membership(membership).InvitationMailedFor.ShouldBeNull();
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -154,10 +155,10 @@ public class InvitationMailedTests
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             // The renewal lands on the consumer's own copy between the send and the mark, so the mark is refused.
-            pharmacy.RenewInvitation(
+            (pharmacy.RenewInvitation(
                 membership,
                 Timestamp.From(time.GetUtcNow().AddMinutes(10)),
-                InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+                InvitationMailLimits.Default) is Unit).ShouldBeTrue();
             return Task.CompletedTask;
         });
 
@@ -176,15 +177,15 @@ public class InvitationMailedTests
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.Invite(pharmacy, Anna.Value);
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
-        pharmacy.IssueInvitationLink(membership, token, Now()).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, Now()) is Timestamp).ShouldBeTrue();
         pharmacy.Stored(store);
 
         var found = await store.LoadByInvitationAsync(
             InvitationTokenHash.Of(token),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue();
-        found.Value.Membership(membership).InvitationLinks.ShouldHaveSingleItem().Hash.ShouldBe(InvitationTokenHash.Of(token));
+        found.ShouldNotBeNull();
+        found.Membership(membership).InvitationLinks.ShouldHaveSingleItem().Hash.ShouldBe(InvitationTokenHash.Of(token));
     }
 
     private static FrontendLinks Links()

@@ -41,8 +41,8 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
-        pharmacy.IssueInvitationLink(invitation, old, Timestamp.From(Start)).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default).ShouldSucceed();
+        (pharmacy.IssueInvitationLink(invitation, old, Timestamp.From(Start)) is Timestamp).ShouldBeTrue();
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromDays(daysOld) + TimeSpan.FromMinutes(10));
@@ -60,7 +60,7 @@ public class RenewInvitationTests
             NullLogger<RenewInvitationHandler>.Instance)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        renewed.IsSuccess.ShouldBeTrue();
+        (renewed is Unit).ShouldBeTrue();
         var raised = pharmacy.DomainEvents.OfType<MemberInvited>().SingleOrDefault();
         raised.ShouldNotBeNull("renewing raised no MemberInvited");
         raised.Membership.ShouldBe(invitation);
@@ -84,7 +84,7 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        renewed.IsSuccess.ShouldBeTrue();
+        (renewed is Unit).ShouldBeTrue();
         var requested = store.Published.ShouldHaveSingleItem().ShouldBeOfType<InvitationMailRequestedV1>();
         requested.MembershipId.ShouldBe(invitation.Value);
         requested.PharmacyId.ShouldBe(pharmacy.Id.Value);
@@ -103,7 +103,7 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        renewed.IsSuccess.ShouldBeTrue();
+        (renewed is Unit).ShouldBeTrue();
         pharmacy.Membership(invitation).InvitationLinks.ShouldBeEmpty();
     }
 
@@ -113,9 +113,9 @@ public class RenewInvitationTests
         var store = new InMemoryPharmacyStore();
         var pharmacy = TestPharmacies.Register(Owner);
         var revoked = TestPharmacies.Invite(pharmacy, "revoked@example.org");
-        pharmacy.RevokeInvitation(revoked).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(revoked) is Unit).ShouldBeTrue();
         var ended = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
-        pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(ended, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
         var elsewhere = TestPharmacies.Invite(
             TestPharmacies.Register(Owner, "Markt-Apotheke").Stored(store),
@@ -129,9 +129,9 @@ public class RenewInvitationTests
                 new RenewInvitation(pharmacy.Id, membership, Owner),
                 TestContext.Current.CancellationToken);
 
-            refused.IsSuccess.ShouldBeFalse($"{membership} was renewed");
-            refused.Error.Code.ShouldBe("organisation.no-open-invitation");
-            refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+            (refused is ApiError).ShouldBeTrue($"{membership} was renewed");
+            refused.ShouldBeRefused().Code.ShouldBe("organisation.no-open-invitation");
+            refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         }
 
         store.Commits.ShouldBe(0);
@@ -155,12 +155,12 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Ben),
             TestContext.Current.CancellationToken);
 
-        employee.IsSuccess.ShouldBeFalse("an employee renewed an invitation");
-        employee.Error.Code.ShouldBe("organisation.capability-missing");
-        employee.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
-        stranger.IsSuccess.ShouldBeFalse("a stranger renewed an invitation");
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        (employee is ApiError).ShouldBeTrue("an employee renewed an invitation");
+        employee.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        employee.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
+        (stranger is ApiError).ShouldBeTrue("a stranger renewed an invitation");
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Membership(invitation).InvitationExpiresAt.ShouldBe(before);
         store.Commits.ShouldBe(0);
     }
@@ -178,9 +178,9 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        lost.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
-        lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (lost is ApiError).ShouldBeTrue("the lost commit was answered as a success");
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
+        lost.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
@@ -196,7 +196,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var expiresAt = pharmacy.Membership(invitation).InvitationExpiresAt;
         var time = new FakeTimeProvider(Start);
@@ -214,10 +214,10 @@ public class RenewInvitationTests
             NullLogger<RenewInvitationHandler>.Instance)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("an invitation was renewed 4 minutes after its invite");
-        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
-        refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
+        (refused is ApiError).ShouldBeTrue("an invitation was renewed 4 minutes after its invite");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
         pharmacy.Membership(invitation).InvitationExpiresAt.ShouldBe(expiresAt);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -236,14 +236,14 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
-        pharmacy.Invite(
+            InvitationMailLimits.Default).ShouldSucceed();
+        (pharmacy.Invite(
             MembershipId.New(),
             EmailAddress.From("second@example.org"),
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start.AddDays(3)),
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
@@ -260,8 +260,8 @@ public class RenewInvitationTests
             logger)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
         warning.Message.ShouldContain(pharmacy.Id.Value.ToString());
         warning.Message.ShouldContain("2027-04-04");
@@ -282,7 +282,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(requestedAt),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
@@ -307,7 +307,7 @@ public class RenewInvitationTests
         warning.Message.ShouldContain(Start.ToString("O"));
         warning.Message.ShouldContain("the database's clock moved back");
         warning.Message.ShouldNotContain(Invitee.Value, Case.Insensitive);
-        renewed.IsSuccess.ShouldBeTrue();
+        (renewed is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -342,8 +342,8 @@ public class RenewInvitationTests
         var warning = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning)
             .ShouldHaveSingleItem("a request time ahead logged no warning when the pharmacy's daily cap refused the renewal");
         warning.Message.ShouldContain(invitation.Value.ToString());
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.too-many-invitations-today");
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-today");
         store.Commits.ShouldBe(0);
     }
 
@@ -358,7 +358,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start.AddMinutes(10).AddSeconds(-1)),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
@@ -376,7 +376,7 @@ public class RenewInvitationTests
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
         logger.Collector.GetSnapshot().ShouldNotContain(record => record.Level == LogLevel.Warning);
-        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
     }
 
     [Fact]
@@ -390,7 +390,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start.AddMinutes(4)));
         await using var services = new ServiceCollection()
@@ -409,9 +409,9 @@ public class RenewInvitationTests
         var refused = await ActivatorUtilities.CreateInstance<RenewInvitationHandler>(services)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("the cooldown ran on the host's clock, three days ahead of the database's");
-        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
+        (refused is ApiError).ShouldBeTrue("the cooldown ran on the host's clock, three days ahead of the database's");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(10));
         store.Commits.ShouldBe(0);
     }
 
@@ -428,13 +428,13 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
 
         var renewed = await Handler(store, new FakeTimeProvider(Start.AddMinutes(10)))
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Anna), TestContext.Current.CancellationToken);
 
-        renewed.IsSuccess.ShouldBeTrue();
+        (renewed is Unit).ShouldBeTrue();
         var sender = store.StoredSenders.ShouldHaveSingleItem("the renewal stored no sender");
         sender.Id.ShouldBe(Anna, "the renewal counted on who invited, not on who renewed");
         sender.MailsThatDay.Value.ShouldBe(1);
@@ -454,17 +454,17 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         store.StoredRecipients.Add(StoredRecipients.MailedAt(Invitee, Timestamp.From(Start.AddMinutes(8))));
 
         var refused = await Handler(store, new FakeTimeProvider(Start.AddMinutes(10)))
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("an address another pharmacy mailed 2 minutes ago was mailed again by a renewal");
-        refused.Error.Code.ShouldBe("organisation.recipient-mailed-recently");
-        refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(18));
+        (refused is ApiError).ShouldBeTrue("an address another pharmacy mailed 2 minutes ago was mailed again by a renewal");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.recipient-mailed-recently");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(Start.AddMinutes(18));
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
         store.StoredSenders.ShouldBeEmpty();
@@ -481,7 +481,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         store.StoredSenders.Add(InvitationSender.FirstMailed(Owner, Timestamp.From(Start)));
         var capOfOne = new RecipientAndSenderMailLimits(
@@ -491,9 +491,9 @@ public class RenewInvitationTests
         var refused = await Handler(store, new FakeTimeProvider(Start.AddMinutes(10)), capOfOne)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse("a sender capped at one mail a day renewed a second");
-        refused.Error.Code.ShouldBe("organisation.too-many-invitations-sent-today");
-        refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
+        (refused is ApiError).ShouldBeTrue("a sender capped at one mail a day renewed a second");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.too-many-invitations-sent-today");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.TooManyRequests);
         var expected = new DateTimeOffset(
             2027,
             4,
@@ -502,7 +502,7 @@ public class RenewInvitationTests
             0,
             0,
             TimeSpan.Zero);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
+        refused.ShouldBeRefused().ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
         store.StoredSenders.ShouldHaveSingleItem().MailsThatDay.Value.ShouldBe(1);
@@ -520,14 +520,14 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         store.StoredRecipients.Add(StoredRecipients.MailedAt(Invitee, Timestamp.From(Start.AddMinutes(8))));
 
         var refused = await Handler(store, new FakeTimeProvider(Start.AddMinutes(12)))
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("organisation.recipient-mailed-recently");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.recipient-mailed-recently");
         store.Rollbacks.ShouldBe(1, "a refusal left its held rows to the end of the scope");
         store.Commits.ShouldBe(0);
     }
@@ -543,7 +543,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         store.StoredRecipients.Add(StoredRecipients.MailedAt(Invitee, Timestamp.From(Start)));
         var capOfOne = new RecipientAndSenderMailLimits(
@@ -554,8 +554,8 @@ public class RenewInvitationTests
         var refused = await Handler(store, new FakeTimeProvider(Start.AddMinutes(4)), capOfOne)
             .HandleAsync(new RenewInvitation(pharmacy.Id, invitation, Owner), TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
-        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        (refused is ApiError).ShouldBeTrue();
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
     }
 
     // #513, owner decision 2: a renewal mails the address again as an invite does, so it is refused alike while the
@@ -567,7 +567,7 @@ public class RenewInvitationTests
         var erased = PersonId.From(Guid.CreateVersion7());
         var pharmacy = TestPharmacies.Register(Owner);
         var former = AcceptAs(pharmacy, erased, Invitee);
-        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         var invitation = TestPharmacies.Invite(pharmacy, Invitee.Value, TestPharmacies.RegisteredAt.PlusDays(2));
         pharmacy.Stored(store);
         store.StoredErasures.Add(Erasure.Request(ErasureId.New(), erased, Anna, Timestamp.From(Start.AddMinutes(-5))));
@@ -577,9 +577,9 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("a renewal to an address whose erasure is pending was accepted");
-        refused.Error.Code.ShouldBe("organisation.erasure-pending");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue("a renewal to an address whose erasure is pending was accepted");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-pending");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(invitation).InvitationVersion.ShouldBe(version);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -601,9 +601,9 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        refused.IsFailure.ShouldBeTrue("a renewal whose hold timed out was saved");
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (refused is ApiError).ShouldBeTrue("a renewal whose hold timed out was saved");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(invitation).InvitationVersion.ShouldBe(version);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -622,7 +622,7 @@ public class RenewInvitationTests
             JobFunction.Pta,
             MembershipRole.Employee,
             Timestamp.From(Start),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(4));
@@ -631,7 +631,7 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        refused.Error.Code.ShouldBe("organisation.invitation-renewed-too-soon");
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.invitation-renewed-too-soon");
         store.Rollbacks.ShouldBe(1, "the refusal left the address's hold to the end of the scope");
         store.Commits.ShouldBe(0);
     }
@@ -650,7 +650,7 @@ public class RenewInvitationTests
             new RenewInvitation(pharmacy.Id, invitation, Owner),
             TestContext.Current.CancellationToken);
 
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
         store.Rollbacks.ShouldBe(1, "the lost race left the address's hold to the end of the scope");
     }
 
@@ -662,20 +662,20 @@ public class RenewInvitationTests
     {
         var token = Token();
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
+        (pharmacy.AcceptInvitation(
             token,
             person,
             DisplayName.From("Erika Erased"),
             address,
-            TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            TestPharmacies.RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 

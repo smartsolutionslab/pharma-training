@@ -7,4 +7,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 public sealed record RevokeInvitation(
     PharmacyId Pharmacy,
     MembershipId Membership,
-    PersonId By) : ICommand<Result<Unit, ApiError>>;
+    PersonId By) : ICommand<Result<Unit>>;

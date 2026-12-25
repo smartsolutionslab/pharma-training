@@ -47,7 +47,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             sent.Add(mail);
             addressesAtSend.Add([.. store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person == person).Select(m => (EmailAddress?)m.Email)]);
         }), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
-        accounts.FindAsync(Arg.Any<PersonId>(), Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+        accounts.FindAsync(Arg.Any<PersonId>(), Arg.Any<CancellationToken>()).Returns((Account?)null);
     }
 
     [Fact]
@@ -267,10 +267,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var erasure = StoredErasure();
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
-            Option<EmailAddress>.Some(address),
+            address,
             IsServiceAccount: false,
             HoldsStaffRole: false);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
 
         await Consumer().HandleAsync(
             new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value),
@@ -297,10 +297,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         if (accountExists)
         {
             var account = new Account(
-                Option<EmailAddress>.None,
+                null,
                 IsServiceAccount: false,
                 HoldsStaffRole: false);
-            accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+            accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         }
 
         await Consumer().HandleAsync(
@@ -373,10 +373,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var erasure = StoredErasure();
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
-            Option<EmailAddress>.Some(address),
+            address,
             IsServiceAccount: false,
             HoldsStaffRole: false);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
 
         await Consumer().HandleAsync(
@@ -416,10 +416,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var erasure = StoredErasure();
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
-            Option<EmailAddress>.Some(address),
+            address,
             IsServiceAccount: false,
             HoldsStaffRole: false);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
 
         await Consumer().HandleAsync(
@@ -509,7 +509,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var setup = ReleasedPersonWithTwoAddresses();
         var stranger = TestPharmacies.Register(Owner, "Rosen-Apotheke");
         var revoked = TestPharmacies.Invite(stranger, setup.First.Value);
-        stranger.RevokeInvitation(revoked).IsSuccess.ShouldBeTrue();
+        (stranger.RevokeInvitation(revoked) is Unit).ShouldBeTrue();
         var open = TestPharmacies.Invite(stranger, setup.Second.Value);
         stranger.Stored(store);
 
@@ -535,7 +535,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var setup = ReleasedPersonWithTwoAddresses();
         var other = PersonId.From(Guid.CreateVersion7());
         var othersMembership = AcceptAs(setup.Home, other, setup.First, "Quentin Other");
-        setup.Home.EndMembership(othersMembership, TestPharmacies.RegisteredAt.PlusDays(2)).IsSuccess.ShouldBeTrue();
+        (setup.Home.EndMembership(othersMembership, TestPharmacies.RegisteredAt.PlusDays(2)) is Unit).ShouldBeTrue();
         setup.Home.ClearDomainEvents();
 
         await Consumer().HandleAsync(
@@ -592,15 +592,15 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var home = TestPharmacies.Register(Owner, "Stadt-Apotheke");
         var homeMembership = TestPharmacies.AddMember(home, person, MembershipRole.Employee, name: "Erika Erased");
         var first = home.Membership(homeMembership).Email!;
-        home.EndMembership(homeMembership, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (home.EndMembership(homeMembership, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         home.Stored(store);
 
         var elsewhere = TestPharmacies.Register(Owner, "Markt-Apotheke");
         var second = EmailAddress.From($"erika-{person.Value:N}@example.net");
         var secondMembership = AcceptAs(elsewhere, person, second, "Erika Erased");
-        elsewhere.EndMembership(secondMembership, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (elsewhere.EndMembership(secondMembership, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         var revokedInvitation = TestPharmacies.Invite(elsewhere, first.Value);
-        elsewhere.RevokeInvitation(revokedInvitation).IsSuccess.ShouldBeTrue();
+        (elsewhere.RevokeInvitation(revokedInvitation) is Unit).ShouldBeTrue();
         elsewhere.Stored(store);
 
         store.StoredRecipients.Add(StoredRecipients.MailedAt(first, TestPharmacies.RegisteredAt));
@@ -618,20 +618,20 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
+        (pharmacy.AcceptInvitation(
             token,
             person,
             DisplayName.From(name),
             address,
-            TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            TestPharmacies.RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 

@@ -96,9 +96,9 @@ public class RegisterPharmacyEndpointTests
     {
         var handler = new RegisterPharmacyHandler(store, store, store, new FakeTimeProvider(Start));
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>())
             .Returns(call => handler.HandleAsync(
-                (RegisterPharmacy)call.ArgAt<ICommand<Result<Guid, ApiError>>>(0),
+                (RegisterPharmacy)call.ArgAt<ICommand<Result<Guid>>>(0),
                 call.ArgAt<CancellationToken>(1)));
         return dispatcher;
     }

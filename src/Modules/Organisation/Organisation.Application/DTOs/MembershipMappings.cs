@@ -35,14 +35,16 @@ public static class MembershipMappings
         {
             Ensure.That(membership).IsNotNull();
 
-            if (membership.Status != MembershipStatus.Invited || membership.InvitationExpiresAt is not { } expiresAt)
+            if (membership.Status != MembershipStatus.Invited
+                || membership.Email is not { } email
+                || membership.InvitationExpiresAt is not { } expiresAt)
             {
                 throw new UnreachableException($"Membership {membership.Id.Value} is {membership.Status}, not an invitation.");
             }
 
             return new PharmacyInvitationDto(
                 membership.Id.Value,
-                membership.Email!.Value, // an invitation holds its address; only a closed membership's is forgotten
+                email.Value,
                 membership.JobFunction.ToDto(),
                 membership.Role.ToDto(),
                 expiresAt.Value);

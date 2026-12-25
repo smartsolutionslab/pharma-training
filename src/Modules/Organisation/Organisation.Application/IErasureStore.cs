@@ -13,12 +13,12 @@ public interface IErasureStore
     void Add(Erasure erasure);
 
     /// <summary>The erasure, for a command: what it changes is saved when the unit of work commits.</summary>
-    Task<Option<Erasure>> LoadAsync(
+    Task<Erasure?> LoadAsync(
         ErasureId id,
         CancellationToken cancellationToken);
 
     /// <summary>The erasure with its steps as it is stored, for a query: nothing that changes it is saved.</summary>
-    Task<Option<Erasure>> FindAsync(
+    Task<Erasure?> FindAsync(
         ErasureId id,
         CancellationToken cancellationToken);
 
@@ -27,7 +27,7 @@ public interface IErasureStore
     /// accepting an invitation or registering a pharmacy is refused while there is one (#513). Call
     /// <see cref="HoldPersonAsync"/> first.
     /// </summary>
-    Task<Option<Erasure>> FindPendingForAsync(
+    Task<Erasure?> FindPendingForAsync(
         PersonId person,
         CancellationToken cancellationToken);
 

@@ -63,21 +63,17 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
         Ensure.That(now).IsNotNull();
         Ensure.That(cap).IsNotNull();
 
-        var counted = UtcDay.CountingDay(now, MailDay);
-        if (!counted.HasValue)
+        if (UtcDay.CountingDay(now, MailDay) is not { } counted)
         {
             MailDay = UtcDay.Of(now);
             MailsThatDay = InvitationMailCount.Zero.Next();
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
-        if (MailsThatDay.Value >= cap.Value)
-        {
-            return Failure(InvitationSenderErrors.TooManyToday(Id, counted.Value.Next().Start, now));
-        }
+        if (MailsThatDay.Value >= cap.Value) return InvitationSenderErrors.TooManyToday(Id, counted.Next().Start, now);
 
         MailsThatDay = MailsThatDay.Next();
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -85,7 +81,7 @@ public sealed class InvitationSender : AggregateRoot<PersonId>
     /// a hand-edited row, or a database clock that moved back (a failover or a restore), stores one: it is discarded and
     /// today's tally starts afresh, and the caller reports it.
     /// </summary>
-    public Option<UtcDay> MailDayBeyondTomorrow(Timestamp now)
+    public UtcDay? MailDayBeyondTomorrow(Timestamp now)
     {
         Ensure.That(now).IsNotNull();
 

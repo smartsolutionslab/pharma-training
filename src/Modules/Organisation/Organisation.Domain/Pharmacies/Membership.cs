@@ -132,29 +132,26 @@ public sealed class Membership : Entity<MembershipId>
     /// the stored request time lies a cooldown or more beyond <paramref name="now"/>, which is not trusted (the recipient
     /// rule's predicate, docs/adr/0004), so no faulty instant blocks renewing for more than two cooldowns.
     /// </summary>
-    internal Option<Timestamp> RenewableFrom(
+    internal Timestamp? RenewableFrom(
         Timestamp now,
         RenewCooldown cooldown)
     {
         if (InvitationRequestedAt is { } requestedAt && requestedAt < now.Plus(cooldown.Value))
         {
-            return Option<Timestamp>.Some(requestedAt.Plus(cooldown.Value));
+            return requestedAt.Plus(cooldown.Value);
         }
 
-        return Option<Timestamp>.None;
+        return null;
     }
 
     /// <summary>The stored request time when it lies a cooldown or more beyond <paramref name="now"/>; none otherwise.</summary>
-    internal Option<Timestamp> RequestedBeyondCooldown(
+    internal Timestamp? RequestedBeyondCooldown(
         Timestamp now,
         RenewCooldown cooldown)
     {
-        if (InvitationRequestedAt is { } requestedAt && requestedAt >= now.Plus(cooldown.Value))
-        {
-            return Option<Timestamp>.Some(requestedAt);
-        }
+        if (InvitationRequestedAt is { } requestedAt && requestedAt >= now.Plus(cooldown.Value)) return requestedAt;
 
-        return Option<Timestamp>.None;
+        return null;
     }
 
     internal void RenewInvitation(
