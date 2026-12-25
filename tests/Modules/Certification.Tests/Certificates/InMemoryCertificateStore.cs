@@ -57,9 +57,7 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
     public Task<Certificate?> LoadAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Stored.FirstOrDefault(certificate => certificate.Id == id) is { } found
-            ? (Certificate?)found
-            : (Certificate?)null);
+        Task.FromResult(Stored.FirstOrDefault(certificate => certificate.Id == id));
 
     public Task<Certificate?> FindAsync(
         CertificateId id,
@@ -70,10 +68,7 @@ internal sealed class InMemoryCertificateStore : ICertificateStore, ICertificati
         CancellationToken cancellationToken)
     {
         VerificationLookups++;
-        var found = Stored.SingleOrDefault(certificate => certificate.VerificationCode == code);
-        if (found is null) return Task.FromResult((Certificate?)null);
-
-        return Task.FromResult((Certificate?)found);
+        return Task.FromResult(Stored.SingleOrDefault(certificate => certificate.VerificationCode == code));
     }
 
     /// <summary>

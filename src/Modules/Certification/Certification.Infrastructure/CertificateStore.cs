@@ -28,30 +28,21 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
-            cancellationToken) is { } certificate
-            ? certificate
-            : null;
+            cancellationToken);
 
     public async Task<Certificate?> FindAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
-            cancellationToken) is { } certificate
-            ? certificate
-            : null;
+            cancellationToken);
 
     public async Task<Certificate?> FindByVerificationCodeAsync(
         VerificationCode code,
-        CancellationToken cancellationToken)
-    {
-        var certificate = await context.Set<Certificate>()
-            .AsNoTracking()
-            .SingleOrDefaultAsync(candidate => candidate.VerificationCode == code, cancellationToken);
-        if (certificate is null) return null;
-
-        return certificate;
-    }
+        CancellationToken cancellationToken) =>
+        await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
+            certificate => certificate.VerificationCode == code,
+            cancellationToken);
 
     public async Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(
         PharmacyId pharmacy,

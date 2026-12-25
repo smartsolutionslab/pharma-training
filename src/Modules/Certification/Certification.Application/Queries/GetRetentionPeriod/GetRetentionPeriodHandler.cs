@@ -33,8 +33,10 @@ public sealed class GetRetentionPeriodHandler(
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access is ApiError error) return error;
-
-        return (await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto();
+        return access switch
+        {
+            ApiError error => error,
+            Unit => (await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto(),
+        };
     }
 }

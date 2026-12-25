@@ -24,9 +24,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICertifi
     public Task<CourseVersion?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version) is { } found
-            ? (CourseVersion?)found
-            : (CourseVersion?)null);
+        Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version));
 
     public Task PublishAsync(IntegrationEvent integrationEvent) => Task.CompletedTask;
 

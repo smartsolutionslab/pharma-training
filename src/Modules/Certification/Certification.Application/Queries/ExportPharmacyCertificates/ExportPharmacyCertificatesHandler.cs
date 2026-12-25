@@ -46,12 +46,16 @@ public sealed class ExportPharmacyCertificatesHandler(
             pharmacy,
             Capability.ExportCertificates,
             cancellationToken);
-        if (access is ApiError error) return error;
 
-        return ExportPeriod.Of(query.From, query.To) switch
+        // The period is judged only for a caller who may export.
+        return access switch
         {
-            ApiError periodError => periodError,
-            ExportPeriod period => await ExportAsync(pharmacy, period, cancellationToken),
+            ApiError error => error,
+            Unit => ExportPeriod.Of(query.From, query.To) switch
+            {
+                ApiError error => error,
+                ExportPeriod period => await ExportAsync(pharmacy, period, cancellationToken),
+            },
         };
     }
 

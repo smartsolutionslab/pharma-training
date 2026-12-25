@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Certificates;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Memberships;
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Domain.Retention;
 
@@ -36,9 +37,20 @@ public sealed partial class SetRetentionPeriodHandler(
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access is ApiError error) return error;
+        return access switch
+        {
+            ApiError error => error,
+            Unit => await SetAsync(pharmacy, command.Years, caller, cancellationToken),
+        };
+    }
 
-        if (command.Years.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
+    private async Task<Result<Unit>> SetAsync(
+        PharmacyId pharmacy,
+        RequestedRetentionYears requested,
+        PersonId caller,
+        CancellationToken cancellationToken)
+    {
+        if (requested.Value is not { } years || !RetentionPeriod.TryFrom(years, out var period))
         {
             return RetentionFailures.InvalidPeriod();
         }

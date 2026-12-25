@@ -21,10 +21,10 @@ public sealed class VerifyCertificateHandler(
 
         if (!VerificationCode.TryFrom(query.Code, out var code)) return VerificationFailures.NotVerifiable();
 
-        var certificate = await certificates.FindByVerificationCodeAsync(code, cancellationToken);
-        if (certificate is not { } certificateValue) return VerificationFailures.NotVerifiable();
+        var found = await certificates.FindByVerificationCodeAsync(code, cancellationToken);
+        if (found is not { } certificate) return VerificationFailures.NotVerifiable();
 
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
-        return certificateValue.ToVerificationDto(today);
+        return certificate.ToVerificationDto(today);
     }
 }

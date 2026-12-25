@@ -63,9 +63,7 @@ public sealed class MembershipStore(CertificationDbContext context) : IMembershi
             .OrderByDescending(membership => membership.StartedAt)
             .ThenByDescending(membership => membership.Id)
             .Select(membership => membership.HolderName)
-            .FirstOrDefaultAsync(cancellationToken) is { } name
-            ? name
-            : null;
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Membership>> OfPersonAsync(
         PersonId person,

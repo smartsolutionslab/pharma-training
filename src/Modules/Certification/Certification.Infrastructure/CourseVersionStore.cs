@@ -24,7 +24,5 @@ public sealed class CourseVersionStore(CertificationDbContext context) : ICourse
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>().AsNoTracking().SingleOrDefaultAsync(
             stored => stored.Id == version,
-            cancellationToken) is { } found
-            ? found
-            : null;
+            cancellationToken);
 }

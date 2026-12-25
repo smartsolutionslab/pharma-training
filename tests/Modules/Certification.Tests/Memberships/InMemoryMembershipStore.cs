@@ -70,9 +70,7 @@ internal sealed class InMemoryMembershipStore : IMembershipStore, ICertification
             .Where(membership => membership.Person == person)
             .OrderByDescending(membership => membership.StartedAt.Value)
             .ThenByDescending(membership => membership.Id.Value)
-            .FirstOrDefault() is { HolderName: { } name }
-            ? (HolderName?)name
-            : (HolderName?)null);
+            .FirstOrDefault()?.HolderName);
 
     public Task<IReadOnlyList<Membership>> OfPersonAsync(
         PersonId person,
