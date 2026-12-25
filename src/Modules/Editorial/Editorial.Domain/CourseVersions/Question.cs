@@ -117,10 +117,7 @@ public sealed class Question : Entity<QuestionId>
     internal CourseVersionWorkflowError? Defect(QuestionId id)
     {
         var correct = options.Count(option => option.Correctness == Correctness.Correct);
-        if (options.Count < 2)
-        {
-            return CourseVersionErrors.Workflow.TooFewAnswers(id);
-        }
+        if (options.Count < 2) return CourseVersionErrors.Workflow.TooFewAnswers(id);
 
         if (Type == QuestionType.SingleChoice && correct != 1)
         {

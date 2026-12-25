@@ -23,7 +23,7 @@ public class RemoveThumbnailTests
             new RemoveThumbnail(version.Id),
             TestContext.Current.CancellationToken);
 
-        (removed is Unit).ShouldBeTrue(removed.IsFailure ? removed.Error.Code : string.Empty);
+        removed.ShouldSucceed();
         version.Thumbnail.ShouldBeNull();
         store.Commits.ShouldBe(1);
     }
@@ -39,8 +39,8 @@ public class RemoveThumbnailTests
             new RemoveThumbnail(version.Id),
             TestContext.Current.CancellationToken);
 
-        (first is Unit).ShouldBeTrue(first.IsFailure ? first.Error.Code : string.Empty);
-        (second is Unit).ShouldBeTrue(second.IsFailure ? second.Error.Code : string.Empty);
+        first.ShouldSucceed();
+        second.ShouldSucceed();
         version.Thumbnail.ShouldBeNull();
     }
 
@@ -52,7 +52,7 @@ public class RemoveThumbnailTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            removed.IsFailure ? removed.Error : null,
+            removed.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
@@ -69,7 +69,7 @@ public class RemoveThumbnailTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            removed.IsFailure ? removed.Error : null,
+            removed.ShouldBeRefused(),
             "editorial.not-a-draft",
             HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
@@ -89,7 +89,7 @@ public class RemoveThumbnailTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            removed.IsFailure ? removed.Error : null,
+            removed.ShouldBeRefused(),
             "editorial.course-version-changed",
             HttpStatusCode.Conflict);
     }

@@ -28,10 +28,7 @@ public sealed class TestDraftEndpoints : IEndpoint
             "/course-versions/{id:guid}/test-draft",
             async (Guid id, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<EditorialTestDraftDto, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 return (await dispatcher.SendAsync(
                     new ApplyAiTestDraft(id.ToCourseVersionId()),

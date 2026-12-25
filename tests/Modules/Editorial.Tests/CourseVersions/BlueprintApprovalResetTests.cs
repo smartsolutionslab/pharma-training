@@ -38,9 +38,12 @@ public class BlueprintApprovalResetTests
         var drafted = version.ApplyAiTestDraft(
             [MultipleChoice(chapter)],
             QuestionId.New,
-            AnswerOptionId.New).Value.ShouldHaveSingleItem();
+            AnswerOptionId.New).ShouldSucceed().ShouldHaveSingleItem();
         Approve(version, drafted, Approver, ApproversName);
-        var unreviewed = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var unreviewed = version.AddQuestion(
+            QuestionId.New(),
+            SingleChoice(chapter),
+            AnswerOptionId.New).ShouldSucceed();
         var before = Contents(version);
         version.Questions.Single(question => question.Id == drafted).Provenance.ShouldBe(Provenance.AiDrafted);
         version.Questions.Select(question => question.Review).ShouldBe([ReviewState.Approved, ReviewState.Approved, ReviewState.Unreviewed]);
@@ -85,7 +88,7 @@ public class BlueprintApprovalResetTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         next.Questions.ShouldNotBeEmpty();
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
 
@@ -107,7 +110,7 @@ public class BlueprintApprovalResetTests
         var refused = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 
         (refused is CourseVersionWorkflowError).ShouldBeTrue("a version whose settings changed after its questions were approved was published unreviewed");
-        refused.Error.Value.ShouldBeOfType<QuestionNotApproved>().Code.ShouldBe("editorial.question-not-approved");
+        refused.ShouldBeRefused().Value.ShouldBeOfType<QuestionNotApproved>().Code.ShouldBe("editorial.question-not-approved");
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         Approve(version, question, Reviewer, ReviewersName);
         (version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now) is Unit).ShouldBeTrue();
@@ -151,7 +154,7 @@ public class BlueprintApprovalResetTests
         var set = version.SetBlueprint(same, Author);
 
         (set is DomainError).ShouldBeTrue();
-        set.Error.ShouldBeOfType<NotADraft>().Code.ShouldBe("editorial.not-a-draft");
+        set.ShouldBeRefused().ShouldBeOfType<NotADraft>().Code.ShouldBe("editorial.not-a-draft");
         Approvals(version).ShouldBe(approvals);
         version.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
     }
@@ -187,7 +190,7 @@ public class BlueprintApprovalResetTests
     private static CourseVersion DraftWithTwoApprovedQuestions()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         Approve(version, second, Approver, ApproversName);
         return version;
     }
@@ -198,7 +201,7 @@ public class BlueprintApprovalResetTests
         QuestionId question,
         PersonId editor,
         ReviewerName name) =>
-        version.ApproveQuestion(question, editor, name, Now).IsSuccess.ShouldBeTrue();
+        version.ApproveQuestion(question, editor, name, Now).ShouldSucceed();
 
     private static IReadOnlyList<string> Contents(CourseVersion version) =>
         [.. version.Questions.Select(question =>

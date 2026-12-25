@@ -5,9 +5,9 @@ using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.ListCourseVersionReturns;
 
 public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions)
-    : IQueryHandler<ListCourseVersionReturns, Result<PagedResult<EditorialCourseVersionReturnDto>, ApiError>>
+    : IQueryHandler<ListCourseVersionReturns, Result<PagedResult<EditorialCourseVersionReturnDto>>>
 {
-    public async Task<Result<PagedResult<EditorialCourseVersionReturnDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<EditorialCourseVersionReturnDto>>> HandleAsync(
         ListCourseVersionReturns query,
         CancellationToken cancellationToken)
     {

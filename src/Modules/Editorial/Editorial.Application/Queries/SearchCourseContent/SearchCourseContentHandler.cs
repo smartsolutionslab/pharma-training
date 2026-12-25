@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 /// the index is asked, then answers the index's hits in its order, nearest first.
 /// </summary>
 public sealed class SearchCourseContentHandler(ICourseContentIndex index)
-    : IQueryHandler<SearchCourseContent, Result<EditorialCourseContentSearchDto, ApiError>>
+    : IQueryHandler<SearchCourseContent, Result<EditorialCourseContentSearchDto>>
 {
-    public async Task<Result<EditorialCourseContentSearchDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialCourseContentSearchDto>> HandleAsync(
         SearchCourseContent query,
         CancellationToken cancellationToken)
     {

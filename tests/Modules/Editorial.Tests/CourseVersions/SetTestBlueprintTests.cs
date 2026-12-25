@@ -84,7 +84,7 @@ public class SetTestBlueprintTests
     public async Task A_count_below_the_questions_held_removes_none()
     {
         var version = DraftWithQuestion(out var chapter, out var first);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(version);
         var blueprint = Blueprint(1, 80, 12);
 
@@ -101,8 +101,8 @@ public class SetTestBlueprintTests
         var set = await SetAsync(CourseVersionId.New(), Blueprint(5, 70, 24));
 
         (set is ApiError).ShouldBeTrue();
-        set.Error.Code.ShouldBe("editorial.course-version-not-found");
-        set.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         await unitOfWork.DidNotReceive().TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
@@ -119,8 +119,8 @@ public class SetTestBlueprintTests
         var set = await SetAsync(version.Id, Blueprint(5, 70, 24));
 
         (set is ApiError).ShouldBeTrue();
-        set.Error.Code.ShouldBe("editorial.not-a-draft");
-        set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        set.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Blueprint.ShouldBe(before);
         await unitOfWork.DidNotReceive().TryCommitAsync(Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -136,9 +136,9 @@ public class SetTestBlueprintTests
         var set = await SetAsync(version.Id, Blueprint(5, 70, 24));
 
         (set is ApiError).ShouldBeTrue();
-        set.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        set.Error.Code.ShouldBe("editorial.course-version-changed");
-        set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     /// <summary>The reset names the editor the command carries, who need not be the one who approved (#246).</summary>
@@ -165,7 +165,7 @@ public class SetTestBlueprintTests
         int validityMonths) =>
         new(QuestionCount.From(questions), ScorePercent.From(passingScore), RecurrenceInterval.From(validityMonths));
 
-    private Task<Result<Unit, ApiError>> SetAsync(
+    private Task<Result<Unit>> SetAsync(
         CourseVersionId version,
         TestBlueprint blueprint) =>
         new SetTestBlueprintHandler(store, unitOfWork).HandleAsync(

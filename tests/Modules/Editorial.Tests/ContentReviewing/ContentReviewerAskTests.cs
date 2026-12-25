@@ -237,7 +237,7 @@ public partial class ContentReviewerAskTests
                 ContentReviewAnswerKind.Readability,
                 "Der Satz „Hände vor und nach …“ ist zu lang."),
         ];
-        result.Value.Hints.ShouldBe(expected);
+        result.ShouldSucceed().Hints.ShouldBe(expected);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public partial class ContentReviewerAskTests
         var result = await AskAsync(model, version);
 
         (result is ContentReviewAnswer).ShouldBeTrue();
-        result.Value.Hints.ShouldBeEmpty();
+        result.ShouldSucceed().Hints.ShouldBeEmpty();
     }
 
     [Theory]
@@ -394,20 +394,23 @@ public partial class ContentReviewerAskTests
     }
 
     internal static void Malformed<TValue>(
-        Result<TValue, ApiError> result,
+        Result<TValue> result,
         ContentReviewDefect defect)
         where TValue : notnull
     {
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.ai-review-malformed");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
-        result.Error.ShouldBeOfType<AiReviewMalformed>().Defect.ShouldBe(defect);
+        result.ShouldBeRefused();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.ai-review-malformed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadGateway);
+        result.ShouldBeRefused().ShouldBeOfType<AiReviewMalformed>().Defect.ShouldBe(defect);
     }
 
-    private static Task<Result<ContentReviewAnswer, ApiError>> AskAsync(
+    private static Task<Result<ContentReviewAnswer>> AskAsync(
         FakeChatClient model,
         CourseVersion version) =>
-        ContentReviewer.AskAsync(model, ContentReviewRequest.For(version).Value, TestContext.Current.CancellationToken);
+        ContentReviewer.AskAsync(
+            model,
+            ContentReviewRequest.For(version).ShouldSucceed(),
+            TestContext.Current.CancellationToken);
 
     private static JsonElement Chapters(string user)
     {

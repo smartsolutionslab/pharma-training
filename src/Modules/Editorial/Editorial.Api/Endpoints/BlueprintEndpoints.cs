@@ -25,27 +25,25 @@ public sealed class BlueprintEndpoints : IEndpoint
             "/course-versions/{id:guid}/blueprint",
             async (Guid id, EditorialBlueprintRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
-                var blueprint = Blueprint(request);
-                if (blueprint is ApiError error) return Result<Unit, ApiError>.Failure(error).ToHttpResult();
-
-                return (await dispatcher.SendAsync(
-                    new SetTestBlueprint(id.ToCourseVersionId(), blueprint.Value, editor),
-                    cancellationToken)).ToHttpResult();
+                return Blueprint(request) switch
+                {
+                    ApiError error => error.ToProblem(),
+                    TestBlueprint blueprint => (await dispatcher.SendAsync(
+                        new SetTestBlueprint(id.ToCourseVersionId(), blueprint, editor),
+                        cancellationToken)).ToHttpResult(),
+                };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
     /// <summary>The blueprint the caller sent, as values, or the first of its values out of range or missing, or what the blueprint refuses.</summary>
-    private static Result<TestBlueprint, ApiError> Blueprint(EditorialBlueprintRequest request)
+    private static Result<TestBlueprint> Blueprint(EditorialBlueprintRequest request)
     {
         if (!request.TryToQuestionCount(out var count)) return CourseVersionFailures.InvalidQuestionCount();
 
@@ -54,6 +52,6 @@ public sealed class BlueprintEndpoints : IEndpoint
         if (!request.TryToRecurrenceInterval(out var validity)) return CourseVersionFailures.InvalidValidity();
 
         // The domain decides how few questions a test may have.
-        return TestBlueprint.TryCreate(count, score, validity).MapError(CourseVersionFailures.From);
+        return TestBlueprint.TryCreate(count, score, validity).WithApiErrors();
     }
 }

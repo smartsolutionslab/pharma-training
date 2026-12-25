@@ -103,7 +103,7 @@ public static class ThumbnailUploads
     /// directly, not created by a server-side copy, with no content disposition or encoding of the uploader's, and whose
     /// own first 12 bytes are the type's. Answers the thumbnail's type.
     /// </summary>
-    public static async Task<Result<ThumbnailType, ApiError>> AcceptAsync(
+    public static async Task<Result<ThumbnailType>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
         CourseVersionId version,
@@ -124,9 +124,11 @@ public static class ThumbnailUploads
             expected,
             CourseVersionFailures.ThumbnailNotAccepted(),
             cancellationToken);
-        if (accepted is ApiError error) return error;
-
-        return type;
+        return accepted switch
+        {
+            ApiError error => error,
+            StoredBlob => type,
+        };
     }
 
     private static bool StartsAsTheTypeDoes(

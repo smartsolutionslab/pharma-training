@@ -245,9 +245,9 @@ public class RepublishCourseVersionsTests
         var republished = await RepublishAsync();
 
         (republished is EditorialRepublishedEventsDto).ShouldBeTrue();
-        republished.Value.CourseVersions.ShouldBe(3);
-        republished.Value.TestDefinitions.ShouldBe(3);
-        republished.Value.Retirements.ShouldBe(1);
+        republished.ShouldSucceed().CourseVersions.ShouldBe(3);
+        republished.ShouldSucceed().TestDefinitions.ShouldBe(3);
+        republished.ShouldSucceed().Retirements.ShouldBe(1);
     }
 
     /// <summary>
@@ -311,7 +311,7 @@ public class RepublishCourseVersionsTests
         var republished = await RepublishAsync();
 
         (republished is EditorialRepublishedEventsDto).ShouldBeTrue();
-        republished.Value.FileReleases.ShouldBe(1);
+        republished.ShouldSucceed().FileReleases.ShouldBe(1);
         var releases = store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ToList();
         releases.Select(release => release.Files.Count).ShouldBe([20, 20, 1]);
         releases.ShouldAllBe(release => release.CourseVersionId == version.Id.Value);
@@ -357,7 +357,7 @@ public class RepublishCourseVersionsTests
 
         var republished = await RepublishAsync();
 
-        (republished is EditorialRepublishedEventsDto).ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        republished.ShouldSucceed();
         var contentWrites = writes.ContentWrites;
         contentWrites.Count.ShouldBe(2, "one write at the publish, one at the republish");
         contentWrites[0].Name.ShouldBe(contentWrites[1].Name);
@@ -391,7 +391,7 @@ public class RepublishCourseVersionsTests
 
         var republished = await RepublishAsync();
 
-        (republished is EditorialRepublishedEventsDto).ShouldBeTrue(republished.IsFailure ? republished.Error.Code : string.Empty);
+        republished.ShouldSucceed();
         var testWrites = writes.TestDefinitionWrites;
         testWrites.Count.ShouldBe(2, "one write at the publish, one at the republish");
         testWrites[0].Name.ShouldBe(testWrites[1].Name);
@@ -420,7 +420,7 @@ public class RepublishCourseVersionsTests
 
         urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ShouldBeEmpty();
-        republished.Value.FileReleases.ShouldBe(0);
+        republished.ShouldSucceed().FileReleases.ShouldBe(0);
     }
 
     [Fact]
@@ -434,10 +434,10 @@ public class RepublishCourseVersionsTests
         var republished = await RepublishAsync();
 
         (republished is EditorialRepublishedEventsDto).ShouldBeTrue();
-        republished.Value.CourseVersions.ShouldBe(2);
-        republished.Value.TestDefinitions.ShouldBe(2);
-        republished.Value.FileReleases.ShouldBe(1);
-        republished.Value.Retirements.ShouldBe(0);
+        republished.ShouldSucceed().CourseVersions.ShouldBe(2);
+        republished.ShouldSucceed().TestDefinitions.ShouldBe(2);
+        republished.ShouldSucceed().FileReleases.ShouldBe(1);
+        republished.ShouldSucceed().Retirements.ShouldBe(0);
     }
 
     [Fact]
@@ -449,10 +449,10 @@ public class RepublishCourseVersionsTests
         var republished = await RepublishAsync();
 
         (republished is EditorialRepublishedEventsDto).ShouldBeTrue();
-        republished.Value.CourseVersions.ShouldBe(0);
-        republished.Value.TestDefinitions.ShouldBe(0);
-        republished.Value.FileReleases.ShouldBe(0);
-        republished.Value.Retirements.ShouldBe(0);
+        republished.ShouldSucceed().CourseVersions.ShouldBe(0);
+        republished.ShouldSucceed().TestDefinitions.ShouldBe(0);
+        republished.ShouldSucceed().FileReleases.ShouldBe(0);
+        republished.ShouldSucceed().Retirements.ShouldBe(0);
         urls.Reads.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -543,7 +543,7 @@ public class RepublishCourseVersionsTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -572,14 +572,14 @@ public class RepublishCourseVersionsTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return version;
     }
 
-    private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync() =>
+    private Task<Result<EditorialRepublishedEventsDto>> RepublishAsync() =>
         new RepublishCourseVersionsHandler(
             store,
             store,
@@ -605,9 +605,9 @@ public class RepublishCourseVersionsTests
             new DraftNextVersion(published.Id, Author),
             TestContext.Current.CancellationToken);
         (drafted is Guid).ShouldBeTrue();
-        var next = store.Stored.Single(version => version.Id.Value == drafted.Value);
-        next.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        var next = store.Stored.Single(version => version.Id.Value == drafted.ShouldSucceed());
+        next.Describe(CourseVersionBuilder.DefaultDescription).ShouldSucceed();
+        next.SubmitForReview(Author).ShouldSucceed();
         await PublishAsync(next);
         return next;
     }

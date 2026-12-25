@@ -33,55 +33,42 @@ public sealed class QuestionEndpoints : IEndpoint
                 // A question has no resource of its own: its location is the version that holds it.
                 string Location(Guid question) => CourseVersionEndpoints.Location(id);
 
-                if (id == Guid.Empty)
-                {
-                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToCreatedHttpResult(Location);
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
-                var drafted = Drafted(id, request);
-                if (drafted is ApiError error)
+                return Drafted(id, request) switch
                 {
-                    return Result<Guid, ApiError>.Failure(error).ToCreatedHttpResult(Location);
-                }
-
-                return (await dispatcher.SendAsync(
-                    new AddQuestion(id.ToCourseVersionId(), drafted.Value),
-                    cancellationToken)).ToCreatedHttpResult(Location);
+                    ApiError error => error.ToProblem(),
+                    DraftedQuestion drafted => (await dispatcher.SendAsync(
+                        new AddQuestion(id.ToCourseVersionId(), drafted),
+                        cancellationToken)).ToCreatedHttpResult(Location),
+                };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
             "/course-versions/{id:guid}/questions/{questionId:guid}",
             async (Guid id, Guid questionId, EditorialQuestionRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, questionId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, questionId) is { } unknown) return unknown.ToProblem();
 
                 if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
-                var drafted = Drafted(id, request);
-                if (drafted is ApiError draftedError) return Result<Unit, ApiError>.Failure(draftedError).ToHttpResult();
-
-                var command = new EditQuestion(
-                    id.ToCourseVersionId(),
-                    questionId.ToQuestionId(),
-                    drafted.Value,
-                    editor);
-                return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
+                return Drafted(id, request) switch
+                {
+                    ApiError error => error.ToProblem(),
+                    DraftedQuestion drafted => (await dispatcher.SendAsync(
+                        new EditQuestion(id.ToCourseVersionId(), questionId.ToQuestionId(), drafted, editor),
+                        cancellationToken)).ToHttpResult(),
+                };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
             "/course-versions/{id:guid}/questions/{questionId:guid}",
             async (Guid id, Guid questionId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, questionId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, questionId) is { } unknown) return unknown.ToProblem();
 
                 return (await dispatcher.SendAsync(
                     new RemoveQuestion(id.ToCourseVersionId(), questionId.ToQuestionId()),
@@ -92,19 +79,16 @@ public sealed class QuestionEndpoints : IEndpoint
             "/course-versions/{id:guid}/questions/{questionId:guid}/approve",
             async (Guid id, Guid questionId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, questionId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, questionId) is { } unknown) return unknown.ToProblem();
 
                 if (EditorialCaller.PersonOf(user) is not { } approver)
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
                 if (EditorialCaller.NameOf(user) is not { } approverName)
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.ReviewerNameMissing()).ToHttpResult();
+                    return CourseVersionFailures.ReviewerNameMissing().ToProblem();
                 }
 
                 var command = new ApproveQuestion(
@@ -132,14 +116,11 @@ public sealed class QuestionEndpoints : IEndpoint
     /// The question the caller sent, as values, or what the caller got wrong in it. The binder leaves a property the
     /// body lacks null or 0, whatever the record says: a missing chapter is the empty Guid, a missing type is no type.
     /// </summary>
-    private static Result<DraftedQuestion, ApiError> Drafted(
+    private static Result<DraftedQuestion> Drafted(
         Guid id,
         EditorialQuestionRequest request)
     {
-        if (request.ChapterId == Guid.Empty)
-        {
-            return CourseVersionFailures.UnknownChapter(id, request.ChapterId);
-        }
+        if (request.ChapterId == Guid.Empty) return CourseVersionFailures.UnknownChapter(id, request.ChapterId);
 
         if (!request.TryToQuestionText(out var text)) return CourseVersionFailures.InvalidQuestionText();
 

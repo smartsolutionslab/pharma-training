@@ -42,7 +42,7 @@ public class CourseVersionTests
     public void Editing_an_approved_question_takes_its_approval_away()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).Value;
+        var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).ShouldSucceed();
         version.ApproveQuestion(question, Author, AuthorsName, Now);
 
         version.EditQuestion(question, Single(chapter), Author, NewOption);
@@ -55,7 +55,7 @@ public class CourseVersionTests
     public void Replacing_a_chapter_sends_its_questions_back_to_review()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).Value;
+        var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).ShouldSucceed();
         version.ApproveQuestion(question, Author, AuthorsName, Now);
 
         version.ReplaceChapter(
@@ -85,9 +85,13 @@ public class CourseVersionTests
             QuestionType.SingleChoice,
             chapter,
             [(AnswerText.From("Täglich"), Correctness.Correct), (AnswerText.From("Stündlich"), Correctness.Correct)]);
-        var question = version.AddQuestion(NewQuestion(), broken, NewOption).Value;
+        var question = version.AddQuestion(NewQuestion(), broken, NewOption).ShouldSucceed();
 
-        version.ApproveQuestion(question, Author, AuthorsName, Now).Error.ShouldBeOfType<SingleChoiceNeedsOneCorrect>();
+        version.ApproveQuestion(
+            question,
+            Author,
+            AuthorsName,
+            Now).ShouldBeRefused().ShouldBeOfType<SingleChoiceNeedsOneCorrect>();
     }
 
     [Fact]
@@ -98,7 +102,7 @@ public class CourseVersionTests
         version.AddQuestion(NewQuestion(), Single(chapter), NewOption);
 
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
-        version.SubmitForReview(Author).Error.Value.ShouldBeOfType<TestIncomplete>();
+        version.SubmitForReview(Author).ShouldBeRefused().Value.ShouldBeOfType<TestIncomplete>();
     }
 
     [Fact]
@@ -106,7 +110,10 @@ public class CourseVersionTests
     {
         var version = Submitted(approveAll: false);
 
-        version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now).Error.Value.ShouldBeOfType<QuestionNotApproved>();
+        version.Publish(
+            Reviewer,
+            ReviewPolicy.SingleEditor,
+            Now).ShouldBeRefused().Value.ShouldBeOfType<QuestionNotApproved>();
     }
 
     [Fact]
@@ -114,7 +121,7 @@ public class CourseVersionTests
     {
         var version = Submitted(approveAll: true);
 
-        version.Publish(Author, ReviewPolicy.FourEyes, Now).Error.Value.ShouldBeOfType<FourEyesRequired>();
+        version.Publish(Author, ReviewPolicy.FourEyes, Now).ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>();
         (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
     }
 
@@ -134,7 +141,7 @@ public class CourseVersionTests
         var version = Submitted(approveAll: true);
         version.Publish(Author, ReviewPolicy.SingleEditor, Now);
 
-        version.Describe(CourseDescription.From("Anders")).Error.ShouldBeOfType<NotADraft>();
+        version.Describe(CourseDescription.From("Anders")).ShouldBeRefused().ShouldBeOfType<NotADraft>();
     }
 
     [Fact]
@@ -143,7 +150,12 @@ public class CourseVersionTests
         var published = Submitted(approveAll: true);
         published.Publish(Author, ReviewPolicy.SingleEditor, Now);
 
-        var next = published.DraftNext(CourseVersionId.New(), Author, NewChapter, NewQuestion, NewOption).Value;
+        var next = published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            NewChapter,
+            NewQuestion,
+            NewOption).ShouldSucceed();
 
         next.Number.ShouldBe(VersionNumber.From(2));
         next.Status.ShouldBe(CourseVersionStatus.Draft);
@@ -165,7 +177,7 @@ public class CourseVersionTests
         {
             var refused = refusing.AcceptsUploads();
             (refused is DomainError).ShouldBeTrue($"a version {refusing.Status} accepts no upload");
-            refused.Error.ShouldBeOfType<NotADraft>();
+            refused.ShouldBeRefused().ShouldBeOfType<NotADraft>();
         }
     }
 
@@ -246,7 +258,7 @@ public class CourseVersionTests
     {
         var version = DraftWithChapter(out var chapter);
         version.SetBlueprint(Blueprint(questions: 1), Author);
-        var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).Value;
+        var question = version.AddQuestion(NewQuestion(), Single(chapter), NewOption).ShouldSucceed();
         if (approveAll)
         {
             version.ApproveQuestion(question, Author, AuthorsName, Now);

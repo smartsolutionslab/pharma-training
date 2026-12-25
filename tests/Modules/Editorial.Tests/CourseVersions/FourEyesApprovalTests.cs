@@ -26,7 +26,7 @@ public class FourEyesApprovalTests
         var published = next.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
         (published is CourseVersionWorkflowError).ShouldBeTrue("the approver of a copied question published the next version under four eyes");
-        CourseVersionFailures.From(published.Error).Code.ShouldBe(PublisherApprovedQuestions);
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe(PublisherApprovedQuestions);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         next.PublishedBy.ShouldBeNull();
     }
@@ -117,5 +117,10 @@ public class FourEyesApprovalTests
     }
 
     private static CourseVersion NextOf(CourseVersion published) =>
-        published.DraftNext(CourseVersionId.New(), Author, ChapterId.New, QuestionId.New, AnswerOptionId.New).Value;
+        published.DraftNext(
+            CourseVersionId.New(),
+            Author,
+            ChapterId.New,
+            QuestionId.New,
+            AnswerOptionId.New).ShouldSucceed();
 }

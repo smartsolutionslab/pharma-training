@@ -28,8 +28,8 @@ public class AiTestDraftApplyTests
             handedOut.Dequeue,
             AnswerOptionId.New);
 
-        applied.IsSuccess.ShouldBeTrue();
-        applied.Value.ShouldBe([first, second]);
+        applied.ShouldSucceed();
+        applied.ShouldSucceed().ShouldBe([first, second]);
         version.Questions.Select(question => question.Id).ShouldBe([approved, first, second]);
         version.Questions.Skip(1).ShouldAllBe(question => question.Provenance == Provenance.AiDrafted && question.Review == ReviewState.Unreviewed);
     }
@@ -42,8 +42,8 @@ public class AiTestDraftApplyTests
 
         var applied = version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New);
 
-        applied.IsFailure.ShouldBeTrue();
-        applied.Error.ShouldBeOfType<NotADraft>();
+        applied.ShouldBeRefused();
+        applied.ShouldBeRefused().ShouldBeOfType<NotADraft>();
         version.Questions.Select(question => question.Id).ShouldBe(before);
     }
 
@@ -60,14 +60,14 @@ public class AiTestDraftApplyTests
         version.ApplyAiTestDraft(
             [SingleChoice(chapter), SingleChoice(chapter)],
             handedOut.Dequeue,
-            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New).ShouldSucceed();
 
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue("submitting does not ask for approval");
         var refused = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 
         (refused is CourseVersionWorkflowError).ShouldBeTrue();
-        refused.Error.Value.ShouldBeOfType<QuestionNotApproved>().Question.ShouldBe(first);
+        refused.ShouldBeRefused().Value.ShouldBeOfType<QuestionNotApproved>().Question.ShouldBe(first);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
 
         (version.ApproveQuestion(first, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();

@@ -28,7 +28,7 @@ public class TestDrafterDraftTests
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe(code);
+        result.ShouldBeRefused().Code.ShouldBe(code);
         model.Requests.ShouldBeEmpty();
     }
 
@@ -42,7 +42,7 @@ public class TestDrafterDraftTests
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
         (result is TestDraft).ShouldBeTrue();
-        result.Value.Questions.Select(question => question.Chapter).ShouldBe([chapters[0], chapters[1], chapters[0]]);
+        result.ShouldSucceed().Questions.Select(question => question.Chapter).ShouldBe([chapters[0], chapters[1], chapters[0]]);
         model.Requests.ShouldHaveSingleItem();
     }
 
@@ -56,7 +56,7 @@ public class TestDrafterDraftTests
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
         (result is TestDraft).ShouldBeTrue();
-        var draft = result.Value.ShouldBeOfType<TestDraft>();
+        var draft = result.ShouldSucceed().ShouldBeOfType<TestDraft>();
         draft.Questions.Select(question => question.Chapter).ShouldBe([texts[0], texts[1]]);
         draft.LeftOutChapters.ShouldBe(leftOutInOrder);
         leftOutInOrder.Count.ShouldBe(3);
@@ -70,10 +70,10 @@ public class TestDrafterDraftTests
 
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
-        (result is TestDraft).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Questions.Select(question => question.Chapter).ShouldBe([ids[0], ids[1], ids[0]]);
-        result.Value.LeftOutChapters.ShouldBeEmpty();
-        result.Value.TruncatedChapters.ShouldBe([ids[1]]);
+        result.ShouldSucceed();
+        result.ShouldSucceed().Questions.Select(question => question.Chapter).ShouldBe([ids[0], ids[1], ids[0]]);
+        result.ShouldSucceed().LeftOutChapters.ShouldBeEmpty();
+        result.ShouldSucceed().TruncatedChapters.ShouldBe([ids[1]]);
     }
 
     [Fact]
@@ -86,10 +86,10 @@ public class TestDrafterDraftTests
 
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
-        (result is TestDraft).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Questions.Select(question => question.Chapter).ShouldBe([ids[2], ids[0], ids[4], ids[0]]);
-        result.Value.LeftOutChapters.ShouldBe([ids[1], ids[3]]);
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed();
+        result.ShouldSucceed().Questions.Select(question => question.Chapter).ShouldBe([ids[2], ids[0], ids[4], ids[0]]);
+        result.ShouldSucceed().LeftOutChapters.ShouldBe([ids[1], ids[3]]);
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     [Fact]
@@ -100,8 +100,8 @@ public class TestDrafterDraftTests
 
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
-        (result is TestDraft).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        var draft = result.Value.ShouldBeOfType<TestDraft>();
+        result.ShouldSucceed();
+        var draft = result.ShouldSucceed().ShouldBeOfType<TestDraft>();
         draft.TruncatedChapters.ShouldBe([ids[0], ids[2]]);
         draft.LeftOutChapters.ShouldBeEmpty();
     }
@@ -115,7 +115,7 @@ public class TestDrafterDraftTests
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.no-text-chapters");
+        result.ShouldBeRefused().Code.ShouldBe("editorial.no-text-chapters");
         model.Requests.ShouldBeEmpty();
     }
 
@@ -128,8 +128,8 @@ public class TestDrafterDraftTests
         var result = await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken);
 
         (result is TestDraft).ShouldBeTrue();
-        result.Value.Questions.Count.ShouldBe(2);
-        result.Value.LeftOutChapters.ShouldBeEmpty();
+        result.ShouldSucceed().Questions.Count.ShouldBe(2);
+        result.ShouldSucceed().LeftOutChapters.ShouldBeEmpty();
     }
 
     [Theory]
@@ -167,20 +167,26 @@ public class TestDrafterDraftTests
     {
         var version = TestDraftVersions.WithTextChapters(5, "Händehygiene", "Flächen");
         var chapter = TestDraftVersions.TextChapterIds(version)[0];
-        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        var otherApproved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var approved = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var otherApproved = version.AddQuestion(
+            QuestionId.New(),
+            SingleChoice(chapter),
+            AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(approved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(otherApproved, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         var unreviewed = version.ApplyAiTestDraft(
             [SingleChoice(chapter)],
             QuestionId.New,
-            AnswerOptionId.New).Value.ShouldHaveSingleItem();
+            AnswerOptionId.New).ShouldSucceed().ShouldHaveSingleItem();
         using var model = new FakeChatClient(DraftAnswers.Sound(1, 1, 2));
 
-        var drafted = (await TestDrafter.DraftAsync(model, version, TestContext.Current.CancellationToken)).Value;
+        var drafted = (await TestDrafter.DraftAsync(
+            model,
+            version,
+            TestContext.Current.CancellationToken)).ShouldSucceed();
         var applied = version.ApplyAiTestDraft(drafted.Questions, QuestionId.New, AnswerOptionId.New);
 
-        applied.IsSuccess.ShouldBeTrue();
+        applied.ShouldSucceed();
         version.Questions.Count.ShouldBe(version.Blueprint.Questions.Value);
         version.Questions.Where(question => question.Review == ReviewState.Approved).Select(question => question.Id).ShouldBe([approved, otherApproved]);
         version.Questions.ShouldNotContain(question => question.Id == unreviewed);

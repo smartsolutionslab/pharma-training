@@ -104,7 +104,7 @@ public sealed class WorkflowEndpoints : IEndpoint
     /// A return by a caller without a usable name, or with a reason the caller got wrong, is refused before it is
     /// dispatched, the name first; any other is dispatched with both trimmed.
     /// </summary>
-    private static async Task<Result<Unit, ApiError>> ReturnAsync(
+    private static async Task<Result<Unit>> ReturnAsync(
         Guid id,
         HttpRequest http,
         JsonSerializerOptions options,
@@ -184,13 +184,13 @@ public sealed class WorkflowEndpoints : IEndpoint
     private static async Task<Results<Ok<Unit>, ProblemHttpResult>> ByEditorAsync(
         Guid id,
         ClaimsPrincipal user,
-        Func<PersonId, Task<Result<Unit, ApiError>>> step)
+        Func<PersonId, Task<Result<Unit>>> step)
     {
-        if (id == Guid.Empty) return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
+        if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
         if (EditorialCaller.PersonOf(user) is not { } editor)
         {
-            return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+            return CourseVersionFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await step(editor)).ToHttpResult();

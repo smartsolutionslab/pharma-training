@@ -24,8 +24,8 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.invalid-search-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        result.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-question");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         index.Searches.ShouldBeEmpty();
     }
 
@@ -45,8 +45,8 @@ public class SearchCourseContentTests
 
         SearchCourseContent.MaximumQuestionLength.ShouldBe(1000);
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("editorial.invalid-search-question");
-        refused.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        refused.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-question");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         (searched is EditorialCourseContentSearchDto).ShouldBeTrue();
         index.Searches.ShouldBe([(longest, 5)]);
     }
@@ -65,8 +65,8 @@ public class SearchCourseContentTests
 
         SearchCourseContent.MaximumCount.ShouldBe(8);
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.invalid-search-count");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        result.ShouldBeRefused().Code.ShouldBe("editorial.invalid-search-count");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadRequest);
         index.Searches.ShouldBeEmpty();
     }
 
@@ -82,7 +82,7 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         (result is EditorialCourseContentSearchDto).ShouldBeTrue();
-        result.Value.Passages.ShouldBeEmpty();
+        result.ShouldSucceed().Passages.ShouldBeEmpty();
         index.Searches.ShouldBe([("Händehygiene", count)]);
     }
 
@@ -98,9 +98,9 @@ public class SearchCourseContentTests
             TestContext.Current.CancellationToken);
 
         (result is EditorialCourseContentSearchDto).ShouldBeTrue();
-        result.Value.Passages.Count.ShouldBe(2);
-        ShouldDescribe(result.Value.Passages[0], nearest);
-        ShouldDescribe(result.Value.Passages[1], further);
+        result.ShouldSucceed().Passages.Count.ShouldBe(2);
+        ShouldDescribe(result.ShouldSucceed().Passages[0], nearest);
+        ShouldDescribe(result.ShouldSucceed().Passages[1], further);
     }
 
     private static FoundCourseContent Found(

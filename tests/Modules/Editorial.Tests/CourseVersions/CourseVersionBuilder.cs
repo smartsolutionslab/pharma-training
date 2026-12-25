@@ -43,7 +43,7 @@ internal static class CourseVersionBuilder
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }
@@ -76,8 +76,8 @@ internal static class CourseVersionBuilder
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(first, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         if (!approvedWhileInReview)
         {
@@ -118,7 +118,10 @@ internal static class CourseVersionBuilder
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapters[0].Id), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(
+            QuestionId.New(),
+            SingleChoice(chapters[0].Id),
+            AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -134,7 +137,7 @@ internal static class CourseVersionBuilder
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         (next.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return next;
     }

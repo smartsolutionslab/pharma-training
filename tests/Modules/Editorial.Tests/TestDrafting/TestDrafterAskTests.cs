@@ -94,7 +94,7 @@ public partial class TestDrafterAskTests
     {
         var version = TestDraftVersions.WithTextChapters(3, "Händehygiene", "Flächen");
         var chapter = TestDraftVersions.TextChapterIds(version)[0];
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
         using var model = new FakeChatClient(Sound(1, 2));
 
@@ -225,8 +225,8 @@ public partial class TestDrafterAskTests
         var result = await AskAsync(model, version);
 
         (result is TestDraftAnswer).ShouldBeTrue();
-        result.Value.Questions.Count.ShouldBe(2);
-        var first = result.Value.Questions[0];
+        result.ShouldSucceed().Questions.Count.ShouldBe(2);
+        var first = result.ShouldSucceed().Questions[0];
         first.Chapter.ShouldBe(1);
         first.Type.ShouldBe(TestDraftAnswerType.SingleChoice);
         first.Text.ShouldBe("Wann desinfizieren Sie die Hände?");
@@ -236,7 +236,7 @@ public partial class TestDrafterAskTests
             new TestDraftAnswerOption("Einmal am Tag", false),
         ];
         first.Options.ShouldBe(expected);
-        var second = result.Value.Questions[1];
+        var second = result.ShouldSucceed().Questions[1];
         second.Chapter.ShouldBe(2);
         second.Type.ShouldBe(TestDraftAnswerType.MultipleChoice);
         second.Options.Select(option => option.Correct).ShouldBe([true, true, false]);
@@ -303,20 +303,23 @@ public partial class TestDrafterAskTests
     }
 
     internal static void Malformed<TValue>(
-        Result<TValue, ApiError> result,
+        Result<TValue> result,
         TestDraftDefect defect)
         where TValue : notnull
     {
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.ai-draft-malformed");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
-        result.Error.ShouldBeOfType<AiTestDraftMalformed>().Defect.ShouldBe(defect);
+        result.ShouldBeRefused();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.ai-draft-malformed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadGateway);
+        result.ShouldBeRefused().ShouldBeOfType<AiTestDraftMalformed>().Defect.ShouldBe(defect);
     }
 
-    private static Task<Result<TestDraftAnswer, ApiError>> AskAsync(
+    private static Task<Result<TestDraftAnswer>> AskAsync(
         FakeChatClient model,
         CourseVersion version) =>
-        TestDrafter.AskAsync(model, TestDraftRequest.For(version).Value, TestContext.Current.CancellationToken);
+        TestDrafter.AskAsync(
+            model,
+            TestDraftRequest.For(version).ShouldSucceed(),
+            TestContext.Current.CancellationToken);
 
     private static JsonElement Chapters(string user)
     {

@@ -24,11 +24,11 @@ public class ReturnRecordsTests
         var returned = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Later);
 
         (returned is CourseVersionReturn).ShouldBeTrue();
-        returned.Value.Version.ShouldBe(version.Id);
-        returned.Value.ReturnedBy.ShouldBe(Reviewer);
-        returned.Value.ReturnedByName.ShouldBe(ReviewersName);
-        returned.Value.ReturnedAt.ShouldBe(Later);
-        returned.Value.Reason.ShouldBe(Reason);
+        returned.ShouldSucceed().Version.ShouldBe(version.Id);
+        returned.ShouldSucceed().ReturnedBy.ShouldBe(Reviewer);
+        returned.ShouldSucceed().ReturnedByName.ShouldBe(ReviewersName);
+        returned.ShouldSucceed().ReturnedAt.ShouldBe(Later);
+        returned.ShouldSucceed().Reason.ShouldBe(Reason);
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         version.ReturnedBy.ShouldBe(Reviewer);
         version.ReturnedAt.ShouldBe(Later);
@@ -57,7 +57,7 @@ public class ReturnRecordsTests
         var returned = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Later);
 
         (returned is CourseVersionWorkflowError).ShouldBeTrue();
-        CourseVersionFailures.From(returned.Error).Code.ShouldBe("editorial.not-in-review");
+        CourseVersionFailures.From(returned.ShouldBeRefused()).Code.ShouldBe("editorial.not-in-review");
         version.ReturnedBy.ShouldBeNull();
         version.ReturnedAt.ShouldBeNull();
         version.DomainEvents.OfType<CourseVersionReturned>().ShouldBeEmpty();
@@ -79,10 +79,10 @@ public class ReturnRecordsTests
     public void A_second_return_yields_a_second_record_and_leaves_the_first_as_it_was()
     {
         var version = InReview();
-        var first = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Now).Value;
+        var first = version.ReturnToDraft(Reviewer, ReviewersName, Reason, Now).ShouldSucceed();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
-        var second = version.ReturnToDraft(Approver, ApproversName, OtherReason, Later).Value;
+        var second = version.ReturnToDraft(Approver, ApproversName, OtherReason, Later).ShouldSucceed();
 
         second.Id.ShouldNotBe(first.Id);
         first.ReturnedBy.ShouldBe(Reviewer);

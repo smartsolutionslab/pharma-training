@@ -100,7 +100,7 @@ public class PdfChapterTextTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         var copied = next.Chapters.Single(chapter => chapter.Kind == ChapterKind.Pdf);
         copied.Extraction.ShouldBe(extraction);
@@ -194,7 +194,7 @@ public class PdfChapterTextTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();

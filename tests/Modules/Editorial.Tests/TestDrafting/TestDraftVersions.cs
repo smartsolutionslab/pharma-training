@@ -197,7 +197,7 @@ internal static class TestDraftVersions
     {
         var version = WithTextChapters(1, "Händehygiene");
         var chapter = TextChapterIds(version)[0];
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         return version;
     }

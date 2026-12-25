@@ -27,7 +27,7 @@ public sealed record TestDraftRequest(
     /// </summary>
     public const int MaxCharacters = 400_000;
 
-    public static Result<TestDraftRequest, ApiError> For(CourseVersion version)
+    public static Result<TestDraftRequest> For(CourseVersion version)
     {
         Ensure.That(version).IsNotNull();
 

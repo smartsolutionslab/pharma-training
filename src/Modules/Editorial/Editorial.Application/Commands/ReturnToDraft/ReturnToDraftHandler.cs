@@ -12,11 +12,11 @@ public sealed class ReturnToDraftHandler(
     IErasedPersonStore erased,
     IEditorialUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<ReturnToDraft, Result<Unit, ApiError>>
+    : ICommandHandler<ReturnToDraft, Result<Unit>>
 {
     private readonly IErasedPersonStore erased = erased;
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReturnToDraft command,
         CancellationToken cancellationToken)
     {
@@ -29,7 +29,7 @@ public sealed class ReturnToDraftHandler(
             cancellationToken);
     }
 
-    private async Task<Result<Unit, ApiError>> ReturnAsync(
+    private async Task<Result<Unit>> ReturnAsync(
         CourseVersion version,
         ReturnToDraft command,
         CancellationToken cancellationToken)
@@ -45,11 +45,18 @@ public sealed class ReturnToDraftHandler(
             name,
             command.Reason,
             Timestamp.From(time.GetUtcNow()));
-        if (returned.IsFailure) return CourseVersionFailures.From(returned.Error);
+        return returned switch
+        {
+            CourseVersionWorkflowError refusal => CourseVersionFailures.From(refusal),
+            CourseVersionReturn record => Recorded(record),
+        };
+    }
 
+    private Unit Recorded(CourseVersionReturn record)
+    {
         // The record is saved in the version's own transaction, under its row version: a reaction would run after the
         // commit and is never retried, so the audit trail could lose a return (ADR 0013).
-        versions.AddReturn(returned.Value);
+        versions.AddReturn(record);
 
         return Unit.Value;
     }

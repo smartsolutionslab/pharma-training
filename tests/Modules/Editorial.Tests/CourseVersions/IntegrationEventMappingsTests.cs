@@ -419,7 +419,7 @@ public class IntegrationEventMappingsTests
                 QuestionType.SingleChoice,
                 ("2 bis 8 °C", true),
                 ("12 bis 15 °C", false)),
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         var chain = version.AddQuestion(
             QuestionId.New(),
             Drafted(
@@ -429,7 +429,7 @@ public class IntegrationEventMappingsTests
                 ("Lieferung", true),
                 ("Lagerung", true),
                 ("Verkaufsraum", false)),
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(temperature, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(chain, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();

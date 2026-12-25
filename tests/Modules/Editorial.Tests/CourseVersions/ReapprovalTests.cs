@@ -29,7 +29,7 @@ public class ReapprovalTests
             Later);
 
         (approved is DomainError).ShouldBeTrue("an approved question was approved again");
-        approved.Error.Code.ShouldBe(QuestionAlreadyApproved);
+        approved.ShouldBeRefused().Code.ShouldBe(QuestionAlreadyApproved);
         var question = version.Questions.ShouldHaveSingleItem();
         question.Review.ShouldBe(ReviewState.Approved);
         question.ReviewedBy.ShouldBe(Author);
@@ -45,7 +45,7 @@ public class ReapprovalTests
         var approved = version.ApproveQuestion(question.Id, Reviewer, ReviewersName, Later);
 
         (approved is DomainError).ShouldBeTrue("an approved question of a version in review was approved again");
-        approved.Error.Code.ShouldBe(QuestionAlreadyApproved);
+        approved.ShouldBeRefused().Code.ShouldBe(QuestionAlreadyApproved);
         question.ReviewedBy.ShouldBe(Author);
         question.ReviewedAt.ShouldBe(Now);
         version.Status.ShouldBe(CourseVersionStatus.InReview);

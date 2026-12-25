@@ -31,7 +31,7 @@ public class DraftNextVersionTests
         (drafted is Guid).ShouldBeTrue();
         store.Stored.Count.ShouldBe(2);
         var next = store.Stored.Single(version => version.Id != source.Id);
-        next.Id.Value.ShouldBe(drafted.Value);
+        next.Id.Value.ShouldBe(drafted.ShouldSucceed());
         next.Course.ShouldBe(source.Course);
         next.Number.ShouldBe(VersionNumber.From(2));
         next.Status.ShouldBe(CourseVersionStatus.Draft);
@@ -58,8 +58,8 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
-        drafted.Error.Code.ShouldBe("editorial.course-version-not-found");
-        drafted.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        drafted.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        drafted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -79,8 +79,8 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
-        drafted.Error.Code.ShouldBe("editorial.not-published");
-        drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        drafted.ShouldBeRefused().Code.ShouldBe("editorial.not-published");
+        drafted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Stored.Count.ShouldBe(1);
         store.Commits.ShouldBe(0);
     }
@@ -95,7 +95,7 @@ public class DraftNextVersionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(source);
         store.Stored.Add(existing);
 
@@ -104,9 +104,9 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
-        drafted.Error.Code.ShouldBe("editorial.next-version-exists");
-        drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
-        drafted.Error.Message.ShouldBe("The next version of this course already exists; continue that one instead of drafting another.");
+        drafted.ShouldBeRefused().Code.ShouldBe("editorial.next-version-exists");
+        drafted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
+        drafted.ShouldBeRefused().Message.ShouldBe("The next version of this course already exists; continue that one instead of drafting another.");
         store.Stored.Count.ShouldBe(2);
         store.Commits.ShouldBe(0);
     }
@@ -125,8 +125,8 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
-        drafted.Error.Code.ShouldBe("editorial.course-version-changed");
-        drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        drafted.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        drafted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     /// <summary>
@@ -148,7 +148,7 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
-        drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        drafted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         await lostRace.Received(1).RollbackAsync(Arg.Any<CancellationToken>());
     }
 
@@ -183,7 +183,7 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is Guid).ShouldBeTrue();
-        var next = store.Stored.Single(version => version.Id.Value == drafted.Value);
+        var next = store.Stored.Single(version => version.Id.Value == drafted.ShouldSucceed());
         next.Questions.Count.ShouldBe(2);
         next.Questions.ShouldAllBe(question => question.Review == ReviewState.Approved);
         next.Questions.ShouldAllBe(question => question.ReviewedBy == Approver);
@@ -205,7 +205,7 @@ public class DraftNextVersionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         var lostRace = Substitute.For<IEditorialUnitOfWork>();
         lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
@@ -218,9 +218,9 @@ public class DraftNextVersionTests
             TestContext.Current.CancellationToken);
 
         (drafted is ApiError).ShouldBeTrue();
-        drafted.Error.Code.ShouldBe("editorial.next-version-exists");
-        drafted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
-        drafted.Error.Message.ShouldBe("The next version of this course already exists; continue that one instead of drafting another.");
+        drafted.ShouldBeRefused().Code.ShouldBe("editorial.next-version-exists");
+        drafted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
+        drafted.ShouldBeRefused().Message.ShouldBe("The next version of this course already exists; continue that one instead of drafting another.");
     }
 
     private static DraftNextVersionHandler Handler(
@@ -236,8 +236,8 @@ public class DraftNextVersionTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(2), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(first, approver, ApproversName, approvedAt) is Unit).ShouldBeTrue();
         (version.ApproveQuestion(second, approver, ApproversName, approvedAt) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();

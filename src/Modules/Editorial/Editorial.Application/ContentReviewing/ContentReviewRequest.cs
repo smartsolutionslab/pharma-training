@@ -24,7 +24,7 @@ public sealed record ContentReviewRequest(
     /// </summary>
     public const int MaxCharacters = 400_000;
 
-    public static Result<ContentReviewRequest, ApiError> For(CourseVersion version)
+    public static Result<ContentReviewRequest> For(CourseVersion version)
     {
         Ensure.That(version).IsNotNull();
 

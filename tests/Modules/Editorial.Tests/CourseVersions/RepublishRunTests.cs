@@ -29,8 +29,8 @@ public class RepublishRunTests
         var republished = await RepublishAsync(store);
 
         (republished is ApiError).ShouldBeTrue();
-        republished.Error.Code.ShouldBe("editorial.republish-running");
-        republished.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        republished.ShouldBeRefused().Code.ShouldBe("editorial.republish-running");
+        republished.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -117,7 +117,7 @@ public class RepublishRunTests
         line.Message.ShouldContain("running");
     }
 
-    private Task<Result<EditorialRepublishedEventsDto, ApiError>> RepublishAsync(IEditorialUnitOfWork unitOfWork) =>
+    private Task<Result<EditorialRepublishedEventsDto>> RepublishAsync(IEditorialUnitOfWork unitOfWork) =>
         new RepublishCourseVersionsHandler(
             store,
             unitOfWork,

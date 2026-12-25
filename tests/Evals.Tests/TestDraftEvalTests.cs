@@ -221,7 +221,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
         {
             var request = TestDraftRequest.For(TestDraftExamples.Version(example));
 
-            (request is TestDraftRequest).ShouldBeTrue(request.IsFailure ? $"{example.Input}: {request.Error.Code}" : example.Input);
+            (request is TestDraftRequest).ShouldBeTrue($"{example.Input}: {(request is ApiError error ? error.Code : null)}");
         }
     }
 
@@ -241,7 +241,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
         user.ShouldContain("chapter 2: 2", Case.Insensitive);
         user.ShouldContain("chapter 3: 2", Case.Insensitive);
         user.ShouldContain("chapter 4: 2", Case.Insensitive);
-        var request = TestDraftRequest.For(version).Value;
+        var request = Request(version);
         var video = version.Chapters.Where(chapter => chapter.Kind == ChapterKind.Video).ShouldHaveSingleItem();
         request.LeftOutChapters.ShouldBe([video.Id]);
     }
@@ -257,7 +257,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
         var chapters = Chapters(model.Requests.ShouldHaveSingleItem()).ToList();
         chapters.Count.ShouldBe(2);
         chapters.ShouldAllBe(chapter => chapter["source"]!.GetValue<string>() == "pdf");
-        TestDraftRequest.For(TestDraftExamples.Version(example)).Value.LeftOutChapters.ShouldBeEmpty();
+        Request(TestDraftExamples.Version(example)).LeftOutChapters.ShouldBeEmpty();
     }
 
     [Fact]
@@ -267,7 +267,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
 
         var scan = version.Chapters.Where(chapter => chapter.Kind == ChapterKind.Pdf).ShouldHaveSingleItem();
         scan.Extraction.ShouldBe(PdfTextExtraction.NoText);
-        TestDraftRequest.For(version).Value.LeftOutChapters.ShouldBe([scan.Id]);
+        Request(version).LeftOutChapters.ShouldBe([scan.Id]);
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
         foreach (var title in new[] { "Lagerung von Zytostatika", "Betriebsanweisung Ethanol (PDF)" })
         {
             var example = Example(title);
-            var request = TestDraftRequest.For(TestDraftExamples.Version(example)).Value;
+            var request = Request(TestDraftExamples.Version(example));
             var groundingContext = example.GroundingContext.ShouldNotBeNull(title);
 
             var pdfs = request.Chapters.Where(chapter => chapter.Source == TestDraftSource.Pdf).ToList();
@@ -296,7 +296,7 @@ public sealed partial class TestDraftEvalTests : IDisposable
     [Fact]
     public void The_pdf_texts_of_the_examples_read_as_pdfpig_yields_them()
     {
-        var request = TestDraftRequest.For(TestDraftExamples.Version(Example("Lagerung von Zytostatika"))).Value;
+        var request = Request(TestDraftExamples.Version(Example("Lagerung von Zytostatika")));
 
         foreach (var pdf in request.Chapters.Where(chapter => chapter.Source == TestDraftSource.Pdf))
         {
@@ -319,6 +319,12 @@ public sealed partial class TestDraftEvalTests : IDisposable
 
     private static EvalExample Example(string course) =>
         DraftUseCase().Examples.Single(example => example.Input.Contains($"\"{course}\"", StringComparison.Ordinal));
+
+    private static TestDraftRequest Request(CourseVersion version) => TestDraftRequest.For(version) switch
+    {
+        TestDraftRequest request => request,
+        ApiError error => throw new ShouldAssertException($"The version cannot be drafted: {error.Code}"),
+    };
 
     private static double? Score(
         EvalScores scores,

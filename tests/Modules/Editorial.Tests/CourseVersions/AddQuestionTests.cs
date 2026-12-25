@@ -21,7 +21,7 @@ public class AddQuestionTests
 
         (added is Guid).ShouldBeTrue();
         var question = version.Questions.ShouldHaveSingleItem();
-        question.Id.Value.ShouldBe(added.Value);
+        question.Id.Value.ShouldBe(added.ShouldSucceed());
         question.Text.ShouldBe(QuestionText.From("Welche Flächen werden desinfiziert?"));
         question.Type.ShouldBe(QuestionType.MultipleChoice);
         question.Chapter.ShouldBe(chapter);
@@ -49,7 +49,7 @@ public class AddQuestionTests
             new AddQuestion(version.Id, MultipleChoice(chapter)),
             TestContext.Current.CancellationToken);
 
-        version.Questions.Select(question => question.Id.Value).ShouldBe([first.Value, added.Value]);
+        version.Questions.Select(question => question.Id.Value).ShouldBe([first.Value, added.ShouldSucceed()]);
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class AddQuestionTests
             new AddQuestion(CourseVersionId.New(), SingleChoice(ChapterId.New())),
             TestContext.Current.CancellationToken);
 
-        added.Error.Code.ShouldBe("editorial.course-version-not-found");
-        added.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        added.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        added.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -93,8 +93,8 @@ public class AddQuestionTests
             new AddQuestion(version.Id, SingleChoice(ChapterId.New())),
             TestContext.Current.CancellationToken);
 
-        added.Error.Code.ShouldBe("editorial.chapter-not-found");
-        added.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        added.ShouldBeRefused().Code.ShouldBe("editorial.chapter-not-found");
+        added.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         version.Questions.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -110,8 +110,8 @@ public class AddQuestionTests
             new AddQuestion(version.Id, MultipleChoice(chapter)),
             TestContext.Current.CancellationToken);
 
-        added.Error.Code.ShouldBe("editorial.not-a-draft");
-        added.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        added.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        added.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Questions.Count.ShouldBe(1);
         store.Commits.ShouldBe(0);
     }

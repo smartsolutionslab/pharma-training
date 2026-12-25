@@ -16,7 +16,7 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
     /// hints per chapter. Any defect fails the whole answer; no hints and duplicate hints are accepted. The hints are
     /// ordered by chapter, keeping the model's order within one.
     /// </summary>
-    public Result<ContentReview, ApiError> ToReview(ContentReviewRequest request)
+    public Result<ContentReview> ToReview(ContentReviewRequest request)
     {
         Ensure.That(request).IsNotNull();
 
@@ -80,6 +80,6 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
         _ => throw new UnreachableException($"Undefined hint kind {kind}: ToReview refuses it as unreadable first."),
     };
 
-    private static Result<ContentReview, ApiError> Malformed(ContentReviewDefect defect) =>
+    private static Result<ContentReview> Malformed(ContentReviewDefect defect) =>
         ContentReviewFailures.Malformed(defect);
 }

@@ -37,7 +37,7 @@ public class TestBlueprintMappingsTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Blueprint.ShouldBe(new EditorialTestBlueprintDto(10, 80, 12));
+        read.ShouldSucceed().Blueprint.ShouldBe(new EditorialTestBlueprintDto(10, 80, 12));
     }
 
     [Fact]
@@ -53,6 +53,6 @@ public class TestBlueprintMappingsTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Blueprint.ShouldBe(new EditorialTestBlueprintDto(1, 80, 12));
+        read.ShouldSucceed().Blueprint.ShouldBe(new EditorialTestBlueprintDto(1, 80, 12));
     }
 }

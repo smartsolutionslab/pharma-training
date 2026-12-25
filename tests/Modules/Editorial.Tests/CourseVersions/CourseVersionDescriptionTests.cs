@@ -65,8 +65,8 @@ public class CourseVersionDescriptionTests
         var described = version.Describe(CourseDescription.From("Eine neue Beschreibung."));
 
         (described is DomainError).ShouldBeTrue();
-        described.Error.ShouldBeOfType<NotADraft>();
-        described.Error.Code.ShouldBe("editorial.not-a-draft");
+        described.ShouldBeRefused().ShouldBeOfType<NotADraft>();
+        described.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
         version.Description.ShouldBe(before);
     }
 
@@ -83,7 +83,7 @@ public class CourseVersionDescriptionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         next.Description.ShouldBe(Teaser);
     }

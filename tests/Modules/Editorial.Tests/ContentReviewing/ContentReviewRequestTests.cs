@@ -50,7 +50,7 @@ public class ContentReviewRequestTests
             "Handschuhe bei jeder Rezeptur wechseln.")) is ChapterId).ShouldBeTrue();
         (version.ReorderChapters([third, first, second]) is Unit).ShouldBeTrue();
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2, 3]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([third, first, second]);
@@ -67,7 +67,7 @@ public class ContentReviewRequestTests
         (version.AddChapter(VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
         (version.AddChapter(TextChapter(otherText, "Flächen")) is ChapterId).ShouldBeTrue();
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([text, otherText]);
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2]);
@@ -79,7 +79,7 @@ public class ContentReviewRequestTests
     {
         var version = TestDraftVersions.WithChapters(6, "TPVNTR", out var ids);
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Number).ShouldBe([1, 2, 3, 4]);
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([ids[0], ids[1], ids[4], ids[5]]);
@@ -99,11 +99,11 @@ public class ContentReviewRequestTests
 
         var result = ContentReviewRequest.For(version);
 
-        (result is ContentReviewRequest).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Chapters.Select(chapter => chapter.Id).ShouldBe(ids);
-        result.Value.Chapters.ShouldAllBe(chapter => chapter.Source == ContentReviewSource.Pdf);
-        result.Value.LeftOutChapters.ShouldBeEmpty();
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed();
+        result.ShouldSucceed().Chapters.Select(chapter => chapter.Id).ShouldBe(ids);
+        result.ShouldSucceed().Chapters.ShouldAllBe(chapter => chapter.Source == ContentReviewSource.Pdf);
+        result.ShouldSucceed().LeftOutChapters.ShouldBeEmpty();
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class ContentReviewRequestTests
     {
         var version = TestDraftVersions.WithChapters(3, "LTVNPL", out var ids);
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe([ids[1], ids[4]]);
         request.LeftOutChapters.ShouldBe([ids[0], ids[2], ids[3], ids[5]]);
@@ -123,7 +123,7 @@ public class ContentReviewRequestTests
     {
         var version = TestDraftVersions.WithChapters(4, "RTPR", out var ids);
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Select(chapter => chapter.Id).ShouldBe(ids);
         request.TruncatedChapters.ShouldBe([ids[0], ids[3]]);
@@ -141,8 +141,8 @@ public class ContentReviewRequestTests
         var result = ContentReviewRequest.For(version);
 
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.no-text-chapters-to-review");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("editorial.no-text-chapters-to-review");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -157,9 +157,9 @@ public class ContentReviewRequestTests
             new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
         var left = ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 2;
         var pdf = ChapterId.New();
-        (version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left + 1))) is ChapterId).ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left + 1))).ShouldSucceed();
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Single(chapter => chapter.Id == pdf).Text.Length.ShouldBe(left);
         Characters(request).ShouldBe(ContentReviewRequest.MaxCharacters);
@@ -177,9 +177,9 @@ public class ContentReviewRequestTests
             new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
         var left = ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 2;
         var pdf = ChapterId.New();
-        (version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left))) is ChapterId).ShouldBeTrue();
+        version.AddChapter(TestDraftVersions.PdfWithText(pdf, "B", new string('b', left))).ShouldSucceed();
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Single(chapter => chapter.Id == pdf).Text.Length.ShouldBe(left);
         request.TruncatedChapters.ShouldBeEmpty();
@@ -206,7 +206,7 @@ public class ContentReviewRequestTests
             "C",
             new string('c', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         var lengths = request.Chapters.Select(chapter => chapter.Text.Length).ToList();
         lengths[1].ShouldBe(1_000);
@@ -231,7 +231,7 @@ public class ContentReviewRequestTests
             "C",
             new string('c', left - 1) + "\U0001F600" + "cc")) is ChapterId).ShouldBeTrue();
 
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         request.Chapters.Single(chapter => chapter.Id == pdf).Text.ShouldBe(new string('c', left - 1));
         request.TruncatedChapters.ShouldBe([pdf]);
@@ -252,7 +252,9 @@ public class ContentReviewRequestTests
         (version.AddChapter(TextChapter(
             ChapterId.New(),
             "B",
-            new string('b', ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 3))) is ChapterId).ShouldBeTrue();
+            new string(
+                'b',
+                ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 3))) is ChapterId).ShouldBeTrue();
         var pdf = ChapterId.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             pdf,
@@ -261,8 +263,8 @@ public class ContentReviewRequestTests
 
         var result = ContentReviewRequest.For(version);
 
-        (result is ContentReviewRequest).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        var request = result.Value;
+        result.ShouldSucceed();
+        var request = result.ShouldSucceed();
 
         request.Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
         request.LeftOutChapters.ShouldBe([pdf]);
@@ -283,7 +285,9 @@ public class ContentReviewRequestTests
         (version.AddChapter(TextChapter(
             ChapterId.New(),
             "B",
-            new string('b', ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 5))) is ChapterId).ShouldBeTrue();
+            new string(
+                'b',
+                ContentReviewRequest.MaxCharacters - MarkdownText.MaxLength - 5))) is ChapterId).ShouldBeTrue();
         var pdf = ChapterId.New();
         (version.AddChapter(TestDraftVersions.PdfWithText(
             pdf,
@@ -292,11 +296,11 @@ public class ContentReviewRequestTests
 
         var result = ContentReviewRequest.For(version);
 
-        (result is ContentReviewRequest).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
-        result.Value.Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text));
-        result.Value.LeftOutChapters.ShouldBe([pdf]);
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed();
+        result.ShouldSucceed().Chapters.ShouldNotContain(chapter => chapter.Id == pdf);
+        result.ShouldSucceed().Chapters.ShouldAllBe(chapter => !string.IsNullOrWhiteSpace(chapter.Text));
+        result.ShouldSucceed().LeftOutChapters.ShouldBe([pdf]);
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     [Fact]
@@ -309,7 +313,7 @@ public class ContentReviewRequestTests
             "Händehygiene",
             "Hände vor und nach der Rezeptur desinfizieren.")) is ChapterId).ShouldBeTrue();
 
-        var chapter = ContentReviewRequest.For(version).Value.Chapters.ShouldHaveSingleItem();
+        var chapter = ContentReviewRequest.For(version).ShouldSucceed().Chapters.ShouldHaveSingleItem();
 
         chapter.Number.ShouldBe(1);
         chapter.Id.ShouldBe(id);
@@ -328,7 +332,7 @@ public class ContentReviewRequestTests
         var result = ContentReviewRequest.For(version);
 
         (result is ContentReviewRequest).ShouldBeTrue(status.ToString());
-        result.Value.Chapters.Select(chapter => chapter.Id).ShouldBe(TextChapterIds(version));
+        result.ShouldSucceed().Chapters.Select(chapter => chapter.Id).ShouldBe(TextChapterIds(version));
     }
 
     [Theory]
@@ -346,8 +350,8 @@ public class ContentReviewRequestTests
         var result = ContentReviewRequest.For(version);
 
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.no-text-chapters-to-review");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        result.ShouldBeRefused().Code.ShouldBe("editorial.no-text-chapters-to-review");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Theory]
@@ -370,15 +374,15 @@ public class ContentReviewRequestTests
 
         var result = ContentReviewRequest.For(version);
 
-        result.IsFailure.ShouldBe(refused);
+        (result is ApiError).ShouldBe(refused);
         if (refused)
         {
-            result.Error.Code.ShouldBe("editorial.too-much-content-to-review");
-            result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+            result.ShouldBeRefused().Code.ShouldBe("editorial.too-much-content-to-review");
+            result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         }
         else
         {
-            result.Value.Chapters.Count.ShouldBe(2);
+            result.ShouldSucceed().Chapters.Count.ShouldBe(2);
         }
     }
 
@@ -402,13 +406,13 @@ public class ContentReviewRequestTests
 
         var result = ContentReviewRequest.For(version);
 
-        (result is ContentReviewRequest).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Chapters.ShouldHaveSingleItem().Id.ShouldBe(whole);
-        result.Value.Chapters[0].Text.Length.ShouldBe(
+        result.ShouldSucceed();
+        result.ShouldSucceed().Chapters.ShouldHaveSingleItem().Id.ShouldBe(whole);
+        result.ShouldSucceed().Chapters[0].Text.Length.ShouldBe(
             PdfText.MaxLength,
             "the blank PDF's share is left to the PDF after it");
-        result.Value.LeftOutChapters.ShouldBe([blank]);
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed().LeftOutChapters.ShouldBe([blank]);
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     private static long Characters(ContentReviewRequest request) =>

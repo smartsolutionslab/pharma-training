@@ -20,9 +20,9 @@ public sealed partial class ReleaseCourseVersionContentHandler(
     IBlobWrites writes,
     IBlobUrls urls,
     ILogger<ReleaseCourseVersionContentHandler> logger)
-    : ICommandHandler<ReleaseCourseVersionContent, Result<Unit, ApiError>>
+    : ICommandHandler<ReleaseCourseVersionContent, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ReleaseCourseVersionContent command,
         CancellationToken cancellationToken)
     {

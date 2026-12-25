@@ -93,8 +93,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(next.Id, Author),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.four-eyes");
-        published.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         next.PublishedBy.ShouldBeNull();
         first.Status.ShouldBe(CourseVersionStatus.Published);
@@ -114,8 +114,8 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         (published is ApiError).ShouldBeTrue("an editor who approved one of the version's questions published it under four eyes");
-        published.Error.Code.ShouldBe("editorial.publisher-approved-questions");
-        published.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.publisher-approved-questions");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         store.Commits.ShouldBe(0);
@@ -135,7 +135,7 @@ public class PublishCourseVersionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         (next.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(81), RecurrenceInterval.Yearly),
             Approver) is Unit).ShouldBeTrue();
@@ -153,8 +153,8 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         (published is ApiError).ShouldBeTrue("the editor who last changed the test blueprint published the version under four eyes");
-        published.Error.Code.ShouldBe("editorial.four-eyes");
-        published.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         next.PublishedBy.ShouldBeNull();
         first.Status.ShouldBe(CourseVersionStatus.Published);
@@ -204,7 +204,7 @@ public class PublishCourseVersionTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         var chapter = next.Chapters.ShouldHaveSingleItem().Id;
         (next.ReplaceChapter(
             TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"),
@@ -217,8 +217,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(next.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.question-not-approved");
-        published.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.question-not-approved");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         next.Status.ShouldBe(CourseVersionStatus.InReview);
         first.Status.ShouldBe(CourseVersionStatus.Published);
         store.Commits.ShouldBe(0);
@@ -235,8 +235,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.not-in-review");
-        published.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.not-in-review");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -249,8 +249,8 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(CourseVersionId.New(), Reviewer),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.course-version-not-found");
-        published.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        published.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
     }
@@ -273,9 +273,9 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        published.Error.Code.ShouldBe("editorial.course-version-changed");
-        published.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        published.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -371,7 +371,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
         await lostRace.Received(1).PublishAsync(
             Arg.Is<CourseContentIndexRequestedV1>(requested => requested.CourseId == version.Course.Value));
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -397,7 +397,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.Received(1).PublishAsync(Arg.Any<TestDefinitionPublishedV2>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -554,7 +554,7 @@ public class PublishCourseVersionTests
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
         urls.Reads.ShouldBeEmpty();
         writes.Writes.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
@@ -708,7 +708,7 @@ public class PublishCourseVersionTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
+        published.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
         writes.ContentWrites.ShouldHaveSingleItem().Outcome.ShouldBe(BlobWriteOutcome.Created);
         await lostRace.Received(1).PublishAsync(Arg.Any<CourseVersionPublishedV3>());
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -848,7 +848,7 @@ public class PublishCourseVersionTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
@@ -877,7 +877,7 @@ public class PublishCourseVersionTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(text), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();

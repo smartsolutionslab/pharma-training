@@ -14,9 +14,9 @@ public sealed class GetCourseVersionHandler(
     ICourseVersionStore versions,
     IBlobUrls urls,
     ILogger<GetCourseVersionHandler> logger)
-    : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto, ApiError>>
+    : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto>>
 {
-    public async Task<Result<EditorialCourseVersionDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialCourseVersionDto>> HandleAsync(
         GetCourseVersion query,
         CancellationToken cancellationToken)
     {

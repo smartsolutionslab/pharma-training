@@ -446,10 +446,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
             return CourseVersionErrors.QuestionNotFound(Id, id);
         }
 
-        if (question.Review == ReviewState.Approved)
-        {
-            return CourseVersionErrors.QuestionAlreadyApproved(Id, id);
-        }
+        if (question.Review == ReviewState.Approved) return CourseVersionErrors.QuestionAlreadyApproved(Id, id);
 
         // Every case of the workflow union is a DomainError, so the pattern always matches a defect.
         if (question.Defect(id) is { } defect && defect.Value is DomainError refusal) return refusal;
@@ -499,10 +496,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
         Ensure.That(reason).IsNotNull();
 
-        if (Status != CourseVersionStatus.InReview)
-        {
-            return CourseVersionErrors.Workflow.NotInReview(Id, Status);
-        }
+        if (Status != CourseVersionStatus.InReview) return CourseVersionErrors.Workflow.NotInReview(Id, Status);
 
         Status = CourseVersionStatus.Draft;
         ReturnedBy = editor;
@@ -522,10 +516,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         ReviewPolicy policy,
         Timestamp now)
     {
-        if (Status != CourseVersionStatus.InReview)
-        {
-            return CourseVersionErrors.Workflow.NotInReview(Id, Status);
-        }
+        if (Status != CourseVersionStatus.InReview) return CourseVersionErrors.Workflow.NotInReview(Id, Status);
 
         // Checked here too, not left to SubmitForReview: a version loaded in review may hold rows its rules never took.
         if (questions.Count > QuestionCount.Maximum) return CourseVersionErrors.Workflow.TooManyQuestions(Id);

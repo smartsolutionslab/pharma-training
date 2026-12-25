@@ -51,9 +51,9 @@ public sealed partial class RepublishCourseVersionsHandler(
     IBlobWrites writes,
     IRepublishLock runLock,
     ILogger<RepublishCourseVersionsHandler> logger)
-    : ICommandHandler<RepublishCourseVersions, Result<EditorialRepublishedEventsDto, ApiError>>
+    : ICommandHandler<RepublishCourseVersions, Result<EditorialRepublishedEventsDto>>
 {
-    public async Task<Result<EditorialRepublishedEventsDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialRepublishedEventsDto>> HandleAsync(
         RepublishCourseVersions command,
         CancellationToken cancellationToken)
     {

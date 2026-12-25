@@ -98,7 +98,7 @@ public class ReleaseCourseVersionContentTests
             new ReleaseCourseVersionContent(version.Id),
             TestContext.Current.CancellationToken);
 
-        (released is Unit).ShouldBeTrue(released.IsFailure ? released.Error.Code : string.Empty);
+        released.ShouldSucceed();
         writes.Writes.Count.ShouldBe(2, "the content and the test definition");
         var (name, bytes, contentType, _) = writes.ContentWrites.ShouldHaveSingleItem();
         var hash = ContentDocuments.Sha256Of(bytes);
@@ -137,7 +137,7 @@ public class ReleaseCourseVersionContentTests
     }
 
     private void ShouldHaveSentNothing(
-        Result<Unit, ApiError> released,
+        Result<Unit> released,
         CourseVersionId version)
     {
         (released is Unit).ShouldBeTrue("a retry cannot publish a version Editorial never published");

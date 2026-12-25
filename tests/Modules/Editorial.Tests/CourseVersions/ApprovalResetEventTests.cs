@@ -18,7 +18,7 @@ public class ApprovalResetEventTests
     public void Changing_the_test_settings_raises_one_reset_by_the_editor_for_TestSettingsChanged()
     {
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).Value;
+        var second = version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(second, Approver, ApproversName, Now) is Unit).ShouldBeTrue();
 
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
@@ -138,7 +138,7 @@ public class ApprovalResetEventTests
         };
 
         (refused is DomainError).ShouldBeTrue($"{change} on a version in review");
-        refused.Error.ShouldBeOfType<NotADraft>();
+        refused.ShouldBeRefused().ShouldBeOfType<NotADraft>();
         question.Review.ShouldBe(ReviewState.Approved);
         Resets(version).ShouldBeEmpty();
     }

@@ -112,7 +112,7 @@ public class ChapterUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             "a copy was not put through the upload URL the module signed");
@@ -155,7 +155,7 @@ public class ChapterUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             because);
@@ -175,7 +175,7 @@ public class ChapterUploadsTests
             ChapterKind.Pdf,
             TestContext.Current.CancellationToken);
 
-        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        accepted.ShouldSucceed();
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
@@ -207,7 +207,7 @@ public class ChapterUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             because);
@@ -235,7 +235,7 @@ public class ChapterUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             "the properties checked and the bytes checked must be one version's");
@@ -261,10 +261,10 @@ public class ChapterUploadsTests
             kind,
             TestContext.Current.CancellationToken);
 
-        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
-        accepted.Value.ShouldBe(found, "the blob the lookup found, with the ETag a later read carries");
-        accepted.Value.ETag.ShouldBe(found.ETag);
-        accepted.Value.Length.ShouldBe(1024);
+        accepted.ShouldSucceed();
+        accepted.ShouldSucceed().ShouldBe(found, "the blob the lookup found, with the ETag a later read carries");
+        accepted.ShouldSucceed().ETag.ShouldBe(found.ETag);
+        accepted.ShouldSucceed().Length.ShouldBe(1024);
     }
 
     [Fact]
@@ -282,7 +282,7 @@ public class ChapterUploadsTests
             ChapterKind.Video,
             TestContext.Current.CancellationToken);
 
-        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? accepted.Error.Code : string.Empty);
+        accepted.ShouldSucceed();
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
@@ -310,7 +310,7 @@ public class ChapterUploadsTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            accepted.IsFailure ? accepted.Error : null,
+            accepted.ShouldBeRefused(),
             "editorial.upload-not-accepted",
             HttpStatusCode.BadRequest,
             $"{because}: bytes 8 to 11 are the major brand, {brand}");
@@ -349,7 +349,7 @@ public class ChapterUploadsTests
             ChapterKind.Video,
             TestContext.Current.CancellationToken);
 
-        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? $"{brand}: {accepted.Error.Code}" : string.Empty);
+        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? $"{brand}: {accepted.ShouldBeRefused().Code}" : string.Empty);
     }
 
     /// <summary>An ftyp box of 20 bytes: its size, its type, the major brand at bytes 8 to 11, a minor version, and the brand again as its one compatible brand.</summary>

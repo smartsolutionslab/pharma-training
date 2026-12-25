@@ -96,8 +96,8 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.Error.Code.ShouldBe("editorial.not-published");
-        retired.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        retired.ShouldBeRefused().Code.ShouldBe("editorial.not-published");
+        retired.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -110,8 +110,8 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(CourseVersionId.New(), Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.Error.Code.ShouldBe("editorial.course-version-not-found");
-        retired.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        retired.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        retired.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }
@@ -132,9 +132,9 @@ public class RetireCourseVersionTests
             new RetireCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        retired.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        retired.Error.Code.ShouldBe("editorial.course-version-changed");
-        retired.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        retired.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        retired.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        retired.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         await lostRace.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);

@@ -59,7 +59,7 @@ public class RetireRecordsTests
         var retired = version.Retire(Reviewer, Later);
 
         (retired is CourseVersionWorkflowError).ShouldBeTrue();
-        CourseVersionFailures.From(retired.Error).Code.ShouldBe("editorial.not-published");
+        CourseVersionFailures.From(retired.ShouldBeRefused()).Code.ShouldBe("editorial.not-published");
         version.RetiredBy.ShouldBeNull();
         version.RetiredAt.ShouldBeNull();
     }

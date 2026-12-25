@@ -43,7 +43,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -80,7 +80,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         urls.ReadsBesideContent.ShouldHaveSingleItem().Headers.ShouldBe(BlobReadHeaders.Attachment(contentType));
         urls.ReadsBesideContent.ShouldHaveSingleItem().Name.ShouldBe(BlobName.From(thumbnail.Value));
         store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().Type.ShouldBe(type);
@@ -103,7 +103,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -124,7 +124,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         store.Published.Where(announced => announced is not CourseContentIndexRequestedV1).Select(announced => announced.GetType()).ShouldBe(
         [
             typeof(CourseVersionPublishedV3),
@@ -165,7 +165,7 @@ public class PublishCourseDetailsTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         calls.ShouldBe(
             ["sign", "sign", "sign", "publish", "publish", "publish", "publish"],
             "the thumbnail's, the content's and the test definition's URLs, then V3, the test as V2, the thumbnail and the index request");
@@ -182,7 +182,7 @@ public class PublishCourseDetailsTests
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        published.Error.Code.ShouldBe("editorial.four-eyes");
+        published.ShouldBeRefused().Code.ShouldBe("editorial.four-eyes");
         urls.Reads.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -208,7 +208,7 @@ public class PublishCourseDetailsTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(CourseDescription.From(Text)) is Unit).ShouldBeTrue();
         thumbnail = extension is null ? null : CourseVersionThumbnailTests.ThumbnailOf(version, extension);

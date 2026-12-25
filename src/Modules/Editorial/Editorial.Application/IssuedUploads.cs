@@ -46,7 +46,7 @@ public static class IssuedUploads
     /// <paramref name="notAccepted"/>. Answers the blob the lookup found, whose ETag a later read carries. The caller
     /// checks first that the name was issued.
     /// </summary>
-    public static async Task<Result<StoredBlob, ApiError>> AcceptAsync(
+    public static async Task<Result<StoredBlob>> AcceptAsync(
         IStoredBlobs blobs,
         BlobReference file,
         ExpectedUpload expected,
@@ -76,7 +76,7 @@ public static class IssuedUploads
     /// and takes uploads: the empty Guid and a version the store does not find are not found, and a version that takes
     /// no upload is refused with its own rule. Nothing is stored.
     /// </summary>
-    public static async Task<Result<SignedUpload, ApiError>> SignForDraftAsync(
+    public static async Task<Result<SignedUpload>> SignForDraftAsync(
         ICourseVersionStore versions,
         IBlobUrls urls,
         Guid version,
@@ -93,8 +93,7 @@ public static class IssuedUploads
         var draft = await versions.FindAsync(id, cancellationToken);
         if (draft is null) return CourseVersionFailures.NotFound(version);
 
-        var accepts = draft.AcceptsUploads();
-        if (accepts is DomainError error) return CourseVersionFailures.From(error);
+        if (draft.AcceptsUploads().WithApiErrors() is ApiError refused) return refused;
 
         var name = nameFor(id);
         var url = await urls.CreateUploadUrlAsync(

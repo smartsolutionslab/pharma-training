@@ -8,4 +8,4 @@ public sealed record EditQuestion(
     CourseVersionId Version,
     QuestionId Question,
     DraftedQuestion Draft,
-    PersonId Editor) : ICommand<Result<Unit, ApiError>>;
+    PersonId Editor) : ICommand<Result<Unit>>;

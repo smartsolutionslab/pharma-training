@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
@@ -13,10 +14,10 @@ public static class CourseVersionChanges
     extension(ICourseVersionStore versions)
     {
         /// <summary>Loads the version for update, runs <paramref name="change"/> on it and commits the change.</summary>
-        public Task<Result<TValue, ApiError>> ChangeAsync<TValue>(
+        public Task<Result<TValue>> ChangeAsync<TValue>(
             IEditorialUnitOfWork unitOfWork,
             CourseVersionId id,
-            Func<CourseVersion, Result<TValue, ApiError>> change,
+            Func<CourseVersion, Result<TValue>> change,
             CancellationToken cancellationToken)
             where TValue : notnull
         {
@@ -33,10 +34,10 @@ public static class CourseVersionChanges
         /// Loads the version for update, runs <paramref name="change"/> on it, which may ask other services and publish
         /// through the unit of work before the commit, and commits what it changed.
         /// </summary>
-        public async Task<Result<TValue, ApiError>> ChangeAsync<TValue>(
+        public async Task<Result<TValue>> ChangeAsync<TValue>(
             IEditorialUnitOfWork unitOfWork,
             CourseVersionId id,
-            Func<CourseVersion, Task<Result<TValue, ApiError>>> change,
+            Func<CourseVersion, Task<Result<TValue>>> change,
             CancellationToken cancellationToken)
             where TValue : notnull
         {
@@ -48,13 +49,15 @@ public static class CourseVersionChanges
             var version = await versions.FindForUpdateAsync(id, cancellationToken);
             if (version is null) return CourseVersionFailures.NotFound(id.Value);
 
-            var changed = await change(version);
-            if (changed.IsFailure) return changed.Error;
-
-            var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-            if (saved.IsFailure) return CourseVersionFailures.LostRace(saved.Error, id.Value);
-
-            return changed.Value;
+            return await change(version) switch
+            {
+                ApiError error => error,
+                TValue value => await unitOfWork.TryCommitAsync(cancellationToken) switch
+                {
+                    LostRace race => CourseVersionFailures.LostRace(race, id.Value),
+                    Unit => value,
+                },
+            };
         }
     }
 }

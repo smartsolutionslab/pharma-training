@@ -38,8 +38,8 @@ public class ReorderChaptersTests
             new ReorderChapters(version.Id, [second]),
             TestContext.Current.CancellationToken);
 
-        reordered.Error.Code.ShouldBe("editorial.order-does-not-match");
-        reordered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        reordered.ShouldBeRefused().Code.ShouldBe("editorial.order-does-not-match");
+        reordered.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Chapters.Select(chapter => chapter.Id).ShouldBe([first, second]);
         store.Commits.ShouldBe(0);
     }
@@ -53,8 +53,8 @@ public class ReorderChaptersTests
             new ReorderChapters(CourseVersionId.New(), [ChapterId.New()]),
             TestContext.Current.CancellationToken);
 
-        reordered.Error.Code.ShouldBe("editorial.course-version-not-found");
-        reordered.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        reordered.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        reordered.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -69,8 +69,8 @@ public class ReorderChaptersTests
             new ReorderChapters(version.Id, [chapter]),
             TestContext.Current.CancellationToken);
 
-        reordered.Error.Code.ShouldBe("editorial.not-a-draft");
-        reordered.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        reordered.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        reordered.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
     }
 

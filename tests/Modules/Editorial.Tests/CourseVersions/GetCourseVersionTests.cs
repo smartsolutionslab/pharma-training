@@ -26,7 +26,7 @@ public class GetCourseVersionTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        var dto = read.Value;
+        var dto = read.ShouldSucceed();
         dto.Id.ShouldBe(version.Id.Value);
         dto.CourseId.ShouldBe(version.Course.Value);
         dto.Number.ShouldBe(1);
@@ -69,7 +69,7 @@ public class GetCourseVersionTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Status.ShouldBe(EditorialCourseVersionStatus.Published);
+        read.ShouldSucceed().Status.ShouldBe(EditorialCourseVersionStatus.Published);
     }
 
     [Fact]
@@ -86,9 +86,9 @@ public class GetCourseVersionTests
             TestContext.Current.CancellationToken);
         var empty = await handler.HandleAsync(new GetCourseVersion(Guid.Empty), TestContext.Current.CancellationToken);
 
-        unknown.Error.Code.ShouldBe("editorial.course-version-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.Error.Code.ShouldBe("editorial.course-version-not-found");
-        empty.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        empty.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        empty.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 }

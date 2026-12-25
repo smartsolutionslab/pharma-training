@@ -36,8 +36,8 @@ public class SubmitForReviewTests
             new SubmitForReview(CourseVersionId.New(), Author),
             TestContext.Current.CancellationToken);
 
-        submitted.Error.Code.ShouldBe("editorial.course-version-not-found");
-        submitted.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        submitted.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        submitted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -51,7 +51,7 @@ public class SubmitForReviewTests
             new SubmitForReview(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(submitted.Error, "editorial.no-chapters", version);
+        ShouldBeRefused(submitted.ShouldBeRefused(), "editorial.no-chapters", version);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class SubmitForReviewTests
             new SubmitForReview(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        ShouldBeRefused(submitted.Error, "editorial.test-incomplete", version);
+        ShouldBeRefused(submitted.ShouldBeRefused(), "editorial.test-incomplete", version);
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class SubmitForReviewTests
             new SubmitForReview(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
-        submitted.Error.Code.ShouldBe("editorial.not-a-draft");
-        submitted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        submitted.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        submitted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.SubmittedBy.ShouldBe(Author);
         store.Commits.ShouldBe(0);
     }
@@ -96,9 +96,9 @@ public class SubmitForReviewTests
             new SubmitForReview(version.Id, Author),
             TestContext.Current.CancellationToken);
 
-        submitted.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        submitted.Error.Code.ShouldBe("editorial.course-version-changed");
-        submitted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        submitted.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        submitted.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        submitted.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     private SubmitForReviewHandler Handler() => new(store, store);

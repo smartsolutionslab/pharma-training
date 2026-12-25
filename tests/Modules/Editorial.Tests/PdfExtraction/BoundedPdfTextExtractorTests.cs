@@ -54,7 +54,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var extracted = await extracting;
 
         (extracted is PdfChapterText).ShouldBeTrue();
-        extracted.Value.ShouldBe(BlockingPdfTextParser.Answer);
+        extracted.ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer);
     }
 
     [Fact]
@@ -85,8 +85,8 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var refused = await third;
 
         (refused is PdfReadersBusy).ShouldBeTrue("the third request must be refused, not queued behind the two parses");
-        refused.Error.ShouldBeOfType<PdfReadersBusy>().RetryAt.ShouldBe(time.GetUtcNow() + BoundedPdfTextExtractor.RetryAfter);
-        refused.Error.Code.ShouldBe("editorial.pdf-readers-busy");
+        refused.ShouldBeRefused().ShouldBeOfType<PdfReadersBusy>().RetryAt.ShouldBe(time.GetUtcNow() + BoundedPdfTextExtractor.RetryAfter);
+        refused.ShouldBeRefused().Code.ShouldBe("editorial.pdf-readers-busy");
         honouring.Entered.ShouldBe(2);
         first.IsCompleted.ShouldBeFalse();
         second.IsCompleted.ShouldBeFalse();
@@ -165,8 +165,8 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var extracted = await extracting;
 
         (extracted is PdfChapterText).ShouldBeTrue("a PDF read past its deadline is no text, never an error (ADR 0008 D11)");
-        extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
-        extracted.Value.Text.ShouldBeNull();
+        extracted.ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
+        extracted.ShouldSucceed().Text.ShouldBeNull();
         ignoring.Ended(0).IsCompleted.ShouldBeFalse("the caller does not wait for the abandoned parse");
     }
 
@@ -181,8 +181,8 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var extracted = await extracting;
 
         (extracted is PdfChapterText).ShouldBeTrue("a PDF read past its deadline is no text, never an error (ADR 0008 D11)");
-        extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
-        extracted.Value.Text.ShouldBeNull();
+        extracted.ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
+        extracted.ShouldSucceed().Text.ShouldBeNull();
         await honouring.Ended(0);
     }
 
@@ -196,7 +196,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         time.Advance(Timeout - TimeSpan.FromMilliseconds(1));
         ignoring.Finish(0, BlockingPdfTextParser.Answer);
 
-        (await extracting).Value.ShouldBe(BlockingPdfTextParser.Answer);
+        (await extracting).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer);
     }
 
     [Fact]
@@ -208,12 +208,12 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
             _ => Task.FromResult<ReadOnlyMemory<byte>?>(null),
             Cancellation);
 
-        extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
+        extracted.ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
         honouring.Entered.ShouldBe(0, "nothing was read, so nothing is parsed");
         var next = extractor.ExtractAsync(Pdf, Cancellation);
         await honouring.Started(0);
         honouring.Finish(0, BlockingPdfTextParser.Answer);
-        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer, "the slot was freed");
+        (await next).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer, "the slot was freed");
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var next = extractor.ExtractAsync(Pdf, Cancellation);
         await honouring.Started(0);
         honouring.Finish(0, BlockingPdfTextParser.Answer);
-        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer, "the slot was freed");
+        (await next).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer, "the slot was freed");
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         ((await refused) is PdfReadersBusy).ShouldBeTrue();
         reads.ShouldBe(0);
         honouring.Finish(0, BlockingPdfTextParser.Answer);
-        (await holding).Value.ShouldBe(BlockingPdfTextParser.Answer);
+        (await holding).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var abandoned = extractor.ExtractAsync(Pdf, Cancellation);
         await ignoring.Started(0);
         time.Advance(Timeout);
-        (await abandoned).Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
+        (await abandoned).ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
 
         var refused = extractor.ExtractAsync(Pdf, Cancellation);
         time.Advance(BoundedPdfTextExtractor.SlotWait);
@@ -274,7 +274,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         await ignoring.Started(1);
         ignoring.Finish(1, BlockingPdfTextParser.Answer);
 
-        (await next).Value.ShouldBe(
+        (await next).ShouldSucceed().ShouldBe(
             BlockingPdfTextParser.Answer,
             "the slot is free once the abandoned parse really ended");
     }
@@ -295,7 +295,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         ignoring.Finish(0, BlockingPdfTextParser.Answer);
         await ignoring.Started(1);
         ignoring.Finish(1, BlockingPdfTextParser.Answer);
-        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer);
+        (await next).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer);
     }
 
     [Theory]
@@ -308,7 +308,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var abandoned = extractor.ExtractAsync(Pdf, Cancellation);
         await ignoring.Started(0);
         time.Advance(Timeout);
-        (await abandoned).Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
+        (await abandoned).ShouldSucceed().Extraction.ShouldBe(PdfTextExtraction.NoText);
 
         var failure = Failure(outOfMemory);
         await FailAndWaitForTheSlot(extractor, failure);
@@ -369,7 +369,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         ignoring.Fail(0, failure);
         await ignoring.Started(1);
         ignoring.Finish(1, BlockingPdfTextParser.Answer);
-        (await next).Value.ShouldBe(BlockingPdfTextParser.Answer);
+        (await next).ShouldSucceed().ShouldBe(BlockingPdfTextParser.Answer);
     }
 
     private BoundedPdfTextExtractor Bounded(

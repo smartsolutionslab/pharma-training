@@ -407,7 +407,7 @@ public class CommitLostRaceTests
         Result<Unit, LostRace> saved)
     {
         (saved is LostRace).ShouldBeTrue("the save answered as committed");
-        var lostTo = saved.Error switch
+        var lostTo = saved.ShouldBeRefused() switch
         {
             SaveDeadlocked => Deadlock,
             VersionMovedOn => VersionChange,

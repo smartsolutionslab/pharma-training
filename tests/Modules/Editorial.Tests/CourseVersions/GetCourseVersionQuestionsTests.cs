@@ -17,7 +17,10 @@ public class GetCourseVersionQuestionsTests
         var version = DraftWithApprovedQuestion(out var first, out var approved);
         var second = ChapterId.New();
         (version.AddChapter(TextChapter(second, "Flächendesinfektion", "Wischen.")) is ChapterId).ShouldBeTrue();
-        var unreviewed = version.AddQuestion(QuestionId.New(), MultipleChoice(second), AnswerOptionId.New).Value;
+        var unreviewed = version.AddQuestion(
+            QuestionId.New(),
+            MultipleChoice(second),
+            AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
@@ -26,7 +29,7 @@ public class GetCourseVersionQuestionsTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        var questions = read.Value.Questions;
+        var questions = read.ShouldSucceed().Questions;
         questions.Select(question => (question.Id, question.Position, question.ChapterId)).ShouldBe(
         [
             (approved.Value, 1, first.Value),
@@ -45,7 +48,7 @@ public class GetCourseVersionQuestionsTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithApprovedQuestion(out var chapter, out _);
-        (version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         store.Stored.Add(version);
 
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
@@ -54,7 +57,7 @@ public class GetCourseVersionQuestionsTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Questions.Select(question => (question.ApprovedByName, question.ApprovedAt)).ShouldBe(
+        read.ShouldSucceed().Questions.Select(question => (question.ApprovedByName, question.ApprovedAt)).ShouldBe(
         [
             (AuthorsName.Value, Now.Value),
             (null, null),

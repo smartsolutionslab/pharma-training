@@ -79,9 +79,9 @@ public class CourseVersionThumbnailTests
         var removed = version.RemoveThumbnail();
 
         (set is DomainError).ShouldBeTrue($"a version {status} took a thumbnail");
-        CourseVersionFailures.From(set.Error).Code.ShouldBe("editorial.not-a-draft");
+        CourseVersionFailures.From(set.ShouldBeRefused()).Code.ShouldBe("editorial.not-a-draft");
         (removed is DomainError).ShouldBeTrue($"a version {status} gave its thumbnail up");
-        CourseVersionFailures.From(removed.Error).Code.ShouldBe("editorial.not-a-draft");
+        CourseVersionFailures.From(removed.ShouldBeRefused()).Code.ShouldBe("editorial.not-a-draft");
         version.Thumbnail.ShouldBe(thumbnail);
     }
 
@@ -95,7 +95,7 @@ public class CourseVersionThumbnailTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         next.Thumbnail.ShouldBe(thumbnail, "the blob is shared, as copied chapters share their files (ADR 0002)");
         next.Description.ShouldBe(published.Description);

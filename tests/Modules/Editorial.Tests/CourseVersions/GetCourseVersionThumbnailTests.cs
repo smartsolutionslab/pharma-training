@@ -38,12 +38,12 @@ public class GetCourseVersionThumbnailTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        (read is SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs.EditorialCourseVersionDto).ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
+        read.ShouldSucceed();
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.Reads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment(contentType))]);
         urls.Uploads.ShouldBeEmpty();
-        read.Value.ThumbnailUrl.ShouldBe(urls.UrlFor(name, lifetime, "r").Url);
+        read.ShouldSucceed().ThumbnailUrl.ShouldBe(urls.UrlFor(name, lifetime, "r").Url);
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public class GetCourseVersionThumbnailTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        (read is SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs.EditorialCourseVersionDto).ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
-        read.Value.ThumbnailUrl.ShouldBeNull();
+        read.ShouldSucceed();
+        read.ShouldSucceed().ThumbnailUrl.ShouldBeNull();
         urls.Reads.ShouldBeEmpty();
     }
 

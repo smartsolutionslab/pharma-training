@@ -19,7 +19,7 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     }
 
     public FakePdfTextExtractor(PdfChapterText answer)
-        : this(Result<PdfChapterText, PdfReadersBusy>.Success(answer))
+        : this((Result<PdfChapterText, PdfReadersBusy>)answer)
     {
     }
 
@@ -41,7 +41,7 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
         Func<CancellationToken, Task<ReadOnlyMemory<byte>?>> read,
         CancellationToken cancellationToken)
     {
-        if (answer.IsFailure) return answer;
+        if (answer is PdfReadersBusy) return answer;
 
         if (await read(cancellationToken) is not { } pdf) return NoText;
 

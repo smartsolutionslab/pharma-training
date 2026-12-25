@@ -25,7 +25,7 @@ public class DescriptionRequiredTests
         var submitted = version.SubmitForReview(Author);
 
         (submitted is CourseVersionWorkflowError).ShouldBeTrue("a draft without a description was submitted");
-        CourseVersionFailures.From(submitted.Error).Code.ShouldBe("editorial.description-missing");
+        CourseVersionFailures.From(submitted.ShouldBeRefused()).Code.ShouldBe("editorial.description-missing");
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         version.SubmittedBy.ShouldBeNull();
         version.DomainEvents.OfType<SubmittedForReview>().ShouldBeEmpty();
@@ -51,7 +51,7 @@ public class DescriptionRequiredTests
 
         var submitted = version.SubmitForReview(Author);
 
-        CourseVersionFailures.From(submitted.Error).Code.ShouldBe("editorial.no-chapters");
+        CourseVersionFailures.From(submitted.ShouldBeRefused()).Code.ShouldBe("editorial.no-chapters");
     }
 
     /// <summary>The description is checked after the status: a draft without one is told it is not in review.</summary>
@@ -62,7 +62,7 @@ public class DescriptionRequiredTests
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        CourseVersionFailures.From(published.Error).Code.ShouldBe("editorial.not-in-review");
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe("editorial.not-in-review");
     }
 
     [Theory]
@@ -79,8 +79,8 @@ public class DescriptionRequiredTests
 
         var published = Should.NotThrow(() => version.Publish(Reviewer, policy, Now));
 
-        published.IsFailure.ShouldBeTrue("a version in review without a description was published");
-        CourseVersionFailures.From(published.Error).Code.ShouldBe("editorial.description-missing");
+        (published is CourseVersionWorkflowError).ShouldBeTrue("a version in review without a description was published");
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe("editorial.description-missing");
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         version.DomainEvents.OfType<CourseVersionPublished>().ShouldBeEmpty();
@@ -110,7 +110,7 @@ public class DescriptionRequiredTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         var submitted = next.SubmitForReview(Author);
 
@@ -157,7 +157,7 @@ public class DescriptionRequiredTests
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         version.Description.ShouldBeNull();
         return version;

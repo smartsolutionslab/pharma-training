@@ -43,7 +43,7 @@ public class EditQuestionTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = DraftWithChapter(out var chapter);
-        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        version.ApplyAiTestDraft([SingleChoice(chapter)], QuestionId.New, AnswerOptionId.New).ShouldSucceed();
         var id = version.Questions.ShouldHaveSingleItem().Id;
         store.Stored.Add(version);
 
@@ -64,8 +64,8 @@ public class EditQuestionTests
             new EditQuestion(CourseVersionId.New(), QuestionId.New(), SingleChoice(ChapterId.New()), Author),
             TestContext.Current.CancellationToken);
 
-        edited.Error.Code.ShouldBe("editorial.course-version-not-found");
-        edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        edited.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        edited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -80,8 +80,8 @@ public class EditQuestionTests
             new EditQuestion(version.Id, QuestionId.New(), MultipleChoice(chapter), Author),
             TestContext.Current.CancellationToken);
 
-        edited.Error.Code.ShouldBe("editorial.question-not-found");
-        edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        edited.ShouldBeRefused().Code.ShouldBe("editorial.question-not-found");
+        edited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -97,8 +97,8 @@ public class EditQuestionTests
             new EditQuestion(version.Id, question.Id, MultipleChoice(chapter), Author),
             TestContext.Current.CancellationToken);
 
-        edited.Error.Code.ShouldBe("editorial.not-a-draft");
-        edited.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        edited.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        edited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         question.Type.ShouldBe(QuestionType.SingleChoice);
         question.Review.ShouldBe(ReviewState.Approved);
         store.Commits.ShouldBe(0);
@@ -116,8 +116,8 @@ public class EditQuestionTests
             new EditQuestion(version.Id, question.Id, MultipleChoice(ChapterId.New()), Author),
             TestContext.Current.CancellationToken);
 
-        edited.Error.Code.ShouldBe("editorial.not-a-draft");
-        edited.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        edited.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        edited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         question.Type.ShouldBe(QuestionType.SingleChoice);
         store.Commits.ShouldBe(0);
     }
@@ -133,8 +133,8 @@ public class EditQuestionTests
             new EditQuestion(version.Id, QuestionId.New(), MultipleChoice(ChapterId.New()), Author),
             TestContext.Current.CancellationToken);
 
-        edited.Error.Code.ShouldBe("editorial.question-not-found");
-        edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        edited.ShouldBeRefused().Code.ShouldBe("editorial.question-not-found");
+        edited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -150,8 +150,8 @@ public class EditQuestionTests
             new EditQuestion(version.Id, id, MultipleChoice(ChapterId.New()), Author),
             TestContext.Current.CancellationToken);
 
-        edited.Error.Code.ShouldBe("editorial.chapter-not-found");
-        edited.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        edited.ShouldBeRefused().Code.ShouldBe("editorial.chapter-not-found");
+        edited.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         question.Type.ShouldBe(QuestionType.SingleChoice);
         store.Commits.ShouldBe(0);
     }

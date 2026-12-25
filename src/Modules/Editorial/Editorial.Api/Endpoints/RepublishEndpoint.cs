@@ -34,7 +34,7 @@ public sealed class RepublishEndpoint : IEndpoint
     {
         if (EditorialCaller.PersonOf(user) is not { } editor)
         {
-            return Result<EditorialRepublishedEventsDto, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+            return CourseVersionFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.SendAsync(

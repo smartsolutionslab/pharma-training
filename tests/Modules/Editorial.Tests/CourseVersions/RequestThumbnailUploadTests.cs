@@ -39,8 +39,8 @@ public class RequestThumbnailUploadTests
             new RequestThumbnailUpload(version.Id.Value, type),
             TestContext.Current.CancellationToken);
 
-        (answered is EditorialThumbnailUploadDto).ShouldBeTrue(answered.IsFailure ? answered.Error.Code : string.Empty);
-        var upload = answered.Value;
+        answered.ShouldSucceed();
+        var upload = answered.ShouldSucceed();
         upload.BlobName.ShouldStartWith($"course-versions/{version.Id.Value:D}/thumbnails/");
         upload.BlobName.ShouldEndWith(extension);
         var (name, lifetime) = urls.Uploads.ShouldHaveSingleItem();
@@ -70,7 +70,7 @@ public class RequestThumbnailUploadTests
             new RequestThumbnailUpload(version.Id.Value, ThumbnailType.Png),
             TestContext.Current.CancellationToken);
 
-        second.Value.BlobName.ShouldNotBe(first.Value.BlobName);
+        second.ShouldSucceed().BlobName.ShouldNotBe(first.ShouldSucceed().BlobName);
     }
 
     [Theory]
@@ -87,7 +87,7 @@ public class RequestThumbnailUploadTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            answered.IsFailure ? answered.Error : null,
+            answered.ShouldBeRefused(),
             "editorial.invalid-thumbnail-type",
             HttpStatusCode.BadRequest);
         urls.Uploads.ShouldBeEmpty();
@@ -104,11 +104,11 @@ public class RequestThumbnailUploadTests
             TestContext.Current.CancellationToken);
 
         AddFileChapterTests.ShouldBeRefused(
-            unknown.IsFailure ? unknown.Error : null,
+            unknown.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         AddFileChapterTests.ShouldBeRefused(
-            empty.IsFailure ? empty.Error : null,
+            empty.ShouldBeRefused(),
             "editorial.course-version-not-found",
             HttpStatusCode.NotFound);
         urls.Uploads.ShouldBeEmpty();
@@ -128,7 +128,7 @@ public class RequestThumbnailUploadTests
                 TestContext.Current.CancellationToken);
 
             AddFileChapterTests.ShouldBeRefused(
-                answered.IsFailure ? answered.Error : null,
+                answered.ShouldBeRefused(),
                 "editorial.not-a-draft",
                 HttpStatusCode.Conflict,
                 $"a version {version.Status} gets no upload url");

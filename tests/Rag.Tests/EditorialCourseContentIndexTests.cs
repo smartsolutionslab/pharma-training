@@ -157,7 +157,8 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
             Author) is Unit).ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapters[0].Id), AnswerOptionId.New).Value;
+        var question = QuestionId.New();
+        (version.AddQuestion(question, SingleChoice(chapters[0].Id), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
         (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         (version.Describe(Description) is Unit).ShouldBeTrue();
         (version.SubmitForReview(Author) is Unit).ShouldBeTrue();

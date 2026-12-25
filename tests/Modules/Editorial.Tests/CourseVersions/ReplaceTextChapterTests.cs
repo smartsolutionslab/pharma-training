@@ -38,8 +38,8 @@ public class ReplaceTextChapterTests
             Command(CourseVersionId.New(), ChapterId.New()),
             TestContext.Current.CancellationToken);
 
-        replaced.Error.Code.ShouldBe("editorial.course-version-not-found");
-        replaced.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        replaced.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        replaced.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -54,8 +54,8 @@ public class ReplaceTextChapterTests
             Command(version.Id, ChapterId.New()),
             TestContext.Current.CancellationToken);
 
-        replaced.Error.Code.ShouldBe("editorial.chapter-not-found");
-        replaced.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        replaced.ShouldBeRefused().Code.ShouldBe("editorial.chapter-not-found");
+        replaced.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -70,8 +70,8 @@ public class ReplaceTextChapterTests
             Command(version.Id, chapter),
             TestContext.Current.CancellationToken);
 
-        replaced.Error.Code.ShouldBe("editorial.not-a-draft");
-        replaced.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        replaced.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        replaced.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Chapters.Single().Title.ShouldBe(ChapterTitle.From("Händehygiene"));
         store.Commits.ShouldBe(0);
     }

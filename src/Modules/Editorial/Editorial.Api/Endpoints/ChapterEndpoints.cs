@@ -35,79 +35,48 @@ public sealed class ChapterEndpoints : IEndpoint
                 // A chapter has no resource of its own: its location is the version that holds it.
                 string Location(Guid chapter) => CourseVersionEndpoints.Location(id);
 
-                if (id == Guid.Empty)
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
+
+                return Content(request) switch
                 {
-                    return Result<Guid, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToCreatedHttpResult(Location);
-                }
-
-                var parsed = Content(request);
-                if (parsed is ApiError error) return Result<Guid, ApiError>.Failure(error).ToCreatedHttpResult(Location);
-
-                var content = parsed.Value;
-                var version = id.ToCourseVersionId();
-                if (content.File is { } file)
-                {
-                    var addFile = new AddFileChapter(version, content.Title, content.Kind, file, content.Duration);
-                    return (await dispatcher.SendAsync(addFile, cancellationToken)).ToCreatedHttpResult(Location);
-                }
-
-                var addText = new AddTextChapter(
-                    version,
-                    content.Title,
-                    content.Text ?? throw new UnreachableException("A text chapter has its text."));
-                return (await dispatcher.SendAsync(addText, cancellationToken)).ToCreatedHttpResult(Location);
+                    ApiError error => error.ToProblem(),
+                    ChapterContent content => (await AddAsync(
+                        id.ToCourseVersionId(),
+                        content,
+                        dispatcher,
+                        cancellationToken)).ToCreatedHttpResult(Location),
+                };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapPut(
             "/course-versions/{id:guid}/chapters/{chapterId:guid}",
             async (Guid id, Guid chapterId, EditorialChapterRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, chapterId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, chapterId) is { } unknown) return unknown.ToProblem();
 
                 if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
+                    return CourseVersionFailures.IdentityIncomplete().ToProblem();
                 }
 
-                var parsed = Content(request);
-                if (parsed is ApiError parsedError) return Result<Unit, ApiError>.Failure(parsedError).ToHttpResult();
-
-                var content = parsed.Value;
-                var version = id.ToCourseVersionId();
-                var chapter = chapterId.ToChapterId();
-                if (content.File is { } file)
+                return Content(request) switch
                 {
-                    var replaceFile = new ReplaceFileChapter(
-                        version,
-                        chapter,
-                        content.Title,
-                        content.Kind,
-                        file,
-                        content.Duration,
-                        editor);
-                    return (await dispatcher.SendAsync(replaceFile, cancellationToken)).ToHttpResult();
-                }
-
-                var replaceText = new ReplaceTextChapter(
-                    version,
-                    chapter,
-                    content.Title,
-                    content.Text ?? throw new UnreachableException("A text chapter has its text."),
-                    editor);
-                return (await dispatcher.SendAsync(replaceText, cancellationToken)).ToHttpResult();
+                    ApiError error => error.ToProblem(),
+                    ChapterContent content => (await ReplaceAsync(
+                        id.ToCourseVersionId(),
+                        chapterId.ToChapterId(),
+                        content,
+                        editor,
+                        dispatcher,
+                        cancellationToken)).ToHttpResult(),
+                };
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
         endpoints.MapDelete(
             "/course-versions/{id:guid}/chapters/{chapterId:guid}",
             async (Guid id, Guid chapterId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, chapterId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, chapterId) is { } unknown) return unknown.ToProblem();
 
                 return (await dispatcher.SendAsync(
                     new RemoveChapter(id.ToCourseVersionId(), chapterId.ToChapterId()),
@@ -118,15 +87,12 @@ public sealed class ChapterEndpoints : IEndpoint
             "/course-versions/{id:guid}/chapters/order",
             async (Guid id, ReorderEditorialChaptersRequest request, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (id == Guid.Empty)
-                {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
-                }
+                if (id == Guid.Empty) return CourseVersionFailures.NotFound(id).ToProblem();
 
                 // The binder leaves a property the body lacks null, whatever the record says; that is no order either.
                 if (request.Chapters is not { } chapters || chapters.Any(chapter => chapter == Guid.Empty))
                 {
-                    return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidChapterOrder()).ToHttpResult();
+                    return CourseVersionFailures.InvalidChapterOrder().ToProblem();
                 }
 
                 var version = id.ToCourseVersionId();
@@ -135,12 +101,61 @@ public sealed class ChapterEndpoints : IEndpoint
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
+    private static async Task<Result<Guid>> AddAsync(
+        CourseVersionId version,
+        ChapterContent content,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
+    {
+        if (content.File is { } file)
+        {
+            var addFile = new AddFileChapter(version, content.Title, content.Kind, file, content.Duration);
+            return await dispatcher.SendAsync(addFile, cancellationToken);
+        }
+
+        var addText = new AddTextChapter(
+            version,
+            content.Title,
+            content.Text ?? throw new UnreachableException("A text chapter has its text."));
+        return await dispatcher.SendAsync(addText, cancellationToken);
+    }
+
+    private static async Task<Result<Unit>> ReplaceAsync(
+        CourseVersionId version,
+        ChapterId chapter,
+        ChapterContent content,
+        PersonId editor,
+        IDispatcher dispatcher,
+        CancellationToken cancellationToken)
+    {
+        if (content.File is { } file)
+        {
+            var replaceFile = new ReplaceFileChapter(
+                version,
+                chapter,
+                content.Title,
+                content.Kind,
+                file,
+                content.Duration,
+                editor);
+            return await dispatcher.SendAsync(replaceFile, cancellationToken);
+        }
+
+        var replaceText = new ReplaceTextChapter(
+            version,
+            chapter,
+            content.Title,
+            content.Text ?? throw new UnreachableException("A text chapter has its text."),
+            editor);
+        return await dispatcher.SendAsync(replaceText, cancellationToken);
+    }
+
     /// <summary>
     /// The chapter the body describes, checked in order, the first failure answered: its title, its kind (Text when it
     /// names none), no field its kind does not take, then the text of a text chapter, or the file of a PDF or video and
     /// a video's duration. Whether the file was uploaded for this version is the command's to check.
     /// </summary>
-    private static Result<ChapterContent, ApiError> Content(EditorialChapterRequest request)
+    private static Result<ChapterContent> Content(EditorialChapterRequest request)
     {
         if (!request.TryToChapterTitle(out var title)) return CourseVersionFailures.InvalidChapterTitle();
 

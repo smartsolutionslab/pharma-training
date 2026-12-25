@@ -61,7 +61,7 @@ public sealed class ModelLimitEndpointTests : IAsyncDisposable
         }
 
         builder.Services.AddDispatcher();
-        builder.Services.AddScoped<IQueryHandler<ReviewContent, Result<EditorialContentReviewDto, ApiError>>, ReviewContentHandler>();
+        builder.Services.AddScoped<IQueryHandler<ReviewContent, Result<EditorialContentReviewDto>>, ReviewContentHandler>();
         builder.Services.AddSingleton<ICourseVersionStore>(store);
         builder.Services.AddSingleton<IChatClient>(model);
         app = builder.Build();

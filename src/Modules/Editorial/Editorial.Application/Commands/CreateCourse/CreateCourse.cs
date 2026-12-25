@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <summary>Starts a course with its first version, a draft by this editor, and answers the version's id.</summary>
 public sealed record CreateCourse(
     CourseTitle Title,
-    PersonId Editor) : ICommand<Result<Guid, ApiError>>;
+    PersonId Editor) : ICommand<Result<Guid>>;

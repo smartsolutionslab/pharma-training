@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 /// <summary>Makes an uploaded image a draft's thumbnail (#503), naming the blob a thumbnail upload for the version answered.</summary>
 public sealed record SetThumbnail(
     CourseVersionId Version,
-    BlobReference File) : ICommand<Result<Unit, ApiError>>;
+    BlobReference File) : ICommand<Result<Unit>>;

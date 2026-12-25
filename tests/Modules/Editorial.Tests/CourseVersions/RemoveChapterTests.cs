@@ -34,8 +34,8 @@ public class RemoveChapterTests
             new RemoveChapter(CourseVersionId.New(), ChapterId.New()),
             TestContext.Current.CancellationToken);
 
-        removed.Error.Code.ShouldBe("editorial.course-version-not-found");
-        removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        removed.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        removed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -50,8 +50,8 @@ public class RemoveChapterTests
             new RemoveChapter(version.Id, ChapterId.New()),
             TestContext.Current.CancellationToken);
 
-        removed.Error.Code.ShouldBe("editorial.chapter-not-found");
-        removed.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        removed.ShouldBeRefused().Code.ShouldBe("editorial.chapter-not-found");
+        removed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         version.Chapters.ShouldHaveSingleItem();
         store.Commits.ShouldBe(0);
     }
@@ -67,8 +67,8 @@ public class RemoveChapterTests
             new RemoveChapter(version.Id, chapter),
             TestContext.Current.CancellationToken);
 
-        removed.Error.Code.ShouldBe("editorial.not-a-draft");
-        removed.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        removed.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        removed.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Chapters.ShouldHaveSingleItem().Id.ShouldBe(chapter);
         store.Commits.ShouldBe(0);
     }

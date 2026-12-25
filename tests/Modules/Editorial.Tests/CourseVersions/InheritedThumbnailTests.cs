@@ -47,7 +47,7 @@ public class InheritedThumbnailTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(next.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         next.Thumbnail.ShouldBe(thumbnail);
         thumbnail.Value.ShouldStartWith($"course-versions/{first.Id.Value:D}/thumbnails/");
         urls.ReadsBesideContent.ShouldBe([(BlobName.From(thumbnail.Value), BlobUrlLifetime.From(BlobUrlLifetime.Maximum), BlobReadHeaders.Attachment("image/webp"))]);
@@ -75,7 +75,7 @@ public class InheritedThumbnailTests
             NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
-        (published is Unit).ShouldBeTrue(published.IsFailure ? published.Error.Code : string.Empty);
+        published.ShouldSucceed();
         urls.ReadsBesideContent.ShouldBeEmpty();
         store.Published.OfType<CourseThumbnailReleasedV1>().ShouldBeEmpty();
     }
@@ -92,8 +92,8 @@ public class InheritedThumbnailTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        (read is SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs.EditorialCourseVersionDto).ShouldBeTrue(read.IsFailure ? read.Error.Code : string.Empty);
-        read.Value.ThumbnailUrl.ShouldBeNull();
+        read.ShouldSucceed();
+        read.ShouldSucceed().ThumbnailUrl.ShouldBeNull();
         urls.Reads.ShouldBeEmpty();
     }
 

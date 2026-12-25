@@ -21,13 +21,13 @@ public class ContentReviewAnswerTests
             ChapterTitle.From("Flächen"),
             MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
         var chapters = ContentReviewVersions.TextChapterIds(version);
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
         var answer = Answer(
             Hint(1, ContentReviewAnswerKind.Gap, "  Schritt 3 fehlt.\n"),
             Hint(2, ContentReviewAnswerKind.Contradiction, "\t„täglich“ widerspricht Kapitel „Händehygiene“. "),
             Hint(2, ContentReviewAnswerKind.Readability, "Der Satz ist zu lang."));
 
-        var review = answer.ToReview(request).Value;
+        var review = answer.ToReview(request).ShouldSucceed();
 
         IReadOnlyList<ContentHint> expected =
         [
@@ -46,7 +46,7 @@ public class ContentReviewAnswerTests
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen", "Handschuhe");
         var chapters = ContentReviewVersions.TextChapterIds(version);
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
         var answer = Answer(
             Hint(3, ContentReviewAnswerKind.Gap, "c1"),
             Hint(1, ContentReviewAnswerKind.Readability, "a1"),
@@ -54,7 +54,7 @@ public class ContentReviewAnswerTests
             Hint(1, ContentReviewAnswerKind.Gap, "a2"),
             Hint(2, ContentReviewAnswerKind.Gap, "b1"));
 
-        var review = answer.ToReview(request).Value;
+        var review = answer.ToReview(request).ShouldSucceed();
 
         review.Hints.Select(hint => hint.Text).ShouldBe(["a1", "a2", "b1", "c1", "c2"]);
         review.Hints.Select(hint => hint.Chapter).ShouldBe([chapters[0], chapters[0], chapters[1], chapters[2], chapters[2]]);
@@ -70,9 +70,9 @@ public class ContentReviewAnswerTests
             ChapterTitle.From("Flächen"),
             MarkdownText.From("Rezepturtisch und Waage täglich."))) is ChapterId).ShouldBeTrue();
         (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
-        var review = Answer(Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt.")).ToReview(request).Value;
+        var review = Answer(Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt.")).ToReview(request).ShouldSucceed();
 
         review.Reviewed.ShouldBe(ContentReviewVersions.TextChapterIds(version));
     }
@@ -81,13 +81,13 @@ public class ContentReviewAnswerTests
     public void No_hints_is_a_valid_review()
     {
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
 
         var result = Answer().ToReview(request);
 
         (result is ContentReview).ShouldBeTrue();
-        result.Value.Hints.ShouldBeEmpty();
-        result.Value.Reviewed.ShouldBe(ContentReviewVersions.TextChapterIds(version));
+        result.ShouldSucceed().Hints.ShouldBeEmpty();
+        result.ShouldSucceed().Reviewed.ShouldBe(ContentReviewVersions.TextChapterIds(version));
     }
 
     [Theory]
@@ -99,7 +99,7 @@ public class ContentReviewAnswerTests
         // Two text chapters and a PDF third: 3 is the PDF's position in the version, but only two chapters were sent.
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
         (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
-        var request = ContentReviewRequest.For(version).Value;
+        var request = ContentReviewRequest.For(version).ShouldSucceed();
         var answer = Answer(
             Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt."),
             Hint(chapter, ContentReviewAnswerKind.Gap, "Schritt 4 fehlt."));
@@ -151,7 +151,7 @@ public class ContentReviewAnswerTests
         var request = Request("Händehygiene");
         const string Text = "Schritt 3 fehlt.\nSchritt 4 fehlt:\tTrocknen.";
 
-        var review = Answer(Hint(1, ContentReviewAnswerKind.Gap, Text)).ToReview(request).Value;
+        var review = Answer(Hint(1, ContentReviewAnswerKind.Gap, Text)).ToReview(request).ShouldSucceed();
 
         review.Hints.ShouldHaveSingleItem().Text.ShouldBe(Text);
     }
@@ -163,7 +163,10 @@ public class ContentReviewAnswerTests
         var longest = new string('x', ContentHint.MaxTextLength);
         ContentHint.MaxTextLength.ShouldBe(1000);
 
-        var review = Answer(Hint(1, ContentReviewAnswerKind.Readability, $"  {longest}\n")).ToReview(request).Value;
+        var review = Answer(Hint(
+            1,
+            ContentReviewAnswerKind.Readability,
+            $"  {longest}\n")).ToReview(request).ShouldSucceed();
 
         review.Hints.ShouldHaveSingleItem().Text.ShouldBe(longest);
     }
@@ -179,12 +182,12 @@ public class ContentReviewAnswerTests
             ContentReviewDefect.TooManyHints);
         Answer(Hints(
             1,
-            ContentReviewAnswer.MaxHintsPerChapter)).ToReview(request).Value.Hints.Count.ShouldBe(ContentReviewAnswer.MaxHintsPerChapter);
+            ContentReviewAnswer.MaxHintsPerChapter)).ToReview(request).ShouldSucceed().Hints.Count.ShouldBe(ContentReviewAnswer.MaxHintsPerChapter);
         Answer([.. Hints(
             1,
             ContentReviewAnswer.MaxHintsPerChapter), .. Hints(
                 2,
-                ContentReviewAnswer.MaxHintsPerChapter)]).ToReview(request).Value.Hints.Count
+                ContentReviewAnswer.MaxHintsPerChapter)]).ToReview(request).ShouldSucceed().Hints.Count
             .ShouldBe(2 * ContentReviewAnswer.MaxHintsPerChapter, "the limit is per chapter, not per answer");
     }
 
@@ -194,7 +197,7 @@ public class ContentReviewAnswerTests
         var request = Request("Händehygiene");
         var hint = Hint(1, ContentReviewAnswerKind.Gap, "Schritt 3 fehlt.");
 
-        var review = Answer(hint, hint).ToReview(request).Value;
+        var review = Answer(hint, hint).ToReview(request).ShouldSucceed();
 
         review.Hints.Count.ShouldBe(2);
         review.Hints[1].ShouldBe(review.Hints[0]);
@@ -206,7 +209,10 @@ public class ContentReviewAnswerTests
         var request = Request("Händehygiene");
         var kinds = Enum.GetValues<ContentReviewAnswerKind>();
 
-        var review = Answer([.. kinds.Select(kind => Hint(1, kind, kind.ToString()))]).ToReview(request).Value;
+        var review = Answer([.. kinds.Select(kind => Hint(
+            1,
+            kind,
+            kind.ToString()))]).ToReview(request).ShouldSucceed();
 
         review.Hints.Select(hint => hint.Kind.ToString()).ShouldBe(kinds.Select(kind => kind.ToString()));
     }
@@ -227,7 +233,7 @@ public class ContentReviewAnswerTests
             $"Satz {index} ist zu lang."))];
 
     private static ContentReviewRequest Request(params string[] chapters) =>
-        ContentReviewRequest.For(ContentReviewVersions.WithTextChapters(chapters)).Value;
+        ContentReviewRequest.For(ContentReviewVersions.WithTextChapters(chapters)).ShouldSucceed();
 
     private static string Bad(string kind) => kind switch
     {

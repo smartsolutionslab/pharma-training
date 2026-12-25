@@ -21,7 +21,7 @@ public class GetCourseVersionDescriptionTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Description.ShouldBe("Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz.");
+        read.ShouldSucceed().Description.ShouldBe("Was die Apotheke täglich für saubere Hände tut.\nZweiter Absatz.");
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class GetCourseVersionDescriptionTests
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Description.ShouldBeNull();
+        read.ShouldSucceed().Description.ShouldBeNull();
     }
 
     private static GetCourseVersionHandler Handler(InMemoryCourseVersionStore store)

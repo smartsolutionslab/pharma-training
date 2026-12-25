@@ -15,7 +15,7 @@ public class SetCourseDescriptionTests
     [Fact]
     public void Setting_a_description_is_a_command()
     {
-        typeof(ICommand<Result<Unit, ApiError>>).IsAssignableFrom(typeof(SetCourseDescription)).ShouldBeTrue();
+        typeof(ICommand<Result<Unit>>).IsAssignableFrom(typeof(SetCourseDescription)).ShouldBeTrue();
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public class SetCourseDescriptionTests
             new SetCourseDescription(CourseVersionId.New(), Teaser),
             TestContext.Current.CancellationToken);
 
-        set.Error.Code.ShouldBe("editorial.course-version-not-found");
-        set.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         store.Commits.ShouldBe(0);
     }
 
@@ -60,8 +60,8 @@ public class SetCourseDescriptionTests
             new SetCourseDescription(version.Id, CourseDescription.From("Etwas anderes.")),
             TestContext.Current.CancellationToken);
 
-        set.Error.Code.ShouldBe("editorial.not-a-draft");
-        set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        set.ShouldBeRefused().Code.ShouldBe("editorial.not-a-draft");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         version.Description.ShouldBe(before);
         store.Commits.ShouldBe(0);
     }
@@ -79,9 +79,9 @@ public class SetCourseDescriptionTests
             new SetCourseDescription(version.Id, Teaser),
             TestContext.Current.CancellationToken);
 
-        set.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
-        set.Error.Code.ShouldBe("editorial.course-version-changed");
-        set.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        set.ShouldBeRefused().ShouldBe(new CourseVersionChanged(version.Id.Value));
+        set.ShouldBeRefused().Code.ShouldBe("editorial.course-version-changed");
+        set.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
