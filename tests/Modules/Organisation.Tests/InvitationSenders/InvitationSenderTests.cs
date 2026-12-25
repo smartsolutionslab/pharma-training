@@ -57,8 +57,8 @@ public class InvitationSenderTests
         var refused = sender.RequestMail(At(Start.AddHours(3)), CapOfThree);
 
         (refused is SenderMailError).ShouldBeTrue("a fourth mail was requested by a sender capped at three a day");
-        refused.Error.Value.ShouldBeOfType<TooManyInvitationsSentToday>().Code.ShouldBe(TooManyToday);
-        var tooMany = refused.Error.Value.ShouldBeOfType<TooManyInvitationsSentToday>();
+        refused.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsSentToday>().Code.ShouldBe(TooManyToday);
+        var tooMany = refused.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsSentToday>();
         tooMany.Sender.ShouldBe(Sina);
         tooMany.RetryAt.ShouldBe(At(NextMidnight));
         sender.MailsThatDay.Value.ShouldBe(3);
@@ -75,7 +75,7 @@ public class InvitationSenderTests
         var midnight = sender.RequestMail(At(NextMidnight), capOfTwo);
 
         (lastSecond is SenderMailError).ShouldBeTrue("a third mail was requested at 23:59:59 UTC by a sender capped at two");
-        lastSecond.Error.Value.ShouldBeOfType<TooManyInvitationsSentToday>().RetryAt.ShouldBe(At(NextMidnight));
+        lastSecond.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsSentToday>().RetryAt.ShouldBe(At(NextMidnight));
         (midnight is Unit).ShouldBeTrue("the next UTC day still counted the day before's mails");
         sender.MailDay.ShouldBe(UtcDay.Of(At(NextMidnight)));
         sender.MailsThatDay.Value.ShouldBe(1);
@@ -97,7 +97,7 @@ public class InvitationSenderTests
         tomorrow.MailDay.ShouldBe(UtcDay.Of(At(NextMidnight)), "a clock behind moved the counted day back");
         tomorrow.MailsThatDay.Value.ShouldBe(2, "a clock 40 seconds behind restarted the next day's count");
         (third is SenderMailError).ShouldBeTrue("a third mail was requested on a day capped at two from a clock behind");
-        third.Error.Value.ShouldBeOfType<TooManyInvitationsSentToday>().RetryAt.ShouldBe(At(NextMidnight.AddDays(1)));
+        third.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsSentToday>().RetryAt.ShouldBe(At(NextMidnight.AddDays(1)));
         (today is Unit).ShouldBeTrue("a stored day three days ahead with its tally at the cap refused today's first mail");
         further.MailDay.ShouldBe(UtcDay.Of(At(Start)), "a stored day three days ahead was kept as the counted day");
         further.MailsThatDay.Value.ShouldBe(1, "a stored day three days ahead kept its tally");
@@ -112,10 +112,10 @@ public class InvitationSenderTests
         var tomorrow = ahead.MailDayBeyondTomorrow(At(Start.AddDays(2)));
         var today = ahead.MailDayBeyondTomorrow(At(Start.AddDays(3)));
 
-        beyond.HasValue.ShouldBeTrue("a stored day three days ahead was not reported");
-        beyond.Value.ShouldBe(UtcDay.Of(At(Start.AddDays(3))));
-        tomorrow.HasValue.ShouldBeFalse("a stored day of tomorrow was reported");
-        today.HasValue.ShouldBeFalse("a stored day of today was reported");
+        beyond.ShouldNotBeNull("a stored day three days ahead was not reported");
+        beyond.ShouldBe(UtcDay.Of(At(Start.AddDays(3))));
+        tomorrow.ShouldBeNull("a stored day of tomorrow was reported");
+        today.ShouldBeNull("a stored day of today was reported");
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class InvitationSenderTests
 
         var refused = sender.RequestMail(At(Start.AddHours(1)), DailyMailCap.From(1));
 
-        refused.Error.Value.ShouldBeOfType<TooManyInvitationsSentToday>().RefusedAt.ShouldBe(At(Start.AddHours(1)));
+        refused.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsSentToday>().RefusedAt.ShouldBe(At(Start.AddHours(1)));
     }
 
     private static Timestamp At(DateTimeOffset instant) => Timestamp.From(instant);

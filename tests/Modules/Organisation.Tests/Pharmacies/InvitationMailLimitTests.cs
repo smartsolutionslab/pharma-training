@@ -33,8 +33,8 @@ public class InvitationMailLimitTests
             InvitationMailLimits.Default);
 
         (refused is RenewInvitationError).ShouldBeTrue("an invitation was renewed 9:59 minutes after its invite");
-        refused.Error.Value.ShouldBeOfType<InvitationRenewedTooSoon>().Code.ShouldBe(RenewedTooSoon);
-        var tooSoon = refused.Error.Value.ShouldBeOfType<InvitationRenewedTooSoon>();
+        refused.ShouldBeRefused().Value.ShouldBeOfType<InvitationRenewedTooSoon>().Code.ShouldBe(RenewedTooSoon);
+        var tooSoon = refused.ShouldBeRefused().Value.ShouldBeOfType<InvitationRenewedTooSoon>();
         tooSoon.Pharmacy.ShouldBe(pharmacy.Id);
         tooSoon.Membership.ShouldBe(invitation);
         tooSoon.RetryAt.ShouldBe(At(Start.AddMinutes(10)));
@@ -67,7 +67,7 @@ public class InvitationMailLimitTests
         var renewed = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(20)), InvitationMailLimits.Default);
 
         (refused is RenewInvitationError).ShouldBeTrue("an invitation was renewed 5 minutes after its last renewal");
-        refused.Error.Value.ShouldBeOfType<InvitationRenewedTooSoon>().RetryAt.ShouldBe(At(Start.AddMinutes(20)));
+        refused.ShouldBeRefused().Value.ShouldBeOfType<InvitationRenewedTooSoon>().RetryAt.ShouldBe(At(Start.AddMinutes(20)));
         (renewed is Unit).ShouldBeTrue("an invitation was refused a renewal 10 minutes after its last renewal");
     }
 
@@ -107,7 +107,7 @@ public class InvitationMailLimitTests
         var refused = pharmacy.RenewInvitation(invitation, At(Start), InvitationMailLimits.Default);
 
         (refused is RenewInvitationError).ShouldBeTrue("an invitation whose request time lies less than a cooldown ahead was renewed");
-        refused.Error.Value.ShouldBeOfType<InvitationRenewedTooSoon>().RetryAt.ShouldBe(At(requestedAt.AddMinutes(10)));
+        refused.ShouldBeRefused().Value.ShouldBeOfType<InvitationRenewedTooSoon>().RetryAt.ShouldBe(At(requestedAt.AddMinutes(10)));
     }
 
     // #294: a refusal carries the instant it was refused at, the now its retry instant was computed from.
@@ -119,7 +119,7 @@ public class InvitationMailLimitTests
 
         var refused = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(4)), InvitationMailLimits.Default);
 
-        refused.Error.Value.ShouldBeOfType<InvitationRenewedTooSoon>().RefusedAt.ShouldBe(At(Start.AddMinutes(4)));
+        refused.ShouldBeRefused().Value.ShouldBeOfType<InvitationRenewedTooSoon>().RefusedAt.ShouldBe(At(Start.AddMinutes(4)));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class InvitationMailLimitTests
             At(Start.AddHours(14)),
             capOfOne);
 
-        refused.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().RefusedAt.ShouldBe(At(Start.AddHours(14)));
+        refused.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().RefusedAt.ShouldBe(At(Start.AddHours(14)));
     }
 
     [Fact]
@@ -186,8 +186,8 @@ public class InvitationMailLimitTests
             CapOfThree);
 
         (refused is InviteError).ShouldBeTrue("a fourth invitation mail was requested on a day capped at three");
-        refused.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().Code.ShouldBe(TooManyToday);
-        var tooMany = refused.Error.Value.ShouldBeOfType<TooManyInvitationsToday>();
+        refused.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().Code.ShouldBe(TooManyToday);
+        var tooMany = refused.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>();
         tooMany.Pharmacy.ShouldBe(pharmacy.Id);
         tooMany.RetryAt.ShouldBe(At(NextMidnight));
         pharmacy.Memberships.Count.ShouldBe(memberships);
@@ -213,10 +213,10 @@ public class InvitationMailLimitTests
         var renewal = pharmacy.RenewInvitation(ben, At(Start.AddMinutes(20)), CapOfThree);
 
         (invite is InviteError).ShouldBeTrue("a fourth mail was requested after two invites and a renewal on a day capped at three");
-        invite.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().Code.ShouldBe(TooManyToday);
+        invite.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().Code.ShouldBe(TooManyToday);
         (renewal is RenewInvitationError).ShouldBeTrue("a renewal past its cooldown was mailed beyond the day's cap");
-        renewal.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().Code.ShouldBe(TooManyToday);
-        renewal.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight));
+        renewal.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().Code.ShouldBe(TooManyToday);
+        renewal.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight));
         pharmacy.InvitationMailsThatDay.Value.ShouldBe(3);
     }
 
@@ -244,7 +244,7 @@ public class InvitationMailLimitTests
             limits);
 
         (lastMinute is InviteError).ShouldBeTrue("a third mail was requested at 23:59:59 UTC on a day capped at two");
-        lastMinute.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight));
+        lastMinute.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight));
         (midnight is MembershipId).ShouldBeTrue("the next UTC day still counted the day before's mails");
         pharmacy.InvitationMailDay.ShouldBe(UtcDay.Of(At(NextMidnight)));
         pharmacy.InvitationMailsThatDay.Value.ShouldBe(1);
@@ -278,7 +278,7 @@ public class InvitationMailLimitTests
         counted.ShouldBe(2, "a clock 40 seconds behind restarted the next day's count");
         day.ShouldBe(UtcDay.Of(At(NextMidnight)), "a clock behind moved the counted day back");
         (third is InviteError).ShouldBeTrue("a third mail was requested on a day capped at two from a clock behind");
-        third.Error.Value.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight.AddDays(1)));
+        third.ShouldBeRefused().Value.ShouldBeOfType<TooManyInvitationsToday>().RetryAt.ShouldBe(At(NextMidnight.AddDays(1)));
         pharmacy.InvitationMailsThatDay.Value.ShouldBe(2);
     }
 
@@ -348,11 +348,11 @@ public class InvitationMailLimitTests
         var today = ahead.InvitationMailDayBeyondTomorrow(At(Start.AddDays(3)));
         var none = registered.InvitationMailDayBeyondTomorrow(At(Start));
 
-        beyond.HasValue.ShouldBeTrue("a stored day three days ahead was not reported");
-        beyond.Value.ShouldBe(UtcDay.Of(At(Start.AddDays(3))));
-        tomorrow.HasValue.ShouldBeFalse("a stored day of tomorrow was reported");
-        today.HasValue.ShouldBeFalse("a stored day of today was reported");
-        none.HasValue.ShouldBeFalse("a pharmacy that has counted nothing was reported");
+        beyond.ShouldNotBeNull("a stored day three days ahead was not reported");
+        beyond.ShouldBe(UtcDay.Of(At(Start.AddDays(3))));
+        tomorrow.ShouldBeNull("a stored day of tomorrow was reported");
+        today.ShouldBeNull("a stored day of today was reported");
+        none.ShouldBeNull("a pharmacy that has counted nothing was reported");
     }
 
     [Fact]
@@ -379,7 +379,7 @@ public class InvitationMailLimitTests
             limits);
 
         (again is InviteError).ShouldBeTrue();
-        again.Error.Value.ShouldBeOfType<AlreadyMemberOrInvited>().Code.ShouldBe("organisation.already-member-or-invited");
+        again.ShouldBeRefused().Value.ShouldBeOfType<AlreadyMemberOrInvited>().Code.ShouldBe("organisation.already-member-or-invited");
         counted.ShouldBe(1, "the refused invite was counted");
         (ben is MembershipId).ShouldBeTrue("the second mail of a day capped at two was refused after a refused invite");
         pharmacy.InvitationMailsThatDay.Value.ShouldBe(2);
@@ -415,7 +415,7 @@ public class InvitationMailLimitTests
         var refused = pharmacy.RenewInvitation(invitation, At(Start.AddMinutes(1)), InvitationMailLimits.Default);
 
         (refused is RenewInvitationError).ShouldBeTrue();
-        refused.Error.Value.ShouldBeOfType<NoOpenInvitation>().Code.ShouldBe("organisation.no-open-invitation");
+        refused.ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>().Code.ShouldBe("organisation.no-open-invitation");
     }
 
     [Fact]
@@ -451,7 +451,7 @@ public class InvitationMailLimitTests
             At(at),
             limits ?? InvitationMailLimits.Default);
         (invited is MembershipId).ShouldBeTrue($"inviting {email} at {at:O} was refused");
-        return invited.Value;
+        return invited.ShouldSucceed();
     }
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));

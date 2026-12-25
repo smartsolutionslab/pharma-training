@@ -6,18 +6,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 
 /// <summary>Lists them only for an active member whose role may manage members (ADR 0003): anyone else is told the pharmacy does not exist, or may not.</summary>
 public sealed class ListPharmacyMembersHandler(IPharmacyStore pharmacies)
-    : IQueryHandler<ListPharmacyMembers, Result<PagedResult<PharmacyMemberDto>, ApiError>>
+    : IQueryHandler<ListPharmacyMembers, Result<PagedResult<PharmacyMemberDto>>>
 {
-    public async Task<Result<PagedResult<PharmacyMemberDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<PharmacyMemberDto>>> HandleAsync(
         ListPharmacyMembers query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        var found = await pharmacies.FindAsync(query.Pharmacy, cancellationToken);
-        if (!found.HasValue) return PharmacyFailures.NotFound(query.Pharmacy.Value);
+        if (await pharmacies.FindAsync(query.Pharmacy, cancellationToken) is not { } pharmacy)
+        {
+            return PharmacyFailures.NotFound(query.Pharmacy.Value);
+        }
 
-        var access = found.Value.Require(query.By, Capability.ManageMembers);
+        var access = pharmacy.Require(query.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
 
         var page = await pharmacies.ListActiveMembershipsAsync(

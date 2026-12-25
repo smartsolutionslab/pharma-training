@@ -5,9 +5,9 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Pharmacies;
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.GetMyPharmacy;
 
 public sealed class GetMyPharmacyHandler(IPharmacyStore pharmacies)
-    : IQueryHandler<GetMyPharmacy, Result<MyPharmacyDto, ApiError>>
+    : IQueryHandler<GetMyPharmacy, Result<MyPharmacyDto>>
 {
-    public async Task<Result<MyPharmacyDto, ApiError>> HandleAsync(
+    public async Task<Result<MyPharmacyDto>> HandleAsync(
         GetMyPharmacy query,
         CancellationToken cancellationToken)
     {
@@ -15,13 +15,12 @@ public sealed class GetMyPharmacyHandler(IPharmacyStore pharmacies)
 
         if (query.Id == Guid.Empty) return PharmacyFailures.NotFound(query.Id);
 
-        var found = await pharmacies.FindAsync(PharmacyId.From(query.Id), cancellationToken);
-        if (!found.HasValue) return PharmacyFailures.NotFound(query.Id);
+        if (await pharmacies.FindAsync(PharmacyId.From(query.Id), cancellationToken) is not { } pharmacy
+            || pharmacy.ActiveMembershipOf(query.Person) is not { } membership)
+        {
+            return PharmacyFailures.NotFound(query.Id);
+        }
 
-        var pharmacy = found.Value;
-        var membership = pharmacy.ActiveMembershipOf(query.Person);
-        if (!membership.HasValue) return PharmacyFailures.NotFound(query.Id);
-
-        return pharmacy.ToMyPharmacyDto(membership.Value);
+        return pharmacy.ToMyPharmacyDto(membership);
     }
 }

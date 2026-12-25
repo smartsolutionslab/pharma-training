@@ -30,7 +30,7 @@ public class ErasePersonTests
             Now);
 
         (refused is ErasureReleaseError).ShouldBeTrue();
-        refused.Error.Value.ShouldBeOfType<LastManagerCannotLeave>();
+        refused.ShouldBeRefused().Value.ShouldBeOfType<LastManagerCannotLeave>();
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited, "a refusal revokes nothing either");
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -62,7 +62,7 @@ public class ErasePersonTests
         var released = pharmacy.ReleaseForErasure(person, [pharmacy.Membership(membership).Email!], Now);
 
         (released is Unit).ShouldBeTrue();
-        released.Value.ShouldBe(Unit.Value);
+        released.ShouldSucceed().ShouldBe(Unit.Value);
         var ended = pharmacy.Membership(membership);
         ended.Status.ShouldBe(MembershipStatus.Ended);
         ended.EndedAt.ShouldBe(Now);

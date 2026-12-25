@@ -41,9 +41,9 @@ public sealed class InvitationSenderStore(OrganisationDbContext context) : IInvi
             """,
             $"SELECT 1 AS \"Value\" FROM organisation.invitation_senders WHERE person_id = {id.Value} FOR UPDATE",
             cancellationToken);
-        if (held.IsFailure) return held.Error;
+        if (held is LostRace race) return race;
 
-        return Success(await context.Set<InvitationSender>().SingleAsync(sender => sender.Id == id, cancellationToken));
+        return await context.Set<InvitationSender>().SingleAsync(sender => sender.Id == id, cancellationToken);
     }
 
     public async Task RemoveAsync(

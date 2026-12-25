@@ -50,7 +50,7 @@ public sealed class ErasureEndpoints : IEndpoint
         var recorded = await dispatcher.SendAsync(
             new RecordErasureAccountDeleted(id.ToErasureId()),
             cancellationToken);
-        if (recorded is ApiError error) return Result<OrganisationErasureDto, ApiError>.Failure(error).ToHttpResult();
+        if (recorded is ApiError error) return error.ToProblem();
 
         return (await dispatcher.QueryAsync(new GetErasure(id), cancellationToken)).ToHttpResult();
     }
@@ -61,20 +61,17 @@ public sealed class ErasureEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = CallerClaims.PersonOf(user);
-        if (!caller.HasValue) return Refused(PharmacyFailures.IdentityIncomplete());
+        if (CallerClaims.PersonOf(user) is not { } caller) return PharmacyFailures.IdentityIncomplete().ToProblem();
 
         // The empty Guid is no person's: PersonId.From refuses it, which the host answers with 400 invalid-argument.
-        var command = new RequestErasure(request.ToPersonId(), caller.Value);
-        var requested = await dispatcher.SendAsync(command, cancellationToken);
-        if (requested is ApiError error) return Refused(error);
-
-        return (await dispatcher.QueryAsync(new GetErasure(requested.Value.Id), cancellationToken))
-            .ToCreatedOrOkHttpResult(requested.Value.Created, Location);
+        var command = new RequestErasure(request.ToPersonId(), caller);
+        return await dispatcher.SendAsync(command, cancellationToken) switch
+        {
+            ApiError error => error.ToProblem(),
+            RequestedErasure requested => (await dispatcher.QueryAsync(new GetErasure(requested.Id), cancellationToken))
+                .ToCreatedOrOkHttpResult(requested.Created, Location),
+        };
     }
-
-    private static Results<Created<OrganisationErasureDto>, Ok<OrganisationErasureDto>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<OrganisationErasureDto, ApiError>.Failure(error).ToCreatedOrOkHttpResult(created: false, Location);
 
     private static string Location(OrganisationErasureDto erasure) => $"/organisation/erasures/{erasure.Id}";
 }

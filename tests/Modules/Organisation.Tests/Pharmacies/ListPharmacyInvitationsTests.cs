@@ -37,15 +37,15 @@ public class ListPharmacyInvitationsTests
         var second = await handler.HandleAsync(query, TestContext.Current.CancellationToken);
 
         (first is PagedResult<PharmacyInvitationDto>).ShouldBeTrue();
-        first.Value.Items.Select(invitation => invitation.MembershipId).ShouldBe([expired.Value, sooner.Value]);
-        first.Value.TotalCount.ShouldBe(3);
-        first.Value.Page.ShouldBe(1);
-        first.Value.PageSize.ShouldBe(2);
+        first.ShouldSucceed().Items.Select(invitation => invitation.MembershipId).ShouldBe([expired.Value, sooner.Value]);
+        first.ShouldSucceed().TotalCount.ShouldBe(3);
+        first.ShouldSucceed().Page.ShouldBe(1);
+        first.ShouldSucceed().PageSize.ShouldBe(2);
         (second is PagedResult<PharmacyInvitationDto>).ShouldBeTrue();
-        second.Value.Items.ShouldHaveSingleItem().MembershipId.ShouldBe(latest.Value);
-        second.Value.TotalCount.ShouldBe(3);
-        second.Value.Page.ShouldBe(2);
-        second.Value.PageSize.ShouldBe(2);
+        second.ShouldSucceed().Items.ShouldHaveSingleItem().MembershipId.ShouldBe(latest.Value);
+        second.ShouldSucceed().TotalCount.ShouldBe(3);
+        second.ShouldSucceed().Page.ShouldBe(2);
+        second.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class ListPharmacyInvitationsTests
             JobFunction.Pka,
             MembershipRole.Manager,
             at.PlusDays(-30),
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         var renewedAt = TestPharmacies.RegisteredAt.PlusDays(1);
         (pharmacy.RenewInvitation(renewed, renewedAt, InvitationMailLimits.Default) is Unit).ShouldBeTrue();
         pharmacy.Stored(store);
@@ -89,7 +89,7 @@ public class ListPharmacyInvitationsTests
                 OrganisationMembershipRole.Manager,
                 renewedAt.PlusDays(14).Value),
         ];
-        listed.Value.Items.ShouldBe(expected);
+        listed.ShouldSucceed().Items.ShouldBe(expected);
     }
 
     [Fact]
@@ -113,8 +113,8 @@ public class ListPharmacyInvitationsTests
         var listed = await Handler(store).HandleAsync(listPharmacyInvitations, TestContext.Current.CancellationToken);
 
         (listed is PagedResult<PharmacyInvitationDto>).ShouldBeTrue();
-        listed.Value.Items.ShouldHaveSingleItem().MembershipId.ShouldBe(invited.Value);
-        listed.Value.TotalCount.ShouldBe(1);
+        listed.ShouldSucceed().Items.ShouldHaveSingleItem().MembershipId.ShouldBe(invited.Value);
+        listed.ShouldSucceed().TotalCount.ShouldBe(1);
     }
 
     [Fact]
@@ -134,8 +134,8 @@ public class ListPharmacyInvitationsTests
         var refused = await Handler(store).HandleAsync(listPharmacyInvitations, TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.capability-missing");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -162,11 +162,11 @@ public class ListPharmacyInvitationsTests
         var ended = await handler.HandleAsync(query, TestContext.Current.CancellationToken);
 
         (stranger is ApiError).ShouldBeTrue();
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         (ended is ApiError).ShouldBeTrue();
-        ended.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        ended.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        ended.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        ended.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -181,8 +181,8 @@ public class ListPharmacyInvitationsTests
             listPharmacyInvitations, TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static ListPharmacyInvitationsHandler Handler(InMemoryPharmacyStore store) => new(store);

@@ -28,7 +28,7 @@ public class EndMembershipTests
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
         (ended is Unit).ShouldBeTrue();
-        ended.Value.ShouldBe(Unit.Value);
+        ended.ShouldSucceed().ShouldBe(Unit.Value);
         var membership = pharmacy.Membership(anna);
         membership.Status.ShouldBe(MembershipStatus.Ended);
         membership.EndedAt.ShouldBe(Timestamp.From(Start.AddMinutes(5)));
@@ -49,8 +49,8 @@ public class EndMembershipTests
             TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.last-manager");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.last-manager");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -92,10 +92,10 @@ public class EndMembershipTests
             new EndMembership(pharmacy.Id, anna, Anna),
             TestContext.Current.CancellationToken);
 
-        others.Error.Code.ShouldBe("organisation.capability-missing");
-        others.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
-        own.Error.Code.ShouldBe("organisation.capability-missing");
-        own.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        others.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        others.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
+        own.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        own.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(anna).Status.ShouldBe(MembershipStatus.Active);
         store.Commits.ShouldBe(0);
@@ -118,10 +118,10 @@ public class EndMembershipTests
             new EndMembership(PharmacyId.New(), anna, Owner),
             TestContext.Current.CancellationToken);
 
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        unknown.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        unknown.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Membership(anna).Status.ShouldBe(MembershipStatus.Active);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
@@ -146,8 +146,8 @@ public class EndMembershipTests
                 new EndMembership(pharmacy.Id, membership, Owner),
                 TestContext.Current.CancellationToken);
 
-            refused.Error.Code.ShouldBe("organisation.no-active-membership");
-            refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+            refused.ShouldBeRefused().Code.ShouldBe("organisation.no-active-membership");
+            refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         }
 
         pharmacy.Membership(invited).Status.ShouldBe(MembershipStatus.Invited);

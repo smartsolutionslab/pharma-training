@@ -15,9 +15,9 @@ public sealed class RegisterPharmacyHandler(
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<RegisterPharmacy, Result<Guid, ApiError>>
+    : ICommandHandler<RegisterPharmacy, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         RegisterPharmacy command,
         CancellationToken cancellationToken)
     {
@@ -26,13 +26,13 @@ public sealed class RegisterPharmacyHandler(
         if (!command.FounderEmail.IsVerified) return PharmacyFailures.EmailNotVerified();
 
         var held = await erasures.HoldPersonAsync(command.Founder, cancellationToken);
-        if (held.IsFailure)
+        if (held is LostRace race)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return ErasureFailures.LostRace(held.Error);
+            return ErasureFailures.LostRace(race);
         }
 
-        if ((await erasures.FindPendingForAsync(command.Founder, cancellationToken)).HasValue)
+        if (await erasures.FindPendingForAsync(command.Founder, cancellationToken) is not null)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
             return ErasureFailures.Pending();

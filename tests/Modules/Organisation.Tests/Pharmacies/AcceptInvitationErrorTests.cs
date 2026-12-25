@@ -79,8 +79,8 @@ public class AcceptInvitationErrorTests
             TestPharmacies.RegisteredAt));
 
         (accepted is AcceptInvitationError).ShouldBeTrue();
-        accepted.Error.Value.ShouldBeOfType<InvitationNotFound>();
-        PharmacyFailures.From(accepted.Error).Code.ShouldBe("organisation.invitation-not-found");
+        accepted.ShouldBeRefused().Value.ShouldBeOfType<InvitationNotFound>();
+        PharmacyFailures.From(accepted.ShouldBeRefused()).Code.ShouldBe("organisation.invitation-not-found");
     }
 
     /// <summary>Compiles only for an accept that returns the union: <see cref="Result{TValue, TError}"/> is invariant.</summary>

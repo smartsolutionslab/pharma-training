@@ -33,7 +33,7 @@ public class GetErasureTests
             TestContext.Current.CancellationToken);
 
         (read is OrganisationErasureDto).ShouldBeTrue();
-        var dto = read.Value;
+        var dto = read.ShouldSucceed();
         dto.Id.ShouldBe(erasure.Id.Value);
         dto.RequestedAt.ShouldBe(Start);
         dto.RequestedBy.ShouldBe(Support.Value);
@@ -63,9 +63,9 @@ public class GetErasureTests
             new GetErasure(erasure.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.ConfirmationMailed.ShouldBeFalse();
-        read.Value.ConfirmationHandledAt.ShouldBe(Start.AddMinutes(1));
-        read.Value.Steps.ShouldBeEmpty();
+        read.ShouldSucceed().ConfirmationMailed.ShouldBeFalse();
+        read.ShouldSucceed().ConfirmationHandledAt.ShouldBe(Start.AddMinutes(1));
+        read.ShouldSucceed().Steps.ShouldBeEmpty();
     }
 
     /// <summary>#512: support reads which state the confirmation is in, a refusal apart from no address; mailed means Mailed alone.</summary>
@@ -95,8 +95,8 @@ public class GetErasureTests
             new GetErasure(erasure.Id.Value),
             TestContext.Current.CancellationToken);
 
-        read.Value.Confirmation.ShouldBe(expected);
-        read.Value.ConfirmationMailed.ShouldBe(state == ErasureConfirmation.Mailed);
+        read.ShouldSucceed().Confirmation.ShouldBe(expected);
+        read.ShouldSucceed().ConfirmationMailed.ShouldBe(state == ErasureConfirmation.Mailed);
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public class GetErasureTests
             TestContext.Current.CancellationToken);
         var empty = await handler.HandleAsync(new GetErasure(Guid.Empty), TestContext.Current.CancellationToken);
 
-        unknown.Error.Code.ShouldBe("organisation.erasure-not-found");
-        unknown.Error.Status.ShouldBe(HttpStatusCode.NotFound);
-        empty.Error.Code.ShouldBe("organisation.erasure-not-found");
+        unknown.ShouldBeRefused().Code.ShouldBe("organisation.erasure-not-found");
+        unknown.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
+        empty.ShouldBeRefused().Code.ShouldBe("organisation.erasure-not-found");
     }
 }

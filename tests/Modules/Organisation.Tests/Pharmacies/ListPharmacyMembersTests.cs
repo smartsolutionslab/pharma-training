@@ -31,12 +31,12 @@ public class ListPharmacyMembersTests
         var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         (listed is PagedResult<PharmacyMemberDto>).ShouldBeTrue();
-        listed.Value.Items.Select(member => member.Name).ShouldBe(["Cleo Clerk", "Olaf Owner"]);
-        listed.Value.Items.Select(member => member.MembershipId)
+        listed.ShouldSucceed().Items.Select(member => member.Name).ShouldBe(["Cleo Clerk", "Olaf Owner"]);
+        listed.ShouldSucceed().Items.Select(member => member.MembershipId)
             .ShouldBe([cleo.Value, TestPharmacies.FounderOf(pharmacy).Value]);
-        listed.Value.TotalCount.ShouldBe(4);
-        listed.Value.Page.ShouldBe(2);
-        listed.Value.PageSize.ShouldBe(2);
+        listed.ShouldSucceed().TotalCount.ShouldBe(4);
+        listed.ShouldSucceed().Page.ShouldBe(2);
+        listed.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class ListPharmacyMembersTests
                 OrganisationMembershipRole.Manager,
                 TestPharmacies.RegisteredAt.Value),
         ];
-        listed.Value.Items.ShouldBe(expected);
+        listed.ShouldSucceed().Items.ShouldBe(expected);
     }
 
     [Fact]
@@ -96,9 +96,9 @@ public class ListPharmacyMembersTests
         var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         (listed is PagedResult<PharmacyMemberDto>).ShouldBeTrue();
-        listed.Value.Items.Select(member => member.MembershipId)
+        listed.ShouldSucceed().Items.Select(member => member.MembershipId)
             .ShouldBe([anna.Value, TestPharmacies.FounderOf(pharmacy).Value]);
-        listed.Value.TotalCount.ShouldBe(2);
+        listed.ShouldSucceed().TotalCount.ShouldBe(2);
     }
 
     [Fact]
@@ -117,8 +117,8 @@ public class ListPharmacyMembersTests
         var refused = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.capability-missing");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -145,11 +145,11 @@ public class ListPharmacyMembersTests
         var ended = await handler.HandleAsync(query, TestContext.Current.CancellationToken);
 
         (stranger is ApiError).ShouldBeTrue();
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         (ended is ApiError).ShouldBeTrue();
-        ended.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        ended.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        ended.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        ended.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -164,8 +164,8 @@ public class ListPharmacyMembersTests
             listPharmacyMembers, TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static ListPharmacyMembersHandler Handler(InMemoryPharmacyStore store) => new(store);

@@ -31,7 +31,7 @@ public sealed class KeycloakAccounts(
     private readonly HttpClient http = http;
     private readonly IOptions<KeycloakAccountsSettings> settings = settings;
 
-    public async Task<Option<Account>> FindAsync(
+    public async Task<Account?> FindAsync(
         PersonId person,
         CancellationToken cancellationToken)
     {
@@ -41,20 +41,15 @@ public sealed class KeycloakAccounts(
         using var request = new HttpRequestMessage(HttpMethod.Get, UserUri(person));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound) return Option<Account>.None;
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
 
         if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("read", response.StatusCode);
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var user = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
-        var staff = await HoldsStaffRoleAsync(person, token, cancellationToken);
-        if (staff is not { } staffValue) return Option<Account>.None;
+        if (await HoldsStaffRoleAsync(person, token, cancellationToken) is not { } staff) return null;
 
-        var account = new Account(
-            VerifiedAddress(user.RootElement),
-            IsServiceAccount(user.RootElement),
-            staffValue);
-        return Option<Account>.Some(account);
+        return new Account(VerifiedAddress(user.RootElement), IsServiceAccount(user.RootElement), staff);
     }
 
     public async Task DeleteAsync(
@@ -74,7 +69,7 @@ public sealed class KeycloakAccounts(
     }
 
     /// <summary>Only an address Keycloak verified, and a valid one, is read (docs/adr/0014); anything else is none.</summary>
-    private static Option<EmailAddress> VerifiedAddress(JsonElement user)
+    private static EmailAddress? VerifiedAddress(JsonElement user)
     {
         var verified = user.TryGetProperty("emailVerified", out var flag) && flag.ValueKind == JsonValueKind.True;
         if (verified
@@ -82,10 +77,10 @@ public sealed class KeycloakAccounts(
             && email.ValueKind == JsonValueKind.String
             && EmailAddress.TryFrom(email.GetString(), out var address))
         {
-            return Option<EmailAddress>.Some(address);
+            return address;
         }
 
-        return Option<EmailAddress>.None;
+        return null;
     }
 
     /// <summary>
@@ -129,10 +124,9 @@ public sealed class KeycloakAccounts(
             staff |= StaffRoles.Includes(name);
         }
 
-        var admin = await HoldsRealmManagementRoleAsync(person, token, cancellationToken);
-        if (admin is not { } adminValue) return null;
+        if (await HoldsRealmManagementRoleAsync(person, token, cancellationToken) is not { } admin) return null;
 
-        return staff || adminValue;
+        return staff || admin;
     }
 
     /// <summary>

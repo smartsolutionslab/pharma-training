@@ -64,7 +64,7 @@ public class LostRaceTests
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).Value;
+            InvitationMailLimits.Default).ShouldSucceed();
         (pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
@@ -77,7 +77,7 @@ public class LostRaceTests
             .HandleAsync(acceptInvitation, TestContext.Current.CancellationToken);
 
         (accepted is ApiError).ShouldBeTrue("the lost commit was answered as a success");
-        var error = accepted.Error;
+        var error = accepted.ShouldBeRefused();
         error.ShouldBe(PharmacyFailures.InvitationChanged());
         error.Code.ShouldBe("organisation.invitation-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);
@@ -98,11 +98,11 @@ public class LostRaceTests
         unitOfWork.Commits.ShouldBe(1);
     }
 
-    private void ShouldBeChanged<TValue>(Result<TValue, ApiError> result)
+    private void ShouldBeChanged<TValue>(Result<TValue> result)
         where TValue : notnull
     {
-        result.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
-        var error = result.Error;
+        (result is ApiError).ShouldBeTrue("the lost commit was answered as a success");
+        var error = result.ShouldBeRefused();
         error.ShouldBe(PharmacyFailures.Changed(pharmacy.Id.Value));
         error.Code.ShouldBe("organisation.pharmacy-changed");
         error.Status.ShouldBe(HttpStatusCode.Conflict);

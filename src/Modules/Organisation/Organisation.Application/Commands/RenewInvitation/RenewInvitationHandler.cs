@@ -17,18 +17,19 @@ public sealed class RenewInvitationHandler(
     InvitationMailLimits limits,
     RecipientAndSenderMailLimits recipientAndSenderLimits,
     ILogger<RenewInvitationHandler> logger)
-    : ICommandHandler<RenewInvitation, Result<Unit, ApiError>>
+    : ICommandHandler<RenewInvitation, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RenewInvitation command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
+        {
+            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        }
 
-        var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
 
@@ -38,10 +39,10 @@ public sealed class RenewInvitationHandler(
         if (open is { Status: MembershipStatus.Invited, Email: { } address })
         {
             var held = await erasures.HoldAddressesAsync([address], cancellationToken);
-            if (held.IsFailure)
+            if (held is LostRace lostHold)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return PharmacyFailures.LostRace(held.Error, command.Pharmacy.Value);
+                return PharmacyFailures.LostRace(lostHold, command.Pharmacy.Value);
             }
 
             if (await erasures.IsPendingForAddressAsync(command.Pharmacy, address, cancellationToken))
@@ -57,34 +58,35 @@ public sealed class RenewInvitationHandler(
         InvitationMailClock.WarnWhenAhead(logger, pharmacy, now);
         InvitationMailClock.WarnWhenRequestedAhead(logger, pharmacy, command.Membership, now, limits.RenewCooldown);
         var changed = pharmacy.RenewInvitation(command.Membership, now, limits);
-        if (changed.IsFailure)
+        if (changed is RenewInvitationError refused)
         {
             // Ends the transaction that holds the address now, as every refusal after the hold does (#513's review); with
             // no hold taken, there is nothing to roll back and this does nothing.
             await unitOfWork.RollbackAsync(cancellationToken);
-            return PharmacyFailures.From(changed.Error);
+            return PharmacyFailures.From(refused);
         }
 
         // Counted on the renewed membership's address and on the manager who renews, in the same commit as the pharmacy
         // (docs/adr/0004).
         var renewed = pharmacy.Memberships.Single(membership => membership.Id == command.Membership);
-        // An open invitation always holds its address; only an erasure forgets one, and only of a closed membership.
+        // Only an erasure forgets an address, and only of a closed membership.
+        var renewedAddress = renewed.Email ?? throw new InvalidOperationException("An open invitation holds its address.");
         var counted = await InvitationMailCounting.CountAsync(
             recipients,
             senders,
             recipientAndSenderLimits,
             logger,
             command.Pharmacy,
-            renewed.Email!,
+            renewedAddress,
             command.By,
             now,
             cancellationToken);
-        if (counted.IsFailure)
+        if (counted is ApiError limited)
         {
             // Ends the transaction the count opened now, so a request waiting for a row it held goes on at once rather
             // than when the scope disposes the context (docs/adr/0004).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return counted.Error;
+            return limited;
         }
 
         foreach (var requested in pharmacy.DomainEvents.OfType<MemberInvited>())
@@ -94,11 +96,11 @@ public sealed class RenewInvitationHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
+        if (saved is LostRace lostSave)
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
+            return PharmacyFailures.LostRace(lostSave, command.Pharmacy.Value);
         }
 
         return Unit.Value;

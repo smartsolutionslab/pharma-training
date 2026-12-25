@@ -60,15 +60,15 @@ public sealed class InvitationRecipient : AggregateRoot<InvitationRecipientId>
     /// instance on the database's clock only a hand-edited row, or a database clock that moved back (a failover or a
     /// restore), stores one: it is not trusted and is replaced by <paramref name="now"/>, and the caller reports it.
     /// </summary>
-    public Option<Timestamp> MailedBeyond(
+    public Timestamp? MailedBeyond(
         Timestamp now,
         RecipientCooldown cooldown)
     {
         Ensure.That(now).IsNotNull();
         Ensure.That(cooldown).IsNotNull();
 
-        if (LastMailedAt >= now.Plus(cooldown.Value)) return Option<Timestamp>.Some(LastMailedAt);
+        if (LastMailedAt >= now.Plus(cooldown.Value)) return LastMailedAt;
 
-        return Option<Timestamp>.None;
+        return null;
     }
 }

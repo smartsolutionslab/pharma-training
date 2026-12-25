@@ -23,8 +23,8 @@ public class RegisterPharmacyTests
             TestContext.Current.CancellationToken);
 
         var pharmacy = store.Stored.ShouldHaveSingleItem();
-        registered.Value.ShouldBe(pharmacy.Id.Value);
-        registered.Value.Version.ShouldBe(7);
+        registered.ShouldSucceed().ShouldBe(pharmacy.Id.Value);
+        registered.ShouldSucceed().Version.ShouldBe(7);
         pharmacy.Name.ShouldBe(PharmacyName.From("Stadt-Apotheke"));
         pharmacy.RegisteredAt.ShouldBe(Timestamp.From(Start));
         store.Commits.ShouldBe(1);
@@ -63,12 +63,12 @@ public class RegisterPharmacyTests
         var founder = pharmacy.Memberships.ShouldHaveSingleItem();
         store.Published.Count.ShouldBe(2);
         var pharmacyRegistered = store.Published.OfType<PharmacyRegisteredV1>().ShouldHaveSingleItem();
-        pharmacyRegistered.PharmacyId.ShouldBe(registered.Value);
+        pharmacyRegistered.PharmacyId.ShouldBe(registered.ShouldSucceed());
         pharmacyRegistered.Name.ShouldBe("Stadt-Apotheke");
         var membershipStarted = store.Published.OfType<MembershipStartedV1>().ShouldHaveSingleItem();
         membershipStarted.MembershipId.ShouldBe(founder.Id.Value);
         membershipStarted.PersonId.ShouldBe(Owner.Value);
-        membershipStarted.PharmacyId.ShouldBe(registered.Value);
+        membershipStarted.PharmacyId.ShouldBe(registered.ShouldSucceed());
         membershipStarted.DisplayName.ShouldBe("Olaf Owner");
         membershipStarted.JobFunction.ShouldBe(JobFunctionV1.Pharmacist);
         membershipStarted.Role.ShouldBe(MembershipRoleV1.Manager);
@@ -85,8 +85,8 @@ public class RegisterPharmacyTests
             TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue();
-        refused.Error.Code.ShouldBe("organisation.email-not-verified");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.email-not-verified");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         store.Stored.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -108,8 +108,8 @@ public class RegisterPharmacyTests
             TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue("a founder whose erasure is pending registered a pharmacy");
-        refused.Error.Code.ShouldBe("organisation.erasure-pending");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.erasure-pending");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Stored.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
@@ -127,8 +127,8 @@ public class RegisterPharmacyTests
             TestContext.Current.CancellationToken);
 
         (refused is ApiError).ShouldBeTrue("a registration whose hold timed out was saved");
-        refused.Error.Code.ShouldBe("organisation.concurrent-save");
-        refused.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        refused.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
+        refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Stored.ShouldBeEmpty();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(0);

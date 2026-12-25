@@ -115,7 +115,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         CancellationToken cancellationToken)
     {
         ErasureSteps.Add("find pending");
-        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person) is { } erasure ? (Erasure?)erasure : (Erasure?)null);
+        return Task.FromResult(StoredErasures.SingleOrDefault(erasure => erasure.Person == person));
     }
 
     /// <summary>Holds the person until the unit of work ends (#513); here it only records the step.</summary>
@@ -255,31 +255,29 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
     /// <summary>The next sender loaded for a mail waits for their row past the lock timeout (55P03, #375).</summary>
     public void TimeOutNextSenderLock() => timeOutNextSenderLock = true;
 
-    public Task<Option<Pharmacy>> FindAsync(
+    public Task<Pharmacy?> FindAsync(
         PharmacyId id,
         CancellationToken cancellationToken)
     {
         if (failNextFind is { } failure)
         {
             failNextFind = null;
-            return Task.FromException<Option<Pharmacy>>(failure);
+            return Task.FromException<Pharmacy?>(failure);
         }
 
         return Task.FromResult(Lookup(id));
     }
 
     /// <summary>The stored pharmacy itself, so what a command changes on it is what the next read finds once committed.</summary>
-    public Task<Option<Pharmacy>> LoadAsync(
+    public Task<Pharmacy?> LoadAsync(
         PharmacyId id,
         CancellationToken cancellationToken) => Task.FromResult(Lookup(id));
 
     /// <summary>The one stored pharmacy whose memberships hold the hash, as the database's unique index on it finds it.</summary>
-    public Task<Option<Pharmacy>> LoadByInvitationAsync(
+    public Task<Pharmacy?> LoadByInvitationAsync(
         InvitationTokenHash hash,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Stored.SingleOrDefault(pharmacy => pharmacy.Memberships.Any(membership => membership.InvitationLinks.Any(link => link.Hash == hash))) is { } pharmacy
-            ? Option<Pharmacy>.Some(pharmacy)
-            : Option<Pharmacy>.None);
+        Task.FromResult(Stored.SingleOrDefault(pharmacy => pharmacy.Memberships.Any(membership => membership.InvitationLinks.Any(link => link.Hash == hash))));
 
     public Task<PagedResult<Pharmacy>> ListWithActiveMemberAsync(
         PersonId person,
@@ -395,8 +393,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         return Task.CompletedTask;
     }
 
-    private Option<Pharmacy> Lookup(PharmacyId id) =>
-        Stored.SingleOrDefault(pharmacy => pharmacy.Id == id) is { } pharmacy ? Option<Pharmacy>.Some(pharmacy) : Option<Pharmacy>.None;
+    private Pharmacy? Lookup(PharmacyId id) => Stored.SingleOrDefault(pharmacy => pharmacy.Id == id);
 
     private void Discard()
     {
@@ -409,8 +406,7 @@ internal sealed class InMemoryPharmacyStore : IPharmacyStore, IInvitationRecipie
         queued.Clear();
     }
 
-    private Erasure? LookupErasure(ErasureId id) =>
-        StoredErasures.SingleOrDefault(erasure => erasure.Id == id) is { } erasure ? erasure : null;
+    private Erasure? LookupErasure(ErasureId id) => StoredErasures.SingleOrDefault(erasure => erasure.Id == id);
 
     private static PagedResult<Membership> PageOf(
         List<Membership> all,

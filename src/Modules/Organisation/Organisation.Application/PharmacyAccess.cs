@@ -13,19 +13,21 @@ public static class PharmacyAccess
     extension(Pharmacy pharmacy)
     {
         /// <summary>The caller's own active membership, when its role grants the capability.</summary>
-        public Result<Membership, ApiError> Require(
+        public Result<Membership> Require(
             PersonId person,
             Capability capability)
         {
             Ensure.That(pharmacy).IsNotNull();
             Ensure.That(person).IsNotNull();
 
-            var membership = pharmacy.ActiveMembershipOf(person);
-            if (!membership.HasValue) return PharmacyFailures.NotFound(pharmacy.Id.Value);
+            if (pharmacy.ActiveMembershipOf(person) is not { } membership)
+            {
+                return PharmacyFailures.NotFound(pharmacy.Id.Value);
+            }
 
-            if (!membership.Value.Role.Grants(capability)) return PharmacyFailures.CapabilityMissing();
+            if (!membership.Role.Grants(capability)) return PharmacyFailures.CapabilityMissing();
 
-            return membership.Value;
+            return membership;
         }
     }
 }

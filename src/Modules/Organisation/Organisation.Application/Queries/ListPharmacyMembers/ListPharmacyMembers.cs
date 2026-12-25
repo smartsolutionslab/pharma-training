@@ -10,4 +10,4 @@ public sealed record ListPharmacyMembers(
     PersonId By,
     Page Page,
     PageSize PageSize)
-    : IQuery<Result<PagedResult<PharmacyMemberDto>, ApiError>>;
+    : IQuery<Result<PagedResult<PharmacyMemberDto>>>;

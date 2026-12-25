@@ -12,23 +12,24 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 public sealed class ChangeMembershipHandler(
     IPharmacyStore pharmacies,
     IOrganisationUnitOfWork unitOfWork)
-    : ICommandHandler<ChangeMembership, Result<Unit, ApiError>>
+    : ICommandHandler<ChangeMembership, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         ChangeMembership command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
+        {
+            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        }
 
-        var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
 
         var changed = pharmacy.ChangeMembership(command.Membership, command.JobFunction, command.Role);
-        if (changed.IsFailure) return PharmacyFailures.From(changed.Error);
+        if (changed is MembershipChangeError refused) return PharmacyFailures.From(refused);
 
         foreach (var change in pharmacy.DomainEvents.OfType<MembershipChanged>())
         {
@@ -36,7 +37,7 @@ public sealed class ChangeMembershipHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
+        if (saved is LostRace race) return PharmacyFailures.LostRace(race, command.Pharmacy.Value);
 
         return Unit.Value;
     }

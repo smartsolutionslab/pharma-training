@@ -16,31 +16,25 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
 
     public void Add(Erasure erasure) => context.Add(erasure);
 
-    public async Task<Erasure?> LoadAsync(
+    public Task<Erasure?> LoadAsync(
         ErasureId id,
         CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken) is { } erasure
-            ? erasure
-            : null;
+        context.Set<Erasure>().SingleOrDefaultAsync(erasure => erasure.Id == id, cancellationToken);
 
-    public async Task<Erasure?> FindAsync(
+    public Task<Erasure?> FindAsync(
         ErasureId id,
         CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
+        context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
             erasure => erasure.Id == id,
-            cancellationToken) is { } erasure
-            ? erasure
-            : null;
+            cancellationToken);
 
     /// <summary>Only a pending erasure holds its person, and the unique index keeps it to one per person.</summary>
-    public async Task<Erasure?> FindPendingForAsync(
+    public Task<Erasure?> FindPendingForAsync(
         PersonId person,
         CancellationToken cancellationToken) =>
-        await context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
+        context.Set<Erasure>().AsNoTracking().SingleOrDefaultAsync(
             erasure => erasure.Person == person,
-            cancellationToken) is { } erasure
-            ? erasure
-            : null;
+            cancellationToken);
 
     /// <summary>
     /// Takes a transaction-scoped advisory lock on the requester, which ends with the transaction, committed or rolled
@@ -68,7 +62,7 @@ public sealed class ErasureStore(OrganisationDbContext context) : IErasureStore
         foreach (var address in addresses.Distinct().OrderBy(address => InvitationRecipientId.For(address).Value))
         {
             var held = await HoldAsync(ErasureLocks.AddressKey(address), cancellationToken);
-            if (held is LostRace) return held;
+            if (held is LostRace race) return race;
         }
 
         return Unit.Value;

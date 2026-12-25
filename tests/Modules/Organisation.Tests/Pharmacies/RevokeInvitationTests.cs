@@ -58,8 +58,8 @@ public class RevokeInvitationTests
                 TestContext.Current.CancellationToken);
 
             (refused is ApiError).ShouldBeTrue($"{membership} was revoked");
-            refused.Error.Code.ShouldBe("organisation.no-open-invitation");
-            refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+            refused.ShouldBeRefused().Code.ShouldBe("organisation.no-open-invitation");
+            refused.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         }
 
         pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)).Status.ShouldBe(MembershipStatus.Active);
@@ -84,11 +84,11 @@ public class RevokeInvitationTests
             TestContext.Current.CancellationToken);
 
         (employee is ApiError).ShouldBeTrue("an employee revoked an invitation");
-        employee.Error.Code.ShouldBe("organisation.capability-missing");
-        employee.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        employee.ShouldBeRefused().Code.ShouldBe("organisation.capability-missing");
+        employee.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
         (stranger is ApiError).ShouldBeTrue("a stranger revoked an invitation");
-        stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
-        stranger.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        stranger.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-not-found");
+        stranger.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
         store.Commits.ShouldBe(0);
     }
@@ -107,8 +107,8 @@ public class RevokeInvitationTests
             TestContext.Current.CancellationToken);
 
         (lost is ApiError).ShouldBeTrue("the lost commit was answered as a success");
-        lost.Error.Code.ShouldBe("organisation.pharmacy-changed");
-        lost.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        lost.ShouldBeRefused().Code.ShouldBe("organisation.pharmacy-changed");
+        lost.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         store.Commits.ShouldBe(0);
     }
 

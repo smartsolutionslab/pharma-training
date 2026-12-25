@@ -58,14 +58,12 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
-        if (found is not { } foundValue)
+        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
         {
             ErasureGone(logger, message.ErasureId);
             return;
         }
 
-        var erasure = foundValue;
         if (erasure.Confirmation != ErasureConfirmation.Pending)
         {
             AlreadyHandled(logger, message.ErasureId);
@@ -133,7 +131,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         PersonId person,
         CancellationToken cancellationToken)
     {
-        Option<Account> account;
+        Account? account;
         try
         {
             account = await accounts.FindAsync(person, cancellationToken);
@@ -144,7 +142,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
             return [];
         }
 
-        if (account.HasValue && account.Value.VerifiedAddress.HasValue) return [account.Value.VerifiedAddress.Value];
+        if (account is { VerifiedAddress: { } verified }) return [verified];
 
         return [];
     }

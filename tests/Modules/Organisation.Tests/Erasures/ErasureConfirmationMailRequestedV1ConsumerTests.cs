@@ -47,7 +47,7 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
             sent.Add(mail);
             addressesAtSend.Add([.. store.Stored.SelectMany(pharmacy => pharmacy.Memberships).Where(m => m.Person == person).Select(m => (EmailAddress?)m.Email)]);
         }), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
-        accounts.FindAsync(Arg.Any<PersonId>(), Arg.Any<CancellationToken>()).Returns(Option<Account>.None);
+        accounts.FindAsync(Arg.Any<PersonId>(), Arg.Any<CancellationToken>()).Returns((Account?)null);
     }
 
     [Fact]
@@ -267,10 +267,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var erasure = StoredErasure();
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
-            Option<EmailAddress>.Some(address),
+            address,
             IsServiceAccount: false,
             HoldsStaffRole: false);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
 
         await Consumer().HandleAsync(
             new ErasureConfirmationMailRequestedV1(erasure.Id.Value, person.Value),
@@ -297,10 +297,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         if (accountExists)
         {
             var account = new Account(
-                Option<EmailAddress>.None,
+                null,
                 IsServiceAccount: false,
                 HoldsStaffRole: false);
-            accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+            accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         }
 
         await Consumer().HandleAsync(
@@ -373,10 +373,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var erasure = StoredErasure();
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
-            Option<EmailAddress>.Some(address),
+            address,
             IsServiceAccount: false,
             HoldsStaffRole: false);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
 
         await Consumer().HandleAsync(
@@ -416,10 +416,10 @@ public class ErasureConfirmationMailRequestedV1ConsumerTests
         var erasure = StoredErasure();
         var address = EmailAddress.From($"account-{person.Value:N}@example.org");
         var account = new Account(
-            Option<EmailAddress>.Some(address),
+            address,
             IsServiceAccount: false,
             HoldsStaffRole: false);
-        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(Option<Account>.Some(account));
+        accounts.FindAsync(person, Arg.Any<CancellationToken>()).Returns(account);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>()).ThrowsAsync(RecipientRefused());
 
         await Consumer().HandleAsync(

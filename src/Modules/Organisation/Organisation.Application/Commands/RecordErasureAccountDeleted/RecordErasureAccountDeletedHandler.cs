@@ -19,23 +19,24 @@ public sealed class RecordErasureAccountDeletedHandler(
     IAccounts accounts,
     IOrganisationUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<RecordErasureAccountDeleted, Result<Unit, ApiError>>
+    : ICommandHandler<RecordErasureAccountDeleted, Result<Unit>>
 {
     private readonly IErasureStore erasures = erasures;
     private readonly IAccounts accounts = accounts;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
 
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RecordErasureAccountDeleted command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await erasures.LoadAsync(command.Erasure, cancellationToken);
-        if (found is not { } foundValue) return ErasureFailures.NotFound(command.Erasure.Value);
+        if (await erasures.LoadAsync(command.Erasure, cancellationToken) is not { } erasure)
+        {
+            return ErasureFailures.NotFound(command.Erasure.Value);
+        }
 
-        var erasure = foundValue;
         if (erasure.HasCompleted(ErasureModule.Keycloak)) return Unit.Value;
 
         // Organisation forgets the person in the commit that records the confirmation and its own step. Before that, the
@@ -44,17 +45,14 @@ public sealed class RecordErasureAccountDeletedHandler(
 
         if (erasure.Person is not { } person) return ErasureFailures.PersonUnknown();
 
-        if ((await accounts.FindAsync(person, cancellationToken)).HasValue)
-        {
-            return ErasureFailures.AccountExists();
-        }
+        if (await accounts.FindAsync(person, cancellationToken) is not null) return ErasureFailures.AccountExists();
 
         erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(time.GetUtcNow()));
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
+        if (saved is LostRace race)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return ErasureFailures.LostRace(saved.Error);
+            return ErasureFailures.LostRace(race);
         }
 
         return Unit.Value;

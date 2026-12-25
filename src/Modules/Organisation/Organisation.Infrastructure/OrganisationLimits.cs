@@ -152,17 +152,17 @@ public static class OrganisationLimits
         return duration;
     }
 
-    private static Option<EmailAddress> OwnerAddress(IConfiguration configuration)
+    private static EmailAddress? OwnerAddress(IConfiguration configuration)
     {
         var value = configuration[OwnerAddressKey];
-        if (string.IsNullOrWhiteSpace(value)) return Option<EmailAddress>.None;
+        if (string.IsNullOrWhiteSpace(value)) return null;
 
         if (!EmailAddress.TryFrom(value, out var address))
         {
             throw new InvalidOperationException($"The setting {OwnerAddressKey} is '{value}'; it accepts an email address, or nothing for no owner's alert mail.");
         }
 
-        return Option<EmailAddress>.Some(address);
+        return address;
     }
 
     private static string Render(TimeSpan duration) => duration.ToString("c", CultureInfo.InvariantCulture);

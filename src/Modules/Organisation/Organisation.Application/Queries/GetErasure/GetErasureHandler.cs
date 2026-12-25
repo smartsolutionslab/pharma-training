@@ -4,11 +4,11 @@ using SmartSolutionsLab.PharmaTraining.Modules.Organisation.Domain.Erasures;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Queries.GetErasure;
 
-public sealed class GetErasureHandler(IErasureStore erasures) : IQueryHandler<GetErasure, Result<OrganisationErasureDto, ApiError>>
+public sealed class GetErasureHandler(IErasureStore erasures) : IQueryHandler<GetErasure, Result<OrganisationErasureDto>>
 {
     private readonly IErasureStore erasures = erasures;
 
-    public async Task<Result<OrganisationErasureDto, ApiError>> HandleAsync(
+    public async Task<Result<OrganisationErasureDto>> HandleAsync(
         GetErasure query,
         CancellationToken cancellationToken)
     {
@@ -16,9 +16,11 @@ public sealed class GetErasureHandler(IErasureStore erasures) : IQueryHandler<Ge
 
         if (query.Id == Guid.Empty) return ErasureFailures.NotFound(query.Id);
 
-        var found = await erasures.FindAsync(ErasureId.From(query.Id), cancellationToken);
-        if (found is not { } foundValue) return ErasureFailures.NotFound(query.Id);
+        if (await erasures.FindAsync(ErasureId.From(query.Id), cancellationToken) is not { } erasure)
+        {
+            return ErasureFailures.NotFound(query.Id);
+        }
 
-        return foundValue.ToDto();
+        return erasure.ToDto();
     }
 }

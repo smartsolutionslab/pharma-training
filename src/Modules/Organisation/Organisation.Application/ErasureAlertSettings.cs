@@ -19,5 +19,5 @@ public sealed record ErasureAlertSettings
 
     public TimeSpan Window { get; init; } = DefaultWindow;
 
-    public Option<EmailAddress> OwnerAddress { get; init; } = Option<EmailAddress>.None;
+    public EmailAddress? OwnerAddress { get; init; }
 }

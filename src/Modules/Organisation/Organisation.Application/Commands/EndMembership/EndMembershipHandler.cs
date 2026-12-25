@@ -10,23 +10,24 @@ public sealed class EndMembershipHandler(
     IPharmacyStore pharmacies,
     IOrganisationUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<EndMembership, Result<Unit, ApiError>>
+    : ICommandHandler<EndMembership, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         EndMembership command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
+        {
+            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        }
 
-        var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
 
         var ended = pharmacy.EndMembership(command.Membership, Timestamp.From(time.GetUtcNow()));
-        if (ended.IsFailure) return PharmacyFailures.From(ended.Error);
+        if (ended is MembershipChangeError refused) return PharmacyFailures.From(refused);
 
         foreach (var membershipEnded in pharmacy.DomainEvents.OfType<MembershipEnded>())
         {
@@ -34,7 +35,7 @@ public sealed class EndMembershipHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
+        if (saved is LostRace race) return PharmacyFailures.LostRace(race, command.Pharmacy.Value);
 
         return Unit.Value;
     }

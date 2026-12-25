@@ -72,7 +72,7 @@ public class DeadlockedSaveTests
             .HandleAsync(new EndMembership(pharmacy.Id, anna, Owner), TestContext.Current.CancellationToken);
 
         (ended is ApiError).ShouldBeTrue();
-        ended.Error.Code.ShouldBe("organisation.concurrent-save");
+        ended.ShouldBeRefused().Code.ShouldBe("organisation.concurrent-save");
         store.Commits.ShouldBe(0);
     }
 }

@@ -7,26 +7,27 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Comm
 public sealed class RevokeInvitationHandler(
     IPharmacyStore pharmacies,
     IOrganisationUnitOfWork unitOfWork)
-    : ICommandHandler<RevokeInvitation, Result<Unit, ApiError>>
+    : ICommandHandler<RevokeInvitation, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         RevokeInvitation command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await pharmacies.LoadAsync(command.Pharmacy, cancellationToken);
-        if (!found.HasValue) return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        if (await pharmacies.LoadAsync(command.Pharmacy, cancellationToken) is not { } pharmacy)
+        {
+            return PharmacyFailures.NotFound(command.Pharmacy.Value);
+        }
 
-        var pharmacy = found.Value;
         var access = pharmacy.Require(command.By, Capability.ManageMembers);
         if (access is ApiError error) return error;
 
         var changed = pharmacy.RevokeInvitation(command.Membership);
-        if (changed.IsFailure) return PharmacyFailures.From(changed.Error);
+        if (changed is OpenInvitationError refused) return PharmacyFailures.From(refused);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return PharmacyFailures.LostRace(saved.Error, command.Pharmacy.Value);
+        if (saved is LostRace race) return PharmacyFailures.LostRace(race, command.Pharmacy.Value);
 
         return Unit.Value;
     }

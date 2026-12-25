@@ -14,12 +14,12 @@ public interface IPharmacyStore
     /// The pharmacy with its memberships as it is stored, for a query: nothing that changes it is saved. It is read
     /// afresh, never from what this unit of work already loaded, so it sees what other writers committed since.
     /// </summary>
-    Task<Option<Pharmacy>> FindAsync(
+    Task<Pharmacy?> FindAsync(
         PharmacyId id,
         CancellationToken cancellationToken);
 
     /// <summary>The pharmacy with its memberships, for a command: what it changes is saved when the unit of work commits.</summary>
-    Task<Option<Pharmacy>> LoadAsync(
+    Task<Pharmacy?> LoadAsync(
         PharmacyId id,
         CancellationToken cancellationToken);
 
@@ -27,7 +27,7 @@ public interface IPharmacyStore
     /// The one pharmacy, of all, whose memberships hold the hash, with its memberships, for a command: what it changes
     /// is saved when the unit of work commits. Only an open invitation holds a hash.
     /// </summary>
-    Task<Option<Pharmacy>> LoadByInvitationAsync(
+    Task<Pharmacy?> LoadByInvitationAsync(
         InvitationTokenHash hash,
         CancellationToken cancellationToken);
 

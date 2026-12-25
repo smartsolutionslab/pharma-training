@@ -26,7 +26,7 @@ public sealed class RequestErasureHandler(
     IOrganisationUnitOfWork unitOfWork,
     TimeProvider time,
     ErasureAlertSettings alerts)
-    : ICommandHandler<RequestErasure, Result<RequestedErasure, ApiError>>
+    : ICommandHandler<RequestErasure, Result<RequestedErasure>>
 {
     private readonly IPharmacyStore pharmacies = pharmacies;
     private readonly IErasureStore erasures = erasures;
@@ -34,7 +34,7 @@ public sealed class RequestErasureHandler(
     private readonly TimeProvider time = time;
     private readonly ErasureAlertSettings alerts = alerts;
 
-    public async Task<Result<RequestedErasure, ApiError>> HandleAsync(
+    public async Task<Result<RequestedErasure>> HandleAsync(
         RequestErasure command,
         CancellationToken cancellationToken)
     {
@@ -42,26 +42,25 @@ public sealed class RequestErasureHandler(
 
         // Held in the erasure's lock order: the person, then their addresses, then the requester (#513).
         var personHeld = await erasures.HoldPersonAsync(command.Person, cancellationToken);
-        if (personHeld.IsFailure)
+        if (personHeld is LostRace lostPerson)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return ErasureFailures.LostRace(personHeld.Error);
+            return ErasureFailures.LostRace(lostPerson);
         }
 
         // The pending erasure is the answer, even where a new request would now be refused.
-        var pending = await erasures.FindPendingForAsync(command.Person, cancellationToken);
-        if (pending.HasValue)
+        if (await erasures.FindPendingForAsync(command.Person, cancellationToken) is { } pending)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return new RequestedErasure(pending.Value.Id.Value, Created: false);
+            return new RequestedErasure(pending.Id.Value, Created: false);
         }
 
         var addresses = await pharmacies.AddressesOfAsync(command.Person, cancellationToken);
         var addressesHeld = await erasures.HoldAddressesAsync(addresses, cancellationToken);
-        if (addressesHeld.IsFailure)
+        if (addressesHeld is LostRace lostAddresses)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return ErasureFailures.LostRace(addressesHeld.Error);
+            return ErasureFailures.LostRace(lostAddresses);
         }
 
         var touched = await pharmacies.LoadWithMemberAsync(command.Person, cancellationToken);
@@ -69,10 +68,10 @@ public sealed class RequestErasureHandler(
         foreach (var pharmacy in touched)
         {
             var releasable = pharmacy.MayReleaseForErasure(command.Person);
-            if (releasable.IsFailure)
+            if (releasable is ErasureReleaseError refused)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return ErasureFailures.From(releasable.Error);
+                return ErasureFailures.From(refused);
             }
         }
 
@@ -80,10 +79,10 @@ public sealed class RequestErasureHandler(
         foreach (var pharmacy in touched)
         {
             var released = pharmacy.ReleaseForErasure(command.Person, addresses, now);
-            if (released.IsFailure)
+            if (released is ErasureReleaseError refused)
             {
                 await unitOfWork.RollbackAsync(cancellationToken);
-                return ErasureFailures.From(released.Error);
+                return ErasureFailures.From(refused);
             }
         }
 
@@ -100,10 +99,10 @@ public sealed class RequestErasureHandler(
         // The requester is held until the commit, so two of their requests at once count one after the other and the later
         // one counts the earlier one's erasure: neither can stay below the threshold by missing the other.
         var requesterHeld = await erasures.HoldRequesterAsync(command.By, cancellationToken);
-        if (requesterHeld.IsFailure)
+        if (requesterHeld is LostRace lostRequester)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return ErasureFailures.LostRace(requesterHeld.Error);
+            return ErasureFailures.LostRace(lostRequester);
         }
 
         var count = await erasures.CountRequestedByAsync(
@@ -122,11 +121,11 @@ public sealed class RequestErasureHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
+        if (saved is LostRace lostSave)
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return ErasureFailures.LostRace(saved.Error);
+            return ErasureFailures.LostRace(lostSave);
         }
 
         return new RequestedErasure(erasure.Id.Value, Created: true);

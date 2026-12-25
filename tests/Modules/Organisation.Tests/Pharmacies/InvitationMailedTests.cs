@@ -94,7 +94,8 @@ public class InvitationMailedTests
 
         pharmacy.ClearDomainEvents();
 
-        pharmacy.RecordInvitationMailed(target, InvitationVersion.First).Error.Value.ShouldBeOfType<NoOpenInvitation>();
+        var recorded = pharmacy.RecordInvitationMailed(target, InvitationVersion.First);
+        recorded.ShouldBeRefused().Value.ShouldBeOfType<NoOpenInvitation>();
 
         pharmacy.Membership(membership).InvitationMailedFor.ShouldBeNull();
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -183,8 +184,8 @@ public class InvitationMailedTests
             InvitationTokenHash.Of(token),
             TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue();
-        found.Value.Membership(membership).InvitationLinks.ShouldHaveSingleItem().Hash.ShouldBe(InvitationTokenHash.Of(token));
+        found.ShouldNotBeNull();
+        found.Membership(membership).InvitationLinks.ShouldHaveSingleItem().Hash.ShouldBe(InvitationTokenHash.Of(token));
     }
 
     private static FrontendLinks Links()
