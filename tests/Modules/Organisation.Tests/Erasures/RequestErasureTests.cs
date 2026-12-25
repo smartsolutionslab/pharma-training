@@ -485,7 +485,7 @@ public class RequestErasureTests
     public async Task The_threshold_and_window_come_from_the_settings()
     {
         var window = TimeSpan.FromMinutes(10);
-        var settings = new ErasureAlertSettings(2, window, Option<EmailAddress>.None);
+        var settings = new ErasureAlertSettings { Threshold = 2, Window = window };
         ErasuresBy(Support, 3, Start.AddMinutes(-11));
         ErasuresBy(Support, 1, Start.AddMinutes(-9));
 

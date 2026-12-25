@@ -54,29 +54,21 @@ public sealed record AnnouncementSweepSettings
 
     private static readonly TimeSpan MostLookback = TimeSpan.FromDays(90);
 
-    private AnnouncementSweepSettings(
-        TimeSpan interval,
-        TimeSpan gracePeriod,
-        TimeSpan lookback,
-        int batchSize)
+    private AnnouncementSweepSettings()
     {
-        Interval = interval;
-        GracePeriod = gracePeriod;
-        Lookback = lookback;
-        BatchSize = batchSize;
     }
 
     /// <summary>The time between two passes.</summary>
-    public TimeSpan Interval { get; }
+    public TimeSpan Interval { get; private init; } = DefaultInterval;
 
     /// <summary>An event stored more recently than this is left to the handler that stored it.</summary>
-    public TimeSpan GracePeriod { get; }
+    public TimeSpan GracePeriod { get; private init; } = DefaultGracePeriod;
 
     /// <summary>An event stored longer ago than this is never looked at again.</summary>
-    public TimeSpan Lookback { get; }
+    public TimeSpan Lookback { get; private init; } = DefaultLookback;
 
     /// <summary>The most events one pass announces; the rest wait for the next pass.</summary>
-    public int BatchSize { get; }
+    public int BatchSize { get; private init; } = DefaultBatchSize;
 
     /// <summary>The module's settings, from <c>&lt;module&gt;:AnnouncementSweep</c>.</summary>
     public static AnnouncementSweepSettings From(
@@ -112,7 +104,13 @@ public sealed record AnnouncementSweepSettings
                 $"The setting {section}:{LookbackKey} ({Render(lookback)}) must be longer than {section}:{GracePeriodKey} ({Render(gracePeriod)}).");
         }
 
-        return new AnnouncementSweepSettings(interval, gracePeriod, lookback, batchSize);
+        return new AnnouncementSweepSettings
+        {
+            Interval = interval,
+            GracePeriod = gracePeriod,
+            Lookback = lookback,
+            BatchSize = batchSize,
+        };
     }
 
     private static TimeSpan DurationAt(

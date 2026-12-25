@@ -16,21 +16,7 @@ namespace SmartSolutionsLab.PharmaTraining.DemoSeeder;
 /// target Local and a loopback http(s) URL; <c>CatalogCourses</c>, a setting for tests alone too (#595), only with the
 /// target Local and as a whole number of at least 1. A refusal names the key, never its value.
 /// </summary>
-internal sealed record SeederSettings(
-    bool Staging,
-    Uri EdgeUrl,
-    Uri WebOrigin,
-    Uri MailpitUrl,
-    string? MailpitAuth,
-    Uri KeycloakAdminUrl,
-    string? AdminUser,
-    string? AdminPassword,
-    string? ClientId,
-    string? ClientSecret,
-    string? UserPassword,
-    TimeSpan PollTimeout,
-    Uri? MediaMirror,
-    int? CatalogCourses)
+internal sealed record SeederSettings
 {
     private const string Section = "DemoSeeder";
 
@@ -38,6 +24,34 @@ internal sealed record SeederSettings(
     private const string StagingEnvironment = "staging";
 
     private static readonly TimeSpan DefaultPollTimeout = TimeSpan.FromMinutes(10);
+
+    public required bool Staging { get; init; }
+
+    public required Uri EdgeUrl { get; init; }
+
+    public required Uri WebOrigin { get; init; }
+
+    public required Uri MailpitUrl { get; init; }
+
+    public required string? MailpitAuth { get; init; }
+
+    public required Uri KeycloakAdminUrl { get; init; }
+
+    public required string? AdminUser { get; init; }
+
+    public required string? AdminPassword { get; init; }
+
+    public required string? ClientId { get; init; }
+
+    public required string? ClientSecret { get; init; }
+
+    public required string? UserPassword { get; init; }
+
+    public required TimeSpan PollTimeout { get; init; }
+
+    public required Uri? MediaMirror { get; init; }
+
+    public required int? CatalogCourses { get; init; }
 
     /// <summary>The password a demo user signs in with: the staging secret, or locally their username.</summary>
     public string PasswordOf(string username) => UserPassword ?? username;
@@ -163,21 +177,23 @@ internal sealed record SeederSettings(
             catalogCourses = count;
         }
 
-        settings = new SeederSettings(
-            staging,
-            edgeUrl,
-            webOrigin,
-            mailpitUrl,
-            mailpitAuth,
-            keycloakAdminUrl,
-            adminUser,
-            adminPassword,
-            clientId,
-            clientSecret,
-            userPassword,
-            pollTimeout,
-            mediaMirror,
-            catalogCourses);
+        settings = new SeederSettings
+        {
+            Staging = staging,
+            EdgeUrl = edgeUrl,
+            WebOrigin = webOrigin,
+            MailpitUrl = mailpitUrl,
+            MailpitAuth = mailpitAuth,
+            KeycloakAdminUrl = keycloakAdminUrl,
+            AdminUser = adminUser,
+            AdminPassword = adminPassword,
+            ClientId = clientId,
+            ClientSecret = clientSecret,
+            UserPassword = userPassword,
+            PollTimeout = pollTimeout,
+            MediaMirror = mediaMirror,
+            CatalogCourses = catalogCourses,
+        };
         refusal = null;
         return true;
     }

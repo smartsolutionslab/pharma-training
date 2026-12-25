@@ -176,7 +176,7 @@ public class PublishCourseDetailsTests
         var version = InReviewWithDetails(".png", out _);
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 

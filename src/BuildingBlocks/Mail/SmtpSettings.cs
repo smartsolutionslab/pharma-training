@@ -29,13 +29,13 @@ internal sealed class SmtpSettings
 
     public string Host { get; private init; } = string.Empty;
 
-    public int Port { get; private init; }
+    public int Port { get; private init; } = SmtpPort;
 
     public string? User { get; private init; }
 
     public string? Password { get; private init; }
 
-    public SecureSocketOptions Security { get; private init; }
+    public SecureSocketOptions Security { get; private init; } = SecureSocketOptions.StartTls;
 
     public static SmtpSettings From(IConfiguration configuration)
     {

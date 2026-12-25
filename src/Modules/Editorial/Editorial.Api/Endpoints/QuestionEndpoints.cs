@@ -156,7 +156,7 @@ public sealed class QuestionEndpoints : IEndpoint
 
         if (request.Options is not { } options || options.Count > DraftedQuestion.MaxOptions || options.Any(option => option is null))
         {
-            return Failure(CourseVersionFailures.InvalidAnswerOptions());
+            return Failure(CourseVersionFailures.InvalidAnswers());
         }
 
         List<(AnswerText Text, Correctness Correctness)> drafted = [];

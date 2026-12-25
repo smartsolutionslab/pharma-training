@@ -88,7 +88,7 @@ public class PublishCourseVersionTests
         var next = NextInReview(first);
         store.Stored.AddRange([first, next]);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(next.Id, Author),
             TestContext.Current.CancellationToken);
 
@@ -108,7 +108,7 @@ public class PublishCourseVersionTests
         var version = InReviewWithASecondApprover(Approver);
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Approver),
             TestContext.Current.CancellationToken);
 
@@ -147,7 +147,7 @@ public class PublishCourseVersionTests
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         store.Stored.AddRange([first, next]);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(next.Id, Approver),
             TestContext.Current.CancellationToken);
 
@@ -168,7 +168,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
@@ -184,7 +184,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.SingleEditor)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.SingleEditor }).HandleAsync(
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
@@ -544,7 +544,7 @@ public class PublishCourseVersionTests
         var version = InReviewWithFiles(out _, out _);
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 

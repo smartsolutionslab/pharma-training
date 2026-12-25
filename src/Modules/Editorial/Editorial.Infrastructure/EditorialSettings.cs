@@ -32,7 +32,7 @@ public static class EditorialSettings
             throw new InvalidOperationException($"The setting {FourEyesKey} is '{value}'; it accepts true or false, or nothing for false.");
         }
 
-        if (fourEyes) return new ReviewSettings(ReviewPolicy.FourEyes);
+        if (fourEyes) return new ReviewSettings { Policy = ReviewPolicy.FourEyes };
 
         return ReviewSettings.Default;
     }

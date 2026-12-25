@@ -102,10 +102,10 @@ public class ErasureAlertMailRequestedV1ConsumerTests
 
     private ErasureAlertMailRequestedV1Consumer Consumer(EmailAddress? owner) =>
         new(
-            new ErasureAlertSettings(
-                ErasureAlertSettings.DefaultThreshold,
-                ErasureAlertSettings.DefaultWindow,
-                owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner)),
+            new ErasureAlertSettings
+            {
+                OwnerAddress = owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner),
+            },
             mails,
             logger);
 }

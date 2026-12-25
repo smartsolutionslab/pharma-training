@@ -335,7 +335,7 @@ public class CourseVersionCoverageTests
 
         var approved = version.ApproveQuestion(id, Author, AuthorsName, Now);
 
-        approved.Error.ShouldBe(new TooFewOptions(id));
+        approved.Error.ShouldBe(new TooFewAnswers(id));
         approved.Error.Code.ShouldBe("editorial.too-few-options");
         version.Questions.Single().Review.ShouldBe(ReviewState.Unreviewed);
     }

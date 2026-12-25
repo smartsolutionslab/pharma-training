@@ -125,7 +125,12 @@ public static class OrganisationLimits
             ErasureAlertSettings.DefaultWindow,
             LeastErasureAlertWindow,
             MostErasureAlertWindow);
-        return new ErasureAlertSettings(threshold, window, OwnerAddress(configuration));
+        return new ErasureAlertSettings
+        {
+            Threshold = threshold,
+            Window = window,
+            OwnerAddress = OwnerAddress(configuration),
+        };
     }
 
     private static TimeSpan Duration(

@@ -9,11 +9,11 @@ public sealed class KeycloakAccountsSettings
     public const string Section = "Keycloak:Accounts";
 
     /// <summary>Keycloak's address, an absolute http(s) URI.</summary>
-    public string Address { get; set; } = string.Empty;
+    public string Address { get; init; } = string.Empty;
 
-    public string Realm { get; set; } = string.Empty;
+    public string Realm { get; init; } = string.Empty;
 
-    public string ClientId { get; set; } = string.Empty;
+    public string ClientId { get; init; } = string.Empty;
 
-    public string ClientSecret { get; set; } = string.Empty;
+    public string ClientSecret { get; init; } = string.Empty;
 }

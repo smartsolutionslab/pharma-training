@@ -29,9 +29,9 @@ public class QuestionRequestFailuresTests
     [Fact]
     public void Answer_options_that_are_none_are_a_bad_request()
     {
-        var failure = CourseVersionFailures.InvalidAnswerOptions();
+        var failure = CourseVersionFailures.InvalidAnswers();
 
-        failure.ShouldBe(new InvalidAnswerOptions());
+        failure.ShouldBe(new InvalidAnswers());
         failure.Code.ShouldBe("editorial.invalid-answer-options");
         failure.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
