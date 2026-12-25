@@ -3,7 +3,6 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
 
@@ -14,7 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class GetCourseVersionHandler(
     ICourseVersionStore versions,
     IBlobUrls urls,
-    ILogger<GetCourseVersionHandler>? logger = null)
+    ILogger<GetCourseVersionHandler> logger)
     : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto, ApiError>>
 {
     public async Task<Result<EditorialCourseVersionDto, ApiError>> HandleAsync(
@@ -30,7 +29,7 @@ public sealed class GetCourseVersionHandler(
 
         var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
             version.Value,
-            logger ?? NullLogger<GetCourseVersionHandler>.Instance,
+            logger,
             cancellationToken);
         return Success(version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null)));
     }

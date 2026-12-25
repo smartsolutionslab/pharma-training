@@ -30,7 +30,6 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     [InlineData("learning", "content_completed")]
     [InlineData("learning", "session_started")]
     [InlineData("assessment", "examination_passed")]
-    [InlineData("assessment", "attempt_submitted")]
     [InlineData("assessment", "examination_exhausted")]
     public async Task Running_the_migration_runner_twice_keeps_the_swept_event_index_valid(
         string module,
@@ -208,6 +207,55 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
     }
 
     /// <summary>
+    /// The index of a type no sweep reads any more (#709) is dropped as the others are built, concurrently and after
+    /// Marten's own changes: Marten would drop it with a plain <c>drop index</c>, which waits for every session that read
+    /// the event table and holds up each read and append that comes after it.
+    /// </summary>
+    [Fact]
+    public async Task A_retired_swept_event_index_is_dropped_without_blocking_the_event_table()
+    {
+        var administrator = await DatabaseAsync();
+        var index = SweptEventIndex.NameOf("attempt_submitted");
+        await RunTheMigrationRunnerAsync("assessment", administrator);
+        await ExecuteAsync(
+            administrator,
+            $"create index {index} on assessment.mt_events (timestamp) where type = 'attempt_submitted'");
+        await using (var idle = await IdleInATransactionAsync(
+            administrator,
+            "begin; select count(*) from assessment.mt_events"))
+        {
+            var run = MigrationRunnerProcess.RunAsync(
+                "assessment",
+                administrator,
+                string.Empty,
+                new Dictionary<string, string> { [IndexLockTimeout.Setting] = "00:00:05" },
+                TestContext.Current.CancellationToken);
+            await AnnouncementSweeps.WaitUntilAsync(
+                () => WaitsToDropAsync(administrator, index),
+                $"The run did not wait to drop {index} behind the open transaction",
+                TestContext.Current.CancellationToken);
+
+            await Should.NotThrowAsync(
+                () => ExecuteAsync(
+                    administrator,
+                    "set lock_timeout = '1s'; select count(*) from assessment.mt_events; begin; lock table assessment.mt_events in row exclusive mode; commit"),
+                "A read and an append waited behind the drop of the retired index.");
+            var (exitCode, output) = await run;
+            exitCode.ShouldNotBe(0, $"The run ended well although it could not drop {index}:\n{output}");
+            output.ShouldContain(
+                $"Dropping the index {index}",
+                Case.Sensitive,
+                $"The run did not log the drop before it waited:\n{output}");
+        }
+
+        await RunTheMigrationRunnerAsync("assessment", administrator);
+
+        var indexes = await IndexesAsync(administrator, "assessment");
+        indexes.ShouldNotContain(index);
+        indexes.ShouldContain(SweptEventIndex.NameOf("examination_exhausted"));
+    }
+
+    /// <summary>
     /// A second run waits at the gate on the <see cref="TimeProvider"/> it is given (#351), so a test drives its tries, and
     /// logs once, not per try, that it waits, so an init container's log says why it has not started yet.
     /// </summary>
@@ -366,6 +414,20 @@ public sealed class SweptEventIndexTests(AspireFixture aspire) : IAsyncDisposabl
             "select count(*) from pg_catalog.pg_stat_activity where datname = pg_catalog.current_database() and query like '%advisory_lock(%' and pid <> pg_catalog.pg_backend_pid()",
             connection);
         return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>Whether a session of the database waits for a lock while it drops the index.</summary>
+    private static async Task<bool> WaitsToDropAsync(
+        string connectionString,
+        string index)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(
+            "select exists (select 1 from pg_catalog.pg_stat_activity where datname = pg_catalog.current_database() and wait_event_type = 'Lock' and query ilike '%drop index%' || @index || '%' and pid <> pg_catalog.pg_backend_pid())",
+            connection);
+        command.Parameters.AddWithValue("index", index);
+        return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken) is true;
     }
 
     private static async Task ExecuteAsync(

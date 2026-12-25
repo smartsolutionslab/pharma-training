@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
@@ -268,7 +269,8 @@ public class PublishCourseVersionTests
             urls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
@@ -365,7 +367,8 @@ public class PublishCourseVersionTests
             urls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
@@ -390,7 +393,8 @@ public class PublishCourseVersionTests
             urls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
@@ -529,7 +533,8 @@ public class PublishCourseVersionTests
             signer,
             new InMemoryBlobWrites(),
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
@@ -614,7 +619,8 @@ public class PublishCourseVersionTests
             urls,
             blobs,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
@@ -698,7 +704,8 @@ public class PublishCourseVersionTests
             urls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.Error.ShouldBe(new CourseVersionChanged(version.Id.Value));
@@ -771,7 +778,8 @@ public class PublishCourseVersionTests
             urls,
             blobs,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
@@ -876,5 +884,12 @@ public class PublishCourseVersionTests
         return version;
     }
 
-    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(store, store, urls, writes, review, time);
+    private PublishCourseVersionHandler Handler(ReviewSettings review) => new(
+        store,
+        store,
+        urls,
+        writes,
+        review,
+        time,
+        NullLogger<PublishCourseVersionHandler>.Instance);
 }

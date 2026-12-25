@@ -620,7 +620,8 @@ public class RepublishCourseVersionsTests
             publishUrls,
             writes,
             ReviewSettings.Default,
-            time)
+            time,
+            NullLogger<PublishCourseVersionHandler>.Instance)
             .HandleAsync(new PublishCourseVersion(version.Id, Reviewer), TestContext.Current.CancellationToken);
         published.IsSuccess.ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);

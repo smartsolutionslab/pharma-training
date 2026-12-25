@@ -6,16 +6,12 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Api;
 
 /// <summary>
 /// The module's authorization policies, registered under the names in <see cref="AssistantPolicyNames"/>; its
-/// endpoints name them.
+/// endpoints name them. It registers none yet (ADR 0055).
 /// </summary>
 public sealed class AssistantPolicies : IModulePolicies
 {
     public void AddPolicies(AuthorizationBuilder policies)
     {
         Ensure.That(policies).IsNotNull();
-
-        policies.AddPolicy(
-            AssistantPolicyNames.Manage,
-            policy => policy.RequireRole("manager"));
     }
 }

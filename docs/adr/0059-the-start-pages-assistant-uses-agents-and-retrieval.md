@@ -223,7 +223,8 @@ published versions alone, never a PDF's extracted text, and its search serves no
     volume.
   - Nothing for pgvector: publishing writes the allowlist into the server's Bicep.
 - **Two choices are experimental.** `rag` and `azure-openai` embeddings are not yet in the generator's test matrix.
-  The project's own tests cover them: `tests/Rag.Tests` and `AssistantRoleTests`.
+  The project's own tests cover them: `tests/Rag.Tests` and the assistant's integration
+  tests (`AssistantAnswersTests`).
 - **A later `fabric upgrade` merges these packs like any other.** The Service Bus parts of the assistant's host need
   the same hand-merge as every other host's (ADR 0053).
 - **Another choice the catalog does not mark changeable goes the same way:** render twice, merge three-way, and

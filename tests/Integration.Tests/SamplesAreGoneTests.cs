@@ -8,10 +8,10 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 
 /// <summary>
 /// The generated samples are removed from the seven modules (#507, docs/adr/0055): no sample route and no
-/// <c>permissions/manage</c> probe is mapped, the OpenAPI document names neither them nor a <c>&lt;Module&gt;Sample</c>
-/// schema, and each module's database has dropped the sample table by a migration applied after
-/// <c>20261118000000_CreateSamples</c>, which stays in the history. The rows name the seven modules explicitly, so a module
-/// <c>fabric add-module</c> adds later, with its sample, is not held by them.
+/// <c>permissions/manage</c> probe is mapped, for the assistant either (#709), the OpenAPI document names neither them
+/// nor a <c>&lt;Module&gt;Sample</c> schema, and the seven modules' databases have each dropped the sample table by a
+/// migration applied after <c>20261118000000_CreateSamples</c>, which stays in the history. The rows name the modules
+/// explicitly, so a module <c>fabric add-module</c> adds later, with its sample, is not held by them.
 /// </summary>
 public class SamplesAreGoneTests(AspireFixture aspire)
 {
@@ -25,6 +25,7 @@ public class SamplesAreGoneTests(AspireFixture aspire)
     [InlineData("catalog")]
     [InlineData("learning")]
     [InlineData("assessment")]
+    [InlineData("assistant")]
     public async Task The_sample_routes_are_not_mapped(string module)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -56,6 +57,7 @@ public class SamplesAreGoneTests(AspireFixture aspire)
     [InlineData("catalog", "Catalog")]
     [InlineData("learning", "Learning")]
     [InlineData("assessment", "Assessment")]
+    [InlineData("assistant", "Assistant")]
     public async Task The_openapi_document_has_no_sample(
         string module,
         string moduleName)

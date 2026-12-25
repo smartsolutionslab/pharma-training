@@ -25,6 +25,9 @@ public sealed class ModuleEventStore
     // announcement sweep: each gets a partial index on its stored time (SweptEventIndex).
     private const string SweptEventTypeConstant = "SweptEventType";
 
+    // The stored names of the types no adapter sweeps for any more (#709), declared by <Module>AggregateStore.
+    private const string RetiredSweptEventTypesField = "RetiredSweptEventTypes";
+
     private readonly string schema;
     private readonly IReadOnlyList<Type> domainEvents;
     private readonly IReadOnlyList<Type> projections;
@@ -35,7 +38,8 @@ public sealed class ModuleEventStore
         IReadOnlyList<Type> adapters,
         IReadOnlyList<Type> domainEvents,
         IReadOnlyList<Type> projections,
-        IReadOnlyList<string> sweptEventTypes)
+        IReadOnlyList<string> sweptEventTypes,
+        IReadOnlyList<string> retiredSweptEventTypes)
     {
         this.schema = schema;
         Store = store;
@@ -43,6 +47,7 @@ public sealed class ModuleEventStore
         this.domainEvents = domainEvents;
         this.projections = projections;
         SweptEventIndexes = [.. sweptEventTypes.Select(sweptEventType => new SweptEventIndex(schema, sweptEventType))];
+        RetiredSweptEventIndexes = [.. retiredSweptEventTypes.Select(retired => new SweptEventIndex(schema, retired))];
     }
 
     /// <summary>The module's own store type, I&lt;Module&gt;EventStore in its Infrastructure project, which the host registers the store under.</summary>
@@ -56,6 +61,9 @@ public sealed class ModuleEventStore
 
     /// <summary>The partial index on the stored time of each event type an adapter sweeps for (#277).</summary>
     public IReadOnlyList<SweptEventIndex> SweptEventIndexes { get; }
+
+    /// <summary>The index of each event type a sweep once read and none does any more (#709), which the runner drops.</summary>
+    public IReadOnlyList<SweptEventIndex> RetiredSweptEventIndexes { get; }
 
     /// <summary>The module's event store, or null when its Infrastructure project has no adapter over one.</summary>
     public static ModuleEventStore? Of(Assembly infrastructure)
@@ -105,13 +113,22 @@ public sealed class ModuleEventStore
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+        var retiredSweptEventTypes = adapters
+            .Select(adapter => adapter.GetField(
+                RetiredSweptEventTypesField,
+                BindingFlags.Public | BindingFlags.Static)?.GetValue(null))
+            .OfType<IReadOnlyList<string>>()
+            .SelectMany(retired => retired)
+            .ToList();
+
         return new ModuleEventStore(
             schema,
             store,
             adapters,
             domainEvents,
             projections,
-            sweptEventTypes);
+            sweptEventTypes,
+            retiredSweptEventTypes);
     }
 
     public static string ConnectionString(IConfiguration configuration)
@@ -143,9 +160,10 @@ public sealed class ModuleEventStore
         });
         options.AutoCreateSchemaObjects = schemaChanges;
         options.Events.AddEventTypes(domainEvents);
-        foreach (var index in SweptEventIndexes)
+        foreach (var index in SweptEventIndexes.Concat(RetiredSweptEventIndexes))
         {
-            // Not Marten's own: the runner makes it after the event tables, and Marten's migrations must not drop it.
+            // Not Marten's own: the runner makes it after the event tables, and drops a retired one. Marten's migrations
+            // must do neither: their plain drop holds up every read and append of the event table while it waits (#709).
             options.Events.IgnoreIndex(index.Name);
         }
 
