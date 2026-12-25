@@ -15,10 +15,11 @@ public class CallerClaimsTests
 
         var caller = CallerClaims.Of(user);
 
-        caller.Value.ShouldBe(new Caller(
+        var expected = new Caller(
             PersonId.From(Subject),
             DisplayName.From("Olaf Owner"),
-            EmailAddress.From("owner@example.com")));
+            EmailAddress.From("owner@example.com"));
+        caller.Value.ShouldBe(expected);
     }
 
     [Fact]
@@ -31,10 +32,11 @@ public class CallerClaimsTests
 
         var caller = CallerClaims.Of(user);
 
-        caller.Value.ShouldBe(new Caller(
+        var expected = new Caller(
             PersonId.From(Subject),
             DisplayName.From("Olaf Owner"),
-            EmailAddress.From("owner@example.com")));
+            EmailAddress.From("owner@example.com"));
+        caller.Value.ShouldBe(expected);
     }
 
     [Fact]

@@ -113,14 +113,15 @@ public class MappingsTests
 
         var announced = started.ToIntegrationEvent();
 
-        announced.ShouldBe(new MembershipStartedV1(
+        var expected = new MembershipStartedV1(
             started.Membership.Value,
             started.Person.Value,
             started.Pharmacy.Value,
             "Olaf Owner",
             JobFunctionV1.Pka,
             MembershipRoleV1.Manager,
-            Now.Value));
+            Now.Value);
+        announced.ShouldBe(expected);
     }
 
     [Fact]
@@ -137,14 +138,15 @@ public class MappingsTests
 
         var announced = changed.ToIntegrationEvent();
 
-        announced.ShouldBe(new MembershipChangedV1(
+        var expected = new MembershipChangedV1(
             changed.Membership.Value,
             changed.Person.Value,
             changed.Pharmacy.Value,
             "Anna Berger",
             JobFunctionV1.Pta,
             MembershipRoleV1.Manager,
-            3));
+            3);
+        announced.ShouldBe(expected);
     }
 
     [Fact]
@@ -158,11 +160,12 @@ public class MappingsTests
 
         var announced = ended.ToIntegrationEvent();
 
-        announced.ShouldBe(new MembershipEndedV1(
+        var expected = new MembershipEndedV1(
             ended.Membership.Value,
             ended.Person.Value,
             ended.Pharmacy.Value,
-            Now.Value));
+            Now.Value);
+        announced.ShouldBe(expected);
     }
 
     private static MembershipStarted Started(

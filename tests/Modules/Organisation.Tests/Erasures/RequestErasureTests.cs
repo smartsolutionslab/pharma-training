@@ -108,12 +108,12 @@ public class RequestErasureTests
         requested.IsSuccess.ShouldBeTrue();
         first.Membership(inFirst).Status.ShouldBe(MembershipStatus.Ended);
         second.Membership(inSecond).Status.ShouldBe(MembershipStatus.Ended);
-        store.Published.OfType<MembershipEndedV1>().ShouldBe(
-            [
-                new MembershipEndedV1(inFirst.Value, person.Value, first.Id.Value, Start),
-                new MembershipEndedV1(inSecond.Value, person.Value, second.Id.Value, Start),
-            ],
-            ignoreOrder: true);
+        IEnumerable<MembershipEndedV1> expected =
+        [
+            new MembershipEndedV1(inFirst.Value, person.Value, first.Id.Value, Start),
+            new MembershipEndedV1(inSecond.Value, person.Value, second.Id.Value, Start),
+        ];
+        store.Published.OfType<MembershipEndedV1>().ShouldBe(expected, ignoreOrder: true);
         store.Commits.ShouldBe(1);
     }
 

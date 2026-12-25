@@ -69,22 +69,24 @@ public class ListMyPharmaciesTests
             new ListMyPharmacies(Anna, Page.First, PageSize.Default),
             TestContext.Current.CancellationToken);
 
-        owners.Value.Items.ShouldHaveSingleItem().ShouldBe(new MyPharmacyDto(
+        var expected = new MyPharmacyDto(
             pharmacy.Id.Value,
             "Stadt-Apotheke",
             pharmacy.ActiveMembershipOf(Owner).Value.Id.Value,
             OrganisationMembershipRole.Manager,
             OrganisationJobFunction.Pharmacist,
             CanManageMembers: true,
-            CanAssignCourses: true));
-        annas.Value.Items.ShouldHaveSingleItem().ShouldBe(new MyPharmacyDto(
+            CanAssignCourses: true);
+        owners.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
+        var expectedMyPharmacyDto = new MyPharmacyDto(
             pharmacy.Id.Value,
             "Stadt-Apotheke",
             annasMembership.Value,
             OrganisationMembershipRole.Employee,
             OrganisationJobFunction.Pta,
             CanManageMembers: false,
-            CanAssignCourses: false));
+            CanAssignCourses: false);
+        annas.Value.Items.ShouldHaveSingleItem().ShouldBe(expectedMyPharmacyDto);
     }
 
     [Fact]

@@ -88,15 +88,16 @@ public class OrganisationModuleTests
     {
         var services = new ServiceCollection().AddLogging();
         services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(_ => new SmartSolutionsLab.PharmaTraining.Tests.Fakes.FakeChatClient("unused"));
+        var initialData = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:database"] = "Host=localhost",
+            ["Keycloak:Accounts:Address"] = "http://keycloak.internal:8080",
+            ["Keycloak:Accounts:Realm"] = "pharma-training",
+            ["Keycloak:Accounts:ClientId"] = "pharma-training-erasure",
+            ["Keycloak:Accounts:ClientSecret"] = "erasure-client-secret-0123456789abcdef",
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:database"] = "Host=localhost",
-                ["Keycloak:Accounts:Address"] = "http://keycloak.internal:8080",
-                ["Keycloak:Accounts:Realm"] = "pharma-training",
-                ["Keycloak:Accounts:ClientId"] = "pharma-training-erasure",
-                ["Keycloak:Accounts:ClientSecret"] = "erasure-client-secret-0123456789abcdef",
-            })
+            .AddInMemoryCollection(initialData)
             .Build();
         new OrganisationModule().AddServices(services, configuration);
         using var provider = services.BuildServiceProvider();

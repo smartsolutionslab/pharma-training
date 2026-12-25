@@ -74,11 +74,12 @@ public class ErasureAlertMailRequestedV1ConsumerTests
     [Fact]
     public async Task An_owner_address_the_server_refuses_for_good_is_given_up_and_logged_as_an_error()
     {
+        var mailNotSentException = new MailNotSentException(
+            "The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.",
+            mayHaveBeenDelivered: false,
+            recipientRefused: true);
         mails.SendAsync(Arg.Any<OutgoingMail>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new MailNotSentException(
-                "The SMTP server refused the mail at RecipientNotAccepted with 550 MailboxUnavailable.",
-                mayHaveBeenDelivered: false,
-                recipientRefused: true));
+            .ThrowsAsync(mailNotSentException);
 
         await Consumer(OwnerAddress).HandleAsync(alert, TestContext.Current.CancellationToken);
 
@@ -100,12 +101,13 @@ public class ErasureAlertMailRequestedV1ConsumerTests
         thrown.ShouldBeSameAs(gone);
     }
 
-    private ErasureAlertMailRequestedV1Consumer Consumer(EmailAddress? owner) =>
-        new(
-            new ErasureAlertSettings
-            {
-                OwnerAddress = owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner),
-            },
-            mails,
-            logger);
+    private ErasureAlertMailRequestedV1Consumer Consumer(EmailAddress? owner)
+    {
+        var erasureAlertSettings = new ErasureAlertSettings
+        {
+            OwnerAddress = owner is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(owner),
+        };
+
+        return new(erasureAlertSettings, mails, logger);
+    }
 }

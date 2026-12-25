@@ -61,20 +61,26 @@ public class PharmacyFailuresStatusTests
             .Status.ShouldBe(HttpStatusCode.Conflict);
 
     [Fact]
-    public void Mailing_a_recipient_within_its_cooldown_is_retried_later() =>
-        RetryLater(PharmacyFailures.From(
-            (RecipientMailError)new RecipientMailedRecently(
-                InvitationRecipientId.From(Guid.CreateVersion7()),
-                RetryAt,
-                RefusedAt)));
+    public void Mailing_a_recipient_within_its_cooldown_is_retried_later()
+    {
+        var recipientMailedRecently = new RecipientMailedRecently(
+            InvitationRecipientId.From(Guid.CreateVersion7()),
+            RetryAt,
+            RefusedAt);
+
+        RetryLater(PharmacyFailures.From((RecipientMailError)recipientMailedRecently));
+    }
 
     [Fact]
-    public void Mailing_beyond_the_senders_daily_cap_is_retried_later() =>
-        RetryLater(PharmacyFailures.From(
-            (SenderMailError)new TooManyInvitationsSentToday(
-                PersonId.From(Guid.CreateVersion7()),
-                RetryAt,
-                RefusedAt)));
+    public void Mailing_beyond_the_senders_daily_cap_is_retried_later()
+    {
+        var tooManyInvitationsSentToday = new TooManyInvitationsSentToday(
+            PersonId.From(Guid.CreateVersion7()),
+            RetryAt,
+            RefusedAt);
+
+        RetryLater(PharmacyFailures.From((SenderMailError)tooManyInvitationsSentToday));
+    }
 
     [Fact]
     public void Erasing_the_last_manager_is_the_erasures_own_refusal() =>

@@ -426,9 +426,17 @@ public partial class InvitationMailRequestedV1ConsumerTests
         pharmacy.Membership(membership).InvitationLinks.ShouldNotBeEmpty("the consumer's own copy must keep the link it committed");
     }
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private static string TokenIn(OutgoingMail mail)
     {

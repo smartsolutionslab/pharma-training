@@ -68,14 +68,13 @@ public class LostRaceTests
         pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
+        var acceptInvitation = new AcceptInvitation(
+            token,
+            PersonId.From(Guid.CreateVersion7()),
+            DisplayName.From("Bert Klein"),
+            AccountEmail.From(email, verified: true));
         var accepted = await BothClocks.Accept(store, new FakeTimeProvider(TestPharmacies.RegisteredAt.Value))
-            .HandleAsync(
-                new AcceptInvitation(
-                    token,
-                    PersonId.From(Guid.CreateVersion7()),
-                    DisplayName.From("Bert Klein"),
-                    AccountEmail.From(email, verified: true)),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(acceptInvitation, TestContext.Current.CancellationToken);
 
         accepted.IsSuccess.ShouldBeFalse("the lost commit was answered as a success");
         var error = accepted.Error;

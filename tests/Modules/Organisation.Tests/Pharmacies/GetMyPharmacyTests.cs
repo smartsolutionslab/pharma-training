@@ -25,14 +25,15 @@ public class GetMyPharmacyTests
             new GetMyPharmacy(pharmacy.Id.Value, Owner),
             TestContext.Current.CancellationToken);
 
-        mine.Value.ShouldBe(new MyPharmacyDto(
+        var expected = new MyPharmacyDto(
             pharmacy.Id.Value,
             "Stadt-Apotheke",
             pharmacy.Memberships.Single().Id.Value,
             OrganisationMembershipRole.Manager,
             OrganisationJobFunction.Pharmacist,
             CanManageMembers: true,
-            CanAssignCourses: true));
+            CanAssignCourses: true);
+        mine.Value.ShouldBe(expected);
     }
 
     [Fact]

@@ -251,12 +251,17 @@ public class InvitationLimitEndpointTests
         return document.RootElement.TryGetProperty(extension, out var instant) ? instant.GetDateTimeOffset() : null;
     }
 
-    private static ClaimsPrincipal Caller() =>
-        new(new ClaimsIdentity(
-            [new Claim(
-                "sub",
-                Owner.Value.ToString()), new Claim("name", "Olaf Owner"), new Claim("email", "owner@example.com")],
-            authenticationType: "Bearer"));
+    private static ClaimsPrincipal Caller()
+    {
+        IEnumerable<Claim> claims =
+        [
+            new Claim("sub", Owner.Value.ToString()),
+            new Claim("name", "Olaf Owner"),
+            new Claim("email", "owner@example.com"),
+        ];
+
+        return new(new ClaimsIdentity(claims, authenticationType: "Bearer"));
+    }
 
     private static IDispatcher Dispatching(
         InMemoryPharmacyStore store,

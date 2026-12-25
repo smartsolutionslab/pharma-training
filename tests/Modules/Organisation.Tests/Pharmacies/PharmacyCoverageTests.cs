@@ -48,15 +48,15 @@ public class PharmacyCoverageTests
         pharmacy.DomainEvents.OfType<PharmacyRegistered>().ShouldHaveSingleItem().ShouldBe(new PharmacyRegistered(
             id,
             name));
-        pharmacy.DomainEvents.OfType<MembershipStarted>().ShouldHaveSingleItem().ShouldBe(
-            new MembershipStarted(
-                id,
-                founderMembership,
-                Owner,
-                DisplayName.From("Olaf Owner"),
-                JobFunction.Pta,
-                MembershipRole.Manager,
-                Now));
+        var expected = new MembershipStarted(
+            id,
+            founderMembership,
+            Owner,
+            DisplayName.From("Olaf Owner"),
+            JobFunction.Pta,
+            MembershipRole.Manager,
+            Now);
+        pharmacy.DomainEvents.OfType<MembershipStarted>().ShouldHaveSingleItem().ShouldBe(expected);
         var founder = pharmacy.Memberships.ShouldHaveSingleItem();
         founder.Id.ShouldBe(founderMembership);
         founder.Person.ShouldBe(Owner);
@@ -90,15 +90,16 @@ public class PharmacyCoverageTests
 
         pharmacy.AcceptInvitation(token, Anna, AnnaName, AnnaMail, Now.PlusDays(3));
 
+        var expected = new MembershipStarted(
+            pharmacy.Id,
+            membership,
+            Anna,
+            AnnaName,
+            JobFunction.Pta,
+            MembershipRole.Employee,
+            Now.PlusDays(3));
         pharmacy.DomainEvents.OfType<MembershipStarted>().Last()
-            .ShouldBe(new MembershipStarted(
-                pharmacy.Id,
-                membership,
-                Anna,
-                AnnaName,
-                JobFunction.Pta,
-                MembershipRole.Employee,
-                Now.PlusDays(3)));
+            .ShouldBe(expected);
     }
 
     [Fact]
@@ -217,11 +218,12 @@ public class PharmacyCoverageTests
         var ended = pharmacy.Memberships.Single(m => m.Id == anna);
         ended.Status.ShouldBe(MembershipStatus.Ended);
         ended.EndedAt.ShouldBe(Now.PlusDays(5));
-        pharmacy.DomainEvents.OfType<MembershipEnded>().ShouldHaveSingleItem().ShouldBe(new MembershipEnded(
+        var expected = new MembershipEnded(
             pharmacy.Id,
             anna,
             Anna,
-            Now.PlusDays(5)));
+            Now.PlusDays(5));
+        pharmacy.DomainEvents.OfType<MembershipEnded>().ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -235,15 +237,16 @@ public class PharmacyCoverageTests
         var changed = pharmacy.Memberships.Single(m => m.Id == anna);
         changed.JobFunction.ShouldBe(JobFunction.Pka);
         changed.Role.ShouldBe(MembershipRole.Manager);
+        var expected = new MembershipChanged(
+            pharmacy.Id,
+            anna,
+            Anna,
+            AnnaName,
+            JobFunction.Pka,
+            MembershipRole.Manager,
+            MembershipVersion.From(2));
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldHaveSingleItem()
-            .ShouldBe(new MembershipChanged(
-                pharmacy.Id,
-                anna,
-                Anna,
-                AnnaName,
-                JobFunction.Pka,
-                MembershipRole.Manager,
-                MembershipVersion.From(2)));
+            .ShouldBe(expected);
     }
 
     [Fact]
