@@ -10,4 +10,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 public sealed record GetStartedAttempt(
     Guid ExaminationId,
     Guid AttemptId,
-    Guid Learner) : IQuery<Result<AssessmentStartedAttemptDto, ApiError>>;
+    Guid Learner) : IQuery<Result<AssessmentStartedAttemptDto>>;

@@ -11,25 +11,25 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 public sealed class GetExaminationBySessionHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies)
-    : IQueryHandler<GetExaminationBySession, Result<AssessmentExaminationDto, ApiError>>
+    : IQueryHandler<GetExaminationBySession, Result<AssessmentExaminationDto>>
 {
-    public async Task<Result<AssessmentExaminationDto, ApiError>> HandleAsync(
+    public async Task<Result<AssessmentExaminationDto>> HandleAsync(
         GetExaminationBySession query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.SessionId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.SessionId));
+        if (query.SessionId == Guid.Empty) return ExaminationFailures.NotFound(query.SessionId);
 
         var loaded = await store.LoadAsync<Examination>(
             ExaminationId.For(LearningSessionId.From(query.SessionId)),
             cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
+        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(query.SessionId));
+            return ExaminationFailures.NotFound(query.SessionId);
         }
 
-        var copy = await copies.FindAsync(loaded.Value.CourseVersion, cancellationToken);
-        return Success(loaded.Value.ToAssessmentExaminationDto(copy));
+        var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
+        return examination.ToAssessmentExaminationDto(copy);
     }
 }

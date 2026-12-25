@@ -37,7 +37,8 @@ internal static class StoredExaminationEvents
                 : throw new InvalidOperationException($"Assessment's event store holds no event {found.EventId} at version {found.StreamVersion} of stream {found.StreamId}.");
 
             // Aggregates keep their parameterless constructor private: only loading may create an empty one.
-            var examination = (Examination)Activator.CreateInstance(typeof(Examination), nonPublic: true)!;
+            var examination = Activator.CreateInstance(typeof(Examination), nonPublic: true) as Examination
+                ?? throw new InvalidOperationException($"{typeof(Examination)} has no parameterless constructor to load it with.");
             ((IEventSourced)examination).Replay(events.Select(@event => (IDomainEvent)@event.Data));
             return new StoredExaminationEvent<TEvent>((TEvent)stored.Data, examination);
         });
