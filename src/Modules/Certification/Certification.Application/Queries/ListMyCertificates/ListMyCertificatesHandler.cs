@@ -29,10 +29,11 @@ public sealed class ListMyCertificatesHandler(
             query.PageSize,
             cancellationToken);
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
-        return Success(new PagedResult<HeldCertificateDto>(
+        var pagedResult = new PagedResult<HeldCertificateDto>(
             [.. items.Select(certificate => certificate.ToHeldCertificateDto(today))],
             totalCount,
             query.Page.Value,
-            query.PageSize.Value));
+            query.PageSize.Value);
+        return Success(pagedResult);
     }
 }

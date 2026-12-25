@@ -83,12 +83,13 @@ public class CertificationVerificationLimitsTests
     public void The_module_registers_the_limit_from_its_configuration()
     {
         var services = new ServiceCollection().AddLogging();
+        var initialData = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:database"] = "Host=localhost",
+            [CertificationVerificationLimits.PerMinuteKey] = "3",
+        };
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:database"] = "Host=localhost",
-                [CertificationVerificationLimits.PerMinuteKey] = "3",
-            })
+            .AddInMemoryCollection(initialData)
             .Build();
         services.AddSingleton<Microsoft.Extensions.AI.IChatClient>(_ => new SmartSolutionsLab.PharmaTraining.Tests.Fakes.FakeChatClient("unused"));
 
