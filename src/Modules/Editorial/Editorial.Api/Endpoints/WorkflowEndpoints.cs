@@ -117,10 +117,7 @@ public sealed class WorkflowEndpoints : IEndpoint
         if (!name.HasValue) return Failure(CourseVersionFailures.ReviewerNameMissing());
 
         var request = await ReadAsync(http, options, cancellationToken);
-        if (!request.TryToReturnReason(out var reason))
-        {
-            return Failure(CourseVersionFailures.InvalidReturnReason());
-        }
+        if (!request.TryToReturnReason(out var reason)) return Failure(CourseVersionFailures.InvalidReturnReason());
 
         return await dispatcher.SendAsync(
             new ReturnToDraft(id.ToCourseVersionId(), editor, name.Value, reason),

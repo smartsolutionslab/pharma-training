@@ -130,7 +130,8 @@ public sealed class ChapterEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidChapterOrder()).ToHttpResult();
                 }
 
-                var command = new ReorderChapters(id.ToCourseVersionId(), [.. chapters.Select(each => each.ToChapterId())]);
+                var version = id.ToCourseVersionId();
+                var command = new ReorderChapters(version, [.. chapters.Select(each => each.ToChapterId())]);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
@@ -142,10 +143,7 @@ public sealed class ChapterEndpoints : IEndpoint
     /// </summary>
     private static Result<ChapterContent, ApiError> Content(EditorialChapterRequest request)
     {
-        if (!request.TryToChapterTitle(out var title))
-        {
-            return Failure(CourseVersionFailures.InvalidChapterTitle());
-        }
+        if (!request.TryToChapterTitle(out var title)) return Failure(CourseVersionFailures.InvalidChapterTitle());
 
         // A body without a kind binds to Text, the enum's default. The converter also reads numbers, so an undefined one
         // is the caller's mistake, not a bug.
@@ -161,10 +159,7 @@ public sealed class ChapterEndpoints : IEndpoint
 
         if (takesText)
         {
-            if (!request.TryToMarkdownText(out var text))
-            {
-                return Failure(CourseVersionFailures.InvalidChapterText());
-            }
+            if (!request.TryToMarkdownText(out var text)) return Failure(CourseVersionFailures.InvalidChapterText());
 
             return Success(new ChapterContent(title, ChapterKind.Text, text, null, null));
         }

@@ -68,10 +68,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         ChangeReason? reason = null;
         if (!string.IsNullOrWhiteSpace(request.Reason))
         {
-            if (!request.TryToChangeReason(out var given))
-            {
-                return Refused(AssignmentFailures.InvalidChangeReason());
-            }
+            if (!request.TryToChangeReason(out var given)) return Refused(AssignmentFailures.InvalidChangeReason());
 
             reason = given;
         }

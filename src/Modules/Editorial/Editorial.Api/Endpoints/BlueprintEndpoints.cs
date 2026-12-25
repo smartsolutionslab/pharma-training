@@ -48,20 +48,11 @@ public sealed class BlueprintEndpoints : IEndpoint
     /// <summary>The blueprint the caller sent, as values, or the first of its values out of range or missing, or what the blueprint refuses.</summary>
     private static Result<TestBlueprint, ApiError> Blueprint(EditorialBlueprintRequest request)
     {
-        if (!request.TryToQuestionCount(out var count))
-        {
-            return Failure(CourseVersionFailures.InvalidQuestionCount());
-        }
+        if (!request.TryToQuestionCount(out var count)) return Failure(CourseVersionFailures.InvalidQuestionCount());
 
-        if (!request.TryToScorePercent(out var score))
-        {
-            return Failure(CourseVersionFailures.InvalidPassingScore());
-        }
+        if (!request.TryToScorePercent(out var score)) return Failure(CourseVersionFailures.InvalidPassingScore());
 
-        if (!request.TryToRecurrenceInterval(out var validity))
-        {
-            return Failure(CourseVersionFailures.InvalidValidity());
-        }
+        if (!request.TryToRecurrenceInterval(out var validity)) return Failure(CourseVersionFailures.InvalidValidity());
 
         // The domain decides how few questions a test may have.
         return TestBlueprint.TryCreate(count, score, validity).MapError(CourseVersionFailures.From);

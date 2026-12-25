@@ -147,10 +147,7 @@ public sealed class QuestionEndpoints : IEndpoint
             return Failure(CourseVersionFailures.UnknownChapter(id, request.ChapterId));
         }
 
-        if (!request.TryToQuestionText(out var text))
-        {
-            return Failure(CourseVersionFailures.InvalidQuestionText());
-        }
+        if (!request.TryToQuestionText(out var text)) return Failure(CourseVersionFailures.InvalidQuestionText());
 
         if (!Enum.IsDefined(request.Type)) return Failure(CourseVersionFailures.InvalidQuestionType());
 
@@ -162,10 +159,7 @@ public sealed class QuestionEndpoints : IEndpoint
         List<(AnswerText Text, Correctness Correctness)> drafted = [];
         foreach (var option in options)
         {
-            if (!option.TryToAnswerText(out var answer))
-            {
-                return Failure(CourseVersionFailures.InvalidAnswerText());
-            }
+            if (!option.TryToAnswerText(out var answer)) return Failure(CourseVersionFailures.InvalidAnswerText());
 
             drafted.Add((answer, option.Correct ? Correctness.Correct : Correctness.Incorrect));
         }
