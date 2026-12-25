@@ -122,11 +122,12 @@ public class IntegrationEventMappingsTests
         var released = version.ToChapterFileReleasesV1(readUrls).ShouldHaveSingleItem();
 
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Files.ShouldBe(
+        IReadOnlyList<ReleasedChapterFileV1> expected =
         [
             new ReleasedChapterFileV1(pdf.Value, ChapterKindV1.Pdf, pdfUrl.Url, pdfUrl.ExpiresAt),
             new ReleasedChapterFileV1(video.Value, ChapterKindV1.Video, videoUrl.Url, videoUrl.ExpiresAt),
-        ]);
+        ];
+        released.Files.ShouldBe(expected);
     }
 
     [Fact]
@@ -219,9 +220,10 @@ public class IntegrationEventMappingsTests
     public void V3_carries_v2s_fields_and_the_given_claim_check()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
+        var uri = new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/content-{new string('a', 64)}.json?sp=r&sig=content");
         var release = new ContentReleaseV1(
             new string('a', 64),
-            new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/content-{new string('a', 64)}.json?sp=r&sig=content"),
+            uri,
             new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
         var second = version.ToCourseVersionPublishedV2();
 
@@ -288,9 +290,10 @@ public class IntegrationEventMappingsTests
     public void Test_definition_v2_carries_v1s_fields_and_the_given_claim_check()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
+        var uri = new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/test-definition-{new string('d', 64)}.json?sp=r&sig=test");
         var release = new ContentReleaseV1(
             new string('d', 64),
-            new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/test-definition-{new string('d', 64)}.json?sp=r&sig=test"),
+            uri,
             new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
         var first = version.ToTestDefinitionPublishedV1();
 

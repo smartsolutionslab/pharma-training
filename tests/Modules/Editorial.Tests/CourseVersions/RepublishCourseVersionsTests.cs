@@ -278,7 +278,7 @@ public class RepublishCourseVersionsTests
         urls.Uploads.ShouldBeEmpty();
         var released = store.Published.Skip(before).OfType<ChapterFilesReleasedV1>().ShouldHaveSingleItem();
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Files.ShouldBe(
+        IReadOnlyList<ReleasedChapterFileV1> expected =
         [
             new ReleasedChapterFileV1(
                 pdf.Value,
@@ -290,7 +290,8 @@ public class RepublishCourseVersionsTests
                 ChapterKindV1.Video,
                 urls.UrlFor(videoFile, lifetime, "r").Url,
                 Start.AddHours(2).AddMinutes(15)),
-        ]);
+        ];
+        released.Files.ShouldBe(expected);
         original.Files.Select(file => file.ExpiresAt).ShouldAllBe(expiresAt => expiresAt == Start.AddMinutes(15));
     }
 
@@ -366,10 +367,11 @@ public class RepublishCourseVersionsTests
         urls.ContentReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
         var released = store.Published.Skip(before).OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Content.ShouldBe(new ContentReleaseV1(
+        var expected = new ContentReleaseV1(
             original.Content.Sha256,
             urls.UrlFor(name, lifetime, "r").Url,
-            Start.AddHours(2).AddMinutes(15)));
+            Start.AddHours(2).AddMinutes(15));
+        released.Content.ShouldBe(expected);
         original.Content.ExpiresAt.ShouldBe(Start.AddMinutes(15));
     }
 
@@ -399,10 +401,11 @@ public class RepublishCourseVersionsTests
         urls.TestDefinitionReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
         var released = store.Published.Skip(before).OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
         released.CourseVersionId.ShouldBe(version.Id.Value);
-        released.Questions.ShouldBe(new ContentReleaseV1(
+        var expected = new ContentReleaseV1(
             original.Questions.Sha256,
             urls.UrlFor(name, lifetime, "r").Url,
-            Start.AddHours(2).AddMinutes(15)));
+            Start.AddHours(2).AddMinutes(15));
+        released.Questions.ShouldBe(expected);
         original.Questions.ExpiresAt.ShouldBe(Start.AddMinutes(15));
     }
 

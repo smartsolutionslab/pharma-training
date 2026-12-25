@@ -19,7 +19,8 @@ public class GetCourseVersionQuestionsTests
         var unreviewed = version.AddQuestion(QuestionId.New(), MultipleChoice(second), AnswerOptionId.New).Value;
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -45,7 +46,8 @@ public class GetCourseVersionQuestionsTests
         version.AddQuestion(QuestionId.New(), MultipleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 

@@ -67,10 +67,11 @@ public sealed record TestDraftRequest(
             chapters.Add(new TestDraftChapter(index + 1, id, title, source, text, quota));
         }
 
-        return Success(new TestDraftRequest(
+        var testDraftRequest = new TestDraftRequest(
             chapters,
             QuestionCount.From(requested),
             sent.LeftOutChapters,
-            sent.TruncatedChapters));
+            sent.TruncatedChapters);
+        return Success(testDraftRequest);
     }
 }

@@ -222,7 +222,7 @@ public partial class ContentReviewerAskTests
         var result = await AskAsync(model, version);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Hints.ShouldBe(
+        IReadOnlyList<ContentReviewAnswerHint> expected =
         [
             new ContentReviewAnswerHint(
                 2,
@@ -236,7 +236,8 @@ public partial class ContentReviewerAskTests
                 1,
                 ContentReviewAnswerKind.Readability,
                 "Der Satz „Hände vor und nach …“ ist zu lang."),
-        ]);
+        ];
+        result.Value.Hints.ShouldBe(expected);
     }
 
     [Fact]

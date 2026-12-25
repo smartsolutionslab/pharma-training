@@ -20,17 +20,20 @@ public class NextVersionEndpointTests
 {
     private const string Route = "/course-versions/{id:guid}/next";
 
-    private static readonly ClaimsPrincipal Editor = new(new ClaimsIdentity(
-        [new Claim("name", "Erika Editor"), new Claim("sub", Guid.CreateVersion7().ToString())],
-        authenticationType: "Bearer"));
+    private static readonly Claim[] EditorClaims =
+    [
+        new Claim("name", "Erika Editor"),
+        new Claim("sub", Guid.CreateVersion7().ToString()),
+    ];
+
+    private static readonly ClaimsPrincipal Editor = new(new ClaimsIdentity(EditorClaims, "Bearer"));
 
     [Fact]
     public async Task A_caller_without_a_person_is_refused_before_the_next_version_is_dispatched()
     {
         var dispatcher = Dispatching(Guid.CreateVersion7());
-        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim("name", "Erika Editor")],
-            authenticationType: "Bearer"));
+        IEnumerable<Claim> claims = [new Claim("name", "Erika Editor")];
+        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer"));
 
         var (status, _, body) = await PostAsync(Guid.CreateVersion7(), withoutPerson, dispatcher);
 

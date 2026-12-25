@@ -30,11 +30,12 @@ public class QuestionMappingsTests
         dto.ChapterId.ShouldBe(chapter.Value);
         dto.Text.ShouldBe("Wann desinfizieren Sie die Hände?");
         dto.Type.ShouldBe(EditorialQuestionType.SingleChoice);
-        dto.Options.ShouldBe(
+        IReadOnlyList<EditorialAnswerOptionDto> expected =
         [
             new EditorialAnswerOptionDto(question.Options[0].Id.Value, "Vor jedem Kundenkontakt mit Rezeptur", true),
             new EditorialAnswerOptionDto(question.Options[1].Id.Value, "Einmal am Tag", false),
-        ]);
+        ];
+        dto.Options.ShouldBe(expected);
         dto.Provenance.ShouldBe(EditorialQuestionProvenance.Human);
         dto.Review.ShouldBe(EditorialQuestionReview.Approved);
         dto.ReviewedBy.ShouldBe(Author.Value);

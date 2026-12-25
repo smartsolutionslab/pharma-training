@@ -226,9 +226,10 @@ public class CommitLostRaceTests
     {
         var ended = Ended(PostgresErrorCodes.DeadlockDetected);
         var other = new InvalidOperationException("The envelopes could not be flushed.");
-        await using var services = OutboxFailingWith(new InvalidOperationException(
+        var invalidOperationException = new InvalidOperationException(
             "flush",
-            new AggregateException(ended, other)));
+            new AggregateException(ended, other));
+        await using var services = OutboxFailingWith(invalidOperationException);
 
         ShouldHaveLostTo(
             Deadlock,
@@ -252,9 +253,10 @@ public class CommitLostRaceTests
         var ended = Ended(PostgresErrorCodes.DeadlockDetected);
         var siblingA = new InvalidOperationException("The envelopes could not be flushed.");
         var siblingB = new TimeoutException("The outbox did not answer.");
-        await using var services = OutboxFailingWith(new AggregateException(
+        var aggregateException = new AggregateException(
             new AggregateException(ended, siblingA),
-            siblingB));
+            siblingB);
+        await using var services = OutboxFailingWith(aggregateException);
 
         ShouldHaveLostTo(
             Deadlock,
@@ -273,9 +275,10 @@ public class CommitLostRaceTests
     [Fact]
     public async Task An_aggregate_exception_holding_no_lost_race_still_throws()
     {
-        await using var services = OutboxFailingWith(new AggregateException(
+        var aggregateException = new AggregateException(
             new InvalidOperationException("The envelopes could not be flushed."),
-            Ended(PostgresErrorCodes.UniqueViolation)));
+            Ended(PostgresErrorCodes.UniqueViolation));
+        await using var services = OutboxFailingWith(aggregateException);
 
         var thrown = await Should.ThrowAsync<AggregateException>(() => UnitOfWork(services).TryCommitAsync(TestContext.Current.CancellationToken));
         thrown.InnerExceptions.Count.ShouldBe(2);

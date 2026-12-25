@@ -54,12 +54,13 @@ public class RepublishCourseDetailsTests
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
+        var expected = new CourseThumbnailReleasedV1(
+            version.Id.Value,
+            ThumbnailTypeV1.Png,
+            urls.UrlFor(name, lifetime, "r").Url,
+            Start.AddHours(1).AddMinutes(15));
         events.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
-            new CourseThumbnailReleasedV1(
-                version.Id.Value,
-                ThumbnailTypeV1.Png,
-                urls.UrlFor(name, lifetime, "r").Url,
-                Start.AddHours(1).AddMinutes(15)),
+            expected,
             "the URL first released expired fifteen minutes after the publish; the republish signs its own");
     }
 

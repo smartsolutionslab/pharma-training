@@ -72,16 +72,15 @@ public class ReplaceFileChapterTests
         var (next, chapter, file) = NextOfPublishedWithPdf();
         store.Stored.Add(next);
 
-        var replaced = await Handler().HandleAsync(
-            new ReplaceFileChapter(
-                next.Id,
-                chapter,
-                ChapterTitle.From("Hygieneplan 2028"),
-                ChapterKind.Pdf,
-                file,
-                null,
-                Author),
-            TestContext.Current.CancellationToken);
+        var replaceFileChapter = new ReplaceFileChapter(
+            next.Id,
+            chapter,
+            ChapterTitle.From("Hygieneplan 2028"),
+            ChapterKind.Pdf,
+            file,
+            null,
+            Author);
+        var replaced = await Handler().HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
         var stored = next.Chapters.ShouldHaveSingleItem();
@@ -135,16 +134,15 @@ public class ReplaceFileChapterTests
             PdfTextExtraction.NoText,
             null)).IsSuccess.ShouldBeTrue();
 
-        var replaced = await Handler().HandleAsync(
-            new ReplaceFileChapter(
-                version.Id,
-                pdf,
-                ChapterTitle.From("Hygieneplan 2028"),
-                ChapterKind.Pdf,
-                BlobReference.From(file),
-                null,
-                Author),
-            TestContext.Current.CancellationToken);
+        var replaceFileChapter = new ReplaceFileChapter(
+            version.Id,
+            pdf,
+            ChapterTitle.From("Hygieneplan 2028"),
+            ChapterKind.Pdf,
+            BlobReference.From(file),
+            null,
+            Author);
+        var replaced = await Handler().HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
         var stored = version.Chapters.ShouldHaveSingleItem();
@@ -401,16 +399,15 @@ public class ReplaceFileChapterTests
         var file = IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
-        var replaced = await Handler().HandleAsync(
-            new ReplaceFileChapter(
-                version.Id,
-                chapter,
-                ChapterTitle.From("Hygieneplan"),
-                ChapterKind.Pdf,
-                BlobReference.From(file),
-                null,
-                Reviewer),
-            TestContext.Current.CancellationToken);
+        var replaceFileChapter = new ReplaceFileChapter(
+            version.Id,
+            chapter,
+            ChapterTitle.From("Hygieneplan"),
+            ChapterKind.Pdf,
+            BlobReference.From(file),
+            null,
+            Reviewer);
+        var replaced = await Handler().HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()
@@ -548,16 +545,15 @@ public class ReplaceFileChapterTests
             PdfText.From(Extracted))).IsSuccess.ShouldBeTrue();
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.NoText);
 
-        var replaced = await Handler(reads).HandleAsync(
-            new ReplaceFileChapter(
-                version.Id,
-                pdf,
-                ChapterTitle.From("Hygieneplan 2028"),
-                ChapterKind.Pdf,
-                BlobReference.From(file),
-                null,
-                Author),
-            TestContext.Current.CancellationToken);
+        var replaceFileChapter = new ReplaceFileChapter(
+            version.Id,
+            pdf,
+            ChapterTitle.From("Hygieneplan 2028"),
+            ChapterKind.Pdf,
+            BlobReference.From(file),
+            null,
+            Author);
+        var replaced = await Handler(reads).HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
         reads.Read.ShouldBeEmpty();
@@ -575,16 +571,15 @@ public class ReplaceFileChapterTests
         store.Stored.Add(next);
         var reads = new FakePdfTextExtractor(FakePdfTextExtractor.NoText);
 
-        var replaced = await Handler(reads).HandleAsync(
-            new ReplaceFileChapter(
-                next.Id,
-                chapter,
-                ChapterTitle.From("Hygieneplan 2028"),
-                ChapterKind.Pdf,
-                file,
-                null,
-                Author),
-            TestContext.Current.CancellationToken);
+        var replaceFileChapter = new ReplaceFileChapter(
+            next.Id,
+            chapter,
+            ChapterTitle.From("Hygieneplan 2028"),
+            ChapterKind.Pdf,
+            file,
+            null,
+            Author);
+        var replaced = await Handler(reads).HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue(replaced.IsFailure ? replaced.Error.Code : string.Empty);
         reads.Read.ShouldBeEmpty();

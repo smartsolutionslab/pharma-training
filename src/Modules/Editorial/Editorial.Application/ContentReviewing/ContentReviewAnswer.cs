@@ -45,11 +45,12 @@ public sealed record ContentReviewAnswer(IReadOnlyList<ContentReviewAnswerHint> 
                     hint.Text.Trim())),
         ];
 
-        return Success(new ContentReview(
+        var contentReview = new ContentReview(
             [.. request.Chapters.Select(chapter => chapter.Id)],
             hints,
             request.LeftOutChapters,
-            request.TruncatedChapters));
+            request.TruncatedChapters);
+        return Success(contentReview);
     }
 
     /// <summary>

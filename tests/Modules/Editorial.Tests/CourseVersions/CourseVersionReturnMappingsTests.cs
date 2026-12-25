@@ -19,12 +19,13 @@ public class CourseVersionReturnMappingsTests
 
         var dto = record.ToDto();
 
-        dto.ShouldBe(new EditorialCourseVersionReturnDto(
+        var expected = new EditorialCourseVersionReturnDto(
             record.Id.Value,
             Reviewer.Value,
             "Rita Reviewer",
             Now.Value,
-            "<b>Kapitel 2</b> braucht eine Quelle."));
+            "<b>Kapitel 2</b> braucht eine Quelle.");
+        dto.ShouldBe(expected);
         dto.ReturnedByName.ShouldBe("Rita Reviewer");
         dto.ReturnedAt.Offset.ShouldBe(TimeSpan.Zero);
     }

@@ -56,12 +56,12 @@ public class PublishCourseDetailsTests
         var lifetime = BlobUrlLifetime.From(BlobUrlLifetime.Maximum);
         var name = BlobName.From(thumbnail.Value);
         urls.ReadsBesideContent.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("image/png"))]);
-        store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(
-            new CourseThumbnailReleasedV1(
-                version.Id.Value,
-                ThumbnailTypeV1.Png,
-                urls.UrlFor(name, lifetime, "r").Url,
-                Start.AddMinutes(15)));
+        var expected = new CourseThumbnailReleasedV1(
+            version.Id.Value,
+            ThumbnailTypeV1.Png,
+            urls.UrlFor(name, lifetime, "r").Url,
+            Start.AddMinutes(15));
+        store.Published.OfType<CourseThumbnailReleasedV1>().ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Theory]

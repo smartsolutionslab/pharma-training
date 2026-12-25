@@ -39,11 +39,12 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .Skip(page.Skip(pageSize))
             .Take(pageSize.Value)
             .ToListAsync(cancellationToken);
-        return Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(
+        var pagedResult = new PagedResult<CourseVersionReturn>(
             items,
             total,
             page.Value,
-            pageSize.Value));
+            pageSize.Value);
+        return Option<PagedResult<CourseVersionReturn>>.Some(pagedResult);
     }
 
     /// <summary>

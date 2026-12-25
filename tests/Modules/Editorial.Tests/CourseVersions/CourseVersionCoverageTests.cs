@@ -550,10 +550,11 @@ public class CourseVersionCoverageTests
         version.Retire(Reviewer, Now).IsSuccess.ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.Retired);
-        version.DomainEvents.OfType<CourseVersionRetired>().ShouldHaveSingleItem().ShouldBe(new CourseVersionRetired(
+        var expected = new CourseVersionRetired(
             version.Id,
             version.Course,
-            Reviewer));
+            Reviewer);
+        version.DomainEvents.OfType<CourseVersionRetired>().ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]

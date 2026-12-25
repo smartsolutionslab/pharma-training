@@ -37,7 +37,7 @@ public class ReviewContentTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ReviewedChapterIds.ShouldBe([chapters[0].Value, chapters[1].Value]);
-        result.Value.Hints.ShouldBe(
+        IReadOnlyList<EditorialContentHintDto> expected =
         [
             new EditorialContentHintDto(chapters[0].Value, EditorialContentHintKind.Gap, "Schritt 3 fehlt."),
             new EditorialContentHintDto(
@@ -48,7 +48,8 @@ public class ReviewContentTests
                 chapters[1].Value,
                 EditorialContentHintKind.Contradiction,
                 "„täglich“ widerspricht Kapitel „Händehygiene“."),
-        ]);
+        ];
+        result.Value.Hints.ShouldBe(expected);
         result.Value.LeftOutChapterIds.ShouldBe([version.Chapters[2].Id.Value]);
         result.Value.TruncatedChapterIds.ShouldBeEmpty();
         model.Requests.ShouldHaveSingleItem();
@@ -68,10 +69,11 @@ public class ReviewContentTests
 
         result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         result.Value.ReviewedChapterIds.ShouldBe([ids[0].Value, ids[2].Value]);
-        result.Value.Hints.ShouldBe([new EditorialContentHintDto(
-            ids[2].Value,
-            EditorialContentHintKind.Gap,
-            "Seite 2 fehlt.")]);
+        IReadOnlyList<EditorialContentHintDto> expected =
+        [
+            new EditorialContentHintDto(ids[2].Value, EditorialContentHintKind.Gap, "Seite 2 fehlt."),
+        ];
+        result.Value.Hints.ShouldBe(expected);
         result.Value.LeftOutChapterIds.ShouldBe([ids[1].Value, ids[3].Value]);
         result.Value.TruncatedChapterIds.ShouldBe([ids[2].Value]);
         model.Requests.ShouldHaveSingleItem();

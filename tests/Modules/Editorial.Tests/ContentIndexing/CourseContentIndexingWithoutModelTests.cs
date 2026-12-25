@@ -33,14 +33,13 @@ public class CourseContentIndexingWithoutModelTests
         await using var scope = services.CreateAsyncScope();
 
         var consumer = ActivatorUtilities.CreateInstance<CourseContentIndexRequestedV1Consumer>(scope.ServiceProvider);
-        await consumer.HandleAsync(
-            new CourseContentIndexRequestedV1(published.Course.Value)
-            {
-                Metadata = new EventMetadata(
-                    Guid.CreateVersion7(),
-                    new DateTimeOffset(2027, 3, 1, 10, 0, 0, TimeSpan.Zero))
-            },
-            TestContext.Current.CancellationToken);
+        var courseContentIndexRequested = new CourseContentIndexRequestedV1(published.Course.Value)
+        {
+            Metadata = new EventMetadata(
+                Guid.CreateVersion7(),
+                new DateTimeOffset(2027, 3, 1, 10, 0, 0, TimeSpan.Zero))
+        };
+        await consumer.HandleAsync(courseContentIndexRequested, TestContext.Current.CancellationToken);
 
         var line = services.GetFakeLogCollector()
             .GetSnapshot()

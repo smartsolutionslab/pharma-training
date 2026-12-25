@@ -60,9 +60,8 @@ public class WorkflowEndpointsTests
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
             .Returns(Result<Unit, ApiError>.Success(Unit.Value));
-        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim("name", "Erika Editor")],
-            authenticationType: "Bearer"));
+        IEnumerable<Claim> claims = [new Claim("name", "Erika Editor")];
+        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer"));
 
         var (status, code) = await PostAsync(step, withoutPerson, dispatcher);
 
@@ -102,9 +101,8 @@ public class WorkflowEndpointsTests
         string body)
     {
         var dispatcher = Dispatcher();
-        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim("name", "Erika Editor")],
-            authenticationType: "Bearer"));
+        IEnumerable<Claim> claims = [new Claim("name", "Erika Editor")];
+        var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer"));
 
         var (status, code) = await PostAsync("return", withoutPerson, dispatcher, contentType, Utf8(body));
 
@@ -205,10 +203,16 @@ public class WorkflowEndpointsTests
     }
 
     /// <summary>A signed-in editor whose token names their person.</summary>
-    private static ClaimsPrincipal Editor() =>
-        new(new ClaimsIdentity(
-            [new Claim("sub", Guid.CreateVersion7().ToString()), new Claim("name", "Erika Editor")],
-            authenticationType: "Bearer"));
+    private static ClaimsPrincipal Editor()
+    {
+        IEnumerable<Claim> claims =
+        [
+            new Claim("sub", Guid.CreateVersion7().ToString()),
+            new Claim("name", "Erika Editor"),
+        ];
+
+        return new(new ClaimsIdentity(claims, authenticationType: "Bearer"));
+    }
 
     /// <summary>
     /// A signed-in editor whose token names their person and, unless <paramref name="name"/> is null, carries it as the

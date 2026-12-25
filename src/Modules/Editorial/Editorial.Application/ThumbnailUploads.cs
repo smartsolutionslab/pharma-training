@@ -118,14 +118,15 @@ public static class ThumbnailUploads
         if (!issued.HasValue) return Failure(CourseVersionFailures.InvalidThumbnailFile());
 
         var type = issued.Value;
+        var expected = new ExpectedUpload(
+            ContentTypeOf(type),
+            MaxBytes,
+            SignatureLength,
+            start => StartsAsTheTypeDoes(start.Span, type));
         var accepted = await IssuedUploads.AcceptAsync(
             blobs,
             file,
-            new ExpectedUpload(
-                ContentTypeOf(type),
-                MaxBytes,
-                SignatureLength,
-                start => StartsAsTheTypeDoes(start.Span, type)),
+            expected,
             CourseVersionFailures.ThumbnailNotAccepted(),
             cancellationToken);
         if (accepted.IsFailure) return Failure(accepted.Error);

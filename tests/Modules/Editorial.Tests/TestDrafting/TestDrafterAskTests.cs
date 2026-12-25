@@ -230,9 +230,12 @@ public partial class TestDrafterAskTests
         first.Chapter.ShouldBe(1);
         first.Type.ShouldBe(TestDraftAnswerType.SingleChoice);
         first.Text.ShouldBe("Wann desinfizieren Sie die Hände?");
-        first.Options.ShouldBe([new TestDraftAnswerOption(
-            "Vor der Rezeptur",
-            true), new TestDraftAnswerOption("Einmal am Tag", false)]);
+        IReadOnlyList<TestDraftAnswerOption> expected =
+        [
+            new TestDraftAnswerOption("Vor der Rezeptur", true),
+            new TestDraftAnswerOption("Einmal am Tag", false),
+        ];
+        first.Options.ShouldBe(expected);
         var second = result.Value.Questions[1];
         second.Chapter.ShouldBe(2);
         second.Type.ShouldBe(TestDraftAnswerType.MultipleChoice);

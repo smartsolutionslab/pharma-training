@@ -44,12 +44,13 @@ public class RequestChapterUploadTests
         upload.BlobName.ShouldEndWith(extension);
         var (name, lifetime) = urls.Uploads.ShouldHaveSingleItem();
         name.Value.ShouldBe(upload.BlobName);
-        upload.ShouldBe(new EditorialChapterUploadDto(
+        var expected = new EditorialChapterUploadDto(
             upload.BlobName,
             urls.UrlFor(name, lifetime, "c").Url,
             Noon.AddMinutes(15),
             contentType,
-            maxBytes));
+            maxBytes);
+        upload.ShouldBe(expected);
         urls.Reads.ShouldBeEmpty();
         store.Commits.ShouldBe(0);
     }

@@ -131,8 +131,9 @@ public class ErasedReviewerTests
         await new DraftNextVersionHandler(store, store, store)
             .HandleAsync(new DraftNextVersion(source.Id, Author), TestContext.Current.CancellationToken);
 
+        List<PersonId> expected = [.. new[] { Author, erased }.OrderBy(person => person.Value)];
         store.Held.ShouldBe(
-            [.. new[] { Author, erased }.OrderBy(person => person.Value)],
+            expected,
             "the holds are taken in the order of the ids, so two drafts holding the same reviewers cannot deadlock");
     }
 

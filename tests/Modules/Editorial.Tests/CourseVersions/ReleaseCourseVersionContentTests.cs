@@ -118,18 +118,20 @@ public class ReleaseCourseVersionContentTests
             ignoreOrder: false);
         var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
         announced.CourseVersionId.ShouldBe(version.Id.Value);
-        announced.Content.ShouldBe(new ContentReleaseV1(
+        var expected = new ContentReleaseV1(
             hash,
             urls.UrlFor(written.Name, lifetime, "r").Url,
-            Start.AddDays(3).AddMinutes(15)));
+            Start.AddDays(3).AddMinutes(15));
+        announced.Content.ShouldBe(expected);
         var questions = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
         questions.CourseVersionId.ShouldBe(version.Id.Value);
         questions.CourseId.ShouldBe(version.Course.Value);
         questions.MaxAttempts.ShouldBe(3);
-        questions.Questions.ShouldBe(new ContentReleaseV1(
+        var expectedContentRelease = new ContentReleaseV1(
             testHash,
             urls.UrlFor(test.Name, lifetime, "r").Url,
-            Start.AddDays(3).AddMinutes(15)));
+            Start.AddDays(3).AddMinutes(15));
+        questions.Questions.ShouldBe(expectedContentRelease);
         store.PublishedPerCommit.ShouldHaveSingleItem().Count.ShouldBe(2, "both in one commit");
         store.Commits.ShouldBe(1);
     }

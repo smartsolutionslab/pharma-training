@@ -23,21 +23,21 @@ public class ListCourseVersionsTests
             new ListCourseVersions(CourseVersionStatus.Published, Page.First, PageSize.Default),
             TestContext.Current.CancellationToken);
 
-        drafts.Value.Items.ShouldHaveSingleItem().ShouldBe(
-            new EditorialCourseVersionSummaryDto(
-                draft.Id.Value,
-                draft.Course.Value,
-                1,
-                "Arbeitsschutz",
-                EditorialCourseVersionStatus.Draft));
+        var expected = new EditorialCourseVersionSummaryDto(
+            draft.Id.Value,
+            draft.Course.Value,
+            1,
+            "Arbeitsschutz",
+            EditorialCourseVersionStatus.Draft);
+        drafts.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
         drafts.Value.TotalCount.ShouldBe(1);
-        publishedOnes.Value.Items.ShouldHaveSingleItem().ShouldBe(
-            new EditorialCourseVersionSummaryDto(
-                published.Id.Value,
-                published.Course.Value,
-                1,
-                "Betäubungsmittel",
-                EditorialCourseVersionStatus.Published));
+        var expectedEditorialCourseVersionSummaryDto = new EditorialCourseVersionSummaryDto(
+            published.Id.Value,
+            published.Course.Value,
+            1,
+            "Betäubungsmittel",
+            EditorialCourseVersionStatus.Published);
+        publishedOnes.Value.Items.ShouldHaveSingleItem().ShouldBe(expectedEditorialCourseVersionSummaryDto);
     }
 
     [Fact]

@@ -72,12 +72,13 @@ public class MappingsTests
     {
         var version = Published(out _);
 
-        version.ToSummaryDto().ShouldBe(new EditorialCourseVersionSummaryDto(
+        var expected = new EditorialCourseVersionSummaryDto(
             version.Id.Value,
             version.Course.Value,
             1,
             "Hygiene 2027",
-            EditorialCourseVersionStatus.Published));
+            EditorialCourseVersionStatus.Published);
+        version.ToSummaryDto().ShouldBe(expected);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public class MappingsTests
 
         var dto = version.ToDto();
 
-        dto.Chapters.ShouldBe(
+        IReadOnlyList<EditorialChapterDto> expected =
         [
             new EditorialChapterDto(
                 first.Value,
@@ -129,7 +130,8 @@ public class MappingsTests
                 "courses/demo.mp4",
                 90,
                 null),
-        ]);
+        ];
+        dto.Chapters.ShouldBe(expected);
     }
 
     /// <summary>

@@ -66,11 +66,12 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
             .OrderByDescending(record => record.ReturnedAt.Value)
             .ThenByDescending(record => record.Id.Value)];
         List<CourseVersionReturn> items = [.. matching.Skip(page.Skip(pageSize)).Take(pageSize.Value)];
-        return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.Some(new PagedResult<CourseVersionReturn>(
+        var pagedResult = new PagedResult<CourseVersionReturn>(
             items,
             matching.Count,
             page.Value,
-            pageSize.Value)));
+            pageSize.Value);
+        return Task.FromResult(Option<PagedResult<CourseVersionReturn>>.Some(pagedResult));
     }
 
     public Task<Option<CourseVersion>> FindAsync(

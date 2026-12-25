@@ -24,10 +24,11 @@ public class ApprovalResetEventTests
         var set = version.SetBlueprint(Blueprint(10, 81, 12), Reviewer);
 
         set.IsSuccess.ShouldBeTrue();
-        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(
+        var expected = new QuestionApprovalsReset(
             version.Id,
             Reviewer,
-            ApprovalResetReason.TestSettingsChanged));
+            ApprovalResetReason.TestSettingsChanged);
+        Resets(version).ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -63,10 +64,11 @@ public class ApprovalResetEventTests
 
         edited.IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
-        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(
+        var expected = new QuestionApprovalsReset(
             version.Id,
             Reviewer,
-            ApprovalResetReason.QuestionEdited));
+            ApprovalResetReason.QuestionEdited);
+        Resets(version).ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -89,10 +91,11 @@ public class ApprovalResetEventTests
 
         replaced.IsSuccess.ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
-        Resets(version).ShouldHaveSingleItem().ShouldBe(new QuestionApprovalsReset(
+        var expected = new QuestionApprovalsReset(
             version.Id,
             Reviewer,
-            ApprovalResetReason.ChapterReplaced));
+            ApprovalResetReason.ChapterReplaced);
+        Resets(version).ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     /// <summary>An approved question about another chapter keeps its approval, so replacing this one resets nothing approved.</summary>
