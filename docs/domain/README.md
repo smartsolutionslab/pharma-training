@@ -93,6 +93,7 @@ Diese Begriffe gelten in Code, Tickets und Gesprächen gleichermaßen.
 | Begriff (UI) | Code | Bedeutung | Context |
 | --- | --- | --- | --- |
 | Person | `Person` | Ein Mensch mit Login, unabhängig vom Arbeitgeber | Identity |
+| Gelöschte Person (englisch: Erased person) | kein Name (`null`) | Eine Person, deren Daten gelöscht wurden (ADR 0036): Die API nennt keinen Namen, die App zeigt diesen Begriff an seiner Stelle | Compliance |
 | Apotheke | `Pharmacy` | Kunde der Plattform; Domänenbegriff, kein technischer Mandant | Organisation |
 | Mitgliedschaft | `Membership` | Verbindung Person ↔ Apotheke mit Rolle und Tätigkeit, zeitlich begrenzt | Organisation |
 | Apothekenleiter | `PharmacyManager` (Rolle) | Rolle mit Fähigkeit, Mitarbeiter und Schulungen zu verwalten | Organisation |

@@ -44,7 +44,8 @@ const cell = (
 /**
  * The current pharmacy's matrix (GET /compliance/pharmacies/{id}/matrix): three courses by five members, every status
  * once (Carl's privacy completion ran out on 2026-11-22, so it shows Expired), an empty cell (Anna has no hygiene
- * course), and the emergency course with no rate, as under a job function none of whose members has it. The first member's data was erased: the host has no name for them.
+ * course), and the emergency course with no rate, as under a job function none of whose members has it. The first
+ * member's data was erased: the host has no name for them.
  */
 const matrix = {
   courses: [
