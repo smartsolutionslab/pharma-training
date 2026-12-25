@@ -11,15 +11,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 public sealed class ListTeamOverdueCoursesHandler(
     AssistantRun run,
     ITeamCompliance teamCompliance)
-    : IQueryHandler<ListTeamOverdueCourses, Result<AssistantTeamOverdueDto, ApiError>>
+    : IQueryHandler<ListTeamOverdueCourses, Result<AssistantTeamOverdueDto>>
 {
-    public async Task<Result<AssistantTeamOverdueDto, ApiError>> HandleAsync(
+    public async Task<Result<AssistantTeamOverdueDto>> HandleAsync(
         ListTeamOverdueCourses query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (!run.Allows(query.Pharmacy)) return Failure(AssistantFailures.NotTheSelectedPharmacy());
+        if (!run.Allows(query.Pharmacy)) return AssistantFailures.NotTheSelectedPharmacy();
 
         return await teamCompliance.ListOverdueCoursesAsync(
             query.Pharmacy,

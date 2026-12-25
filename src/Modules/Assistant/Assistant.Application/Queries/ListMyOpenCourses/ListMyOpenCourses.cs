@@ -13,4 +13,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 public sealed record ListMyOpenCourses(
     Guid Pharmacy,
     Page Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<AssistantOpenCourseDto>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<AssistantOpenCourseDto>>>;

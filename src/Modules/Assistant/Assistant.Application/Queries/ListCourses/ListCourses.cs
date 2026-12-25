@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// </summary>
 public sealed record ListCourses(
     Page Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<AssistantCourseDto>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<AssistantCourseDto>>>;

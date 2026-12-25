@@ -46,7 +46,7 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe("http://host/editorial/course-content/search");
@@ -70,7 +70,7 @@ public sealed class EdgeModulesTests : IDisposable
             SizeOf(10),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe("http://host/compliance/me/assignments");
@@ -93,7 +93,7 @@ public sealed class EdgeModulesTests : IDisposable
             SizeOf(25),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe($"http://host/compliance/pharmacies/{pharmacy:D}/matrix");
@@ -121,9 +121,9 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.no-caller");
-        result.Error.Status.ShouldBe(HttpStatusCode.Unauthorized);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-caller");
+        error.Status.ShouldBe(HttpStatusCode.Unauthorized);
         edge.Requests.ShouldBeEmpty("a consumer or a background job has no caller, so nothing goes to the edge");
     }
 
@@ -136,8 +136,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.no-caller");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
 
@@ -150,8 +150,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.no-caller");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
 
@@ -179,11 +179,11 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe(code);
-        result.Error.Status.ShouldBe(status);
-        result.Error.Message.ShouldNotBeNullOrWhiteSpace();
-        result.Error.Message.ShouldNotContain(
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe(code);
+        error.Status.ShouldBe(status);
+        error.Message.ShouldNotBeNullOrWhiteSpace();
+        error.Message.ShouldNotContain(
             "Editorial's own message",
             Case.Insensitive,
             "one message per code (ADR 0027)");
@@ -198,9 +198,9 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
-        result.Error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-unavailable");
+        error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
 
     [Fact]
@@ -213,8 +213,8 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Fact]
@@ -228,8 +228,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-refused");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-refused");
     }
 
     [Fact]
@@ -243,8 +243,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assistant.module-not-found");
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.module-not-found");
     }
 
     [Fact]
@@ -269,13 +269,13 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        var value = result.ShouldSucceed();
         IReadOnlyList<AssistantCoursePassageDto> expected =
         [
             new AssistantCoursePassageDto(course, chapter, "Insulin", "Lagerung", "Kühl lagern."),
             new AssistantCoursePassageDto(secondCourse, secondChapter, "Hygiene", "Hände", "Hände waschen."),
         ];
-        result.Value.Passages.ShouldBe(expected);
+        value.Passages.ShouldBe(expected);
     }
 
     [Fact]
@@ -299,17 +299,17 @@ public sealed class EdgeModulesTests : IDisposable
             SizeOf(1),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.TotalCount.ShouldBe(7);
-        result.Value.Page.ShouldBe(2);
-        result.Value.PageSize.ShouldBe(1);
+        var value = result.ShouldSucceed();
+        value.TotalCount.ShouldBe(7);
+        value.Page.ShouldBe(2);
+        value.PageSize.ShouldBe(1);
         var expected = new AssistantOpenCourseDto(
             course,
             "Insulin",
             AssistantAssignmentState.Overdue,
             new DateOnly(2026, 11, 30));
-        result.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
-        JsonSerializer.Serialize(result.Value).ShouldNotContain(
+        value.Items.ShouldHaveSingleItem().ShouldBe(expected);
+        JsonSerializer.Serialize(value).ShouldNotContain(
             "signed-secret",
             Case.Sensitive,
             "a signed URL never reaches the model");
@@ -332,8 +332,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Items.ShouldHaveSingleItem().State.ShouldBe(expected);
+        var value = result.ShouldSucceed();
+        value.Items.ShouldHaveSingleItem().State.ShouldBe(expected);
     }
 
     [Theory]
@@ -349,8 +349,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue("the contract broke; the assistant never guesses a state");
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused("the contract broke; the assistant never guesses a state");
+        error.Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Fact]
@@ -378,8 +378,7 @@ public sealed class EdgeModulesTests : IDisposable
             SizeOf(2),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        var overdue = result.Value;
+        var overdue = result.ShouldSucceed();
         overdue.OverdueAssignments.ShouldBe(2);
         overdue.Assignments.ShouldBe(4);
         overdue.Members.TotalCount.ShouldBe(12, "the page is the matrix's, so the total counts its members");
@@ -422,10 +421,10 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue("one erased person must not hide the rest of the team");
-        result.Value.Members.Items.Count.ShouldBe(2);
-        result.Value.Members.Items[0].Name.ShouldBeNull();
-        result.Value.Members.Items[1].Name.ShouldBe("Ben");
+        var value = result.ShouldSucceed("one erased person must not hide the rest of the team");
+        value.Members.Items.Count.ShouldBe(2);
+        value.Members.Items[0].Name.ShouldBeNull();
+        value.Members.Items[1].Name.ShouldBe("Ben");
     }
 
     [Fact]
@@ -445,9 +444,9 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Members.TotalCount.ShouldBe(1);
-        result.Value.Members.Items.SelectMany(member => member.Courses).ShouldBeEmpty();
+        var value = result.ShouldSucceed();
+        value.Members.TotalCount.ShouldBe(1);
+        value.Members.Items.SelectMany(member => member.Courses).ShouldBeEmpty();
     }
 
     /// <summary>Every state Compliance's matrix names (its <c>ComplianceAssignmentState</c>) is read, overdue or not.</summary>
@@ -474,7 +473,7 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue($"'{answered}' is one of Compliance's states");
+        result.ShouldSucceed($"'{answered}' is one of Compliance's states");
     }
 
     [Theory]
@@ -497,8 +496,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue("the contract broke; the assistant never takes an unknown state for not overdue");
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused("the contract broke; the assistant never takes an unknown state for not overdue");
+        error.Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Fact]
@@ -510,8 +509,8 @@ public sealed class EdgeModulesTests : IDisposable
             "Wie lagere ich Insulin?",
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue("the contract broke; a passage is never null");
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused("the contract broke; a passage is never null");
+        error.Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Fact]
@@ -525,8 +524,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue("the contract broke; an assignment is never null");
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused("the contract broke; an assignment is never null");
+        error.Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Theory]
@@ -552,8 +551,8 @@ public sealed class EdgeModulesTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue($"the contract broke: {broken}");
-        result.Error.Code.ShouldBe("assistant.module-unavailable");
+        var error = result.ShouldBeRefused($"the contract broke: {broken}");
+        error.Code.ShouldBe("assistant.module-unavailable");
     }
 
     [Fact]

@@ -19,7 +19,7 @@ public sealed class AssignCourseHandler(
     IPharmacyMembers members,
     ICourseCatalog catalog,
     ICourseAssignments assignments)
-    : ICommandHandler<AssignCourse, Result<AssistantCourseAssignmentDto, ApiError>>
+    : ICommandHandler<AssignCourse, Result<AssistantCourseAssignmentDto>>
 {
     /// <summary>The most pages of members read, 100 each: Compliance's largest pharmacy fits many times over.</summary>
     private const int MaximumMemberPages = 20;
@@ -30,36 +30,20 @@ public sealed class AssignCourseHandler(
     private static PageSize Size { get; } =
         PageSize.TryFrom(PageSize.Maximum, out var size) ? size : PageSize.Default;
 
-    public async Task<Result<AssistantCourseAssignmentDto, ApiError>> HandleAsync(
+    public async Task<Result<AssistantCourseAssignmentDto>> HandleAsync(
         AssignCourse command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
-        if (!run.Allows(command.Pharmacy)) return Failure(AssistantFailures.NotTheSelectedPharmacy());
-        if (!IsValid(command)) return Failure(AssistantFailures.InvalidAssignment());
+        if (!run.Allows(command.Pharmacy)) return AssistantFailures.NotTheSelectedPharmacy();
+        if (!IsValid(command)) return AssistantFailures.InvalidAssignment();
 
-        var people = await ResolveLearnersAsync(command, cancellationToken);
-        if (people.IsFailure) return Failure(people.Error);
-
-        var course = await ResolveCourseAsync(command.CourseTitle, cancellationToken);
-        if (course.IsFailure) return Failure(course.Error);
-
-        var names = people.Value.ToDictionary(person => person.PersonId, person => person.Name);
-        var outcome = await assignments.AssignAsync(
-            command.Pharmacy,
-            course.Value.CourseId,
-            [.. people.Value.Select(person => person.PersonId)],
-            command.DueDate,
-            command.RecurrenceMonths,
-            cancellationToken);
-        if (outcome.IsFailure) return Failure(outcome.Error);
-
-        // A person Compliance names that the assistant did not send: the contract broke.
-        var answered = outcome.Value.Assigned.Concat(outcome.Value.Refused.Select(refused => refused.PersonId));
-        if (!answered.All(names.ContainsKey)) return Failure(AssistantFailures.ModuleUnavailable());
-
-        return Success(outcome.Value.ToAssistantCourseAssignmentDto(course.Value.Title, command.DueDate, names));
+        return await ResolveLearnersAsync(command, cancellationToken) switch
+        {
+            ApiError error => error,
+            List<NamedMember> people => await AssignToAsync(people, command, cancellationToken),
+        };
     }
 
     private static bool IsValid(AssignCourse command)
@@ -104,8 +88,8 @@ public sealed class AssignCourseHandler(
     /// Every item of a paged list, 100 a page, until its last page; or, when <paramref name="maximumPages"/> are read
     /// and the list says items are left, a failure, since a match among the items read is then not certain.
     /// </summary>
-    private static async Task<Result<List<TItem>, ApiError>> ReadAsync<TItem>(
-        Func<Page, PageSize, Task<Result<PagedResult<TItem>, ApiError>>> read,
+    private static async Task<Result<List<TItem>>> ReadAsync<TItem>(
+        Func<Page, PageSize, Task<Result<PagedResult<TItem>>>> read,
         int maximumPages)
     {
         List<TItem> items = [];
@@ -114,32 +98,30 @@ public sealed class AssignCourseHandler(
             if (!Page.TryFrom(number, out var page)) break;
 
             var answer = await read(page, Size);
-            if (answer.IsFailure) return Failure(answer.Error);
+            if (answer is ApiError error) return error;
+            if (answer is not PagedResult<TItem> found)
+            {
+                throw new InvalidOperationException("A list answered neither a page nor a refusal.");
+            }
 
-            var found = answer.Value;
             items.AddRange(found.Items);
             if (found.Items.Count == 0 || page.Skip(Size) + found.Items.Count >= found.TotalCount) break;
-            if (number == maximumPages) return Failure(AssistantFailures.TooManyRecords());
+            if (number == maximumPages) return AssistantFailures.TooManyRecords();
         }
 
-        return Success(items);
+        return items;
     }
 
     /// <summary>
     /// The person each name the user gave names, with that name as given, in the user's order; or the failure of the
     /// first name that names nobody or several. An erased member has no name, so no name names them.
     /// </summary>
-    private async Task<Result<List<NamedMember>, ApiError>> ResolveLearnersAsync(
-        AssignCourse command,
-        CancellationToken cancellationToken)
+    private static Result<List<NamedMember>> Named(
+        IReadOnlyList<string> learners,
+        List<PharmacyMember> listed)
     {
-        var listed = await ReadAsync<PharmacyMember>(
-            (page, pageSize) => members.ListMembersAsync(command.Pharmacy, page, pageSize, cancellationToken),
-            MaximumMemberPages);
-        if (listed.IsFailure) return Failure(listed.Error);
-
         List<NamedMember> named = [];
-        foreach (var member in listed.Value.DistinctBy(member => member.PersonId))
+        foreach (var member in listed.DistinctBy(member => member.PersonId))
         {
             if (member.Name is not { } memberName) continue;
 
@@ -148,37 +130,99 @@ public sealed class AssignCourseHandler(
 
         var byKey = named.ToLookup(member => Key(member.Name), StringComparer.OrdinalIgnoreCase);
         List<NamedMember> people = [];
-        foreach (var name in command.Learners)
+        foreach (var name in learners)
         {
             var matches = byKey[Key(name)].ToList();
-            if (matches.Count == 0) return Failure(AssistantFailures.LearnerNotFound());
-            if (matches.Count > 1) return Failure(AssistantFailures.LearnerAmbiguous());
+            if (matches.Count == 0) return AssistantFailures.LearnerNotFound();
+            if (matches.Count > 1) return AssistantFailures.LearnerAmbiguous();
 
             people.Add(new NamedMember(matches[0].PersonId, name));
         }
 
-        return Success(people);
+        return people;
     }
 
-    /// <summary>The one course of the catalog with the title, or why there is none.</summary>
-    private async Task<Result<AssistantCourseDto, ApiError>> ResolveCourseAsync(
+    /// <summary>The one course listed with the title, or why there is none.</summary>
+    private static Result<AssistantCourseDto> Titled(
         string title,
-        CancellationToken cancellationToken)
+        List<AssistantCourseDto> listed)
     {
-        var listed = await ReadAsync<AssistantCourseDto>(
-            (page, pageSize) => catalog.ListCoursesAsync(page, pageSize, cancellationToken),
-            MaximumCoursePages);
-        if (listed.IsFailure) return Failure(listed.Error);
-
         var key = Key(title);
-        var matches = listed.Value
+        var matches = listed
             .DistinctBy(course => course.CourseId)
             .Where(course => string.Equals(Key(course.Title), key, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        if (matches.Count == 0) return Failure(AssistantFailures.CourseNotFound());
-        if (matches.Count > 1) return Failure(AssistantFailures.CourseAmbiguous());
+        if (matches.Count == 0) return AssistantFailures.CourseNotFound();
+        if (matches.Count > 1) return AssistantFailures.CourseAmbiguous();
 
-        return Success(matches[0]);
+        return matches[0];
+    }
+
+    private static Result<AssistantCourseAssignmentDto> Answered(
+        CourseAssignmentOutcome outcome,
+        AssistantCourseDto course,
+        AssignCourse command,
+        Dictionary<Guid, string> names)
+    {
+        // A person Compliance names that the assistant did not send: the contract broke.
+        var answered = outcome.Assigned.Concat(outcome.Refused.Select(refused => refused.PersonId));
+        if (!answered.All(names.ContainsKey)) return AssistantFailures.ModuleUnavailable();
+
+        return outcome.ToAssistantCourseAssignmentDto(course.Title, command.DueDate, names);
+    }
+
+    private async Task<Result<List<NamedMember>>> ResolveLearnersAsync(
+        AssignCourse command,
+        CancellationToken cancellationToken) =>
+        await ReadAsync<PharmacyMember>(
+            (page, pageSize) => members.ListMembersAsync(command.Pharmacy, page, pageSize, cancellationToken),
+            MaximumMemberPages) switch
+        {
+            ApiError error => error,
+            List<PharmacyMember> listed => Named(command.Learners, listed),
+        };
+
+    private async Task<Result<AssistantCourseDto>> ResolveCourseAsync(
+        string title,
+        CancellationToken cancellationToken) =>
+        await ReadAsync<AssistantCourseDto>(
+            (page, pageSize) => catalog.ListCoursesAsync(page, pageSize, cancellationToken),
+            MaximumCoursePages) switch
+        {
+            ApiError error => error,
+            List<AssistantCourseDto> listed => Titled(title, listed),
+        };
+
+    /// <summary>Resolves the course and assigns it to the people the names resolved to.</summary>
+    private async Task<Result<AssistantCourseAssignmentDto>> AssignToAsync(
+        List<NamedMember> people,
+        AssignCourse command,
+        CancellationToken cancellationToken) =>
+        await ResolveCourseAsync(command.CourseTitle, cancellationToken) switch
+        {
+            ApiError error => error,
+            AssistantCourseDto course => await AssignAsync(course, people, command, cancellationToken),
+        };
+
+    private async Task<Result<AssistantCourseAssignmentDto>> AssignAsync(
+        AssistantCourseDto course,
+        List<NamedMember> people,
+        AssignCourse command,
+        CancellationToken cancellationToken)
+    {
+        var names = people.ToDictionary(person => person.PersonId, person => person.Name);
+        var answer = await assignments.AssignAsync(
+            command.Pharmacy,
+            course.CourseId,
+            [.. people.Select(person => person.PersonId)],
+            command.DueDate,
+            command.RecurrenceMonths,
+            cancellationToken);
+        return answer switch
+        {
+            ApiError error => error,
+            CourseAssignmentOutcome outcome => Answered(outcome, course, command, names),
+        };
     }
 
     /// <summary>A member who has a name: in the member list Compliance's, among the learners the one the user gave.</summary>

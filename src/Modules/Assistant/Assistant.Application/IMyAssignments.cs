@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface IMyAssignments
 {
     /// <summary>A page of the caller's open courses in the pharmacy, as Compliance pages them.</summary>
-    Task<Result<PagedResult<AssistantOpenCourseDto>, ApiError>> ListOpenCoursesAsync(
+    Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,

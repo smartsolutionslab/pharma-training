@@ -6,7 +6,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 public interface ITeamCompliance
 {
     /// <summary>A page of the matrix's members, keeping only their overdue courses.</summary>
-    Task<Result<AssistantTeamOverdueDto, ApiError>> ListOverdueCoursesAsync(
+    Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,

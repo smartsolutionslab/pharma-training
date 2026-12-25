@@ -5,9 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 
 /// <summary>Answers Catalog's page of courses as it came.</summary>
 public sealed class ListCoursesHandler(ICourseCatalog courseCatalog)
-    : IQueryHandler<ListCourses, Result<PagedResult<AssistantCourseDto>, ApiError>>
+    : IQueryHandler<ListCourses, Result<PagedResult<AssistantCourseDto>>>
 {
-    public async Task<Result<PagedResult<AssistantCourseDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<AssistantCourseDto>>> HandleAsync(
         ListCourses query,
         CancellationToken cancellationToken)
     {
