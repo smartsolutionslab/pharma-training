@@ -38,7 +38,7 @@ public class DueDateReachTests
 
     [Fact]
     public void A_due_date_exactly_ten_years_ahead_is_accepted() =>
-        Assign(DueDate.On(CalendarDate.From(Today.Value.AddYears(10)))).IsSuccess.ShouldBeTrue();
+        Assign(DueDate.On(CalendarDate.From(Today.Value.AddYears(10)))).ShouldSucceed();
 
     [Fact]
     public void The_refusal_names_the_due_date_too_far_ahead()
