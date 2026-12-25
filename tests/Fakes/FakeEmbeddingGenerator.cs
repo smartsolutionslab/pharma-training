@@ -41,6 +41,29 @@ public sealed class FakeEmbeddingGenerator(int dimensions) : IEmbeddingGenerator
     {
     }
 
+    /// <summary>
+    /// A word this model cannot tell from <paramref name="word"/>, itself one word (#779): a text of one word adds one to
+    /// the dimension its hash picks, so another word whose hash picks the same embeds to the very same vector, and a
+    /// passage of fewer words that holds it lies nearer to the word than a passage that holds the word itself. It starts
+    /// with <c>Zwilling</c> and a Guid, so it never is the word, nor a word of any other test.
+    /// </summary>
+    public string TwinOf(string word)
+    {
+        Ensure.That(word).IsNotNullOrWhiteSpace().Satisfies(
+            value => !value.Any(char.IsWhiteSpace),
+            "A twin is found for one word, without white space.");
+
+        var dimension = DimensionOf(word);
+        var attempts = 100 * dimensions;
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            var candidate = $"Zwilling{Guid.CreateVersion7():N}";
+            if (DimensionOf(candidate) == dimension) return candidate;
+        }
+
+        throw new InvalidOperationException($"None of {attempts} words embeds as {word} does.");
+    }
+
     /// <summary>FNV-1a over the word's characters: the same on every run and machine, unlike string.GetHashCode.</summary>
     private static uint Hash(string word)
     {
@@ -53,12 +76,15 @@ public sealed class FakeEmbeddingGenerator(int dimensions) : IEmbeddingGenerator
         return hash;
     }
 
+    /// <summary>The dimension a word adds to, compared without case as <see cref="Embed"/> compares it.</summary>
+    private uint DimensionOf(string word) => Hash(word.ToUpperInvariant()) % (uint)dimensions;
+
     private float[] Embed(string text)
     {
         var vector = new float[dimensions];
         foreach (var word in text.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
-            vector[Hash(word) % (uint)dimensions] += 1;
+            vector[DimensionOf(word)] += 1;
         }
 
         var length = MathF.Sqrt(vector.Sum(component => component * component));

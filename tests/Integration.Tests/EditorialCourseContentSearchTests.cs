@@ -25,9 +25,6 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 [Collection(EditorialDrafts.Name)]
 public class EditorialCourseContentSearchTests(AspireFixture aspire)
 {
-    /// <summary>How many words <see cref="TwinOfAsync"/> tries, where one in a dimension's count is a twin.</summary>
-    private const int TwinAttempts = 100 * VectorTables.Dimensions;
-
     /// <summary>
     /// How many passages every search here asks for, through the edge or of the raw index: the most a search answers,
     /// so a test's own passage is among them even when other courses' passages lie nearer (#779).
@@ -307,27 +304,6 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
     }
 
     /// <summary>
-    /// A word the stand-in model cannot tell from <paramref name="word"/> (#779): <see cref="FakeEmbeddingGenerator"/>
-    /// adds each word to the one of <see cref="VectorTables.Dimensions"/> dimensions its hash picks, so another word
-    /// whose hash picks the same embeds to the very same vector. It never holds the word itself.
-    /// </summary>
-    private static async Task<string> TwinOfAsync(
-        FakeEmbeddingGenerator generator,
-        string word,
-        CancellationToken cancellationToken)
-    {
-        var vector = await generator.GenerateVectorAsync(word, cancellationToken: cancellationToken);
-        for (var attempt = 0; attempt < TwinAttempts; attempt++)
-        {
-            var candidate = $"Zwilling{Guid.CreateVersion7():N}";
-            var embedded = await generator.GenerateVectorAsync(candidate, cancellationToken: cancellationToken);
-            if (embedded.Span.SequenceEqual(vector.Span)) return candidate;
-        }
-
-        throw new InvalidOperationException($"None of {TwinAttempts} words embeds as {word} does.");
-    }
-
-    /// <summary>
     /// A word to search for, the stem and a Guid, that shares no dimension of <see cref="FakeEmbeddingGenerator"/>
     /// with <see cref="EveryCoursesPassage"/>, so the passage every course holds never lies nearer to it than the
     /// test's own passage (#779). Other courses' passages that hold another word of its dimension still may: each test
@@ -452,7 +428,7 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             string word,
             CancellationToken cancellationToken)
         {
-            var twin = await TwinOfAsync(generator, word, cancellationToken);
+            var twin = generator.TwinOf(word);
             var draft = await ReadyToSubmitAsync(editor, cancellationToken);
             await AddTextChapterAsync(editor, draft.Id, "Aushang", RivalText(twin), cancellationToken);
             await SubmitAsync(editor, draft.Id, cancellationToken);
@@ -496,7 +472,7 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             string word,
             CancellationToken cancellationToken)
         {
-            var twin = await TwinOfAsync(generator, word, cancellationToken);
+            var twin = generator.TwinOf(word);
             var (course, version, chapter) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
             var key = $"course/{course:N}/version/{version:N}/chapter/{chapter:N}/1";
             keys.Add(key);

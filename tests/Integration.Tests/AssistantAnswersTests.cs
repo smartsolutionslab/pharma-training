@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
+using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
 using static SmartSolutionsLab.PharmaTraining.Integration.Tests.EditorialWorkflow;
 
 namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
@@ -13,7 +15,9 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// the stand-in call that tool with those arguments and answer <c>The tool said: </c> and its result. The tools call
 /// Editorial and Compliance through the edge as the caller: a published chapter is found and named as the answer's
 /// source, a member's open courses come from Compliance, and Compliance's refusals reach the model as the assistant's
-/// own codes. #684: a run reads only the pharmacy the panel's state selected; a call for another fails in the
+/// own codes. The tool's passages are the five nearest, and another course's passage of fewer words that holds a twin
+/// of the word asked lies nearer than the course's own (#789), so the test publishes such a rival first and finds its
+/// course's passage among them by its course, never by its place. #684: a run reads only the pharmacy the panel's state selected; a call for another fails in the
 /// assistant, though the caller is a member there. The agent runs as employee-a (three runs here and two in
 /// AssistantAssignCourseTests, below <see cref="AspireFixture.AgentRunLimit"/>), employee-b and employee-c, never as
 /// visitor, whose whole run budget AgentUiTests spends; <c>POST /assistant/answers</c> has a budget of its own.
@@ -35,8 +39,26 @@ public class AssistantAnswersTests(AspireFixture aspire)
     public async Task The_search_tool_returns_the_published_passage_and_the_answer_names_its_course_and_chapter()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        using var editor = await aspire.CreateHostClientAsync("editor");
+        using var publisher = await aspire.CreateHostClientAsync(Publisher);
+        using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
         var word = $"Rezepturhygiene{Guid.CreateVersion7():N}";
-        var published = await PublishedChapterAsync(word, cancellationToken);
+        var twin = generator.TwinOf(word);
+        var rivalChapter = await PublishedChapterAsync(
+            editor,
+            publisher,
+            "Aushang",
+            $"{twin} {twin} {twin}",
+            twin,
+            cancellationToken);
+        await using var rival = new PublishedRival(editor, rivalChapter.VersionId);
+        var published = await PublishedChapterAsync(
+            editor,
+            publisher,
+            "Rezeptur",
+            $"Vor der Herstellung gilt {word} für jeden Arbeitsplatz.",
+            word,
+            cancellationToken);
         var message = $$"""search_course_content {"question": "{{word}}"}""";
         using var learner = await aspire.CreateHostClientAsync("employee-c");
 
@@ -45,13 +67,10 @@ public class AssistantAnswersTests(AspireFixture aspire)
         ToolName(events).ShouldBe("search_course_content");
         var result = ObjectResult(events);
         var passages = result["passages"].ShouldBeOfType<JsonArray>().Select(passage => passage!.AsObject()).ToList();
-        passages.ShouldNotBeEmpty();
-        var nearest = passages[0];
-        nearest["text"]!.GetValue<string>().ShouldContain(
-            word,
-            customMessage: "the nearest passage holds the only word asked");
-        nearest["courseId"]!.GetValue<Guid>().ShouldBe(published.CourseId);
-        nearest["chapterId"]!.GetValue<Guid>().ShouldBe(published.ChapterId);
+        var own = passages.Where(passage => passage["courseId"]!.GetValue<Guid>() == published.CourseId).ToList();
+        var found = own.ShouldHaveSingleItem($"the published passage is among those the tool returns: {result}");
+        found["chapterId"]!.GetValue<Guid>().ShouldBe(published.ChapterId);
+        found["text"]!.GetValue<string>().ShouldContain(word, customMessage: "the passage holds the only word asked");
         var text = Text(events);
         text.ShouldStartWith("The tool said: ");
         JsonNode.DeepEquals(JsonNode.Parse(text["The tool said: ".Length..]), result).ShouldBeTrue(text);
@@ -251,20 +270,22 @@ public class AssistantAnswersTests(AspireFixture aspire)
             TimeProvider.System.GetUtcNow(),
             new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
 
-    /// <summary>A published course whose chapter "Rezeptur" holds the word, once search finds it.</summary>
-    private async Task<PublishedChapter> PublishedChapterAsync(
+    /// <summary>
+    /// A published course whose chapter, titled <paramref name="title"/>, holds <paramref name="text"/>, once search
+    /// finds <paramref name="word"/>.
+    /// </summary>
+    private static async Task<PublishedChapter> PublishedChapterAsync(
+        HttpClient editor,
+        HttpClient publisher,
+        string title,
+        string text,
         string word,
         CancellationToken cancellationToken)
     {
-        using var editor = await aspire.CreateHostClientAsync("editor");
-        using var publisher = await aspire.CreateHostClientAsync(Publisher);
         var draft = await ReadyToSubmitAsync(editor, cancellationToken);
         var chapters = new Uri($"/editorial/course-versions/{draft.Id}/chapters", UriKind.Relative);
         Guid chapter;
-        using (var added = await editor.PostAsJsonAsync(
-            chapters,
-            new { title = "Rezeptur", text = $"Vor der Herstellung gilt {word} für jeden Arbeitsplatz." },
-            cancellationToken))
+        using (var added = await editor.PostAsJsonAsync(chapters, new { title, text }, cancellationToken))
         {
             added.StatusCode.ShouldBe(HttpStatusCode.Created, await added.Content.ReadAsStringAsync(cancellationToken));
             chapter = await added.Content.ReadFromJsonAsync<Guid>(cancellationToken);
@@ -284,7 +305,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
             Within,
             Interval,
             cancellationToken);
-        return new PublishedChapter(draft.CourseId, chapter);
+        return new PublishedChapter(draft.Id, draft.CourseId, chapter);
     }
 
     /// <summary>A pharmacy of its own in Compliance: developer as its manager, employee-a as its employee.</summary>
@@ -334,8 +355,26 @@ public class AssistantAnswersTests(AspireFixture aspire)
     }
 
     private sealed record PublishedChapter(
+        Guid VersionId,
         Guid CourseId,
         Guid ChapterId);
+
+    /// <summary>
+    /// #789: another course, published before the test's own, whose chapter holds a twin of the test's word three times,
+    /// so its passage lies nearer to the word than the test's own, as one of the run's other courses may. Disposing
+    /// retires it, whatever the test came to, so no later search of the run meets it.
+    /// </summary>
+    private sealed class PublishedRival(
+        HttpClient editor,
+        Guid version) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            using var retired = await StepAsync(editor, version, "retire", CancellationToken.None);
+            var body = await retired.Content.ReadAsStringAsync(CancellationToken.None);
+            retired.StatusCode.ShouldBe(HttpStatusCode.OK, $"the rival {version} was not retired: {body}");
+        }
+    }
 
     private sealed record ComplianceCourse(
         Guid Id,
