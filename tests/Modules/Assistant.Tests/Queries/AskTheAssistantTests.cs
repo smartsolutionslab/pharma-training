@@ -32,9 +32,9 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Text.ShouldBe("Insulin lagert ungeöffnet im Kühlschrank.");
-        result.Value.Sources.ShouldBeEmpty();
+        var value = result.ShouldSucceed();
+        value.Text.ShouldBe("Insulin lagert ungeöffnet im Kühlschrank.");
+        value.Sources.ShouldBeEmpty();
     }
 
     [Fact]
@@ -46,9 +46,9 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Erzähl mir alles.", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Text.Length.ShouldBe(8000);
-        result.Value.Text.ShouldBe(kept);
+        var value = result.ShouldSucceed();
+        value.Text.Length.ShouldBe(8000);
+        value.Text.ShouldBe(kept);
     }
 
     [Theory]
@@ -61,9 +61,9 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
-        result.Error.Code.ShouldBe("assistant.no-answer");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.no-answer");
+        error.Status.ShouldBe(HttpStatusCode.BadGateway);
     }
 
     [Fact]
@@ -77,12 +77,14 @@ public class AskTheAssistantTests
         var transportAgain = transport with { Text = "Noch mehr über den Transport." };
         var hands = Passage(hygiene, "Hygiene", "Händedesinfektion");
         var courseContent = Substitute.For<ICourseContent>();
+        Result<AssistantCourseContentDto> coolingContent = new AssistantCourseContentDto([storing, transport]);
         courseContent.SearchAsync("Insulin", Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new([storing, transport])));
+            .Returns(coolingContent);
         courseContent.SearchAsync("Ausfall", Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantCourseContentDto, ApiError>.Failure(AssistantFailures.ModuleUnavailable()));
+            .Returns(new Result<AssistantCourseContentDto>(AssistantFailures.ModuleUnavailable()));
+        Result<AssistantCourseContentDto> hygieneContent = new AssistantCourseContentDto([transportAgain, hands, storing]);
         courseContent.SearchAsync("Hygiene", Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new([transportAgain, hands, storing])));
+            .Returns(hygieneContent);
         var pharmacy = Guid.CreateVersion7();
         AssistantOpenCourseDto open = new(
             Guid.CreateVersion7(),
@@ -90,12 +92,17 @@ public class AskTheAssistantTests
             AssistantAssignmentState.Open,
             new DateOnly(2026, 12, 31));
         var myAssignments = Substitute.For<IMyAssignments>();
+        Result<PagedResult<AssistantOpenCourseDto>> openCourses = new PagedResult<AssistantOpenCourseDto>(
+            [open],
+            1,
+            1,
+            10);
         myAssignments.ListOpenCoursesAsync(
                 pharmacy,
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantOpenCourseDto>, ApiError>.Success(new([open], 1, 1, 10)));
+            .Returns(openCourses);
         using var caller = AgentCaller.SignedIn(
             "developer",
             AgentCaller.Sending<SearchCourseContent>(),
@@ -120,15 +127,15 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Wie lagere ich Insulin?", cancellationToken, pharmacy);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Text.ShouldBe("Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
+        var value = result.ShouldSucceed();
+        value.Text.ShouldBe("Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
         IReadOnlyList<AssistantAnswerSourceDto> expected =
         [
             new AssistantAnswerSourceDto(cooling, storing.ChapterId, "Kühlkette in der Apotheke", "Insulin lagern"),
             new AssistantAnswerSourceDto(cooling, transport.ChapterId, "Kühlkette in der Apotheke", "Transport"),
             new AssistantAnswerSourceDto(hygiene, hands.ChapterId, "Hygiene", "Händedesinfektion"),
         ];
-        result.Value.Sources.ShouldBe(expected);
+        value.Sources.ShouldBe(expected);
         await courseContent.Received(3).SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await myAssignments.Received(1).ListOpenCoursesAsync(
             pharmacy,
@@ -147,9 +154,9 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, question, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
-        result.Error.Code.ShouldBe("assistant.invalid-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.invalid-question");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         model.Requests.ShouldBeEmpty();
     }
 
@@ -161,9 +168,9 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, new string('a', 4001), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
-        result.Error.Code.ShouldBe("assistant.invalid-question");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = result.ShouldBeRefused();
+        error.Code.ShouldBe("assistant.invalid-question");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
         model.Requests.ShouldBeEmpty();
     }
 
@@ -175,8 +182,8 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, new string('a', 4000), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Text.ShouldBe("Gern.");
+        var value = result.ShouldSucceed();
+        value.Text.ShouldBe("Gern.");
         model.Requests.ShouldHaveSingleItem();
     }
 
@@ -256,7 +263,7 @@ public class AskTheAssistantTests
     /// <summary>
     /// One question to the assistant, for <paramref name="pharmacy"/> if any, through its query and the dispatcher.
     /// </summary>
-    private static async Task<Result<AssistantAnswerDto, ApiError>> AskAsync(
+    private static async Task<Result<AssistantAnswerDto>> AskAsync(
         ServiceProvider services,
         string question,
         CancellationToken cancellationToken,

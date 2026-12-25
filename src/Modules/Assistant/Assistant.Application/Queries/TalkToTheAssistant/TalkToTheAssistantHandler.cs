@@ -38,7 +38,7 @@ public sealed partial class TalkToTheAssistantHandler(
             dispatcher).RunStreamingAsync(
             messages,
             cancellationToken: cancellationToken).AsChatResponseUpdatesAsync();
-        return Task.FromResult<Result<IAsyncEnumerable<ChatResponseUpdate>>>(Success(updates));
+        return Task.FromResult<Result<IAsyncEnumerable<ChatResponseUpdate>>>(new(updates));
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "The panel's state named a pharmacyId that is no pharmacy (a {ValueKind}); it is ignored.")]
@@ -47,18 +47,18 @@ public sealed partial class TalkToTheAssistantHandler(
         JsonValueKind valueKind);
 
     /// <summary>The pharmacy the panel's state names, when it is an object whose pharmacyId is a non-empty Guid.</summary>
-    private Option<Guid> SelectedPharmacy(JsonElement? state)
+    private Guid? SelectedPharmacy(JsonElement? state)
     {
-        if (state is not { ValueKind: JsonValueKind.Object } json) return Option<Guid>.None;
-        if (!json.TryGetProperty(PharmacyProperty, out var value)) return Option<Guid>.None;
+        if (state is not { ValueKind: JsonValueKind.Object } json) return null;
+        if (!json.TryGetProperty(PharmacyProperty, out var value)) return null;
         if (value.ValueKind == JsonValueKind.String
             && Guid.TryParse(value.GetString(), out var pharmacy)
             && pharmacy != Guid.Empty)
         {
-            return Option<Guid>.Some(pharmacy);
+            return pharmacy;
         }
 
         LogInvalidPharmacy(logger, value.ValueKind);
-        return Option<Guid>.None;
+        return null;
     }
 }

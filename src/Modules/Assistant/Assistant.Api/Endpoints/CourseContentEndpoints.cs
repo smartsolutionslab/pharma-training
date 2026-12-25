@@ -1,5 +1,6 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Api;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
+using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.SearchCourseContent;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,9 +23,11 @@ public sealed class CourseContentEndpoints : IEndpoint
         endpoints.MapGet(
             "/course-content",
             async (string? question, IDispatcher dispatcher, CancellationToken cancellationToken) =>
-                (await dispatcher.QueryAsync(
-                    new SearchCourseContent(question ?? string.Empty),
-                    cancellationToken)).ToHttpResult())
+                question is null
+                    ? AssistantFailures.InvalidQuestion().ToProblem()
+                    : (await dispatcher.QueryAsync(
+                        new SearchCourseContent(question),
+                        cancellationToken)).ToHttpResult())
             .RequireAuthorization()
             .Sends<SearchCourseContent>();
     }

@@ -8,7 +8,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries
 /// Editorial as the caller. The question is at most <see cref="MaximumQuestionLength"/> characters and not blank; there
 /// is no person in it, since the search answers whatever a signed-in caller may read.
 /// </summary>
-public sealed record SearchCourseContent(string Question) : IQuery<Result<AssistantCourseContentDto, ApiError>>
+public sealed record SearchCourseContent(string Question) : IQuery<Result<AssistantCourseContentDto>>
 {
     public const int MaximumQuestionLength = 1000;
 }

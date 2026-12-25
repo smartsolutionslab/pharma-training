@@ -37,8 +37,7 @@ public sealed class AssignmentEndpoints : IEndpoint
     {
         if (request is not { CourseTitle: { } courseTitle, Learners: { } learners, DueDate: { } dueDate })
         {
-            return Result<AssistantCourseAssignmentDto, ApiError>.Failure(AssistantFailures.InvalidAssignment())
-                .ToHttpResult();
+            return AssistantFailures.InvalidAssignment().ToProblem();
         }
 
         var command = new AssignCourse(pharmacyId, courseTitle, learners, dueDate, request.RecurrenceMonths);

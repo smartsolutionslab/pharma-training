@@ -13,15 +13,15 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto> passages)
     : ICourseContent, IMyAssignments, ITeamCompliance, ICourseCatalog, IPharmacyMembers, ICourseAssignments
 {
-    public Task<Result<AssistantCourseContentDto, ApiError>> SearchAsync(
+    public Task<Result<AssistantCourseContentDto>> SearchAsync(
         string question,
         CancellationToken cancellationToken)
     {
-        Result<AssistantCourseContentDto, ApiError> found = Success(new AssistantCourseContentDto(passages));
+        Result<AssistantCourseContentDto> found = new AssistantCourseContentDto(passages);
         return Task.FromResult(found);
     }
 
-    public Task<Result<PagedResult<AssistantOpenCourseDto>, ApiError>> ListOpenCoursesAsync(
+    public Task<Result<PagedResult<AssistantOpenCourseDto>>> ListOpenCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -30,7 +30,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        Result<PagedResult<AssistantOpenCourseDto>, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<PagedResult<AssistantOpenCourseDto>> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
             var courses = AssistantExamples.OpenCourses;
@@ -39,13 +39,13 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
                 courses.Count,
                 page.Value,
                 pageSize.Value);
-            result = Success(pagedResult);
+            result = pagedResult;
         }
 
         return Task.FromResult(result);
     }
 
-    public Task<Result<AssistantTeamOverdueDto, ApiError>> ListOverdueCoursesAsync(
+    public Task<Result<AssistantTeamOverdueDto>> ListOverdueCoursesAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -54,7 +54,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        Result<AssistantTeamOverdueDto, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<AssistantTeamOverdueDto> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
             var members = new PagedResult<AssistantOverdueMemberDto>(
@@ -66,13 +66,13 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
                 AssistantExamples.TeamOverdueAssignments,
                 AssistantExamples.TeamAssignments,
                 members);
-            result = Success(assistantTeamOverdueDto);
+            result = assistantTeamOverdueDto;
         }
 
         return Task.FromResult(result);
     }
 
-    public Task<Result<PagedResult<AssistantCourseDto>, ApiError>> ListCoursesAsync(
+    public Task<Result<PagedResult<AssistantCourseDto>>> ListCoursesAsync(
         Page page,
         PageSize pageSize,
         CancellationToken cancellationToken)
@@ -81,11 +81,11 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(pageSize).IsNotNull();
 
         var courses = PageOf(AssistantExamples.Courses, page, pageSize);
-        Result<PagedResult<AssistantCourseDto>, ApiError> result = Success(courses);
+        Result<PagedResult<AssistantCourseDto>> result = courses;
         return Task.FromResult(result);
     }
 
-    public Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
+    public Task<Result<PagedResult<PharmacyMember>>> ListMembersAsync(
         Guid pharmacy,
         Page page,
         PageSize pageSize,
@@ -94,16 +94,16 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        Result<PagedResult<PharmacyMember>, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<PagedResult<PharmacyMember>> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
-            result = Success(PageOf(AssistantExamples.Members, page, pageSize));
+            result = PageOf(AssistantExamples.Members, page, pageSize);
         }
 
         return Task.FromResult(result);
     }
 
-    public Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
+    public Task<Result<CourseAssignmentOutcome>> AssignAsync(
         Guid pharmacy,
         Guid course,
         IReadOnlyList<Guid> personIds,
@@ -113,10 +113,10 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     {
         Ensure.That(personIds).IsNotNull();
 
-        Result<CourseAssignmentOutcome, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<CourseAssignmentOutcome> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
-            result = Success(new CourseAssignmentOutcome([.. personIds], []));
+            result = new CourseAssignmentOutcome([.. personIds], []);
         }
 
         return Task.FromResult(result);
