@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
@@ -349,7 +350,7 @@ public class ChapterUploadsTests
             ChapterKind.Video,
             TestContext.Current.CancellationToken);
 
-        (accepted is SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage.StoredBlob).ShouldBeTrue(accepted.IsFailure ? $"{brand}: {accepted.ShouldBeRefused().Code}" : string.Empty);
+        (accepted is StoredBlob).ShouldBeTrue($"{brand}: {(accepted is ApiError error ? error.Code : null)}");
     }
 
     /// <summary>An ftyp box of 20 bytes: its size, its type, the major brand at bytes 8 to 11, a minor version, and the brand again as its one compatible brand.</summary>

@@ -265,7 +265,7 @@ public class ThumbnailUploadsTests
             Version,
             TestContext.Current.CancellationToken);
 
-        (accepted is ThumbnailType).ShouldBeTrue(accepted.IsFailure ? $"{type}: {accepted.ShouldBeRefused().Code}" : string.Empty);
+        (accepted is ThumbnailType).ShouldBeTrue($"{type}: {(accepted is ApiError error ? error.Code : null)}");
         blobs.StartReads.ShouldBe(
             1,
             "what the uploader declared is not trusted: the module reads the blob's own leading bytes");
