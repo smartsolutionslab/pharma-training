@@ -30,7 +30,7 @@ public sealed class GetComplianceMatrixHandler(
             query.Pharmacy,
             Capability.ViewTeamCompliance,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
         var memberships = await members.ActiveMembershipsInPharmacyAsync(query.Pharmacy, cancellationToken);
@@ -60,6 +60,6 @@ public sealed class GetComplianceMatrixHandler(
         ];
         var certificates = await progress.FindCertificatesAsync(completedBy, cancellationToken);
         var matrix = ComplianceMatrix.Of(rows, inPharmacy, published, certificates, today);
-        return Success(matrix.ToDto(query.Page, query.PageSize));
+        return matrix.ToDto(query.Page, query.PageSize);
     }
 }

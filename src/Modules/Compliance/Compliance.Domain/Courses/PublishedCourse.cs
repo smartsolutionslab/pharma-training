@@ -68,11 +68,11 @@ public sealed class PublishedCourse
     }
 
     /// <summary>The version new sessions start on: the latest, unless it is retired.</summary>
-    public Option<CourseVersion> CurrentVersion()
+    public CourseVersion? CurrentVersion()
     {
-        if (State == PublishedCourseState.Retired) return Option<CourseVersion>.None;
+        if (State == PublishedCourseState.Retired) return null;
 
-        return Option<CourseVersion>.Some(Latest);
+        return Latest;
     }
 
     /// <summary>
@@ -88,13 +88,13 @@ public sealed class PublishedCourse
     }
 
     /// <summary>The version of this course with the id, retired or not; none when Compliance has not received it.</summary>
-    public Option<CourseVersion> FindVersion(CourseVersionId version)
+    public CourseVersion? FindVersion(CourseVersionId version)
     {
         Ensure.That(version).IsNotNull();
 
         var found = Versions.FirstOrDefault(candidate => candidate.Id == version);
-        if (found is null) return Option<CourseVersion>.None;
+        if (found is null) return null;
 
-        return Option<CourseVersion>.Some(found);
+        return found;
     }
 }

@@ -24,7 +24,7 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             query.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var memberships = await members.ActiveMembershipsInPharmacyAsync(query.Pharmacy, cancellationToken);
 
@@ -47,6 +47,6 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             rows.Count,
             query.Page.Value,
             query.PageSize.Value);
-        return Success(pagedResult);
+        return pagedResult;
     }
 }

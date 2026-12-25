@@ -38,7 +38,7 @@ public class AssignmentTests
     [Fact]
     public void A_due_date_of_today_is_accepted()
     {
-        Assign(DueInDays(0)).IsSuccess.ShouldBeTrue();
+        (Assign(DueInDays(0)) is Assignment).ShouldBeTrue();
     }
 
     [Fact]
@@ -58,9 +58,9 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.Complete(
+        (assignment.Complete(
             Certificate(),
-            Later(1)).IsSuccess.ShouldBeTrue(); // CertificateIssued overtook LearningSessionStarted
+            Later(1)) is Unit).ShouldBeTrue(); // CertificateIssued overtook LearningSessionStarted
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
     }
@@ -73,7 +73,7 @@ public class AssignmentTests
         assignment.Complete(certificate, Later(1));
         assignment.ClearDomainEvents();
 
-        assignment.Complete(certificate, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Complete(certificate, Later(1)) is Unit).ShouldBeTrue();
 
         assignment.DomainEvents.ShouldBeEmpty();
     }
@@ -104,7 +104,7 @@ public class AssignmentTests
         var assignment = Assign(DueInDays(30)).Value;
         assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1));
 
-        assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -112,11 +112,11 @@ public class AssignmentTests
     {
         var assignment = Assign(DueInDays(30)).Value;
 
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             DueInDays(60),
             Manager,
             ChangeReason.From("Urlaub"),
-            Later(1)).IsSuccess.ShouldBeTrue();
+            Later(1)) is Unit).ShouldBeTrue();
 
         var change = assignment.History.ShouldHaveSingleItem();
         change.Kind.ShouldBe(AssignmentChangeKind.DueDateChanged);
@@ -219,7 +219,7 @@ public class AssignmentTests
 
         var completed = next.Complete(certificate, Later(10));
 
-        completed.IsFailure.ShouldBeTrue();
+        (completed is AssignmentError).ShouldBeTrue();
         completed.Error.Value.ShouldBeOfType<CertificatePredatesAssignment>();
         next.Status.ShouldBe(AssignmentStatus.Open);
         next.Certificate.ShouldBeNull();
@@ -232,7 +232,7 @@ public class AssignmentTests
         assignment.Complete(Certificate(), Later(10));
         var next = assignment.FollowUp(AssignmentId.New(), Later(10)).Value;
 
-        next.Complete(Certificate(), Later(11)).IsSuccess.ShouldBeTrue();
+        (next.Complete(Certificate(), Later(11)) is Unit).ShouldBeTrue();
 
         next.Status.ShouldBe(AssignmentStatus.Completed);
     }

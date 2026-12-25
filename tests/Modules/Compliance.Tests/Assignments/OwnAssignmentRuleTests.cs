@@ -40,7 +40,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
 
-        (await MayManageAsync(AssignedTo(Manager), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Manager), Manager)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Manager, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Bea, OtherPharmacy, MembershipRole.Manager);
 
-        (await MayManageAsync(AssignedTo(Manager), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Manager), Manager)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class OwnAssignmentRuleTests
         await ComplianceMembers.StartAsync(members, Bea, Pharmacy, MembershipRole.Manager);
         await ComplianceMembers.StartAsync(members, Anna, Pharmacy, MembershipRole.Employee);
 
-        (await MayManageAsync(AssignedTo(Anna), Manager)).IsSuccess.ShouldBeTrue();
+        ((await MayManageAsync(AssignedTo(Anna), Manager)) is Unit).ShouldBeTrue();
     }
 
     private Task<Result<Unit, ApiError>> MayManageAsync(

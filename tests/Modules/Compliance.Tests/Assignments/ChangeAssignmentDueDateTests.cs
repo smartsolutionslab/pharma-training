@@ -38,7 +38,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, ChangeReason.From("Urlaub"));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(EndOfApril);
         var change = assignment.History.ShouldHaveSingleItem();
         change.Kind.ShouldBe(AssignmentChangeKind.DueDateChanged);
@@ -57,7 +57,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.History.ShouldHaveSingleItem().Reason.ShouldBeNull();
     }
 
@@ -68,7 +68,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfMarch, ChangeReason.From("Urlaub"));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(EndOfMarch);
         assignment.History.ShouldBeEmpty();
     }
@@ -81,7 +81,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, EndOfApril, reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(EndOfApril);
         assignment.Status.ShouldBe(AssignmentStatus.InProgress);
     }
@@ -129,7 +129,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(own.Id, EndOfApril, reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         own.DueDate.ShouldBe(EndOfApril);
         own.History.ShouldHaveSingleItem().ChangedBy.ShouldBe(Manager);
         assignments.Commits.ShouldBe(1);
@@ -144,7 +144,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(own.Id, EndOfApril, reason: null, by: Bea);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         own.DueDate.ShouldBe(EndOfApril);
         own.History.ShouldHaveSingleItem().ChangedBy.ShouldBe(Bea);
     }
@@ -231,7 +231,7 @@ public class ChangeAssignmentDueDateTests
 
         var result = await ChangeAsync(assignment.Id, DueDate.From(new DateOnly(2037, 3, 1)), reason: null);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.DueDate.ShouldBe(DueDate.From(new DateOnly(2037, 3, 1)));
     }
 
@@ -282,16 +282,16 @@ public class ChangeAssignmentDueDateTests
     {
         if (status == AssignmentStatus.Completed)
         {
-            assignment.Complete(
+            (assignment.Complete(
                 CertificateId.From(Guid.CreateVersion7()),
-                Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+                Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         }
         else
         {
-            assignment.Cancel(
+            (assignment.Cancel(
                 Manager,
                 ChangeReason.From("Versehen"),
-                Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+                Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
         }
     }
 

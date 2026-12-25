@@ -35,7 +35,7 @@ public sealed class ListMyAssignmentsHandler(
             query.Learner,
             query.Pharmacy,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
         var active = await assignments.ReadActiveOfLearnerInPharmacyAsync(
@@ -68,7 +68,7 @@ public sealed class ListMyAssignmentsHandler(
             rows.Count,
             query.Page.Value,
             query.PageSize.Value);
-        return Success(pagedResult);
+        return pagedResult;
     }
 
     /// <summary>A read URL per latest version on the page whose thumbnail is recorded: a row means the copy is there.</summary>

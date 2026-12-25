@@ -19,7 +19,7 @@ public class DueDateReachTests
     {
         var assigned = Assign(DueDate.On(CalendarDate.From(Today.Value.AddYears(10).AddDays(1))));
 
-        assigned.IsFailure.ShouldBeTrue("an assignment due more than ten years ahead was created");
+        (assigned is AssignmentError).ShouldBeTrue("an assignment due more than ten years ahead was created");
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class DueDateReachTests
             null,
             Monday);
 
-        changed.IsFailure.ShouldBeTrue("a due date more than ten years ahead was accepted");
+        (changed is AssignmentError).ShouldBeTrue("a due date more than ten years ahead was accepted");
     }
 
     [Fact]

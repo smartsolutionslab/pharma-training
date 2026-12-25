@@ -30,31 +30,31 @@ public sealed class ChangeAssignmentDueDateHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var now = Timestamp.From(time.GetUtcNow());
         if (command.DueDate.IsTooFarFrom(now.DayInGermany()))
         {
-            return Failure(AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate)));
+            return AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate));
         }
 
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
-        if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(command.Assignment.Value));
+        if (found is not { } foundValue) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
 
         var mayManage = await ComplianceAccess.MayManageAsync(
             members,
-            found.Value,
+            foundValue,
             command.By,
             command.Pharmacy,
             cancellationToken);
-        if (mayManage.IsFailure) return Failure(mayManage.Error);
+        if (mayManage is ApiError mayManageError) return mayManageError;
 
-        var changed = found.Value.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
-        if (changed.IsFailure) return Failure(AssignmentFailures.From(changed.Error));
+        var changed = foundValue.ChangeDueDate(command.DueDate, command.By, command.Reason, now);
+        if (changed.IsFailure) return AssignmentFailures.From(changed.Error);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
+        if (saved.IsFailure) return AssignmentFailures.LostRace(saved.Error);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

@@ -41,14 +41,14 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
 
         var id = message.ToAssignmentId();
         var found = await assignments.ReadAsync(id, cancellationToken);
-        if (!found.HasValue)
+        if (found is not { } foundValue)
         {
             throw new InvalidOperationException($"Assignment {id} was requested a follow-up but is not stored.");
         }
 
         if (await assignments.HasFollowUpAsync(id, cancellationToken)) return;
 
-        var completed = found.Value;
+        var completed = foundValue;
         var held = await members.HoldMembershipsAsync(completed.Pharmacy, [completed.Learner], cancellationToken);
         if (held.IsFailure)
         {
@@ -80,12 +80,12 @@ public sealed partial class AssignmentFollowUpRequestedV1Consumer(
         }
 
         var followUp = completed.FollowUp(AssignmentId.New(), time.ToTimestamp());
-        if (!followUp.HasValue)
+        if (followUp is not { } followUpValue)
         {
             throw new InvalidOperationException($"Assignment {id} was requested a follow-up but is {completed.Status}, recurring: {completed.Recurrence is not null}.");
         }
 
-        var next = followUp.Value;
+        var next = followUpValue;
         assignments.Add(next);
         foreach (var assigned in next.DomainEvents.OfType<CourseAssigned>())
         {

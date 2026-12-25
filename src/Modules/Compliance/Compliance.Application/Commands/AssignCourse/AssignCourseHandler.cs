@@ -45,9 +45,9 @@ public sealed class AssignCourseHandler(
         Ensure.That(command.Learners).IsNotNull();
 
         List<PersonId> learners = [.. command.Learners.Distinct()];
-        if (learners.Count == 0) return Failure(AssignmentFailures.NoLearners());
+        if (learners.Count == 0) return AssignmentFailures.NoLearners();
 
-        if (learners.Count > AssignCourse.MaximumLearners) return Failure(AssignmentFailures.TooManyLearners());
+        if (learners.Count > AssignCourse.MaximumLearners) return AssignmentFailures.TooManyLearners();
 
         var access = await ComplianceAccess.RequireAsync(
             members,
@@ -55,30 +55,30 @@ public sealed class AssignCourseHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var now = Timestamp.From(time.GetUtcNow());
         var today = now.DayInGermany();
         if (command.DueDate.AsDate() < today)
         {
-            return Failure(AssignmentFailures.From(AssignmentErrors.DueDateInThePast(command.DueDate)));
+            return AssignmentFailures.From(AssignmentErrors.DueDateInThePast(command.DueDate));
         }
 
         if (command.DueDate.IsTooFarFrom(today))
         {
-            return Failure(AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate)));
+            return AssignmentFailures.From(AssignmentErrors.DueDateTooFar(command.DueDate));
         }
 
         var course = await courses.FindCourseAsync(command.Course, cancellationToken);
-        if (!course.HasValue) return Failure(AssignmentFailures.CourseNotFound(command.Course.Value));
+        if (!course.HasValue) return AssignmentFailures.CourseNotFound(command.Course.Value);
 
         if (!course.Value.CurrentVersion().HasValue)
         {
-            return Failure(AssignmentFailures.CourseRetired(command.Course.Value));
+            return AssignmentFailures.CourseRetired(command.Course.Value);
         }
 
         var held = await members.HoldMembershipsAsync(command.Pharmacy, learners, cancellationToken);
-        if (held.IsFailure) return Failure(AssignmentFailures.LostRace(held.Error));
+        if (held.IsFailure) return AssignmentFailures.LostRace(held.Error);
 
         var activeMembers = await members.ActiveMembersAsync(command.Pharmacy, learners, cancellationToken);
         var alreadyActive = await assignments.ActiveLearnersAsync(
@@ -115,7 +115,7 @@ public sealed class AssignCourseHandler(
                 command.Recurrence,
                 command.By,
                 now);
-            if (assignment.IsFailure) return Failure(AssignmentFailures.From(assignment.Error));
+            if (assignment.IsFailure) return AssignmentFailures.From(assignment.Error);
 
             created.Add(assignment.Value);
             assigned.Add(new LearnerAssigned(learner, assignment.Value.Id));
@@ -133,9 +133,9 @@ public sealed class AssignCourseHandler(
             }
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-            if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
+            if (saved.IsFailure) return AssignmentFailures.LostRace(saved.Error);
         }
 
-        return Success(new AssignmentBatch(assigned, refused).ToDto());
+        return new AssignmentBatch(assigned, refused).ToDto();
     }
 }

@@ -219,10 +219,10 @@ public class CertificateIssuedV1ConsumerTests
         var otherCourse = Stored(store, learner, pharmacy, CourseId.From(Guid.CreateVersion7()), AssignedAt);
         var otherPerson = Stored(store, PersonId.From(Guid.CreateVersion7()), pharmacy, course, AssignedAt);
         var cancelled = Stored(store, learner, PharmacyId.From(Guid.CreateVersion7()), course, AssignedAt);
-        cancelled.Cancel(
+        (cancelled.Cancel(
             Manager,
             ChangeReason.From("Versehen"),
-            Timestamp.From(AssignedAt.AddDays(1))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(AssignedAt.AddDays(1))) is Unit).ShouldBeTrue();
         var completedHere = Stored(store, learner, pharmacy, course, AssignedAt);
 
         await Consumer(store).HandleAsync(

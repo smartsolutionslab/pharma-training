@@ -91,11 +91,11 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             DueInDays(30),
             Manager,
             ChangeReason.From("Urlaub"),
-            Later(1)).IsSuccess.ShouldBeTrue();
+            Later(1)) is Unit).ShouldBeTrue();
 
         assignment.History.ShouldBeEmpty();
         assignment.DomainEvents.ShouldBeEmpty();
@@ -107,7 +107,7 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.ChangeDueDate(DueInDays(60), Manager, null, Later(1)) is Unit).ShouldBeTrue();
 
         assignment.DueDate.ShouldBe(DueInDays(60));
         assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new AssignmentDueDateChanged(
@@ -124,7 +124,7 @@ public class AssignmentCoverageTests
         var assignment = Assign(DueInDays(30));
         assignment.ClearDomainEvents();
 
-        assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.From("Versehen"), Later(1)) is Unit).ShouldBeTrue();
 
         assignment.Status.ShouldBe(AssignmentStatus.Cancelled);
         var change = assignment.History.ShouldHaveSingleItem();
@@ -144,7 +144,7 @@ public class AssignmentCoverageTests
         assignment.ClearDomainEvents();
         assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(1));
 
-        assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(2)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.MembershipEnded, Later(2)) is Unit).ShouldBeTrue();
 
         assignment.History.ShouldHaveSingleItem().Reason.ShouldBe(ChangeReason.MembershipEnded);
         assignment.DomainEvents.ShouldHaveSingleItem();
@@ -159,7 +159,7 @@ public class AssignmentCoverageTests
         assignment.ClearDomainEvents();
         var certificate = Certificate();
 
-        assignment.Complete(certificate, Later(5)).IsSuccess.ShouldBeTrue();
+        (assignment.Complete(certificate, Later(5)) is Unit).ShouldBeTrue();
 
         assignment.Status.ShouldBe(AssignmentStatus.Completed);
         assignment.TestAccess.ShouldBe(TestAccess.Available);

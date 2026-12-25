@@ -29,25 +29,25 @@ public sealed class CancelAssignmentHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
-        if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(command.Assignment.Value));
+        if (found is not { } foundValue) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
 
         var mayManage = await ComplianceAccess.MayManageAsync(
             members,
-            found.Value,
+            foundValue,
             command.By,
             command.Pharmacy,
             cancellationToken);
-        if (mayManage.IsFailure) return Failure(mayManage.Error);
+        if (mayManage is ApiError mayManageError) return mayManageError;
 
-        var cancelled = found.Value.Cancel(command.By, ChangeReason.Withdrawn, Timestamp.From(time.GetUtcNow()));
-        if (cancelled.IsFailure) return Failure(AssignmentFailures.From(cancelled.Error));
+        var cancelled = foundValue.Cancel(command.By, ChangeReason.Withdrawn, Timestamp.From(time.GetUtcNow()));
+        if (cancelled.IsFailure) return AssignmentFailures.From(cancelled.Error);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
+        if (saved.IsFailure) return AssignmentFailures.LostRace(saved.Error);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

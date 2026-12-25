@@ -55,7 +55,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<ComplianceMemberDto>).ShouldBeTrue();
         result.Value.TotalCount.ShouldBe(4);
         IReadOnlyList<ComplianceMemberDto> expected =
         [
@@ -334,7 +334,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, PersonId.From(Guid.CreateVersion7()));
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -359,7 +359,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -373,7 +373,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, employee);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.capability-missing");
         result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -399,7 +399,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, Manager);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.capability-missing");
         result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -419,7 +419,7 @@ public class ListPharmacyMembersTests
 
         var result = await ListAsync(store, anna);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<ComplianceMemberDto>).ShouldBeTrue();
         result.Value.Items.ShouldHaveSingleItem().PersonId.ShouldBe(anna.Value);
     }
 

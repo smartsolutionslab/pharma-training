@@ -15,16 +15,16 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
     private static readonly Expression<Func<Assignment, bool>> IsActive = assignment =>
         assignment.Status == AssignmentStatus.Open || assignment.Status == AssignmentStatus.InProgress;
 
-    public async Task<Option<Assignment>> ReadAsync(
+    public async Task<Assignment?> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken)
     {
         var found = await context.Set<Assignment>()
             .AsNoTracking()
             .FirstOrDefaultAsync(stored => stored.Id == assignment, cancellationToken);
-        if (found is null) return Option<Assignment>.None;
+        if (found is null) return null;
 
-        return Option<Assignment>.Some(found);
+        return found;
     }
 
     public Task<bool> HasFollowUpAsync(
@@ -80,7 +80,7 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
             .Where(IsActive)
             .ToListAsync(cancellationToken);
 
-    public async Task<Option<Assignment>> FindInPharmacyAsync(
+    public async Task<Assignment?> FindInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken)
@@ -90,7 +90,7 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
         return Found(found);
     }
 
-    public async Task<Option<Assignment>> ReadInPharmacyAsync(
+    public async Task<Assignment?> ReadInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken)
@@ -122,10 +122,10 @@ public sealed class AssignmentStore(ComplianceDbContext context) : IAssignmentSt
             .Where(IsActive)
             .ToListAsync(cancellationToken);
 
-    private static Option<Assignment> Found(Assignment? assignment)
+    private static Assignment? Found(Assignment? assignment)
     {
-        if (assignment is null) return Option<Assignment>.None;
+        if (assignment is null) return null;
 
-        return Option<Assignment>.Some(assignment);
+        return assignment;
     }
 }

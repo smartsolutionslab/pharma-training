@@ -37,8 +37,8 @@ public sealed class CourseStart
         }
 
         var current = course.CurrentVersion();
-        if (!current.HasValue) return Option<CourseStart>.None;
+        if (current is not { } currentValue) return Option<CourseStart>.None;
 
-        return Option<CourseStart>.Some(new CourseStart(current.Value.Id, CourseStartKind.Begin));
+        return Option<CourseStart>.Some(new CourseStart(currentValue.Id, CourseStartKind.Begin));
     }
 }

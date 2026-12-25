@@ -28,7 +28,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -64,7 +64,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         refused.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -82,7 +82,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("compliance.capability-missing");
         refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -100,7 +100,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsSuccess.ShouldBeTrue();
+        (granted is CurrentMembership).ShouldBeTrue();
         granted.Value.Membership.ShouldBe(membership);
         granted.Value.Person.ShouldBe(Anna);
         granted.Value.Pharmacy.ShouldBe(Pharmacy);
@@ -120,7 +120,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        refused.IsSuccess.ShouldBeFalse();
+        (refused is ApiError).ShouldBeTrue();
         refused.Error.Code.ShouldBe("compliance.capability-missing");
         refused.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -139,7 +139,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsSuccess.ShouldBeTrue();
+        (granted is CurrentMembership).ShouldBeTrue();
         granted.Value.Role.ShouldBe(MembershipRole.Manager);
         granted.Value.Version.ShouldBe(MembershipVersion.From(2));
     }
@@ -173,7 +173,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsFailure.ShouldBeTrue("a membership that lacks the capability was outvoted by another one");
+        (granted is ApiError).ShouldBeTrue("a membership that lacks the capability was outvoted by another one");
         granted.Error.Code.ShouldBe("compliance.capability-missing");
         granted.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -192,7 +192,7 @@ public class ComplianceAccessTests
             Capability.AssignCourses,
             TestContext.Current.CancellationToken);
 
-        granted.IsSuccess.ShouldBeTrue();
+        (granted is CurrentMembership).ShouldBeTrue();
         granted.Value.Role.ShouldBe(MembershipRole.Manager);
     }
 

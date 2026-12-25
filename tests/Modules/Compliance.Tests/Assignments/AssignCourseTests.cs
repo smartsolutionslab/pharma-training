@@ -123,10 +123,10 @@ public class AssignCourseTests
         await AssignAsync([Anna, Ben]);
         var anna = assignments.Stored.Single(stored => stored.Learner == Anna);
         var ben = assignments.Stored.Single(stored => stored.Learner == Ben);
-        anna.Complete(
+        (anna.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(Monday.AddDays(1))).IsSuccess.ShouldBeTrue();
-        ben.Cancel(Manager, ChangeReason.From("Versehen"), Timestamp.From(Monday.AddDays(1))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
+        (ben.Cancel(Manager, ChangeReason.From("Versehen"), Timestamp.From(Monday.AddDays(1))) is Unit).ShouldBeTrue();
 
         var result = await AssignAsync([Anna, Ben]);
 
@@ -201,7 +201,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([stranger], dueDate: DueDate.From(new DateOnly(2027, 2, 28)));
 
-        result.IsFailure.ShouldBeTrue("a past due date was accepted because no learner reached the aggregate");
+        (result is ApiError).ShouldBeTrue("a past due date was accepted because no learner reached the aggregate");
         result.Error.Code.ShouldBe("compliance.due-date-in-the-past");
         result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         assignments.Commits.ShouldBe(0);
@@ -215,7 +215,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna], dueDate: DueDate.From(new DateOnly(2037, 3, 2)));
 
-        result.IsFailure.ShouldBeTrue("a due date more than ten years ahead was accepted");
+        (result is ApiError).ShouldBeTrue("a due date more than ten years ahead was accepted");
         result.Error.Code.ShouldBe("compliance.due-date-too-far");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         assignments.Commits.ShouldBe(0);
@@ -412,7 +412,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync(learners);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is ComplianceCourseAssignmentDto).ShouldBeTrue();
         result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
         result.Value.Refused.Count.ShouldBe(AssignCourse.MaximumLearners - 1);
     }
@@ -449,7 +449,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben, Anna]);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is ComplianceCourseAssignmentDto).ShouldBeTrue();
         members.HeldMemberships.ShouldBe([(Pharmacy, Anna), (Pharmacy, Ben)], ignoreOrder: true);
         var calls = members.MembershipCalls;
         calls.ShouldContain("active-members");
@@ -470,7 +470,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna, Ben]);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is ComplianceCourseAssignmentDto).ShouldBeTrue();
         var calls = members.MembershipCalls;
         calls.ShouldContain("active-learners");
         calls.IndexOf("hold").ShouldBeLessThan(
@@ -487,7 +487,7 @@ public class AssignCourseTests
 
         var result = await AssignAsync([Anna]);
 
-        result.IsFailure.ShouldBeTrue("the learner was assigned although holding them in the pharmacy timed out");
+        (result is ApiError).ShouldBeTrue("the learner was assigned although holding them in the pharmacy timed out");
         result.Error.Code.ShouldBe("compliance.concurrent-save");
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         assignments.Stored.ShouldBeEmpty();

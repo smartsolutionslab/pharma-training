@@ -34,12 +34,12 @@ public class GetAssignmentTests
         var changed = Monday.AddDays(1);
         var cancelled = Monday.AddDays(2);
         assignment.MarkStarted(Timestamp.From(started));
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             EndOfApril,
             Manager,
             ChangeReason.From("Urlaub"),
-            Timestamp.From(changed)).IsSuccess.ShouldBeTrue();
-        assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(changed)) is Unit).ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)) is Unit).ShouldBeTrue();
 
         var result = await GetAsync(assignment.Id);
 

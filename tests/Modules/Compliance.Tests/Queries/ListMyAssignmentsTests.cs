@@ -53,13 +53,13 @@ public class ListMyAssignmentsTests
         Assigned(Berta, hygiene.Course, InThreeWeeks);
         Assigned(Anna, firstAid.Course, InThreeWeeks, otherPharmacy);
         var completed = Assigned(Anna, firstAid.Course, InThreeWeeks);
-        completed.Complete(CertificateId.From(Guid.CreateVersion7()), Earlier).IsSuccess.ShouldBeTrue();
+        (completed.Complete(CertificateId.From(Guid.CreateVersion7()), Earlier) is Unit).ShouldBeTrue();
         var cancelled = Assigned(Anna, privacy.Course, InThreeWeeks);
-        cancelled.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier).IsSuccess.ShouldBeTrue();
+        (cancelled.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier) is Unit).ShouldBeTrue();
 
         var result = await ListAsync(Anna);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<ComplianceMyAssignmentDto>).ShouldBeTrue();
         IReadOnlyList<ComplianceMyAssignmentDto> expected =
         [
             new ComplianceMyAssignmentDto(
@@ -294,7 +294,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Berta);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<ComplianceMyAssignmentDto>).ShouldBeTrue();
         result.Value.Items.ShouldHaveSingleItem().AssignmentId.ShouldBe(assignment.Id.Value);
     }
 
@@ -310,7 +310,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -324,7 +324,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -486,7 +486,7 @@ public class ListMyAssignmentsTests
 
         var result = await ListAsync(Anna);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         courses.ThumbnailQueries.ShouldBe(0);
         urls.ReceivedCalls().ShouldBeEmpty();
     }

@@ -42,7 +42,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var target = Target(id, assignmentId, user);
-        if (target.IsFailure) return Result<ComplianceAssignmentDto, ApiError>.Failure(target.Error).ToHttpResult();
+        if (target is ApiError error) return Result<ComplianceAssignmentDto, ApiError>.Failure(error).ToHttpResult();
 
         var (pharmacy, assignment, caller) = target.Value;
         return (await dispatcher.QueryAsync(
@@ -59,7 +59,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var target = Target(id, assignmentId, user);
-        if (target.IsFailure) return Refused(target.Error);
+        if (target is ApiError error) return Refused(error);
 
         // A body without a due date is not read as 0001-01-01 and then told the date is past.
         if (request.DueDate is not { } dueDate) return Refused(AssignmentFailures.DueDateMissing());
@@ -86,7 +86,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         CancellationToken cancellationToken)
     {
         var target = Target(id, assignmentId, user);
-        if (target.IsFailure) return Refused(target.Error);
+        if (target is ApiError error) return Refused(error);
 
         var (pharmacy, assignment, caller) = target.Value;
         return (await dispatcher.SendAsync(
@@ -104,13 +104,13 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         ClaimsPrincipal user)
     {
         var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue) return Failure(AssignmentFailures.IdentityIncomplete());
+        if (!caller.HasValue) return AssignmentFailures.IdentityIncomplete();
 
-        if (id == Guid.Empty) return Failure(AssignmentFailures.PharmacyNotFound(id));
+        if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id);
 
-        if (assignmentId == Guid.Empty) return Failure(AssignmentFailures.AssignmentNotFound(assignmentId));
+        if (assignmentId == Guid.Empty) return AssignmentFailures.AssignmentNotFound(assignmentId);
 
-        return Success((id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller.Value));
+        return (id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller.Value);
     }
 
     private static Results<Ok<Unit>, ProblemHttpResult> Refused(ApiError error) =>

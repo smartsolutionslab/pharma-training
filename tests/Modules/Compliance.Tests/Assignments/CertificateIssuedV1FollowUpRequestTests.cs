@@ -63,9 +63,9 @@ public class CertificateIssuedV1FollowUpRequestTests
     {
         var predecessor = Stored(RecurrenceInterval.Yearly);
         var issued = CertificateEvents.Issued(learner.Value, course.Value, IssuedAt);
-        predecessor.Complete(
+        (predecessor.Complete(
             CertificateId.From(issued.CertificateId),
-            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
         var followUp = predecessor.FollowUp(AssignmentId.New(), Timestamp.From(IssuedAt)).Value;
         store.Stored.Add(followUp);
 

@@ -28,14 +28,14 @@ public static class ComplianceAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var memberships = await members.ActiveMembershipsAsync(person, pharmacy, cancellationToken);
-        if (memberships.Count == 0) return Failure(AssignmentFailures.PharmacyNotFound(pharmacy.Value));
+        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy.Value);
 
         if (!memberships.All(membership => membership.Grants(capability)))
         {
-            return Failure(AssignmentFailures.CapabilityMissing());
+            return AssignmentFailures.CapabilityMissing();
         }
 
-        return Success(memberships[0]);
+        return memberships[0];
     }
 
     /// <summary>That the person has a membership in the pharmacy that has not ended, whatever its role; else not found (docs/adr/0003).</summary>
@@ -50,9 +50,9 @@ public static class ComplianceAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var memberships = await members.ActiveMembershipsAsync(person, pharmacy, cancellationToken);
-        if (memberships.Count == 0) return Failure(AssignmentFailures.PharmacyNotFound(pharmacy.Value));
+        if (memberships.Count == 0) return AssignmentFailures.PharmacyNotFound(pharmacy.Value);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -89,13 +89,13 @@ public static class ComplianceAccess
         Ensure.That(assignment).IsNotNull();
         Ensure.That(by).IsNotNull();
 
-        if (assignment.Learner != by) return Success(Unit.Value);
+        if (assignment.Learner != by) return Unit.Value;
 
         if (await AnotherHoldsAsync(members, by, pharmacy, Capability.AssignCourses, cancellationToken))
         {
-            return Failure(AssignmentFailures.OwnAssignment());
+            return AssignmentFailures.OwnAssignment();
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

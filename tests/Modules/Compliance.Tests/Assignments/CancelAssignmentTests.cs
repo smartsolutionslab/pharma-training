@@ -43,7 +43,7 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(assignment.Id);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         assignment.Status.ShouldBe(AssignmentStatus.Cancelled);
         var change = assignment.History.ShouldHaveSingleItem();
         change.Kind.ShouldBe(AssignmentChangeKind.Cancelled);
@@ -59,11 +59,11 @@ public class CancelAssignmentTests
     public async Task Withdrawing_again_succeeds_and_leaves_one_entry()
     {
         var assignment = await SeedAsync();
-        (await CancelAsync(assignment.Id)).IsSuccess.ShouldBeTrue();
+        ((await CancelAsync(assignment.Id)) is Unit).ShouldBeTrue();
 
         var again = await CancelAsync(assignment.Id);
 
-        again.IsSuccess.ShouldBeTrue();
+        (again is Unit).ShouldBeTrue();
         assignment.Status.ShouldBe(AssignmentStatus.Cancelled);
         assignment.History.ShouldHaveSingleItem().Kind.ShouldBe(AssignmentChangeKind.Cancelled);
     }
@@ -72,9 +72,9 @@ public class CancelAssignmentTests
     public async Task A_completed_assignment_cannot_be_withdrawn()
     {
         var assignment = await SeedAsync();
-        assignment.Complete(
+        (assignment.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
 
         var result = await CancelAsync(assignment.Id);
 
@@ -128,7 +128,7 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(own.Id);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         own.Status.ShouldBe(AssignmentStatus.Cancelled);
         own.History.ShouldHaveSingleItem().ChangedBy.ShouldBe(Manager);
         assignments.Commits.ShouldBe(1);
@@ -143,7 +143,7 @@ public class CancelAssignmentTests
 
         var result = await CancelAsync(own.Id, by: Bea);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is Unit).ShouldBeTrue();
         own.Status.ShouldBe(AssignmentStatus.Cancelled);
         own.History.ShouldHaveSingleItem().ChangedBy.ShouldBe(Bea);
     }

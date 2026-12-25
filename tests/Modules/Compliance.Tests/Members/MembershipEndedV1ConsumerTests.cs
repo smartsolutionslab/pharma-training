@@ -193,9 +193,9 @@ public class MembershipEndedV1ConsumerTests
         var membership = await ComplianceMembers.StartAsync(store, leaver, pharmacy, MembershipRole.Employee);
         var open = Seed(leaver, pharmacy);
         var completed = Seed(leaver, pharmacy);
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(Monday.AddHours(2))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(Monday.AddHours(2))) is Unit).ShouldBeTrue();
 
         await ConsumerOf(store).HandleAsync(
             MembershipEvents.Ended(membership.Value, leaver.Value, pharmacy.Value),

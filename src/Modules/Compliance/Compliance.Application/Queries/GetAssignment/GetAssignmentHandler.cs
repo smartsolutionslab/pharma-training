@@ -25,11 +25,11 @@ public sealed class GetAssignmentHandler(
             query.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var found = await assignments.ReadInPharmacyAsync(query.Pharmacy, query.Assignment, cancellationToken);
-        if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(query.Assignment.Value));
+        if (found is not { } foundValue) return AssignmentFailures.AssignmentNotFound(query.Assignment.Value);
 
-        return Success(found.Value.ToDto());
+        return foundValue.ToDto();
     }
 }

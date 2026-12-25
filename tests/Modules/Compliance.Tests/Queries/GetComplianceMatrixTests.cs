@@ -45,7 +45,7 @@ public class GetComplianceMatrixTests
 
         var result = await MatrixAsync(PersonId.From(Guid.CreateVersion7()));
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -57,7 +57,7 @@ public class GetComplianceMatrixTests
 
         var result = await MatrixAsync(Anna);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("compliance.capability-missing");
         result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -104,9 +104,9 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         var hygiene = Course("Hygiene");
         var anna = Assigned(Anna, hygiene, InThreeWeeks);
-        anna.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier).IsSuccess.ShouldBeTrue();
+        (anna.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier) is Unit).ShouldBeTrue();
         var berta = Assigned(Berta, hygiene, InThreeWeeks);
-        berta.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier).IsSuccess.ShouldBeTrue();
+        (berta.Cancel(Manager, ChangeReason.From("Versehentlich zugewiesen"), Earlier) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
@@ -143,18 +143,18 @@ public class GetComplianceMatrixTests
         await ComplianceMembers.EndAsync(members, membership, Berta, Pharmacy);
         var hygiene = Course("Hygiene");
         var firstAid = Course("Erste Hilfe");
-        Assigned(Anna, hygiene, InThreeWeeks).Cancel(
+        (Assigned(Anna, hygiene, InThreeWeeks).Cancel(
             Manager,
             ChangeReason.From("Versehentlich zugewiesen"),
-            Earlier).IsSuccess.ShouldBeTrue();
-        Assigned(Berta, hygiene, InThreeWeeks).Cancel(
+            Earlier) is Unit).ShouldBeTrue();
+        (Assigned(Berta, hygiene, InThreeWeeks).Cancel(
             Manager,
             ChangeReason.From("Versehentlich zugewiesen"),
-            Earlier).IsSuccess.ShouldBeTrue();
-        Assigned(Anna, firstAid, InThreeWeeks).Cancel(
+            Earlier) is Unit).ShouldBeTrue();
+        (Assigned(Anna, firstAid, InThreeWeeks).Cancel(
             Manager,
             ChangeReason.From("Versehentlich zugewiesen"),
-            Earlier).IsSuccess.ShouldBeTrue();
+            Earlier) is Unit).ShouldBeTrue();
         Assigned(Berta, firstAid, InThreeWeeks);
 
         var matrix = (await MatrixAsync(Manager)).Value;
@@ -219,13 +219,13 @@ public class GetComplianceMatrixTests
         inProgress.MarkStarted(Timestamp.From(new DateTimeOffset(2026, 10, 2, 8, 0, 0, TimeSpan.Zero)));
         var overdue = Assigned(Anna, Course("C überfällig"), new DateOnly(2026, 11, 22));
         var completed = Assigned(Anna, Course("D abgeschlossen"), InThreeWeeks);
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var completedLate = Assigned(Anna, Course("E verspätet"), new DateOnly(2026, 11, 1));
-        completedLate.Complete(
+        (completedLate.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 11, 4, 23, 30, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 11, 4, 23, 30, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
@@ -298,9 +298,9 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         var hygiene = Course("Hygiene");
         var first = Assigned(Anna, hygiene, new DateOnly(2026, 11, 25), recurrence: RecurrenceInterval.Yearly);
-        first.Complete(
+        (first.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 30, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 30, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var followUp = first.FollowUp(
             AssignmentId.New(),
             Timestamp.From(new DateTimeOffset(2026, 11, 20, 23, 31, 0, TimeSpan.Zero))).Value;
@@ -332,12 +332,12 @@ public class GetComplianceMatrixTests
         await TeamAsync();
         var hygiene = Course("Hygiene");
         var completed = Assigned(Anna, hygiene, InThreeWeeks);
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var reassignedAt = Timestamp.From(new DateTimeOffset(2026, 11, 12, 10, 0, 0, TimeSpan.Zero));
         var cancelled = Assigned(Anna, hygiene, InThreeWeeks, at: reassignedAt);
-        cancelled.Cancel(Manager, ChangeReason.From("Doppelt zugewiesen"), reassignedAt).IsSuccess.ShouldBeTrue();
+        (cancelled.Cancel(Manager, ChangeReason.From("Doppelt zugewiesen"), reassignedAt) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
@@ -439,17 +439,17 @@ public class GetComplianceMatrixTests
         Assigned(Anna, hygiene, InThreeWeeks);
         Assigned(Berta, hygiene, LastFriday);
         var completed = Assigned(Manager, hygiene, InThreeWeeks);
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         var expired = Assigned(
             Anna,
             firstAid,
             new DateOnly(2025, 10, 15),
             at: Timestamp.From(new DateTimeOffset(2025, 9, 1, 8, 0, 0, TimeSpan.Zero)));
-        expired.Complete(
+        (expired.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2025, 10, 1, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
@@ -492,11 +492,11 @@ public class GetComplianceMatrixTests
             hygiene,
             new DateOnly(2025, 12, 31),
             at: Timestamp.From(new DateTimeOffset(2025, 11, 1, 8, 0, 0, TimeSpan.Zero)));
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
             Timestamp.From(DateTimeOffset.Parse(
                 completedAt,
-                System.Globalization.CultureInfo.InvariantCulture))).IsSuccess.ShouldBeTrue();
+                System.Globalization.CultureInfo.InvariantCulture))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager, clock: new FakeTimeProvider(instant))).Value;
 
@@ -523,9 +523,9 @@ public class GetComplianceMatrixTests
             hygiene,
             new DateOnly(2026, 4, 30),
             at: Timestamp.From(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero)));
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 4, 1, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
@@ -600,11 +600,10 @@ public class GetComplianceMatrixTests
         PersonId[] learners = [Anna, Berta, Manager];
         foreach (var learner in learners)
         {
-            Assigned(learner, hygiene, InThreeWeeks)
+            (Assigned(learner, hygiene, InThreeWeeks)
                 .Complete(
                     CertificateId.From(Guid.CreateVersion7()),
-                    Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero)))
-                .IsSuccess.ShouldBeTrue();
+                    Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
         }
 
         var matrix = (await MatrixAsync(Manager)).Value;
@@ -631,9 +630,9 @@ public class GetComplianceMatrixTests
         var started = Assigned(Anna, firstAid, InThreeWeeks);
         started.MarkStarted(Timestamp.From(new DateTimeOffset(2026, 10, 2, 8, 0, 0, TimeSpan.Zero)));
         var completed = Assigned(Berta, firstAid, InThreeWeeks);
-        completed.Complete(
+        (completed.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))).IsSuccess.ShouldBeTrue();
+            Timestamp.From(new DateTimeOffset(2026, 11, 10, 10, 0, 0, TimeSpan.Zero))) is Unit).ShouldBeTrue();
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
@@ -806,7 +805,7 @@ public class GetComplianceMatrixTests
             course,
             new DateOnly(2026, 4, 30),
             at: Timestamp.From(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero)));
-        assignment.Complete(certificate, completedAt).IsSuccess.ShouldBeTrue();
+        (assignment.Complete(certificate, completedAt) is Unit).ShouldBeTrue();
         progress.Add(IssuedCertificate.Of(certificate, learner, course, version, completedAt));
     }
 
