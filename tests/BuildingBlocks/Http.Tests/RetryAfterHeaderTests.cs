@@ -102,7 +102,61 @@ public class RetryAfterHeaderTests
             out _).ShouldBeFalse("a refusal without its instant carries a refusedAt");
     }
 
+    [Fact]
+    public async Task A_union_result_with_a_value_answers_200_with_it()
+    {
+        var (response, body) = await RespondAsync(HttpMethods.Get, "/refusals/union");
+
+        response.StatusCode.ShouldBe((int)HttpStatusCode.OK);
+        JsonSerializer.Deserialize<string>(body).ShouldBe(RetryLaterEndpoints.Value);
+    }
+
+    [Fact]
+    public async Task A_created_union_result_answers_201_with_its_value_and_location()
+    {
+        var (response, body) = await RespondAsync(HttpMethods.Post, "/refusals/union");
+
+        response.StatusCode.ShouldBe((int)HttpStatusCode.Created);
+        response.Headers.Location.ToString().ShouldBe($"/refusals/{RetryLaterEndpoints.Value}");
+        JsonSerializer.Deserialize<string>(body).ShouldBe(RetryLaterEndpoints.Value);
+    }
+
+    [Fact]
+    public async Task A_union_result_with_nothing_to_return_answers_204_without_a_body()
+    {
+        var (response, body) = await RespondAsync(HttpMethods.Put, "/refusals/union");
+
+        response.StatusCode.ShouldBe((int)HttpStatusCode.NoContent);
+        body.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    public async Task A_union_result_refused_to_retry_later_answers_as_the_old_result_did(string method)
+    {
+        var (status, retryAfter, body) = await InvokeAsync(method, "/refusals/union-later");
+
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe("91", $"Retry-After of a {method} refused 90.2 seconds before it may be retried");
+        using var problem = JsonDocument.Parse(body);
+        problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
+        problem.RootElement.GetProperty("title").GetString().ShouldBe("Asked a moment ago; ask again later.");
+        problem.RootElement.GetProperty("refusedAt").GetDateTimeOffset().ShouldBe(Now);
+        problem.RootElement.GetProperty("retryAt").GetDateTimeOffset().ShouldBe(Now + RetryLaterEndpoints.Wait);
+    }
+
     private static async Task<(int Status, string RetryAfter, byte[] Body)> InvokeAsync(
+        string method,
+        string route)
+    {
+        var (response, body) = await RespondAsync(method, route);
+
+        return (response.StatusCode, response.Headers.RetryAfter.ToString(), body);
+    }
+
+    private static async Task<(HttpResponse Response, byte[] Body)> RespondAsync(
         string method,
         string route)
     {
@@ -124,6 +178,6 @@ public class RetryAfterHeaderTests
 
         await endpoint.RequestDelegate!(context);
 
-        return (context.Response.StatusCode, context.Response.Headers.RetryAfter.ToString(), response.ToArray());
+        return (context.Response, response.ToArray());
     }
 }

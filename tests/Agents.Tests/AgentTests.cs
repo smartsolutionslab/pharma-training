@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
@@ -234,6 +235,159 @@ public sealed class AgentTests
     }
 
     [Fact]
+    public async Task An_absent_answer_reaches_the_model_as_null()
+    {
+        using var caller = Caller();
+        using var model = new ToolCallingChatClient(
+            "longest_word",
+            new Dictionary<string, object?> { ["text"] = " ", ["atLeast"] = null });
+        await using var services = Services(model);
+        var dispatcher = services.GetRequiredService<RecordingDispatcher>();
+
+        var answer = await dispatcher.QueryAsync(
+            new AskAboutWords("Which word is the longest in ' '?"),
+            TestContext.Current.CancellationToken);
+
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: null");
+        dispatcher.Requests.ShouldContain(new LongestWord(" ", Option<int>.None));
+    }
+
+    [Fact]
+    public async Task An_optional_argument_is_offered_as_its_value_or_null_and_reaches_the_handler_when_given()
+    {
+        using var caller = Caller();
+        using var model = new ToolCallingChatClient(
+            "longest_word",
+            new Dictionary<string, object?> { ["text"] = "a bb cccc", ["atLeast"] = 2 });
+        await using var services = Services(model);
+        var dispatcher = services.GetRequiredService<RecordingDispatcher>();
+        var schema = DispatcherTool.For<LongestWord>(
+            dispatcher,
+            "Finds the longest word.").JsonSchema.GetProperty("properties").GetProperty("atLeast");
+
+        var answer = await dispatcher.QueryAsync(
+            new AskAboutWords("Which word of 'a bb cccc' is the longest?"),
+            TestContext.Current.CancellationToken);
+
+        ValueOrNull(schema).GetProperty("type").GetString().ShouldBe("integer");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: cccc");
+        dispatcher.Requests.ShouldContain(new LongestWord("a bb cccc", Option<int>.Some(2)));
+    }
+
+    [Fact]
+    public async Task An_omitted_optional_argument_is_refused_before_dispatch_and_the_model_is_told()
+    {
+        using var model = new ToolCallingChatClient(
+            "longest_word",
+            new Dictionary<string, object?> { ["text"] = "a bb cccc" });
+        await using var services = Services(model);
+        var dispatcher = services.GetRequiredService<RecordingDispatcher>();
+
+        var answer = await dispatcher.QueryAsync(
+            new AskAboutWords("Which word of 'a bb cccc' is the longest?"),
+            TestContext.Current.CancellationToken);
+
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: The arguments are not a LongestWord");
+        answer.Value.ShouldBeOfType<string>().ShouldContain("atLeast");
+        dispatcher.Requests.ShouldNotContain(request => request is LongestWord);
+    }
+
+    [Fact]
+    public void A_request_that_contains_itself_as_an_option_is_offered_with_a_schema_that_ends()
+    {
+        var dispatcher = WithoutHandlers();
+
+        var schema = DispatcherTool.For<Trail>(dispatcher, "Follows a trail.").JsonSchema;
+
+        var next = Resolved(schema, ValueOrNull(schema.GetProperty("properties").GetProperty("next")));
+        next.GetProperty("properties").GetProperty("step").GetProperty("type").GetString().ShouldBe("string");
+        References(schema).ShouldAllBe(reference => Resolves(schema, reference));
+    }
+
+    [Fact]
+    public void An_optional_record_with_repeated_properties_keeps_its_references_resolvable()
+    {
+        var dispatcher = WithoutHandlers();
+
+        var schema = DispatcherTool.For<MatchPair>(dispatcher, "Matches a pair.").JsonSchema;
+
+        var pair = Resolved(schema, ValueOrNull(schema.GetProperty("properties").GetProperty("pair")));
+        foreach (var item in new[] { "first", "second" })
+        {
+            var type = Resolved(schema, pair.GetProperty("properties").GetProperty(item))
+                .GetProperty("properties").GetProperty("name").GetProperty("type").GetString();
+            type.ShouldBe("string", item);
+        }
+
+        References(schema).ShouldAllBe(reference => Resolves(schema, reference));
+    }
+
+    [Fact]
+    public void A_request_with_an_option_inside_a_collection_cannot_become_a_tool()
+    {
+        var dispatcher = WithoutHandlers();
+
+        var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<Tally>(
+            dispatcher,
+            "Tallies the counts."));
+
+        refused.Message.ShouldContain("Tally has an Option inside a collection or dictionary at Counts");
+    }
+
+    [Fact]
+    public async Task An_optional_argument_with_a_constructor_default_is_still_required()
+    {
+        var dispatcher = WithoutHandlers();
+        var tool = DispatcherTool.For<Search>(dispatcher, "Searches.");
+        Dictionary<string, object?> arguments = new() { ["text"] = "invoices" };
+
+        var answer = await tool.InvokeAsync(
+            [with(arguments)],
+            TestContext.Current.CancellationToken);
+
+        var required = tool.JsonSchema.GetProperty("required").EnumerateArray().Select(name => name.GetString());
+        required.ShouldBe(["text", "limit"], ignoreOrder: true);
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("The arguments are not a Search");
+        dispatcher.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_request_with_a_collection_of_options_by_inheritance_cannot_become_a_tool()
+    {
+        var dispatcher = WithoutHandlers();
+
+        var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<Budget>(
+            dispatcher,
+            "Checks a budget."));
+
+        refused.Message.ShouldContain("Budget has an Option inside a collection or dictionary at Amounts");
+    }
+
+    [Fact]
+    public void A_request_with_a_list_of_inherited_collections_of_options_cannot_become_a_tool()
+    {
+        var dispatcher = WithoutHandlers();
+
+        var refused = Should.Throw<InvalidOperationException>(() => DispatcherTool.For<Ledger>(
+            dispatcher,
+            "Totals a ledger."));
+
+        refused.Message.ShouldContain("Ledger has an Option inside a collection or dictionary at Batches");
+    }
+
+    [Fact]
+    public void An_optional_enum_admits_its_names_and_null()
+    {
+        var dispatcher = WithoutHandlers();
+
+        var status = DispatcherTool.For<FindByStatus>(
+            dispatcher,
+            "Finds by status.").JsonSchema.GetProperty("properties").GetProperty("status");
+
+        ValueOrNull(status).GetProperty("enum").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Open", "Closed"]);
+    }
+
+    [Fact]
     public async Task A_caller_without_the_policy_of_the_endpoint_that_sends_a_tools_request_is_refused_through_the_agent_and_its_handler_never_runs()
     {
         using var caller = AgentCaller.SignedIn("visitor", AgentCaller.Sending<CountWords>(AgentCaller.ManagePolicy));
@@ -346,7 +500,73 @@ public sealed class AgentTests
             "developer",
             AgentCaller.Sending<CountWords>(),
             AgentCaller.Sending<ListWords>(),
+            AgentCaller.Sending<LongestWord>(),
             AgentCaller.Sending<BrowseWords>());
+
+    /// <summary>The value's schema of an optional property, which must be <c>anyOf: [value, {"type": "null"}]</c>.</summary>
+    private static JsonElement ValueOrNull(JsonElement property)
+    {
+        var choices = property.GetProperty("anyOf").EnumerateArray().ToList();
+        var nullType = "{\"type\":\"null\"}";
+        choices.Count.ShouldBe(2, property.GetRawText());
+        choices.ShouldContain(choice => choice.GetRawText() == nullType, property.GetRawText());
+        return choices.Single(choice => choice.GetRawText() != nullType);
+    }
+
+    /// <summary>The schema a node stands for: the node, or what its <c>$ref</c> points at in the tool's schema.</summary>
+    private static JsonElement Resolved(
+        JsonElement root,
+        JsonElement node) =>
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty("$ref", out var reference) ? Pointed(
+            root,
+            reference.GetString()!)!.Value : node;
+
+    private static bool Resolves(
+        JsonElement root,
+        string reference) => Pointed(root, reference) is not null;
+
+    /// <summary>The node a local JSON pointer (<c>#/properties/first</c>) names, or null when it names none.</summary>
+    private static JsonElement? Pointed(
+        JsonElement root,
+        string reference)
+    {
+        if (!reference.StartsWith('#')) return null;
+
+        var node = root;
+        foreach (var segment in reference[1..].Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = segment.Replace(
+                "~1",
+                "/",
+                StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
+            if (node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var child))
+            {
+                node = child;
+            }
+            else if (node.ValueKind == JsonValueKind.Array && int.TryParse(
+                name,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var index) && index < node.GetArrayLength())
+            {
+                node = node[index];
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return node;
+    }
+
+    /// <summary>Every <c>$ref</c> in a schema.</summary>
+    private static IEnumerable<string> References(JsonElement node) => node.ValueKind switch
+    {
+        JsonValueKind.Object => node.EnumerateObject().SelectMany(property =>
+            property.Name == "$ref" && property.Value.ValueKind == JsonValueKind.String ? [property.Value.GetString()!] : References(property.Value)),
+        JsonValueKind.Array => node.EnumerateArray().SelectMany(References),
+        _ => [],
+    };
 
     /// <summary>What the host provides, with the stand-in model and a dispatcher that keeps what it sends.</summary>
     private static ServiceProvider Services(IChatClient model) =>
@@ -359,5 +579,6 @@ public sealed class AgentTests
             .AddScoped<IQueryHandler<CountWords, Result<int>>, CountWordsHandler>()
             .AddScoped<IQueryHandler<ListWords, Result<PagedResult<string>>>, ListWordsHandler>()
             .AddScoped<IQueryHandler<BrowseWords, Result<PagedResult<string>>>, BrowseWordsHandler>()
+            .AddScoped<IQueryHandler<LongestWord, Result<Option<string>, ApiError>>, LongestWordHandler>()
             .BuildServiceProvider();
 }
