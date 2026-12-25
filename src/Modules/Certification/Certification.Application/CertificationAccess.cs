@@ -28,10 +28,10 @@ public static class CertificationAccess
         Ensure.That(pharmacy).IsNotNull();
 
         var roles = await memberships.ActiveRolesAsync(person, pharmacy, cancellationToken);
-        if (roles.Count == 0) return Failure(ExportFailures.PharmacyNotFound(pharmacy.Value));
+        if (roles.Count == 0) return ExportFailures.PharmacyNotFound(pharmacy.Value);
 
-        if (!roles.All(role => role.Grants(capability))) return Failure(ExportFailures.CapabilityMissing());
+        if (!roles.All(role => role.Grants(capability))) return ExportFailures.CapabilityMissing();
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

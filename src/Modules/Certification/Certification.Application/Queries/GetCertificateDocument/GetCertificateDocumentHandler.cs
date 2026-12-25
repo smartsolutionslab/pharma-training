@@ -26,21 +26,21 @@ public sealed class GetCertificateDocumentHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
+        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
 
         // The empty Guid is no certificate; it is not found like any other.
-        if (query.CertificateId == Guid.Empty) return Failure(CertificateFailures.NotFound(query.CertificateId));
+        if (query.CertificateId == Guid.Empty) return CertificateFailures.NotFound(query.CertificateId);
 
         var found = await certificates.FindAsync(CertificateId.From(query.CertificateId), cancellationToken);
         if (!found.HasValue || found.Value.Holder != PersonId.From(query.Caller))
         {
-            return Failure(CertificateFailures.NotFound(query.CertificateId));
+            return CertificateFailures.NotFound(query.CertificateId);
         }
 
         var certificate = found.Value;
         if (certificate.Document != DocumentState.Stored || certificate.DocumentLocation is null)
         {
-            return Failure(CertificateFailures.DocumentNotReady(query.CertificateId));
+            return CertificateFailures.DocumentNotReady(query.CertificateId);
         }
 
         var url = await urls.CreateReadUrlAsync(
@@ -48,6 +48,6 @@ public sealed class GetCertificateDocumentHandler(
             BlobUrlLifetime.From(UrlLifetime),
             BlobReadHeaders.Inline(CertificateDocuments.ContentType),
             cancellationToken);
-        return Success(url.ToDto());
+        return url.ToDto();
     }
 }

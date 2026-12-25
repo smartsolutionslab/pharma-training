@@ -32,7 +32,7 @@ public class SetRetentionPeriodTests
 
         var result = await HandleAsync(7);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         retention.Stored[pharmacy].Period.ShouldBe(RetentionPeriod.From(7));
     }
 
@@ -44,7 +44,7 @@ public class SetRetentionPeriodTests
         await HandleAsync(7);
         var result = await HandleAsync(3);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         retention.Stored.ShouldHaveSingleItem().Value.Period.ShouldBe(RetentionPeriod.From(3));
     }
 
@@ -148,7 +148,7 @@ public class SetRetentionPeriodTests
 
         var result = await HandleAsync(years);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         retention.Stored[pharmacy].Period.ShouldBe(RetentionPeriod.From(years));
     }
 
@@ -242,7 +242,7 @@ public class SetRetentionPeriodTests
 
         var result = await HandleAsync(7);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
 
@@ -335,7 +335,7 @@ public class SetRetentionPeriodTests
         HttpStatusCode status,
         string code)
     {
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe(code);
         result.Error.Status.ShouldBe(status);
         retention.Stored.ShouldBeEmpty();

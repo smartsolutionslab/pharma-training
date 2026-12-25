@@ -15,7 +15,7 @@ public class ExportPeriodTests
     {
         var period = ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30));
 
-        period.IsSuccess.ShouldBeTrue();
+        (period is ExportPeriod).ShouldBeTrue();
         period.Value.From.ShouldBe(CalendarDate.From(new DateOnly(2025, 5, 1)));
         period.Value.To.ShouldBe(CalendarDate.From(new DateOnly(2025, 6, 30)));
     }
@@ -23,20 +23,20 @@ public class ExportPeriodTests
     [Fact]
     public void A_single_day_is_a_period()
     {
-        ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 5, 1)).IsSuccess.ShouldBeTrue();
+        (ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 5, 1)) is ExportPeriod).ShouldBeTrue();
     }
 
     [Fact]
     public void Exactly_five_years_is_a_period()
     {
         ExportPeriod.MaxYears.ShouldBe(5);
-        ExportPeriod.Of(new DateOnly(2021, 1, 1), new DateOnly(2026, 1, 1)).IsSuccess.ShouldBeTrue();
+        (ExportPeriod.Of(new DateOnly(2021, 1, 1), new DateOnly(2026, 1, 1)) is ExportPeriod).ShouldBeTrue();
     }
 
     [Fact]
     public void Five_years_from_a_leap_day_end_on_the_last_day_of_february()
     {
-        ExportPeriod.Of(new DateOnly(2020, 2, 29), new DateOnly(2025, 2, 28)).IsSuccess.ShouldBeTrue();
+        (ExportPeriod.Of(new DateOnly(2020, 2, 29), new DateOnly(2025, 2, 28)) is ExportPeriod).ShouldBeTrue();
         ShouldBeInvalid(ExportPeriod.Of(new DateOnly(2020, 2, 29), new DateOnly(2025, 3, 1)));
     }
 
@@ -90,7 +90,7 @@ public class ExportPeriodTests
 
     private static void ShouldBeInvalid(Result<ExportPeriod, ApiError> period)
     {
-        period.IsFailure.ShouldBeTrue();
+        (period is ApiError).ShouldBeTrue();
         period.Error.Code.ShouldBe("certification.invalid-export-period");
         period.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
     }

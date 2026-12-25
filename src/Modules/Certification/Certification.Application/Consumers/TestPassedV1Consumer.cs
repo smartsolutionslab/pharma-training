@@ -52,7 +52,7 @@ public sealed partial class TestPassedV1Consumer(
         }
 
         var holderName = await memberships.FindHolderNameAsync(person, cancellationToken);
-        if (!holderName.HasValue)
+        if (holderName is not { } holderNameValue)
         {
             throw new InvalidOperationException($"No membership of person {person} has arrived yet to name the holder of attempt {attempt}.");
         }
@@ -60,12 +60,12 @@ public sealed partial class TestPassedV1Consumer(
         var course = message.ToCourseId();
         var versionId = message.ToCourseVersionId();
         var stored = await courseVersions.FindAsync(versionId, cancellationToken);
-        if (!stored.HasValue)
+        if (stored is not { } storedValue)
         {
             throw new InvalidOperationException($"Course version {versionId} of attempt {attempt} has not arrived yet.");
         }
 
-        var version = stored.Value;
+        var version = storedValue;
         if (version.Course != course)
         {
             throw new InvalidOperationException(
@@ -76,7 +76,7 @@ public sealed partial class TestPassedV1Consumer(
             CertificateId.New(),
             attempt,
             person,
-            holderName.Value,
+            holderNameValue,
             course,
             versionId,
             version.Title,

@@ -63,7 +63,7 @@ internal sealed class InMemoryMembershipStore : IMembershipStore, ICertification
         return Task.FromResult(roles);
     }
 
-    public Task<Option<HolderName>> FindHolderNameAsync(
+    public Task<HolderName?> FindHolderNameAsync(
         PersonId person,
         CancellationToken cancellationToken) =>
         Task.FromResult(Memberships
@@ -71,8 +71,8 @@ internal sealed class InMemoryMembershipStore : IMembershipStore, ICertification
             .OrderByDescending(membership => membership.StartedAt.Value)
             .ThenByDescending(membership => membership.Id.Value)
             .FirstOrDefault() is { HolderName: { } name }
-            ? Option<HolderName>.Some(name)
-            : Option<HolderName>.None);
+            ? (HolderName?)name
+            : (HolderName?)null);
 
     public Task<IReadOnlyList<Membership>> OfPersonAsync(
         PersonId person,

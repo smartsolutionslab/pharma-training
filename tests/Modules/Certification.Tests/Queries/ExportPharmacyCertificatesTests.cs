@@ -116,7 +116,7 @@ public class ExportPharmacyCertificatesTests
 
         var export = await HandleAsync(manager.Value);
 
-        export.IsSuccess.ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
+        (export is CertificateExportArchive).ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class ExportPharmacyCertificatesTests
 
         var export = await HandleAsync(manager.Value);
 
-        export.IsSuccess.ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
+        (export is CertificateExportArchive).ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
     }
 
     [Theory]
@@ -194,7 +194,7 @@ public class ExportPharmacyCertificatesTests
             new DateOnly(2025, 1, 1));
         var export = await HandleAsync(exportPharmacyCertificates);
 
-        export.IsSuccess.ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
+        (export is CertificateExportArchive).ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
     }
 
     [Fact]
@@ -643,7 +643,7 @@ public class ExportPharmacyCertificatesTests
     private async Task<List<CertificateId>> ExportedAsync(ExportPharmacyCertificates query)
     {
         var export = await HandleAsync(query);
-        export.IsSuccess.ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
+        (export is CertificateExportArchive).ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
         blobs.Reads.ShouldBeEmpty("the handler only chooses the certificates; the archive reads their PDFs as it writes them");
         return export.Value.Certificates.Select(certificate => certificate.Id).ToList();
     }
@@ -719,7 +719,7 @@ public class ExportPharmacyCertificatesTests
         HttpStatusCode status,
         string code)
     {
-        export.IsFailure.ShouldBeTrue(export.IsSuccess ? $"exported {export.Value.Certificates.Count} certificates" : string.Empty);
+        (export is ApiError).ShouldBeTrue(export.IsSuccess ? $"exported {export.Value.Certificates.Count} certificates" : string.Empty);
         export.Error.Code.ShouldBe(code);
         export.Error.Status.ShouldBe(status);
         blobs.Reads.ShouldBeEmpty("nothing is read from blob storage for a refused caller");

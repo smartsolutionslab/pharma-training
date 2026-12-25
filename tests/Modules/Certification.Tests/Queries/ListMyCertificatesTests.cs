@@ -29,7 +29,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue(listed.IsFailure ? listed.Error.Code : string.Empty);
+        (listed is PagedResult<HeldCertificateDto>).ShouldBeTrue(listed.IsFailure ? listed.Error.Code : string.Empty);
         listed.Value.Items.Select(item => item.CertificateId).ShouldBe([mine.Id.Value]);
         listed.Value.TotalCount.ShouldBe(1);
         listed.Value.Page.ShouldBe(1);
@@ -88,7 +88,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.IsSuccess.ShouldBeTrue();
+        (listed is PagedResult<HeldCertificateDto>).ShouldBeTrue();
         listed.Value.Items.ShouldBeEmpty();
         listed.Value.TotalCount.ShouldBe(0);
     }
@@ -159,7 +159,7 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(Guid.Empty, Page.First, PageSize.Default);
 
-        listed.IsFailure.ShouldBeTrue();
+        (listed is ApiError).ShouldBeTrue();
         listed.Error.Code.ShouldBe("certification.identity-incomplete");
         listed.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }

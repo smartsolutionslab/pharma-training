@@ -48,16 +48,16 @@ public static class CertificateExportIndex
     /// Where the certificate's PDF lies in blob storage: none while it is pending, and none for a row marked stored without a
     /// location, which the domain never writes; the index lists such a certificate as pending and the archive leaves it out alike.
     /// </summary>
-    public static Option<BlobName> StoredPdfOf(Certificate certificate)
+    public static BlobName? StoredPdfOf(Certificate certificate)
     {
         Ensure.That(certificate).IsNotNull();
 
         if (certificate.Document == DocumentState.Stored && certificate.DocumentLocation is not null)
         {
-            return Option<BlobName>.Some(BlobName.From(certificate.DocumentLocation.Value));
+            return BlobName.From(certificate.DocumentLocation.Value);
         }
 
-        return Option<BlobName>.None;
+        return null;
     }
 
     public static byte[] Write(IReadOnlyList<Certificate> certificates)

@@ -58,7 +58,7 @@ public sealed partial class PurgeErasedCertificatesHandler(
             }
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     private async Task PurgeAsync(

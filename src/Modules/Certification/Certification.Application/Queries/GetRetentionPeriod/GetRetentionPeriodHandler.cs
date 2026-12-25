@@ -21,10 +21,10 @@ public sealed class GetRetentionPeriodHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
+        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty) return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
+        if (query.PharmacyId == Guid.Empty) return ExportFailures.PharmacyNotFound(query.PharmacyId);
 
         var pharmacy = PharmacyId.From(query.PharmacyId);
         var access = await CertificationAccess.RequireAsync(
@@ -33,8 +33,8 @@ public sealed class GetRetentionPeriodHandler(
             pharmacy,
             Capability.ManageRetention,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
-        return Success((await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto());
+        return (await retention.FindAsync(pharmacy, cancellationToken)).ToCertificationRetentionPeriodDto();
     }
 }

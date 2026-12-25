@@ -23,34 +23,34 @@ public sealed class CertificateStore(CertificationDbContext context) : ICertific
         CancellationToken cancellationToken) =>
         context.Set<Certificate>().AnyAsync(certificate => certificate.Id == id, cancellationToken);
 
-    public async Task<Option<Certificate>> LoadAsync(
+    public async Task<Certificate?> LoadAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
             cancellationToken) is { } certificate
-            ? Option<Certificate>.Some(certificate)
-            : Option<Certificate>.None;
+            ? certificate
+            : null;
 
-    public async Task<Option<Certificate>> FindAsync(
+    public async Task<Certificate?> FindAsync(
         CertificateId id,
         CancellationToken cancellationToken) =>
         await context.Set<Certificate>().AsNoTracking().SingleOrDefaultAsync(
             certificate => certificate.Id == id,
             cancellationToken) is { } certificate
-            ? Option<Certificate>.Some(certificate)
-            : Option<Certificate>.None;
+            ? certificate
+            : null;
 
-    public async Task<Option<Certificate>> FindByVerificationCodeAsync(
+    public async Task<Certificate?> FindByVerificationCodeAsync(
         VerificationCode code,
         CancellationToken cancellationToken)
     {
         var certificate = await context.Set<Certificate>()
             .AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.VerificationCode == code, cancellationToken);
-        if (certificate is null) return Option<Certificate>.None;
+        if (certificate is null) return null;
 
-        return Option<Certificate>.Some(certificate);
+        return certificate;
     }
 
     public async Task<IReadOnlyList<Certificate>> IssuedInPharmacyAsync(

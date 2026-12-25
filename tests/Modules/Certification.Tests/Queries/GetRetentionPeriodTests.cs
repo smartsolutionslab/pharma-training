@@ -28,7 +28,7 @@ public class GetRetentionPeriodTests
 
         var result = await HandleAsync(pharmacy.Value, manager.Value);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is CertificationRetentionPeriodDto).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         result.Value.ShouldBe(new CertificationRetentionPeriodDto(5, true));
     }
 
@@ -42,7 +42,7 @@ public class GetRetentionPeriodTests
 
         var result = await HandleAsync(pharmacy.Value, manager.Value);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is CertificationRetentionPeriodDto).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         result.Value.ShouldBe(new CertificationRetentionPeriodDto(years, false));
     }
 
@@ -106,7 +106,7 @@ public class GetRetentionPeriodTests
         HttpStatusCode status,
         string code)
     {
-        result.IsFailure.ShouldBeTrue(result.IsSuccess ? $"answered {result.Value}" : string.Empty);
+        (result is ApiError).ShouldBeTrue(result.IsSuccess ? $"answered {result.Value}" : string.Empty);
         result.Error.Code.ShouldBe(code);
         result.Error.Status.ShouldBe(status);
     }

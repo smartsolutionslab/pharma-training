@@ -21,12 +21,12 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICertifi
 
     public void Add(CourseVersion version) => added.Add(version);
 
-    public Task<Option<CourseVersion>> FindAsync(
+    public Task<CourseVersion?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version) is { } found
-            ? Option<CourseVersion>.Some(found)
-            : Option<CourseVersion>.None);
+            ? (CourseVersion?)found
+            : (CourseVersion?)null);
 
     public Task PublishAsync(IntegrationEvent integrationEvent) => Task.CompletedTask;
 

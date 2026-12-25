@@ -19,12 +19,12 @@ public sealed class CourseVersionStore(CertificationDbContext context) : ICourse
 
     public void Add(CourseVersion version) => context.Add(version);
 
-    public async Task<Option<CourseVersion>> FindAsync(
+    public async Task<CourseVersion?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>().AsNoTracking().SingleOrDefaultAsync(
             stored => stored.Id == version,
             cancellationToken) is { } found
-            ? Option<CourseVersion>.Some(found)
-            : Option<CourseVersion>.None;
+            ? found
+            : null;
 }

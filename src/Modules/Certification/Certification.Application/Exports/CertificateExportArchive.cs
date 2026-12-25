@@ -68,13 +68,13 @@ public sealed class CertificateExportArchive
         foreach (var certificate in Certificates)
         {
             var pdf = CertificateExportIndex.StoredPdfOf(certificate);
-            if (!pdf.HasValue) continue;
+            if (pdf is not { } pdfValue) continue;
 
             var entry = archive.CreateEntry(
                 CertificateExportIndex.EntryNameFor(certificate.Id),
                 CompressionLevel.Fastest);
             entry.LastWriteTime = certificate.IssuedAt.Value;
-            await using var blob = await blobs.OpenReadAsync(pdf.Value, cancellationToken);
+            await using var blob = await blobs.OpenReadAsync(pdfValue, cancellationToken);
             await using var content = await entry.OpenAsync(cancellationToken);
             await blob.CopyToAsync(content, cancellationToken);
         }

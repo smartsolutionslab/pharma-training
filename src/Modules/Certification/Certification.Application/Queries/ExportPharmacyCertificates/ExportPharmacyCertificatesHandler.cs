@@ -34,10 +34,10 @@ public sealed class ExportPharmacyCertificatesHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Caller == Guid.Empty) return Failure(CertificateFailures.IdentityIncomplete());
+        if (query.Caller == Guid.Empty) return CertificateFailures.IdentityIncomplete();
 
         // The empty Guid is no pharmacy; nobody is a member of it.
-        if (query.PharmacyId == Guid.Empty) return Failure(ExportFailures.PharmacyNotFound(query.PharmacyId));
+        if (query.PharmacyId == Guid.Empty) return ExportFailures.PharmacyNotFound(query.PharmacyId);
 
         var pharmacy = PharmacyId.From(query.PharmacyId);
         var access = await CertificationAccess.RequireAsync(
@@ -46,10 +46,10 @@ public sealed class ExportPharmacyCertificatesHandler(
             pharmacy,
             Capability.ExportCertificates,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var period = ExportPeriod.Of(query.From, query.To);
-        if (period.IsFailure) return Failure(period.Error);
+        if (period is ApiError periodError) return periodError;
 
         // Retention (#53, docs/adr/0034) is applied in the query, before the limit is counted: a certificate the pharmacy
         // no longer keeps neither appears in the export nor makes it too large.
@@ -67,8 +67,8 @@ public sealed class ExportPharmacyCertificatesHandler(
             keptFor,
             CertificateExportArchive.MaxCertificates + 1,
             cancellationToken);
-        if (chosen.Count > CertificateExportArchive.MaxCertificates) return Failure(ExportFailures.TooLarge());
+        if (chosen.Count > CertificateExportArchive.MaxCertificates) return ExportFailures.TooLarge();
 
-        return Success(new CertificateExportArchive(period.Value, chosen, blobs));
+        return new CertificateExportArchive(period.Value, chosen, blobs);
     }
 }

@@ -39,7 +39,7 @@ public class GetCertificateDocumentTests
         var document = await HandleAsync(certificate.Id.Value, holder.Value);
 
         var expected = UrlFor(BlobName.From("certificates/2027/03/anna.pdf"));
-        document.IsSuccess.ShouldBeTrue(document.IsFailure ? document.Error.Code : string.Empty);
+        (document is CertificationDocumentUrlDto).ShouldBeTrue(document.IsFailure ? document.Error.Code : string.Empty);
         document.Value.ShouldBe(new CertificationDocumentUrlDto(expected.Url, expected.ExpiresAt));
         await urls.Received(1).CreateReadUrlAsync(
             BlobName.From("certificates/2027/03/anna.pdf"),
@@ -139,7 +139,7 @@ public class GetCertificateDocumentTests
         HttpStatusCode status,
         string code)
     {
-        document.IsFailure.ShouldBeTrue();
+        (document is ApiError).ShouldBeTrue();
         document.Error.Code.ShouldBe(code);
         document.Error.Status.ShouldBe(status);
         urls.ReceivedCalls().ShouldBeEmpty("nothing is signed for a refused caller");

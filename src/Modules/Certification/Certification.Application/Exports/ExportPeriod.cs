@@ -35,9 +35,9 @@ public sealed record ExportPeriod
     {
         if (from is not { } first || to is not { } last || last < first || last > first.AddYears(MaxYears))
         {
-            return Failure(ExportFailures.InvalidPeriod());
+            return ExportFailures.InvalidPeriod();
         }
 
-        return Success(new ExportPeriod(CalendarDate.From(first), CalendarDate.From(last)));
+        return new ExportPeriod(CalendarDate.From(first), CalendarDate.From(last));
     }
 }

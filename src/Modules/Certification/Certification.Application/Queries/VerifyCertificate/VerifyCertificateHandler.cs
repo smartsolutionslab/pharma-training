@@ -19,12 +19,12 @@ public sealed class VerifyCertificateHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (!VerificationCode.TryFrom(query.Code, out var code)) return Failure(VerificationFailures.NotVerifiable());
+        if (!VerificationCode.TryFrom(query.Code, out var code)) return VerificationFailures.NotVerifiable();
 
         var certificate = await certificates.FindByVerificationCodeAsync(code, cancellationToken);
-        if (!certificate.HasValue) return Failure(VerificationFailures.NotVerifiable());
+        if (certificate is not { } certificateValue) return VerificationFailures.NotVerifiable();
 
         var today = Timestamp.From(time.GetUtcNow()).DayInGermany();
-        return Success(certificate.Value.ToVerificationDto(today));
+        return certificateValue.ToVerificationDto(today);
     }
 }
