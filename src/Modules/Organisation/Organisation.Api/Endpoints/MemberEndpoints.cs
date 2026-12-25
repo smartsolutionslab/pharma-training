@@ -27,21 +27,17 @@ public sealed class MemberEndpoints : IEndpoint
             "/pharmacies/{id:guid}/members",
             async (Guid id, Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<PagedResult<PharmacyMemberDto>, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
                 // An empty id names nothing: answered as not found, as the other pharmacy endpoints do, before its factory would refuse it.
-                if (id == Guid.Empty)
-                {
-                    return Result<PagedResult<PharmacyMemberDto>, ApiError>.Failure(PharmacyFailures.NotFound(id)).ToHttpResult();
-                }
+                if (id == Guid.Empty) return PharmacyFailures.NotFound(id).ToProblem();
 
                 var query = new ListPharmacyMembers(
                     id.ToPharmacyId(),
-                    person.Value,
+                    person,
                     page ?? Page.First,
                     pageSize ?? PageSize.Default);
                 return (await dispatcher.QueryAsync(query, cancellationToken)).ToHttpResult();
@@ -51,20 +47,14 @@ public sealed class MemberEndpoints : IEndpoint
             "/pharmacies/{id:guid}/members/{membershipId:guid}",
             async (Guid id, Guid membershipId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
-                if (Unknown(
-                    id,
-                    membershipId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
 
-                var command = new EndMembership(id.ToPharmacyId(), membershipId.ToMembershipId(), person.Value);
+                var command = new EndMembership(id.ToPharmacyId(), membershipId.ToMembershipId(), person);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
@@ -72,34 +62,22 @@ public sealed class MemberEndpoints : IEndpoint
             "/pharmacies/{id:guid}/members/{membershipId:guid}",
             async (Guid id, Guid membershipId, ChangeOrganisationMembershipRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<Unit, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
                 // The enums' converters also read numbers, so an undefined one is the caller's mistake, never a mapping's bug.
-                if (!Enum.IsDefined(request.JobFunction))
-                {
-                    return Result<Unit, ApiError>.Failure(PharmacyFailures.InvalidJobFunction()).ToHttpResult();
-                }
+                if (!Enum.IsDefined(request.JobFunction)) return PharmacyFailures.InvalidJobFunction().ToProblem();
 
-                if (!Enum.IsDefined(request.Role))
-                {
-                    return Result<Unit, ApiError>.Failure(PharmacyFailures.InvalidMembershipRole()).ToHttpResult();
-                }
+                if (!Enum.IsDefined(request.Role)) return PharmacyFailures.InvalidMembershipRole().ToProblem();
 
-                if (Unknown(
-                    id,
-                    membershipId) is { } unknown)
-                {
-                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
-                }
+                if (Unknown(id, membershipId) is { } unknown) return unknown.ToProblem();
 
                 var command = new ChangeMembership(
                     id.ToPharmacyId(),
                     membershipId.ToMembershipId(),
-                    person.Value,
+                    person,
                     request.JobFunction.ToDomain(),
                     request.Role.ToDomain());
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();

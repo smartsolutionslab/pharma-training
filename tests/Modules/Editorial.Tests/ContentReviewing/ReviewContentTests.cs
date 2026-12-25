@@ -23,7 +23,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = ContentReviewVersions.WithTextChapters("Händehygiene", "Flächen");
-        version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
         var chapters = ContentReviewVersions.TextChapterIds(version);
         using var model = new FakeChatClient(Answer(
@@ -35,8 +35,8 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ReviewedChapterIds.ShouldBe([chapters[0].Value, chapters[1].Value]);
+        (result is EditorialContentReviewDto).ShouldBeTrue();
+        result.ShouldSucceed().ReviewedChapterIds.ShouldBe([chapters[0].Value, chapters[1].Value]);
         IReadOnlyList<EditorialContentHintDto> expected =
         [
             new EditorialContentHintDto(chapters[0].Value, EditorialContentHintKind.Gap, "Schritt 3 fehlt."),
@@ -49,9 +49,9 @@ public class ReviewContentTests
                 EditorialContentHintKind.Contradiction,
                 "„täglich“ widerspricht Kapitel „Händehygiene“."),
         ];
-        result.Value.Hints.ShouldBe(expected);
-        result.Value.LeftOutChapterIds.ShouldBe([version.Chapters[2].Id.Value]);
-        result.Value.TruncatedChapterIds.ShouldBeEmpty();
+        result.ShouldSucceed().Hints.ShouldBe(expected);
+        result.ShouldSucceed().LeftOutChapterIds.ShouldBe([version.Chapters[2].Id.Value]);
+        result.ShouldSucceed().TruncatedChapterIds.ShouldBeEmpty();
         model.Requests.ShouldHaveSingleItem();
     }
 
@@ -67,15 +67,15 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.ReviewedChapterIds.ShouldBe([ids[0].Value, ids[2].Value]);
+        result.ShouldSucceed();
+        result.ShouldSucceed().ReviewedChapterIds.ShouldBe([ids[0].Value, ids[2].Value]);
         IReadOnlyList<EditorialContentHintDto> expected =
         [
             new EditorialContentHintDto(ids[2].Value, EditorialContentHintKind.Gap, "Seite 2 fehlt."),
         ];
-        result.Value.Hints.ShouldBe(expected);
-        result.Value.LeftOutChapterIds.ShouldBe([ids[1].Value, ids[3].Value]);
-        result.Value.TruncatedChapterIds.ShouldBe([ids[2].Value]);
+        result.ShouldSucceed().Hints.ShouldBe(expected);
+        result.ShouldSucceed().LeftOutChapterIds.ShouldBe([ids[1].Value, ids[3].Value]);
+        result.ShouldSucceed().TruncatedChapterIds.ShouldBe([ids[2].Value]);
         model.Requests.ShouldHaveSingleItem();
     }
 
@@ -93,7 +93,7 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is EditorialContentReviewDto).ShouldBeTrue();
         Snapshot.Of(version).ShouldBe(before);
         version.DomainEvents.Count.ShouldBe(eventsBefore.Count);
         for (var index = 0; index < eventsBefore.Count; index++)
@@ -118,9 +118,9 @@ public class ReviewContentTests
 
         foreach (var result in new[] { unknown, empty })
         {
-            result.IsFailure.ShouldBeTrue();
-            result.Error.Code.ShouldBe("editorial.course-version-not-found");
-            result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+            result.ShouldBeRefused();
+            result.ShouldBeRefused().Code.ShouldBe("editorial.course-version-not-found");
+            result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
         }
 
         model.Requests.ShouldBeEmpty();
@@ -131,7 +131,7 @@ public class ReviewContentTests
     {
         var store = new InMemoryCourseVersionStore();
         var version = Draft();
-        version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
         store.Stored.Add(version);
         using var model = new FakeChatClient(Sound(1));
 
@@ -139,9 +139,9 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.no-text-chapters-to-review");
-        result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.no-text-chapters-to-review");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Conflict);
         model.Requests.ShouldBeEmpty();
     }
 
@@ -157,9 +157,9 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.ai-review-malformed");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.ai-review-malformed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadGateway);
     }
 
     [Theory]
@@ -176,9 +176,9 @@ public class ReviewContentTests
             new ReviewContent(version.Id.Value),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("editorial.ai-review-malformed");
-        result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe("editorial.ai-review-malformed");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.BadGateway);
     }
 
     [Fact]

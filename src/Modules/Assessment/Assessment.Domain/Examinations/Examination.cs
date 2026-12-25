@@ -17,31 +17,45 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     {
     }
 
-    public LearningSessionId Session { get; private set; } = null!;
+    public LearningSessionId Session
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
-    public PersonId Learner { get; private set; } = null!;
+    public PersonId Learner
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
-    public CourseId Course { get; private set; } = null!;
+    public CourseId Course
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
-    public CourseVersionId CourseVersion { get; private set; } = null!;
+    public CourseVersionId CourseVersion
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
     public ExaminationStatus Status { get; private set; }
 
-    /// <summary>When the examination was last exhausted; null until it first is. A completion published after it unlocks (docs/adr/0012).</summary>
-    public Timestamp? ExhaustedAt { get; private set; }
+    /// <summary>When the examination was last exhausted; <see cref="NeverExhausted"/> until it first is. A completion published after it unlocks (docs/adr/0012).</summary>
+    public LastExhaustion ExhaustedAt { get; private set; } = new NeverExhausted();
 
     public IReadOnlyList<TestAttempt> Attempts => attempts;
 
     /// <summary>The open attempt, or none.</summary>
-    public Option<TestAttempt> CurrentAttempt => OpenAttempt is { } open ? Option<TestAttempt>.Some(open) : Option<TestAttempt>.None;
+    public TestAttempt? CurrentAttempt => attempts.LastOrDefault(attempt => attempt.State is AttemptOpen);
 
     /// <summary>The attempts since the examination was opened or last unlocked, oldest first, the open one included.</summary>
     public IReadOnlyList<TestAttempt> AttemptsSinceUnlock => attemptsSinceUnlock;
 
     /// <summary>Every chapter failed since the last unlock, once the examination is exhausted; none otherwise.</summary>
     public IReadOnlyList<ChapterId> ChaptersToRelearn { get; private set; } = [];
-
-    private TestAttempt? OpenAttempt => attempts.LastOrDefault(attempt => attempt.Outcome is null);
 
     /// <summary>First ContentCompleted of a session: the examination exists and is unlocked.</summary>
     public static Examination Open(
@@ -78,15 +92,18 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(completedAt).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status != ExaminationStatus.Exhausted || ExhaustedAt is not { } exhaustedAt) return Success(Unit.Value);
+        if (Status != ExaminationStatus.Exhausted || ExhaustedAt is not LastExhaustedAt { Instant: var exhaustedAt })
+        {
+            return Unit.Value;
+        }
 
         if (completedAt <= exhaustedAt)
         {
-            return Failure(ExaminationErrors.CompletionPredatesExhaustion(Id, completedAt, exhaustedAt));
+            return ExaminationErrors.CompletionPredatesExhaustion(Id, completedAt, exhaustedAt);
         }
 
         Raise(new ExaminationUnlocked(Id, now));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <param name="attempt">The new attempt's id.</param>
@@ -102,11 +119,11 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(shuffledQuestions.Count, nameof(shuffledQuestions)).AtLeast(1);
         Ensure.That(now).IsNotNull();
 
-        if (Status != ExaminationStatus.Unlocked) return Failure(ExaminationErrors.NotUnlocked(Id, Status));
+        if (Status != ExaminationStatus.Unlocked) return ExaminationErrors.NotUnlocked(Id, Status);
 
         var number = attemptsSinceUnlock.Count == 0 ? AttemptNumber.First : attemptsSinceUnlock[^1].Number.Next();
         Raise(new AttemptStarted(Id, attempt, number, [.. shuffledQuestions], now));
-        return Success(attempt);
+        return attempt;
     }
 
     /// <summary>
@@ -128,24 +145,24 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(questions).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (OpenAttempt is not { } attempt) return Failure(ExaminationErrors.NoOpenAttempt(Id));
+        if (CurrentAttempt is not { } attempt) return ExaminationErrors.NoOpenAttempt(Id);
 
-        if (!attempt.Questions.Contains(question)) return Failure(ExaminationErrors.QuestionNotInAttempt(Id, question));
+        if (!attempt.Questions.Contains(question)) return ExaminationErrors.QuestionNotInAttempt(Id, question);
 
         // The attempt's questions come from the version's definition: one missing from it is a bug, not a caller's error.
         var answerable = questions.SingleOrDefault(candidate => candidate.Question == question)
             ?? throw new InvalidOperationException(
                 $"The question {question} of the open attempt of examination {Id} is not among its version's questions.");
         var foreign = chosen.FirstOrDefault(option => !answerable.Options.Contains(option));
-        if (foreign is not null) return Failure(ExaminationErrors.OptionNotInQuestion(Id, question, foreign));
+        if (foreign is not null) return ExaminationErrors.OptionNotInQuestion(Id, question, foreign);
 
         if (answerable.Choice == QuestionChoice.SingleChoice && chosen.Count > 1)
         {
-            return Failure(ExaminationErrors.SingleChoiceTakesOneOption(Id, question));
+            return ExaminationErrors.SingleChoiceTakesOneOption(Id, question);
         }
 
         Raise(new QuestionAnswered(Id, attempt.Id, question, [.. chosen], now));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>Scores the open attempt on the server against the version's definition. Unanswered questions are wrong.</summary>
@@ -156,11 +173,11 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(definition).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (OpenAttempt is not { } attempt) return Failure(ExaminationErrors.NoOpenAttempt(Id));
+        if (CurrentAttempt is not { } attempt) return ExaminationErrors.NoOpenAttempt(Id);
 
         if (definition.CourseVersion != CourseVersion)
         {
-            return Failure(ExaminationErrors.DefinitionOfAnotherVersion(Id, definition.CourseVersion));
+            return ExaminationErrors.DefinitionOfAnotherVersion(Id, definition.CourseVersion);
         }
 
         var wrong = attempt.Questions
@@ -191,8 +208,11 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
             Raise(new ExaminationExhausted(Id, Session, Learner, CourseVersion, allFailedChapters, now));
         }
 
-        return Success(outcome);
+        return outcome;
     }
+
+    private static InvalidOperationException NotOpened() =>
+        new("The examination has no events yet; its first one, ExaminationOpened, fills it.");
 
     // Apply: the only place state changes; replaying the stream rebuilds the same examination.
     private void Apply(ExaminationOpened opened)

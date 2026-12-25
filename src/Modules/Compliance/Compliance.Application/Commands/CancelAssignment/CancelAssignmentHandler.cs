@@ -15,9 +15,9 @@ public sealed class CancelAssignmentHandler(
     IAssignmentStore assignments,
     IComplianceUnitOfWork unitOfWork,
     TimeProvider time)
-    : ICommandHandler<CancelAssignment, Result<Unit, ApiError>>
+    : ICommandHandler<CancelAssignment, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         CancelAssignment command,
         CancellationToken cancellationToken)
     {
@@ -29,25 +29,44 @@ public sealed class CancelAssignmentHandler(
             command.Pharmacy,
             Capability.AssignCourses,
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        return access switch
+        {
+            ApiError error => error,
+            CurrentMembership => await FindAndCancelAsync(command, cancellationToken),
+        };
+    }
 
+    private async Task<Result<Unit>> FindAndCancelAsync(
+        CancelAssignment command,
+        CancellationToken cancellationToken)
+    {
         var found = await assignments.FindInPharmacyAsync(command.Pharmacy, command.Assignment, cancellationToken);
-        if (!found.HasValue) return Failure(AssignmentFailures.AssignmentNotFound(command.Assignment.Value));
+        if (found is not { } assignment) return AssignmentFailures.AssignmentNotFound(command.Assignment.Value);
 
         var mayManage = await ComplianceAccess.MayManageAsync(
             members,
-            found.Value,
+            assignment,
             command.By,
             command.Pharmacy,
             cancellationToken);
-        if (mayManage.IsFailure) return Failure(mayManage.Error);
+        return mayManage switch
+        {
+            ApiError error => error,
+            Unit => await CancelAsync(assignment, command, cancellationToken),
+        };
+    }
 
-        var cancelled = found.Value.Cancel(command.By, ChangeReason.Withdrawn, Timestamp.From(time.GetUtcNow()));
-        if (cancelled.IsFailure) return Failure(AssignmentFailures.From(cancelled.Error));
+    private async Task<Result<Unit>> CancelAsync(
+        Assignment assignment,
+        CancelAssignment command,
+        CancellationToken cancellationToken)
+    {
+        var cancelled = assignment.Cancel(command.By, ChangeReason.Withdrawn, Timestamp.From(time.GetUtcNow()));
+        if (cancelled is AssignmentError refusal) return AssignmentFailures.From(refusal);
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(AssignmentFailures.LostRace(saved.Error));
+        if (saved is LostRace race) return AssignmentFailures.LostRace(race);
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 }

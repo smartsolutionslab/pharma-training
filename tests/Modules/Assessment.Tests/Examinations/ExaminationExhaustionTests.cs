@@ -34,7 +34,7 @@ public class ExaminationExhaustionTests
     [Fact]
     public void A_new_examination_was_never_exhausted()
     {
-        Open().ExhaustedAt.ShouldBeNull();
+        Open().ExhaustedAt.ShouldBeOfType<NeverExhausted>();
     }
 
     [Fact]
@@ -45,8 +45,9 @@ public class ExaminationExhaustionTests
         Exhaust(examination, from: 1);
 
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
-        examination.ExhaustedAt.ShouldBe(T3);
-        examination.ExhaustedAt.ShouldBe(Pending(examination).OfType<ExaminationExhausted>().Single().ExhaustedAt);
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(T3));
+        var exhausted = Pending(examination).OfType<ExaminationExhausted>().Single();
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(exhausted.ExhaustedAt));
     }
 
     [Fact]
@@ -55,10 +56,10 @@ public class ExaminationExhaustionTests
         var examination = Open();
         Exhaust(examination, from: 1);
 
-        examination.Unlock(T4, T4).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(T4, T4) is Unit).ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
-        examination.ExhaustedAt.ShouldBe(T3);
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(T3));
     }
 
     [Fact]
@@ -66,12 +67,12 @@ public class ExaminationExhaustionTests
     {
         var examination = Open();
         Exhaust(examination, from: 1);
-        examination.Unlock(T4, T4).IsSuccess.ShouldBeTrue();
+        (examination.Unlock(T4, T4) is Unit).ShouldBeTrue();
 
         Exhaust(examination, from: 5);
 
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
-        examination.ExhaustedAt.ShouldBe(T7);
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(T7));
     }
 
     private static Examination Open() =>
@@ -91,8 +92,8 @@ public class ExaminationExhaustionTests
         for (var hour = from; hour < from + 3; hour++)
         {
             var now = At(hour);
-            examination.StartAttempt(AttemptId.New(), [Question], now).IsSuccess.ShouldBeTrue();
-            examination.Answer(Question, [Wrong], Answerables.Of(Definition), now).IsSuccess.ShouldBeTrue();
+            (examination.StartAttempt(AttemptId.New(), [Question], now) is AttemptId).ShouldBeTrue();
+            (examination.Answer(Question, [Wrong], Answerables.Of(Definition), now) is Unit).ShouldBeTrue();
             examination.Submit(Definition, now).Value.ShouldBe(AttemptOutcome.Failed);
         }
     }

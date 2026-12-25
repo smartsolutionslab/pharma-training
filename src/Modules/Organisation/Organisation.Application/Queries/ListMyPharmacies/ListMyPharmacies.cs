@@ -9,4 +9,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 public sealed record ListMyPharmacies(
     [ActingPerson] PersonId Person,
     Page Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<MyPharmacyDto>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<MyPharmacyDto>>>;

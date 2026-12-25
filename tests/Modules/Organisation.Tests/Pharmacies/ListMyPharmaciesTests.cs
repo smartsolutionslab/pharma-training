@@ -26,10 +26,10 @@ public class ListMyPharmaciesTests
         var page = await new ListMyPharmaciesHandler(store)
             .HandleAsync(new ListMyPharmacies(Owner, PageOf(2), PageSizeOf(2)), TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldHaveSingleItem().Name.ShouldBe("Cleo-Apotheke");
-        page.Value.TotalCount.ShouldBe(3);
-        page.Value.Page.ShouldBe(2);
-        page.Value.PageSize.ShouldBe(2);
+        page.ShouldSucceed().Items.ShouldHaveSingleItem().Name.ShouldBe("Cleo-Apotheke");
+        page.ShouldSucceed().TotalCount.ShouldBe(3);
+        page.ShouldSucceed().Page.ShouldBe(2);
+        page.ShouldSucceed().PageSize.ShouldBe(2);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class ListMyPharmaciesTests
         var invitedOnly = Register("Adler-Apotheke", Owner);
         Invite(invitedOnly);
         var left = Register("Bären-Apotheke", Owner);
-        left.EndMembership(Join(left), Now).IsSuccess.ShouldBeTrue();
+        (left.EndMembership(Join(left), Now) is Unit).ShouldBeTrue();
         var active = Register("Cleo-Apotheke", Owner);
         Join(active);
         store.Stored.AddRange([invitedOnly, left, active]);
@@ -49,8 +49,8 @@ public class ListMyPharmaciesTests
                 new ListMyPharmacies(Anna, Page.First, PageSize.Default),
                 TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldHaveSingleItem().Id.ShouldBe(active.Id.Value);
-        page.Value.TotalCount.ShouldBe(1);
+        page.ShouldSucceed().Items.ShouldHaveSingleItem().Id.ShouldBe(active.Id.Value);
+        page.ShouldSucceed().TotalCount.ShouldBe(1);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class ListMyPharmaciesTests
             OrganisationJobFunction.Pharmacist,
             CanManageMembers: true,
             CanAssignCourses: true);
-        owners.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
+        owners.ShouldSucceed().Items.ShouldHaveSingleItem().ShouldBe(expected);
         var expectedMyPharmacyDto = new MyPharmacyDto(
             pharmacy.Id.Value,
             "Stadt-Apotheke",
@@ -86,7 +86,7 @@ public class ListMyPharmaciesTests
             OrganisationJobFunction.Pta,
             CanManageMembers: false,
             CanAssignCourses: false);
-        annas.Value.Items.ShouldHaveSingleItem().ShouldBe(expectedMyPharmacyDto);
+        annas.ShouldSucceed().Items.ShouldHaveSingleItem().ShouldBe(expectedMyPharmacyDto);
     }
 
     [Fact]
@@ -97,8 +97,8 @@ public class ListMyPharmaciesTests
                 new ListMyPharmacies(Anna, Page.First, PageSize.Default),
                 TestContext.Current.CancellationToken);
 
-        page.Value.Items.ShouldBeEmpty();
-        page.Value.TotalCount.ShouldBe(0);
+        page.ShouldSucceed().Items.ShouldBeEmpty();
+        page.ShouldSucceed().TotalCount.ShouldBe(0);
     }
 
     private static Pharmacy Register(
@@ -118,21 +118,21 @@ public class ListMyPharmaciesTests
     {
         var token = InvitationToken.From(RandomNumberGenerator.GetHexString(64));
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             AnnaMail,
             JobFunction.Pta,
             MembershipRole.Employee,
             Now,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, Now).IsSuccess.ShouldBeTrue();
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, Now) is Timestamp).ShouldBeTrue();
         return token;
     }
 
     private static MembershipId Join(Pharmacy pharmacy)
     {
         var token = Invite(pharmacy);
-        pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now).IsSuccess.ShouldBeTrue();
+        (pharmacy.AcceptInvitation(token, Anna, DisplayName.From("Anna Berger"), AnnaMail, Now) is Unit).ShouldBeTrue();
         return pharmacy.ActiveMembershipOf(Anna).Value.Id;
     }
 

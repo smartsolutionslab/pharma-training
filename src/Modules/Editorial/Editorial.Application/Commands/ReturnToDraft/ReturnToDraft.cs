@@ -11,4 +11,4 @@ public sealed record ReturnToDraft(
     CourseVersionId Version,
     PersonId Editor,
     ReviewerName EditorName,
-    ReturnReason Reason) : ICommand<Result<Unit, ApiError>>;
+    ReturnReason Reason) : ICommand<Result<Unit>>;

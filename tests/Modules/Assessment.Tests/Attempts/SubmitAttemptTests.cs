@@ -22,23 +22,22 @@ public class SubmitAttemptTests
     public async Task All_right_passes_with_100_and_publishes_one_TestPassedV1_after_saving()
     {
         await fixture.OpenAsync();
-        var started = await fixture.StartAsync();
+        var started = (await fixture.StartAsync()).ShouldSucceed();
         await fixture.AnswerAsync(Q1, A);
         await fixture.AnswerAsync(Q2, C, B);
         fixture.Steps.Clear();
 
-        var submitted = await fixture.SubmitAsync();
+        var submitted = (await fixture.SubmitAsync()).ShouldSucceed();
 
-        submitted.IsSuccess.ShouldBeTrue();
-        submitted.Value.ShouldBe(started.Value);
+        submitted.ShouldBe(started);
         fixture.UnitOfWork.Published.ShouldHaveSingleItem().ShouldBeOfType<TestPassedV1>();
         fixture.UnitOfWork.Commits.ShouldBe(1);
         fixture.Stream()[^1].ShouldBeOfType<ExaminationPassed>();
         fixture.Steps.ShouldBe([InMemoryAssessmentAggregateStore.Saved, RecordingAssessmentUnitOfWork.Queued, InMemoryAnnouncedEvents.Marked, InMemoryAnnouncedEvents.Marked, RecordingAssessmentUnitOfWork.Committed]);
 
-        var result = (await fixture.ResultAsync(submitted.Value)).Value;
+        var result = (await fixture.ResultAsync(submitted)).ShouldSucceed();
         (result.AttemptId, result.Number, result.ScorePercent, result.PassingScorePercent, result.Outcome, result.AttemptsLeft)
-            .ShouldBe((started.Value.Value, 1, 100, 80, AssessmentAttemptOutcome.Passed, 0));
+            .ShouldBe((started.Value, 1, 100, 80, AssessmentAttemptOutcome.Passed, 0));
         result.ChaptersToRepeat.ShouldBeEmpty();
     }
 
@@ -48,13 +47,13 @@ public class SubmitAttemptTests
         await fixture.OpenAsync();
         fixture.Time.Advance(TimeSpan.FromMinutes(20));
 
-        var submitted = await fixture.AttemptAsync([A], [B, C]);
+        var submitted = (await fixture.AttemptAsync([A], [B, C])).ShouldSucceed();
 
         var passed = fixture.UnitOfWork.Published.ShouldHaveSingleItem().ShouldBeOfType<TestPassedV1>();
         passed.SessionId.ShouldBe(fixture.Session.Value);
         passed.SessionId.ShouldNotBe(ExaminationId.For(fixture.Session).Value);
         passed.PersonId.ShouldBe(fixture.Learner.Value);
-        passed.AttemptId.ShouldBe(submitted.Value.Value);
+        passed.AttemptId.ShouldBe(submitted.Value);
         passed.CourseId.ShouldBe(fixture.Course.Value);
         passed.CourseVersionId.ShouldBe(fixture.Version.Value);
         passed.ScorePercent.ShouldBe(100);
@@ -67,9 +66,9 @@ public class SubmitAttemptTests
     {
         await fixture.OpenAsync();
 
-        var submitted = await fixture.AttemptAsync([A], [B]);
+        var submitted = (await fixture.AttemptAsync([A], [B])).ShouldSucceed();
 
-        var result = (await fixture.ResultAsync(submitted.Value)).Value;
+        var result = (await fixture.ResultAsync(submitted)).ShouldSucceed();
         result.ScorePercent.ShouldBe(50);
         result.Outcome.ShouldBe(AssessmentAttemptOutcome.Failed);
         result.ChaptersToRepeat.ShouldBe([Gloves.Value]);
@@ -80,13 +79,12 @@ public class SubmitAttemptTests
     public async Task An_unanswered_question_is_wrong()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
-        (await fixture.AnswerAsync(Q2, B, C)).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
+        ((await fixture.AnswerAsync(Q2, B, C)) is Unit).ShouldBeTrue();
 
-        var submitted = await fixture.SubmitAsync();
+        var submitted = (await fixture.SubmitAsync()).ShouldSucceed();
 
-        submitted.IsSuccess.ShouldBeTrue();
-        var result = (await fixture.ResultAsync(submitted.Value)).Value;
+        var result = (await fixture.ResultAsync(submitted)).ShouldSucceed();
         result.ScorePercent.ShouldBe(50);
         result.ChaptersToRepeat.ShouldBe([Hygiene.Value]);
     }
@@ -95,19 +93,18 @@ public class SubmitAttemptTests
     public async Task A_failed_attempt_publishes_one_TestFailedV1_after_saving_and_names_its_chapters_to_repeat()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         await fixture.AnswerAsync(Q1, D);
         await fixture.AnswerAsync(Q2, B, C);
         fixture.Steps.Clear();
 
-        var submitted = await fixture.SubmitAsync();
+        var submitted = (await fixture.SubmitAsync()).ShouldSucceed();
 
-        submitted.IsSuccess.ShouldBeTrue();
         fixture.UnitOfWork.Published.ShouldHaveSingleItem().ShouldBeOfType<TestFailedV1>();
         fixture.UnitOfWork.Commits.ShouldBe(1);
         fixture.Steps.ShouldBe([InMemoryAssessmentAggregateStore.Saved, RecordingAssessmentUnitOfWork.Queued, InMemoryAnnouncedEvents.Marked, RecordingAssessmentUnitOfWork.Committed]);
         fixture.Stream()[^1].ShouldBeOfType<AttemptSubmitted>().Outcome.ShouldBe(AttemptOutcome.Failed);
-        var result = (await fixture.ResultAsync(submitted.Value)).Value;
+        var result = (await fixture.ResultAsync(submitted)).ShouldSucceed();
         (result.Number, result.ScorePercent, result.PassingScorePercent, result.Outcome, result.AttemptsLeft)
             .ShouldBe((1, 50, 80, AssessmentAttemptOutcome.Failed, 2));
         result.ChaptersToRepeat.ShouldBe([Hygiene.Value]);
@@ -118,17 +115,17 @@ public class SubmitAttemptTests
     {
         await fixture.OpenAsync();
         await fixture.AttemptAsync([D], [B, C]);
-        var second = await fixture.AttemptAsync([A], [B, E]);
-        var secondResult = (await fixture.ResultAsync(second.Value)).Value;
+        var second = (await fixture.AttemptAsync([A], [B, E])).ShouldSucceed();
+        var secondResult = (await fixture.ResultAsync(second)).ShouldSucceed();
         secondResult.ChaptersToRepeat.ShouldBe([Gloves.Value]);
         secondResult.AttemptsLeft.ShouldBe(1);
 
-        var third = await fixture.AttemptAsync([D], [B, C]);
+        var third = (await fixture.AttemptAsync([D], [B, C])).ShouldSucceed();
 
-        var result = (await fixture.ResultAsync(third.Value)).Value;
+        var result = (await fixture.ResultAsync(third)).ShouldSucceed();
         (result.Number, result.Outcome, result.AttemptsLeft).ShouldBe((3, AssessmentAttemptOutcome.Failed, 0));
         result.ChaptersToRepeat.ShouldBe([Hygiene.Value, Gloves.Value], ignoreOrder: true);
-        (await fixture.BySessionAsync()).Value.Status.ShouldBe(AssessmentExaminationStatus.Exhausted);
+        (await fixture.BySessionAsync()).ShouldSucceed().Status.ShouldBe(AssessmentExaminationStatus.Exhausted);
     }
 
     [Fact]
@@ -137,12 +134,12 @@ public class SubmitAttemptTests
         await fixture.OpenAsync();
         await fixture.AttemptAsync([D], [B, C]);
 
-        var second = await fixture.AttemptAsync([A], [B]);
+        var second = (await fixture.AttemptAsync([A], [B])).ShouldSucceed();
 
         var failures = fixture.UnitOfWork.Published.Cast<TestFailedV1>().ToList();
         failures.Select(failure => failure.AttemptNumber).ShouldBe([1, 2]);
         var failed = failures[^1];
-        failed.AttemptId.ShouldBe(second.Value.Value);
+        failed.AttemptId.ShouldBe(second.Value);
         failed.SessionId.ShouldBe(fixture.Session.Value);
         failed.SessionId.ShouldNotBe(fixture.Examination.Value);
         failed.PersonId.ShouldBe(fixture.Learner.Value);
@@ -161,7 +158,7 @@ public class SubmitAttemptTests
 
         var third = await fixture.AttemptAsync([D], [B]);
 
-        third.IsSuccess.ShouldBeTrue();
+        (third is AttemptId).ShouldBeTrue();
         fixture.UnitOfWork.Published.Count.ShouldBe(2);
         fixture.UnitOfWork.Published[0].ShouldBeOfType<TestFailedV1>().AttemptNumber.ShouldBe(3);
         var exhausted = fixture.UnitOfWork.Published[1].ShouldBeOfType<AttemptsExhaustedV1>();
@@ -203,14 +200,15 @@ public class SubmitAttemptTests
         await fixture.OpenAsync();
         await fixture.AttemptThroughTheDomainAsync([D], [B, C]);
         await fixture.AttemptThroughTheDomainAsync([D], [B, C]);
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         await fixture.AnswerAsync(Q1, D);
         fixture.Steps.Clear();
         fixture.Store.LoseNextCommit();
 
         var submitted = await fixture.SubmitAsync();
 
-        submitted.Error.Code.ShouldBe("assessment.examination-changed");
+        var refusal = submitted.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-changed");
         fixture.Stream().OfType<ExaminationExhausted>().ShouldBeEmpty();
         fixture.UnitOfWork.Published.ShouldBeEmpty();
         fixture.UnitOfWork.Commits.ShouldBe(0);
@@ -223,12 +221,12 @@ public class SubmitAttemptTests
         await fixture.OpenAsync();
         await fixture.AttemptAsync([D], [B, C]);
 
-        var passed = await fixture.AttemptAsync([A], [B, C]);
+        var passed = (await fixture.AttemptAsync([A], [B, C])).ShouldSucceed();
 
-        var result = (await fixture.ResultAsync(passed.Value)).Value;
+        var result = (await fixture.ResultAsync(passed)).ShouldSucceed();
         (result.Number, result.ScorePercent, result.Outcome, result.AttemptsLeft).ShouldBe((2, 100, AssessmentAttemptOutcome.Passed, 0));
         result.ChaptersToRepeat.ShouldBeEmpty();
-        (await fixture.BySessionAsync()).Value.Status.ShouldBe(AssessmentExaminationStatus.Passed);
+        (await fixture.BySessionAsync()).ShouldSucceed().Status.ShouldBe(AssessmentExaminationStatus.Passed);
     }
 
     [Fact]
@@ -238,9 +236,9 @@ public class SubmitAttemptTests
 
         var submitted = await fixture.SubmitAsync();
 
-        submitted.IsFailure.ShouldBeTrue();
-        submitted.Error.Code.ShouldBe("assessment.no-open-attempt");
-        submitted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = submitted.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.no-open-attempt");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Saves.ShouldBe(0);
         fixture.UnitOfWork.Published.ShouldBeEmpty();
     }
@@ -249,7 +247,7 @@ public class SubmitAttemptTests
     public async Task A_submit_that_lost_the_race_stores_and_publishes_nothing()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         await fixture.AnswerAsync(Q1, A);
         await fixture.AnswerAsync(Q2, B, C);
         fixture.Steps.Clear();
@@ -257,9 +255,9 @@ public class SubmitAttemptTests
 
         var submitted = await fixture.SubmitAsync();
 
-        submitted.IsFailure.ShouldBeTrue("the lost append was answered as a success");
-        submitted.Error.Code.ShouldBe("assessment.examination-changed");
-        submitted.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = submitted.ShouldBeRefused("the lost append was answered as a success");
+        refusal.Code.ShouldBe("assessment.examination-changed");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().OfType<AttemptSubmitted>().ShouldBeEmpty();
         fixture.Stream().OfType<ExaminationPassed>().ShouldBeEmpty();
         fixture.UnitOfWork.Published.ShouldBeEmpty();
@@ -278,7 +276,7 @@ public class SubmitAttemptTests
     public async Task A_passing_submit_records_its_announcement_in_the_same_commit()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         await fixture.AnswerAsync(Q1, A);
         await fixture.AnswerAsync(Q2, B, C);
         fixture.Steps.Clear();
@@ -286,7 +284,7 @@ public class SubmitAttemptTests
 
         var submitted = await fixture.SubmitAsync();
 
-        submitted.IsSuccess.ShouldBeTrue();
+        (submitted is AttemptId).ShouldBeTrue();
         fixture.Announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
             .ShouldBe([
                 (fixture.Examination.Value, VersionOf<AttemptSubmitted>(), fixture.Time.GetUtcNow()),
@@ -305,7 +303,7 @@ public class SubmitAttemptTests
 
         var submitted = await fixture.AttemptAsync([D], [B, C]);
 
-        submitted.IsSuccess.ShouldBeTrue();
+        (submitted is AttemptId).ShouldBeTrue();
         fixture.Stream()[^1].ShouldBeOfType<AttemptSubmitted>().Outcome.ShouldBe(AttemptOutcome.Failed);
         var marker = fixture.Announced.Added.ShouldHaveSingleItem();
         (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt).ShouldBe((fixture.Examination.Value, (long)fixture.Stream().Count, fixture.Time.GetUtcNow()));
@@ -324,7 +322,7 @@ public class SubmitAttemptTests
 
         var third = await fixture.AttemptAsync([D], [B]);
 
-        third.IsSuccess.ShouldBeTrue();
+        (third is AttemptId).ShouldBeTrue();
         var stream = fixture.Stream();
         fixture.Announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion))
             .ShouldBe([(fixture.Examination.Value, stream.Count - 1L), (fixture.Examination.Value, (long)stream.Count)]);
@@ -339,7 +337,7 @@ public class SubmitAttemptTests
     public async Task A_submit_that_lost_the_race_records_no_announcement()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         await fixture.AnswerAsync(Q1, A);
         await fixture.AnswerAsync(Q2, B, C);
         fixture.Steps.Clear();
@@ -347,8 +345,8 @@ public class SubmitAttemptTests
 
         var submitted = await fixture.SubmitAsync();
 
-        submitted.IsFailure.ShouldBeTrue("the lost append was answered as a success");
-        submitted.Error.Code.ShouldBe("assessment.examination-changed");
+        var refusal = submitted.ShouldBeRefused("the lost append was answered as a success");
+        refusal.Code.ShouldBe("assessment.examination-changed");
         fixture.Announced.Added.ShouldBeEmpty();
         fixture.Steps.ShouldBeEmpty();
     }
@@ -357,14 +355,14 @@ public class SubmitAttemptTests
     public async Task Another_persons_examination_is_not_found()
     {
         await fixture.OpenAsync();
-        (await fixture.StartAsync()).IsSuccess.ShouldBeTrue();
+        ((await fixture.StartAsync()) is AttemptId).ShouldBeTrue();
         fixture.Steps.Clear();
 
         var submitted = await fixture.SubmitAsync(by: PersonId.From(Guid.CreateVersion7()));
 
-        submitted.IsFailure.ShouldBeTrue();
-        submitted.Error.Code.ShouldBe("assessment.examination-not-found");
-        submitted.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = submitted.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
         fixture.Saves.ShouldBe(0);
         fixture.UnitOfWork.Published.ShouldBeEmpty();
     }
@@ -373,13 +371,13 @@ public class SubmitAttemptTests
     public async Task Another_persons_result_is_not_found()
     {
         await fixture.OpenAsync();
-        var submitted = await fixture.AttemptAsync([A], [B, C]);
+        var submitted = (await fixture.AttemptAsync([A], [B, C])).ShouldSucceed();
 
-        var result = await fixture.ResultAsync(submitted.Value, by: Guid.CreateVersion7());
+        var result = await fixture.ResultAsync(submitted, by: Guid.CreateVersion7());
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe("assessment.examination-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = result.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     /// <summary>The version of the stream's one event of <typeparamref name="TEvent"/>, counted from 1, as Marten stores it.</summary>

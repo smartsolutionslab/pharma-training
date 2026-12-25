@@ -14,23 +14,20 @@ public sealed class GetCourseVersionHandler(
     ICourseVersionStore versions,
     IBlobUrls urls,
     ILogger<GetCourseVersionHandler> logger)
-    : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto, ApiError>>
+    : IQueryHandler<GetCourseVersion, Result<EditorialCourseVersionDto>>
 {
-    public async Task<Result<EditorialCourseVersionDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialCourseVersionDto>> HandleAsync(
         GetCourseVersion query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
         var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (version is null) return CourseVersionFailures.NotFound(query.Id);
 
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
-            version.Value,
-            logger,
-            cancellationToken);
-        return Success(version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null)));
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
+        return version.ToDto(thumbnailUrl?.Url);
     }
 }

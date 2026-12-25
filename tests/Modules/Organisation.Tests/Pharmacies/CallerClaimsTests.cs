@@ -19,7 +19,7 @@ public class CallerClaimsTests
             PersonId.From(Subject),
             DisplayName.From("Olaf Owner"),
             EmailAddress.From("owner@example.com"));
-        caller.Value.ShouldBe(expected);
+        caller.ShouldBe(expected);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class CallerClaimsTests
             PersonId.From(Subject),
             DisplayName.From("Olaf Owner"),
             EmailAddress.From("owner@example.com"));
-        caller.Value.ShouldBe(expected);
+        caller.ShouldBe(expected);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class CallerClaimsTests
     {
         var user = User(("sub", Subject.ToString()), ("preferred_username", "owner"), ("email", "owner@example.com"));
 
-        CallerClaims.Of(user).Value.Name.ShouldBe(DisplayName.From("owner"));
+        CallerClaims.Of(user).ShouldNotBeNull().Name.ShouldBe(DisplayName.From("owner"));
     }
 
     [Theory]
@@ -61,8 +61,8 @@ public class CallerClaimsTests
 
         var user = User([.. claims]);
 
-        CallerClaims.Of(user).HasValue.ShouldBeFalse();
-        CallerClaims.PersonOf(user).HasValue.ShouldBeFalse();
+        CallerClaims.Of(user).ShouldBeNull();
+        CallerClaims.PersonOf(user).ShouldBeNull();
     }
 
     [Theory]
@@ -76,7 +76,7 @@ public class CallerClaimsTests
             claims.Add(("email", email));
         }
 
-        CallerClaims.Of(User([.. claims])).HasValue.ShouldBeFalse();
+        CallerClaims.Of(User([.. claims])).ShouldBeNull();
     }
 
     [Fact]
@@ -90,8 +90,8 @@ public class CallerClaimsTests
 
         var caller = CallerClaims.Of(user);
 
-        caller.HasValue.ShouldBeTrue();
-        caller.Value.Name.Value.ShouldBe("owner");
+        caller.ShouldNotBeNull();
+        caller.Name.Value.ShouldBe("owner");
     }
 
     [Fact]
@@ -99,14 +99,14 @@ public class CallerClaimsTests
     {
         var user = User(("sub", Subject.ToString()), ("email", "owner@example.com"));
 
-        CallerClaims.Of(user).HasValue.ShouldBeFalse();
+        CallerClaims.Of(user).ShouldBeNull();
     }
 
     [Fact]
     public void The_person_is_read_from_the_subject_alone()
     {
-        CallerClaims.PersonOf(User(("sub", Subject.ToString()))).Value.ShouldBe(PersonId.From(Subject));
-        CallerClaims.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).Value.ShouldBe(PersonId.From(Subject));
+        CallerClaims.PersonOf(User(("sub", Subject.ToString()))).ShouldBe(PersonId.From(Subject));
+        CallerClaims.PersonOf(User((ClaimTypes.NameIdentifier, Subject.ToString()))).ShouldBe(PersonId.From(Subject));
     }
 
     [Theory]

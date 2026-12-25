@@ -12,4 +12,4 @@ public sealed record RegisterPharmacy(
     JobFunction FounderJobFunction,
     PersonId Founder,
     DisplayName FounderName,
-    AccountEmail FounderEmail) : ICommand<Result<Guid, ApiError>>;
+    AccountEmail FounderEmail) : ICommand<Result<Guid>>;

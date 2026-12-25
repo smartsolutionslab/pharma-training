@@ -159,18 +159,53 @@ public class RetryAfterHeaderTests
         problem.RootElement.GetProperty("retryAt").GetDateTimeOffset().ShouldBe(Now + RetryLaterEndpoints.Wait);
     }
 
+    [Fact]
+    public async Task An_idempotent_create_answers_201_with_its_value_and_location_when_it_created_the_value()
+    {
+        var (response, body) = await RespondAsync(HttpMethods.Post, "/refusals/union-idempotent", "?created=true");
+
+        response.StatusCode.ShouldBe((int)HttpStatusCode.Created);
+        response.Headers.Location.ToString().ShouldBe($"/refusals/{RetryLaterEndpoints.Value}");
+        JsonSerializer.Deserialize<string>(body).ShouldBe(RetryLaterEndpoints.Value);
+    }
+
+    [Fact]
+    public async Task An_idempotent_create_answers_200_with_the_value_and_no_location_when_it_found_one()
+    {
+        var (response, body) = await RespondAsync(HttpMethods.Post, "/refusals/union-idempotent", "?created=false");
+
+        response.StatusCode.ShouldBe((int)HttpStatusCode.OK);
+        response.Headers.Location.ShouldBeEmpty();
+        JsonSerializer.Deserialize<string>(body).ShouldBe(RetryLaterEndpoints.Value);
+    }
+
+    [Theory]
+    [InlineData("?created=true")]
+    [InlineData("?created=false")]
+    public async Task An_idempotent_create_that_is_refused_answers_the_problem_whether_or_not_it_created(string query)
+    {
+        var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Post, "/refusals/union-idempotent-later", query);
+
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe("91", "Retry-After of an idempotent create refused 90.2 seconds before it may be retried");
+        using var problem = JsonDocument.Parse(body);
+        problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
+    }
+
     private static async Task<(int Status, string RetryAfter, byte[] Body)> InvokeAsync(
         string method,
-        string route)
+        string route,
+        string query = "")
     {
-        var (response, body) = await RespondAsync(method, route);
+        var (response, body) = await RespondAsync(method, route, query);
 
         return (response.StatusCode, response.Headers.RetryAfter.ToString(), body);
     }
 
     private static async Task<(HttpResponse Response, byte[] Body)> RespondAsync(
         string method,
-        string route)
+        string route,
+        string query = "")
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(new FakeTimeProvider(Now));
@@ -186,6 +221,7 @@ public class RetryAfterHeaderTests
         using var response = new MemoryStream();
         var context = new DefaultHttpContext { RequestServices = app.Services };
         context.Request.Method = method;
+        context.Request.QueryString = new QueryString(query);
         context.Response.Body = response;
 
         await endpoint.RequestDelegate!(context);

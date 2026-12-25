@@ -7,4 +7,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed record ListCourseVersionReturns(
     Guid Version,
     Page Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<EditorialCourseVersionReturnDto>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<EditorialCourseVersionReturnDto>>>;

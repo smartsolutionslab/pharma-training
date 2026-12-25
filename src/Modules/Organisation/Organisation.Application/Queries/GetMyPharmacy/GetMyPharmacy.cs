@@ -11,4 +11,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Application.Quer
 /// </summary>
 public sealed record GetMyPharmacy(
     Guid Id,
-    [ActingPerson] PersonId Person) : IQuery<Result<MyPharmacyDto, ApiError>>;
+    [ActingPerson] PersonId Person) : IQuery<Result<MyPharmacyDto>>;

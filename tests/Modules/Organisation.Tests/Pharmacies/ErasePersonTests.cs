@@ -29,8 +29,8 @@ public class ErasePersonTests
             [ownerAddress, EmailAddress.From("second-address@example.org")],
             Now);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.Value.ShouldBeOfType<LastManagerCannotLeave>();
+        (refused is ErasureReleaseError).ShouldBeTrue();
+        refused.ShouldBeRefused().Value.ShouldBeOfType<LastManagerCannotLeave>();
         pharmacy.Membership(founder).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited, "a refusal revokes nothing either");
         pharmacy.DomainEvents.ShouldBeEmpty();
@@ -46,7 +46,7 @@ public class ErasePersonTests
 
         var released = pharmacy.ReleaseForErasure(person, [pharmacy.Membership(membership).Email!], Now);
 
-        released.IsSuccess.ShouldBeTrue();
+        (released is Unit).ShouldBeTrue();
         pharmacy.Membership(membership).Status.ShouldBe(MembershipStatus.Ended);
         pharmacy.Membership(TestPharmacies.FounderOf(pharmacy)).Status.ShouldBe(MembershipStatus.Active);
     }
@@ -61,8 +61,8 @@ public class ErasePersonTests
 
         var released = pharmacy.ReleaseForErasure(person, [pharmacy.Membership(membership).Email!], Now);
 
-        released.IsSuccess.ShouldBeTrue();
-        released.Value.ShouldBe(Unit.Value);
+        (released is Unit).ShouldBeTrue();
+        released.ShouldSucceed().ShouldBe(Unit.Value);
         var ended = pharmacy.Membership(membership);
         ended.Status.ShouldBe(MembershipStatus.Ended);
         ended.EndedAt.ShouldBe(Now);
@@ -77,15 +77,15 @@ public class ErasePersonTests
         var pharmacy = TestPharmacies.Register(Owner);
         // #513: the pharmacy acts only where the person is or was a member.
         var former = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee);
-        pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(former, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         var toPerson = TestPharmacies.Invite(pharmacy, "erased@example.org");
-        pharmacy.IssueInvitationLink(toPerson, Token(), TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(toPerson, Token(), TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         var toSomeoneElse = TestPharmacies.Invite(pharmacy, "someone-else@example.org");
         pharmacy.ClearDomainEvents();
 
         var released = pharmacy.ReleaseForErasure(person, [EmailAddress.From("erased@example.org")], Now);
 
-        released.IsSuccess.ShouldBeTrue();
+        (released is Unit).ShouldBeTrue();
         var revoked = pharmacy.Membership(toPerson);
         revoked.Status.ShouldBe(MembershipStatus.Revoked);
         revoked.InvitationLinks.ShouldBeEmpty();
@@ -108,7 +108,7 @@ public class ErasePersonTests
 
         var released = pharmacy.ReleaseForErasure(stranger, [EmailAddress.From("stranger@example.org")], Now);
 
-        released.IsSuccess.ShouldBeTrue();
+        (released is Unit).ShouldBeTrue();
         pharmacy.Membership(member).Status.ShouldBe(MembershipStatus.Active);
         pharmacy.Membership(invitation).Status.ShouldBe(MembershipStatus.Invited);
         pharmacy.Membership(toStranger).Status.ShouldBe(
@@ -125,12 +125,12 @@ public class ErasePersonTests
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = TestPharmacies.Invite(pharmacy, shared.Value);
         var token = Token();
-        pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(invitation, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var released = pharmacy.ReleaseForErasure(person, [shared], Now);
 
-        released.IsSuccess.ShouldBeTrue();
+        (released is Unit).ShouldBeTrue();
         var open = pharmacy.Membership(invitation);
         open.Status.ShouldBe(
             MembershipStatus.Invited,
@@ -153,10 +153,10 @@ public class ErasePersonTests
             MembershipRole.Employee,
             name: "Karl Kept");
         var invitation = TestPharmacies.Invite(pharmacy, "erika.second@example.org");
-        pharmacy.ReleaseForErasure(
+        (pharmacy.ReleaseForErasure(
             person,
             [address, EmailAddress.From("erika.second@example.org")],
-            Now).IsSuccess.ShouldBeTrue();
+            Now) is Unit).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var skipped = pharmacy.ForgetPerson(person, [address, EmailAddress.From("erika.second@example.org")]);
@@ -182,7 +182,7 @@ public class ErasePersonTests
         var pharmacy = TestPharmacies.Register(Owner);
         var membership = TestPharmacies.AddMember(pharmacy, person, MembershipRole.Employee, name: "Erika Erased");
         var address = pharmacy.Membership(membership).Email!;
-        pharmacy.ReleaseForErasure(person, [address], Now).IsSuccess.ShouldBeTrue();
+        (pharmacy.ReleaseForErasure(person, [address], Now) is Unit).ShouldBeTrue();
         var reinvited = TestPharmacies.Invite(pharmacy, address.Value, Now);
         pharmacy.ClearDomainEvents();
 
@@ -218,9 +218,9 @@ public class ErasePersonTests
         var address = EmailAddress.From("shared-inbox@example.org");
         var pharmacy = TestPharmacies.Register(Owner);
         var personsMembership = AcceptAs(pharmacy, person, address, "Erika Erased");
-        pharmacy.EndMembership(personsMembership, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(personsMembership, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         var othersMembership = AcceptAs(pharmacy, other, address, "Quentin Other");
-        pharmacy.EndMembership(othersMembership, TestPharmacies.RegisteredAt.PlusDays(1)).IsSuccess.ShouldBeTrue();
+        (pharmacy.EndMembership(othersMembership, TestPharmacies.RegisteredAt.PlusDays(1)) is Unit).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var skipped = pharmacy.ForgetPerson(person, [address]);
@@ -245,7 +245,7 @@ public class ErasePersonTests
         var address = EmailAddress.From("shared-inbox@example.org");
         var pharmacy = TestPharmacies.Register(Owner);
         var invitation = TestPharmacies.Invite(pharmacy, address.Value);
-        pharmacy.RevokeInvitation(invitation).IsSuccess.ShouldBeTrue();
+        (pharmacy.RevokeInvitation(invitation) is Unit).ShouldBeTrue();
         pharmacy.ClearDomainEvents();
 
         var skipped = pharmacy.ForgetPerson(person, [address]);
@@ -266,20 +266,20 @@ public class ErasePersonTests
     {
         var token = Token();
         var membership = MembershipId.New();
-        pharmacy.Invite(
+        (pharmacy.Invite(
             membership,
             address,
             JobFunction.Pta,
             MembershipRole.Employee,
             TestPharmacies.RegisteredAt,
-            InvitationMailLimits.Default).IsSuccess.ShouldBeTrue();
-        pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
-        pharmacy.AcceptInvitation(
+            InvitationMailLimits.Default) is MembershipId).ShouldBeTrue();
+        (pharmacy.IssueInvitationLink(membership, token, TestPharmacies.RegisteredAt) is Timestamp).ShouldBeTrue();
+        (pharmacy.AcceptInvitation(
             token,
             person,
             DisplayName.From(name),
             address,
-            TestPharmacies.RegisteredAt).IsSuccess.ShouldBeTrue();
+            TestPharmacies.RegisteredAt) is Unit).ShouldBeTrue();
         return membership;
     }
 

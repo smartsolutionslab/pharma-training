@@ -155,7 +155,7 @@ public class OrganisationLimitsTests
 
         settings.Threshold.ShouldBe(5);
         settings.Window.ShouldBe(TimeSpan.FromHours(1));
-        settings.OwnerAddress.HasValue.ShouldBeFalse();
+        settings.OwnerAddress.ShouldBeNull();
         settings.ShouldBe(ErasureAlertSettings.Default);
     }
 
@@ -169,7 +169,7 @@ public class OrganisationLimitsTests
 
         settings.Threshold.ShouldBe(12);
         settings.Window.ShouldBe(TimeSpan.FromMinutes(30));
-        settings.OwnerAddress.ShouldBe(Option<EmailAddress>.Some(EmailAddress.From("alerts@example.com")));
+        settings.OwnerAddress.ShouldBe(EmailAddress.From("alerts@example.com"));
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class OrganisationLimitsTests
         var settings = ErasureAlertWith((AlertThresholdKey, "7"), (OwnerAddressKey, " "));
 
         settings.Threshold.ShouldBe(7, "the threshold is read beside the blank address");
-        settings.OwnerAddress.HasValue.ShouldBeFalse();
+        settings.OwnerAddress.ShouldBeNull();
     }
 
     [Theory]

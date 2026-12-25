@@ -14,8 +14,8 @@ public sealed class CourseVersionThumbnailConfiguration : IEntityTypeConfigurati
 
         // No foreign key to the version: the thumbnail may be released before the version arrives.
         builder.ToTable("course_version_thumbnails");
-        builder.HasKey(thumbnail => thumbnail.CourseVersionId).HasName("pk_course_version_thumbnails");
-        builder.Property(thumbnail => thumbnail.CourseVersionId).HasColumnName("course_version_id").ValueGeneratedNever();
+        builder.HasKey(thumbnail => thumbnail.Id).HasName("pk_course_version_thumbnails");
+        builder.Property(thumbnail => thumbnail.Id).HasColumnName("course_version_id").ValueGeneratedNever();
         builder.Property(thumbnail => thumbnail.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(TypeLength).IsRequired();
     }
 }

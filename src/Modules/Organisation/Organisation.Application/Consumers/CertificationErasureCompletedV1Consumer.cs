@@ -28,14 +28,13 @@ public sealed partial class CertificationErasureCompletedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.ErasureId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
-        if (!found.HasValue)
+        if (await erasures.LoadAsync(message.ToErasureId(), cancellationToken) is not { } erasure)
         {
             ErasureUnknown(logger, message.ErasureId);
             return;
         }
 
-        found.Value.CompleteStep(ErasureModule.Certification, time.ToTimestamp());
+        erasure.CompleteStep(ErasureModule.Certification, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

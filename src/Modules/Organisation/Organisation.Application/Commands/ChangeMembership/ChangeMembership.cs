@@ -10,4 +10,4 @@ public sealed record ChangeMembership(
     PersonId By,
     JobFunction JobFunction,
     MembershipRole Role)
-    : ICommand<Result<Unit, ApiError>>;
+    : ICommand<Result<Unit>>;

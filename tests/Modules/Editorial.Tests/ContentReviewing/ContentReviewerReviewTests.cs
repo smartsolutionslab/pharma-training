@@ -26,8 +26,8 @@ public class ContentReviewerReviewTests
 
         var result = await ContentReviewer.ReviewAsync(model, version, TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
-        result.Error.Code.ShouldBe(code);
+        (result is ApiError).ShouldBeTrue();
+        result.ShouldBeRefused().Code.ShouldBe(code);
         model.Requests.ShouldBeEmpty();
     }
 
@@ -42,14 +42,14 @@ public class ContentReviewerReviewTests
 
         var result = await ContentReviewer.ReviewAsync(model, version, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Reviewed.ShouldBe(chapters);
+        (result is ContentReview).ShouldBeTrue();
+        result.ShouldSucceed().Reviewed.ShouldBe(chapters);
         IReadOnlyList<ContentHint> expected =
         [
             new ContentHint(chapters[0], ContentHintKind.Readability, "Der Satz ist zu lang."),
             new ContentHint(chapters[1], ContentHintKind.Gap, "Schritt 3 fehlt."),
         ];
-        result.Value.Hints.ShouldBe(expected);
+        result.ShouldSucceed().Hints.ShouldBe(expected);
         model.Requests.ShouldHaveSingleItem();
     }
 
@@ -61,15 +61,15 @@ public class ContentReviewerReviewTests
 
         var result = await ContentReviewer.ReviewAsync(model, version, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
-        result.Value.Reviewed.ShouldBe([ids[0], ids[2]]);
+        result.ShouldSucceed();
+        result.ShouldSucceed().Reviewed.ShouldBe([ids[0], ids[2]]);
         IReadOnlyList<ContentHint> expected =
         [
             new ContentHint(ids[2], ContentHintKind.Contradiction, "„6 °C“ widerspricht „PDF-Kapitel 1“."),
         ];
-        result.Value.Hints.ShouldBe(expected);
-        result.Value.LeftOutChapters.ShouldBe([ids[1]]);
-        result.Value.TruncatedChapters.ShouldBeEmpty();
+        result.ShouldSucceed().Hints.ShouldBe(expected);
+        result.ShouldSucceed().LeftOutChapters.ShouldBe([ids[1]]);
+        result.ShouldSucceed().TruncatedChapters.ShouldBeEmpty();
     }
 
     [Theory]
@@ -99,22 +99,22 @@ public class ContentReviewerReviewTests
     private static CourseVersion FileChaptersOnly()
     {
         var version = Draft();
-        version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")).IsSuccess.ShouldBeTrue();
-        version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")).IsSuccess.ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.PdfChapter("Merkblatt")) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(ContentReviewVersions.VideoChapter("Lehrvideo")) is ChapterId).ShouldBeTrue();
         return version;
     }
 
     private static CourseVersion TooLong()
     {
         var version = Draft();
-        version.AddChapter(TextChapter(
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "A",
-            new string('a', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
-        version.AddChapter(TextChapter(
+            new string('a', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
+        (version.AddChapter(TextChapter(
             ChapterId.New(),
             "B",
-            new string('b', MarkdownText.MaxLength))).IsSuccess.ShouldBeTrue();
+            new string('b', MarkdownText.MaxLength))) is ChapterId).ShouldBeTrue();
         return version;
     }
 }

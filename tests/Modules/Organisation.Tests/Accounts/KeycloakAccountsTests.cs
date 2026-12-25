@@ -85,10 +85,10 @@ public sealed class KeycloakAccountsTests : IDisposable
         clientRoles.Method.ShouldBe(HttpMethod.Get);
         clientRoles.Uri.ShouldBe(ClientRolesUri);
         clientRoles.Authorization.ShouldBe($"Bearer {Token}");
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.VerifiedAddress.ShouldBe(Option<EmailAddress>.Some(EmailAddress.From("account@example.org")));
-        found.Value.IsServiceAccount.ShouldBeFalse();
-        found.Value.HoldsStaffRole.ShouldBeFalse("the realm's default roles are no staff role");
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.VerifiedAddress.ShouldBe(EmailAddress.From("account@example.org"));
+        found.IsServiceAccount.ShouldBeFalse();
+        found.HoldsStaffRole.ShouldBeFalse("the realm's default roles are no staff role");
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeFalse();
+        found.ShouldBeNull();
         handler.Requests.Count.ShouldBe(2, "no roles are read for an account Keycloak does not have");
     }
 
@@ -112,7 +112,7 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeFalse();
+        found.ShouldBeNull();
     }
 
     [Theory]
@@ -134,8 +134,8 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.VerifiedAddress.ShouldBe(expected is null ? Option<EmailAddress>.None : Option<EmailAddress>.Some(EmailAddress.From(expected)));
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.VerifiedAddress.ShouldBe(expected is null ? null : EmailAddress.From(expected));
     }
 
     [Fact]
@@ -147,8 +147,8 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.IsServiceAccount.ShouldBeTrue();
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.IsServiceAccount.ShouldBeTrue();
     }
 
     /// <summary>
@@ -167,8 +167,8 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.IsServiceAccount.ShouldBeTrue();
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.IsServiceAccount.ShouldBeTrue();
     }
 
     [Theory]
@@ -183,8 +183,8 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.IsServiceAccount.ShouldBeFalse();
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.IsServiceAccount.ShouldBeFalse();
     }
 
     [Theory]
@@ -199,9 +199,9 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.HoldsStaffRole.ShouldBeTrue($"the realm role {role} is a staff role");
-        found.Value.IsServiceAccount.ShouldBeFalse();
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.HoldsStaffRole.ShouldBeTrue($"the realm role {role} is a staff role");
+        found.IsServiceAccount.ShouldBeFalse();
     }
 
     [Theory]
@@ -217,8 +217,8 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.HoldsStaffRole.ShouldBeFalse();
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.HoldsStaffRole.ShouldBeFalse();
     }
 
     [Theory]
@@ -273,8 +273,8 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeTrue("Keycloak answered the user");
-        found.Value.HoldsStaffRole.ShouldBeTrue($"the realm-management role {role} administers the realm");
+        found.ShouldNotBeNull("Keycloak answered the user");
+        found.HoldsStaffRole.ShouldBeTrue($"the realm-management role {role} administers the realm");
         handler.Requests[3].Uri.ShouldBe(ServiceAccountUri);
         handler.Requests[4].Uri.ShouldBe(ServiceAccountMappingsUri);
         handler.Requests[5].Uri.ShouldBe(ClientRolesUri);
@@ -291,7 +291,7 @@ public sealed class KeycloakAccountsTests : IDisposable
 
         var found = await Accounts().FindAsync(person, TestContext.Current.CancellationToken);
 
-        found.HasValue.ShouldBeFalse();
+        found.ShouldBeNull();
     }
 
     [Theory]

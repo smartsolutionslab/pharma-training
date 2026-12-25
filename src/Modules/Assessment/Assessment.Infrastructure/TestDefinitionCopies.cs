@@ -20,19 +20,18 @@ public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDef
             cancellationToken);
     }
 
-    public async Task<Option<TestDefinitionCopy>> FindAsync(
+    public async Task<TestDefinitionCopy?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken)
     {
         Ensure.That(version).IsNotNull();
 
-        var copy = await context.Set<TestDefinitionCopy>()
+        return await context.Set<TestDefinitionCopy>()
             .AsNoTracking()
             .Include(definition => definition.Questions.OrderBy(question => question.Position))
             .ThenInclude(question => question.Options.OrderBy(option => option.Position))
             .AsSplitQuery()
             .SingleOrDefaultAsync(definition => definition.CourseVersionId == version.Value, cancellationToken);
-        return copy is null ? Option<TestDefinitionCopy>.None : Option<TestDefinitionCopy>.Some(copy);
     }
 
     public void Add(TestDefinitionCopy definition)

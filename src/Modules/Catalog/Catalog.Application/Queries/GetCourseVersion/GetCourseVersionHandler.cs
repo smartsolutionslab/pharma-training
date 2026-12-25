@@ -2,6 +2,7 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.DTOs;
 using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Thumbnails;
+using SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application.Queries.GetCourseVersion;
 
@@ -18,15 +19,16 @@ public sealed class GetCourseVersionHandler(
 
         if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
 
-        var version = await versions.FindAsync(query.Id, cancellationToken);
+        var id = CourseVersionIdentifier.From(query.Id);
+        var version = await versions.FindAsync(id, cancellationToken);
         if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
 
-        var isRetired = await versions.IsRetiredAsync(query.Id, cancellationToken);
+        var isRetired = await versions.IsRetiredAsync(id, cancellationToken);
         var isSuperseded = await versions.HasNewerVersionAsync(
             version.Value.CourseId,
             version.Value.VersionNumber,
             cancellationToken);
-        var thumbnail = await versions.FindThumbnailAsync(query.Id, cancellationToken);
+        var thumbnail = await versions.FindThumbnailAsync(id, cancellationToken);
         Uri? thumbnailUrl = null;
         if (thumbnail.HasValue)
         {

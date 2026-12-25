@@ -28,27 +28,19 @@ public sealed class PharmacyEndpoints : IEndpoint
             async (RegisterPharmacyRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
                 // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-                var caller = CallerClaims.Of(user);
-                if (!caller.HasValue)
-                {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToCreatedHttpResult(Location);
-                }
+                if (CallerClaims.Of(user) is not { } caller) return PharmacyFailures.IdentityIncomplete().ToProblem();
 
-                if (!request.TryToPharmacyName(out var name))
-                {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidName()).ToCreatedHttpResult(Location);
-                }
+                if (!request.TryToPharmacyName(out var name)) return PharmacyFailures.InvalidName().ToProblem();
 
                 // The enum's converter also reads numbers, so an undefined one is the caller's mistake too, not a bug.
                 if (request.JobFunction is not { } jobFunction || !Enum.IsDefined(jobFunction))
                 {
-                    return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidJobFunction()).ToCreatedHttpResult(Location);
+                    return PharmacyFailures.InvalidJobFunction().ToProblem();
                 }
 
-                var founder = caller.Value;
                 // Only a verified address may found a pharmacy; the use case refuses an unverified one.
-                var email = founder.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
-                var command = new RegisterPharmacy(name, jobFunction.ToDomain(), founder.Person, founder.Name, email);
+                var email = caller.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
+                var command = new RegisterPharmacy(name, jobFunction.ToDomain(), caller.Person, caller.Name, email);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
             }).RequireAuthorization();
 
@@ -56,14 +48,13 @@ public sealed class PharmacyEndpoints : IEndpoint
             "/pharmacies/mine",
             async (Page? page, PageSize? pageSize, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<PagedResult<MyPharmacyDto>, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
                 return (await dispatcher.QueryAsync(
-                    new ListMyPharmacies(person.Value, page ?? Page.First, pageSize ?? PageSize.Default),
+                    new ListMyPharmacies(person, page ?? Page.First, pageSize ?? PageSize.Default),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
@@ -71,14 +62,13 @@ public sealed class PharmacyEndpoints : IEndpoint
             "/pharmacies/{id:guid}",
             async (Guid id, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var person = CallerClaims.PersonOf(user);
-                if (!person.HasValue)
+                if (CallerClaims.PersonOf(user) is not { } person)
                 {
-                    return Result<MyPharmacyDto, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
+                    return PharmacyFailures.IdentityIncomplete().ToProblem();
                 }
 
                 return (await dispatcher.QueryAsync(
-                    new GetMyPharmacy(id, person.Value),
+                    new GetMyPharmacy(id, person),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
     }

@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 /// <summary>The open attempt of the learner's own examination, as its client shows it.</summary>
 public sealed record GetCurrentAttempt(
     Guid ExaminationId,
-    Guid Learner) : IQuery<Result<AssessmentAttemptDto, ApiError>>;
+    Guid Learner) : IQuery<Result<AssessmentAttemptDto>>;

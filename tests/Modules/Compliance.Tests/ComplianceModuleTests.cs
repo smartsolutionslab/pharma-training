@@ -50,7 +50,7 @@ public class ComplianceModuleTests
 
         new ComplianceModule().AddServices(services, configuration);
 
-        services.Where(service => service.ServiceType == typeof(ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto, ApiError>>))
+        services.Where(service => service.ServiceType == typeof(ICommandHandler<AssignCourse, Result<ComplianceCourseAssignmentDto>>))
             .ShouldHaveSingleItem()
             .ImplementationType.ShouldBe(typeof(AssignCourseHandler));
     }

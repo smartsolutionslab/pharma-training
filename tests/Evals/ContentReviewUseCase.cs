@@ -25,29 +25,12 @@ public static class ContentReviewUseCase
         Ensure.That(model).IsNotNull();
         Ensure.That(example).IsNotNull();
 
-        var version = ContentReviewExamples.Version(example);
-        var request = ContentReviewRequest.For(version);
-        if (request.IsFailure)
-        {
-            throw new InvalidOperationException($"The example '{example.Input}' cannot be reviewed: {request.Error.Code}. Fix the example.");
-        }
-
-        var asked = await ContentReviewer.AskAsync(model, request.Value, cancellationToken);
-        ContentReviewAnswer? answer = null;
-        string outcome;
-        if (asked.IsFailure)
-        {
-            outcome = Outcome(asked.Error);
-        }
-        else
-        {
-            answer = asked.Value;
-            var review = answer.ToReview(request.Value);
-            outcome = review.IsSuccess ? ContentReviewTranscript.AcceptedOutcome : Outcome(review.Error);
-        }
+        var request = Request(example);
+        var asked = await ContentReviewer.AskAsync(model, request, cancellationToken);
+        var (answer, outcome) = Judged(asked, request);
 
         var transcript = new ContentReviewTranscript(
-            request.Value.Chapters.Count,
+            request.Chapters.Count,
             ContentReviewExamples.Planted(example),
             answer,
             outcome,
@@ -57,6 +40,28 @@ public static class ContentReviewUseCase
             AdditionalProperties = new() { [ContentReviewTranscript.PropertyName] = transcript.ToJson() },
         };
     }
+
+    private static ContentReviewRequest Request(EvalExample example) =>
+        ContentReviewRequest.For(ContentReviewExamples.Version(example)) switch
+        {
+            ContentReviewRequest request => request,
+            ApiError error => throw new InvalidOperationException(
+                $"The example '{example.Input}' cannot be reviewed: {error.Code}. Fix the example."),
+        };
+
+    private static (ContentReviewAnswer? Answer, string Outcome) Judged(
+        Result<ContentReviewAnswer> asked,
+        ContentReviewRequest request) => asked switch
+        {
+            ApiError error => (null, Outcome(error)),
+            ContentReviewAnswer answer => (answer, Outcome(answer.ToReview(request))),
+        };
+
+    private static string Outcome(Result<ContentReview> review) => review switch
+    {
+        ContentReview => ContentReviewTranscript.AcceptedOutcome,
+        ApiError error => Outcome(error),
+    };
 
     private static string Outcome(ApiError error) =>
         error is AiReviewMalformed malformed ? malformed.Defect.ToString() : error.Code;

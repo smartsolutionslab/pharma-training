@@ -151,17 +151,18 @@ public sealed class EditorialCourseContentIndexTests : IAsyncDisposable
         var version = CourseVersion.DraftFirst(CourseVersionId.New(), CourseId.New(), CourseTitle.From(title), Author);
         foreach (var chapter in chapters)
         {
-            version.AddChapter(chapter).IsSuccess.ShouldBeTrue();
+            (version.AddChapter(chapter) is ChapterId).ShouldBeTrue();
         }
 
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapters[0].Id), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(Description).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = QuestionId.New();
+        (version.AddQuestion(question, SingleChoice(chapters[0].Id), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(Description) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         return version;
     }
 

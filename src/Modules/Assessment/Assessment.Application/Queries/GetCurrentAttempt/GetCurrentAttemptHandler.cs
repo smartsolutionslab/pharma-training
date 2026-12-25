@@ -8,34 +8,33 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 public sealed class GetCurrentAttemptHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies)
-    : IQueryHandler<GetCurrentAttempt, Result<AssessmentAttemptDto, ApiError>>
+    : IQueryHandler<GetCurrentAttempt, Result<AssessmentAttemptDto>>
 {
-    public async Task<Result<AssessmentAttemptDto, ApiError>> HandleAsync(
+    public async Task<Result<AssessmentAttemptDto>> HandleAsync(
         GetCurrentAttempt query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.ExaminationId == Guid.Empty) return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+        if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
+        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(query.ExaminationId));
+            return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        var examination = loaded.Value;
-        if (!examination.CurrentAttempt.HasValue)
+        if (examination.CurrentAttempt is not { } current)
         {
-            return Failure(ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id)));
+            return ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id));
         }
 
-        var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue)
+        var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);
+        if (found is not { } copy)
         {
             throw new InvalidOperationException($"The test definition of course version {examination.CourseVersion} is gone, although examination {examination.Id} started an attempt on it.");
         }
 
-        return Success(examination.CurrentAttempt.Value.ToAssessmentAttemptDto(copy.Value));
+        return current.ToAssessmentAttemptDto(copy);
     }
 }

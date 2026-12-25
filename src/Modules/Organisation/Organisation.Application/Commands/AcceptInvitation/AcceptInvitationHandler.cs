@@ -18,47 +18,46 @@ public sealed class AcceptInvitationHandler(
     IErasureStore erasures,
     IOrganisationUnitOfWork unitOfWork,
     IDatabaseClock clock)
-    : ICommandHandler<AcceptInvitation, Result<Guid, ApiError>>
+    : ICommandHandler<AcceptInvitation, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         AcceptInvitation command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         // Before the link is looked up, so an unverified account learns nothing about it.
-        if (!command.Email.IsVerified) return Failure(PharmacyFailures.EmailNotVerified());
+        if (!command.Email.IsVerified) return PharmacyFailures.EmailNotVerified();
 
         // Before the link is looked up too, so the refusal reveals nothing about it (#513).
         var held = await erasures.HoldPersonAsync(command.Person, cancellationToken);
-        if (held.IsFailure)
+        if (held is LostRace lostHold)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.InvitationLostRace(held.Error));
+            return PharmacyFailures.InvitationLostRace(lostHold);
         }
 
-        if ((await erasures.FindPendingForAsync(command.Person, cancellationToken)).HasValue)
+        if (await erasures.FindPendingForAsync(command.Person, cancellationToken) is not null)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(ErasureFailures.Pending());
+            return ErasureFailures.Pending();
         }
 
         var found = await pharmacies.LoadByInvitationAsync(InvitationTokenHash.Of(command.Token), cancellationToken);
         // Every refusal after the hold ends the transaction that holds the person at once (#513's review).
-        if (!found.HasValue)
+        if (found is not { } pharmacy)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.InvitationLinkNotFound());
+            return PharmacyFailures.InvitationLinkNotFound();
         }
 
         // Read only once the link is found, so an unverified account or an unknown link costs no clock read.
         var now = await clock.NowAsync(cancellationToken);
-        var pharmacy = found.Value;
         var accepted = pharmacy.AcceptInvitation(command.Token, command.Person, command.Name, command.Email.Value, now);
-        if (accepted.IsFailure)
+        if (accepted is AcceptInvitationError refused)
         {
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.From(accepted.Error));
+            return PharmacyFailures.From(refused);
         }
 
         foreach (var started in pharmacy.DomainEvents.OfType<MembershipStarted>())
@@ -67,13 +66,13 @@ public sealed class AcceptInvitationHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure)
+        if (saved is LostRace lostSave)
         {
             // TryCommitAsync only answers the lost race; ending the transaction, with its holds, is the handler's (#538's review).
             await unitOfWork.RollbackAsync(cancellationToken);
-            return Failure(PharmacyFailures.InvitationLostRace(saved.Error));
+            return PharmacyFailures.InvitationLostRace(lostSave);
         }
 
-        return Success(pharmacy.Id.Value);
+        return pharmacy.Id.Value;
     }
 }

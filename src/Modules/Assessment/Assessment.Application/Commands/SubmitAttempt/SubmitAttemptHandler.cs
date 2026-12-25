@@ -25,38 +25,37 @@ public sealed class SubmitAttemptHandler(
     IAssessmentUnitOfWork unitOfWork,
     IAnnouncedEvents announced,
     TimeProvider time)
-    : ICommandHandler<SubmitAttempt, Result<AttemptId, ApiError>>
+    : ICommandHandler<SubmitAttempt, Result<AttemptId>>
 {
-    public async Task<Result<AttemptId, ApiError>> HandleAsync(
+    public async Task<Result<AttemptId>> HandleAsync(
         SubmitAttempt command,
         CancellationToken cancellationToken)
     {
         Ensure.That(command).IsNotNull();
 
         var loaded = await store.LoadAsync<Examination>(command.Examination, cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner != command.Learner)
+        if (loaded is not { } examination || examination.Learner != command.Learner)
         {
-            return Failure(ExaminationFailures.NotFound(command.Examination.Value));
+            return ExaminationFailures.NotFound(command.Examination.Value);
         }
 
-        var examination = loaded.Value;
-        if (!examination.CurrentAttempt.HasValue)
+        if (examination.CurrentAttempt is not { } current)
         {
-            return Failure(ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id)));
+            return ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id));
         }
 
-        var attempt = examination.CurrentAttempt.Value.Id;
+        var attempt = current.Id;
 
         // An attempt started on the copy, and a copy is never removed: a missing one is a broken store.
-        var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (!copy.HasValue)
+        var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);
+        if (found is not { } copy)
         {
             throw new InvalidOperationException($"The test definition of course version {examination.CourseVersion} is gone, although examination {examination.Id} started an attempt on it.");
         }
 
         var now = time.GetUtcNow();
-        var submitted = examination.Submit(copy.Value.ToDefinition(), Timestamp.From(now));
-        if (submitted.IsFailure) return Failure(ExaminationFailures.From(submitted.Error));
+        var submitted = examination.Submit(copy.ToDefinition(), Timestamp.From(now));
+        if (submitted is ExaminationError refusal) return ExaminationFailures.From(refusal);
 
         // Saving clears the pending events, so what is announced is taken before, and with it the version Marten stores
         // each event at: the examination's version before the save plus its place among the pending events, counted from 1.
@@ -80,9 +79,9 @@ public sealed class SubmitAttemptHandler(
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
-        if (saved.IsFailure) return Failure(ExaminationFailures.LostRace(saved.Error, command.Examination.Value));
+        if (saved is LostRace race) return ExaminationFailures.LostRace(race, command.Examination.Value);
 
-        return Success(attempt);
+        return attempt;
     }
 
     /// <summary>What the examination's pending events announce to other modules, in the order the stream will hold them.</summary>

@@ -40,7 +40,7 @@ public class NextVersionEndpointTests
         status.ShouldBe((int)HttpStatusCode.Forbidden, "POST …/next by a caller whose token names no person");
         CodeOf(body).ShouldBe("editorial.identity-incomplete");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Guid, ApiError>>>(),
+            Arg.Any<ICommand<Result<Guid>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -54,7 +54,7 @@ public class NextVersionEndpointTests
         status.ShouldBe((int)HttpStatusCode.NotFound);
         CodeOf(body).ShouldBe("editorial.course-version-not-found");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Guid, ApiError>>>(),
+            Arg.Any<ICommand<Result<Guid>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -74,8 +74,8 @@ public class NextVersionEndpointTests
     private static IDispatcher Dispatching(Guid newId)
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Guid, ApiError>.Success(newId));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Guid>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Guid>)newId);
         return dispatcher;
     }
 

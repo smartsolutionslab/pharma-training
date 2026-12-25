@@ -5,9 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Command
 public sealed class SetCourseDescriptionHandler(
     ICourseVersionStore versions,
     IEditorialUnitOfWork unitOfWork)
-    : ICommandHandler<SetCourseDescription, Result<Unit, ApiError>>
+    : ICommandHandler<SetCourseDescription, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetCourseDescription command,
         CancellationToken cancellationToken)
     {
@@ -16,7 +16,7 @@ public sealed class SetCourseDescriptionHandler(
         return await versions.ChangeAsync(
             unitOfWork,
             command.Version,
-            version => version.Describe(command.Description).MapError(error => CourseVersionFailures.From(error)),
+            version => version.Describe(command.Description).WithApiErrors(),
             cancellationToken);
     }
 }

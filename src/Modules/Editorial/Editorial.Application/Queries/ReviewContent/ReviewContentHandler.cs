@@ -13,22 +13,23 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 public sealed class ReviewContentHandler(
     ICourseVersionStore versions,
     IChatClient model)
-    : IQueryHandler<ReviewContent, Result<EditorialContentReviewDto, ApiError>>
+    : IQueryHandler<ReviewContent, Result<EditorialContentReviewDto>>
 {
-    public async Task<Result<EditorialContentReviewDto, ApiError>> HandleAsync(
+    public async Task<Result<EditorialContentReviewDto>> HandleAsync(
         ReviewContent query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
-        if (query.Id == Guid.Empty) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
         var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return Failure(CourseVersionFailures.NotFound(query.Id));
+        if (version is null) return CourseVersionFailures.NotFound(query.Id);
 
-        var review = await ContentReviewer.ReviewAsync(model, version.Value, cancellationToken);
-        if (review.IsFailure) return Failure(review.Error);
-
-        return Success(review.Value.ToDto());
+        return await ContentReviewer.ReviewAsync(model, version, cancellationToken) switch
+        {
+            ApiError error => error,
+            ContentReview review => review.ToDto(),
+        };
     }
 }

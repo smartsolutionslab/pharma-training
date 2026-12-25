@@ -15,16 +15,14 @@ public static class MyAssignmentMappings
         {
             Ensure.That(assignment).IsNotNull();
 
-            Guid? startVersion = assignment.Start.HasValue ? assignment.Start.Value.Version.Value : null;
-            var continues = assignment.Start.HasValue && assignment.Start.Value.Kind == CourseStartKind.Resume;
             return new ComplianceMyAssignmentDto(
                 assignment.Assignment.Id.Value,
                 assignment.Assignment.Course.Value,
                 assignment.Title.Value,
                 assignment.State.ToDto(),
                 assignment.Assignment.DueDate.Value,
-                startVersion,
-                continues,
+                assignment.Start?.Version.Value,
+                assignment.Start?.Kind == CourseStartKind.Resume,
                 assignment.Description?.Value,
                 thumbnailUrl);
         }

@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.AI;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.TestDrafting;
+using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
 
 namespace SmartSolutionsLab.PharmaTraining.Evals;
 
@@ -24,30 +25,13 @@ public static class TestDraftUseCase
         Ensure.That(model).IsNotNull();
         Ensure.That(example).IsNotNull();
 
-        var version = TestDraftExamples.Version(example);
-        var request = TestDraftRequest.For(version);
-        if (request.IsFailure)
-        {
-            throw new InvalidOperationException($"The example '{example.Input}' cannot be drafted: {request.Error.Code}. Fix the example.");
-        }
-
-        var asked = await TestDrafter.AskAsync(model, request.Value, cancellationToken);
-        TestDraftAnswer? answer = null;
-        string outcome;
-        if (asked.IsFailure)
-        {
-            outcome = Outcome(asked.Error);
-        }
-        else
-        {
-            answer = asked.Value;
-            var drafted = answer.ToDraftedQuestions(request.Value);
-            outcome = drafted.IsSuccess ? TestDraftTranscript.AcceptedOutcome : Outcome(drafted.Error);
-        }
+        var request = Request(example);
+        var asked = await TestDrafter.AskAsync(model, request, cancellationToken);
+        var (answer, outcome) = Judged(asked, request);
 
         var transcript = new TestDraftTranscript(
-            request.Value.Questions.Value,
-            [.. request.Value.Chapters.Select(chapter => chapter.Quota.Value)],
+            request.Questions.Value,
+            [.. request.Chapters.Select(chapter => chapter.Quota.Value)],
             answer,
             outcome);
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, Render(answer, outcome)))
@@ -55,6 +39,28 @@ public static class TestDraftUseCase
             AdditionalProperties = new() { [TestDraftTranscript.PropertyName] = transcript.ToJson() },
         };
     }
+
+    private static TestDraftRequest Request(EvalExample example) =>
+        TestDraftRequest.For(TestDraftExamples.Version(example)) switch
+        {
+            TestDraftRequest request => request,
+            ApiError error => throw new InvalidOperationException(
+                $"The example '{example.Input}' cannot be drafted: {error.Code}. Fix the example."),
+        };
+
+    private static (TestDraftAnswer? Answer, string Outcome) Judged(
+        Result<TestDraftAnswer> asked,
+        TestDraftRequest request) => asked switch
+        {
+            ApiError error => (null, Outcome(error)),
+            TestDraftAnswer answer => (answer, Outcome(answer.ToDraftedQuestions(request))),
+        };
+
+    private static string Outcome(Result<IReadOnlyList<DraftedQuestion>> draft) => draft switch
+    {
+        IReadOnlyList<DraftedQuestion> => TestDraftTranscript.AcceptedOutcome,
+        ApiError error => Outcome(error),
+    };
 
     private static string Outcome(ApiError error) =>
         error is AiTestDraftMalformed malformed ? malformed.Defect.ToString() : error.Code;

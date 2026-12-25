@@ -26,8 +26,8 @@ public class FourEyesBlueprintTests
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue("the editor who last changed the test blueprint published the version under four eyes");
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe(FourEyes);
+        (published is CourseVersionWorkflowError).ShouldBeTrue("the editor who last changed the test blueprint published the version under four eyes");
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe(FourEyes);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         version.DomainEvents.OfType<CourseVersionPublished>().ShouldBeEmpty();
@@ -38,17 +38,17 @@ public class FourEyesBlueprintTests
     public void With_four_eyes_on_a_blueprint_changer_who_also_approved_is_refused_with_the_four_eyes_code()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(question, Reviewer, ReviewersName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Reviewer) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(question, Reviewer, ReviewersName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue();
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe(FourEyes);
+        (published is CourseVersionWorkflowError).ShouldBeTrue();
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>().Code.ShouldBe(FourEyes);
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
 
@@ -60,7 +60,7 @@ public class FourEyesBlueprintTests
 
         var published = version.Publish(Approver, ReviewPolicy.FourEyes, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Approver);
     }
@@ -70,23 +70,23 @@ public class FourEyesBlueprintTests
     public void With_four_eyes_on_only_the_last_blueprint_changer_is_refused()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(80), Approver).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(81), Reviewer).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Approver) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(81), Reviewer) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
 
         var byLastChanger = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
-        byLastChanger.IsFailure.ShouldBeTrue("the last blueprint changer published the version under four eyes");
-        byLastChanger.Error.Value.ShouldBeOfType<FourEyesRequired>();
+        (byLastChanger is CourseVersionWorkflowError).ShouldBeTrue("the last blueprint changer published the version under four eyes");
+        byLastChanger.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>();
         version.Status.ShouldBe(CourseVersionStatus.InReview);
 
         var byEarlierChanger = version.Publish(Approver, ReviewPolicy.FourEyes, Now);
-        byEarlierChanger.IsSuccess.ShouldBeTrue();
+        (byEarlierChanger is Unit).ShouldBeTrue();
         version.PublishedBy.ShouldBe(Approver);
     }
 
@@ -98,7 +98,7 @@ public class FourEyesBlueprintTests
 
         var published = version.Publish(Reviewer, ReviewPolicy.SingleEditor, Now);
 
-        published.IsSuccess.ShouldBeTrue();
+        (published is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.Published);
         version.PublishedBy.ShouldBe(Reviewer);
     }
@@ -107,9 +107,9 @@ public class FourEyesBlueprintTests
     public void Changing_the_blueprint_with_no_approval_to_reset_records_no_changer()
     {
         var version = DraftWithChapter(out var chapter);
-        version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        (version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New) is QuestionId).ShouldBeTrue();
 
-        version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Reviewer) is Unit).ShouldBeTrue();
 
         version.BlueprintChangedBy.ShouldBeNull();
     }
@@ -118,15 +118,15 @@ public class FourEyesBlueprintTests
     public void Saving_the_same_blueprint_again_records_no_changer()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
 
-        version.SetBlueprint(TestBlueprint.Default, Reviewer).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(TestBlueprint.Default, Reviewer) is Unit).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBeNull();
 
-        version.SetBlueprint(OneQuestion(80), Approver).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Approver) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Reviewer) is Unit).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Approver);
     }
 
@@ -137,8 +137,8 @@ public class FourEyesBlueprintTests
 
         var refused = version.SetBlueprint(OneQuestion(90), Reviewer);
 
-        refused.IsFailure.ShouldBeTrue();
-        refused.Error.ShouldBeOfType<NotADraft>();
+        (refused is DomainError).ShouldBeTrue();
+        refused.ShouldBeRefused().ShouldBeOfType<NotADraft>();
         version.BlueprintChangedBy.ShouldBe(Approver);
     }
 
@@ -146,20 +146,20 @@ public class FourEyesBlueprintTests
     public void The_blueprint_changer_is_kept_across_a_return_and_a_resubmission()
     {
         var version = InReviewWithBlueprintChangedBy(Reviewer);
-        version.ReturnToDraft(
+        (version.ReturnToDraft(
             Approver,
             ApproversName,
             ReturnReason.From("Kapitel 1 braucht eine Quelle."),
-            Now).IsSuccess.ShouldBeTrue();
+            Now) is CourseVersionReturn).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue("a return and a resubmission let the blueprint changer publish under four eyes");
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>();
+        (published is CourseVersionWorkflowError).ShouldBeTrue("a return and a resubmission let the blueprint changer publish under four eyes");
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>();
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
 
@@ -167,7 +167,7 @@ public class FourEyesBlueprintTests
     public void The_next_version_starts_without_a_blueprint_changer()
     {
         var published = InReviewWithBlueprintChangedBy(Reviewer);
-        published.Publish(Approver, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (published.Publish(Approver, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         published.BlueprintChangedBy.ShouldBe(Reviewer);
 
         var next = published.DraftNext(
@@ -175,7 +175,7 @@ public class FourEyesBlueprintTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         next.BlueprintChangedBy.ShouldBeNull();
     }
@@ -185,19 +185,19 @@ public class FourEyesBlueprintTests
     public void A_second_change_while_nothing_is_approved_records_its_editor_and_bars_them()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(80), Approver).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(90), Reviewer).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Approver) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(90), Reviewer) is Unit).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue("the editor who last changed the settings published under four eyes");
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>();
+        (published is CourseVersionWorkflowError).ShouldBeTrue("the editor who last changed the settings published under four eyes");
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>();
     }
 
     /// <summary>Bypass (b) of #364's review: an edit that clears the approval first does not hide the next change.</summary>
@@ -205,33 +205,33 @@ public class FourEyesBlueprintTests
     public void A_change_after_an_edit_cleared_the_approvals_records_its_editor_and_bars_them()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.EditQuestion(question, SingleChoice(chapter), Reviewer, AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.EditQuestion(question, SingleChoice(chapter), Reviewer, AnswerOptionId.New) is Unit).ShouldBeTrue();
         version.Questions.ShouldHaveSingleItem().Review.ShouldBe(ReviewState.Unreviewed);
-        version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Reviewer) is Unit).ShouldBeTrue();
         version.BlueprintChangedBy.ShouldBe(Reviewer);
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        published.IsFailure.ShouldBeTrue("the editor who changed the settings after clearing the approval published under four eyes");
-        published.Error.Value.ShouldBeOfType<FourEyesRequired>();
+        (published is CourseVersionWorkflowError).ShouldBeTrue("the editor who changed the settings after clearing the approval published under four eyes");
+        published.ShouldBeRefused().Value.ShouldBeOfType<FourEyesRequired>();
     }
 
     [Fact]
     public void A_change_after_a_chapter_replacement_cleared_the_approvals_records_its_editor()
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.ReplaceChapter(
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.ReplaceChapter(
             TextChapter(chapter, "Händehygiene", "Neu: vor und nach …"),
-            Reviewer).IsSuccess.ShouldBeTrue();
+            Reviewer) is Unit).ShouldBeTrue();
 
-        version.SetBlueprint(OneQuestion(80), Reviewer).IsSuccess.ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), Reviewer) is Unit).ShouldBeTrue();
 
         version.BlueprintChangedBy.ShouldBe(Reviewer);
     }
@@ -241,11 +241,11 @@ public class FourEyesBlueprintTests
     {
         var version = DraftWithChapter(out var chapter);
         version.FirstApprovedAt.ShouldBeNull();
-        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
+        var first = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        var second = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
 
-        version.ApproveQuestion(first, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(second, Author, AuthorsName, Later).IsSuccess.ShouldBeTrue();
+        (version.ApproveQuestion(first, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(second, Author, AuthorsName, Later) is Unit).ShouldBeTrue();
 
         version.FirstApprovedAt.ShouldBe(Now);
     }
@@ -259,16 +259,16 @@ public class FourEyesBlueprintTests
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
         next.FirstApprovedAt.ShouldNotBeNull();
         var question = next.Questions.ShouldHaveSingleItem();
-        next.EditQuestion(
+        (next.EditQuestion(
             question.Id,
             SingleChoice(question.Chapter),
             Reviewer,
-            AnswerOptionId.New).IsSuccess.ShouldBeTrue();
+            AnswerOptionId.New) is Unit).ShouldBeTrue();
 
-        next.SetBlueprint(OneQuestion(90), Reviewer).IsSuccess.ShouldBeTrue();
+        (next.SetBlueprint(OneQuestion(90), Reviewer) is Unit).ShouldBeTrue();
 
         next.BlueprintChangedBy.ShouldBe(Reviewer);
     }
@@ -280,12 +280,12 @@ public class FourEyesBlueprintTests
     private static CourseVersion InReviewWithBlueprintChangedBy(PersonId changer)
     {
         var version = DraftWithChapter(out var chapter);
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.SetBlueprint(OneQuestion(80), changer).IsSuccess.ShouldBeTrue();
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
-        version.Describe(CourseVersionBuilder.DefaultDescription).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.SetBlueprint(OneQuestion(80), changer) is Unit).ShouldBeTrue();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
+        (version.Describe(CourseVersionBuilder.DefaultDescription) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
         return version;
     }
 

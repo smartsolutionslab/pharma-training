@@ -15,7 +15,7 @@ public class CourseVersionReturnMappingsTests
             Reviewer,
             ReviewersName,
             ReturnReason.From("<b>Kapitel 2</b> braucht eine Quelle."),
-            Now).Value;
+            Now).ShouldSucceed();
 
         var dto = record.ToDto();
 

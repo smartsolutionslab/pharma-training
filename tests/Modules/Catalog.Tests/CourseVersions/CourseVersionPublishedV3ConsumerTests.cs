@@ -42,22 +42,22 @@ public class CourseVersionPublishedV3ConsumerTests
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
         var version = store.Stored.ShouldHaveSingleItem();
-        version.Id.ShouldBe(courseVersionId);
-        version.CourseId.ShouldBe(courseId);
-        version.VersionNumber.ShouldBe(3);
-        version.Title.ShouldBe("Kühlkette in der Apotheke");
-        version.ValidityMonths.ShouldBe(24);
+        version.Id.Value.ShouldBe(courseVersionId);
+        version.CourseId.Value.ShouldBe(courseId);
+        version.VersionNumber.Value.ShouldBe(3);
+        version.Title.Value.ShouldBe("Kühlkette in der Apotheke");
+        version.ValidityMonths.Value.ShouldBe(24);
         version.Chapters.Count.ShouldBe(3);
         foreach (var sent in chapters)
         {
-            var chapter = version.Chapters.Single(stored => stored.ChapterId == sent.ChapterId);
-            chapter.CourseVersionId.ShouldBe(courseVersionId);
-            chapter.Position.ShouldBe(sent.Position);
-            chapter.Title.ShouldBe(sent.Title);
+            var chapter = version.Chapters.Single(stored => stored.Id.Value == sent.ChapterId);
+            chapter.CourseVersionId.Value.ShouldBe(courseVersionId);
+            chapter.Position.Value.ShouldBe(sent.Position);
+            chapter.Title.Value.ShouldBe(sent.Title);
             chapter.Kind.ToString().ShouldBe(sent.Kind.ToString());
-            chapter.VideoDurationSeconds.ShouldBe(sent.VideoDurationSeconds);
-            chapter.Text.ShouldBe(sent.Text);
-            chapter.File.ShouldBe(sent.File);
+            (chapter.VideoDurationSeconds?.Value).ShouldBe(sent.VideoDurationSeconds);
+            (chapter.Text?.Value).ShouldBe(sent.Text);
+            (chapter.File?.Value).ShouldBe(sent.File);
         }
 
         store.Commits.ShouldBe(1);
@@ -96,7 +96,7 @@ public class CourseVersionPublishedV3ConsumerTests
             CourseVersionEvents.PublishedV3(Guid.CreateVersion7(), courseVersionId, 1, "Hygiene", content),
             TestContext.Current.CancellationToken);
 
-        store.Stored.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.ChapterId).ShouldBe(
+        store.Stored.ShouldHaveSingleItem().Chapters.Select(chapter => chapter.Id.Value).ShouldBe(
             chapters.Select(chapter => chapter.ChapterId),
             ignoreOrder: true);
         store.Published.ShouldBeEmpty();
@@ -122,7 +122,7 @@ public class CourseVersionPublishedV3ConsumerTests
         again.Content.ReadUrl.ShouldNotBe(first.Content.ReadUrl);
         claimChecks.Reads.Select(read => read.Copy).Distinct().ShouldHaveSingleItem();
         claimChecks.CopiesMade.ShouldBe(1);
-        store.Stored.ShouldHaveSingleItem().Id.ShouldBe(courseVersionId);
+        store.Stored.ShouldHaveSingleItem().Id.Value.ShouldBe(courseVersionId);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class CourseVersionPublishedV3ConsumerTests
                 CourseVersionEvents.Release([], Expired)),
             TestContext.Current.CancellationToken);
 
-        store.Stored.ShouldHaveSingleItem().Title.ShouldBe("Erste Fassung");
+        store.Stored.ShouldHaveSingleItem().Title.Value.ShouldBe("Erste Fassung");
         store.Commits.ShouldBe(1);
         store.Published.ShouldBeEmpty();
         claimChecks.Reads.ShouldBeEmpty();
@@ -230,7 +230,7 @@ public class CourseVersionPublishedV3ConsumerTests
                 description),
             TestContext.Current.CancellationToken);
 
-        store.Stored.ShouldHaveSingleItem().Description.ShouldBe(description);
+        (store.Stored.ShouldHaveSingleItem().Description?.Value).ShouldBe(description);
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public class CourseVersionPublishedV3ConsumerTests
             TestContext.Current.CancellationToken);
 
         CourseVersion.DescriptionMaxLength.ShouldBe(500);
-        store.Stored.ShouldHaveSingleItem().Description.ShouldBe(description);
+        (store.Stored.ShouldHaveSingleItem().Description?.Value).ShouldBe(description);
     }
 
     [Theory]
@@ -326,7 +326,7 @@ public class CourseVersionPublishedV3ConsumerTests
             Publish(courseId, Guid.CreateVersion7(), 1, "Hygiene 1", CourseVersionEvents.ThreeChapters()),
             TestContext.Current.CancellationToken);
 
-        store.Stored.Select(version => version.VersionNumber).Order().ShouldBe([1, 2]);
+        store.Stored.Select(version => version.VersionNumber.Value).Order().ShouldBe([1, 2]);
     }
 
     [Theory]

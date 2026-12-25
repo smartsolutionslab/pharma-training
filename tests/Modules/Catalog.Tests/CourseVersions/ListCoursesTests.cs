@@ -201,5 +201,5 @@ public class ListCoursesTests
     private void Thumbnail(
         Guid version,
         ThumbnailType type) =>
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = version, Type = type });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(version), type));
 }

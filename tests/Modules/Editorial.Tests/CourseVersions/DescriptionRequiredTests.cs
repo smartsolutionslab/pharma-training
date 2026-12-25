@@ -24,8 +24,8 @@ public class DescriptionRequiredTests
 
         var submitted = version.SubmitForReview(Author);
 
-        submitted.IsFailure.ShouldBeTrue("a draft without a description was submitted");
-        CourseVersionFailures.From(submitted.Error).Code.ShouldBe("editorial.description-missing");
+        (submitted is CourseVersionWorkflowError).ShouldBeTrue("a draft without a description was submitted");
+        CourseVersionFailures.From(submitted.ShouldBeRefused()).Code.ShouldBe("editorial.description-missing");
         version.Status.ShouldBe(CourseVersionStatus.Draft);
         version.SubmittedBy.ShouldBeNull();
         version.DomainEvents.OfType<SubmittedForReview>().ShouldBeEmpty();
@@ -35,11 +35,11 @@ public class DescriptionRequiredTests
     public void A_draft_with_a_description_and_no_thumbnail_is_submitted()
     {
         var version = UndescribedReadyToSubmit();
-        version.Describe(Teaser).IsSuccess.ShouldBeTrue();
+        (version.Describe(Teaser) is Unit).ShouldBeTrue();
 
         var submitted = version.SubmitForReview(Author);
 
-        submitted.IsSuccess.ShouldBeTrue();
+        (submitted is Unit).ShouldBeTrue();
         version.Status.ShouldBe(CourseVersionStatus.InReview);
     }
 
@@ -51,7 +51,7 @@ public class DescriptionRequiredTests
 
         var submitted = version.SubmitForReview(Author);
 
-        CourseVersionFailures.From(submitted.Error).Code.ShouldBe("editorial.no-chapters");
+        CourseVersionFailures.From(submitted.ShouldBeRefused()).Code.ShouldBe("editorial.no-chapters");
     }
 
     /// <summary>The description is checked after the status: a draft without one is told it is not in review.</summary>
@@ -62,7 +62,7 @@ public class DescriptionRequiredTests
 
         var published = version.Publish(Reviewer, ReviewPolicy.FourEyes, Now);
 
-        CourseVersionFailures.From(published.Error).Code.ShouldBe("editorial.not-in-review");
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe("editorial.not-in-review");
     }
 
     [Theory]
@@ -71,16 +71,16 @@ public class DescriptionRequiredTests
     public void A_version_loaded_in_review_without_a_description_is_not_published(ReviewPolicy policy)
     {
         var version = UndescribedReadyToSubmit();
-        version.Describe(Teaser).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.Describe(Teaser) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
         // A row the rules would refuse, loaded by EF Core past them: a version submitted before #503 has no description.
         LoadWithoutDescription(version);
 
         var published = Should.NotThrow(() => version.Publish(Reviewer, policy, Now));
 
-        published.IsFailure.ShouldBeTrue("a version in review without a description was published");
-        CourseVersionFailures.From(published.Error).Code.ShouldBe("editorial.description-missing");
+        (published is CourseVersionWorkflowError).ShouldBeTrue("a version in review without a description was published");
+        CourseVersionFailures.From(published.ShouldBeRefused()).Code.ShouldBe("editorial.description-missing");
         version.Status.ShouldBe(CourseVersionStatus.InReview);
         version.PublishedBy.ShouldBeNull();
         version.DomainEvents.OfType<CourseVersionPublished>().ShouldBeEmpty();
@@ -90,10 +90,10 @@ public class DescriptionRequiredTests
     public void A_version_in_review_with_a_description_is_published()
     {
         var version = UndescribedReadyToSubmit();
-        version.Describe(Teaser).IsSuccess.ShouldBeTrue();
-        version.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
+        (version.Describe(Teaser) is Unit).ShouldBeTrue();
+        (version.SubmitForReview(Author) is Unit).ShouldBeTrue();
 
-        version.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (version.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
 
         version.Status.ShouldBe(CourseVersionStatus.Published);
     }
@@ -102,19 +102,19 @@ public class DescriptionRequiredTests
     public void The_next_version_of_a_described_one_is_submitted_without_describing_it_again()
     {
         var published = UndescribedReadyToSubmit();
-        published.Describe(Teaser).IsSuccess.ShouldBeTrue();
-        published.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
-        published.Publish(Reviewer, ReviewPolicy.FourEyes, Now).IsSuccess.ShouldBeTrue();
+        (published.Describe(Teaser) is Unit).ShouldBeTrue();
+        (published.SubmitForReview(Author) is Unit).ShouldBeTrue();
+        (published.Publish(Reviewer, ReviewPolicy.FourEyes, Now) is Unit).ShouldBeTrue();
         var next = published.DraftNext(
             CourseVersionId.New(),
             Author,
             ChapterId.New,
             QuestionId.New,
-            AnswerOptionId.New).Value;
+            AnswerOptionId.New).ShouldSucceed();
 
         var submitted = next.SubmitForReview(Author);
 
-        submitted.IsSuccess.ShouldBeTrue();
+        (submitted is Unit).ShouldBeTrue();
         next.Status.ShouldBe(CourseVersionStatus.InReview);
     }
 
@@ -154,11 +154,11 @@ public class DescriptionRequiredTests
     private static CourseVersion UndescribedReadyToSubmit()
     {
         var version = DraftWithChapter(out var chapter);
-        version.SetBlueprint(
+        (version.SetBlueprint(
             new TestBlueprint(QuestionCount.From(1), ScorePercent.From(80), RecurrenceInterval.Yearly),
-            Author).IsSuccess.ShouldBeTrue();
-        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).Value;
-        version.ApproveQuestion(question, Author, AuthorsName, Now).IsSuccess.ShouldBeTrue();
+            Author) is Unit).ShouldBeTrue();
+        var question = version.AddQuestion(QuestionId.New(), SingleChoice(chapter), AnswerOptionId.New).ShouldSucceed();
+        (version.ApproveQuestion(question, Author, AuthorsName, Now) is Unit).ShouldBeTrue();
         version.Description.ShouldBeNull();
         return version;
     }

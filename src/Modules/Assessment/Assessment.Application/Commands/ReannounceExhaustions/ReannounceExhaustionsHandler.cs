@@ -34,7 +34,7 @@ public sealed class ReannounceExhaustionsHandler(
 
         var pass = new AnnouncementSweepPass(EventType, unitOfWork, announced.Mark, settings, time, logger);
         await pass.RunAsync(unannounced.FindAsync, AnnouncementOfAsync, cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     private async Task<SweptEvent> AnnouncementOfAsync(

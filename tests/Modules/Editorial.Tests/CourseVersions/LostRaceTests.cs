@@ -24,7 +24,7 @@ public class LostRaceTests
     {
         version = DraftWithChapter(out chapter);
         store.Stored.Add(version);
-        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(Failure(LostRaces.VersionMovedOn()));
+        lostRace.TryCommitAsync(Arg.Any<CancellationToken>()).Returns(LostRaces.VersionMovedOn());
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class LostRaceTests
                 new AddTextChapter(version.Id, ChapterTitle.From("Neu"), MarkdownText.From("Neu.")),
                 TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(added.Error);
+        ShouldBeChanged(added.ShouldBeRefused());
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class LostRaceTests
         var replaced = await new ReplaceTextChapterHandler(store, lostRace)
             .HandleAsync(replaceTextChapter, TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(replaced.Error);
+        ShouldBeChanged(replaced.ShouldBeRefused());
     }
 
     [Fact]
@@ -69,8 +69,8 @@ public class LostRaceTests
         var added = await new AddFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
             .HandleAsync(addFileChapter, TestContext.Current.CancellationToken);
 
-        added.IsFailure.ShouldBeTrue();
-        ShouldBeChanged(added.Error);
+        (added is ApiError).ShouldBeTrue();
+        ShouldBeChanged(added.ShouldBeRefused());
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public class LostRaceTests
         var replaced = await new ReplaceFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
             .HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
-        replaced.IsFailure.ShouldBeTrue();
-        ShouldBeChanged(replaced.Error);
+        (replaced is ApiError).ShouldBeTrue();
+        ShouldBeChanged(replaced.ShouldBeRefused());
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class LostRaceTests
         var removed = await new RemoveChapterHandler(store, lostRace)
             .HandleAsync(new RemoveChapter(version.Id, chapter), TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(removed.Error);
+        ShouldBeChanged(removed.ShouldBeRefused());
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class LostRaceTests
         var reordered = await new ReorderChaptersHandler(store, lostRace)
             .HandleAsync(new ReorderChapters(version.Id, [chapter]), TestContext.Current.CancellationToken);
 
-        ShouldBeChanged(reordered.Error);
+        ShouldBeChanged(reordered.ShouldBeRefused());
     }
 
     private void ShouldBeChanged(ApiError error)

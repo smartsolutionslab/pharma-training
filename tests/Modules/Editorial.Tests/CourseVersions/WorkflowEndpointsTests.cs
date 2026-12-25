@@ -58,8 +58,8 @@ public class WorkflowEndpointsTests
     public async Task A_caller_without_a_person_is_refused_before_the_step_is_dispatched(string step)
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)Unit.Value);
         IEnumerable<Claim> claims = [new Claim("name", "Erika Editor")];
         var withoutPerson = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer"));
 
@@ -68,7 +68,7 @@ public class WorkflowEndpointsTests
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/{step} by a caller whose token names no person");
         code.ShouldBe("editorial.identity-incomplete");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -86,7 +86,7 @@ public class WorkflowEndpointsTests
         status.ShouldBe((int)HttpStatusCode.BadRequest, $"POST …/return with {sent}");
         code.ShouldBe("editorial.invalid-return-reason", $"POST …/return with {sent}");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -111,7 +111,7 @@ public class WorkflowEndpointsTests
             $"POST …/return with {contentType ?? "no content type"}: {body}");
         code.ShouldBe("editorial.identity-incomplete");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -129,7 +129,7 @@ public class WorkflowEndpointsTests
 
         status.ShouldBe((int)HttpStatusCode.OK);
         await dispatcher.Received(1).SendAsync(
-            Arg.Is<ICommand<Result<Unit, ApiError>>>(command => command is ReturnToDraft && ((ReturnToDraft)command).Reason.Value == "Quelle fehlt."),
+            Arg.Is<ICommand<Result<Unit>>>(command => command is ReturnToDraft && ((ReturnToDraft)command).Reason.Value == "Quelle fehlt."),
             Arg.Any<CancellationToken>());
     }
 
@@ -152,7 +152,7 @@ public class WorkflowEndpointsTests
         status.ShouldBe((int)HttpStatusCode.Forbidden, $"POST …/return with the name claim {name ?? "missing"}");
         code.ShouldBe("editorial.reviewer-name-missing");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -175,7 +175,7 @@ public class WorkflowEndpointsTests
             $"POST …/return with {contentType ?? "no content type"}: {body}");
         code.ShouldBe("editorial.reviewer-name-missing");
         await dispatcher.DidNotReceive().SendAsync(
-            Arg.Any<ICommand<Result<Unit, ApiError>>>(),
+            Arg.Any<ICommand<Result<Unit>>>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -188,7 +188,7 @@ public class WorkflowEndpointsTests
 
         status.ShouldBe((int)HttpStatusCode.OK);
         await dispatcher.Received(1).SendAsync(
-            Arg.Is<ICommand<Result<Unit, ApiError>>>(command => command is ReturnToDraft && ((ReturnToDraft)command).EditorName == ReviewerName.From("Erika Editor")),
+            Arg.Is<ICommand<Result<Unit>>>(command => command is ReturnToDraft && ((ReturnToDraft)command).EditorName == ReviewerName.From("Erika Editor")),
             Arg.Any<CancellationToken>());
     }
 
@@ -197,8 +197,8 @@ public class WorkflowEndpointsTests
     private static IDispatcher Dispatcher()
     {
         var dispatcher = Substitute.For<IDispatcher>();
-        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
-            .Returns(Result<Unit, ApiError>.Success(Unit.Value));
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit>>>(), Arg.Any<CancellationToken>())
+            .Returns((Result<Unit>)Unit.Value);
         return dispatcher;
     }
 

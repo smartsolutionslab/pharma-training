@@ -32,7 +32,7 @@ public sealed partial class ErasureAlertMailRequestedV1Consumer(
 
         BurstOfErasures(logger, message.RequestedBy, message.Count, message.Window, message.ErasureId);
 
-        if (!settings.OwnerAddress.HasValue)
+        if (settings.OwnerAddress is not { } ownerAddress)
         {
             NoOwnerAddress(logger, message.RequestedBy);
             return;
@@ -40,7 +40,7 @@ public sealed partial class ErasureAlertMailRequestedV1Consumer(
 
         try
         {
-            await mails.SendAsync(ErasureAlertMails.Compose(settings.OwnerAddress.Value, message), cancellationToken);
+            await mails.SendAsync(ErasureAlertMails.Compose(ownerAddress, message), cancellationToken);
         }
         catch (MailNotSentException refused) when (refused.RecipientRefused)
         {

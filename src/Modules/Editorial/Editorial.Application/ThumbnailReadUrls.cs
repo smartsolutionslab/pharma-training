@@ -18,7 +18,7 @@ public static partial class ThumbnailReadUrls
         /// thumbnail. A thumbnail whose name has no thumbnail's extension, which only a row changed past the module's rules
         /// holds, is signed and released nowhere and logged as a warning, rather than failing the read or the publish.
         /// </summary>
-        public async Task<Option<BlobUrl>> SignThumbnailReadUrlAsync(
+        public async Task<BlobUrl?> SignThumbnailReadUrlAsync(
             CourseVersion version,
             ILogger logger,
             CancellationToken cancellationToken)
@@ -27,22 +27,20 @@ public static partial class ThumbnailReadUrls
             Ensure.That(version).IsNotNull();
             Ensure.That(logger).IsNotNull();
 
-            if (version.Thumbnail is not { } thumbnail) return Option<BlobUrl>.None;
+            if (version.Thumbnail is not { } thumbnail) return null;
 
-            var type = ThumbnailUploads.TypeOf(thumbnail);
-            if (!type.HasValue)
+            if (ThumbnailUploads.TypeOf(thumbnail) is not { } type)
             {
                 UnknownThumbnail(logger, version.Id.Value, thumbnail.Value);
-                return Option<BlobUrl>.None;
+                return null;
             }
 
             // A thumbnail is a name the module issued, so it is a blob name.
-            var url = await urls.CreateReadUrlAsync(
+            return await urls.CreateReadUrlAsync(
                 BlobName.From(thumbnail.Value),
                 BlobUrlLifetime.From(BlobUrlLifetime.Maximum),
-                ThumbnailUploads.ReadHeadersFor(type.Value),
+                ThumbnailUploads.ReadHeadersFor(type),
                 cancellationToken);
-            return Option<BlobUrl>.Some(url);
         }
     }
 
