@@ -18,7 +18,7 @@ public static class AnnouncementSweeps
         public IServiceCollection AddAnnouncementSweep<TCommand>(
             IConfiguration configuration,
             string module)
-            where TCommand : ICommand<Result<Unit, ApiError>>, new()
+            where TCommand : ICommand<Result<Unit>>, new()
         {
             Ensure.That(services).IsNotNull();
 

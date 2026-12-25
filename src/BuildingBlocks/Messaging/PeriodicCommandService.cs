@@ -8,31 +8,35 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// <summary>
 /// Sends <typeparamref name="TCommand"/>, a command without data, every interval, through the dispatcher of a scope of
 /// its own; the first pass runs one interval after start, never at start. It runs a module's announcement sweep (#277,
-/// docs/adr/0016) and Certification's purge of erased persons' certificates (#115, slice 5). A pass that throws never stops the host: one that ends on a unique violation of the marker's primary
-/// key (another writer, a replica's sweep or the late handler, committed the marker first) is logged at Information,
-/// anything else at Error, a unique violation of another constraint included, and the next interval runs again.
-/// Stopping the host ends the loop quietly.
+/// docs/adr/0016) and Certification's purge of erased persons' certificates (#115, slice 5). A pass that throws never
+/// stops the host: one that ends on a unique violation of the marker's primary key (another writer, a replica's sweep or
+/// the late handler, committed the marker first) is logged at Information, anything else at Error, a unique violation of
+/// another constraint, a refusal and an answer nobody set included, and the next interval runs again. Stopping the host
+/// ends the loop quietly.
 /// </summary>
 [ResolvesAtRunTime("each pass sends its command in a scope of its own")]
 public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
-    where TCommand : ICommand<Result<Unit, ApiError>>, new()
 {
     private readonly TimeSpan interval;
+    private readonly Func<IDispatcher, CancellationToken, Task<Result<Unit>>> send;
     private readonly IServiceScopeFactory scopes;
     private readonly TimeProvider time;
     private readonly ILogger<PeriodicCommandService<TCommand>> logger;
 
     public PeriodicCommandService(
         TimeSpan interval,
+        Func<IDispatcher, CancellationToken, Task<Result<Unit>>> send,
         IServiceScopeFactory scopes,
         TimeProvider time,
         ILogger<PeriodicCommandService<TCommand>> logger)
     {
+        Ensure.That(send).IsNotNull();
         Ensure.That(scopes).IsNotNull();
         Ensure.That(time).IsNotNull();
         Ensure.That(logger).IsNotNull();
 
         this.interval = interval;
+        this.send = send;
         this.scopes = scopes;
         this.time = time;
         this.logger = logger;
@@ -74,10 +78,17 @@ public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
         {
             await using var scope = scopes.CreateAsyncScope();
             var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
-            var passed = await dispatcher.SendAsync(new TCommand(), stoppingToken);
-            if (passed.IsFailure)
+            var answer = await send(dispatcher, stoppingToken);
+
+            // An answer nobody set matches neither case and throws, so it is logged as a failure below.
+            var refusal = answer switch
             {
-                LogRefused(logger, command, passed.Error.Code);
+                ApiError error => error,
+                Unit => null,
+            };
+            if (refusal is not null)
+            {
+                LogRefused(logger, command, refusal.Code);
             }
         }
         catch (Exception exception) when (IsUniqueViolation(exception))
