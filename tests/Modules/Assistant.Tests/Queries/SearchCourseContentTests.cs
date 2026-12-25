@@ -42,8 +42,9 @@ public class SearchCourseContentTests
         await using var services = Services(courseContent);
         await using var scope = services.CreateAsyncScope();
 
+        var searchCourseContent = new SearchCourseContent(new string('a', 1001));
         var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().QueryAsync(
-            new SearchCourseContent(new string('a', 1001)),
+            searchCourseContent,
             TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeFalse();

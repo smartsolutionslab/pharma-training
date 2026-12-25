@@ -100,21 +100,21 @@ public class AskTheAssistantTests
             "developer",
             AgentCaller.Sending<SearchCourseContent>(),
             AgentCaller.Sending<ListMyOpenCourses>());
+        var arguments = new Dictionary<string, object?>
+        {
+            ["pharmacy"] = pharmacy.ToString(),
+            ["page"] = 1,
+            ["pageSize"] = 10,
+        };
+        IReadOnlyList<FunctionCallContent> calls =
+        [
+            Search("call-1", "Insulin"),
+            Search("call-2", "Ausfall"),
+            Search("call-3", "Hygiene"),
+            new FunctionCallContent("call-4", "list_my_open_courses", arguments),
+        ];
         using var model = new ScriptedToolCallsChatClient(
-            [
-                Search("call-1", "Insulin"),
-                Search("call-2", "Ausfall"),
-                Search("call-3", "Hygiene"),
-                new FunctionCallContent(
-                    "call-4",
-                    "list_my_open_courses",
-                    new Dictionary<string, object?>
-                    {
-                        ["pharmacy"] = pharmacy.ToString(),
-                        ["page"] = 1,
-                        ["pageSize"] = 10,
-                    }),
-            ],
+            calls,
             "Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
         await using var services = Services(model, courseContent, myAssignments);
 
@@ -122,12 +122,13 @@ public class AskTheAssistantTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Text.ShouldBe("Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
-        result.Value.Sources.ShouldBe(
+        IReadOnlyList<AssistantAnswerSourceDto> expected =
         [
             new AssistantAnswerSourceDto(cooling, storing.ChapterId, "Kühlkette in der Apotheke", "Insulin lagern"),
             new AssistantAnswerSourceDto(cooling, transport.ChapterId, "Kühlkette in der Apotheke", "Transport"),
             new AssistantAnswerSourceDto(hygiene, hands.ChapterId, "Hygiene", "Händedesinfektion"),
-        ]);
+        ];
+        result.Value.Sources.ShouldBe(expected);
         await courseContent.Received(3).SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await myAssignments.Received(1).ListOpenCoursesAsync(
             pharmacy,

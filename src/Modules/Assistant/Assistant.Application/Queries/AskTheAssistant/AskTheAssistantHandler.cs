@@ -34,7 +34,8 @@ public sealed class AskTheAssistantHandler(
             ? Option<Guid>.Some(selected)
             : Option<Guid>.None;
         run.StartAgentRun(pharmacy);
-        var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, query.Question)]);
+        IEnumerable<ChatMessage> conversation = [new ChatMessage(ChatRole.User, query.Question)];
+        var messages = PharmacyContext.Before(pharmacy, conversation);
         var response = await AssistantAgent.CreateAnswering(model, dispatcher).RunAsync(
             messages,
             cancellationToken: cancellationToken);

@@ -49,19 +49,20 @@ public sealed class AskTheAssistantInItsPharmacyTests
                 Arg.Any<CancellationToken>())
             .Returns(Result<PagedResult<AssistantOpenCourseDto>, ApiError>.Success(new([open], 1, 1, 10)));
         AssistantOverdueCourseDto overdue = new(Guid.CreateVersion7(), "Hygiene", new DateOnly(2026, 11, 30));
+        IReadOnlyList<AssistantOverdueMemberDto> assistantOverdueMemberDtos =
+        [
+            new AssistantOverdueMemberDto("Anna Berger", [overdue]),
+        ];
+        var assistantTeamOverdueDto = new AssistantTeamOverdueDto(
+            1,
+            4,
+            new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 1, 1, 10));
         teamCompliance.ListOverdueCoursesAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Page>(),
                 Arg.Any<PageSize>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<AssistantTeamOverdueDto, ApiError>.Success(new AssistantTeamOverdueDto(
-                1,
-                4,
-                new PagedResult<AssistantOverdueMemberDto>(
-                    [new AssistantOverdueMemberDto("Anna Berger", [overdue])],
-                    1,
-                    1,
-                    10))));
+            .Returns(Result<AssistantTeamOverdueDto, ApiError>.Success(assistantTeamOverdueDto));
     }
 
     /// <summary>

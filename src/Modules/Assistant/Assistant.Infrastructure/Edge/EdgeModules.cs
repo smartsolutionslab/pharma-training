@@ -87,11 +87,12 @@ public sealed class EdgeModules(
             courses.Add(assignment.ToAssistantOpenCourseDto(state));
         }
 
-        return Success(new PagedResult<AssistantOpenCourseDto>(
+        var pagedResult = new PagedResult<AssistantOpenCourseDto>(
             courses,
             answer.Value.TotalCount,
             answer.Value.Page,
-            answer.Value.PageSize));
+            answer.Value.PageSize);
+        return Success(pagedResult);
     }
 
     public async Task<Result<AssistantTeamOverdueDto, ApiError>> ListOverdueCoursesAsync(
@@ -159,11 +160,12 @@ public sealed class EdgeModules(
         var answer = await GetAsync<CoursesAnswer>(path, cancellationToken);
         if (answer.IsFailure) return Failure(answer.Error);
 
-        return Success(new PagedResult<AssistantCourseDto>(
+        var pagedResult = new PagedResult<AssistantCourseDto>(
             [.. answer.Value.Items.Select(course => course.ToAssistantCourseDto())],
             answer.Value.TotalCount,
             answer.Value.Page,
-            answer.Value.PageSize));
+            answer.Value.PageSize);
+        return Success(pagedResult);
     }
 
     public async Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
@@ -181,11 +183,12 @@ public sealed class EdgeModules(
         var answer = await GetAsync<MembersAnswer>(path, cancellationToken);
         if (answer.IsFailure) return Failure(answer.Error);
 
-        return Success(new PagedResult<PharmacyMember>(
+        var pagedResult = new PagedResult<PharmacyMember>(
             [.. answer.Value.Items.Select(member => member.ToMember())],
             answer.Value.TotalCount,
             answer.Value.Page,
-            answer.Value.PageSize));
+            answer.Value.PageSize);
+        return Success(pagedResult);
     }
 
     public async Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(

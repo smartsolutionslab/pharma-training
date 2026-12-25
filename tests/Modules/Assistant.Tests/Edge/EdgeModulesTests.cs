@@ -206,7 +206,8 @@ public sealed class EdgeModulesTests : IDisposable
     [Fact]
     public async Task A_timeout_of_the_edge_fails_as_the_module_unavailable()
     {
-        edge.Fail(new TaskCanceledException("The request timed out.", new TimeoutException()));
+        var taskCanceledException = new TaskCanceledException("The request timed out.", new TimeoutException());
+        edge.Fail(taskCanceledException);
 
         var result = await Modules<ICourseContent>(Signed("Bearer " + CallerToken)).SearchAsync(
             "Wie lagere ich Insulin?",
@@ -268,11 +269,12 @@ public sealed class EdgeModulesTests : IDisposable
             TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Passages.ShouldBe(
+        IReadOnlyList<AssistantCoursePassageDto> expected =
         [
             new AssistantCoursePassageDto(course, chapter, "Insulin", "Lagerung", "Kühl lagern."),
             new AssistantCoursePassageDto(second.Course, second.Chapter, "Hygiene", "Hände", "Hände waschen."),
-        ]);
+        ];
+        result.Value.Passages.ShouldBe(expected);
     }
 
     [Fact]
@@ -300,12 +302,12 @@ public sealed class EdgeModulesTests : IDisposable
         result.Value.TotalCount.ShouldBe(7);
         result.Value.Page.ShouldBe(2);
         result.Value.PageSize.ShouldBe(1);
-        result.Value.Items.ShouldHaveSingleItem().ShouldBe(
-            new AssistantOpenCourseDto(
-                course,
-                "Insulin",
-                AssistantAssignmentState.Overdue,
-                new DateOnly(2026, 11, 30)));
+        var expected = new AssistantOpenCourseDto(
+            course,
+            "Insulin",
+            AssistantAssignmentState.Overdue,
+            new DateOnly(2026, 11, 30));
+        result.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
         JsonSerializer.Serialize(result.Value).ShouldNotContain(
             "signed-secret",
             Case.Sensitive,
@@ -382,10 +384,17 @@ public sealed class EdgeModulesTests : IDisposable
         overdue.Members.TotalCount.ShouldBe(12, "the page is the matrix's, so the total counts its members");
         overdue.Members.Page.ShouldBe(2);
         overdue.Members.PageSize.ShouldBe(2);
-        overdue.Members.Items.Single(member => member.Name == "Anna").Courses.ShouldBe(
-            [new AssistantOverdueCourseDto(insulin, "Insulin", new DateOnly(2026, 11, 30))]);
+        IReadOnlyList<AssistantOverdueCourseDto> expected =
+        [
+            new AssistantOverdueCourseDto(insulin, "Insulin", new DateOnly(2026, 11, 30)),
+        ];
+        overdue.Members.Items.Single(member => member.Name == "Anna").Courses.ShouldBe(expected);
+        IReadOnlyList<AssistantOverdueCourseDto> expectedAssistantOverdueCourseDtos =
+        [
+            new AssistantOverdueCourseDto(hygiene, "Hygiene", new DateOnly(2026, 11, 15)),
+        ];
         overdue.Members.Items.Single(member => member.Name == "Ben").Courses.ShouldBe(
-            [new AssistantOverdueCourseDto(hygiene, "Hygiene", new DateOnly(2026, 11, 15))]);
+            expectedAssistantOverdueCourseDtos);
         var json = JsonSerializer.Serialize(overdue);
         json.ShouldNotContain(anna.ToString("D"), Case.Insensitive, "the model needs a name, never an id");
         json.ShouldNotContain(ben.ToString("D"), Case.Insensitive);
@@ -633,17 +642,19 @@ public sealed class EdgeModulesTests : IDisposable
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            Requests.Add(new SentRequest(
+            var sentRequest = new SentRequest(
                 request.Method,
                 request.RequestUri!,
-                request.Headers.Authorization?.ToString()));
+                request.Headers.Authorization?.ToString());
+            Requests.Add(sentRequest);
             if (failure is not null) throw failure;
 
             var contentType = answer.Status is HttpStatusCode.OK ? "application/json" : "application/problem+json";
-            return Task.FromResult(new HttpResponseMessage(answer.Status)
+            var httpResponseMessage = new HttpResponseMessage(answer.Status)
             {
                 Content = new StringContent(answer.Body, Encoding.UTF8, contentType),
-            });
+            };
+            return Task.FromResult(httpResponseMessage);
         }
     }
 

@@ -85,11 +85,12 @@ public sealed class CourseCatalogEdgeTests : IDisposable
         result.Value.TotalCount.ShouldBe(12);
         result.Value.Page.ShouldBe(2);
         result.Value.PageSize.ShouldBe(2);
-        result.Value.Items.ShouldBe(
+        IReadOnlyList<AssistantCourseDto> expected =
         [
             new AssistantCourseDto(insulin, "Insulin richtig lagern"),
             new AssistantCourseDto(hygiene, "Hygiene"),
-        ]);
+        ];
+        result.Value.Items.ShouldBe(expected);
         var json = JsonSerializer.Serialize(result.Value);
         json.ShouldNotContain("signed-secret", Case.Sensitive, "a signed URL never reaches the model");
         json.ShouldNotContain("Kühlkette", Case.Sensitive, "the description is not the lookup's");
@@ -194,15 +195,17 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            Requests.Add(new SentRequest(
+            var sentRequest = new SentRequest(
                 request.Method,
                 request.RequestUri!,
-                request.Headers.Authorization?.ToString()));
+                request.Headers.Authorization?.ToString());
+            Requests.Add(sentRequest);
             var contentType = answer.Status is HttpStatusCode.OK ? "application/json" : "application/problem+json";
-            return Task.FromResult(new HttpResponseMessage(answer.Status)
+            var httpResponseMessage = new HttpResponseMessage(answer.Status)
             {
                 Content = new StringContent(answer.Body, Encoding.UTF8, contentType),
-            });
+            };
+            return Task.FromResult(httpResponseMessage);
         }
     }
 

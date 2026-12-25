@@ -64,8 +64,9 @@ public static class AssistantAgent
     /// </summary>
     public static AIAgent Create(
         IChatClient model,
-        IDispatcher dispatcher) =>
-        model.AsAIAgent(new ChatClientAgentOptions
+        IDispatcher dispatcher)
+    {
+        var chatClientAgentOptions = new ChatClientAgentOptions
         {
             Name = AgentName,
             Description =
@@ -82,7 +83,10 @@ public static class AssistantAgent
                         "Assigns a course of the catalog, by its exact title, to members of the pharmacy, by their names, due on a date (yyyy-MM-dd), recurring every so many months or not at all. Runs only once the user confirmed the call in the panel."),
                 ],
             },
-        });
+        };
+
+        return model.AsAIAgent(chatClientAgentOptions);
+    }
 
     /// <summary>
     /// The answering assistant of a single question (#616 D13): the queries only. Nobody can confirm a call in its run,
@@ -90,8 +94,9 @@ public static class AssistantAgent
     /// </summary>
     public static AIAgent CreateAnswering(
         IChatClient model,
-        IDispatcher dispatcher) =>
-        model.AsAIAgent(new ChatClientAgentOptions
+        IDispatcher dispatcher)
+    {
+        var chatClientAgentOptions = new ChatClientAgentOptions
         {
             Name = AgentName,
             Description =
@@ -101,7 +106,10 @@ public static class AssistantAgent
                 Instructions = CommonInstructions + "\n" + AnsweringInstructions,
                 Tools = [.. Queries(dispatcher)],
             },
-        });
+        };
+
+        return model.AsAIAgent(chatClientAgentOptions);
+    }
 
     /// <summary>The four queries both assistants offer, the course search first.</summary>
     private static IEnumerable<AITool> Queries(IDispatcher dispatcher) =>
