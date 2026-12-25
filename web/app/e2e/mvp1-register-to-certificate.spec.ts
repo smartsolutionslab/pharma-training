@@ -2,6 +2,7 @@ import { type APIRequestContext, type Browser, expect, type Page, test } from '@
 import { addMonths } from '@/lib/addMonths';
 import { pdfText, qrLinkIn } from './certificatePdf';
 import { courseTitle, daysAhead, germanDate, germanLongDate, pharmacyName } from './compliance';
+import { coursePlayerAddress } from './coursePlayer';
 import { untilEventsArrive } from './eventWait';
 import { acceptOn, invitationLink, mailText, recordAcceptances } from './invitations';
 import { signIn, submitSignIn } from './signIn';
@@ -314,7 +315,7 @@ test('MVP 1: an owner registers and invites, an editor publishes, the employee p
         .filter({ has: learner.page.getByRole('heading', { name: title, level: 3 }) });
       await expect(course.getByText('Offen', { exact: true })).toBeVisible();
       await course.getByRole('link', { name: `Starten: ${title}` }).click();
-      await expect(learner.page).toHaveURL(/\/learning\/courses\/[0-9a-f-]{36}$/);
+      await expect(learner.page).toHaveURL(coursePlayerAddress());
       await expect(learner.page.getByRole('heading', { level: 1, name: title })).toBeVisible();
       const toTest = learner.page.getByRole('link', { name: 'Zum Test' });
       await expect(toTest).toBeVisible({ timeout: 30_000 });
