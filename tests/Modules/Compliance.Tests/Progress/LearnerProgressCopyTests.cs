@@ -91,7 +91,7 @@ public class LearnerProgressCopyTests
 
         progress.Certificates.ShouldHaveSingleItem().IssuedAt.ShouldBe(Timestamp.From(Monday.AddMinutes(-1)));
         assignment.Status.ShouldBe(AssignmentStatus.Open);
-        assignment.Certificate.ShouldBeNull();
+        assignment.Completion.ShouldBeOfType<NotCompleted>();
         store.Published.ShouldBeEmpty();
         store.Commits.ShouldBe(1);
     }

@@ -70,7 +70,7 @@ public sealed class ComplianceMatrix
         List<ComplianceMatrixRow> rows =
         [
             .. members
-                .OrderBy(member => member.Name?.Value ?? string.Empty, StringComparer.InvariantCultureIgnoreCase)
+                .OrderBy(member => member.Name?.Value, StringComparer.InvariantCultureIgnoreCase)
                 .ThenBy(member => member.Person.Value)
                 .Select(member => new ComplianceMatrixRow(
                     member,
@@ -104,14 +104,17 @@ public sealed class ComplianceMatrix
 
             var shown = held.OrderByDescending(assignment => assignment.AssignedAt).ThenByDescending(assignment => assignment.Id.Value).First();
             var lastCompleted = held
-                .Where(assignment => assignment.Status == AssignmentStatus.Completed)
-                .Select(assignment => assignment.CompletedAt)
-                .OfType<Timestamp>()
+                .Select(assignment => assignment.Completion)
+                .OfType<CompletedWith>()
+                .Select(completion => completion.At)
                 .Order()
                 .LastOrDefault();
             var state = shown.StateOn(today);
-            var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.CompletedAt is { } completedAt
-                ? column.ValidityOf(CertifiedVersionOf(shown, certifiedVersions)).ValidUntil(completedAt)
+
+            // The validity of the version the certificate was issued for (#287), from Compliance's copy of
+            // CertificateIssued; without a copy the course counts its latest version's.
+            var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.Completion is CompletedWith completion
+                ? column.ValidityOf(certifiedVersions.GetValueOrDefault(completion.Certificate)).ValidUntil(completion.At)
                 : null;
             var complianceMatrixCell = new ComplianceMatrixCell(
                 column.Course,
@@ -124,21 +127,5 @@ public sealed class ComplianceMatrix
         }
 
         return cells;
-    }
-
-    /// <summary>
-    /// The version the certificate that completed the assignment was issued for (#287), from Compliance's copy of
-    /// CertificateIssued; none without a certificate or a copy, and the course then counts its latest version's validity.
-    /// </summary>
-    private static Option<CourseVersionId> CertifiedVersionOf(
-        Assignment shown,
-        IReadOnlyDictionary<CertificateId, CourseVersionId> certifiedVersions)
-    {
-        if (shown.Certificate is not { } certificate || !certifiedVersions.TryGetValue(certificate, out var version))
-        {
-            return Option<CourseVersionId>.None;
-        }
-
-        return Option<CourseVersionId>.Some(version);
     }
 }

@@ -10,4 +10,4 @@ public sealed record GetAssignment(
     PharmacyId Pharmacy,
     AssignmentId Assignment,
     PersonId By)
-    : IQuery<Result<ComplianceAssignmentDto, ApiError>>;
+    : IQuery<Result<ComplianceAssignmentDto>>;

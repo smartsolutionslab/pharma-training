@@ -34,16 +34,16 @@ public class GetAssignmentTests
         var changed = Monday.AddDays(1);
         var cancelled = Monday.AddDays(2);
         assignment.MarkStarted(Timestamp.From(started));
-        assignment.ChangeDueDate(
+        (assignment.ChangeDueDate(
             EndOfApril,
             Manager,
             ChangeReason.From("Urlaub"),
-            Timestamp.From(changed)).IsSuccess.ShouldBeTrue();
-        assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(changed)) is Unit).ShouldBeTrue();
+        (assignment.Cancel(Manager, ChangeReason.Withdrawn, Timestamp.From(cancelled)) is Unit).ShouldBeTrue();
 
         var result = await GetAsync(assignment.Id);
 
-        var dto = result.Value;
+        var dto = result.ShouldSucceed();
         dto.Id.ShouldBe(assignment.Id.Value);
         dto.PharmacyId.ShouldBe(Pharmacy.Value);
         dto.LearnerId.ShouldBe(Anna.Value);
@@ -84,8 +84,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(assignment.Id);
 
-        result.Value.Status.ShouldBe(ComplianceAssignmentStatus.Open);
-        result.Value.History.ShouldBeEmpty();
+        result.ShouldSucceed().Status.ShouldBe(ComplianceAssignmentStatus.Open);
+        result.ShouldSucceed().History.ShouldBeEmpty();
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(assignment.Id, by: Anna);
 
-        result.Error.Code.ShouldBe("compliance.capability-missing");
-        result.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.capability-missing");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -106,8 +106,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(assignment.Id, by: PersonId.From(Guid.CreateVersion7()));
 
-        result.Error.Code.ShouldBe("compliance.pharmacy-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.pharmacy-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -117,8 +117,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(AssignmentId.New());
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -132,8 +132,8 @@ public class GetAssignmentTests
 
         var result = await GetAsync(elsewhere.Id);
 
-        result.Error.Code.ShouldBe("compliance.assignment-not-found");
-        result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        result.ShouldBeRefused().Code.ShouldBe("compliance.assignment-not-found");
+        result.ShouldBeRefused().Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static Assignment Assigned(PharmacyId pharmacy) =>
@@ -157,7 +157,7 @@ public class GetAssignmentTests
         return assignment;
     }
 
-    private Task<Result<ComplianceAssignmentDto, ApiError>> GetAsync(
+    private Task<Result<ComplianceAssignmentDto>> GetAsync(
         AssignmentId assignment,
         PersonId? by = null) =>
         new GetAssignmentHandler(members, assignments)

@@ -8,14 +8,14 @@ public class PublishedCourseTests
 
     [Fact]
     public void A_course_none_of_whose_versions_has_arrived_is_no_published_course() =>
-        PublishedCourse.Of(course, [], []).HasValue.ShouldBeFalse();
+        PublishedCourse.Of(course, [], []).ShouldBeNull();
 
     [Fact]
     public void A_course_with_only_a_retirement_and_no_version_is_no_published_course() =>
         PublishedCourse.Of(
             course,
             [],
-            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).HasValue.ShouldBeFalse();
+            [Retirement(CourseVersionId.From(Guid.CreateVersion7()))]).ShouldBeNull();
 
     [Fact]
     public void A_course_with_one_version_has_it_as_its_latest_and_current_version()
@@ -57,7 +57,7 @@ public class PublishedCourseTests
         var published = PublishedCourse.Of(course, [older, newer], [Retirement(newer.Id)]).Value;
 
         published.State.ShouldBe(PublishedCourseState.Retired);
-        published.CurrentVersion().HasValue.ShouldBeFalse();
+        published.CurrentVersion().ShouldBeNull();
         published.Latest.ShouldBeSameAs(newer);
         published.Title.ShouldBe(CourseTitle.From("Kühlkette 2"));
     }
@@ -101,7 +101,7 @@ public class PublishedCourseTests
         beforeItArrived.State.ShouldBe(PublishedCourseState.Available);
         beforeItArrived.CurrentVersion().Value.ShouldBeSameAs(first);
         onceItArrived.State.ShouldBe(PublishedCourseState.Retired);
-        onceItArrived.CurrentVersion().HasValue.ShouldBeFalse();
+        onceItArrived.CurrentVersion().ShouldBeNull();
         onceItArrived.Latest.ShouldBeSameAs(second);
     }
 

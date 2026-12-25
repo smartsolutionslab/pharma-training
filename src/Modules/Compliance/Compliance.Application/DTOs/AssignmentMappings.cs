@@ -21,7 +21,7 @@ public static class AssignmentMappings
                 assignment.AssignedAt.Value,
                 assignment.Status.ToDto(),
                 assignment.StartedAt?.Value,
-                assignment.CompletedAt?.Value,
+                assignment.Completion is CompletedWith completed ? completed.At.Value : null,
                 [.. assignment.History.Select(change => change.ToDto(assignment.Learner))]);
         }
     }

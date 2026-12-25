@@ -52,33 +52,38 @@ public sealed class AssignmentEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var caller = ComplianceCaller.PersonOf(user);
-        if (!caller.HasValue) return Refused(AssignmentFailures.IdentityIncomplete());
+        if (ComplianceCaller.PersonOf(user) is not { } caller)
+        {
+            return AssignmentFailures.IdentityIncomplete().ToProblem();
+        }
 
         // A body far beyond the cap is refused before anything maps its ids one by one. Repeats count here, as they
         // are bound; the handler's own cap counts distinct people.
-        if (request.PersonIds is { Count: > MaximumPersonIds }) return Refused(AssignmentFailures.TooManyLearners());
+        if (request.PersonIds is { Count: > MaximumPersonIds }) return AssignmentFailures.TooManyLearners().ToProblem();
 
         // The empty Guid is no pharmacy and no course Compliance holds; each is not found like any other.
-        if (id == Guid.Empty) return Refused(AssignmentFailures.PharmacyNotFound(id));
+        if (id == Guid.Empty) return AssignmentFailures.PharmacyNotFound(id).ToProblem();
 
         // A body without a course is not read as the empty id and told that course does not exist.
-        if (request.CourseId is not { } courseId) return Refused(AssignmentFailures.CourseMissing());
+        if (request.CourseId is not { } courseId) return AssignmentFailures.CourseMissing().ToProblem();
 
-        if (courseId == Guid.Empty) return Refused(AssignmentFailures.CourseNotFound(courseId));
+        if (courseId == Guid.Empty) return AssignmentFailures.CourseNotFound(courseId).ToProblem();
 
         // What the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-        if (request.PersonIds is null) return Refused(AssignmentFailures.NoLearners());
+        if (request.PersonIds is null) return AssignmentFailures.NoLearners().ToProblem();
 
-        if (request.PersonIds.Any(person => person == Guid.Empty)) return Refused(AssignmentFailures.InvalidPerson());
+        if (request.PersonIds.Any(person => person == Guid.Empty))
+        {
+            return AssignmentFailures.InvalidPerson().ToProblem();
+        }
 
         // A body without a due date is not read as 0001-01-01 and then told the date is past.
-        if (request.DueDate is not { } dueDate) return Refused(AssignmentFailures.DueDateMissing());
+        if (request.DueDate is not { } dueDate) return AssignmentFailures.DueDateMissing().ToProblem();
 
         RecurrenceInterval? recurrence = null;
         if (request.RecurrenceMonths is { } months && !months.TryToRecurrenceInterval(out recurrence))
         {
-            return Refused(AssignmentFailures.InvalidRecurrence());
+            return AssignmentFailures.InvalidRecurrence().ToProblem();
         }
 
         var command = new AssignCourse(
@@ -87,10 +92,7 @@ public sealed class AssignmentEndpoints : IEndpoint
             [.. request.PersonIds.Select(each => each.ToPersonId())],
             dueDate.ToDueDate(),
             recurrence,
-            caller.Value);
+            caller);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
     }
-
-    private static Results<Ok<ComplianceCourseAssignmentDto>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<ComplianceCourseAssignmentDto, ApiError>.Failure(error).ToHttpResult();
 }
