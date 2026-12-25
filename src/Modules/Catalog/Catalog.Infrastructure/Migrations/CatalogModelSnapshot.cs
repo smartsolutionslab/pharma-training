@@ -16,7 +16,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201214153_DropSamples";
+    public override string LastMigrationId => "20261225202641_CatalogDomainModel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,7 +34,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("course_version_id");
 
-                b.Property<Guid>("ChapterId")
+                b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("chapter_id");
 
@@ -65,7 +65,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("video_duration_seconds");
 
-                b.HasKey("CourseVersionId", "ChapterId")
+                b.HasKey("CourseVersionId", "Id")
                     .HasName("pk_course_chapters");
 
                 b.ToTable("course_chapters", "catalog");
@@ -111,7 +111,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions.CourseVersionRetirement", b =>
             {
-                b.Property<Guid>("CourseVersionId")
+                b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("course_version_id");
 
@@ -119,7 +119,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("course_id");
 
-                b.HasKey("CourseVersionId")
+                b.HasKey("Id")
                     .HasName("pk_course_version_retirements");
 
                 b.ToTable("course_version_retirements", "catalog");
@@ -127,7 +127,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SmartSolutionsLab.PharmaTraining.Modules.Catalog.Domain.CourseVersions.CourseVersionThumbnail", b =>
             {
-                b.Property<Guid>("CourseVersionId")
+                b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("course_version_id");
 
@@ -137,7 +137,7 @@ partial class CatalogModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(16)")
                     .HasColumnName("type");
 
-                b.HasKey("CourseVersionId")
+                b.HasKey("Id")
                     .HasName("pk_course_version_thumbnails");
 
                 b.ToTable("course_version_thumbnails", "catalog");
