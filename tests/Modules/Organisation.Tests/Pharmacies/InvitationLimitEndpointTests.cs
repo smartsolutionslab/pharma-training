@@ -52,7 +52,7 @@ public class InvitationLimitEndpointTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(4));
 
-        var answer = await SendAsync(
+        var (status, retryAfter, answer) = await SendAsync(
             store,
             time,
             InvitationMailLimits.Default,
@@ -60,9 +60,9 @@ public class InvitationLimitEndpointTests
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString(), ["membershipId"] = invitation.Value.ToString() },
             body: null);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.TooManyRequests, "renewing 4 minutes after the invite");
-        answer.RetryAfter.ShouldBe("360");
-        CodeOf(answer.Body).ShouldBe("organisation.invitation-renewed-too-soon");
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests, "renewing 4 minutes after the invite");
+        retryAfter.ShouldBe("360");
+        CodeOf(answer).ShouldBe("organisation.invitation-renewed-too-soon");
         store.Commits.ShouldBe(0);
     }
 
@@ -83,7 +83,7 @@ public class InvitationLimitEndpointTests
         pharmacy.Stored(store);
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero));
 
-        var answer = await SendAsync(
+        var (status, retryAfter, answer) = await SendAsync(
             store,
             time,
             capOfOne,
@@ -91,11 +91,11 @@ public class InvitationLimitEndpointTests
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString() },
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""");
 
-        answer.Status.ShouldBe(
+        status.ShouldBe(
             (int)HttpStatusCode.TooManyRequests,
             "inviting at 22:00 UTC on a day capped at one mail that has sent it");
-        answer.RetryAfter.ShouldBe("7200");
-        CodeOf(answer.Body).ShouldBe("organisation.too-many-invitations-today");
+        retryAfter.ShouldBe("7200");
+        CodeOf(answer).ShouldBe("organisation.too-many-invitations-today");
         store.Commits.ShouldBe(0);
     }
 
@@ -111,7 +111,7 @@ public class InvitationLimitEndpointTests
         var time = new FakeTimeProvider(Start);
         time.Advance(TimeSpan.FromMinutes(4));
 
-        var answer = await SendAsync(
+        var (status, retryAfter, answer) = await SendAsync(
             store,
             time,
             InvitationMailLimits.Default,
@@ -119,12 +119,12 @@ public class InvitationLimitEndpointTests
             new RouteValueDictionary { ["id"] = pharmacy.Id.Value.ToString() },
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""");
 
-        answer.Status.ShouldBe(
+        status.ShouldBe(
             (int)HttpStatusCode.TooManyRequests,
             "inviting an address another pharmacy mailed 4 minutes ago");
-        answer.RetryAfter.ShouldBe("360");
-        CodeOf(answer.Body).ShouldBe("organisation.recipient-mailed-recently");
-        RetryAtOf(answer.Body).ShouldBe(Start.AddMinutes(10));
+        retryAfter.ShouldBe("360");
+        CodeOf(answer).ShouldBe("organisation.recipient-mailed-recently");
+        RetryAtOf(answer).ShouldBe(Start.AddMinutes(10));
         store.Commits.ShouldBe(0);
     }
 
@@ -139,7 +139,7 @@ public class InvitationLimitEndpointTests
             DailyMailCap.From(1));
         var time = new FakeTimeProvider(new DateTimeOffset(2027, 4, 1, 22, 0, 0, TimeSpan.Zero));
 
-        var answer = await SendAsync(
+        var (status, retryAfter, answer) = await SendAsync(
             store,
             time,
             InvitationMailLimits.Default,
@@ -148,12 +148,12 @@ public class InvitationLimitEndpointTests
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""",
             recipientAndSender: capOfOne);
 
-        answer.Status.ShouldBe(
+        status.ShouldBe(
             (int)HttpStatusCode.TooManyRequests,
             "inviting at 22:00 UTC as a sender capped at one mail a day that has sent it");
-        answer.RetryAfter.ShouldBe("7200");
-        CodeOf(answer.Body).ShouldBe("organisation.too-many-invitations-sent-today");
-        RetryAtOf(answer.Body).ShouldBe(new DateTimeOffset(2027, 4, 2, 0, 0, 0, TimeSpan.Zero));
+        retryAfter.ShouldBe("7200");
+        CodeOf(answer).ShouldBe("organisation.too-many-invitations-sent-today");
+        RetryAtOf(answer).ShouldBe(new DateTimeOffset(2027, 4, 2, 0, 0, 0, TimeSpan.Zero));
         store.Commits.ShouldBe(0);
     }
 
@@ -174,7 +174,7 @@ public class InvitationLimitEndpointTests
         var host = new FakeTimeProvider(Start.AddDays(3));
         var database = new FakeTimeProvider(Start.AddMinutes(4));
 
-        var answer = await SendAsync(
+        var (status, retryAfter, answer) = await SendAsync(
             store,
             host,
             InvitationMailLimits.Default,
@@ -183,15 +183,15 @@ public class InvitationLimitEndpointTests
             body: null,
             database: database);
 
-        answer.Status.ShouldBe(
+        status.ShouldBe(
             (int)HttpStatusCode.TooManyRequests,
             "renewing 4 minutes after the invite on the database's clock");
-        CodeOf(answer.Body).ShouldBe("organisation.invitation-renewed-too-soon");
-        answer.RetryAfter.ShouldBe(
+        CodeOf(answer).ShouldBe("organisation.invitation-renewed-too-soon");
+        retryAfter.ShouldBe(
             "360",
             "Retry-After counted on the host's clock, three days ahead of the database's");
-        RetryAtOf(answer.Body).ShouldBe(Start.AddMinutes(10));
-        RefusedAtOf(answer.Body).ShouldBe(
+        RetryAtOf(answer).ShouldBe(Start.AddMinutes(10));
+        RefusedAtOf(answer).ShouldBe(
             Start.AddMinutes(4),
             "the problem does not carry the database's instant of the refusal");
         store.Commits.ShouldBe(0);
@@ -216,7 +216,7 @@ public class InvitationLimitEndpointTests
         var host = new FakeTimeProvider(refusedAt.AddHours(-1));
         var database = new FakeTimeProvider(refusedAt);
 
-        var answer = await SendAsync(
+        var (status, retryAfter, answer) = await SendAsync(
             store,
             host,
             capOfOne,
@@ -225,13 +225,13 @@ public class InvitationLimitEndpointTests
             body: """{"email":"ben@example.org","jobFunction":"Pta","role":"Employee"}""",
             database: database);
 
-        answer.Status.ShouldBe(
+        status.ShouldBe(
             (int)HttpStatusCode.TooManyRequests,
             "inviting at 22:00 UTC on the database's clock on a day capped at one mail that has sent it");
-        CodeOf(answer.Body).ShouldBe("organisation.too-many-invitations-today");
-        answer.RetryAfter.ShouldBe("7200", "Retry-After counted on the host's clock, an hour behind the database's");
-        RetryAtOf(answer.Body).ShouldBe(new DateTimeOffset(2027, 4, 2, 0, 0, 0, TimeSpan.Zero));
-        RefusedAtOf(answer.Body).ShouldBe(
+        CodeOf(answer).ShouldBe("organisation.too-many-invitations-today");
+        retryAfter.ShouldBe("7200", "Retry-After counted on the host's clock, an hour behind the database's");
+        RetryAtOf(answer).ShouldBe(new DateTimeOffset(2027, 4, 2, 0, 0, 0, TimeSpan.Zero));
+        RefusedAtOf(answer).ShouldBe(
             refusedAt,
             "the problem does not carry the database's instant of the refusal");
         store.Commits.ShouldBe(0);

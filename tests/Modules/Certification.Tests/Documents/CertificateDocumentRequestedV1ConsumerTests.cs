@@ -36,10 +36,10 @@ public class CertificateDocumentRequestedV1ConsumerTests
         await HandleAsync(Requested(certificate));
 
         renderer.Rendering.ShouldHaveSingleItem();
-        var write = blobs.Writes.ShouldHaveSingleItem();
-        write.Name.ShouldBe(name);
-        write.ContentType.ShouldBe("application/pdf");
-        write.Content.ShouldBe(FakeCertificateRenderer.Rendered);
+        var (written, content, contentType) = blobs.Writes.ShouldHaveSingleItem();
+        written.ShouldBe(name);
+        contentType.ShouldBe("application/pdf");
+        content.ShouldBe(FakeCertificateRenderer.Rendered);
         certificate.Document.ShouldBe(DocumentState.Stored);
         certificate.DocumentLocation.ShouldBe(DocumentReference.From(name.Value));
         certificates.Commits.ShouldBe(1);

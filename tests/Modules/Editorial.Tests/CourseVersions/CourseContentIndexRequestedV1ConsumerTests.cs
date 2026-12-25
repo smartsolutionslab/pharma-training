@@ -31,10 +31,10 @@ public class CourseContentIndexRequestedV1ConsumerTests
 
         await HandleAsync(published.Course);
 
-        var replaced = index.Replacements.ShouldHaveSingleItem();
-        replaced.Course.ShouldBe(published.Course);
-        replaced.Passages.ShouldNotBeEmpty();
-        replaced.Passages.ShouldBe(CourseContentPassages.Of(published));
+        var (course, passages) = index.Replacements.ShouldHaveSingleItem();
+        course.ShouldBe(published.Course);
+        passages.ShouldNotBeEmpty();
+        passages.ShouldBe(CourseContentPassages.Of(published));
     }
 
     /// <summary>
@@ -61,13 +61,13 @@ public class CourseContentIndexRequestedV1ConsumerTests
 
         await HandleAsync(published.Course);
 
-        var replaced = index.Replacements.ShouldHaveSingleItem();
-        replaced.Course.ShouldBe(published.Course);
-        replaced.Passages.ShouldNotBeEmpty();
-        replaced.Passages.ShouldAllBe(
+        var (course, passages) = index.Replacements.ShouldHaveSingleItem();
+        course.ShouldBe(published.Course);
+        passages.ShouldNotBeEmpty();
+        passages.ShouldAllBe(
             passage => passage.Key.StartsWith(textChapter, StringComparison.Ordinal),
             "only the text chapter gives passages");
-        replaced.Passages.ShouldAllBe(
+        passages.ShouldAllBe(
             passage => !passage.Text.Contains(extracted, StringComparison.Ordinal),
             "a PDF's extracted text is never indexed");
     }
@@ -82,9 +82,9 @@ public class CourseContentIndexRequestedV1ConsumerTests
 
         await HandleAsync(retired.Course);
 
-        var replaced = index.Replacements.ShouldHaveSingleItem();
-        replaced.Course.ShouldBe(retired.Course);
-        replaced.Passages.ShouldBeEmpty();
+        var (course, passages) = index.Replacements.ShouldHaveSingleItem();
+        course.ShouldBe(retired.Course);
+        passages.ShouldBeEmpty();
     }
 
     [Fact]

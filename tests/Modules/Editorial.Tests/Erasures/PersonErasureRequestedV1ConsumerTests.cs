@@ -32,9 +32,9 @@ public class PersonErasureRequestedV1ConsumerTests
     {
         await Consumer().HandleAsync(Requested(), TestContext.Current.CancellationToken);
 
-        var forgotten = names.Forgotten.ShouldHaveSingleItem();
-        forgotten.Person.ShouldBe(person);
-        forgotten.CommitsBefore.ShouldBe(0, "the names are forgotten before the completion is announced");
+        var (forgotten, commitsBefore) = names.Forgotten.ShouldHaveSingleItem();
+        forgotten.ShouldBe(person);
+        commitsBefore.ShouldBe(0, "the names are forgotten before the completion is announced");
     }
 
     [Fact]

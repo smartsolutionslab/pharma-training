@@ -22,11 +22,11 @@ public class RetryAfterHeaderTests
     [Fact]
     public async Task A_refusal_to_retry_later_answers_429_with_retry_after_in_whole_seconds_and_retry_at_in_the_problem()
     {
-        var answer = await InvokeAsync(HttpMethods.Get, "/refusals/later");
+        var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Get, "/refusals/later");
 
-        answer.Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
-        answer.RetryAfter.ShouldBe("91", "Retry-After of a refusal 90.2 seconds before it may be retried");
-        using var problem = JsonDocument.Parse(answer.Body);
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe("91", "Retry-After of a refusal 90.2 seconds before it may be retried");
+        using var problem = JsonDocument.Parse(body);
         problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
         problem.RootElement.TryGetProperty("retryAt", out var retryAt).ShouldBeTrue("the problem carries no retryAt");
         DateTimeOffset.Parse(
@@ -37,20 +37,20 @@ public class RetryAfterHeaderTests
     [Fact]
     public async Task A_retry_at_already_past_answers_retry_after_of_one_second()
     {
-        var answer = await InvokeAsync(HttpMethods.Get, "/refusals/past");
+        var (status, retryAfter, _) = await InvokeAsync(HttpMethods.Get, "/refusals/past");
 
-        answer.Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
-        answer.RetryAfter.ShouldBe("1", "Retry-After of a refusal whose instant has passed");
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe("1", "Retry-After of a refusal whose instant has passed");
     }
 
     [Fact]
     public async Task A_created_result_refused_to_retry_later_carries_retry_after_too()
     {
-        var answer = await InvokeAsync(HttpMethods.Post, "/refusals/later-create");
+        var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Post, "/refusals/later-create");
 
-        answer.Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
-        answer.RetryAfter.ShouldBe("91", "Retry-After of a create refused 90.2 seconds before it may be retried");
-        using var problem = JsonDocument.Parse(answer.Body);
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe("91", "Retry-After of a create refused 90.2 seconds before it may be retried");
+        using var problem = JsonDocument.Parse(body);
         problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
         problem.RootElement.TryGetProperty("retryAt", out _).ShouldBeTrue("the problem carries no retryAt");
     }
@@ -58,11 +58,11 @@ public class RetryAfterHeaderTests
     [Fact]
     public async Task Any_other_problem_has_no_retry_after()
     {
-        var answer = await InvokeAsync(HttpMethods.Get, "/refusals/conflict");
+        var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Get, "/refusals/conflict");
 
-        answer.Status.ShouldBe((int)HttpStatusCode.Conflict);
-        answer.RetryAfter.ShouldBeEmpty();
-        using var problem = JsonDocument.Parse(answer.Body);
+        status.ShouldBe((int)HttpStatusCode.Conflict);
+        retryAfter.ShouldBeEmpty();
+        using var problem = JsonDocument.Parse(body);
         problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
         problem.RootElement.TryGetProperty("retryAt", out _).ShouldBeFalse("a conflict carries a retryAt");
     }
@@ -75,13 +75,13 @@ public class RetryAfterHeaderTests
     {
         var refusedAt = route == "/refusals/later-ahead" ? Now + RetryLaterEndpoints.Ahead : Now - RetryLaterEndpoints.Behind;
 
-        var answer = await InvokeAsync(HttpMethods.Get, route);
+        var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Get, route);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.TooManyRequests);
-        answer.RetryAfter.ShouldBe(
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe(
             "91",
             $"Retry-After of a refusal 90.2 seconds before it may be retried, counted from the instant it was refused at ({route})");
-        using var problem = JsonDocument.Parse(answer.Body);
+        using var problem = JsonDocument.Parse(body);
         problem.RootElement.TryGetProperty(
             "refusedAt",
             out var refused).ShouldBeTrue("the problem carries no refusedAt");
@@ -94,9 +94,9 @@ public class RetryAfterHeaderTests
     [Fact]
     public async Task A_refusal_without_its_instant_carries_no_refused_at()
     {
-        var answer = await InvokeAsync(HttpMethods.Get, "/refusals/later");
+        var (_, _, body) = await InvokeAsync(HttpMethods.Get, "/refusals/later");
 
-        using var problem = JsonDocument.Parse(answer.Body);
+        using var problem = JsonDocument.Parse(body);
         problem.RootElement.TryGetProperty(
             "refusedAt",
             out _).ShouldBeFalse("a refusal without its instant carries a refusedAt");

@@ -43,12 +43,12 @@ public class RequestThumbnailUploadTests
         var upload = answered.Value;
         upload.BlobName.ShouldStartWith($"course-versions/{version.Id.Value:D}/thumbnails/");
         upload.BlobName.ShouldEndWith(extension);
-        var signed = urls.Uploads.ShouldHaveSingleItem();
-        signed.Name.Value.ShouldBe(upload.BlobName);
-        signed.Lifetime.ShouldBe(BlobUrlLifetime.From(BlobUrlLifetime.Maximum));
+        var (name, lifetime) = urls.Uploads.ShouldHaveSingleItem();
+        name.Value.ShouldBe(upload.BlobName);
+        lifetime.ShouldBe(BlobUrlLifetime.From(BlobUrlLifetime.Maximum));
         upload.ShouldBe(new EditorialThumbnailUploadDto(
             upload.BlobName,
-            urls.UrlFor(signed.Name, signed.Lifetime, "c").Url,
+            urls.UrlFor(name, lifetime, "c").Url,
             Noon.AddMinutes(15),
             contentType,
             2_097_152L));

@@ -59,15 +59,15 @@ public class DemoSeederTests(AspireFixture aspire)
         // republish in the same run sends each of its versions again (#595).
         settings["DemoSeeder:CatalogCourses"] = "3";
 
-        var first = await DemoSeederProcess.RunAsync(settings, cancellationToken);
+        var (exitCode, output) = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
-        first.ExitCode.ShouldBe(0, $"The first run failed:\n{first.Output}");
-        first.Output.ShouldContain("Demo data: seeding 3 of the 104 catalog courses");
+        exitCode.ShouldBe(0, $"The first run failed:\n{output}");
+        output.ShouldContain("Demo data: seeding 3 of the 104 catalog courses");
         Regex.IsMatch(
-            first.Output,
+            output,
             @"Demo data: [1-9]\d* created",
             RegexOptions.None,
-            MatchTimeout).ShouldBeTrue($"The first run's summary line reports what it created:\n{first.Output}");
+            MatchTimeout).ShouldBeTrue($"The first run's summary line reports what it created:\n{output}");
         var seeded = await CountAsync(cancellationToken);
         seeded.ShouldSatisfyAllConditions(
             counts => counts.Pharmacies.ShouldBe($"{Rosen}, {Markt}, {Loewen}"),

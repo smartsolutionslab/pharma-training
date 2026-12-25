@@ -82,11 +82,11 @@ public class IdempotencyTests
         (await harness.RunAsync(Plans.OnePharmacyOneCourse())).ShouldNotBe(
             0,
             "The run should stop at the second question.");
-        var halfWay = harness.App.Api.ContentOf(Plans.Course, 1);
-        halfWay.Chapters.ShouldBe(
+        var (chapters, questions) = harness.App.Api.ContentOf(Plans.Course, 1);
+        chapters.ShouldBe(
             ["Kapitel 1", "Kapitel 2"],
             "The first run leaves a draft with both chapters and one question.");
-        halfWay.Questions.ShouldBe(
+        questions.ShouldBe(
             ["Frage zu Kapitel 1?"],
             "The first run leaves a draft with both chapters and one question.");
         harness.App.Forget();

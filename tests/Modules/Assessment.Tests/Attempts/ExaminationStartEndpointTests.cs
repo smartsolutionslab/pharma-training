@@ -29,16 +29,16 @@ public class ExaminationStartEndpointTests
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
 
-        var response = await StartAsync(
+        var (status, answer, location) = await StartAsync(
             fixture,
             afterStart: async () => (await fixture.SubmitAsync()).IsSuccess.ShouldBeTrue());
 
-        response.Status.ShouldBe((int)HttpStatusCode.Created, response.Body);
+        status.ShouldBe((int)HttpStatusCode.Created, answer);
         var started = fixture.Stream().OfType<AttemptStarted>().ShouldHaveSingleItem();
-        using var body = JsonDocument.Parse(response.Body);
+        using var body = JsonDocument.Parse(answer);
         body.RootElement.GetProperty("id").GetGuid().ShouldBe(started.Attempt.Value);
         body.RootElement.GetProperty("number").GetInt32().ShouldBe(1);
-        response.Location.ShouldBe($"/assessment/examinations/by-session/{fixture.Session.Value}");
+        location.ShouldBe($"/assessment/examinations/by-session/{fixture.Session.Value}");
     }
 
     [Fact]
@@ -48,9 +48,9 @@ public class ExaminationStartEndpointTests
         await fixture.OpenAsync();
         var before = fixture.Store.Loads;
 
-        var response = await StartAsync(fixture, afterStart: () => Task.CompletedTask);
+        var (status, body, _) = await StartAsync(fixture, afterStart: () => Task.CompletedTask);
 
-        response.Status.ShouldBe((int)HttpStatusCode.Created, response.Body);
+        status.ShouldBe((int)HttpStatusCode.Created, body);
         (fixture.Store.Loads - before).ShouldBe(1);
     }
 

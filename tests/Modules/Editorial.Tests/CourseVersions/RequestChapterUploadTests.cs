@@ -42,11 +42,11 @@ public class RequestChapterUploadTests
         var upload = answered.Value;
         upload.BlobName.ShouldStartWith($"course-versions/{version.Id.Value:D}/");
         upload.BlobName.ShouldEndWith(extension);
-        var signed = urls.Uploads.ShouldHaveSingleItem();
-        signed.Name.Value.ShouldBe(upload.BlobName);
+        var (name, lifetime) = urls.Uploads.ShouldHaveSingleItem();
+        name.Value.ShouldBe(upload.BlobName);
         upload.ShouldBe(new EditorialChapterUploadDto(
             upload.BlobName,
-            urls.UrlFor(signed.Name, signed.Lifetime, "c").Url,
+            urls.UrlFor(name, lifetime, "c").Url,
             Noon.AddMinutes(15),
             contentType,
             maxBytes));

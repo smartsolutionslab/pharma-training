@@ -249,13 +249,14 @@ public sealed class EdgeModulesTests : IDisposable
     [Fact]
     public async Task The_passages_found_are_the_assistants_own_dtos_in_editorials_order()
     {
-        var first = (Course: Guid.CreateVersion7(), Chapter: Guid.CreateVersion7());
+        var course = Guid.CreateVersion7();
+        var chapter = Guid.CreateVersion7();
         var second = (Course: Guid.CreateVersion7(), Chapter: Guid.CreateVersion7());
         edge.Answer(
             HttpStatusCode.OK,
             $$"""
             {"passages":[
-              {"courseId":"{{first.Course:D}}","courseVersionId":"{{Guid.CreateVersion7():D}}","chapterId":"{{first.Chapter:D}}",
+              {"courseId":"{{course:D}}","courseVersionId":"{{Guid.CreateVersion7():D}}","chapterId":"{{chapter:D}}",
                "courseTitle":"Insulin","chapterTitle":"Lagerung","text":"Kühl lagern.","somethingNew":1},
               {"courseId":"{{second.Course:D}}","courseVersionId":"{{Guid.CreateVersion7():D}}","chapterId":"{{second.Chapter:D}}",
                "courseTitle":"Hygiene","chapterTitle":"Hände","text":"Hände waschen."}
@@ -269,7 +270,7 @@ public sealed class EdgeModulesTests : IDisposable
         result.IsSuccess.ShouldBeTrue();
         result.Value.Passages.ShouldBe(
         [
-            new AssistantCoursePassageDto(first.Course, first.Chapter, "Insulin", "Lagerung", "Kühl lagern."),
+            new AssistantCoursePassageDto(course, chapter, "Insulin", "Lagerung", "Kühl lagern."),
             new AssistantCoursePassageDto(second.Course, second.Chapter, "Hygiene", "Hände", "Hände waschen."),
         ]);
     }

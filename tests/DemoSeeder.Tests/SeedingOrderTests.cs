@@ -85,9 +85,9 @@ public class SeedingOrderTests
             ("POST", "/editorial/course-versions/{id}/publish", Plans.Publisher),
         ]);
         harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "Published")]);
-        var content = harness.App.Api.ContentOf(Plans.Course, 1);
-        content.Chapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
-        content.Questions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?"]);
+        var (chapters, questions) = harness.App.Api.ContentOf(Plans.Course, 1);
+        chapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
+        questions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?"]);
         harness.App.Api.BlueprintChangedAfterApproval.ShouldBeFalse("The blueprint is set before any approval (docs/adr/0007).");
         harness.App.Requests.Where(request => request.Origin == "edge").ShouldAllBe(
             request => request.Status < 400,
@@ -144,9 +144,9 @@ public class SeedingOrderTests
         harness.App.Api.Versions.ShouldBe(
             [(Plans.Course, 1, "Superseded"), (Plans.Course, 2, "Published")],
             ignoreOrder: true);
-        var content = harness.App.Api.ContentOf(Plans.Course, 2);
-        content.Chapters.ShouldBe(["Kapitel 1", "Kapitel 2", "Kapitel 3"]);
-        content.Questions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?", "Frage zu Kapitel 3?"]);
+        var (chapters, questions) = harness.App.Api.ContentOf(Plans.Course, 2);
+        chapters.ShouldBe(["Kapitel 1", "Kapitel 2", "Kapitel 3"]);
+        questions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?", "Frage zu Kapitel 3?"]);
         harness.App.Api.Examinations.Select(exam => (exam.User, exam.Version, exam.Status)).ShouldBe(
             [(first, 1, "Passed"), (second, 2, "Passed")],
             ignoreOrder: true);

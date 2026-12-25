@@ -34,14 +34,14 @@ public class RabbitMqOutboxCutoverTests(AspireFixture aspire)
             cancellationToken);
 
         retargeted.ShouldBeGreaterThanOrEqualTo(1, "The cutover retargeted no envelope left for RabbitMQ.");
-        var received = await Broker.ReceiveWithMessageIdAsync(
+        var (messageId, _) = await Broker.ReceiveWithMessageIdAsync(
             channel,
             queue,
             body => body.TryGetProperty(
                 "membershipId",
                 out var started) && started.TryGetGuid(out var startedId) && startedId == membershipId,
             cancellationToken);
-        received.MessageId.ShouldBe(id);
+        messageId.ShouldBe(id);
     }
 
     [Fact]

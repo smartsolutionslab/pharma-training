@@ -32,10 +32,10 @@ public class NextVersionEndpointTests
             [new Claim("name", "Erika Editor")],
             authenticationType: "Bearer"));
 
-        var answer = await PostAsync(Guid.CreateVersion7(), withoutPerson, dispatcher);
+        var (status, _, body) = await PostAsync(Guid.CreateVersion7(), withoutPerson, dispatcher);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.Forbidden, "POST …/next by a caller whose token names no person");
-        CodeOf(answer.Body).ShouldBe("editorial.identity-incomplete");
+        status.ShouldBe((int)HttpStatusCode.Forbidden, "POST …/next by a caller whose token names no person");
+        CodeOf(body).ShouldBe("editorial.identity-incomplete");
         await dispatcher.DidNotReceive().SendAsync(
             Arg.Any<ICommand<Result<Guid, ApiError>>>(),
             Arg.Any<CancellationToken>());
@@ -46,10 +46,10 @@ public class NextVersionEndpointTests
     {
         var dispatcher = Dispatching(Guid.CreateVersion7());
 
-        var answer = await PostAsync(Guid.Empty, Editor, dispatcher);
+        var (status, _, body) = await PostAsync(Guid.Empty, Editor, dispatcher);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.NotFound);
-        CodeOf(answer.Body).ShouldBe("editorial.course-version-not-found");
+        status.ShouldBe((int)HttpStatusCode.NotFound);
+        CodeOf(body).ShouldBe("editorial.course-version-not-found");
         await dispatcher.DidNotReceive().SendAsync(
             Arg.Any<ICommand<Result<Guid, ApiError>>>(),
             Arg.Any<CancellationToken>());
@@ -61,11 +61,11 @@ public class NextVersionEndpointTests
         var newId = Guid.CreateVersion7();
         var dispatcher = Dispatching(newId);
 
-        var answer = await PostAsync(Guid.CreateVersion7(), Editor, dispatcher);
+        var (status, location, body) = await PostAsync(Guid.CreateVersion7(), Editor, dispatcher);
 
-        answer.Status.ShouldBe((int)HttpStatusCode.Created);
-        answer.Location.ShouldBe($"/editorial/course-versions/{newId}");
-        JsonSerializer.Deserialize<Guid>(answer.Body).ShouldBe(newId);
+        status.ShouldBe((int)HttpStatusCode.Created);
+        location.ShouldBe($"/editorial/course-versions/{newId}");
+        JsonSerializer.Deserialize<Guid>(body).ShouldBe(newId);
     }
 
     private static IDispatcher Dispatching(Guid newId)

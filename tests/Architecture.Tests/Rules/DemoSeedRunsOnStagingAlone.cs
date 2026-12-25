@@ -143,9 +143,9 @@ public sealed partial class DemoSeedRunsOnStagingAlone : IArchitectureRule
                 }
             }
 
-            foreach (var entry in env.Where(entry => entry.Name is "DemoSeeder__AdminUser" or "DemoSeeder__AdminPassword"))
+            foreach (var (name, _) in env.Where(entry => entry.Name is "DemoSeeder__AdminUser" or "DemoSeeder__AdminPassword"))
             {
-                yield return $"{Workflow} job '{id}' sets {entry.Name}; staging administers users with the demo-seeder client alone.";
+                yield return $"{Workflow} job '{id}' sets {name}; staging administers users with the demo-seeder client alone.";
             }
         }
 

@@ -181,9 +181,9 @@ public class AgentConfirmationsTests
         using var model = new FakeChatClient("Recorded.");
         var handler = new RecordWordsHandler();
 
-        var response = await RunAsync(Input(OneOpenCall, $"[{Approval(true)}]"), model, handler);
+        var (statusCode, body) = await RunAsync(Input(OneOpenCall, $"[{Approval(true)}]"), model, handler);
 
-        response.StatusCode.ShouldBe(StatusCodes.Status200OK, response.Body);
+        statusCode.ShouldBe(StatusCodes.Status200OK, body);
         handler.Received.ShouldBe([new RecordWords("one two three", 2)]);
         var asked = model.Requests.ShouldHaveSingleItem();
         var result = asked
@@ -191,7 +191,7 @@ public class AgentConfirmationsTests
             .OfType<FunctionResultContent>()
             .ShouldHaveSingleItem();
         result.CallId.ShouldBe("call-1");
-        response.Body.ShouldContain("Recorded.");
+        body.ShouldContain("Recorded.");
     }
 
     [Fact]
@@ -242,9 +242,9 @@ public class AgentConfirmationsTests
         var handler = new RecordWordsHandler();
         var decline = Approval(false, "call-1", "record_words", """{ "text": "one two", "times": 2 }""");
 
-        var response = await RunAsync(Input(OneOpenCall, $"[{decline}]"), model, handler);
+        var (statusCode, body) = await RunAsync(Input(OneOpenCall, $"[{decline}]"), model, handler);
 
-        response.StatusCode.ShouldBe(StatusCodes.Status200OK, response.Body);
+        statusCode.ShouldBe(StatusCodes.Status200OK, body);
         handler.Received.ShouldBeEmpty();
         model.Requests.ShouldHaveSingleItem();
     }
@@ -298,10 +298,10 @@ public class AgentConfirmationsTests
         var handler = new RecordWordsHandler();
         var approval = Approval(true, "call-1", "record_words", """{ "text": "one two", "times": 2 }""");
 
-        var response = await RunAsync(Input(OneOpenCall, $"[{approval}]"), model, handler);
+        var (statusCode, body) = await RunAsync(Input(OneOpenCall, $"[{approval}]"), model, handler);
 
-        response.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
-        response.Body.ShouldContain("agents.confirmation-mismatch");
+        statusCode.ShouldBe(StatusCodes.Status409Conflict);
+        body.ShouldContain("agents.confirmation-mismatch");
         model.Requests.ShouldBeEmpty();
         handler.Received.ShouldBeEmpty();
     }
@@ -325,10 +325,10 @@ public class AgentConfirmationsTests
             """;
         var approval = Approval(true, "call-1", "record_words", arguments);
 
-        var response = await RunAsync(Input(history, $"[{approval}]"), model, handler);
+        var (statusCode, body) = await RunAsync(Input(history, $"[{approval}]"), model, handler);
 
-        response.StatusCode.ShouldBe(StatusCodes.Status413RequestEntityTooLarge, response.Body);
-        response.Body.ShouldContain("agents.run-too-large");
+        statusCode.ShouldBe(StatusCodes.Status413RequestEntityTooLarge, body);
+        body.ShouldContain("agents.run-too-large");
         model.Requests.ShouldBeEmpty();
         handler.Received.ShouldBeEmpty();
     }

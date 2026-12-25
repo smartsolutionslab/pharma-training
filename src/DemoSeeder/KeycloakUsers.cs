@@ -26,12 +26,12 @@ internal sealed class KeycloakUsers(
         CancellationToken cancellationToken)
     {
         var password = settings.PasswordOf(user.Username);
-        var found = await SendAsync(
+        var (body, _) = await SendAsync(
             HttpMethod.Get,
             $"/users?username={Uri.EscapeDataString(user.Username)}&exact=true",
             null,
             cancellationToken);
-        var existing = (found.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
+        var existing = (body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
             each,
             "username") == user.Username);
         string id;

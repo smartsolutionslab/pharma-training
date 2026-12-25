@@ -24,51 +24,51 @@ public class RedFirstCheckTests
     [Fact]
     public async Task A_pull_request_touching_only_docs_passes_after_main_gained_a_source_commit()
     {
-        var repository = await RepositoryAsync();
+        var (root, _, merge) = await RepositoryAsync();
         try
         {
-            var run = await RedFirstAsync(repository.Root, "origin/main", repository.Merge);
+            var run = await RedFirstAsync(root, "origin/main", merge);
 
             run.ExitCode.ShouldBe(0, run.Output + run.Error);
             run.Output.ShouldContain("No source changed");
         }
         finally
         {
-            Directory.Delete(repository.Root, recursive: true);
+            Directory.Delete(root, recursive: true);
         }
     }
 
     [Fact]
     public async Task Diffed_from_the_events_older_base_the_same_pull_request_would_be_refused()
     {
-        var repository = await RepositoryAsync();
+        var (root, eventBase, merge) = await RepositoryAsync();
         try
         {
-            var run = await RedFirstAsync(repository.Root, repository.EventBase, repository.Merge);
+            var run = await RedFirstAsync(root, eventBase, merge);
 
             run.ExitCode.ShouldBe(1, run.Output + run.Error);
             run.Output.ShouldContain("quotes no test output");
         }
         finally
         {
-            Directory.Delete(repository.Root, recursive: true);
+            Directory.Delete(root, recursive: true);
         }
     }
 
     [Fact]
     public async Task A_pull_request_that_changes_source_without_quoting_a_failing_test_is_still_refused()
     {
-        var repository = await RepositoryAsync(pullRequestChangesSource: true);
+        var (root, _, merge) = await RepositoryAsync(pullRequestChangesSource: true);
         try
         {
-            var run = await RedFirstAsync(repository.Root, "origin/main", repository.Merge);
+            var run = await RedFirstAsync(root, "origin/main", merge);
 
             run.ExitCode.ShouldBe(1, run.Output + run.Error);
             run.Output.ShouldContain("quotes no test output");
         }
         finally
         {
-            Directory.Delete(repository.Root, recursive: true);
+            Directory.Delete(root, recursive: true);
         }
     }
 
