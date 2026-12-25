@@ -46,9 +46,10 @@ public class StreamLostRaceTests
     [Fact]
     public async Task A_deadlock_beside_another_append_is_lost_to_the_deadlock()
     {
-        var store = StoreFailingWith(new AggregateException(
+        var aggregateException = new AggregateException(
             new EventStreamUnexpectedMaxEventIdException("The stream moved on."),
-            AsMartenThrows(Ended(PostgresErrorCodes.DeadlockDetected))));
+            AsMartenThrows(Ended(PostgresErrorCodes.DeadlockDetected)));
+        var store = StoreFailingWith(aggregateException);
 
         ShouldHaveLostTo(Deadlock, await CommitAsync(store));
     }

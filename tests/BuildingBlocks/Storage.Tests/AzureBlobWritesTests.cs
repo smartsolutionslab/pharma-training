@@ -215,12 +215,13 @@ public sealed class AzureBlobWritesTests : IAsyncLifetime
             await context.Request.Body.CopyToAsync(body, context.RequestAborted);
             lock (requests)
             {
-                requests.Add(new SentRequest(
+                var sentRequest = new SentRequest(
                     context.Request.Method,
                     context.Request.Path,
                     context.Request.Headers.IfNoneMatch,
                     context.Request.Headers["x-ms-blob-content-type"],
-                    body.ToArray()));
+                    body.ToArray());
+                requests.Add(sentRequest);
             }
 
             var response = context.Response;

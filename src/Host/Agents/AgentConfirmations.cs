@@ -126,16 +126,20 @@ public static class AgentConfirmations
     {
         if (entry.Status == ResumeStatus.Cancelled)
         {
-            return entry.Metadata is { ValueKind: JsonValueKind.Object } metadata
-                && Text(metadata, "toolCallId") is { Length: > 0 } cancelled
-                    ? Option<Answer>.Some(new Answer(
-                        entry,
-                        cancelled,
-                        Cancelled: true,
-                        Approved: false,
-                        string.Empty,
-                        default))
-                    : Option<Answer>.None;
+            if (entry.Metadata is not { ValueKind: JsonValueKind.Object } metadata
+                || Text(metadata, "toolCallId") is not { Length: > 0 } cancelled)
+            {
+                return Option<Answer>.None;
+            }
+
+            var cancellation = new Answer(
+                entry,
+                cancelled,
+                Cancelled: true,
+                Approved: false,
+                string.Empty,
+                default);
+            return Option<Answer>.Some(cancellation);
         }
 
         if (entry.Status != ResumeStatus.Resolved
@@ -152,13 +156,14 @@ public static class AgentConfirmations
             return Option<Answer>.None;
         }
 
-        return Option<Answer>.Some(new Answer(
+        var answer = new Answer(
             entry,
             callId,
             Cancelled: false,
             approved.GetBoolean(),
             name,
-            arguments.Clone()));
+            arguments.Clone());
+        return Option<Answer>.Some(answer);
     }
 
     private static FailureOutcome<ApiError> Invalid() => Failure<ApiError>(new AgentConfirmationInvalid());
@@ -213,7 +218,7 @@ public static class AgentConfirmations
             List<AGUIToolCall> left = [.. calls.Where(call => !removed.Contains(call))];
             if (left.Count == 0 && string.IsNullOrEmpty(assistant.Content)) continue;
 
-            kept.Add(new AGUIAssistantMessage
+            var keptMessage = new AGUIAssistantMessage
             {
                 Id = assistant.Id,
                 Metadata = assistant.Metadata,
@@ -222,7 +227,8 @@ public static class AgentConfirmations
                 EncryptedValue = assistant.EncryptedValue,
                 Content = assistant.Content,
                 ToolCalls = left.Count == 0 ? null : left,
-            });
+            };
+            kept.Add(keptMessage);
         }
 
         return kept;

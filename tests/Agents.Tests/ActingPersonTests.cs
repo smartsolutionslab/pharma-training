@@ -1,6 +1,7 @@
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 using SmartSolutionsLab.PharmaTraining.Tests.Fakes;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
@@ -29,9 +30,11 @@ public sealed class ActingPersonTests
         var dispatcher = Dispatcher();
         var tool = DispatcherTool.For<WordsReadBy>(dispatcher, "Reads words.");
 
-        var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7(), ["ReadBy"] = Guid.CreateVersion7() })],
-            TestContext.Current.CancellationToken);
+        AIFunctionArguments arguments =
+        [
+            with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7(), ["ReadBy"] = Guid.CreateVersion7() }),
+        ];
+        var answer = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
         answer.ShouldNotBeNull().ToString().ShouldBe($"{subject} read a b");
         dispatcher.Requests.OfType<WordsReadBy>().ShouldHaveSingleItem().ReadBy.ShouldBe(Reader.From(subject));
@@ -45,9 +48,11 @@ public sealed class ActingPersonTests
         var dispatcher = Dispatcher();
         var tool = DispatcherTool.For<WordsReadBy>(dispatcher, "Reads words.");
 
-        var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "a b" })],
-            TestContext.Current.CancellationToken);
+        AIFunctionArguments arguments =
+        [
+            with(new Dictionary<string, object?> { ["text"] = "a b" }),
+        ];
+        var answer = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
         answer.ShouldNotBeNull().ToString().ShouldBe($"{subject} read a b");
     }
@@ -58,9 +63,11 @@ public sealed class ActingPersonTests
         var dispatcher = Dispatcher();
         var tool = DispatcherTool.For<WordsReadBy>(dispatcher, "Reads words.");
 
-        var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() })],
-            TestContext.Current.CancellationToken);
+        AIFunctionArguments arguments =
+        [
+            with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() }),
+        ];
+        var answer = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
         answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         dispatcher.Requests.ShouldBeEmpty();
@@ -73,9 +80,11 @@ public sealed class ActingPersonTests
         var dispatcher = Dispatcher();
         var tool = DispatcherTool.For<WordsReadBy>(dispatcher, "Reads words.");
 
-        var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() })],
-            TestContext.Current.CancellationToken);
+        AIFunctionArguments arguments =
+        [
+            with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() }),
+        ];
+        var answer = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
         answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         dispatcher.Requests.ShouldBeEmpty();
@@ -99,9 +108,11 @@ public sealed class ActingPersonTests
         var dispatcher = Dispatcher();
         var tool = DispatcherTool.For<WordsReadByGuid>(dispatcher, "Reads words.");
 
-        var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() })],
-            TestContext.Current.CancellationToken);
+        AIFunctionArguments arguments =
+        [
+            with(new Dictionary<string, object?> { ["text"] = "a b", ["readBy"] = Guid.CreateVersion7() }),
+        ];
+        var answer = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
         tool.JsonSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name).ShouldBe(["text"]);
         answer.ShouldNotBeNull().ToString().ShouldBe($"{subject} read a b");
@@ -139,10 +150,14 @@ public sealed class ActingPersonTests
         refused.Message.ShouldContain("docs/adr/0059");
     }
 
-    private static RecordingDispatcher Dispatcher() =>
-        new(new Dispatcher(new ServiceCollection()
+    private static RecordingDispatcher Dispatcher()
+    {
+        var dispatcher = new Dispatcher(new ServiceCollection()
             .AddScoped<IQueryHandler<WordsReadBy, Result<string, ApiError>>, WordsReadByHandler>()
             .AddScoped<IQueryHandler<WordsReadByGuid, Result<string, ApiError>>, WordsReadByGuidHandler>()
             .BuildServiceProvider()
-            .GetRequiredService));
+            .GetRequiredService);
+
+        return new(dispatcher);
+    }
 }

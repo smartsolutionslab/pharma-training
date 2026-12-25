@@ -47,11 +47,12 @@ public static class DispatcherTool
         Ensure.That(dispatcher).IsNotNull();
         Ensure.That(description).IsNotNullOrWhiteSpace();
 
-        return new ApprovalRequiredAIFunction(new UseCaseFunction(
+        var useCaseFunction = new UseCaseFunction(
             typeof(TCommand),
             dispatcher,
             description,
-            confirmed: true));
+            confirmed: true);
+        return new ApprovalRequiredAIFunction(useCaseFunction);
     }
 
     /// <summary>

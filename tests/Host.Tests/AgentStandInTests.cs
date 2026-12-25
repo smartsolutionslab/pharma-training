@@ -51,10 +51,11 @@ public class AgentStandInTests
         services.AddModelChatClient(_ => new FakeChatClient("the project's model"));
         if (withAgent)
         {
-            services.AddSingleton(new AgentConversation(
+            var agentConversation = new AgentConversation(
                 "assistant",
                 typeof(object),
-                (_, _) => throw new InvalidOperationException("No run starts in this test.")));
+                (_, _) => throw new InvalidOperationException("No run starts in this test."));
+            services.AddSingleton(agentConversation);
         }
 
         var configuration = new ConfigurationBuilder()

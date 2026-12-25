@@ -34,10 +34,13 @@ public sealed partial class ErasedPersonMessageSweepTests : IAsyncDisposable
 
     public ErasedPersonMessageSweepTests()
     {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string,
+            string?>("Learning:ErasedPersonMessageSweep:Interval", "00:00:10"),
+        ];
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection([new KeyValuePair<string, string?>(
-                "Learning:ErasedPersonMessageSweep:Interval",
-                "00:00:10")])
+            .AddInMemoryCollection(initialData)
             .Build();
         purge.PurgeErasedAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Type>>(), Arg.Any<CancellationToken>())
             .Returns(call => Run(

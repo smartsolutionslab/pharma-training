@@ -42,10 +42,11 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(time);
         builder.Services.AddSingleton(dispatcher);
-        builder.Services.AddSingleton(new AgentConversation(
+        var agentConversation = new AgentConversation(
             "assistant",
             typeof(IAgentConversation),
-            Conversation));
+            Conversation);
+        builder.Services.AddSingleton(agentConversation);
         builder.Services.AddAgentUi(builder.Configuration, builder.Environment);
         builder.Services.AddAuthorization();
         app = builder.Build();
@@ -248,12 +249,11 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
         await using (body)
         {
             using var response = new MemoryStream();
+            IEnumerable<Claim> claims = [new Claim("sub", Guid.CreateVersion7().ToString())];
             var context = new DefaultHttpContext
             {
                 RequestServices = scope.ServiceProvider,
-                User = new ClaimsPrincipal(new ClaimsIdentity(
-                    [new Claim("sub", Guid.CreateVersion7().ToString())],
-                    authenticationType: "Bearer")),
+                User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer")),
             };
             context.Request.Method = HttpMethods.Post;
             context.Request.Path = $"/sample/agents/{agent}";

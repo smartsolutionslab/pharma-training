@@ -184,7 +184,8 @@ public class AgentConfirmationsTests
         var (statusCode, body) = await RunAsync(Input(OneOpenCall, $"[{Approval(true)}]"), model, handler);
 
         statusCode.ShouldBe(StatusCodes.Status200OK, body);
-        handler.Received.ShouldBe([new RecordWords("one two three", 2)]);
+        IReadOnlyList<RecordWords> expected = [new RecordWords("one two three", 2)];
+        handler.Received.ShouldBe(expected);
         var asked = model.Requests.ShouldHaveSingleItem();
         var result = asked
             .SelectMany(message => message.Contents)
@@ -484,23 +485,22 @@ public class AgentConfirmationsTests
         var tool = DispatcherTool.ForConfirmedCommand<RecordWords>(
             new Dispatcher(services.GetRequiredService),
             "Records the words of a text.");
-        var agent = model.AsAIAgent(new ChatClientAgentOptions
+        var chatClientAgentOptions = new ChatClientAgentOptions
         {
             Name = "assistant",
             DisableApprovalResponseBinding = true,
             ChatOptions = new() { Instructions = "You record the words of a text.", Tools = [tool] },
-        });
+        };
+        var agent = model.AsAIAgent(chatClientAgentOptions);
 
-        var conversations = AgentConversations.From([new AgentConversation(
-            "assistant",
-            typeof(IAgentConversation),
-            (messages, state) =>
-            {
-                var query = Substitute.For<IAgentConversation>();
-                query.Messages.Returns(messages);
-                query.State.Returns(state);
-                return query;
-            })]);
+        IReadOnlyList<AgentConversation> registered =
+        [
+            new AgentConversation(
+                "assistant",
+                typeof(IAgentConversation),
+                (messages, state) => { var query = Substitute.For<IAgentConversation>(); query.Messages.Returns(messages); query.State.Returns(state); return query; }),
+        ];
+        var conversations = AgentConversations.From(registered);
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher
             .QueryAsync(

@@ -53,10 +53,11 @@ public sealed class ServiceRequestBodiesTests
     [Fact]
     public async Task A_limit_in_the_configuration_wins()
     {
-        await using var app = await StartAsync(new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>
         {
             ["Kestrel:Limits:MaxRequestBodySize"] = "2048",
-        });
+        };
+        await using var app = await StartAsync(settings);
 
         var kestrel = app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
         kestrel.Limits.MaxRequestBodySize.ShouldBe(2048);
@@ -69,10 +70,11 @@ public sealed class ServiceRequestBodiesTests
     /// </summary>
     private static async Task<WebApplication> StartAsync(IReadOnlyDictionary<string, string?>? settings = null)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var webApplicationOptions = new WebApplicationOptions
         {
             ApplicationName = typeof(ServiceRequestBodiesTests).Assembly.GetName().Name,
-        });
+        };
+        var builder = WebApplication.CreateBuilder(webApplicationOptions);
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(settings ?? new Dictionary<string, string?>());
         var app = builder.Build();
