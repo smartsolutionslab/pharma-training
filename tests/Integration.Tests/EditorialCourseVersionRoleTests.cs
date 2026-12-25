@@ -180,7 +180,7 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
                 ("POST", "courses") => JsonContent.Create(new { title = $"Hygiene {Guid.CreateVersion7()}" }),
                 ("POST", "course-versions/{id}/chapters") or ("PUT", "course-versions/{id}/chapters/{chapterId}") =>
                     JsonContent.Create(new { title = "Händehygiene", text = "Vor und nach …" }),
-                ("PUT", "course-versions/{id}/chapters/order") => JsonContent.Create(new { chapters = new[] { chapter } }),
+                ("PUT", "course-versions/{id}/chapters/order") => JsonContent.Create(OrderBody(chapter)),
                 ("POST", "course-versions/{id}/uploads") => JsonContent.Create(new { kind = "Pdf" }),
                 ("POST", "course-versions/{id}/questions") or ("PUT", "course-versions/{id}/questions/{questionId}") => JsonContent.Create(QuestionBody(chapter)),
                 ("PUT", "course-versions/{id}/blueprint") => JsonContent.Create(new { questions = 10, passingScorePercent = 80, validityMonths = 12 }),
@@ -189,6 +189,8 @@ public class EditorialCourseVersionRoleTests(AspireFixture aspire)
             },
         };
     }
+
+    private static object OrderBody(Guid chapter) => new { chapters = new[] { chapter } };
 
     private static object QuestionBody(Guid chapter) =>
         new

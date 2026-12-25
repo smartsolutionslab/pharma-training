@@ -48,19 +48,24 @@ internal static class LearningDatabase
     /// <summary>A version of a new course with one text, one PDF and one video chapter of <paramref name="videoSeconds"/>, listed out of reading order.</summary>
     public static PublishedEvent Published(
         Guid courseVersionId,
-        int videoSeconds = 420) =>
-        new(
+        int videoSeconds = 420)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 3, "Film", "Video", videoSeconds, null, "chapters/film.mp4"),
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+            new SentChapter(Guid.CreateVersion7(), 2, "Handbuch", "Pdf", null, null, "chapters/handbuch.pdf"),
+        ];
+
+        return new(
             Guid.CreateVersion7(),
             courseVersionId,
             1,
             $"Kühlkette {Guid.CreateVersion7()}",
             24,
-            [
-                new SentChapter(Guid.CreateVersion7(), 3, "Film", "Video", videoSeconds, null, "chapters/film.mp4"),
-                new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
-                new SentChapter(Guid.CreateVersion7(), 2, "Handbuch", "Pdf", null, null, "chapters/handbuch.pdf"),
-            ],
+            chapters,
             new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+    }
 
     /// <summary>Sends the version as V3, with its chapters released by claim check, under a new envelope id and waits until Learning's inbox has handled it.</summary>
     public static async Task DeliverAsync(

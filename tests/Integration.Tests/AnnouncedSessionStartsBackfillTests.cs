@@ -71,18 +71,16 @@ public sealed class AnnouncedSessionStartsBackfillTests(AspireFixture aspire) : 
         var courseVersion = Guid.CreateVersion7();
         var now = TimeProvider.System.GetUtcNow();
 
-        var startVersion = await PlantStartAsync(
-            database,
-            new PlantedSessionStarted(
-                session,
-                learner,
-                course,
-                courseVersion,
-                [Guid.CreateVersion7()],
-                [],
-                [],
-                now.AddHours(-2)),
-            cancellationToken);
+        var plantedSessionStarted = new PlantedSessionStarted(
+            session,
+            learner,
+            course,
+            courseVersion,
+            [Guid.CreateVersion7()],
+            [],
+            [],
+            now.AddHours(-2));
+        var startVersion = await PlantStartAsync(database, plantedSessionStarted, cancellationToken);
         var completionVersion = await PlantCompletionAsync(
             database,
             new PlantedContentCompleted(session, learner, course, courseVersion, now.AddHours(-1)),

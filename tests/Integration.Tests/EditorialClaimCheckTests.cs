@@ -290,16 +290,14 @@ public class EditorialClaimCheckTests(AspireFixture aspire)
                     correct = option == 0
                 })
                 .ToArray();
-            var added = await editor.PostAsJsonAsync(
-                VersionPath(draft.Id, "questions"),
-                new
-                {
-                    chapterId = chapters[question % TextChapters],
-                    text = Filled($"Frage {question}: ", QuestionTextLength),
-                    type = "SingleChoice",
-                    options
-                },
-                cancellationToken);
+            var body = new
+            {
+                chapterId = chapters[question % TextChapters],
+                text = Filled($"Frage {question}: ", QuestionTextLength),
+                type = "SingleChoice",
+                options
+            };
+            var added = await editor.PostAsJsonAsync(VersionPath(draft.Id, "questions"), body, cancellationToken);
             await CreatedAsync(added, cancellationToken);
         }
 

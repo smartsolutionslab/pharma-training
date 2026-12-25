@@ -49,40 +49,42 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
         addedA.Headers.Location.ShouldBe(new Uri($"/editorial/course-versions/{id}", UriKind.Relative));
         var a = await addedA.Content.ReadFromJsonAsync<Guid>(cancellationToken);
         var b = await AddChapterAsync(client, id, "Flächendesinfektion", "Wischen, nicht sprühen.", cancellationToken);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(
+        IReadOnlyList<ChapterView> expected =
         [
             new ChapterView(a, 1, "Händehygiene", "Text", "# Hände\n\nVor und nach …"),
             new ChapterView(b, 2, "Flächendesinfektion", "Text", "Wischen, nicht sprühen."),
-        ]);
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(expected);
 
         using var replaced = await client.PutAsJsonAsync(
             Chapter(id, a),
             new { title = "Händehygiene, überarbeitet", text = "**Neu:** vor und nach …" },
             cancellationToken);
         replaced.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(
+        IReadOnlyList<ChapterView> expectedChapterViews =
         [
             new ChapterView(a, 1, "Händehygiene, überarbeitet", "Text", "**Neu:** vor und nach …"),
             new ChapterView(b, 2, "Flächendesinfektion", "Text", "Wischen, nicht sprühen."),
-        ]);
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(expectedChapterViews);
 
-        using var reordered = await client.PutAsJsonAsync(
-            Order(id),
-            new { chapters = new[] { b, a } },
-            cancellationToken);
+        var body = new { chapters = new[] { b, a } };
+        using var reordered = await client.PutAsJsonAsync(Order(id), body, cancellationToken);
         reordered.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(
+        IReadOnlyList<ChapterView> chapterViews =
         [
             new ChapterView(b, 1, "Flächendesinfektion", "Text", "Wischen, nicht sprühen."),
             new ChapterView(a, 2, "Händehygiene, überarbeitet", "Text", "**Neu:** vor und nach …"),
-        ]);
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(chapterViews);
 
         using var removed = await client.DeleteAsync(Chapter(id, a), cancellationToken);
         removed.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(
+        IReadOnlyList<ChapterView> otherChapterViews =
         [
             new ChapterView(b, 1, "Flächendesinfektion", "Text", "Wischen, nicht sprühen."),
-        ]);
+        ];
+        (await ReadAsync(client, id, cancellationToken)).Chapters.ShouldBe(otherChapterViews);
     }
 
     [Fact]
@@ -131,10 +133,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
             Chapter(id, chapter),
             new { title = "Neu", text = "Neu." },
             cancellationToken);
-        using var reordered = await client.PutAsJsonAsync(
-            Order(id),
-            new { chapters = new[] { chapter } },
-            cancellationToken);
+        var body = new { chapters = new[] { chapter } };
+        using var reordered = await client.PutAsJsonAsync(Order(id), body, cancellationToken);
         using var removed = await client.DeleteAsync(Chapter(id, chapter), cancellationToken);
 
         foreach (var refused in new[] { added, replaced, reordered, removed })
@@ -146,7 +146,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
         var after = await ReadAsync(client, id, cancellationToken);
         after.Title.ShouldBe(before.Title);
         after.Status.ShouldBe("Published");
-        after.Chapters.ShouldBe([new ChapterView(chapter, 1, "Händehygiene", "Text", "Vor und nach …")]);
+        IReadOnlyList<ChapterView> expected = [new ChapterView(chapter, 1, "Händehygiene", "Text", "Vor und nach …")];
+        after.Chapters.ShouldBe(expected);
         var published = await ListAsync(client, "status=Published&page=1&pageSize=100", cancellationToken);
         published.Items.ShouldContain(new Summary(id, before.CourseId, 1, title, "Published"));
     }
@@ -231,10 +232,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
             new { title = "Neu", text = "Neu." },
             cancellationToken);
         using var removedFromNone = await client.DeleteAsync(Chapter(Guid.Empty, chapter), cancellationToken);
-        using var orderedInNone = await client.PutAsJsonAsync(
-            Order(Guid.Empty),
-            new { chapters = new[] { chapter } },
-            cancellationToken);
+        var body = new { chapters = new[] { chapter } };
+        using var orderedInNone = await client.PutAsJsonAsync(Order(Guid.Empty), body, cancellationToken);
         using var replacedNone = await client.PutAsJsonAsync(
             Chapter(id, Guid.Empty),
             new { title = "Neu", text = "Neu." },
@@ -265,7 +264,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
         var a = await AddChapterAsync(client, id, "Händehygiene", "Vor und nach …", cancellationToken);
         var b = await AddChapterAsync(client, id, "Flächendesinfektion", "Wischen.", cancellationToken);
 
-        using var refused = await client.PutAsJsonAsync(Order(id), new { chapters = new[] { b } }, cancellationToken);
+        var body = new { chapters = new[] { b } };
+        using var refused = await client.PutAsJsonAsync(Order(id), body, cancellationToken);
 
         refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await CodeOfAsync(refused, cancellationToken)).ShouldBe("editorial.order-does-not-match");
@@ -418,9 +418,11 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
             }
             else
             {
-                chapters.ShouldBe(
-                    [new ChapterView(chapter, 1, "Händehygiene, überarbeitet", "Text", "Neu.")],
-                    "the replacement won, so the removal must not have been saved");
+                IReadOnlyList<ChapterView> expected =
+                [
+                    new ChapterView(chapter, 1, "Händehygiene, überarbeitet", "Text", "Neu."),
+                ];
+                chapters.ShouldBe(expected, "the replacement won, so the removal must not have been saved");
             }
         }
         finally
@@ -449,7 +451,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
         await using (var gate = await LockVersionAsync(connectionString, id, cancellationToken))
         {
             var removed = client.DeleteAsync(Chapter(id, c), cancellationToken);
-            var reordered = client.PutAsJsonAsync(Order(id), new { chapters = new[] { b, a, c } }, cancellationToken);
+            var body = new { chapters = new[] { b, a, c } };
+            var reordered = client.PutAsJsonAsync(Order(id), body, cancellationToken);
             await WaitUntilBlockedAsync(connectionString, gate, 2, cancellationToken);
             await gate.CommitAsync(cancellationToken);
             responses = await Task.WhenAll(removed, reordered);
@@ -502,10 +505,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
             var c1 = await AddChapterAsync(client, id, "Händehygiene", "Vor und nach …", cancellationToken);
             var c2 = await AddChapterAsync(client, id, "Flächendesinfektion", "Wischen.", cancellationToken);
             var c3 = await AddChapterAsync(client, id, "Instrumente", "Aufbereiten.", cancellationToken);
-            using (var first = await client.PutAsJsonAsync(
-                Order(id),
-                new { chapters = new[] { c3, c1, c2 } },
-                cancellationToken))
+            var body = new { chapters = new[] { c3, c1, c2 } };
+            using (var first = await client.PutAsJsonAsync(Order(id), body, cancellationToken))
             {
                 first.StatusCode.ShouldBe(HttpStatusCode.OK);
             }
@@ -514,10 +515,8 @@ public class EditorialCourseVersionsTests(AspireFixture aspire)
             HttpResponseMessage[] responses;
             await using (var gate = await LockChaptersAsync(connectionString, [c2], cancellationToken))
             {
-                var reordered = client.PutAsJsonAsync(
-                    Order(id),
-                    new { chapters = new[] { c2, c3, c1 } },
-                    cancellationToken);
+                var payload = new { chapters = new[] { c2, c3, c1 } };
+                var reordered = client.PutAsJsonAsync(Order(id), payload, cancellationToken);
                 await WaitUntilBlockedAsync(connectionString, gate, 1, cancellationToken);
                 var removed = client.DeleteAsync(Chapter(id, c3), cancellationToken);
                 await WaitUntilBlockedAsync(connectionString, gate, 2, cancellationToken);

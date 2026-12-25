@@ -165,10 +165,8 @@ public class ComplianceCompletionTests(AspireFixture aspire)
         DateOnly dueDate,
         CancellationToken cancellationToken)
     {
-        using var response = await manager.PostAsJsonAsync(
-            AssignmentsUri(pharmacy),
-            new { courseId = course, personIds = new[] { learner }, dueDate, recurrenceMonths = (int?)null },
-            cancellationToken);
+        var payload = new { courseId = course, personIds = new[] { learner }, dueDate, recurrenceMonths = (int?)null };
+        using var response = await manager.PostAsJsonAsync(AssignmentsUri(pharmacy), payload, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         var answer = JsonSerializer.Deserialize<AssignmentAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
@@ -191,15 +189,15 @@ public class ComplianceCompletionTests(AspireFixture aspire)
             TimeProvider.System.GetUtcNow(),
             NewMetadata());
 
-    private static PublishedEvent Published(Guid courseId) =>
-        new(
-            courseId,
-            Guid.CreateVersion7(),
-            1,
-            $"Hygiene {Guid.CreateVersion7()}",
-            24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
-            NewMetadata());
+    private static PublishedEvent Published(Guid courseId)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(courseId, Guid.CreateVersion7(), 1, $"Hygiene {Guid.CreateVersion7()}", 24, chapters, NewMetadata());
+    }
 
     private static IssuedEvent Issued(
         Guid personId,
@@ -259,11 +257,12 @@ public class ComplianceCompletionTests(AspireFixture aspire)
         List<AssignmentRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new AssignmentRow(
+            var assignmentRow = new AssignmentRow(
                 reader.GetGuid(0),
                 reader.GetString(1),
                 await reader.IsDBNullAsync(2, cancellationToken) ? null : reader.GetGuid(2),
-                await reader.IsDBNullAsync(3, cancellationToken) ? null : reader.GetFieldValue<DateTimeOffset>(3)));
+                await reader.IsDBNullAsync(3, cancellationToken) ? null : reader.GetFieldValue<DateTimeOffset>(3));
+            rows.Add(assignmentRow);
         }
 
         return rows;

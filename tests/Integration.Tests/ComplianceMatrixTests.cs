@@ -35,18 +35,19 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         using var response = await manager.GetAsync(MatrixUri(scenario.Setting.Pharmacy), cancellationToken);
 
         var matrix = await MatrixOfAsync(response, cancellationToken);
-        matrix.Courses.ShouldBe(
+        IReadOnlyList<MatrixCourse> expected =
         [
             new MatrixCourse(scenario.FirstAid.Id, scenario.FirstAid.Title, 2, 2, 0, 1.0),
             new MatrixCourse(scenario.Hygiene.Id, scenario.Hygiene.Title, 3, 2, 1, 2d / 3d),
-        ]);
+        ];
+        matrix.Courses.ShouldBe(expected);
         matrix.Members.Items.Select(row => (row.PersonId, row.Name, row.JobFunction)).ShouldBe(
         [
             (scenario.Setting.EmployeeA.PersonId, "Anna Arndt", "Pta"),
             (scenario.Setting.EmployeeB.PersonId, "Berta Braun", "Pka"),
             (scenario.Setting.Manager.PersonId, "Mara Manager", "Pharmacist"),
         ]);
-        matrix.Members.Items[0].Cells.ShouldBe(
+        IReadOnlyList<MatrixCell> expectedMatrixCells =
         [
             new MatrixCell(
                 scenario.FirstAid.Id,
@@ -56,13 +57,15 @@ public class ComplianceMatrixTests(AspireFixture aspire)
                 scenario.CompletedOn,
                 scenario.CompletedOn.AddMonths(24)),
             new MatrixCell(scenario.Hygiene.Id, scenario.AnnaHygiene, "InProgress", scenario.InAMonth, null, null),
-        ]);
-        matrix.Members.Items[1].Cells.ShouldBe(
+        ];
+        matrix.Members.Items[0].Cells.ShouldBe(expectedMatrixCells);
+        IReadOnlyList<MatrixCell> matrixCells =
         [
             new MatrixCell(scenario.FirstAid.Id, scenario.BertaFirstAid, "Open", scenario.InAMonth, null, null),
             new MatrixCell(scenario.Hygiene.Id, scenario.BertaHygiene, "Overdue", scenario.Yesterday, null, null),
-        ]);
-        matrix.Members.Items[2].Cells.ShouldBe(
+        ];
+        matrix.Members.Items[1].Cells.ShouldBe(matrixCells);
+        IReadOnlyList<MatrixCell> otherMatrixCells =
         [
             new MatrixCell(
                 scenario.Hygiene.Id,
@@ -71,7 +74,8 @@ public class ComplianceMatrixTests(AspireFixture aspire)
                 scenario.InAMonth,
                 scenario.CompletedOn,
                 scenario.CompletedOn.AddMonths(24)),
-        ]);
+        ];
+        matrix.Members.Items[2].Cells.ShouldBe(otherMatrixCells);
         matrix.Members.TotalCount.ShouldBe(3);
         matrix.Assignments.ShouldBe(5);
         matrix.CompliantAssignments.ShouldBe(4);
@@ -107,20 +111,22 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         using var response = await manager.GetAsync(MatrixUri(setting.Pharmacy), cancellationToken);
 
         var matrix = await MatrixOfAsync(response, cancellationToken);
-        RowOf(matrix, setting.EmployeeA.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(new MatrixCell(
+        var expected = new MatrixCell(
             course.Id,
             dueToday,
             "Open",
             today,
             null,
-            null));
-        RowOf(matrix, setting.EmployeeB.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(new MatrixCell(
+            null);
+        RowOf(matrix, setting.EmployeeA.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(expected);
+        var expectedMatrixCell = new MatrixCell(
             course.Id,
             dueYesterday,
             "Overdue",
             today.AddDays(-1),
             null,
-            null));
+            null);
+        RowOf(matrix, setting.EmployeeB.PersonId).Cells.ShouldHaveSingleItem().ShouldBe(expectedMatrixCell);
     }
 
     [Fact]
@@ -361,11 +367,12 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var matrix = await MatrixOfAsync(response, cancellationToken);
         matrix.Members.Items.ShouldHaveSingleItem().PersonId.ShouldBe(scenario.Setting.EmployeeA.PersonId);
         matrix.Members.TotalCount.ShouldBe(1);
-        matrix.Courses.ShouldBe(
+        IReadOnlyList<MatrixCourse> expected =
         [
             new MatrixCourse(scenario.FirstAid.Id, scenario.FirstAid.Title, 1, 1, 0, 1.0),
             new MatrixCourse(scenario.Hygiene.Id, scenario.Hygiene.Title, 1, 1, 0, 1.0),
-        ]);
+        ];
+        matrix.Courses.ShouldBe(expected);
         matrix.Assignments.ShouldBe(2);
         matrix.CompliantAssignments.ShouldBe(2);
         matrix.OverdueAssignments.ShouldBe(0);
@@ -387,11 +394,12 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         var matrix = await MatrixOfAsync(after, cancellationToken);
         matrix.Members.Items.Select(row => row.PersonId).ShouldBe([scenario.Setting.EmployeeA.PersonId, scenario.Setting.Manager.PersonId]);
         matrix.Members.TotalCount.ShouldBe(2);
-        matrix.Courses.ShouldBe(
+        IReadOnlyList<MatrixCourse> expected =
         [
             new MatrixCourse(scenario.FirstAid.Id, scenario.FirstAid.Title, 1, 1, 0, 1.0),
             new MatrixCourse(scenario.Hygiene.Id, scenario.Hygiene.Title, 2, 2, 0, 1.0),
-        ]);
+        ];
+        matrix.Courses.ShouldBe(expected);
         matrix.Assignments.ShouldBe(3);
         matrix.CompliantAssignments.ShouldBe(3);
         matrix.OverdueAssignments.ShouldBe(0);
@@ -446,10 +454,8 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         DateOnly dueDate,
         CancellationToken cancellationToken)
     {
-        using var response = await manager.PostAsJsonAsync(
-            AssignmentsUri(pharmacy),
-            new { courseId = course, personIds = new[] { person }, dueDate },
-            cancellationToken);
+        var payload = new { courseId = course, personIds = new[] { person }, dueDate };
+        using var response = await manager.PostAsJsonAsync(AssignmentsUri(pharmacy), payload, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         var answer = JsonSerializer.Deserialize<AssignmentAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
@@ -511,13 +517,17 @@ public class ComplianceMatrixTests(AspireFixture aspire)
         string name,
         CancellationToken cancellationToken)
     {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
         var published = new PublishedEvent(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             1,
             $"{name} {Guid.CreateVersion7()}",
             24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata());
         await DeliverAsync(PublishedType, await AnnouncedAsync(published, cancellationToken), cancellationToken);
         return new Course(published.CourseId, published.Title);

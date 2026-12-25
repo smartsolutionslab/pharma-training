@@ -29,12 +29,13 @@ public class ComplianceMembersTests(AspireFixture aspire)
         using var response = await manager.GetAsync(MembersUri(setting.Pharmacy), cancellationToken);
 
         var page = await PageOfAsync(response, cancellationToken);
-        page.Items.ShouldBe(
+        IReadOnlyList<MemberRow> expected =
         [
             new MemberRow(setting.EmployeeA.PersonId, "Anna Arndt", "Pta"),
             new MemberRow(setting.EmployeeB.PersonId, "Berta Braun", "Pka"),
             new MemberRow(setting.Manager.PersonId, "Mara Manager", "Pharmacist"),
-        ]);
+        ];
+        page.Items.ShouldBe(expected);
         page.TotalCount.ShouldBe(3);
         page.Page.ShouldBe(1);
         page.PageSize.ShouldBe(20);
@@ -129,10 +130,11 @@ public class ComplianceMembersTests(AspireFixture aspire)
             cancellationToken);
 
         var page = await PageOfAsync(response, cancellationToken);
-        page.Items.ShouldHaveSingleItem().ShouldBe(new MemberRow(
+        var expected = new MemberRow(
             setting.Manager.PersonId,
             "Mara Manager",
-            "Pharmacist"));
+            "Pharmacist");
+        page.Items.ShouldHaveSingleItem().ShouldBe(expected);
         page.TotalCount.ShouldBe(3);
         page.Page.ShouldBe(2);
         page.PageSize.ShouldBe(2);

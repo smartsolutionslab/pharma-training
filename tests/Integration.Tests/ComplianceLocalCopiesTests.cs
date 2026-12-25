@@ -274,15 +274,22 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
     private static PublishedEvent Published(
         Guid courseId,
         Guid courseVersionId,
-        int versionNumber) =>
-        new(
+        int versionNumber)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(
             courseId,
             courseVersionId,
             versionNumber,
             $"Kühlkette {versionNumber} {Guid.CreateVersion7()}",
             24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata());
+    }
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 
@@ -318,12 +325,13 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         List<MemberRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new MemberRow(
+            var memberRow = new MemberRow(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetString(2),
                 reader.GetString(3),
-                reader.GetString(4)));
+                reader.GetString(4));
+            rows.Add(memberRow);
         }
 
         return rows;
@@ -342,13 +350,14 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         List<ChangeRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new ChangeRow(
+            var changeRow = new ChangeRow(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetInt32(2),
                 reader.GetString(3),
                 reader.GetString(4),
-                reader.GetString(5)));
+                reader.GetString(5));
+            rows.Add(changeRow);
         }
 
         return rows;
@@ -367,11 +376,12 @@ public class ComplianceLocalCopiesTests(AspireFixture aspire)
         List<CourseVersionRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new CourseVersionRow(
+            var courseVersionRow = new CourseVersionRow(
                 reader.GetGuid(0),
                 reader.GetInt32(1),
                 reader.GetString(2),
-                reader.GetInt32(3)));
+                reader.GetInt32(3));
+            rows.Add(courseVersionRow);
         }
 
         return rows;

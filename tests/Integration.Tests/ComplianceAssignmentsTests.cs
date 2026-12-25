@@ -266,11 +266,8 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
         var setting = await PharmacyWithCourseAsync(cancellationToken);
         using var manager = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await AssignAsync(
-            manager,
-            setting.Pharmacy,
-            new { courseId = setting.Course, personIds = new[] { setting.EmployeeA, Guid.CreateVersion7() } },
-            cancellationToken);
+        var request = new { courseId = setting.Course, personIds = new[] { setting.EmployeeA, Guid.CreateVersion7() } };
+        using var response = await AssignAsync(manager, setting.Pharmacy, request, cancellationToken);
 
         await ShouldBeRefusedAsync(
             response,
@@ -308,11 +305,8 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var manager = await aspire.CreateHostClientAsync("developer");
 
-        using var response = await AssignAsync(
-            manager,
-            Guid.CreateVersion7(),
-            new { personIds = new[] { Guid.CreateVersion7() }, dueDate = InAMonth() },
-            cancellationToken);
+        var request = new { personIds = new[] { Guid.CreateVersion7() }, dueDate = InAMonth() };
+        using var response = await AssignAsync(manager, Guid.CreateVersion7(), request, cancellationToken);
 
         await ShouldBeRefusedAsync(response, HttpStatusCode.BadRequest, "compliance.course-missing", cancellationToken);
     }
@@ -806,15 +800,22 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
 
     private static PublishedEvent Published(
         Guid courseId,
-        int versionNumber) =>
-        new(
+        int versionNumber)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(
             courseId,
             Guid.CreateVersion7(),
             versionNumber,
             $"Hygiene {versionNumber} {Guid.CreateVersion7()}",
             24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata());
+    }
 
     private static RetiredEvent Retired(PublishedEvent published) => new(
         published.CourseId,
@@ -979,13 +980,14 @@ public class ComplianceAssignmentsTests(AspireFixture aspire)
         List<AssignmentRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new AssignmentRow(
+            var assignmentRow = new AssignmentRow(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetFieldValue<DateOnly>(2),
                 await reader.IsDBNullAsync(3, cancellationToken) ? null : reader.GetInt32(3),
                 reader.GetGuid(4),
-                reader.GetString(5)));
+                reader.GetString(5));
+            rows.Add(assignmentRow);
         }
 
         return rows;

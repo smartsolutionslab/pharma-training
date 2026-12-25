@@ -129,13 +129,17 @@ public class CertificationCertificateDocumentTests(AspireFixture aspire)
             "Employee",
             now,
             NewMetadata());
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
         var published = new PublishedEvent(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             2,
             $"Hygiene {Guid.CreateVersion7()}",
             12,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata());
         var passed = new PassedEvent(
             Guid.CreateVersion7(),

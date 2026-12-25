@@ -311,10 +311,11 @@ public class ServiceBusReceiveLinkTests(AspireFixture aspire)
             {
                 if (wanted.Contains(message.MessageId) && arrivals.TrueForAll(arrival => arrival.MessageId != message.MessageId))
                 {
-                    arrivals.Add(new Arrival(
+                    var otherArrival = new Arrival(
                         message.MessageId,
                         message.DeliveryCount,
-                        TimeProvider.System.GetElapsedTime(since)));
+                        TimeProvider.System.GetElapsedTime(since));
+                    arrivals.Add(otherArrival);
                 }
 
                 await receiver.CompleteMessageAsync(message, cancellationToken);

@@ -102,15 +102,22 @@ public class BrokerPublisherReloadTests(AspireFixture aspire)
 
     private static PublishedEvent Published(
         Guid courseId,
-        int versionNumber) =>
-        new(
+        int versionNumber)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(
             courseId,
             Guid.CreateVersion7(),
             versionNumber,
             $"Kühlkette {versionNumber} {Guid.CreateVersion7()}",
             24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             new EventMetadata(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow()));
+    }
 
     /// <summary>The version as Editorial announces it in V3 (#547): its fields, and its chapters released by claim check.</summary>
     private Task<CourseVersionClaimChecks.Announcement> AnnouncedAsync(

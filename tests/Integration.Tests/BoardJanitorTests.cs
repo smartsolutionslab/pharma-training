@@ -1005,7 +1005,8 @@ public class BoardJanitorTests
                 // A full page of pull requests labelled agent:claimed (the issues list holds them too), none an issue.
                 for (var pull = 1000; pull < 1100; pull++)
                 {
-                    first.Add(new JsonObject { ["number"] = pull, ["state"] = "open", ["labels"] = labels.DeepClone(), ["assignees"] = new JsonArray(), ["pull_request"] = new JsonObject() });
+                    var json = new JsonObject { ["number"] = pull, ["state"] = "open", ["labels"] = labels.DeepClone(), ["assignees"] = new JsonArray(), ["pull_request"] = new JsonObject() };
+                    first.Add(json);
                 }
             }
 
@@ -1042,11 +1043,12 @@ public class BoardJanitorTests
             string? permission,
             string executor)
         {
-            claimComments[number].Add(new JsonObject
+            var json = new JsonObject
             {
                 ["body"] = $"<!-- board:claim -->\nClaimed by `{executor}` on branch `agent/{number}`.",
                 ["user"] = new JsonObject { ["login"] = login },
-            });
+            };
+            claimComments[number].Add(json);
             Answer(
                 $"repos/{Repository}/issues/{number}/comments?per_page=100&page=1",
                 claimComments[number].DeepClone());
@@ -1063,7 +1065,8 @@ public class BoardJanitorTests
         {
             for (var other = 0; other < count; other++)
             {
-                items.Add(new JsonObject { ["id"] = $"item-other-{other}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{5000 + other}" }, ["status"] = "Done" });
+                var json = new JsonObject { ["id"] = $"item-other-{other}", ["content"] = new JsonObject { ["url"] = $"https://github.com/{Repository}/issues/{5000 + other}" }, ["status"] = "Done" };
+                items.Add(json);
             }
 
             Answer("project/items", new JsonObject { ["items"] = items.DeepClone() });
@@ -1093,7 +1096,8 @@ public class BoardJanitorTests
             var number = 400;
             foreach (var head in heads)
             {
-                pullRequests.Add(new JsonObject { ["number"] = number++, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = head } });
+                var json = new JsonObject { ["number"] = number++, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = head } };
+                pullRequests.Add(json);
             }
 
             Answer($"repos/{Repository}/pulls?state=open&per_page=100&page=1", pullRequests);
@@ -1121,9 +1125,8 @@ public class BoardJanitorTests
             params string[] labels)
         {
             var names = new JsonArray([.. labels.Select(label => (JsonNode)new JsonObject { ["name"] = label })]);
-            Answer(
-                $"repos/{Repository}/issues/{number}",
-                new JsonObject { ["number"] = number, ["state"] = state, ["labels"] = names, ["assignees"] = new JsonArray() });
+            var answer = new JsonObject { ["number"] = number, ["state"] = state, ["labels"] = names, ["assignees"] = new JsonArray() };
+            Answer($"repos/{Repository}/issues/{number}", answer);
         }
 
         /// <summary>
@@ -1173,9 +1176,10 @@ public class BoardJanitorTests
         public void PullRequestOpenFrom(
             string branch)
         {
+            var json = new JsonObject { ["number"] = 500, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = branch } };
             Answer(
                 $"repos/{Repository}/pulls?state=open&head={Uri.EscapeDataString($"owner:{branch}")}",
-                new JsonArray(new JsonObject { ["number"] = 500, ["state"] = "open", ["head"] = new JsonObject { ["ref"] = branch } }));
+                new JsonArray(json));
         }
 
         /// <summary>Pushes the branch the first time anything is deleted through <c>gh api</c>, as a claim racing the janitor would.</summary>

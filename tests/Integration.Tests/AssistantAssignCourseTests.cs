@@ -144,16 +144,15 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         var cancellationToken = TestContext.Current.CancellationToken;
         using var caller = await aspire.CreateHostClientAsync("employee-b");
         var pharmacy = Guid.CreateVersion7();
-        var run = FirstRun(
-            new Setting(
-                pharmacy,
-                Guid.CreateVersion7(),
-                "Kein Kurs",
-                Guid.CreateVersion7(),
-                "Niemand Bekannt",
-                "Auch Niemand"),
-            ["Niemand Bekannt"]);
-        run["resume"] = new JsonArray(new JsonObject
+        var setting = new Setting(
+            pharmacy,
+            Guid.CreateVersion7(),
+            "Kein Kurs",
+            Guid.CreateVersion7(),
+            "Niemand Bekannt",
+            "Auch Niemand");
+        var run = FirstRun(setting, ["Niemand Bekannt"]);
+        var json = new JsonObject
         {
             ["interruptId"] = $"interrupt-{Guid.CreateVersion7():N}",
             ["status"] = "resolved",
@@ -167,7 +166,8 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
                     ["arguments"] = Arguments(pharmacy, "Kein Kurs", ["Niemand Bekannt"]),
                 },
             },
-        });
+        };
+        run["resume"] = new JsonArray(json);
 
         using var response = await PostAsync(caller, run, cancellationToken);
 
@@ -238,22 +238,26 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
     /// </summary>
     private static JsonObject FirstRun(
         Setting setting,
-        IReadOnlyList<string> learners) =>
-        new()
+        IReadOnlyList<string> learners)
+    {
+        var json = new JsonObject
+        {
+            ["id"] = "message-1",
+            ["role"] = "user",
+            ["content"] = $"assign_course {Arguments(setting.Pharmacy, setting.CourseTitle, learners).ToJsonString()}",
+        };
+
+        return new()
         {
             ["threadId"] = $"thread-{Guid.CreateVersion7():N}",
             ["runId"] = $"run-{Guid.CreateVersion7():N}",
             ["state"] = new JsonObject { ["pharmacyId"] = setting.Pharmacy.ToString() },
-            ["messages"] = new JsonArray(new JsonObject
-            {
-                ["id"] = "message-1",
-                ["role"] = "user",
-                ["content"] = $"assign_course {Arguments(setting.Pharmacy, setting.CourseTitle, learners).ToJsonString()}",
-            }),
+            ["messages"] = new JsonArray(json),
             ["tools"] = new JsonArray(),
             ["context"] = new JsonArray(),
             ["forwardedProps"] = new JsonObject(),
         };
+    }
 
     /// <summary>The first run's messages followed by the assistant's call the run ended on, as the panel keeps them.</summary>
     private static JsonObject Continued(
@@ -262,21 +266,23 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
     {
         var run = first.DeepClone().AsObject();
         run["runId"] = $"run-{Guid.CreateVersion7():N}";
-        run["messages"]!.AsArray().Add(new JsonObject
+        var json = new JsonObject
+        {
+            ["id"] = call.CallId,
+            ["type"] = "function",
+            ["function"] = new JsonObject
+            {
+                ["name"] = call.Name,
+                ["arguments"] = call.ArgumentsText,
+            },
+        };
+        var otherJson = new JsonObject
         {
             ["id"] = "message-2",
             ["role"] = "assistant",
-            ["toolCalls"] = new JsonArray(new JsonObject
-            {
-                ["id"] = call.CallId,
-                ["type"] = "function",
-                ["function"] = new JsonObject
-                {
-                    ["name"] = call.Name,
-                    ["arguments"] = call.ArgumentsText,
-                },
-            }),
-        });
+            ["toolCalls"] = new JsonArray(json),
+        };
+        run["messages"]!.AsArray().Add(otherJson);
         return run;
     }
 
@@ -288,7 +294,7 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         JsonObject? arguments = null)
     {
         var run = Continued(first, call);
-        run["resume"] = new JsonArray(new JsonObject
+        var json = new JsonObject
         {
             ["interruptId"] = call.InterruptId,
             ["status"] = "resolved",
@@ -302,7 +308,8 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
                     ["arguments"] = (arguments ?? call.Arguments).DeepClone(),
                 },
             },
-        });
+        };
+        run["resume"] = new JsonArray(json);
         return run;
     }
 
@@ -313,18 +320,20 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         string message)
     {
         var run = Continued(first, call);
-        run["messages"]!.AsArray().Add(new JsonObject
+        var json = new JsonObject
         {
             ["id"] = "message-3",
             ["role"] = "user",
             ["content"] = message,
-        });
-        run["resume"] = new JsonArray(new JsonObject
+        };
+        run["messages"]!.AsArray().Add(json);
+        var otherJson = new JsonObject
         {
             ["interruptId"] = call.InterruptId,
             ["status"] = "cancelled",
             ["metadata"] = new JsonObject { ["toolCallId"] = call.CallId },
-        });
+        };
+        run["resume"] = new JsonArray(otherJson);
         return run;
     }
 
@@ -461,6 +470,10 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
 
         var course = Guid.CreateVersion7();
         var title = $"Hygiene {suffix}";
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
         var announcement = await CourseVersionClaimChecks.AnnouncedAsync(
             aspire,
             course,
@@ -469,7 +482,7 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
             title,
             24,
             null,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             Guid.CreateVersion7(),
             TimeProvider.System.GetUtcNow(),
             cancellationToken);
@@ -503,11 +516,12 @@ public class AssistantAssignCourseTests(AspireFixture aspire)
         List<AssignmentRow> rows = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new AssignmentRow(
+            var assignmentRow = new AssignmentRow(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetFieldValue<DateOnly>(2),
-                reader.GetString(3)));
+                reader.GetString(3));
+            rows.Add(assignmentRow);
         }
 
         return rows;

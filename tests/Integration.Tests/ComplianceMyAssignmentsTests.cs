@@ -155,7 +155,7 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
             cancellationToken);
 
         var annas = await MyAssignmentsOfAsync(annaResponse, cancellationToken);
-        annas.Items.ShouldBe(
+        IReadOnlyList<MyAssignment> expected =
         [
             new MyAssignment(
                 annaFirstAid,
@@ -166,13 +166,15 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
                 firstAid.Version,
                 false),
             new MyAssignment(annaHygiene, hygiene.Id, hygiene.Title, "Open", inAMonth, hygiene.Version, false),
-        ]);
+        ];
+        annas.Items.ShouldBe(expected);
         annas.TotalCount.ShouldBe(2);
         var bertas = await MyAssignmentsOfAsync(bertaResponse, cancellationToken);
-        bertas.Items.ShouldBe(
+        IReadOnlyList<MyAssignment> expectedMyAssignments =
         [
             new MyAssignment(bertaHygiene, hygiene.Id, hygiene.Title, "Open", inAMonth, hygiene.Version, false),
-        ]);
+        ];
+        bertas.Items.ShouldBe(expectedMyAssignments);
         bertas.TotalCount.ShouldBe(1);
     }
 
@@ -377,10 +379,8 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
         DateOnly dueDate,
         CancellationToken cancellationToken)
     {
-        using var response = await manager.PostAsJsonAsync(
-            AssignmentsUri(pharmacy),
-            new { courseId = course, personIds = new[] { person }, dueDate },
-            cancellationToken);
+        var payload = new { courseId = course, personIds = new[] { person }, dueDate };
+        using var response = await manager.PostAsJsonAsync(AssignmentsUri(pharmacy), payload, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         var answer = JsonSerializer.Deserialize<AssignmentAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
@@ -430,30 +430,44 @@ public class ComplianceMyAssignmentsTests(AspireFixture aspire)
     private static PublishedEvent Published(
         Guid courseId,
         int number,
-        string title) =>
-        new(
+        string title)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(
             courseId,
             Guid.CreateVersion7(),
             number,
             title,
             24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             NewMetadata(TimeProvider.System.GetUtcNow()));
+    }
 
     private static PublishedV2Event PublishedV2(
         Guid courseId,
         int number,
         string title,
-        string? description) =>
-        new(
+        string? description)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(
             courseId,
             Guid.CreateVersion7(),
             number,
             title,
             24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             description,
             NewMetadata(TimeProvider.System.GetUtcNow()));
+    }
 
     /// <summary>employee-a's only row in the pharmacy.</summary>
     private async Task<MyAssignment> OnlyRowOfAsync(

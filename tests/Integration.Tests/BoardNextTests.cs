@@ -86,15 +86,19 @@ public sealed class BoardNextTests : IDisposable
 
     private static string Issue(
         int number,
-        string body) =>
-        JsonSerializer.Serialize(new
+        string body)
+    {
+        var payload = new
         {
             number,
             state = "open",
             body,
             labels = new[] { new { name = "agent:ready" }, new { name = "lane:backend" } },
             assignees = Array.Empty<object>(),
-        });
+        };
+
+        return JsonSerializer.Serialize(payload);
+    }
 
     /// <summary>The repository and the stub: the listing shows an issue that waits on nothing, each later read the next body.</summary>
     private async Task StartAsync(params string[] bodies)

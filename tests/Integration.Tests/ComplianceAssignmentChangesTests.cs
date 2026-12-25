@@ -685,10 +685,8 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
         Guid learner,
         CancellationToken cancellationToken)
     {
-        using var response = await client.PostAsJsonAsync(
-            AssignmentsUri(pharmacy),
-            new { courseId = course, personIds = new[] { learner }, dueDate = InAMonth() },
-            cancellationToken);
+        var payload = new { courseId = course, personIds = new[] { learner }, dueDate = InAMonth() };
+        using var response = await client.PostAsJsonAsync(AssignmentsUri(pharmacy), payload, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         var answer = JsonSerializer.Deserialize<AssignmentAnswer>(body, JsonSerializerOptions.Web).ShouldNotBeNull();
@@ -747,15 +745,15 @@ public class ComplianceAssignmentChangesTests(AspireFixture aspire)
         Guid pharmacyId) =>
         new(membershipId, personId, pharmacyId, TimeProvider.System.GetUtcNow(), NewMetadata());
 
-    private static PublishedEvent Published(Guid courseId) =>
-        new(
-            courseId,
-            Guid.CreateVersion7(),
-            1,
-            $"Hygiene {Guid.CreateVersion7()}",
-            24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
-            NewMetadata());
+    private static PublishedEvent Published(Guid courseId)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(courseId, Guid.CreateVersion7(), 1, $"Hygiene {Guid.CreateVersion7()}", 24, chapters, NewMetadata());
+    }
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 

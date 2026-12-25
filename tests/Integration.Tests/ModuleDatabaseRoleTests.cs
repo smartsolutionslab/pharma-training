@@ -51,14 +51,15 @@ public sealed class ModuleDatabaseRoleTests(AspireFixture aspire) : IAsyncDispos
 
         var role = await RoleAsync(administrator, Username(application));
         role.ShouldNotBeNull($"There is no role {Username(application)}.");
-        role.ShouldBe(new DatabaseRoleAttributes(
+        var expected = new DatabaseRoleAttributes(
             CanLogin: true,
             Superuser: false,
             CreateDatabase: false,
             CreateRole: false,
             Replication: false,
             BypassRowLevelSecurity: false,
-            Inherit: true));
+            Inherit: true);
+        role.ShouldBe(expected);
         (await LoginAsync(application)).ShouldBe(Username(application));
     }
 
