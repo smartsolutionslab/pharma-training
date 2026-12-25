@@ -126,8 +126,8 @@ public static partial class EventStoreRegistration
     {
         /// <summary>
         /// Creates or updates the tables of one module's event store, in its service's own database: streams, events, the
-        /// projections' read models and the partial indexes its announcement sweep reads through (#277), whose lock waits
-        /// <paramref name="lockTimeout"/> bounds (#359). Nothing when the module has no event store.
+        /// projections' read models and the partial indexes its announcement sweep reads through (#277), and drops those of
+        /// the types no sweep reads any more (#709); <paramref name="lockTimeout"/> bounds the lock waits of both (#359). Nothing when the module has no event store.
         /// </summary>
         public async Task ApplyEventStoreSchemasAsync(
             Assembly infrastructure,
@@ -148,7 +148,7 @@ public static partial class EventStoreRegistration
 
             // After Marten's changes, which make mt_events on a fresh database: Marten writes objects of its own after a
             // module's, so an index of the module's on its event table cannot be one of them.
-            if (module.SweptEventIndexes.Count == 0) return;
+            if (module.SweptEventIndexes.Count == 0 && module.RetiredSweptEventIndexes.Count == 0) return;
 
             // Concurrently (#337), so on a large event table the appends of replicas still running are not held up for the
             // build: outside a transaction, and without a command timeout, since the build takes as long as the table needs.
@@ -187,8 +187,39 @@ public static partial class EventStoreRegistration
                 await using var create = new NpgsqlCommand(index.CreateStatement, connection) { CommandTimeout = 0 };
                 await create.ExecuteNonQueryAsync();
             }
+
+            // After the builds, so a drop that times out leaves no sweep without its index.
+            foreach (var index in module.RetiredSweptEventIndexes)
+            {
+                if (!await AnswersYesAsync(connection, index.IsValidQuery)
+                    && !await AnswersYesAsync(connection, index.IsInvalidQuery))
+                {
+                    continue;
+                }
+
+                LogDropping(logger, index.Name, index.Schema, lockTimeout.Value);
+                await using var drop = new NpgsqlCommand(index.DropStatement, connection) { CommandTimeout = 0 };
+                await drop.ExecuteNonQueryAsync();
+            }
         }
     }
+
+    private static async Task<bool> AnswersYesAsync(
+        NpgsqlConnection connection,
+        string query)
+    {
+        await using var command = new NpgsqlCommand(query, connection);
+        return await command.ExecuteScalarAsync() is true;
+    }
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Dropping the index {Index} on {Schema}.mt_events concurrently, which no sweep reads any more: it waits for the transactions that used the table, a session idle in a transaction included, at most {LockTimeout} each, and the run fails on a lock timeout.")]
+    private static partial void LogDropping(
+        ILogger logger,
+        string index,
+        string schema,
+        TimeSpan lockTimeout);
 
     [LoggerMessage(
         Level = LogLevel.Information,
