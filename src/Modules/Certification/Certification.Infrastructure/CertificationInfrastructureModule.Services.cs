@@ -6,7 +6,6 @@ using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Docu
 using SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Infrastructure;
 
@@ -15,8 +14,7 @@ public static partial class CertificationInfrastructureModule
 {
     static partial void AddOwnServices(
         IServiceCollection services,
-        IConfiguration configuration)
-    {
+        IConfiguration configuration) =>
         services
             .AddDatabaseErrorDetailGuard(configuration)
             // The create-only blob writes the certificate's PDF is stored with come from here too.
@@ -34,13 +32,11 @@ public static partial class CertificationInfrastructureModule
                 configuration,
                 "Certification",
                 CertificationDbContext.Schema,
-                PersonalMessages.Types);
-
-        // The certificate's PDF (#50, docs/adr/0030): the renderer, which has no DbContext and so is no store found by
-        // convention, and the links into the web app for the verification link it prints (Frontend:BaseUrl, which the
-        // AppHost gives a host whose project says <LinksToFrontend>). Certification sends no mail, so it takes the links
-        // alone, without AddModuleMail's SMTP settings. TryAdd returns nothing, so these two end the chain.
-        services.TryAddSingleton<ICertificateRenderer, CertificatePdfRenderer>();
-        services.TryAddSingleton<IFrontendLinks>(_ => new FrontendLinks(configuration));
-    }
+                PersonalMessages.Types)
+            // The certificate's PDF (#50, docs/adr/0030): the renderer, which has no DbContext and so is no store found
+            // by convention, and the links into the web app for the verification link it prints (Frontend:BaseUrl,
+            // which the AppHost gives a host whose project says <LinksToFrontend>). Certification sends no mail, so it
+            // takes the links alone, without AddModuleMail's SMTP settings.
+            .AddSingleton<ICertificateRenderer, CertificatePdfRenderer>()
+            .AddFrontendLinks(configuration);
 }

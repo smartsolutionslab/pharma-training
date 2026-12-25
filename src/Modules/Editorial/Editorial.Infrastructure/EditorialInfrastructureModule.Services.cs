@@ -10,8 +10,7 @@ public static partial class EditorialInfrastructureModule
 {
     static partial void AddOwnServices(
         IServiceCollection services,
-        IConfiguration configuration)
-    {
+        IConfiguration configuration) =>
         services
             .AddDatabaseErrorDetailGuard(configuration)
             .AddModuleBlobStorage(configuration)
@@ -22,12 +21,8 @@ public static partial class EditorialInfrastructureModule
             // stores taking the DbContext.
             .AddSingleton(EditorialSettings.PdfTextFrom(configuration))
             .AddSingleton<IPdfTextParser, PdfPigTextExtractor>()
-            .AddSingleton<IPdfTextExtractor, BoundedPdfTextExtractor>();
-
-        // The per-editor limits on the endpoints that call the model, read once here like the lines above (docs/adr/0020).
-        foreach (var limit in EditorialModelLimits.From(configuration))
-        {
-            services.AddUserRateLimit(limit);
-        }
-    }
+            .AddSingleton<IPdfTextExtractor, BoundedPdfTextExtractor>()
+            // The per-editor limits on the endpoints that call the model, read once here like the lines above
+            // (docs/adr/0020).
+            .AddUserRateLimits(EditorialModelLimits.From(configuration));
 }
