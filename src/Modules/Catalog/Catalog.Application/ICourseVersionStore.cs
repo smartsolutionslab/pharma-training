@@ -21,7 +21,7 @@ public interface ICourseVersionStore
     void Add(CourseVersionRetirement retirement);
 
     /// <summary>The version with its chapters, retired or not, for a query: nothing that changes it is saved.</summary>
-    Task<Option<CourseVersion>> FindAsync(
+    Task<CourseVersion?> FindAsync(
         CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 
@@ -51,7 +51,7 @@ public interface ICourseVersionStore
     void Add(CourseVersionThumbnail thumbnail);
 
     /// <summary>The version's recorded thumbnail, for a query: nothing that changes it is saved.</summary>
-    Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
+    Task<CourseVersionThumbnail?> FindThumbnailAsync(
         CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 

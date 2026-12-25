@@ -291,7 +291,7 @@ public class GetCourseVersionTests
             new GetCourseVersion(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken);
 
-        unknown.IsSuccess.ShouldBeFalse();
+        (unknown is ApiError).ShouldBeTrue();
         urls.ReceivedCalls().ShouldBeEmpty();
     }
 

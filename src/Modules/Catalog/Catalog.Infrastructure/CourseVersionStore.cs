@@ -27,15 +27,15 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
 
     public void Add(CourseVersionRetirement retirement) => context.Add(retirement);
 
-    public async Task<Option<CourseVersion>> FindAsync(
+    public async Task<CourseVersion?> FindAsync(
         CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
             .AsNoTracking()
             .Include(version => version.Chapters.OrderBy(chapter => chapter.Position).ThenBy(chapter => chapter.Id))
             .SingleOrDefaultAsync(version => version.Id == courseVersionId, cancellationToken) is { } version
-            ? Option<CourseVersion>.Some(version)
-            : Option<CourseVersion>.None;
+            ? version
+            : null;
 
     public Task<bool> HasNewerVersionAsync(
         CourseIdentifier courseId,
@@ -78,7 +78,7 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
 
     public void Add(CourseVersionThumbnail thumbnail) => context.Add(thumbnail);
 
-    public async Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
+    public async Task<CourseVersionThumbnail?> FindThumbnailAsync(
         CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersionThumbnail>()
@@ -86,8 +86,8 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
             .SingleOrDefaultAsync(
                 thumbnail => thumbnail.Id == courseVersionId,
                 cancellationToken) is { } thumbnail
-            ? Option<CourseVersionThumbnail>.Some(thumbnail)
-            : Option<CourseVersionThumbnail>.None;
+            ? thumbnail
+            : null;
 
     public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
         IReadOnlyCollection<CourseVersionIdentifier> courseVersionIds,
