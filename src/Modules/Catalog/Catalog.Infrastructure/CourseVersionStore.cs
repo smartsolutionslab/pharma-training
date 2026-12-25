@@ -70,34 +70,34 @@ public sealed class CourseVersionStore(CatalogDbContext context) : ICourseVersio
     }
 
     public Task<bool> HasThumbnailAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         context.Set<CourseVersionThumbnail>().AnyAsync(
-            thumbnail => thumbnail.CourseVersionId == courseVersionId,
+            thumbnail => thumbnail.Id == courseVersionId,
             cancellationToken);
 
     public void Add(CourseVersionThumbnail thumbnail) => context.Add(thumbnail);
 
     public async Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersionThumbnail>()
             .AsNoTracking()
             .SingleOrDefaultAsync(
-                thumbnail => thumbnail.CourseVersionId == courseVersionId,
+                thumbnail => thumbnail.Id == courseVersionId,
                 cancellationToken) is { } thumbnail
             ? Option<CourseVersionThumbnail>.Some(thumbnail)
             : Option<CourseVersionThumbnail>.None;
 
     public async Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
-        IReadOnlyCollection<Guid> courseVersionIds,
+        IReadOnlyCollection<CourseVersionIdentifier> courseVersionIds,
         CancellationToken cancellationToken)
     {
         Ensure.That(courseVersionIds).IsNotNull();
 
         return await context.Set<CourseVersionThumbnail>()
             .AsNoTracking()
-            .Where(thumbnail => courseVersionIds.Contains(thumbnail.CourseVersionId))
+            .Where(thumbnail => courseVersionIds.Contains(thumbnail.Id))
             .ToListAsync(cancellationToken);
     }
 }

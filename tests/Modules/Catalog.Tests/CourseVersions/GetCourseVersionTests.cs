@@ -226,7 +226,7 @@ public class GetCourseVersionTests
         var urls = SigningUrls();
         var courseVersionId = Guid.CreateVersion7();
         await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = courseVersionId, Type = type });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(courseVersionId), type));
 
         var read = await ReadAsync(store, courseVersionId, urls);
 
@@ -248,7 +248,7 @@ public class GetCourseVersionTests
         var courseVersionId = Guid.CreateVersion7();
         var other = Guid.CreateVersion7();
         await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = other, Type = ThumbnailType.Png });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(other), ThumbnailType.Png));
 
         var read = await ReadAsync(store, courseVersionId, urls);
 
@@ -274,7 +274,7 @@ public class GetCourseVersionTests
                 TestContext.Current.CancellationToken);
         }
 
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = v1, Type = ThumbnailType.Png });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(CourseVersionIdentifier.From(v1), ThumbnailType.Png));
 
         var read = await ReadAsync(store, v1, urls);
 
@@ -309,7 +309,9 @@ public class GetCourseVersionTests
             Arg.Any<CancellationToken>()).Returns<BlobUrl>(_ => throw outage);
         var courseVersionId = Guid.CreateVersion7();
         await PublishAsync(store, Guid.CreateVersion7(), courseVersionId, 1);
-        store.Thumbnails.Add(new CourseVersionThumbnail { CourseVersionId = courseVersionId, Type = ThumbnailType.Png });
+        store.Thumbnails.Add(CourseVersionThumbnail.Recorded(
+            CourseVersionIdentifier.From(courseVersionId),
+            ThumbnailType.Png));
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => ReadAsync(store, courseVersionId, urls));
 

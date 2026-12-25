@@ -22,12 +22,12 @@ public sealed class ListCoursesHandler(
         {
             // One lookup for the page, and a URL signed only for a version whose copy is recorded: a row means the copy is there.
             var thumbnails = await versions.FindThumbnailsAsync(
-                [.. page.Items.Select(version => version.Id.Value)],
+                [.. page.Items.Select(version => version.Id)],
                 cancellationToken);
             foreach (var thumbnail in thumbnails)
             {
-                thumbnailUrls[thumbnail.CourseVersionId] = await urls.SignReadUrlAsync(
-                    thumbnail.CourseVersionId,
+                thumbnailUrls[thumbnail.Id.Value] = await urls.SignReadUrlAsync(
+                    thumbnail.Id.Value,
                     thumbnail.Type,
                     cancellationToken);
             }

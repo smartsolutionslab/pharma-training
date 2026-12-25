@@ -28,7 +28,7 @@ public sealed class GetCourseVersionHandler(
             version.Value.CourseId,
             version.Value.VersionNumber,
             cancellationToken);
-        var thumbnail = await versions.FindThumbnailAsync(query.Id, cancellationToken);
+        var thumbnail = await versions.FindThumbnailAsync(id, cancellationToken);
         Uri? thumbnailUrl = null;
         if (thumbnail.HasValue)
         {

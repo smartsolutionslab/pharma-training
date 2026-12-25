@@ -70,25 +70,25 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, ICatalog
     }
 
     public Task<bool> HasThumbnailAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Thumbnails.Any(thumbnail => thumbnail.CourseVersionId == courseVersionId));
+        Task.FromResult(Thumbnails.Any(thumbnail => thumbnail.Id == courseVersionId));
 
     public void Add(CourseVersionThumbnail thumbnail) => addedThumbnails.Add(thumbnail);
 
     public Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Thumbnails.SingleOrDefault(thumbnail => thumbnail.CourseVersionId == courseVersionId) is { } thumbnail
+        Task.FromResult(Thumbnails.SingleOrDefault(thumbnail => thumbnail.Id == courseVersionId) is { } thumbnail
             ? Option<CourseVersionThumbnail>.Some(thumbnail)
             : Option<CourseVersionThumbnail>.None);
 
     public Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
-        IReadOnlyCollection<Guid> courseVersionIds,
+        IReadOnlyCollection<CourseVersionIdentifier> courseVersionIds,
         CancellationToken cancellationToken)
     {
         ThumbnailQueries++;
-        IReadOnlyList<CourseVersionThumbnail> found = [.. Thumbnails.Where(thumbnail => courseVersionIds.Contains(thumbnail.CourseVersionId))];
+        IReadOnlyList<CourseVersionThumbnail> found = [.. Thumbnails.Where(thumbnail => courseVersionIds.Contains(thumbnail.Id))];
         return Task.FromResult(found);
     }
 
