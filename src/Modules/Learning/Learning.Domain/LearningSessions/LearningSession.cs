@@ -15,22 +15,29 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     private readonly HashSet<ExhaustionNotice> notices = [];
 
     // The session's clock for the video pace (ADR 0024): its last recorded activity, moved only by what is stored.
-    private Timestamp lastRecordedAt = null!;
+    private Timestamp? lastRecordedAt;
+
+    // Set by SessionStarted, the first event of every session's stream; an empty session holds none until it is applied.
+    private PersonId? learner;
+    private CourseId? course;
+    private CourseVersionId? courseVersion;
 
     // Only loading creates an empty session, which its first event fills.
     private LearningSession()
     {
     }
 
-    public PersonId Learner { get; private set; } = null!;
+    public PersonId Learner => learner ?? throw NotStarted();
 
-    public CourseId Course { get; private set; } = null!;
+    public CourseId Course => course ?? throw NotStarted();
 
-    public CourseVersionId CourseVersion { get; private set; } = null!;
+    public CourseVersionId CourseVersion => courseVersion ?? throw NotStarted();
 
     public SessionStatus Status { get; private set; }
 
     public IReadOnlyCollection<ChapterId> CompletedChapters => completed;
+
+    private Timestamp LastRecordedAt => lastRecordedAt ?? throw NotStarted();
 
     /// <summary>
     /// Starts a session. "At most one unfinished session per learner and course version" spans streams:
@@ -99,7 +106,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
                 throw new InvalidOperationException($"Session {Id.Value} has no duration for its video chapter {chapter.Value}.");
             }
 
-            if (!VideoPace.Allows(progress[chapter], reported, durationValue, lastRecordedAt, now))
+            if (!VideoPace.Allows(progress[chapter], reported, durationValue, LastRecordedAt, now))
             {
                 return LearningSessionErrors.ProgressTooFast(Id, chapter);
             }
@@ -177,9 +184,9 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     private void Apply(SessionStarted started)
     {
         Id = started.Session;
-        Learner = started.Learner;
-        Course = started.Course;
-        CourseVersion = started.CourseVersion;
+        learner = started.Learner;
+        course = started.Course;
+        courseVersion = started.CourseVersion;
         Status = SessionStatus.InProgress;
         lastRecordedAt = started.StartedAt;
 
@@ -226,7 +233,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
 
         // The pace never measures from an instant before one already recorded (ADR 0024): a reopening stamped by an
         // instance whose clock runs behind leaves the clock where the last progress put it.
-        if (reopened.ReopenedAt > lastRecordedAt)
+        if (reopened.ReopenedAt > LastRecordedAt)
         {
             lastRecordedAt = reopened.ReopenedAt;
         }
@@ -235,4 +242,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     private void Apply(SessionFinished finished) => Status = SessionStatus.Finished;
 
     private void Apply(ExhaustionNoted noted) => notices.Add(noted.Notice);
+
+    private static InvalidOperationException NotStarted() =>
+        new("A learning session's stream begins with SessionStarted; this one was loaded without it.");
 }

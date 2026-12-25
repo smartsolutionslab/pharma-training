@@ -40,8 +40,10 @@ public sealed class LearningSessionEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue) return Refused(LearningSessionFailures.IdentityIncomplete());
+        if (LearningCaller.PersonOf(user) is not { } learner)
+        {
+            return Refused(LearningSessionFailures.IdentityIncomplete());
+        }
 
         // The empty Guid is no version Learning holds; it is not found like any other.
         if (request.CourseVersionId == Guid.Empty)
@@ -50,16 +52,12 @@ public sealed class LearningSessionEndpoints : IEndpoint
         }
 
         var started = await dispatcher.SendAsync(
-            new StartLearningSession(learner.Value, request.ToCourseVersionId()),
+            new StartLearningSession(learner, request.ToCourseVersionId()),
             cancellationToken);
         return started switch
         {
             ApiError error => Refused(error),
-            LearningSessionStart start => await ReadStartedAsync(
-                start,
-                learner.Value.Value,
-                dispatcher,
-                cancellationToken),
+            LearningSessionStart start => await ReadStartedAsync(start, learner.Value, dispatcher, cancellationToken),
         };
     }
 
@@ -85,14 +83,13 @@ public sealed class LearningSessionEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue)
+        if (LearningCaller.PersonOf(user) is not { } learner)
         {
             return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
         }
 
         return (await dispatcher.QueryAsync(
-            new GetLearningSession(id, learner.Value.Value),
+            new GetLearningSession(id, learner.Value),
             cancellationToken)).ToHttpResult();
     }
 
@@ -103,8 +100,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var learner = LearningCaller.PersonOf(user);
-        if (!learner.HasValue)
+        if (LearningCaller.PersonOf(user) is not { } learner)
         {
             return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
         }
@@ -121,14 +117,14 @@ public sealed class LearningSessionEndpoints : IEndpoint
             "percent is required.");
         var report = new ReportProgress(
             id.ToLearningSessionId(),
-            learner.Value,
+            learner,
             request.ToChapterId(),
             request.ToProgressPercent());
         var reported = await dispatcher.SendAsync(report, cancellationToken);
         if (reported is ApiError error) return Result<LearningSessionDto, ApiError>.Failure(error).ToHttpResult();
 
         return (await dispatcher.QueryAsync(
-            new GetLearningSession(id, learner.Value.Value),
+            new GetLearningSession(id, learner.Value),
             cancellationToken)).ToHttpResult();
     }
 
