@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -83,14 +84,34 @@ public class PersonRequirementTests
         (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain("identity-incomplete");
     }
 
-    private static async Task<WebApplication> StartAsync(CancellationToken cancellationToken)
+    [Fact]
+    public async Task A_person_whose_token_does_not_meet_the_default_policy_is_refused()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var app = await StartAsync(cancellationToken, policy => policy.RequireClaim("aud", "api"));
+        using var client = Client(app, $"sub={Guid.CreateVersion7()}");
+
+        using var response = await client.GetAsync(new Uri("/orders/mine", UriKind.Relative), cancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await response.Content.ReadAsStringAsync(cancellationToken)).ShouldNotContain("identity-incomplete");
+    }
+
+    private static async Task<WebApplication> StartAsync(
+        CancellationToken cancellationToken,
+        Action<AuthorizationPolicyBuilder>? byDefault = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
         builder.Services.AddAuthentication(HeaderAuthentication.Name)
             .AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>(HeaderAuthentication.Name, null);
-        builder.Services.AddAuthorization().AddPersonRequirement();
+        builder.Services.AddAuthorization(options =>
+        {
+            var policy = new AuthorizationPolicyBuilder(options.DefaultPolicy);
+            byDefault?.Invoke(policy);
+            options.DefaultPolicy = policy.Build();
+        }).AddPersonRequirement();
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
