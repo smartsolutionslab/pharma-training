@@ -127,9 +127,9 @@ public sealed class AssignCourseHandler(
 
     /// <summary>
     /// The person each name the user gave names, with that name as given, in the user's order; or the failure of the
-    /// first name that names nobody or several.
+    /// first name that names nobody or several. An erased member has no name, so no name names them.
     /// </summary>
-    private async Task<Result<List<PharmacyMember>, ApiError>> ResolveLearnersAsync(
+    private async Task<Result<List<NamedMember>, ApiError>> ResolveLearnersAsync(
         AssignCourse command,
         CancellationToken cancellationToken)
     {
@@ -138,17 +138,23 @@ public sealed class AssignCourseHandler(
             MaximumMemberPages);
         if (listed.IsFailure) return Failure(listed.Error);
 
-        var byKey = listed.Value
-            .DistinctBy(member => member.PersonId)
-            .ToLookup(member => Key(member.Name), StringComparer.OrdinalIgnoreCase);
-        List<PharmacyMember> people = [];
+        List<NamedMember> named = [];
+        foreach (var member in listed.Value.DistinctBy(member => member.PersonId))
+        {
+            if (member.Name is not { } memberName) continue;
+
+            named.Add(new NamedMember(member.PersonId, memberName));
+        }
+
+        var byKey = named.ToLookup(member => Key(member.Name), StringComparer.OrdinalIgnoreCase);
+        List<NamedMember> people = [];
         foreach (var name in command.Learners)
         {
             var matches = byKey[Key(name)].ToList();
             if (matches.Count == 0) return Failure(AssistantFailures.LearnerNotFound());
             if (matches.Count > 1) return Failure(AssistantFailures.LearnerAmbiguous());
 
-            people.Add(new PharmacyMember(matches[0].PersonId, name));
+            people.Add(new NamedMember(matches[0].PersonId, name));
         }
 
         return Success(people);
@@ -174,4 +180,9 @@ public sealed class AssignCourseHandler(
 
         return Success(matches[0]);
     }
+
+    /// <summary>A member who has a name: in the member list Compliance's, among the learners the one the user gave.</summary>
+    private sealed record NamedMember(
+        Guid PersonId,
+        string Name);
 }

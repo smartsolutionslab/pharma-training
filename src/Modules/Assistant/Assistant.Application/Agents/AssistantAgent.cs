@@ -122,7 +122,7 @@ public static class AssistantAgent
             "Lists the caller's own open courses in a pharmacy, overdue first, a page at a time."),
         DispatcherTool.For<ListTeamOverdueCourses>(
             dispatcher,
-            "Lists the overdue courses of a pharmacy's team members, a page of members at a time."),
+            "Lists the overdue courses of a pharmacy's team members, a page of members at a time. A member whose name is null is a person whose data was erased."),
         DispatcherTool.For<ListCourses>(
             dispatcher,
             "Lists the catalog's courses with their exact titles, a page at a time."),

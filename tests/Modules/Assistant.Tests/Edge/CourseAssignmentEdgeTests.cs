@@ -77,6 +77,31 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         result.Value.PageSize.ShouldBe(100);
     }
 
+    [Fact]
+    public async Task A_member_whose_name_was_erased_is_listed_without_a_name()
+    {
+        var erased = Guid.CreateVersion7();
+        var anna = Guid.CreateVersion7();
+        edge.Answer(
+            HttpStatusCode.OK,
+            $$"""
+            {"items":[{"personId":"{{erased:D}}","name":null,"jobFunction":"Pta"},
+                      {"personId":"{{anna:D}}","name":"Anna Schmidt","jobFunction":"Pharmacist"}],
+             "totalCount":2,"page":1,"pageSize":100}
+            """);
+
+        var result = await Modules<IPharmacyMembers>(Signed()).ListMembersAsync(
+            Guid.CreateVersion7(),
+            Page.First,
+            SizeOf(100),
+            TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue("one erased person must not hide the rest of the team");
+        result.Value.Items.Select(member => member.PersonId).ShouldBe([erased, anna]);
+        result.Value.Items[0].Name.ShouldBeNull();
+        result.Value.Items[1].Name.ShouldBe("Anna Schmidt");
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, "assistant.module-refused")]
     [InlineData(HttpStatusCode.NotFound, "assistant.module-not-found")]

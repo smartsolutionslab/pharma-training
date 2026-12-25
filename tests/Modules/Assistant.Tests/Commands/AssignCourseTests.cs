@@ -140,6 +140,28 @@ public sealed class AssignCourseTests
     }
 
     [Fact]
+    public async Task A_member_whose_name_was_erased_matches_no_name_and_the_others_are_assigned()
+    {
+        var anna = Guid.CreateVersion7();
+        var course = Guid.CreateVersion7();
+        MembersAre(new PharmacyMember(Guid.CreateVersion7(), null), new PharmacyMember(anna, "Anna Schmidt"));
+        CoursesAre(new AssistantCourseDto(course, "Hygiene"));
+        AssignmentAnswers(new CourseAssignmentOutcome([anna], []));
+
+        var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
+
+        result.IsSuccess.ShouldBeTrue("one erased person must not keep the rest of the team from being assigned");
+        result.Value.Assigned.ShouldBe(["Anna Schmidt"]);
+        await assignments.Received(1).AssignAsync(
+            Pharmacy,
+            course,
+            Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { anna })),
+            DueDate,
+            12,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_name_two_members_share_fails_as_learner_ambiguous_and_nothing_is_assigned()
     {
         MembersAre(
