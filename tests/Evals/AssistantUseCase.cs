@@ -34,7 +34,8 @@ public static class AssistantUseCase
         var run = new AssistantRun();
         run.StartAgentRun(pharmacy);
         var dispatcher = new AssistantEvalDispatcher(AssistantExamples.Passages(example), run);
-        var messages = PharmacyContext.Before(pharmacy, [new ChatMessage(ChatRole.User, example.Input)]);
+        IEnumerable<ChatMessage> conversation = [new ChatMessage(ChatRole.User, example.Input)];
+        var messages = PharmacyContext.Before(pharmacy, conversation);
         using var recorded = new AssistantEvalModel(model);
         var answer = await AssistantAgent.Create(recorded, dispatcher).RunAsync(
             messages,

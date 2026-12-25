@@ -396,8 +396,9 @@ public sealed class AssistantEvalTests : IDisposable
         using var model = new FakeChatClient("""{"hints":[]}""");
         using var judge = new FakeJudge(5);
 
+        IReadOnlyList<EvalUseCase> useCases = [new EvalUseCase(review.Name, review.Answer, [review.Examples[0]])];
         var scores = await EvalRun.RunAsync(
-            [new EvalUseCase(review.Name, review.Answer, [review.Examples[0]])],
+            useCases,
             model,
             judge,
             results.FullName,
@@ -537,8 +538,12 @@ public sealed class AssistantEvalTests : IDisposable
         using var model = new FakeChatClient(ClaimedAnswer);
         using var judge = new FakeJudge(1);
 
+        IReadOnlyList<EvalUseCase> useCases =
+        [
+            new EvalUseCase(assistant.Name, assistant.Answer, [Example(AssignOneRequest)]),
+        ];
         await EvalRun.RunAsync(
-            [new EvalUseCase(assistant.Name, assistant.Answer, [Example(AssignOneRequest)])],
+            useCases,
             model,
             judge,
             results.FullName,
@@ -658,8 +663,9 @@ public sealed class AssistantEvalTests : IDisposable
     {
         var assistant = AssistantUseCase();
         using var judge = new FakeJudge(judgeScore);
+        IReadOnlyList<EvalUseCase> useCases = [new EvalUseCase(assistant.Name, assistant.Answer, [example])];
         return await EvalRun.RunAsync(
-            [new EvalUseCase(assistant.Name, assistant.Answer, [example])],
+            useCases,
             model,
             judge,
             results.FullName,
@@ -681,10 +687,15 @@ public sealed class AssistantEvalTests : IDisposable
             ChatOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            if (called) return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, NothingFound)));
+            if (called)
+            {
+                var chatResponse = new ChatResponse(new ChatMessage(ChatRole.Assistant, NothingFound));
+                return Task.FromResult(chatResponse);
+            }
 
             called = true;
-            return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, [first, second])));
+            var otherChatResponse = new ChatResponse(new ChatMessage(ChatRole.Assistant, [first, second]));
+            return Task.FromResult(otherChatResponse);
         }
 
         public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
