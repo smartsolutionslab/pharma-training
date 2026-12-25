@@ -24,19 +24,24 @@ public sealed class HandlersReturnResults : IArchitectureRule
             {
                 if (!IsResult(method.ReturnType))
                 {
-                    yield return $"{handler.FullName}.{method.Name} returns {method.ReturnType.Name}, not a Result.";
+                    yield return $"{handler.FullName}.{method.Name} returns {Unwrapped(method.ReturnType).Name}, not a Result<T>.";
                 }
             }
         }
     }
 
+    private static Type Unwrapped(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>) ? type.GetGenericArguments()[0] : type;
+
+    // Result<T>, whose failure is an ApiError; the Domain's Result<T, TError> is mapped before a handler returns it. A
+    // Result<T, ApiError> is code moved from typed-outcomes, which OldResultApiIsReplaced counts until fabric 0.14.0.
     private static bool IsResult(Type type)
     {
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
-        {
-            type = type.GetGenericArguments()[0];
-        }
+        type = Unwrapped(type);
 
-        return type.IsGenericType && type.GetGenericTypeDefinition().FullName == "SmartSolutionsLab.PharmaTraining.Kernel.Result`2";
+        if (!type.IsGenericType) return false;
+
+        return type.GetGenericTypeDefinition().FullName == "SmartSolutionsLab.PharmaTraining.Kernel.Result`1"
+            || (type.GetGenericTypeDefinition() == typeof(Result<,>) && typeof(ApiError).IsAssignableFrom(type.GetGenericArguments()[1]));
     }
 }

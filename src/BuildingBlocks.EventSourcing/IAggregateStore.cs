@@ -3,8 +3,8 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.EventSourcing;
 /// <summary>Loads event-sourced aggregates from their events and stores the events they raise. Each module has its own (I&lt;Module&gt;AggregateStore).</summary>
 public interface IAggregateStore
 {
-    /// <summary>The aggregate rebuilt from its stream, or none when no event was ever stored for <paramref name="id"/>.</summary>
-    Task<Option<TAggregate>> LoadAsync<TAggregate>(
+    /// <summary>The aggregate rebuilt from its stream, or null when no event was ever stored for <paramref name="id"/>.</summary>
+    Task<TAggregate?> LoadAsync<TAggregate>(
         IAggregateId id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced;

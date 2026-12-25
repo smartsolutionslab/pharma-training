@@ -1,3 +1,4 @@
+using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Modules;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.Queries.CanManage;
 
@@ -12,7 +13,6 @@ public class CanManageTests
 
         var result = await handler.HandleAsync(new CanManage(), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Name.ShouldBe(AssistantPolicyNames.Manage);
+        result.Value.ShouldBeOfType<PermissionDto>().Name.ShouldBe(AssistantPolicyNames.Manage);
     }
 }

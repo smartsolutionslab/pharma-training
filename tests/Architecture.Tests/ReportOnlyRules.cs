@@ -16,6 +16,10 @@ public static class ReportOnlyRules
         ("ConstructorsThatOnlyAssignArePrimary", "0.13.0"),
         ("EndpointsAndConsumersMakeNoValueObjects", "0.13.0"),
         ("NoAssertionIsReachedThroughANullConditional", "0.13.0"),
+        ("NoNullForgivingOperatorInSrc", "0.14.0"),
+        ("NoSentinelStandsForAbsence", "0.14.0"),
+        ("OldAbsenceApiIsReplaced", "0.14.0"),
+        ("OldResultApiIsReplaced", "0.14.0"),
         ("OptionsAndSettingsAreFilledByInitializers", "0.13.0"),
         ("ServicesComeThroughTheConstructor", "0.13.0"),
     ];

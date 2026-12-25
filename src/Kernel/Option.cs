@@ -1,109 +1,56 @@
-using System.Runtime.CompilerServices;
-
 namespace SmartSolutionsLab.PharmaTraining.Kernel;
 
 /// <summary>
-/// An explicit absence (docs/adr): says what absent means and makes the caller handle it, where a nullable reference
-/// only says a value may be null. A union of <see cref="Some{T}"/> and <see cref="Kernel.None"/>, so a <c>switch</c> on an
-/// option that misses either case does not compile.
+/// The old API of <c>option</c> code: a thin adapter over <c>T?</c>, which converts into it, kept so that a project moved
+/// to nullable absence builds and can be rewritten step by step; fabric 0.14.0 removes it. New code writes <c>T?</c>.
 /// </summary>
-#pragma warning disable CA1716 // Option is a keyword in Visual Basic only; the name is the point here.
-[Union]
-public readonly struct Option<T> : IEquatable<Option<T>>, Option<T>.IUnionMembers
+#pragma warning disable CA1716 // Option is a keyword in Visual Basic only, and the name of the old API; it goes with it in fabric 0.14.0.
+public readonly record struct Option<T>
     where T : notnull
 {
-    private readonly T value;
+    private readonly T? held;
     private readonly bool hasValue;
 
-    private Option(
-        T value,
-        bool hasValue)
+    private Option(T value)
     {
-        this.value = value;
-        this.hasValue = hasValue;
-    }
-
-    /// <summary>
-    /// What makes the option a union, kept apart so that <see cref="HasValue"/> and <see cref="Value"/> stay the
-    /// option's own: the compiler turns a case into an option with <c>Create</c> and matches a case with
-    /// <c>TryGetValue</c>, without boxing it. Every option is one of its cases, the default one <see cref="Kernel.None"/>.
-    /// </summary>
-    public interface IUnionMembers
-    {
-        object? Value { get; }
-
-        bool HasValue { get; }
-
-        static abstract Option<T> Create(Some<T> some);
-
-        static abstract Option<T> Create(None none);
-
-        bool TryGetValue(out Some<T> some);
-
-        bool TryGetValue(out None none);
+        held = value;
+        hasValue = true;
     }
 
     public bool HasValue => hasValue;
 
     public T Value =>
-        hasValue ? value : throw new InvalidOperationException("Option has no value.");
+        hasValue && held is { } value ? value : throw new InvalidOperationException("Option has no value.");
 
-    object? IUnionMembers.Value => hasValue ? new Some<T>(value) : default(Kernel.None);
+    public static implicit operator Option<T>(T? value) => value is null ? default : new Option<T>(value);
 
-    bool IUnionMembers.HasValue => true;
-
-    static Option<T> IUnionMembers.Create(Some<T> some) => Some(some.Value);
-
-    static Option<T> IUnionMembers.Create(None none) => None;
-
-#pragma warning disable CA1000 // Option<Invoice>.Some(invoice) / Option<Invoice>.None are the type's whole API.
+#pragma warning disable CA1000 // Option<Invoice>.Some(invoice) / Option<Invoice>.None are the old API; they go with it in fabric 0.14.0.
     public static Option<T> Some(T value) =>
-        value is null
-            ? throw new ArgumentNullException(nameof(value))
-            : new Option<T>(value, hasValue: true);
+        value is null ? throw new ArgumentNullException(nameof(value)) : new Option<T>(value);
 
     public static Option<T> None => default;
 #pragma warning restore CA1000
 
     public TOut Match<TOut>(
         Func<T, TOut> some,
-        Func<TOut> none) =>
-        hasValue ? some(value) : none();
+        Func<TOut> none)
+    {
+        Ensure.That(some).IsNotNull();
+        Ensure.That(none).IsNotNull();
+
+        return hasValue ? some(Value) : none();
+    }
 
     public Option<TOut> Map<TOut>(Func<T, TOut> mapper)
-        where TOut : notnull =>
-        hasValue ? Option<TOut>.Some(mapper(value)) : Option<TOut>.None;
-
-    public T GetOrDefault(T fallback) => hasValue ? value : fallback;
-
-    public bool Equals(Option<T> other) =>
-        hasValue == other.hasValue && (!hasValue || EqualityComparer<T>.Default.Equals(value, other.value));
-
-    public override bool Equals(object? obj) => obj is Option<T> other && Equals(other);
-
-    public override int GetHashCode() =>
-        hasValue ? HashCode.Combine(true, value) : HashCode.Combine(false);
-
-    public static bool operator ==(
-        Option<T> left,
-        Option<T> right) => left.Equals(right);
-
-    public static bool operator !=(
-        Option<T> left,
-        Option<T> right) => !left.Equals(right);
-
-    public override string ToString() => hasValue ? $"Some({value})" : "None";
-
-    bool IUnionMembers.TryGetValue(out Some<T> some)
+        where TOut : notnull
     {
-        some = hasValue ? new Some<T>(value) : default;
-        return hasValue;
+        Ensure.That(mapper).IsNotNull();
+
+        return hasValue ? Option<TOut>.Some(mapper(Value)) : Option<TOut>.None;
     }
 
-    bool IUnionMembers.TryGetValue(out None none)
-    {
-        none = default;
-        return !hasValue;
-    }
+    public T GetOrDefault(T fallback) => hasValue ? Value : fallback;
+
+    public override string ToString() => hasValue ? $"Some({held})" : "None";
 }
 #pragma warning restore CA1716

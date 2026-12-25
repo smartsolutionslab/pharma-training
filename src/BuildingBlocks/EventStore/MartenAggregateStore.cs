@@ -28,7 +28,7 @@ public abstract class MartenAggregateStore<TStore>(TStore store) : IAggregateSto
         staged = scope;
     }
 
-    public async Task<Option<TAggregate>> LoadAsync<TAggregate>(
+    public async Task<TAggregate?> LoadAsync<TAggregate>(
         IAggregateId id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
@@ -37,13 +37,13 @@ public abstract class MartenAggregateStore<TStore>(TStore store) : IAggregateSto
 
         await using var session = store.QuerySession();
         var events = await session.Events.FetchStreamAsync(id.Value, token: cancellationToken);
-        if (events.Count == 0) return Option<TAggregate>.None;
+        if (events.Count == 0) return null;
 
         // Aggregates keep their parameterless constructor private: only loading may create an empty one.
         var aggregate = Activator.CreateInstance(typeof(TAggregate), nonPublic: true) as TAggregate
             ?? throw new InvalidOperationException($"{typeof(TAggregate)} has no parameterless constructor to load it with.");
         aggregate.Replay(events.Select(stored => (IDomainEvent)stored.Data));
-        return Option<TAggregate>.Some(aggregate);
+        return aggregate;
     }
 
     /// <summary>Stages the aggregate's pending events; nothing is stored until the module's unit of work commits.</summary>

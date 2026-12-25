@@ -22,8 +22,5 @@ public static class WordsAgent
             [
                 DispatcherTool.For<CountWords>(dispatcher, "Counts the words of a text."),
                 DispatcherTool.For<ListWords>(dispatcher, "Lists the words of a text, a page at a time."),
-                DispatcherTool.For<LongestWord>(
-                    dispatcher,
-                    "Finds the longest word of a text with at least the given number of letters, if one is given; null when there is none."),
             ]);
 }

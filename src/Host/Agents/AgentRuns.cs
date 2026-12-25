@@ -4,7 +4,6 @@ using AGUI.Abstractions;
 using AGUI.Server;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Agents;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
@@ -37,7 +36,7 @@ public static partial class AgentRuns
         Ensure.That(dispatcher).IsNotNull();
         Ensure.That(loggers).IsNotNull();
 
-        if (conversations.Find(name) is not { } conversation) return Problem(new AgentNotFound());
+        if (conversations.Find(name) is not { } conversation) return new AgentNotFound().ToProblem();
 
         RunAgentInput? input;
         try
@@ -46,19 +45,19 @@ public static partial class AgentRuns
         }
         catch (JsonException)
         {
-            return Problem(new AgentRunInvalid());
+            return new AgentRunInvalid().ToProblem();
         }
 
-        if (input is null || !HoldsNoNull(input)) return Problem(new AgentRunInvalid());
+        if (input is null || !HoldsNoNull(input)) return new AgentRunInvalid().ToProblem();
 
         // A confirmation in resume is verified against the history before the model or any tool sees the run, and the
         // browser's declared tools are dropped, so the model reaches data only through the module's use cases.
         var confirmed = AgentConfirmations.Verify(input, request.HttpContext);
-        if (!confirmed.IsSuccess) return Problem(confirmed.Error);
+        if (!confirmed.IsSuccess) return confirmed.Error.ToProblem();
 
         var logger = loggers.CreateLogger(typeof(AgentRuns).FullName ?? nameof(AgentRuns));
         var converted = Conversation(confirmed.Value.Input, logger);
-        if (!converted.HasValue) return Problem(new AgentRunInvalid());
+        if (!converted.HasValue) return new AgentRunInvalid().ToProblem();
 
         // The agent's own instructions are its module's: the browser's system and developer messages are not passed on.
         // A tool call an earlier run left unanswered gets a result saying it was interrupted, or that the user did not
@@ -66,12 +65,16 @@ public static partial class AgentRuns
         var context = converted.Value;
         List<ChatMessage> sent = [.. context.Messages.Where(message => message.Role != ChatRole.System && message.Role.Value != "developer")];
         var messages = sent.WithInterruptedCallsAnswered(confirmed.Value.Results);
-        if (AgentRunLimits.Refusal(messages) is { HasValue: true } refusal) return Problem(refusal.Value);
+        if (AgentRunLimits.Refusal(messages) is { HasValue: true } refusal) return refusal.Value.ToProblem();
 
         var result = await dispatcher.QueryAsync(conversation.Start(messages, input.State), cancellationToken);
-        if (!result.IsSuccess) return Problem(result.Error);
-
-        return new AgentEvents(result.Value.AsAGUIEventStreamAsync(context, cancellationToken));
+        return result switch
+        {
+            ApiError error => error.ToProblem(),
+            IAsyncEnumerable<ChatResponseUpdate> updates => new AgentEvents(updates.AsAGUIEventStreamAsync(
+                context,
+                cancellationToken)),
+        };
     }
 
     /// <summary>
@@ -126,11 +129,4 @@ public static partial class AgentRuns
     private static partial void Unconvertible(
         ILogger logger,
         Type exceptionType);
-
-    /// <summary>The problem details every other endpoint answers an <c>ApiError</c> with: its status, its message and its code.</summary>
-    private static ProblemHttpResult Problem(ApiError error) =>
-        TypedResults.Problem(
-            title: error.Message,
-            statusCode: (int)error.Status,
-            extensions: new Dictionary<string, object?> { ["code"] = error.Code });
 }

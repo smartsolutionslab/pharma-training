@@ -36,9 +36,9 @@ public sealed class AgentUiEndpointsTests : IAsyncDisposable
     {
         dispatcher
             .QueryAsync(
-                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>>(),
+                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>>>>(),
                 Arg.Any<CancellationToken>())
-            .Returns(Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>.Success(AsyncEnumerable.Empty<ChatResponseUpdate>()));
+            .Returns(new Result<IAsyncEnumerable<ChatResponseUpdate>>(AsyncEnumerable.Empty<ChatResponseUpdate>()));
         var builder = WebApplication.CreateSlimBuilder();
         builder.Services.AddSingleton<TimeProvider>(time);
         builder.Services.AddSingleton(dispatcher);

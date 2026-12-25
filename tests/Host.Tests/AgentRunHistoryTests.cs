@@ -128,15 +128,15 @@ public class AgentRunHistoryTests
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher
             .QueryAsync(
-                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>>(),
+                Arg.Any<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>>>>(),
                 Arg.Any<CancellationToken>())
             .Returns(call =>
             {
-                var query = (IAgentConversation)call.Arg<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>>();
+                var query = (IAgentConversation)call.Arg<IQuery<Result<IAsyncEnumerable<ChatResponseUpdate>>>>();
                 var updates = agent.RunStreamingAsync(
                     query.Messages,
                     cancellationToken: cancellationToken).AsChatResponseUpdatesAsync();
-                return Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>.Success(updates);
+                return new Result<IAsyncEnumerable<ChatResponseUpdate>>(updates);
             });
 
         var context = new DefaultHttpContext();

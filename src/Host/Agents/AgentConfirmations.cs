@@ -38,14 +38,17 @@ public static class AgentConfirmations
         foreach (var entry in entries)
         {
             var answer = Read(entry);
-            if (!answer.HasValue || !open.ContainsKey(answer.Value.CallId)) return Invalid();
-            if (!answers.TryAdd(answer.Value.CallId, answer.Value)) return Invalid();
+            if (!answer.HasValue || !open.ContainsKey(answer.Value.CallId)) return new AgentConfirmationInvalid();
+            if (!answers.TryAdd(answer.Value.CallId, answer.Value)) return new AgentConfirmationInvalid();
         }
 
-        if (entries.Count > 0 && answers.Count != open.Count) return Invalid();
+        if (entries.Count > 0 && answers.Count != open.Count) return new AgentConfirmationInvalid();
 
         List<Answer> resolved = [.. answers.Values.Where(answer => !answer.Cancelled)];
-        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer))) return Mismatch();
+        if (resolved.Any(answer => answer.Approved && !Matches(open[answer.CallId], answer)))
+        {
+            return new AgentConfirmationMismatch();
+        }
 
         HashSet<AGUIToolCall> removed = [.. resolved.Select(answer => open[answer.CallId])];
         Dictionary<string, string> results = [with(StringComparer.Ordinal)];
@@ -165,10 +168,6 @@ public static class AgentConfirmations
             arguments.Clone());
         return Option<Answer>.Some(answer);
     }
-
-    private static FailureOutcome<ApiError> Invalid() => Failure<ApiError>(new AgentConfirmationInvalid());
-
-    private static FailureOutcome<ApiError> Mismatch() => Failure<ApiError>(new AgentConfirmationMismatch());
 
     private static string? Text(
         JsonElement element,
