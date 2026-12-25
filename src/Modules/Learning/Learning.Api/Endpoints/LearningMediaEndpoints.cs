@@ -33,7 +33,7 @@ public sealed class LearningMediaEndpoints : IEndpoint
     {
         if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Result<LearningMediaUrlDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.QueryAsync(

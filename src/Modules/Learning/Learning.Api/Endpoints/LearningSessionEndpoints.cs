@@ -42,13 +42,13 @@ public sealed class LearningSessionEndpoints : IEndpoint
     {
         if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Refused(LearningSessionFailures.IdentityIncomplete());
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         // The empty Guid is no version Learning holds; it is not found like any other.
         if (request.CourseVersionId == Guid.Empty)
         {
-            return Refused(LearningSessionFailures.CourseVersionNotFound(request.CourseVersionId));
+            return LearningSessionFailures.CourseVersionNotFound(request.CourseVersionId).ToProblem();
         }
 
         var started = await dispatcher.SendAsync(
@@ -56,7 +56,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
             cancellationToken);
         return started switch
         {
-            ApiError error => Refused(error),
+            ApiError error => error.ToProblem(),
             LearningSessionStart start => await ReadStartedAsync(start, learner.Value, dispatcher, cancellationToken),
         };
     }
@@ -85,7 +85,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
     {
         if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         return (await dispatcher.QueryAsync(
@@ -102,14 +102,11 @@ public sealed class LearningSessionEndpoints : IEndpoint
     {
         if (LearningCaller.PersonOf(user) is not { } learner)
         {
-            return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.IdentityIncomplete()).ToHttpResult();
+            return LearningSessionFailures.IdentityIncomplete().ToProblem();
         }
 
         // The empty Guid is no session; it is not found like any other.
-        if (id == Guid.Empty)
-        {
-            return Result<LearningSessionDto, ApiError>.Failure(LearningSessionFailures.SessionNotFound(id)).ToHttpResult();
-        }
+        if (id == Guid.Empty) return LearningSessionFailures.SessionNotFound(id).ToProblem();
 
         // A missing percent is a failed precondition like one out of range: 400 invalid-argument, never a silent 0.
         Ensure.That(request.Percent.GetValueOrDefault(), "percent").Satisfies(
@@ -121,15 +118,12 @@ public sealed class LearningSessionEndpoints : IEndpoint
             request.ToChapterId(),
             request.ToProgressPercent());
         var reported = await dispatcher.SendAsync(report, cancellationToken);
-        if (reported is ApiError error) return Result<LearningSessionDto, ApiError>.Failure(error).ToHttpResult();
+        if (reported is ApiError error) return error.ToProblem();
 
         return (await dispatcher.QueryAsync(
             new GetLearningSession(id, learner.Value),
             cancellationToken)).ToHttpResult();
     }
-
-    private static Results<Created<LearningSessionDto>, Ok<LearningSessionDto>, ProblemHttpResult> Refused(ApiError error) =>
-        Result<LearningSessionDto, ApiError>.Failure(error).ToCreatedOrOkHttpResult(created: false, Location);
 
     private static string Location(LearningSessionDto session) => $"/learning/sessions/{session.Id}";
 }
