@@ -9,7 +9,10 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Http.Tests;
 /// <summary>Endpoints that refuse the way a module's do: through a Result and its <c>To*HttpResult</c>.</summary>
 public sealed class RetryLaterEndpoints : IEndpoint
 {
-    /// <summary>How far after the host's now the refusals of <c>/later</c> and <c>/later-create</c> may be retried.</summary>
+    /// <summary>
+    /// How far after the host's now the refusals of <c>/later</c>, <c>/later-create</c> and <c>/later-change</c> may be
+    /// retried.
+    /// </summary>
     public static readonly TimeSpan Wait = TimeSpan.FromSeconds(90.2);
 
     /// <summary>How far the clock that refused <c>/later-ahead</c> is ahead of the host's (#294).</summary>
@@ -58,6 +61,11 @@ public sealed class RetryLaterEndpoints : IEndpoint
             Result<string, ApiError>.Failure(ApiError.RetryLater(
                 new TooSoon(),
                 time.GetUtcNow() + Wait)).ToCreatedHttpResult(value => $"/refusals/{value}"));
+
+        endpoints.MapPut("/later-change", (TimeProvider time) =>
+            Result<Unit, ApiError>.Failure(ApiError.RetryLater(
+                new TooSoon(),
+                time.GetUtcNow() + Wait)).ToNoContentHttpResult());
 
         endpoints.MapGet("/conflict", () =>
             Result<string, ApiError>.Failure(ApiError.From(new TooSoon(), HttpStatusCode.Conflict)).ToHttpResult());

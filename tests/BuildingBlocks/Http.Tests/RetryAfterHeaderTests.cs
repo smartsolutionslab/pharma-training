@@ -56,6 +56,18 @@ public class RetryAfterHeaderTests
     }
 
     [Fact]
+    public async Task A_change_that_answers_nothing_refused_to_retry_later_carries_retry_after_too()
+    {
+        var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Put, "/refusals/later-change");
+
+        status.ShouldBe((int)HttpStatusCode.TooManyRequests);
+        retryAfter.ShouldBe("91", "Retry-After of a change refused 90.2 seconds before it may be retried");
+        using var problem = JsonDocument.Parse(body);
+        problem.RootElement.GetProperty("code").GetString().ShouldBe("refusals.too-soon");
+        problem.RootElement.TryGetProperty("retryAt", out _).ShouldBeTrue("the problem carries no retryAt");
+    }
+
+    [Fact]
     public async Task Any_other_problem_has_no_retry_after()
     {
         var (status, retryAfter, body) = await InvokeAsync(HttpMethods.Get, "/refusals/conflict");
