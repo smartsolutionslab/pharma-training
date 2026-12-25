@@ -47,8 +47,8 @@ public sealed class PersonErasureRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var person = PersonId.From(message.PersonId);
-        var now = Timestamp.From(time.GetUtcNow());
+        var person = message.ToPersonId();
+        var now = time.ToTimestamp();
 
         // Held before anything of the person is read, so a membership event running at the same time either commits its
         // name before these reads (and it is erased here) or waits and then finds the tombstone.

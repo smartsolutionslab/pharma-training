@@ -100,13 +100,14 @@ public class ListMyCertificatesTests
 
         var listed = await ListAsync(caller.Value, Page.First, PageSize.Default);
 
-        listed.Value.Items.ShouldHaveSingleItem().ShouldBe(new HeldCertificateDto(
+        var expected = new HeldCertificateDto(
             certificate.Id.Value,
             "Hygiene 2027",
             new DateOnly(2027, 3, 2),
             new DateOnly(2028, 3, 2),
             CertificateValidity.Valid,
-            false));
+            false);
+        listed.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]

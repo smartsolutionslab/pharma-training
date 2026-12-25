@@ -54,11 +54,12 @@ public sealed class ModuleService : IAsyncDisposable
         app.Run(async context =>
         {
             forwardedFor.Enqueue(string.Join(", ", context.Request.Headers["X-Forwarded-For"].ToArray()));
-            received.Enqueue(new ReceivedRequest(
+            var receivedRequest = new ReceivedRequest(
                 context.Request.Method,
                 context.Request.Path.Value ?? string.Empty,
                 context.Request.QueryString.Value ?? string.Empty,
-                context.Request.Headers.Authorization.FirstOrDefault()));
+                context.Request.Headers.Authorization.FirstOrDefault());
+            received.Enqueue(receivedRequest);
             context.Response.Headers[MarkerHeader] = "stub";
             await context.Response.WriteAsJsonAsync(
                 new { service = "stub", path = context.Request.Path.Value },

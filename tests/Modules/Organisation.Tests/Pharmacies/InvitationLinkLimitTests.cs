@@ -92,9 +92,17 @@ public class InvitationLinkLimitTests
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private Timestamp Now() => Timestamp.From(time.GetUtcNow());
 

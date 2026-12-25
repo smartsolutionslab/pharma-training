@@ -73,11 +73,12 @@ public class ReannounceTestFailuresTests
         var index = stream.ToList().FindIndex(stored => stored is AttemptSubmitted);
         var submitted = (AttemptSubmitted)stream[index];
         submitted.Outcome.ShouldBe(AttemptOutcome.Passed);
-        unannounced.Stored.Add(new PlantedExaminationEvent<AttemptSubmitted>(
+        var plantedExaminationEvent = new PlantedExaminationEvent<AttemptSubmitted>(
             submitted,
             await LoadedAsync(),
             index + 1L,
-            Now.AddMinutes(-10)));
+            Now.AddMinutes(-10));
+        unannounced.Stored.Add(plantedExaminationEvent);
 
         var passed = await PassAsync();
 
@@ -175,17 +176,21 @@ public class ReannounceTestFailuresTests
     private static AnnouncementSweepSettings Settings(
         string? gracePeriod = null,
         string? lookback = null,
-        string? batchSize = null) =>
-        AnnouncementSweepSettings.From(
+        string? batchSize = null)
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:GracePeriod", gracePeriod),
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:Lookback", lookback),
+            new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:BatchSize", batchSize),
+        ];
+
+        return AnnouncementSweepSettings.From(
             new ConfigurationBuilder()
-                .AddInMemoryCollection(
-                [
-                    new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:GracePeriod", gracePeriod),
-                    new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:Lookback", lookback),
-                    new KeyValuePair<string, string?>("Assessment:AnnouncementSweep:BatchSize", batchSize),
-                ])
+                .AddInMemoryCollection(initialData)
                 .Build(),
             "Assessment");
+    }
 
     /// <summary>The examination as its stream holds it now.</summary>
     private async Task<Examination> LoadedAsync() => (await examination.Store.LoadAsync<Examination>(

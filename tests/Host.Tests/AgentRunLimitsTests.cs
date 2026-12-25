@@ -68,7 +68,11 @@ public class AgentRunLimitsTests
     [Fact]
     public void A_conversation_within_the_bounds_is_accepted()
     {
-        AgentRunLimits.Refusal([new ChatMessage(ChatRole.User, "one two three")]).HasValue.ShouldBeFalse();
+        IReadOnlyList<ChatMessage> messages =
+        [
+            new ChatMessage(ChatRole.User, "one two three"),
+        ];
+        AgentRunLimits.Refusal(messages).HasValue.ShouldBeFalse();
     }
 
     [Fact]
@@ -89,9 +93,11 @@ public class AgentRunLimitsTests
     [Fact]
     public void A_conversation_with_more_characters_than_the_bound_is_refused()
     {
-        var refusal = AgentRunLimits.Refusal([new ChatMessage(
-            ChatRole.User,
-            new string('x', AgentRunLimits.MaxCharacters + 1))]);
+        IReadOnlyList<ChatMessage> messages =
+        [
+            new ChatMessage(ChatRole.User, new string('x', AgentRunLimits.MaxCharacters + 1)),
+        ];
+        var refusal = AgentRunLimits.Refusal(messages);
 
         refusal.HasValue.ShouldBeTrue();
         refusal.Value.Code.ShouldBe("agents.run-too-large");
@@ -101,15 +107,15 @@ public class AgentRunLimitsTests
     public void A_tool_calls_arguments_and_results_count_towards_the_characters()
     {
         var half = new string('x', (AgentRunLimits.MaxCharacters / 2) + 1);
+        IList<AIContent> contents =
+        [
+            new FunctionCallContent("call-1", "count_words", new Dictionary<string, object?> { ["text"] = half }),
+        ];
+        IList<AIContent> aiContents = [new FunctionResultContent("call-1", half)];
         List<ChatMessage> messages =
         [
-            new(
-                ChatRole.Assistant,
-                [new FunctionCallContent(
-                    "call-1",
-                    "count_words",
-                    new Dictionary<string, object?> { ["text"] = half })]),
-            new(ChatRole.Tool, [new FunctionResultContent("call-1", half)]),
+            new(ChatRole.Assistant, contents),
+            new(ChatRole.Tool, aiContents),
         ];
 
         AgentRunLimits.Refusal(messages).HasValue.ShouldBeTrue();
@@ -119,14 +125,14 @@ public class AgentRunLimitsTests
     public void An_approved_calls_name_and_arguments_count_towards_the_characters()
     {
         // A resumed run carries the approved call only inside the approval: the history no longer holds it.
-        var call = new FunctionCallContent(
-            "call-1",
-            "record_words",
-            new Dictionary<string, object?> { ["text"] = new string('x', AgentRunLimits.MaxCharacters + 1) });
+        var text = new string('x', AgentRunLimits.MaxCharacters + 1);
+        var arguments = new Dictionary<string, object?> { ["text"] = text };
+        var call = new FunctionCallContent("call-1", "record_words", arguments);
+        IList<AIContent> contents = [new ToolApprovalResponseContent("approval-call-1", true, call)];
         List<ChatMessage> messages =
         [
             new(ChatRole.User, "Record these words."),
-            new(ChatRole.User, [new ToolApprovalResponseContent("approval-call-1", true, call)]),
+            new(ChatRole.User, contents),
         ];
 
         var refusal = AgentRunLimits.Refusal(messages);
@@ -147,9 +153,12 @@ public class AgentRunLimitsTests
     [InlineData("interrupt response")]
     public void Content_other_than_text_a_call_its_result_or_an_approval_is_refused_whatever_its_size(string kind)
     {
-        var refusal = AgentRunLimits.Refusal([new ChatMessage(
-            ChatRole.User,
-            [new TextContent("What does this show?"), Content(kind)])]);
+        IList<AIContent> contents = [new TextContent("What does this show?"), Content(kind)];
+        IReadOnlyList<ChatMessage> messages =
+        [
+            new ChatMessage(ChatRole.User, contents),
+        ];
+        var refusal = AgentRunLimits.Refusal(messages);
 
         refusal.HasValue.ShouldBeTrue($"{kind} is not what the host takes, whatever it counts");
         refusal.Value.Code.ShouldBe("agents.unsupported-content");
@@ -182,10 +191,11 @@ public class AgentRunLimitsTests
     public void Content_the_host_does_not_take_is_refused_as_such_in_a_conversation_over_the_bounds()
     {
         var words = Enumerable.Repeat("x", AgentRunLimits.MaxMessages + 1);
+        IList<AIContent> contents = [new DataContent(new byte[1], "image/png")];
         List<ChatMessage> messages =
         [
             .. words.Select(word => new ChatMessage(ChatRole.User, word)),
-            new(ChatRole.User, [new DataContent(new byte[1], "image/png")]),
+            new(ChatRole.User, contents),
         ];
 
         var refusal = AgentRunLimits.Refusal(messages);
@@ -270,12 +280,16 @@ public class AgentRunLimitsTests
     private static DataContent Image() => new(new byte[AgentRunLimits.MaxCharacters + 1], "image/png");
 
     /// <summary>The model's call and the tool's answer to it, as a run's history holds them.</summary>
-    private static List<ChatMessage> Answered(object? result) =>
-    [
-        new(ChatRole.User, "Record these words."),
-        new(ChatRole.Assistant, [Call("one two three")]),
-        new(ChatRole.Tool, [new FunctionResultContent("call-1", result)]),
-    ];
+    private static List<ChatMessage> Answered(object? result)
+    {
+        IList<AIContent> contents = [new FunctionResultContent("call-1", result)];
+
+        return [
+            new(ChatRole.User, "Record these words."),
+            new(ChatRole.Assistant, [Call("one two three")]),
+            new(ChatRole.Tool, contents),
+        ];
+    }
 
     private static FunctionCallContent Call(string text) => new(
         "call-1",
@@ -283,12 +297,17 @@ public class AgentRunLimitsTests
         new Dictionary<string, object?> { ["text"] = text });
 
     /// <summary>A resumed run of a confirmed command: the approval the model asked for and the user's answer.</summary>
-    private static List<ChatMessage> Approved(FunctionCallContent call) =>
-    [
-        new(ChatRole.User, "Record these words."),
-        new(ChatRole.Assistant, [new ToolApprovalRequestContent("approval-call-1", call)]),
-        new(ChatRole.User, [new ToolApprovalResponseContent("approval-call-1", true, call)]),
-    ];
+    private static List<ChatMessage> Approved(FunctionCallContent call)
+    {
+        IList<AIContent> contents = [new ToolApprovalRequestContent("approval-call-1", call)];
+
+        IList<AIContent> aiContents = [new ToolApprovalResponseContent("approval-call-1", true, call)];
+        return [
+            new(ChatRole.User, "Record these words."),
+            new(ChatRole.Assistant, contents),
+            new(ChatRole.User, aiContents),
+        ];
+    }
 
     /// <summary>A user message as the panel sends it: an id of its own, its role and its text.</summary>
     private static JsonObject Message(string text) => new()

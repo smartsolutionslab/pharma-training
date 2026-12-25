@@ -47,8 +47,8 @@ public sealed partial class MembershipChangedV1Consumer(
         // A person erased (#115) stays erased: a redelivery or a replayed dead letter must not write the name back. The
         // person is held first, so an erasure running at the same time cannot commit its tombstone between this check
         // and the write below.
-        await erased.HoldAsync(PersonId.From(message.PersonId), cancellationToken);
-        if (await erased.IsErasedAsync(PersonId.From(message.PersonId), cancellationToken))
+        await erased.HoldAsync(message.ToPersonId(), cancellationToken);
+        if (await erased.IsErasedAsync(message.ToPersonId(), cancellationToken))
         {
             ErasedPersonDropped(logger, message.MembershipId);
 
@@ -57,16 +57,16 @@ public sealed partial class MembershipChangedV1Consumer(
             return;
         }
 
-        var membership = MembershipId.From(message.MembershipId);
-        var version = MembershipVersion.From(message.Version);
+        var membership = message.ToMembershipId();
+        var version = message.ToMembershipVersion();
         if (await members.HasChangeAsync(membership, version, cancellationToken)) return;
 
         members.Add(MembershipChange.Of(
             membership,
-            PersonId.From(message.PersonId),
-            PharmacyId.From(message.PharmacyId),
+            message.ToPersonId(),
+            message.ToPharmacyId(),
             version,
-            MemberName.From(message.DisplayName),
+            message.ToMemberName(),
             OrganisationValues.ToJobFunction(message.JobFunction),
             OrganisationValues.ToRole(message.Role)));
         await unitOfWork.CommitAsync(cancellationToken);

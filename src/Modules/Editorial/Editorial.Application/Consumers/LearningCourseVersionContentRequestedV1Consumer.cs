@@ -23,7 +23,7 @@ public sealed class LearningCourseVersionContentRequestedV1Consumer(IDispatcher 
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var released = await dispatcher.SendAsync(
-            new ReleaseCourseVersionContent(CourseVersionId.From(message.CourseVersionId)),
+            new ReleaseCourseVersionContent(message.ToCourseVersionId()),
             cancellationToken);
         if (released is FailureOutcome<ApiError> failure)
         {

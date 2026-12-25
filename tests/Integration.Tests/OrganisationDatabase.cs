@@ -97,10 +97,11 @@ internal sealed class OrganisationDatabase(AspireFixture aspire)
         command.Parameters.AddWithValue("email", email);
         command.Parameters.AddWithValue("tokenHash", tokenHash);
         command.Parameters.AddWithValue("status", status);
-        command.Parameters.Add(new NpgsqlParameter(
+        var npgsqlParameter = new NpgsqlParameter(
             "expiresAt",
             NpgsqlDbType.TimestampTz)
-        { Value = expiresAt is { } at ? at.ToUniversalTime() : DBNull.Value });
+        { Value = expiresAt is { } at ? at.ToUniversalTime() : DBNull.Value };
+        command.Parameters.Add(npgsqlParameter);
         command.Parameters.AddWithValue("jobFunction", jobFunction);
         command.Parameters.AddWithValue("role", role);
         (await command.ExecuteNonQueryAsync(cancellationToken)).ShouldBe(1);

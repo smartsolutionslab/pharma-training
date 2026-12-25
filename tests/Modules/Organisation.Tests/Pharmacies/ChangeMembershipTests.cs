@@ -29,15 +29,16 @@ public class ChangeMembershipTests
         changed.Value.ShouldBe(Unit.Value);
         pharmacy.Membership(anna).JobFunction.ShouldBe(JobFunction.Pka);
         pharmacy.Membership(anna).Role.ShouldBe(MembershipRole.Employee);
+        var expected = new MembershipChanged(
+            pharmacy.Id,
+            anna,
+            Anna,
+            DisplayName.From("Anna Berger"),
+            JobFunction.Pka,
+            MembershipRole.Employee,
+            MembershipVersion.From(2));
         pharmacy.DomainEvents.OfType<MembershipChanged>().ShouldHaveSingleItem()
-            .ShouldBe(new MembershipChanged(
-                pharmacy.Id,
-                anna,
-                Anna,
-                DisplayName.From("Anna Berger"),
-                JobFunction.Pka,
-                MembershipRole.Employee,
-                MembershipVersion.From(2)));
+            .ShouldBe(expected);
         var announced = store.Published.ShouldHaveSingleItem().ShouldBeOfType<MembershipChangedV1>();
         announced.MembershipId.ShouldBe(anna.Value);
         announced.PersonId.ShouldBe(Anna.Value);
@@ -193,14 +194,13 @@ public class ChangeMembershipTests
         var own = await handler.HandleAsync(
             new ChangeMembership(pharmacy.Id, anna, Anna, JobFunction.Pta, MembershipRole.Manager),
             TestContext.Current.CancellationToken);
-        var others = await handler.HandleAsync(
-            new ChangeMembership(
-                pharmacy.Id,
-                TestPharmacies.FounderOf(pharmacy),
-                Anna,
-                JobFunction.Pka,
-                MembershipRole.Manager),
-            TestContext.Current.CancellationToken);
+        var changeMembership = new ChangeMembership(
+            pharmacy.Id,
+            TestPharmacies.FounderOf(pharmacy),
+            Anna,
+            JobFunction.Pka,
+            MembershipRole.Manager);
+        var others = await handler.HandleAsync(changeMembership, TestContext.Current.CancellationToken);
 
         own.Error.Code.ShouldBe("organisation.capability-missing");
         own.Error.Status.ShouldBe(HttpStatusCode.Forbidden);

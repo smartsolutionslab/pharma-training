@@ -44,11 +44,12 @@ public class ContentReviewerReviewTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Reviewed.ShouldBe(chapters);
-        result.Value.Hints.ShouldBe(
+        IReadOnlyList<ContentHint> expected =
         [
             new ContentHint(chapters[0], ContentHintKind.Readability, "Der Satz ist zu lang."),
             new ContentHint(chapters[1], ContentHintKind.Gap, "Schritt 3 fehlt."),
-        ]);
+        ];
+        result.Value.Hints.ShouldBe(expected);
         model.Requests.ShouldHaveSingleItem();
     }
 
@@ -62,10 +63,11 @@ public class ContentReviewerReviewTests
 
         result.IsSuccess.ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
         result.Value.Reviewed.ShouldBe([ids[0], ids[2]]);
-        result.Value.Hints.ShouldBe([new ContentHint(
-            ids[2],
-            ContentHintKind.Contradiction,
-            "„6 °C“ widerspricht „PDF-Kapitel 1“.")]);
+        IReadOnlyList<ContentHint> expected =
+        [
+            new ContentHint(ids[2], ContentHintKind.Contradiction, "„6 °C“ widerspricht „PDF-Kapitel 1“."),
+        ];
+        result.Value.Hints.ShouldBe(expected);
         result.Value.LeftOutChapters.ShouldBe([ids[1]]);
         result.Value.TruncatedChapters.ShouldBeEmpty();
     }

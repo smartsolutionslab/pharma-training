@@ -121,14 +121,15 @@ public static class ChapterUploads
 
         if (!IsIssuedFor(file, version, kind)) return Failure(CourseVersionFailures.InvalidChapterFile());
 
+        var expected = new ExpectedUpload(
+            ContentTypeOf(kind),
+            MaxBytesOf(kind),
+            SignatureLength,
+            start => StartsAsTheKindDoes(start.Span, kind));
         return await IssuedUploads.AcceptAsync(
             blobs,
             file,
-            new ExpectedUpload(
-                ContentTypeOf(kind),
-                MaxBytesOf(kind),
-                SignatureLength,
-                start => StartsAsTheKindDoes(start.Span, kind)),
+            expected,
             CourseVersionFailures.UploadNotAccepted(),
             cancellationToken);
     }

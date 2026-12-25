@@ -56,7 +56,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
         Ensure.That(now).IsNotNull();
 
         var session = new LearningSession();
-        session.Raise(new SessionStarted(
+        var sessionStarted = new SessionStarted(
             id,
             learner,
             course,
@@ -64,7 +64,8 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
             textChapters,
             pdfChapters,
             videoChapters,
-            now));
+            now);
+        session.Raise(sessionStarted);
         return session;
     }
 

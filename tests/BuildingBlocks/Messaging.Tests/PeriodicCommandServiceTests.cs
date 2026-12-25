@@ -30,8 +30,12 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
 
     public PeriodicCommandServiceTests()
     {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Test:AnnouncementSweep:Interval", "00:00:10"),
+        ];
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection([new KeyValuePair<string, string?>("Test:AnnouncementSweep:Interval", "00:00:10")])
+            .AddInMemoryCollection(initialData)
             .Build();
         var services = new ServiceCollection();
         services.AddFakeLogging();
@@ -95,14 +99,13 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_pass_ending_on_a_unique_violation_is_logged_as_information()
     {
-        var lostRace = new DbUpdateException(
-            "An error occurred while saving the entity changes.",
-            new PostgresException(
-                "duplicate key value violates unique constraint \"pk_announced_events\"",
-                "ERROR",
-                "ERROR",
-                PostgresErrorCodes.UniqueViolation,
-                constraintName: "pk_announced_events"));
+        var postgresException = new PostgresException(
+            "duplicate key value violates unique constraint \"pk_announced_events\"",
+            "ERROR",
+            "ERROR",
+            PostgresErrorCodes.UniqueViolation,
+            constraintName: "pk_announced_events");
+        var lostRace = new DbUpdateException("An error occurred while saving the entity changes.", postgresException);
         var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(lostRace));
         var second = Expect();
         await StartAsync();
@@ -122,14 +125,13 @@ public sealed class PeriodicCommandServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_pass_ending_on_a_unique_violation_of_another_constraint_is_logged_as_an_error()
     {
-        var other = new DbUpdateException(
-            "An error occurred while saving the entity changes.",
-            new PostgresException(
-                "duplicate key value violates unique constraint \"pk_wolverine_outgoing_envelopes\"",
-                "ERROR",
-                "ERROR",
-                PostgresErrorCodes.UniqueViolation,
-                constraintName: "pk_wolverine_outgoing_envelopes"));
+        var postgresException = new PostgresException(
+            "duplicate key value violates unique constraint \"pk_wolverine_outgoing_envelopes\"",
+            "ERROR",
+            "ERROR",
+            PostgresErrorCodes.UniqueViolation,
+            constraintName: "pk_wolverine_outgoing_envelopes");
+        var other = new DbUpdateException("An error occurred while saving the entity changes.", postgresException);
         var first = Expect(_ => Task.FromException<Result<Unit, ApiError>>(other));
         var second = Expect();
         await StartAsync();

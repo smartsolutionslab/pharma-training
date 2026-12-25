@@ -720,12 +720,13 @@ public partial class OrganisationAcceptInvitationTests(AspireFixture aspire)
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
                 while (await reader.ReadAsync(cancellationToken))
                 {
-                    rows.Add(new ComplianceMember(
+                    var complianceMember = new ComplianceMember(
                         reader.GetGuid(0),
                         reader.GetGuid(1),
                         reader.GetString(2),
                         reader.GetString(3),
-                        reader.GetString(4)));
+                        reader.GetString(4));
+                    rows.Add(complianceMember);
                 }
             }
 

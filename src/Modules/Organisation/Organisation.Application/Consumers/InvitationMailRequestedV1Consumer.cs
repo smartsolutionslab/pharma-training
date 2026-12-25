@@ -50,7 +50,7 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         Ensure.That(message.MembershipId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var found = await pharmacies.LoadAsync(PharmacyId.From(message.PharmacyId), cancellationToken);
+        var found = await pharmacies.LoadAsync(message.ToPharmacyId(), cancellationToken);
         if (!found.HasValue)
         {
             PharmacyGone(logger, message.MembershipId);
@@ -58,7 +58,7 @@ public sealed partial class InvitationMailRequestedV1Consumer(
         }
 
         var pharmacy = found.Value;
-        var membership = MembershipId.From(message.MembershipId);
+        var membership = message.ToMembershipId();
         if (pharmacy.Memberships.SingleOrDefault(m => m.Id == membership) is { Status: MembershipStatus.Invited } open
             && open.InvitationMailedFor == open.InvitationVersion)
         {

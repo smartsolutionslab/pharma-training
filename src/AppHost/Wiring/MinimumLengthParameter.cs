@@ -32,11 +32,12 @@ public sealed class MinimumLengthParameter : ProvisioningParameter
         {
             if (statement is ParameterStatement parameter)
             {
+                var minLength = new FunctionCallExpression(
+                    new IdentifierExpression("minLength"),
+                    new IntLiteralExpression(minimum));
                 parameter.Decorators.Insert(
                     0,
-                    new DecoratorExpression(new FunctionCallExpression(
-                        new IdentifierExpression("minLength"),
-                        new IntLiteralExpression(minimum))));
+                    new DecoratorExpression(minLength));
             }
 
             yield return statement;

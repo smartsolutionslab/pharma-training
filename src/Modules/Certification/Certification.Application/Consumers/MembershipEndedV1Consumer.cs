@@ -22,14 +22,14 @@ public sealed class MembershipEndedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var membership = MembershipId.From(message.MembershipId);
+        var membership = message.ToMembershipId();
         if (await memberships.IsEndedAsync(membership, cancellationToken)) return;
 
         memberships.Add(MembershipEnding.Of(
             membership,
-            PersonId.From(message.PersonId),
-            PharmacyId.From(message.PharmacyId),
-            Timestamp.From(message.EndedAt)));
+            message.ToPersonId(),
+            message.ToPharmacyId(),
+            message.ToTimestamp()));
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

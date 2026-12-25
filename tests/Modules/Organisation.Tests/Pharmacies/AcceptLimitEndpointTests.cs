@@ -112,14 +112,17 @@ public sealed class AcceptLimitEndpointTests : IAsyncDisposable
         await using var scope = app.Services.CreateAsyncScope();
         using var response = new MemoryStream();
         var request = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { token = RandomNumberGenerator.GetHexString(64) }));
+        IEnumerable<Claim> claims =
+        [
+            new Claim("sub", subject.ToString()),
+            new Claim("name", "Anna Accept"),
+            new Claim("email", "anna@example.org"),
+            new Claim("email_verified", "true"),
+        ];
         var context = new DefaultHttpContext
         {
             RequestServices = scope.ServiceProvider,
-            User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("sub", subject.ToString()), new Claim("name", "Anna Accept"), new Claim(
-                    "email",
-                    "anna@example.org"), new Claim("email_verified", "true")],
-                authenticationType: "Bearer")),
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer")),
         };
         context.Request.Method = HttpMethods.Post;
         context.Request.ContentType = "application/json";

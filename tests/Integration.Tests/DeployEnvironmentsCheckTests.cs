@@ -396,25 +396,25 @@ public class DeployEnvironmentsCheckTests
         var rules = new JsonArray();
         if (reviewers)
         {
-            rules.Add(new JsonObject
+            var json = new JsonObject { ["type"] = "User", ["reviewer"] = new JsonObject { ["login"] = "owner" } };
+            var otherJson = new JsonObject
             {
                 ["type"] = "required_reviewers",
                 ["prevent_self_review"] = true,
-                ["reviewers"] = new JsonArray(new JsonObject { ["type"] = "User", ["reviewer"] = new JsonObject { ["login"] = "owner" } }),
-            });
+                ["reviewers"] = new JsonArray(json),
+            };
+            rules.Add(otherJson);
         }
 
         rules.Add(new JsonObject { ["type"] = "branch_policy" });
-        return new DeployEnvironment(
-            name,
-            new JsonObject
-            {
-                ["name"] = name,
-                ["can_admins_bypass"] = false,
-                ["protection_rules"] = rules,
-                ["deployment_branch_policy"] = new JsonObject { ["protected_branches"] = false, ["custom_branch_policies"] = true },
-            },
-            Policies("branch:main,tag:deploy/*"));
+        var environment = new JsonObject
+        {
+            ["name"] = name,
+            ["can_admins_bypass"] = false,
+            ["protection_rules"] = rules,
+            ["deployment_branch_policy"] = new JsonObject { ["protected_branches"] = false, ["custom_branch_policies"] = true },
+        };
+        return new DeployEnvironment(name, environment, Policies("branch:main,tag:deploy/*"));
     }
 
     private static JsonObject Policies(string list)

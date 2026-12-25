@@ -151,14 +151,15 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var identity = keycloak.Identity();
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = ClientId,
             ["client_secret"] = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
             ["username"] = "developer",
             ["password"] = "developer",
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
 
         using var response = await identity.PostAsync(TokenEndpoint, form, cancellationToken);
 
@@ -214,28 +215,33 @@ public class KeycloakErasureClientTests(AspireFixture aspire)
     /// <summary>Organisation's own reader over Keycloak's admin API, as the erasure client, at Keycloak's internal address.</summary>
     private async Task<KeycloakAccounts> AccountsAsync(
         HttpClient http,
-        CancellationToken cancellationToken) =>
-        new(
+        CancellationToken cancellationToken)
+    {
+        var keycloakAccountsSettings = new KeycloakAccountsSettings
+        {
+            Address = http.BaseAddress.ShouldNotBeNull().AbsoluteUri,
+            Realm = KeycloakAdmin.Realm,
+            ClientId = ClientId,
+            ClientSecret = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
+        };
+
+        return new(
             http,
-            Options.Create(new KeycloakAccountsSettings
-            {
-                Address = http.BaseAddress.ShouldNotBeNull().AbsoluteUri,
-                Realm = KeycloakAdmin.Realm,
-                ClientId = ClientId,
-                ClientSecret = await keycloak.ParameterAsync(SecretParameter, cancellationToken),
-            }));
+            Options.Create(keycloakAccountsSettings));
+    }
 
     private static async Task<HttpResponseMessage> MintAsync(
         HttpClient identity,
         string secret,
         CancellationToken cancellationToken)
     {
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = ClientId,
             ["client_secret"] = secret,
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
         return await identity.PostAsync(TokenEndpoint, form, cancellationToken);
     }
 

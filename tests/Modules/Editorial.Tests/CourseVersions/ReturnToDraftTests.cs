@@ -50,10 +50,11 @@ public class ReturnToDraftTests
         returned.IsSuccess.ShouldBeTrue();
         version.ReturnedBy.ShouldBe(Approver);
         version.ReturnedAt.ShouldBe(Timestamp.From(Start));
-        version.DomainEvents.OfType<CourseVersionReturned>().ShouldHaveSingleItem().ShouldBe(new CourseVersionReturned(
+        var expected = new CourseVersionReturned(
             version.Id,
             Approver,
-            Reason));
+            Reason);
+        version.DomainEvents.OfType<CourseVersionReturned>().ShouldHaveSingleItem().ShouldBe(expected);
         store.Commits.ShouldBe(1);
     }
 

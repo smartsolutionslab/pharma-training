@@ -29,7 +29,7 @@ public class ContentReviewAnswerTests
 
         var review = answer.ToReview(request).Value;
 
-        review.Hints.ShouldBe(
+        IReadOnlyList<ContentHint> expected =
         [
             new ContentHint(chapters[0], ContentHintKind.Gap, "Schritt 3 fehlt."),
             new ContentHint(
@@ -37,7 +37,8 @@ public class ContentReviewAnswerTests
                 ContentHintKind.Contradiction,
                 "„täglich“ widerspricht Kapitel „Händehygiene“."),
             new ContentHint(chapters[1], ContentHintKind.Readability, "Der Satz ist zu lang."),
-        ]);
+        ];
+        review.Hints.ShouldBe(expected);
     }
 
     [Fact]

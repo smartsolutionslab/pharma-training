@@ -23,7 +23,7 @@ public sealed class AssessmentTestDefinitionRequestedV1Consumer(IDispatcher disp
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
         var released = await dispatcher.SendAsync(
-            new ReleaseCourseVersionContent(CourseVersionId.From(message.CourseVersionId)),
+            new ReleaseCourseVersionContent(message.ToCourseVersionId()),
             cancellationToken);
         if (released is FailureOutcome<ApiError> failure)
         {

@@ -19,7 +19,8 @@ public class GetCourseVersionTests
         version.ReorderChapters([second, first]).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -29,7 +30,7 @@ public class GetCourseVersionTests
         dto.Number.ShouldBe(1);
         dto.Title.ShouldBe("Hygiene 2027");
         dto.Status.ShouldBe(EditorialCourseVersionStatus.Draft);
-        dto.Chapters.ShouldBe(
+        IReadOnlyList<EditorialChapterDto> expected =
         [
             new EditorialChapterDto(
                 second.Value,
@@ -49,7 +50,8 @@ public class GetCourseVersionTests
                 null,
                 null,
                 null),
-        ]);
+        ];
+        dto.Chapters.ShouldBe(expected);
     }
 
     [Fact]
@@ -59,7 +61,8 @@ public class GetCourseVersionTests
         var version = Published();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -69,9 +72,8 @@ public class GetCourseVersionTests
     [Fact]
     public async Task An_unknown_id_and_the_empty_guid_are_not_found()
     {
-        var handler = new GetCourseVersionHandler(
-            new InMemoryCourseVersionStore(),
-            new FakeBlobUrls(new FakeTimeProvider()));
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var handler = new GetCourseVersionHandler(new InMemoryCourseVersionStore(), fakeBlobUrls);
 
         var unknown = await handler.HandleAsync(
             new GetCourseVersion(Guid.CreateVersion7()),

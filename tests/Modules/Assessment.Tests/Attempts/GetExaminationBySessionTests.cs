@@ -21,7 +21,7 @@ public class GetExaminationBySessionTests
         var read = await fixture.BySessionAsync();
 
         read.IsSuccess.ShouldBeTrue();
-        read.Value.ShouldBe(new AssessmentExaminationDto(
+        var expected = new AssessmentExaminationDto(
             ExaminationId.For(fixture.Session).Value,
             fixture.Session.Value,
             fixture.Course.Value,
@@ -30,7 +30,8 @@ public class GetExaminationBySessionTests
             AttemptsUsed: 0,
             MaxAttempts: 3,
             CurrentAttempt: null,
-            LastResult: null));
+            LastResult: null);
+        read.Value.ShouldBe(expected);
     }
 
     [Fact]

@@ -96,12 +96,12 @@ public class AssessmentIntegrationEventMappingsTests
             At);
     }
 
-    private static TestDefinition DefinitionOf(Examination examination) =>
-        new(
-            examination.CourseVersion,
-            [new DefinedQuestion(Question, Chapter, [Right, Wrong], [Right])],
-            ScorePercent.From(100),
-            AttemptNumber.From(3));
+    private static TestDefinition DefinitionOf(Examination examination)
+    {
+        IReadOnlyList<DefinedQuestion> questions = [new DefinedQuestion(Question, Chapter, [Right, Wrong], [Right])];
+
+        return new(examination.CourseVersion, questions, ScorePercent.From(100), AttemptNumber.From(3));
+    }
 
     private static AttemptId Fail(Examination examination)
     {

@@ -26,22 +26,16 @@ internal static class CourseVersionEvents
         Guid courseVersionId,
         int versionNumber,
         string title,
-        int validityMonths) =>
-        new(
-            courseId,
-            courseVersionId,
-            versionNumber,
-            title,
-            validityMonths,
-            [new CourseChapterV1(
-                Guid.CreateVersion7(),
-                1,
-                "Grundlagen",
-                ChapterKindV1.Text,
-                null,
-                "# Grundlagen",
-                null)])
+        int validityMonths)
+    {
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(Guid.CreateVersion7(), 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen", null),
+        ];
+
+        return new(courseId, courseVersionId, versionNumber, title, validityMonths, chapters)
         { Metadata = NewMetadata() };
+    }
 
     public static CourseVersionPublishedV3 PublishedV3(
         Guid courseId,

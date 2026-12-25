@@ -49,7 +49,7 @@ public sealed class InvitationEndpoints : IEndpoint
                 }
 
                 var query = new ListPharmacyInvitations(
-                    PharmacyId.From(id),
+                    id.ToPharmacyId(),
                     person.Value,
                     page ?? Page.First,
                     pageSize ?? PageSize.Default);
@@ -76,7 +76,7 @@ public sealed class InvitationEndpoints : IEndpoint
                     return Result<Guid, ApiError>.Failure(unknown).ToCreatedHttpResult(Location);
                 }
 
-                if (!EmailAddress.TryFrom(request.Email, out var email))
+                if (!request.TryToEmailAddress(out var email))
                 {
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidEmail()).ToCreatedHttpResult(Location);
                 }
@@ -93,7 +93,7 @@ public sealed class InvitationEndpoints : IEndpoint
                 }
 
                 var command = new InviteMember(
-                    PharmacyId.From(id),
+                    id.ToPharmacyId(),
                     person.Value,
                     email,
                     request.JobFunction.ToDomain(),
@@ -119,7 +119,7 @@ public sealed class InvitationEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
-                var command = new RenewInvitation(PharmacyId.From(id), MembershipId.From(membershipId), person.Value);
+                var command = new RenewInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person.Value);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -141,7 +141,7 @@ public sealed class InvitationEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
-                var command = new RevokeInvitation(PharmacyId.From(id), MembershipId.From(membershipId), person.Value);
+                var command = new RevokeInvitation(id.ToPharmacyId(), membershipId.ToMembershipId(), person.Value);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
@@ -156,13 +156,13 @@ public sealed class InvitationEndpoints : IEndpoint
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToHttpResult();
                 }
 
-                if (!InvitationToken.TryFrom(request.Token, out var token))
+                if (!request.TryToInvitationToken(out var token))
                 {
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidInvitationToken()).ToHttpResult();
                 }
 
                 // The verified address is the only proof that the caller is the invitee; the use case refuses an unverified one.
-                var email = AccountEmail.From(caller.Value.Email, CallerClaims.HasVerifiedEmail(user));
+                var email = caller.Value.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
                 var command = new AcceptInvitation(token, caller.Value.Person, caller.Value.Name, email);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization()

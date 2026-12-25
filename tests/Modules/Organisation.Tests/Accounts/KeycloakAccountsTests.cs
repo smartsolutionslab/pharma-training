@@ -56,14 +56,13 @@ public sealed class KeycloakAccountsTests : IDisposable
         mint.Method.ShouldBe(HttpMethod.Post);
         mint.Uri.ShouldBe($"{Address}/realms/{Realm}/protocol/openid-connect/token");
         mint.Authorization.ShouldBeNull("the token request authenticates with the client's credentials in the form");
-        Form(mint.Body).ShouldBe(
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["grant_type"] = "client_credentials",
-                ["client_id"] = ClientId,
-                ["client_secret"] = Secret,
-            },
-            ignoreOrder: true);
+        var expected = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = ClientId,
+            ["client_secret"] = Secret,
+        };
+        Form(mint.Body).ShouldBe(expected, ignoreOrder: true);
         var read = handler.Requests[1];
         read.Method.ShouldBe(HttpMethod.Get);
         read.Uri.ShouldBe(UserUri);
@@ -627,11 +626,12 @@ public sealed class KeycloakAccountsTests : IDisposable
             CancellationToken cancellationToken)
         {
             var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(new RecordedRequest(
+            var recordedRequest = new RecordedRequest(
                 request.Method,
                 request.RequestUri?.AbsoluteUri ?? string.Empty,
                 request.Headers.Authorization?.ToString(),
-                body));
+                body);
+            Requests.Add(recordedRequest);
             var (status, answer) = answers.Count > 0 ? answers.Dequeue() : (HttpStatusCode.InternalServerError, "no answer scripted");
             return new HttpResponseMessage(status)
             {

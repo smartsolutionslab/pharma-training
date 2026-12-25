@@ -70,7 +70,7 @@ public class MediaSeedingTests
         requests[added].User.ShouldBe(Plans.Author);
         Text(requests[added], "title").ShouldBe(Plans.VideoChapter);
         Text(requests[added], "file").ShouldBe(video.File, "The chapter names the blob Editorial issued.");
-        Body(requests[added])["durationSeconds"]?.GetValue<int>().ShouldBe(20);
+        Body(requests[added])["durationSeconds"].ShouldNotBeNull().GetValue<int>().ShouldBe(20);
         harness.App.BlobRequests.Count(request => request.Method == "PUT").ShouldBe(2, "One video and one thumbnail.");
     }
 

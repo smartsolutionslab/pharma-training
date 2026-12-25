@@ -447,15 +447,15 @@ public class ComplianceMembershipRacesTests(AspireFixture aspire)
         Guid pharmacyId) =>
         new(membershipId, personId, pharmacyId, TimeProvider.System.GetUtcNow(), NewMetadata());
 
-    private static PublishedEvent Published(Guid courseId) =>
-        new(
-            courseId,
-            Guid.CreateVersion7(),
-            1,
-            $"Hygiene {Guid.CreateVersion7()}",
-            24,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
-            NewMetadata());
+    private static PublishedEvent Published(Guid courseId)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
+
+        return new(courseId, Guid.CreateVersion7(), 1, $"Hygiene {Guid.CreateVersion7()}", 24, chapters, NewMetadata());
+    }
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TimeProvider.System.GetUtcNow());
 

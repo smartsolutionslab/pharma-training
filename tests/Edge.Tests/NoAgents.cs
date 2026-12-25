@@ -11,9 +11,13 @@ public sealed class NoAgents : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        CancellationToken cancellationToken)
+    {
+        var httpResponseMessage = new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("[]", Encoding.UTF8, "application/json"),
-        });
+        };
+
+        return Task.FromResult(httpResponseMessage);
+    }
 }

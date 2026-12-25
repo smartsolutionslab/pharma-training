@@ -13,9 +13,14 @@ public class ExaminationReplayTests
     private static readonly AnswerOptionId Wrong = AnswerOptionId.From(Guid.CreateVersion7());
     private static readonly QuestionVersionId Question = QuestionVersionId.From(Guid.CreateVersion7());
 
+    private static readonly DefinedQuestion[] Questions =
+    [
+        new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+    ];
+
     private static readonly TestDefinition Definition = new(
         Version,
-        [new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right])],
+        Questions,
         ScorePercent.From(100),
         AttemptNumber.From(3));
 
@@ -25,12 +30,15 @@ public class ExaminationReplayTests
     private static readonly QuestionVersionId HygieneQuestion = QuestionVersionId.From(Guid.CreateVersion7());
     private static readonly QuestionVersionId GlovesQuestion = QuestionVersionId.From(Guid.CreateVersion7());
 
+    private static readonly DefinedQuestion[] TwoChapterQuestions =
+    [
+        new DefinedQuestion(HygieneQuestion, Hygiene, [Right, Wrong], [Right]),
+        new DefinedQuestion(GlovesQuestion, Gloves, [Right, Wrong], [Right]),
+    ];
+
     private static readonly TestDefinition TwoChapters = new(
         Version,
-        [
-            new DefinedQuestion(HygieneQuestion, Hygiene, [Right, Wrong], [Right]),
-            new DefinedQuestion(GlovesQuestion, Gloves, [Right, Wrong], [Right]),
-        ],
+        TwoChapterQuestions,
         ScorePercent.From(100),
         AttemptNumber.From(3));
 

@@ -24,15 +24,13 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
         await DeliverAsync(aspire, published, cancellationToken);
         var session = await StartedAsync(client, published, cancellationToken);
 
-        var version = await PlantCompletionAsync(
-            aspire,
-            new PlantedContentCompleted(
-                session.Id,
-                learner,
-                published.CourseId,
-                published.CourseVersionId,
-                TimeProvider.System.GetUtcNow()),
-            cancellationToken);
+        var plantedContentCompleted = new PlantedContentCompleted(
+            session.Id,
+            learner,
+            published.CourseId,
+            published.CourseVersionId,
+            TimeProvider.System.GetUtcNow());
+        var version = await PlantCompletionAsync(aspire, plantedContentCompleted, cancellationToken);
 
         await AnnouncementSweeps.WaitUntilAsync(
             async () =>
@@ -81,18 +79,16 @@ public class LearningAnnouncementSweepTests(AspireFixture aspire)
         await DeliverAsync(aspire, published, cancellationToken);
         var session = Guid.CreateVersion7();
 
-        var version = await PlantStartAsync(
-            aspire,
-            new PlantedSessionStarted(
-                session,
-                SubjectOf(client),
-                published.CourseId,
-                published.CourseVersionId,
-                [ChapterOf(published, "Text")],
-                [ChapterOf(published, "Pdf")],
-                [ChapterOf(published, "Video")],
-                TimeProvider.System.GetUtcNow()),
-            cancellationToken);
+        var plantedSessionStarted = new PlantedSessionStarted(
+            session,
+            SubjectOf(client),
+            published.CourseId,
+            published.CourseVersionId,
+            [ChapterOf(published, "Text")],
+            [ChapterOf(published, "Pdf")],
+            [ChapterOf(published, "Video")],
+            TimeProvider.System.GetUtcNow());
+        var version = await PlantStartAsync(aspire, plantedSessionStarted, cancellationToken);
 
         version.ShouldBe(1, "a session's SessionStarted starts its stream");
         await AnnouncementSweeps.WaitUntilAsync(

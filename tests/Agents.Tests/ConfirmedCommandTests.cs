@@ -49,7 +49,7 @@ public sealed class ConfirmedCommandTests
         var call = request.ToolCall.ShouldBeOfType<FunctionCallContent>();
         call.CallId.ShouldBe(CallId);
         call.Name.ShouldBe(ToolName);
-        call.Arguments.ShouldNotBeNull()["text"]?.ToString().ShouldBe("one two three");
+        call.Arguments.ShouldNotBeNull()["text"].ShouldNotBeNull().ToString().ShouldBe("one two three");
         handler.Received.ShouldBeEmpty();
     }
 
@@ -69,7 +69,8 @@ public sealed class ConfirmedCommandTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         answer.Text.ShouldBe("The tool said: 3");
-        handler.Received.ShouldBe([new RecordWords("one two three", subject)]);
+        IReadOnlyList<RecordWords> expected = [new RecordWords("one two three", subject)];
+        handler.Received.ShouldBe(expected);
     }
 
     [Fact]
@@ -213,11 +214,13 @@ public sealed class ConfirmedCommandTests
         var tool = Tool(handler);
         ConfirmedToolCalls.Confirm(CurrentRequest(), CallId, ToolName, Arguments("one two three"));
 
-        var answer = await tool.InvokeAsync(
-            [with(new Dictionary<string, object?> { ["text"] = "one two three" })],
-            TestContext.Current.CancellationToken);
+        AIFunctionArguments arguments =
+        [
+            with(new Dictionary<string, object?> { ["text"] = "one two three" }),
+        ];
+        var answer = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
-        answer?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: RecordWords");
+        answer.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: RecordWords");
         handler.Received.ShouldBeEmpty();
     }
 
@@ -256,10 +259,12 @@ public sealed class ConfirmedCommandTests
     }
 
     /// <summary>The first run: the user asks, and the model calls the command's tool.</summary>
-    private static Task<AgentResponse> AskAsync(AIAgent agent) =>
-        agent.RunAsync(
-            [new ChatMessage(ChatRole.User, Question)],
-            cancellationToken: TestContext.Current.CancellationToken);
+    private static Task<AgentResponse> AskAsync(AIAgent agent)
+    {
+        IEnumerable<ChatMessage> messages = [new ChatMessage(ChatRole.User, Question)];
+
+        return agent.RunAsync(messages, cancellationToken: TestContext.Current.CancellationToken);
+    }
 
     /// <summary>The approval request the run ended with: exactly one.</summary>
     private static ToolApprovalRequestContent ApprovalRequest(AgentResponse response) =>
@@ -276,12 +281,10 @@ public sealed class ConfirmedCommandTests
     {
         var request = ApprovalRequest(first);
         var call = request.ToolCall.ShouldBeOfType<FunctionCallContent>();
+        var arguments = new Dictionary<string, object?>(call.Arguments ?? new Dictionary<string, object?>());
         var replayed = new ToolApprovalRequestContent(
             request.RequestId,
-            new FunctionCallContent(
-                call.CallId,
-                call.Name,
-                new Dictionary<string, object?>(call.Arguments ?? new Dictionary<string, object?>())));
+            new FunctionCallContent(call.CallId, call.Name, arguments));
         return
         [
             new ChatMessage(ChatRole.User, Question),
@@ -311,8 +314,9 @@ public sealed class ConfirmedCommandTests
 
     private static ChatClientAgent Agent(
         IChatClient model,
-        RecordWordsHandler handler) =>
-        model.AsAIAgent(new ChatClientAgentOptions
+        RecordWordsHandler handler)
+    {
+        var chatClientAgentOptions = new ChatClientAgentOptions
         {
             Name = "recorder",
 
@@ -323,7 +327,10 @@ public sealed class ConfirmedCommandTests
                 Instructions = "You record the words of a text with the tool.",
                 Tools = [Tool(handler)],
             },
-        });
+        };
+
+        return model.AsAIAgent(chatClientAgentOptions);
+    }
 
     /// <summary>The probe command as the tool the agent is given, sending through a dispatcher to the handler.</summary>
     private static AIFunction Tool(RecordWordsHandler handler) =>

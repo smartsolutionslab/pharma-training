@@ -34,11 +34,12 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         if (pharmacy == AssistantExamples.Pharmacy)
         {
             var courses = AssistantExamples.OpenCourses;
-            result = Success(new PagedResult<AssistantOpenCourseDto>(
+            var pagedResult = new PagedResult<AssistantOpenCourseDto>(
                 [.. courses.Skip(page.Skip(pageSize)).Take(pageSize.Value)],
                 courses.Count,
                 page.Value,
-                pageSize.Value));
+                pageSize.Value);
+            result = Success(pagedResult);
         }
 
         return Task.FromResult(result);
@@ -61,10 +62,11 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
                 AssistantExamples.TeamMembers,
                 page.Value,
                 pageSize.Value);
-            result = Success(new AssistantTeamOverdueDto(
+            var assistantTeamOverdueDto = new AssistantTeamOverdueDto(
                 AssistantExamples.TeamOverdueAssignments,
                 AssistantExamples.TeamAssignments,
-                members));
+                members);
+            result = Success(assistantTeamOverdueDto);
         }
 
         return Task.FromResult(result);

@@ -119,7 +119,7 @@ public sealed class Question : Entity<QuestionId>
         var correct = options.Count(option => option.Correctness == Correctness.Correct);
         if (options.Count < 2)
         {
-            return Option<CourseVersionWorkflowError>.Some(CourseVersionErrors.Workflow.TooFewOptions(id));
+            return Option<CourseVersionWorkflowError>.Some(CourseVersionErrors.Workflow.TooFewAnswers(id));
         }
 
         if (Type == QuestionType.SingleChoice && correct != 1)

@@ -42,6 +42,7 @@ public sealed class AssignCourseTests
     [InlineData("the same learner twice after normalising")]
     public async Task An_invalid_assignment_is_refused_before_compliance_or_the_catalog_is_asked(string invalid)
     {
+        var longName = new string('b', 201);
         var command = invalid switch
         {
             "a blank course title" => Command("   ", ["Anna Schmidt"]),
@@ -49,7 +50,7 @@ public sealed class AssignCourseTests
             "no learners" => Command("Hygiene", []),
             "101 learners" => Command("Hygiene", [.. Enumerable.Range(1, 101).Select(index => $"Learner {index}")]),
             "a blank learner" => Command("Hygiene", ["Anna Schmidt", "  "]),
-            "a learner over 200 characters" => Command("Hygiene", [new string('b', 201)]),
+            "a learner over 200 characters" => Command("Hygiene", [longName]),
             _ => Command("Hygiene", ["Anna Schmidt", "  anna   SCHMIDT "]),
         };
 
@@ -363,18 +364,20 @@ public sealed class AssignCourseTests
     {
         var person = Guid.CreateVersion7();
         var course = Guid.CreateVersion7();
-        MembersAre(
+        PharmacyMember[] all =
         [
             .. Enumerable.Range(1, 1999).Select(index => new PharmacyMember(Guid.CreateVersion7(), $"Member {index}")),
             new PharmacyMember(person, "Anna Schmidt"),
-        ]);
-        CoursesAre(
+        ];
+        MembersAre(all);
+        AssistantCourseDto[] assistantCourseDtos =
         [
             .. Enumerable.Range(1, 999).Select(index => new AssistantCourseDto(
                 Guid.CreateVersion7(),
                 $"Course {index}")),
             new AssistantCourseDto(course, "Hygiene"),
-        ]);
+        ];
+        CoursesAre(assistantCourseDtos);
         AssignmentAnswers(new CourseAssignmentOutcome([person], []));
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
@@ -402,9 +405,8 @@ public sealed class AssignCourseTests
             new PharmacyMember(ben, "Ben Kurz"),
             new PharmacyMember(Guid.CreateVersion7(), "Clara Weiss"));
         CoursesAre(new AssistantCourseDto(course, "Hygiene"));
-        AssignmentAnswers(new CourseAssignmentOutcome(
-            [anna],
-            [new RefusedPerson(ben, "compliance.learner-already-assigned")]));
+        IReadOnlyList<RefusedPerson> refused = [new RefusedPerson(ben, "compliance.learner-already-assigned")];
+        AssignmentAnswers(new CourseAssignmentOutcome([anna], refused));
 
         var result = await SendAsync(Command("Hygiene", ["anna schmidt", "Ben Kurz"]));
 
@@ -420,7 +422,11 @@ public sealed class AssignCourseTests
         outcome.CourseTitle.ShouldBe("Hygiene");
         outcome.DueDate.ShouldBe(DueDate);
         outcome.Assigned.ShouldBe(["anna schmidt"]);
-        outcome.Refused.ShouldBe([new AssistantRefusedLearnerDto("Ben Kurz", "compliance.learner-already-assigned")]);
+        IReadOnlyList<AssistantRefusedLearnerDto> expected =
+        [
+            new AssistantRefusedLearnerDto("Ben Kurz", "compliance.learner-already-assigned"),
+        ];
+        outcome.Refused.ShouldBe(expected);
     }
 
     [Fact]

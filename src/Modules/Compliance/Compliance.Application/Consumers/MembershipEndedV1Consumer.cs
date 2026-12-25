@@ -40,9 +40,9 @@ public sealed class MembershipEndedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var membership = MembershipId.From(message.MembershipId);
-        var person = PersonId.From(message.PersonId);
-        var pharmacy = PharmacyId.From(message.PharmacyId);
+        var membership = message.ToMembershipId();
+        var person = message.ToPersonId();
+        var pharmacy = message.ToPharmacyId();
 
         var held = await members.HoldMembershipsAsync(pharmacy, [person], cancellationToken);
         if (held.IsFailure)
@@ -61,7 +61,7 @@ public sealed class MembershipEndedV1Consumer(
             .Where(active => active.Membership != membership);
         if (!others.Any())
         {
-            var now = Timestamp.From(time.GetUtcNow());
+            var now = time.ToTimestamp();
             foreach (var assignment in await assignments.ActiveOfLearnerInPharmacyAsync(
                 person,
                 pharmacy,

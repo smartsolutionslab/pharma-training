@@ -7,25 +7,27 @@ public class ComplianceEventsTests
     [Fact]
     public void CourseAssignedV1_survives_the_wire()
     {
-        Wire.ShouldSurviveTheWire(new CourseAssignedV1(
+        var courseAssigned = new CourseAssignedV1(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
-            new DateOnly(2026, 12, 31)));
+            new DateOnly(2026, 12, 31));
+        Wire.ShouldSurviveTheWire(courseAssigned);
     }
 
     [Fact]
     public void AssignmentCompletedV1_survives_the_wire()
     {
-        Wire.ShouldSurviveTheWire(new AssignmentCompletedV1(
+        var assignmentCompleted = new AssignmentCompletedV1(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             new DateTimeOffset(2027, 1, 5, 14, 15, 0, TimeSpan.FromHours(1)),
-            true));
+            true);
+        Wire.ShouldSurviveTheWire(assignmentCompleted);
     }
 
     [Fact]

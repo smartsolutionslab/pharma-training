@@ -83,14 +83,15 @@ public sealed partial class CourseContentIndex(
             if (!titles.TryGetValue((key.Version, key.Chapter), out var chapter)) continue;
             if (chapter.Course != key.Course) continue;
 
-            found.Add(new FoundCourseContent(
+            var foundCourseContent = new FoundCourseContent(
                 chapter.Course,
                 chapter.Version,
                 chapter.Chapter,
                 chapter.CourseTitle,
                 chapter.ChapterTitle,
                 passage.Text,
-                passage.Distance));
+                passage.Distance);
+            found.Add(foundCourseContent);
         }
 
         return found;
@@ -133,10 +134,11 @@ public sealed partial class CourseContentIndex(
                 return Option<PassageKey>.None;
             }
 
-            return Option<PassageKey>.Some(new PassageKey(
+            var passageKey = new PassageKey(
                 CourseId.From(courseId),
                 CourseVersionId.From(versionId),
-                ChapterId.From(chapterId)));
+                ChapterId.From(chapterId));
+            return Option<PassageKey>.Some(passageKey);
         }
 
         private static bool TryParseId(

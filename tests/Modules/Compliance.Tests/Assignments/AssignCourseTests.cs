@@ -364,14 +364,15 @@ public class AssignCourseTests
         var result = await AssignAsync([Anna], dueDate: DueDate.From(new DateOnly(2027, 3, 2)));
 
         result.Value.Assigned.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
-        assignments.Stored.ShouldHaveSingleItem().AssignedAt.ShouldBe(Timestamp.From(new DateTimeOffset(
+        var dateTimeOffset = new DateTimeOffset(
             2027,
             3,
             1,
             23,
             30,
             0,
-            TimeSpan.Zero)));
+            TimeSpan.Zero);
+        assignments.Stored.ShouldHaveSingleItem().AssignedAt.ShouldBe(Timestamp.From(dateTimeOffset));
     }
 
     [Fact]

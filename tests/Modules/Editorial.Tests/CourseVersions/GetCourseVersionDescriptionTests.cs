@@ -37,7 +37,10 @@ public class GetCourseVersionDescriptionTests
         read.Value.Description.ShouldBeNull();
     }
 
-    private static GetCourseVersionHandler Handler(InMemoryCourseVersionStore store) => new(
-        store,
-        new FakeBlobUrls(new FakeTimeProvider()));
+    private static GetCourseVersionHandler Handler(InMemoryCourseVersionStore store)
+    {
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+
+        return new(store, fakeBlobUrls);
+    }
 }

@@ -36,10 +36,10 @@ public class CertificateDocumentRequestedV1ConsumerTests
         await HandleAsync(Requested(certificate));
 
         renderer.Rendering.ShouldHaveSingleItem();
-        var write = blobs.Writes.ShouldHaveSingleItem();
-        write.Name.ShouldBe(name);
-        write.ContentType.ShouldBe("application/pdf");
-        write.Content.ShouldBe(FakeCertificateRenderer.Rendered);
+        var (written, content, contentType) = blobs.Writes.ShouldHaveSingleItem();
+        written.ShouldBe(name);
+        contentType.ShouldBe("application/pdf");
+        content.ShouldBe(FakeCertificateRenderer.Rendered);
         certificate.Document.ShouldBe(DocumentState.Stored);
         certificate.DocumentLocation.ShouldBe(DocumentReference.From(name.Value));
         certificates.Commits.ShouldBe(1);
@@ -250,9 +250,17 @@ public class CertificateDocumentRequestedV1ConsumerTests
 
     private static EventMetadata NewMetadata() => new(Guid.CreateVersion7(), TestCertificates.PassedAt);
 
-    private static FrontendLinks Links() => new(new ConfigurationBuilder()
-        .AddInMemoryCollection([new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example")])
-        .Build());
+    private static FrontendLinks Links()
+    {
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string, string?>("Frontend:BaseUrl", "https://app.example"),
+        ];
+
+        return new(new ConfigurationBuilder()
+            .AddInMemoryCollection(initialData)
+            .Build());
+    }
 
     private Certificate Stored(Certificate certificate)
     {

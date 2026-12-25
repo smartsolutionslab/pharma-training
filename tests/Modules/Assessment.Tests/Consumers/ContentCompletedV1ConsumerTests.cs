@@ -347,12 +347,19 @@ public class ContentCompletedV1ConsumerTests
     private ContentCompletedV1 Again(ContentCompletedV1 completed) =>
         completed with { Metadata = new EventMetadata(Guid.CreateVersion7(), time.GetUtcNow()) };
 
-    private static TestDefinition DefinitionFor(ContentCompletedV1 completed) =>
-        new(
+    private static TestDefinition DefinitionFor(ContentCompletedV1 completed)
+    {
+        IReadOnlyList<DefinedQuestion> questions =
+        [
+            new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right]),
+        ];
+
+        return new(
             CourseVersionId.From(completed.CourseVersionId),
-            [new DefinedQuestion(Question, ChapterId.From(Guid.CreateVersion7()), [Right, Wrong], [Right])],
+            questions,
             ScorePercent.From(100),
             AttemptNumber.From(3));
+    }
 
     private Task HandleAsync(ContentCompletedV1 completed) =>
         new ContentCompletedV1Consumer(examinations, handled, handled, time, logger).HandleAsync(

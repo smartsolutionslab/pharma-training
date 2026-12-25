@@ -36,7 +36,7 @@ public sealed partial class CourseContentIndexRequestedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CourseId).IsNotEmpty();
 
-        var course = CourseId.From(message.CourseId);
+        var course = message.ToCourseId();
         var published = await versions.FindPublishedOfCourseAsync(course, cancellationToken);
         var passages = published.HasValue ? CourseContentPassages.Of(published.Value) : [];
         try

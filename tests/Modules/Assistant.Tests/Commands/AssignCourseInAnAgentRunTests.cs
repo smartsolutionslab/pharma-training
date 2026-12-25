@@ -51,20 +51,24 @@ public sealed class AssignCourseInAnAgentRunTests
     {
         foreach (var pharmacy in new[] { Selected, Other })
         {
+            IReadOnlyList<PharmacyMember> pharmacyMembers = [new PharmacyMember(person, "Anna Schmidt")];
+            var pagedResult = new PagedResult<PharmacyMember>(
+                pharmacyMembers,
+                1,
+                1,
+                PageSize.Maximum);
             members.ListMembersAsync(pharmacy, Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-                .Returns(Result<PagedResult<PharmacyMember>, ApiError>.Success(new(
-                    [new PharmacyMember(person, "Anna Schmidt")],
-                    1,
-                    1,
-                    PageSize.Maximum)));
+                .Returns(Result<PagedResult<PharmacyMember>, ApiError>.Success(pagedResult));
         }
 
+        IReadOnlyList<AssistantCourseDto> assistantCourseDtos = [new AssistantCourseDto(course, "Hygiene")];
+        var otherPagedResult = new PagedResult<AssistantCourseDto>(
+            assistantCourseDtos,
+            1,
+            1,
+            PageSize.Maximum);
         catalog.ListCoursesAsync(Arg.Any<Page>(), Arg.Any<PageSize>(), Arg.Any<CancellationToken>())
-            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(new(
-                [new AssistantCourseDto(course, "Hygiene")],
-                1,
-                1,
-                PageSize.Maximum)));
+            .Returns(Result<PagedResult<AssistantCourseDto>, ApiError>.Success(otherPagedResult));
         assignments.AssignAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),

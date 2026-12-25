@@ -18,14 +18,15 @@ public class CourseVersionMappingsTests
 
         var dto = version.ToCatalogCourseDto(Signed);
 
-        dto.ShouldBe(new CatalogCourseDto(
+        var expected = new CatalogCourseDto(
             version.CourseId,
             version.Id,
             2,
             "Hygiene",
             24,
             "Hygiene in der Apotheke.",
-            Signed));
+            Signed);
+        dto.ShouldBe(expected);
     }
 
     [Fact]

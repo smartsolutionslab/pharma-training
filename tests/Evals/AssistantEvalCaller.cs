@@ -37,7 +37,8 @@ public sealed class AssistantEvalCaller : IDisposable
             .AddAuthorizationCore()
             .AddSingleton<EndpointDataSource>(endpoints)
             .BuildServiceProvider();
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "evals")], "Evals"));
+        IEnumerable<Claim> claims = [new Claim(ClaimTypes.Name, "evals")];
+        var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "Evals"));
         new HttpContextAccessor().HttpContext = new DefaultHttpContext { User = user, RequestServices = services };
     }
 

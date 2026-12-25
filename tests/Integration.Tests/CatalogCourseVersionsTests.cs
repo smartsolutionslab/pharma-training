@@ -44,12 +44,13 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
         version.Chapters[0].Text.ShouldBe("# Grundlagen\n\nKühlkette **immer** einhalten.");
         version.Chapters[1].VideoDurationSeconds.ShouldBe(420);
         var listed = await ListedAsync(client, published.CourseId, cancellationToken);
-        listed.ShouldHaveSingleItem().ShouldBe(new ListedCourse(
+        var expected = new ListedCourse(
             published.CourseId,
             published.CourseVersionId,
             1,
             published.Title,
-            24));
+            24);
+        listed.ShouldHaveSingleItem().ShouldBe(expected);
         HiddenPropertiesIn(await client.GetStringAsync(
             VersionUri(published.CourseVersionId),
             cancellationToken)).ShouldBeEmpty();
@@ -568,26 +569,31 @@ public class CatalogCourseVersionsTests(AspireFixture aspire)
     private static PublishedEvent Published(
         Guid courseId,
         Guid courseVersionId,
-        int versionNumber) =>
-        new(
+        int versionNumber)
+    {
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 3, "Checkliste", "Pdf", null, null, "blobs/checkliste.pdf"),
+            new SentChapter(
+                Guid.CreateVersion7(),
+                1,
+                "Grundlagen",
+                "Text",
+                null,
+                "# Grundlagen\n\nKühlkette **immer** einhalten.",
+                null),
+            new SentChapter(Guid.CreateVersion7(), 2, "Lagerung", "Video", 420, null, "blobs/lagerung.mp4"),
+        ];
+
+        return new(
             courseId,
             courseVersionId,
             versionNumber,
             $"Kühlkette {versionNumber} {Guid.CreateVersion7()}",
             24,
-            [
-                new SentChapter(Guid.CreateVersion7(), 3, "Checkliste", "Pdf", null, null, "blobs/checkliste.pdf"),
-                new SentChapter(
-                    Guid.CreateVersion7(),
-                    1,
-                    "Grundlagen",
-                    "Text",
-                    null,
-                    "# Grundlagen\n\nKühlkette **immer** einhalten.",
-                    null),
-                new SentChapter(Guid.CreateVersion7(), 2, "Lagerung", "Video", 420, null, "blobs/lagerung.mp4"),
-            ],
+            chapters,
             NewMetadata());
+    }
 
     /// <summary>V2 of <see cref="Published"/>: the same version, with the course's description after its chapters.</summary>
     private static PublishedV2Event PublishedV2(

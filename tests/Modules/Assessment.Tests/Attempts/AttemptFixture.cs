@@ -80,15 +80,19 @@ internal sealed class AttemptFixture
     public static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>V's test as the domain scores it, written out by hand: arranging a passed or exhausted examination needs no mapping of the copy.</summary>
-    public TestDefinition Definition =>
-        new(
-            Version,
+    public TestDefinition Definition
+    {
+        get
+        {
+            IReadOnlyList<DefinedQuestion> questions =
             [
                 new DefinedQuestion(Q1, Hygiene, [A, D], [A]),
                 new DefinedQuestion(Q2, Gloves, [B, C, E], [B, C]),
-            ],
-            ScorePercent.From(80),
-            AttemptNumber.From(3));
+            ];
+
+            return new(Version, questions, ScorePercent.From(80), AttemptNumber.From(3));
+        }
+    }
 
     /// <summary>V's test as Assessment copied it from Editorial, solutions included; its lists out of position order, as a store may hold them.</summary>
     public TestDefinitionCopy Copy() =>

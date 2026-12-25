@@ -35,7 +35,7 @@ public sealed class CourseThumbnailReleasedV1Consumer(
             "must be Png, Jpeg or Webp.");
         Ensure.That(message.ReadUrl).IsNotNull();
 
-        var version = CourseVersionId.From(message.CourseVersionId);
+        var version = message.ToCourseVersionId();
         if (await versions.HasThumbnailAsync(version, cancellationToken)) return;
 
         var type = CourseThumbnails.From(message.Type);

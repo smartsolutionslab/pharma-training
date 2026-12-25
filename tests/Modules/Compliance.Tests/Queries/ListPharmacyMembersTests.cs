@@ -57,13 +57,14 @@ public class ListPharmacyMembersTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.TotalCount.ShouldBe(4);
-        result.Value.Items.ShouldBe(
+        IReadOnlyList<ComplianceMemberDto> expected =
         [
             new ComplianceMemberDto(anna.Value, "anna Arndt", ComplianceJobFunction.Pta),
             new ComplianceMemberDto(berta.Value, "Berta Braun", ComplianceJobFunction.Pka),
             new ComplianceMemberDto(clara.Value, "Clara Cramer", ComplianceJobFunction.Trainee),
             new ComplianceMemberDto(Manager.Value, "Mara Manager", ComplianceJobFunction.Pharmacist),
-        ]);
+        ];
+        result.Value.Items.ShouldBe(expected);
     }
 
     [Fact]
@@ -140,10 +141,11 @@ public class ListPharmacyMembersTests
         var pharmacists = await ListAsync(store, Manager, JobFunction.Pharmacist);
         var ptas = await ListAsync(store, Manager, JobFunction.Pta);
 
-        pharmacists.Value.Items.ShouldHaveSingleItem().ShouldBe(new ComplianceMemberDto(
+        var expected = new ComplianceMemberDto(
             anna.Value,
             "Anna Arndt",
-            ComplianceJobFunction.Pharmacist));
+            ComplianceJobFunction.Pharmacist);
+        pharmacists.Value.Items.ShouldHaveSingleItem().ShouldBe(expected);
         ptas.Value.Items.ShouldBeEmpty();
         ptas.Value.TotalCount.ShouldBe(0);
     }

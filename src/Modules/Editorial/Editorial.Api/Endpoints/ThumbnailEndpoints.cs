@@ -58,13 +58,13 @@ public sealed class ThumbnailEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
                 }
 
-                if (!BlobReference.TryFrom(request?.File, out var file))
+                if (!request.TryToBlobReference(out var file))
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidThumbnailFile()).ToNoContentHttpResult();
                 }
 
                 return (await dispatcher.SendAsync(
-                    new SetThumbnail(CourseVersionId.From(id), file),
+                    new SetThumbnail(id.ToCourseVersionId(), file),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -78,7 +78,7 @@ public sealed class ThumbnailEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new RemoveThumbnail(CourseVersionId.From(id)),
+                    new RemoveThumbnail(id.ToCourseVersionId()),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

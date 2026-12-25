@@ -43,9 +43,10 @@ public sealed class ApplyAiTestDraftHandler(
         var applied = version.ApplyAiTestDraft(draft.Value.Questions, QuestionId.New, AnswerOptionId.New);
         if (applied.IsFailure) return Failure(CourseVersionFailures.From(applied.Error));
 
-        return Success(new AppliedTestDraft(
+        var appliedTestDraft = new AppliedTestDraft(
             applied.Value,
             draft.Value.LeftOutChapters,
-            draft.Value.TruncatedChapters));
+            draft.Value.TruncatedChapters);
+        return Success(appliedTestDraft);
     }
 }

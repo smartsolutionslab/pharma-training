@@ -82,13 +82,14 @@ public class CertificateMappingsTests
 
         var listed = certificate.ToHeldCertificateDto(CalendarDate.From(new DateOnly(2028, 3, 2)));
 
-        listed.ShouldBe(new HeldCertificateDto(
+        var expected = new HeldCertificateDto(
             certificate.Id.Value,
             "Hygiene 2027",
             new DateOnly(2027, 3, 2),
             new DateOnly(2028, 3, 2),
             CertificateValidity.Valid,
-            false));
+            false);
+        listed.ShouldBe(expected);
     }
 
     [Fact]

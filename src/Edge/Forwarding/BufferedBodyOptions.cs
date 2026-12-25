@@ -10,5 +10,5 @@ public sealed class BufferedBodyOptions
 {
     public const string Section = "Edge";
 
-    public long MaxBufferedRequestBodyBytes { get; set; } = 1_048_576;
+    public long MaxBufferedRequestBodyBytes { get; init; } = 1_048_576;
 }

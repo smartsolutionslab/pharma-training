@@ -142,7 +142,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
-        versions.Add(new CourseVersion
+        var courseVersion = new CourseVersion
         {
             Id = message.CourseVersionId,
             CourseId = message.CourseId,
@@ -151,7 +151,8 @@ public sealed partial class CourseVersionPublishedV3Consumer(
             ValidityMonths = message.ValidityMonths,
             Description = message.Description,
             Chapters = [.. document.Chapters.Select(chapter => ToChapter(message.CourseVersionId, chapter))],
-        });
+        };
+        versions.Add(courseVersion);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

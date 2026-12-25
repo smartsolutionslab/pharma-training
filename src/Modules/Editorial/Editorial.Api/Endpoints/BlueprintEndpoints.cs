@@ -40,7 +40,7 @@ public sealed class BlueprintEndpoints : IEndpoint
                 if (blueprint.IsFailure) return Result<Unit, ApiError>.Failure(blueprint.Error).ToHttpResult();
 
                 return (await dispatcher.SendAsync(
-                    new SetTestBlueprint(CourseVersionId.From(id), blueprint.Value, editor.Value),
+                    new SetTestBlueprint(id.ToCourseVersionId(), blueprint.Value, editor.Value),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
@@ -48,22 +48,11 @@ public sealed class BlueprintEndpoints : IEndpoint
     /// <summary>The blueprint the caller sent, as values, or the first of its values out of range or missing, or what the blueprint refuses.</summary>
     private static Result<TestBlueprint, ApiError> Blueprint(EditorialBlueprintRequest request)
     {
-        if (request.Questions is not { } questions || !QuestionCount.TryFrom(questions, out var count))
-        {
-            return Failure(CourseVersionFailures.InvalidQuestionCount());
-        }
+        if (!request.TryToQuestionCount(out var count)) return Failure(CourseVersionFailures.InvalidQuestionCount());
 
-        if (request.PassingScorePercent is not { } passingScore || !ScorePercent.TryFrom(passingScore, out var score))
-        {
-            return Failure(CourseVersionFailures.InvalidPassingScore());
-        }
+        if (!request.TryToScorePercent(out var score)) return Failure(CourseVersionFailures.InvalidPassingScore());
 
-        if (request.ValidityMonths is not { } validityMonths || !RecurrenceInterval.TryFrom(
-            validityMonths,
-            out var validity))
-        {
-            return Failure(CourseVersionFailures.InvalidValidity());
-        }
+        if (!request.TryToRecurrenceInterval(out var validity)) return Failure(CourseVersionFailures.InvalidValidity());
 
         // The domain decides how few questions a test may have.
         return TestBlueprint.TryCreate(count, score, validity).MapError(CourseVersionFailures.From);

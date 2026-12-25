@@ -168,10 +168,11 @@ public sealed class UserRateLimitEndpointTests : IAsyncDisposable
     {
         await using var scope = app.Services.CreateAsyncScope();
         using var body = new MemoryStream();
+        IEnumerable<Claim> claims = [new Claim("sub", subject)];
         var context = new DefaultHttpContext
         {
             RequestServices = scope.ServiceProvider,
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", subject)], authenticationType: "Bearer")),
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer")),
         };
         context.Request.Method = HttpMethods.Post;
         context.Request.Path = route;

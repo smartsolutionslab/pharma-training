@@ -255,7 +255,7 @@ internal sealed class UseCaseFunction : AIFunction
             TransformSchemaNode = (context, node) =>
             {
                 node = Paging(context, node);
-                if (context.PropertyInfo?.AttributeProvider is not PropertyInfo { PropertyType: var type } || !IsOption(type))
+                if (context.PropertyInfo?.AttributeProvider is not PropertyInfo { PropertyType: var type } || !OptionJsonConverterFactory.IsOption(type))
                 {
                     return node;
                 }
@@ -286,7 +286,7 @@ internal sealed class UseCaseFunction : AIFunction
     {
         if (typeInfo.Kind != JsonTypeInfoKind.Object) return;
 
-        foreach (var property in typeInfo.Properties.Where(property => IsOption(property.PropertyType)))
+        foreach (var property in typeInfo.Properties.Where(property => OptionJsonConverterFactory.IsOption(property.PropertyType)))
         {
             property.IsRequired = true;
         }
@@ -332,7 +332,7 @@ internal sealed class UseCaseFunction : AIFunction
         for (var index = 0; index < typeInfo.Properties.Count; index++)
         {
             var property = typeInfo.Properties[index];
-            if (!IsOption(property.PropertyType)) continue;
+            if (!OptionJsonConverterFactory.IsOption(property.PropertyType)) continue;
 
             var value = typeInfo.CreateJsonPropertyInfo(property.PropertyType.GetGenericArguments()[0], property.Name);
             value.AttributeProvider = property.AttributeProvider;
@@ -387,8 +387,6 @@ internal sealed class UseCaseFunction : AIFunction
             Rebase(child, optional);
         }
     }
-
-    private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
 
     /// <summary><c>FindInvoice</c> becomes <c>find_invoice</c>.</summary>
     private static string SnakeCase(string name)

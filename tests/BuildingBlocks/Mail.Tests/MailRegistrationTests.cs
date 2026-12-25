@@ -94,9 +94,12 @@ public class MailRegistrationTests
     public async Task Outside_development_a_host_that_registers_no_mail_starts_without_mail_settings()
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Production, DisableDefaults = true });
-        builder.Configuration.AddInMemoryCollection([new KeyValuePair<string, string?>(
-            "ConnectionStrings:database",
-            "Host=localhost")]);
+        IEnumerable<KeyValuePair<string, string?>> initialData =
+        [
+            new KeyValuePair<string,
+            string?>("ConnectionStrings:database", "Host=localhost"),
+        ];
+        builder.Configuration.AddInMemoryCollection(initialData);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddCatalogInfrastructure(builder.Configuration);
         builder.Services.ShouldNotContain(

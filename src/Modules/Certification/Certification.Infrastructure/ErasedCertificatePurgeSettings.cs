@@ -22,17 +22,19 @@ public sealed record ErasedCertificatePurgeSettings
 
     private static readonly TimeSpan MostInterval = TimeSpan.FromDays(7);
 
-    private ErasedCertificatePurgeSettings(TimeSpan interval) => Interval = interval;
+    private ErasedCertificatePurgeSettings()
+    {
+    }
 
     /// <summary>The time between two passes.</summary>
-    public TimeSpan Interval { get; }
+    public TimeSpan Interval { get; private init; } = DefaultInterval;
 
     public static ErasedCertificatePurgeSettings From(IConfiguration configuration)
     {
         Ensure.That(configuration).IsNotNull();
 
         var value = configuration[IntervalKey];
-        if (string.IsNullOrWhiteSpace(value)) return new ErasedCertificatePurgeSettings(DefaultInterval);
+        if (string.IsNullOrWhiteSpace(value)) return new ErasedCertificatePurgeSettings();
 
         if (!SettingDuration.TryParse(value, out var interval) || interval < LeastInterval || interval > MostInterval)
         {
@@ -40,7 +42,7 @@ public sealed record ErasedCertificatePurgeSettings
                 $"The setting {IntervalKey} is '{value}'; it accepts a duration from {Render(LeastInterval)} to {Render(MostInterval)}, or nothing for {Render(DefaultInterval)}.");
         }
 
-        return new ErasedCertificatePurgeSettings(interval);
+        return new ErasedCertificatePurgeSettings { Interval = interval };
     }
 
     private static string Render(TimeSpan duration) => duration.ToString("c", CultureInfo.InvariantCulture);

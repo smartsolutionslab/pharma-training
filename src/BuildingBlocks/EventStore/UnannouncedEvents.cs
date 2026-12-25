@@ -63,12 +63,13 @@ public static class UnannouncedEvents
         List<UnannouncedEvent> found = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            found.Add(new UnannouncedEvent(
+            var unannouncedEvent = new UnannouncedEvent(
                 reader.GetGuid(0),
                 reader.GetGuid(1),
                 reader.GetInt64(2),
                 reader.GetFieldValue<DateTimeOffset>(3),
-                reader.GetInt64(4)));
+                reader.GetInt64(4));
+            found.Add(unannouncedEvent);
         }
 
         return found;

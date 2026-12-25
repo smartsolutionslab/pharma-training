@@ -80,10 +80,11 @@ public class LearningSessionViewProjectionTests
         List<IDomainEvent> reopened = [.. Pending(session).Where(domainEvent => domainEvent is not ExhaustionNoted)];
         var before = LearningSessionViews.Project(reopened);
 
-        var after = LearningSessionViews.Project([.. reopened, new ExhaustionNoted(
+        IEnumerable<IDomainEvent> stream = [.. reopened, new ExhaustionNoted(
             session.Id,
             ExhaustionNotice.From(Guid.CreateVersion7()),
-            Now)]);
+            Now)];
+        var after = LearningSessionViews.Project(stream);
 
         after.Status.ShouldBe(before.Status);
         after.Chapters.Select(chapter => (chapter.ChapterId, chapter.ProgressPercent, chapter.Completed))

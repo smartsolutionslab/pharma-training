@@ -60,14 +60,16 @@ public class ErrorCodesExportTests
         var entries = Entries;
 
         entries.ShouldContain(new ErrorCatalogEntry("invalid-argument", 400, "The request is invalid."));
-        entries.ShouldContain(new ErrorCatalogEntry(
+        var expected = new ErrorCatalogEntry(
             "already-exists",
             409,
-            "Something with that name or key already exists."));
-        entries.ShouldContain(new ErrorCatalogEntry(
+            "Something with that name or key already exists.");
+        entries.ShouldContain(expected);
+        var expectedErrorCatalogEntry = new ErrorCatalogEntry(
             "concurrency-conflict",
             409,
-            "Another request changed the same data at the same time."));
+            "Another request changed the same data at the same time.");
+        entries.ShouldContain(expectedErrorCatalogEntry);
         entries.ShouldContain(new ErrorCatalogEntry("model-not-configured", 503, "The AI model is not configured."));
     }
 
@@ -80,10 +82,11 @@ public class ErrorCodesExportTests
     {
         var entries = Entries;
 
-        entries.ShouldContain(new ErrorCatalogEntry(
+        var expected = new ErrorCatalogEntry(
             "agents.invalid-input",
             400,
-            "The request is not a conversation the assistant can take."));
+            "The request is not a conversation the assistant can take.");
+        entries.ShouldContain(expected);
         entries.ShouldContain(new ErrorCatalogEntry("agents.not-found", 404, "There is no agent of that name."));
     }
 

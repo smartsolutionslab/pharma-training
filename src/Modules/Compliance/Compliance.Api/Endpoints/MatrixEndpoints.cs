@@ -46,7 +46,7 @@ public sealed class MatrixEndpoints : IEndpoint
         if (jobFunction is { } asked && !Enum.IsDefined(asked)) return Refused(AssignmentFailures.InvalidJobFunction());
 
         var query = new GetComplianceMatrix(
-            PharmacyId.From(id),
+            id.ToPharmacyId(),
             caller.Value,
             jobFunction?.ToDomain(),
             page ?? Page.First,

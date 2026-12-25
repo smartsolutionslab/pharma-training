@@ -85,10 +85,10 @@ public class TestDefinitionPublishedV2ConsumerTests
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
-        var read = claimChecks.Reads.ShouldHaveSingleItem();
-        read.Source.ShouldBe(new BlobUrl(published.Questions.ReadUrl, published.Questions.ExpiresAt));
-        read.Sha256.ShouldBe(published.Questions.Sha256);
-        read.Copy.ShouldBe(BlobName.From($"course-versions/{courseVersionId:D}/test-definition-{published.Questions.Sha256}.json"));
+        var (source, sha256, copy) = claimChecks.Reads.ShouldHaveSingleItem();
+        source.ShouldBe(new BlobUrl(published.Questions.ReadUrl, published.Questions.ExpiresAt));
+        sha256.ShouldBe(published.Questions.Sha256);
+        copy.ShouldBe(BlobName.From($"course-versions/{courseVersionId:D}/test-definition-{published.Questions.Sha256}.json"));
     }
 
     [Fact]

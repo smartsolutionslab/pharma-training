@@ -158,6 +158,12 @@ public class AssistantAnswersTests(AspireFixture aspire)
         Guid? pharmacy,
         CancellationToken cancellationToken)
     {
+        var json = new JsonObject
+        {
+            ["id"] = "message-1",
+            ["role"] = "user",
+            ["content"] = message,
+        };
         var run = new JsonObject
         {
             ["threadId"] = $"thread-{Guid.CreateVersion7():N}",
@@ -165,12 +171,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
             ["state"] = pharmacy is { } selected
                 ? new JsonObject { ["pharmacyId"] = selected.ToString() }
                 : [],
-            ["messages"] = new JsonArray(new JsonObject
-            {
-                ["id"] = "message-1",
-                ["role"] = "user",
-                ["content"] = message,
-            }),
+            ["messages"] = new JsonArray(json),
             ["tools"] = new JsonArray(),
             ["context"] = new JsonArray(),
             ["forwardedProps"] = new JsonObject(),
@@ -224,9 +225,10 @@ public class AssistantAnswersTests(AspireFixture aspire)
         CancellationToken cancellationToken)
     {
         var dueDate = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(30);
+        var payload = new { courseId = course.Id, personIds = new[] { course.Learner }, dueDate };
         using var response = await manager.PostAsJsonAsync(
             new Uri($"/compliance/pharmacies/{pharmacy}/assignments", UriKind.Relative),
-            new { courseId = course.Id, personIds = new[] { course.Learner }, dueDate },
+            payload,
             cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
@@ -307,6 +309,10 @@ public class AssistantAnswersTests(AspireFixture aspire)
     {
         var courseId = Guid.CreateVersion7();
         var title = $"Hygiene {Guid.CreateVersion7()}";
+        IReadOnlyList<SentChapter> chapters =
+        [
+            new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null),
+        ];
         var announcement = await CourseVersionClaimChecks.AnnouncedAsync(
             aspire,
             courseId,
@@ -315,7 +321,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
             title,
             24,
             null,
-            [new SentChapter(Guid.CreateVersion7(), 1, "Grundlagen", "Text", null, "# Grundlagen", null)],
+            chapters,
             Guid.CreateVersion7(),
             TimeProvider.System.GetUtcNow(),
             cancellationToken);

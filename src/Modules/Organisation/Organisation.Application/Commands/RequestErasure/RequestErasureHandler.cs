@@ -112,12 +112,13 @@ public sealed class RequestErasureHandler(
             cancellationToken) + 1;
         if (count > alerts.Threshold)
         {
-            await unitOfWork.PublishAsync(new ErasureAlertMailRequestedV1(
+            var erasureAlertMailRequested = new ErasureAlertMailRequestedV1(
                 erasure.Id.Value,
                 command.By.Value,
                 now.Value,
                 count,
-                alerts.Window));
+                alerts.Window);
+            await unitOfWork.PublishAsync(erasureAlertMailRequested);
         }
 
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);

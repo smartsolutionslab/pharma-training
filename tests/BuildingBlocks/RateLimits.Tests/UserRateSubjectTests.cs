@@ -27,7 +27,8 @@ public class UserRateSubjectTests
     public void Without_either_the_subject_is_empty()
     {
         UserRateSubject.Of(User(("name", "Emma Editor"))).ShouldBe(string.Empty);
-        UserRateSubject.Of(new ClaimsPrincipal(new ClaimsIdentity())).ShouldBe(string.Empty);
+        var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity());
+        UserRateSubject.Of(claimsPrincipal).ShouldBe(string.Empty);
     }
 
     private static ClaimsPrincipal User(params (string Type, string Value)[] claims) =>

@@ -47,11 +47,12 @@ public static class DispatcherTool
         Ensure.That(dispatcher).IsNotNull();
         Ensure.That(description).IsNotNullOrWhiteSpace();
 
-        return new ApprovalRequiredAIFunction(new UseCaseFunction(
+        var useCaseFunction = new UseCaseFunction(
             typeof(TCommand),
             dispatcher,
             description,
-            confirmed: true));
+            confirmed: true);
+        return new ApprovalRequiredAIFunction(useCaseFunction);
     }
 
     /// <summary>
@@ -157,7 +158,7 @@ public static class DispatcherTool
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.GetIndexParameters().Length == 0).OrderBy(property => property.MetadataToken))
         {
             var name = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
-            var propertyType = IsOption(property.PropertyType) ? property.PropertyType.GetGenericArguments()[0] : property.PropertyType;
+            var propertyType = OptionJsonConverterFactory.IsOption(property.PropertyType) ? property.PropertyType.GetGenericArguments()[0] : property.PropertyType;
             var parts = Parts(propertyType);
             if (parts.Length > 0 && parts.Any(HoldsOption))
             {
@@ -222,7 +223,7 @@ public static class DispatcherTool
     {
         if (!seen.Add(type)) return [];
 
-        if (IsOption(type)) return Within(type.GetGenericArguments()[0], seen);
+        if (OptionJsonConverterFactory.IsOption(type)) return Within(type.GetGenericArguments()[0], seen);
 
         if (Nullable.GetUnderlyingType(type) is { } underlying) return Within(underlying, seen);
 
@@ -256,11 +257,9 @@ public static class DispatcherTool
         Type type,
         HashSet<Type> seen) =>
         seen.Add(type)
-        && (IsOption(type)
+        && (OptionJsonConverterFactory.IsOption(type)
             || (type.IsGenericType && type.GetGenericArguments().Any(argument => HoldsOption(argument, seen)))
             || Parts(type).Any(element => HoldsOption(element, seen)));
-
-    private static bool IsOption(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>);
 
     /// <summary>A type of the project's own, whose properties a tool's schema describes too.</summary>
     private static bool IsOwn(Type type) =>

@@ -172,9 +172,10 @@ public class TalkToTheAssistantTests
         courseContent.SearchAsync("Wie lagere ich Insulin?", Arg.Any<CancellationToken>())
             .Returns(Result<AssistantCourseContentDto, ApiError>.Success(new AssistantCourseContentDto([passage])));
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<SearchCourseContent>());
-        using var model = new RecordingChatClient(new ToolCallingChatClient(
+        var toolCallingChatClient = new ToolCallingChatClient(
             "search_course_content",
-            new Dictionary<string, object?> { ["question"] = "Wie lagere ich Insulin?" }));
+            new Dictionary<string, object?> { ["question"] = "Wie lagere ich Insulin?" });
+        using var model = new RecordingChatClient(toolCallingChatClient);
         await using var services = Services(model, courseContent);
         var state = State($$"""{ "pharmacyId": "{{pharmacy:D}}", "note": "{{Note}}" }""");
 
@@ -249,7 +250,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("search_course_content");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
     }
 
@@ -309,7 +310,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("list_my_open_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await myAssignments.DidNotReceiveWithAnyArgs().ListOpenCoursesAsync(
             default,
             default!,
@@ -326,14 +327,14 @@ public class TalkToTheAssistantTests
             Guid.CreateVersion7(),
             "Kühlkette in der Apotheke",
             new DateOnly(2026, 11, 30));
+        IReadOnlyList<AssistantOverdueMemberDto> assistantOverdueMemberDtos =
+        [
+            new AssistantOverdueMemberDto("Anna Berger", [course]),
+        ];
         AssistantTeamOverdueDto overdue = new(
             1,
             4,
-            new PagedResult<AssistantOverdueMemberDto>(
-                [new AssistantOverdueMemberDto("Anna Berger", [course])],
-                2,
-                1,
-                10));
+            new PagedResult<AssistantOverdueMemberDto>(assistantOverdueMemberDtos, 2, 1, 10));
         var teamCompliance = Substitute.For<ITeamCompliance>();
         teamCompliance.ListOverdueCoursesAsync(
                 pharmacy,
@@ -384,7 +385,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("list_team_overdue_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await teamCompliance.DidNotReceiveWithAnyArgs().ListOverdueCoursesAsync(
             default,
             default!,
@@ -437,7 +438,7 @@ public class TalkToTheAssistantTests
 
         model.Offered[0].ShouldContain("list_courses");
         var result = updates.SelectMany(update => update.Contents).OfType<FunctionResultContent>().Single().Result;
-        result?.ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
+        result.ShouldNotBeNull().ToString().ShouldNotBeNull().ShouldStartWith("Refused: ");
         await courseCatalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(
             default!,
             default!,
@@ -469,16 +470,15 @@ public class TalkToTheAssistantTests
         var courseCatalog = Substitute.For<ICourseCatalog>();
         var assignments = Substitute.For<ICourseAssignments>();
         using var caller = AgentCaller.SignedIn("developer", AgentCaller.Sending<AssignCourse>());
-        var model = new ToolCallingChatClient(
-            "assign_course",
-            new Dictionary<string, object?>
-            {
-                ["pharmacy"] = pharmacy.ToString(),
-                ["courseTitle"] = "Hygiene",
-                ["learners"] = learners,
-                ["dueDate"] = "2027-01-31",
-                ["recurrenceMonths"] = null,
-            });
+        var arguments = new Dictionary<string, object?>
+        {
+            ["pharmacy"] = pharmacy.ToString(),
+            ["courseTitle"] = "Hygiene",
+            ["learners"] = learners,
+            ["dueDate"] = "2027-01-31",
+            ["recurrenceMonths"] = null,
+        };
+        var model = new ToolCallingChatClient("assign_course", arguments);
         await using var services = Services(
             model,
             courseCatalog: courseCatalog,
@@ -575,8 +575,9 @@ public class TalkToTheAssistantTests
     {
         await using var scope = services.CreateAsyncScope();
         var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
+        IReadOnlyList<ChatMessage> messages = [new ChatMessage(ChatRole.User, message)];
         var result = await dispatcher.QueryAsync(
-            TalkToTheAssistant.Start([new ChatMessage(ChatRole.User, message)], state),
+            TalkToTheAssistant.Start(messages, state),
             cancellationToken);
 
         result.IsSuccess.ShouldBeTrue();

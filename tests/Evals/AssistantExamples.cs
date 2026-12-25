@@ -1,3 +1,4 @@
+using System.Globalization;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application;
 using SmartSolutionsLab.PharmaTraining.Modules.Assistant.Application.DTOs;
 
@@ -146,12 +147,12 @@ public static class AssistantExamples
     /// <summary>The team members of <see cref="Pharmacy"/> with overdue courses, as the fake Compliance answers them.</summary>
     public static IReadOnlyList<AssistantOverdueMemberDto> OverdueMembers { get; } =
     [
-        new("Anna Berger", [new(Guid.CreateVersion7(), "Hygiene in der Apotheke", new DateOnly(2026, 11, 15))]),
+        new("Anna Berger", [Overdue("Hygiene in der Apotheke", "2026-11-15")]),
         new(
             "Jonas Weber",
             [
-                new(Guid.CreateVersion7(), "Betäubungsmittel in der Apotheke", new DateOnly(2026, 10, 31)),
-                new(Guid.CreateVersion7(), "Arzneimittelfälschungen erkennen", new DateOnly(2026, 11, 30)),
+                Overdue("Betäubungsmittel in der Apotheke", "2026-10-31"),
+                Overdue("Arzneimittelfälschungen erkennen", "2026-11-30"),
             ]),
     ];
 
@@ -243,6 +244,14 @@ public static class AssistantExamples
         string courseTitle,
         string chapterTitle,
         string text) => new(Guid.CreateVersion7(), Guid.CreateVersion7(), courseTitle, chapterTitle, text);
+
+    private static AssistantOverdueCourseDto Overdue(
+        string courseTitle,
+        string dueDate) =>
+        new(
+            Guid.CreateVersion7(),
+            courseTitle,
+            DateOnly.ParseExact(dueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture));
 
     private static string PassagesContext(IReadOnlyList<AssistantCoursePassageDto> passages) => string.Join(
         '\n',

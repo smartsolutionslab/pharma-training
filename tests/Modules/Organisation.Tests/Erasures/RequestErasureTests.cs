@@ -108,12 +108,12 @@ public class RequestErasureTests
         requested.IsSuccess.ShouldBeTrue();
         first.Membership(inFirst).Status.ShouldBe(MembershipStatus.Ended);
         second.Membership(inSecond).Status.ShouldBe(MembershipStatus.Ended);
-        store.Published.OfType<MembershipEndedV1>().ShouldBe(
-            [
-                new MembershipEndedV1(inFirst.Value, person.Value, first.Id.Value, Start),
-                new MembershipEndedV1(inSecond.Value, person.Value, second.Id.Value, Start),
-            ],
-            ignoreOrder: true);
+        IEnumerable<MembershipEndedV1> expected =
+        [
+            new MembershipEndedV1(inFirst.Value, person.Value, first.Id.Value, Start),
+            new MembershipEndedV1(inSecond.Value, person.Value, second.Id.Value, Start),
+        ];
+        store.Published.OfType<MembershipEndedV1>().ShouldBe(expected, ignoreOrder: true);
         store.Commits.ShouldBe(1);
     }
 
@@ -485,7 +485,7 @@ public class RequestErasureTests
     public async Task The_threshold_and_window_come_from_the_settings()
     {
         var window = TimeSpan.FromMinutes(10);
-        var settings = new ErasureAlertSettings(2, window, Option<EmailAddress>.None);
+        var settings = new ErasureAlertSettings { Threshold = 2, Window = window };
         ErasuresBy(Support, 3, Start.AddMinutes(-11));
         ErasuresBy(Support, 1, Start.AddMinutes(-9));
 

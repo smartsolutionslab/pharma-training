@@ -40,7 +40,8 @@ var indexLockTimeout = IndexLockTimeout.From(builder.Configuration);
 var database = builder.Configuration.GetConnectionString("database")
     ?? throw new InvalidOperationException("Connection string 'database' is missing; the AppHost gives the administrator's for the module's database.");
 var administrator = AdministratorSession.Pinned(database);
-builder.Configuration.AddInMemoryCollection([new("ConnectionStrings:database", administrator)]);
+IEnumerable<KeyValuePair<string, string?>> initialData = [new("ConnectionStrings:database", administrator)];
+builder.Configuration.AddInMemoryCollection(initialData);
 var application = builder.Configuration.GetConnectionString("application");
 var infrastructure = Assembly.LoadFrom(Path.Combine(
     AppContext.BaseDirectory,

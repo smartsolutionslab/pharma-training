@@ -37,7 +37,7 @@ public sealed class AzureStoredBlobs : IStoredBlobs
             var properties = (await container.Value.GetBlobClient(name.Value).GetPropertiesAsync(cancellationToken: cancellationToken)).Value;
             // A copy is told by its source or id, not its status: a blob put directly reports a status too (Azurite: Pending).
             var isCopy = properties.CopySource is not null || !string.IsNullOrEmpty(properties.CopyId);
-            return Option<StoredBlob>.Some(new StoredBlob(
+            var storedBlob = new StoredBlob(
                 name,
                 properties.ContentType ?? string.Empty,
                 properties.ContentLength,
@@ -45,7 +45,8 @@ public sealed class AzureStoredBlobs : IStoredBlobs
                 ETag: properties.ETag.ToString(),
                 IsCopy: isCopy,
                 ContentDisposition: NullIfBlank(properties.ContentDisposition),
-                ContentEncoding: NullIfBlank(properties.ContentEncoding)));
+                ContentEncoding: NullIfBlank(properties.ContentEncoding));
+            return Option<StoredBlob>.Some(storedBlob);
         }
         catch (RequestFailedException failed) when (failed.ErrorCode == BlobErrorCode.BlobNotFound)
         {

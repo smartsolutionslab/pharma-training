@@ -41,15 +41,14 @@ public class LostRaceTests
     [Fact]
     public async Task A_replaced_chapter_that_lost_the_race_is_told_the_version_changed()
     {
+        var replaceTextChapter = new ReplaceTextChapter(
+            version.Id,
+            chapter,
+            ChapterTitle.From("Neu"),
+            MarkdownText.From("Neu."),
+            Author);
         var replaced = await new ReplaceTextChapterHandler(store, lostRace)
-            .HandleAsync(
-                new ReplaceTextChapter(
-                    version.Id,
-                    chapter,
-                    ChapterTitle.From("Neu"),
-                    MarkdownText.From("Neu."),
-                    Author),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(replaceTextChapter, TestContext.Current.CancellationToken);
 
         ShouldBeChanged(replaced.Error);
     }
@@ -61,15 +60,14 @@ public class LostRaceTests
         var file = AddFileChapterTests.IssuedName(version.Id, ".pdf");
         blobs.Upload(file, "application/pdf", 1024);
 
+        var addFileChapter = new AddFileChapter(
+            version.Id,
+            ChapterTitle.From("Neu"),
+            ChapterKind.Pdf,
+            BlobReference.From(file),
+            null);
         var added = await new AddFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
-            .HandleAsync(
-                new AddFileChapter(
-                    version.Id,
-                    ChapterTitle.From("Neu"),
-                    ChapterKind.Pdf,
-                    BlobReference.From(file),
-                    null),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(addFileChapter, TestContext.Current.CancellationToken);
 
         added.IsFailure.ShouldBeTrue();
         ShouldBeChanged(added.Error);
@@ -82,17 +80,16 @@ public class LostRaceTests
         var file = AddFileChapterTests.IssuedName(version.Id, ".mp4");
         blobs.Upload(file, "video/mp4", 1024);
 
+        var replaceFileChapter = new ReplaceFileChapter(
+            version.Id,
+            chapter,
+            ChapterTitle.From("Neu"),
+            ChapterKind.Video,
+            BlobReference.From(file),
+            VideoDuration.From(90),
+            Author);
         var replaced = await new ReplaceFileChapterHandler(store, lostRace, blobs, new FakePdfTextExtractor())
-            .HandleAsync(
-                new ReplaceFileChapter(
-                    version.Id,
-                    chapter,
-                    ChapterTitle.From("Neu"),
-                    ChapterKind.Video,
-                    BlobReference.From(file),
-                    VideoDuration.From(90),
-                    Author),
-                TestContext.Current.CancellationToken);
+            .HandleAsync(replaceFileChapter, TestContext.Current.CancellationToken);
 
         replaced.IsFailure.ShouldBeTrue();
         ShouldBeChanged(replaced.Error);

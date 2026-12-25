@@ -30,7 +30,8 @@ public class TestBlueprintMappingsTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -44,7 +45,8 @@ public class TestBlueprintMappingsTests
         var version = Published();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, new FakeBlobUrls(new FakeTimeProvider())).HandleAsync(
+        var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
+        var read = await new GetCourseVersionHandler(store, fakeBlobUrls).HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 

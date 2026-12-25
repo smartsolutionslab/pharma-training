@@ -34,7 +34,7 @@ public sealed class TestDraftEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new ApplyAiTestDraft(CourseVersionId.From(id)),
+                    new ApplyAiTestDraft(id.ToCourseVersionId()),
                     cancellationToken)).ToHttpResult();
             })
         .RequireAuthorization(EditorialPolicyNames.Edit)

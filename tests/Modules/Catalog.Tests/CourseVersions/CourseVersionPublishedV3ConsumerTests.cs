@@ -77,10 +77,10 @@ public class CourseVersionPublishedV3ConsumerTests
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 
-        var read = claimChecks.Reads.ShouldHaveSingleItem();
-        read.Source.ShouldBe(new BlobUrl(published.Content.ReadUrl, published.Content.ExpiresAt));
-        read.Sha256.ShouldBe(published.Content.Sha256);
-        read.Copy.ShouldBe(BlobName.From($"course-versions/{courseVersionId:D}/content-{published.Content.Sha256}.json"));
+        var (source, sha256, copy) = claimChecks.Reads.ShouldHaveSingleItem();
+        source.ShouldBe(new BlobUrl(published.Content.ReadUrl, published.Content.ExpiresAt));
+        sha256.ShouldBe(published.Content.Sha256);
+        copy.ShouldBe(BlobName.From($"course-versions/{courseVersionId:D}/content-{published.Content.Sha256}.json"));
     }
 
     [Fact]
@@ -302,12 +302,11 @@ public class CourseVersionPublishedV3ConsumerTests
         ChapterKindV1 sent,
         ChapterKind stored)
     {
-        var published = Publish(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            1,
-            "Hygiene",
-            [new CourseChapterV1(Guid.CreateVersion7(), 1, "Kapitel", sent, null, null, null)]);
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(Guid.CreateVersion7(), 1, "Kapitel", sent, null, null, null),
+        ];
+        var published = Publish(Guid.CreateVersion7(), Guid.CreateVersion7(), 1, "Hygiene", chapters);
 
         await Consumer().HandleAsync(published, TestContext.Current.CancellationToken);
 

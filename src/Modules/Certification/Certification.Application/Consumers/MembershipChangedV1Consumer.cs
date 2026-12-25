@@ -37,7 +37,7 @@ public sealed partial class MembershipChangedV1Consumer(
 
         // Held and checked as MembershipStartedV1Consumer does (#115): an erased person's change is dropped, and an
         // erasure running at the same time either commits first (and this finds the tombstone) or waits.
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -45,14 +45,14 @@ public sealed partial class MembershipChangedV1Consumer(
             return;
         }
 
-        var membership = MembershipId.From(message.MembershipId);
-        var version = MembershipVersion.From(message.Version);
+        var membership = message.ToMembershipId();
+        var version = message.ToMembershipVersion();
         if (await memberships.HasChangeAsync(membership, version, cancellationToken)) return;
 
         memberships.Add(MembershipChange.Of(
             membership,
             person,
-            PharmacyId.From(message.PharmacyId),
+            message.ToPharmacyId(),
             version,
             OrganisationRoles.ToRole(message.Role)));
         await unitOfWork.CommitAsync(cancellationToken);

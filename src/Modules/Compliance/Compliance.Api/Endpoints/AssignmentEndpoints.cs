@@ -76,16 +76,16 @@ public sealed class AssignmentEndpoints : IEndpoint
         if (request.DueDate is not { } dueDate) return Refused(AssignmentFailures.DueDateMissing());
 
         RecurrenceInterval? recurrence = null;
-        if (request.RecurrenceMonths is { } months && !RecurrenceInterval.TryFrom(months, out recurrence))
+        if (request.RecurrenceMonths is { } months && !months.TryToRecurrenceInterval(out recurrence))
         {
             return Refused(AssignmentFailures.InvalidRecurrence());
         }
 
         var command = new AssignCourse(
-            PharmacyId.From(id),
-            CourseId.From(courseId),
-            [.. request.PersonIds.Select(PersonId.From)],
-            DueDate.From(dueDate),
+            id.ToPharmacyId(),
+            courseId.ToCourseId(),
+            [.. request.PersonIds.Select(each => each.ToPersonId())],
+            dueDate.ToDueDate(),
             recurrence,
             caller.Value);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();

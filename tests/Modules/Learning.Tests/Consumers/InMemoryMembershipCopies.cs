@@ -60,12 +60,16 @@ internal sealed class InMemoryMembershipCopies : IMembershipCopies, IErasedPerso
 
     public Task<PersonMemberships> OfPersonAsync(
         PersonId person,
-        CancellationToken cancellationToken) =>
-        Task.FromResult(new PersonMemberships(
+        CancellationToken cancellationToken)
+    {
+        var personMemberships = new PersonMemberships(
             person,
             [.. Members.Where(member => member.PersonId == person.Value)],
             [.. Changes.Where(change => change.PersonId == person.Value)],
-            [.. Endings.Where(ending => ending.PersonId == person.Value)]));
+            [.. Endings.Where(ending => ending.PersonId == person.Value)]);
+
+        return Task.FromResult(personMemberships);
+    }
 
     public Task HoldAsync(
         PersonId person,

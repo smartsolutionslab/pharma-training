@@ -45,7 +45,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         Ensure.That(message.Content.ReadUrl).IsNotNull();
         Ensure.That(message.Content.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
-        if (await versions.ExistsAsync(CourseVersionId.From(message.CourseVersionId), cancellationToken)) return;
+        if (await versions.ExistsAsync(message.ToCourseVersionId(), cancellationToken)) return;
 
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Content.ReadUrl, message.Content.ExpiresAt),
@@ -115,7 +115,7 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
-        versions.Add(new CourseVersionCopy
+        var courseVersionCopy = new CourseVersionCopy
         {
             Id = message.CourseVersionId,
             CourseId = message.CourseId,
@@ -128,7 +128,8 @@ public sealed partial class CourseVersionPublishedV3Consumer(
                 Kind = KindOf(chapter.Kind),
                 VideoDurationSeconds = chapter.VideoDurationSeconds,
             })],
-        });
+        };
+        versions.Add(courseVersionCopy);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

@@ -20,14 +20,17 @@ public sealed class FakeMailpit(FakeTimeProvider time)
     public void Deliver(
         string to,
         string subject,
-        string text) =>
-        // A tick apart, so the newest mail is newest even when the clock stands still.
-        mails.Add(new CaughtMail(
+        string text)
+    {
+        var caughtMail = new CaughtMail(
             Guid.CreateVersion7().ToString("N")[..22],
             to,
             subject,
             text,
-            time.GetUtcNow().AddTicks(mails.Count)));
+            time.GetUtcNow().AddTicks(mails.Count));
+
+        mails.Add(caughtMail);
+    }
 
     internal FakeAnswer Handle(HttpRequestMessage request)
     {
@@ -58,9 +61,14 @@ public sealed class FakeMailpit(FakeTimeProvider time)
         if (request.Method == HttpMethod.Get && FakeRoute.TryMatch("/api/v1/message/{id}", path, out var values))
         {
             var mail = mails.SingleOrDefault(each => each.Id == values["id"]);
-            return new FakeAnswer("/api/v1/message/{id}", null, mail is null
-                ? new HttpResponseMessage(HttpStatusCode.NotFound)
-                : Json(new { ID = mail.Id, Created = mail.Created, Subject = mail.Subject, Text = mail.Text, To = new[] { new { Name = string.Empty, Address = mail.To } } }));
+            if (mail is null)
+            {
+                return new FakeAnswer("/api/v1/message/{id}", null, new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
+
+            var recipients = new[] { new { Name = string.Empty, Address = mail.To } };
+            var message = new { ID = mail.Id, Created = mail.Created, Subject = mail.Subject, Text = mail.Text, To = recipients };
+            return new FakeAnswer("/api/v1/message/{id}", null, Json(message));
         }
 
         return new FakeAnswer(string.Empty, null, FakeResponses.Unscripted(request));

@@ -40,7 +40,7 @@ public sealed class MemberEndpoints : IEndpoint
                 }
 
                 var query = new ListPharmacyMembers(
-                    PharmacyId.From(id),
+                    id.ToPharmacyId(),
                     person.Value,
                     page ?? Page.First,
                     pageSize ?? PageSize.Default);
@@ -64,7 +64,7 @@ public sealed class MemberEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
-                var command = new EndMembership(PharmacyId.From(id), MembershipId.From(membershipId), person.Value);
+                var command = new EndMembership(id.ToPharmacyId(), membershipId.ToMembershipId(), person.Value);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization();
 
@@ -97,8 +97,8 @@ public sealed class MemberEndpoints : IEndpoint
                 }
 
                 var command = new ChangeMembership(
-                    PharmacyId.From(id),
-                    MembershipId.From(membershipId),
+                    id.ToPharmacyId(),
+                    membershipId.ToMembershipId(),
                     person.Value,
                     request.JobFunction.ToDomain(),
                     request.Role.ToDomain());

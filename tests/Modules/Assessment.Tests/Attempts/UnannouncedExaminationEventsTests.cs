@@ -59,9 +59,10 @@ public class UnannouncedExaminationEventsTests
     public async Task A_database_failure_Marten_wraps_while_a_lock_is_loaded_arrives_as_the_DbException_it_wraps()
     {
         var dropped = new NpgsqlException("Exception while reading from stream", new EndOfStreamException());
-        var finder = new UnannouncedExhaustions(StoreThatFailsWith(new MartenCommandException(
+        var martenCommandException = new MartenCommandException(
             new NpgsqlCommand("select data from mt_events"),
-            dropped)));
+            dropped);
+        var finder = new UnannouncedExhaustions(StoreThatFailsWith(martenCommandException));
 
         var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
             Found(),
@@ -74,9 +75,10 @@ public class UnannouncedExaminationEventsTests
     public async Task A_database_failure_Marten_wraps_while_a_failure_is_loaded_arrives_as_the_DbException_it_wraps()
     {
         var dropped = new NpgsqlException("Exception while reading from stream", new EndOfStreamException());
-        var finder = new UnannouncedTestFailures(StoreThatFailsWith(new MartenCommandException(
+        var martenCommandException = new MartenCommandException(
             new NpgsqlCommand("select data from mt_events"),
-            dropped)));
+            dropped);
+        var finder = new UnannouncedTestFailures(StoreThatFailsWith(martenCommandException));
 
         var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
             Found(),

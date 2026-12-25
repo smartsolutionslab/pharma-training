@@ -63,11 +63,12 @@ public sealed class ListMyAssignmentsHandler(
 
         List<MyAssignment> page = [.. rows.Skip(query.Page.Skip(query.PageSize)).Take(query.PageSize.Value)];
         var thumbnailUrls = await SignThumbnailsAsync(page, cancellationToken);
-        return Success(new PagedResult<ComplianceMyAssignmentDto>(
+        var pagedResult = new PagedResult<ComplianceMyAssignmentDto>(
             [.. page.Select(row => row.ToDto(thumbnailUrls.GetValueOrDefault(row.LatestVersion)))],
             rows.Count,
             query.Page.Value,
-            query.PageSize.Value));
+            query.PageSize.Value);
+        return Success(pagedResult);
     }
 
     /// <summary>A read URL per latest version on the page whose thumbnail is recorded: a row means the copy is there.</summary>

@@ -26,12 +26,12 @@ internal sealed class KeycloakUsers(
         CancellationToken cancellationToken)
     {
         var password = settings.PasswordOf(user.Username);
-        var found = await SendAsync(
+        var (body, _) = await SendAsync(
             HttpMethod.Get,
             $"/users?username={Uri.EscapeDataString(user.Username)}&exact=true",
             null,
             cancellationToken);
-        var existing = (found.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
+        var existing = (body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
             each,
             "username") == user.Username);
         string id;
@@ -41,8 +41,8 @@ internal sealed class KeycloakUsers(
             var representation = Representation(user);
             representation["username"] = user.Username;
             representation["credentials"] = new JsonArray(Credential(password));
-            var answer = await SendAsync(HttpMethod.Post, "/users", representation, cancellationToken);
-            id = answer.Location?.AbsolutePath.Split('/')[^1] ?? throw new SeedingException($"Creating {user.Username} answered without its location.");
+            var (_, location) = await SendAsync(HttpMethod.Post, "/users", representation, cancellationToken);
+            id = location?.AbsolutePath.Split('/')[^1] ?? throw new SeedingException($"Creating {user.Username} answered without its location.");
             // Keycloak gives a new user the realm's default required actions (the development realm's VERIFY_EMAIL among
             // them), whatever the representation says; they are cleared below, or the login form would never redirect.
             existing = (await SendAsync(HttpMethod.Get, $"/users/{id}", null, cancellationToken)).Body;
@@ -68,17 +68,21 @@ internal sealed class KeycloakUsers(
 
         if (user.RealmRole is { } role)
         {
-            var held = await SendAsync(HttpMethod.Get, $"/users/{id}/role-mappings/realm", null, cancellationToken);
-            if (!((held.Body as JsonArray)?.OfType<JsonNode>().Any(each => Json.Text(each, "name") == role) ?? false))
+            var (held, _) = await SendAsync(
+                HttpMethod.Get,
+                $"/users/{id}/role-mappings/realm",
+                null,
+                cancellationToken);
+            if (!((held as JsonArray)?.OfType<JsonNode>().Any(each => Json.Text(each, "name") == role) ?? false))
             {
                 // Read from the roles the user may still be given, which manage-users answers alone; reading the role by
                 // name would ask view-realm too, which staging's demo-seeder client does not hold (as X1's x1Users.ts).
-                var available = await SendAsync(
+                var (available, _) = await SendAsync(
                     HttpMethod.Get,
                     $"/users/{id}/role-mappings/realm/available",
                     null,
                     cancellationToken);
-                var definition = (available.Body as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
+                var definition = (available as JsonArray)?.OfType<JsonNode>().FirstOrDefault(each => Json.Text(
                     each,
                     "name") == role)
                     ?? throw new SeedingException($"The realm role {role} cannot be given to {user.Username}.");

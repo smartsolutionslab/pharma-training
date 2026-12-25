@@ -106,28 +106,25 @@ public class AgentRunHistoryTests
         CancellationToken cancellationToken)
     {
         using var http = new HttpClient(wire, disposeHandler: false);
-        using var model = new OpenAIClient(
-            new ApiKeyCredential("not-a-key"),
-            new OpenAIClientOptions
-            {
-                Endpoint = new Uri("http://model.test/openai/v1/"),
-                Transport = new HttpClientPipelineTransport(http),
-                RetryPolicy = new ClientRetryPolicy(0),
-            })
+        var openAIClientOptions = new OpenAIClientOptions
+        {
+            Endpoint = new Uri("http://model.test/openai/v1/"),
+            Transport = new HttpClientPipelineTransport(http),
+            RetryPolicy = new ClientRetryPolicy(0),
+        };
+        using var model = new OpenAIClient(new ApiKeyCredential("not-a-key"), openAIClientOptions)
             .GetChatClient("gpt-5-mini")
             .AsIChatClient();
         var agent = model.AsAIAgent(instructions: "You help with the words of a text.", name: "assistant");
 
-        var conversations = AgentConversations.From([new AgentConversation(
-            "assistant",
-            typeof(IAgentConversation),
-            (messages, state) =>
-            {
-                var query = Substitute.For<IAgentConversation>();
-                query.Messages.Returns(messages);
-                query.State.Returns(state);
-                return query;
-            })]);
+        IReadOnlyList<AgentConversation> registered =
+        [
+            new AgentConversation(
+                "assistant",
+                typeof(IAgentConversation),
+                (messages, state) => { var query = Substitute.For<IAgentConversation>(); query.Messages.Returns(messages); query.State.Returns(state); return query; }),
+        ];
+        var conversations = AgentConversations.From(registered);
         var dispatcher = Substitute.For<IDispatcher>();
         dispatcher
             .QueryAsync(

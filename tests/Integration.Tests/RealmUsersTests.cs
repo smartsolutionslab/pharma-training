@@ -163,7 +163,7 @@ public partial class RealmUsersTests(AspireFixture aspire)
         var action = FormAction().Match(page);
         action.Success.ShouldBeTrue($"no registration form in: {page}");
 
-        using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["firstName"] = "Ina",
             ["lastName"] = "Invitee",
@@ -171,7 +171,8 @@ public partial class RealmUsersTests(AspireFixture aspire)
             ["username"] = username,
             ["password"] = username,
             ["password-confirm"] = username,
-        });
+        };
+        using var fields = new FormUrlEncodedContent(entries);
         return await browser.PostAsync(
             new Uri(WebUtility.HtmlDecode(action.Groups["action"].Value)),
             fields,
@@ -203,13 +204,14 @@ public partial class RealmUsersTests(AspireFixture aspire)
         CancellationToken cancellationToken)
     {
         using var identity = new HttpClient { BaseAddress = aspire.App.GetEndpoint("keycloak", "http") };
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = WebClient,
             ["username"] = username,
             ["password"] = username,
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
         return await identity.PostAsync(
             new Uri("/realms/pharma-training/protocol/openid-connect/token", UriKind.Relative),
             form,

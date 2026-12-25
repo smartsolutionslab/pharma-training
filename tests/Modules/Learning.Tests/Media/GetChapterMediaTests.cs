@@ -62,11 +62,12 @@ public class GetChapterMediaTests
             TestContext.Current.CancellationToken);
 
         var expected = UrlFor(name);
-        media.Value.ShouldBe(new LearningMediaUrlDto(
+        var expectedLearningMediaUrlDto = new LearningMediaUrlDto(
             expected.Url,
             expected.ExpiresAt,
             "application/pdf",
-            LearningChapterKind.Pdf));
+            LearningChapterKind.Pdf);
+        media.Value.ShouldBe(expectedLearningMediaUrlDto);
         await stored.Received(1).FindAsync(name, Arg.Any<CancellationToken>());
         await urls.Received(1).CreateReadUrlAsync(
             name,

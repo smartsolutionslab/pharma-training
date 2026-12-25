@@ -14,14 +14,8 @@ namespace SmartSolutionsLab.PharmaTraining.Evals;
 /// </summary>
 public static class TestDraftExamples
 {
-    private static readonly Timestamp ApprovedAt = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.Zero));
+    private static readonly Timestamp ApprovedAt =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
     private static readonly ReviewerName ApproversName = ReviewerName.From("Emma Editor");
 
@@ -73,7 +67,7 @@ public static class TestDraftExamples
                 Text(
                     "Kennzeichnung von Gefahrstoffen",
                     "Gefahrstoffe tragen GHS-Piktogramme und H- und P-Sätze. Ein Standgefäß mit Gefahrstoff wird mit dem Namen des Stoffes, den Piktogrammen und dem Signalwort gekennzeichnet."),
-                new FileChapter(
+                File(
                     "Sicherheitsdatenblatt Ethanol",
                     "chapters/sicherheitsdatenblatt-ethanol.pdf",
                     ChapterKind.Pdf),
@@ -106,7 +100,7 @@ public static class TestDraftExamples
                 Pdf(
                     "Arbeitsanweisung Lagerung",
                     "Apotheke am Markt · Arbeitsanweisung\nLagerung von Zytostatika\nZytostatika werden in einem gekennzeichneten, abschließbaren Schrank getrennt von anderen Arzneimitteln gela-\ngert. Bruchgefährdete Behältnisse stehen in bruchsicheren Auffangschalen.\nSeite 1\n\nApotheke am Markt · Arbeitsanweisung\nDer Schrank trägt das Warnzeichen für giftige Stoffe. Nur unterwiesene Mitarbeitende entnehmen Zytostatika; jede Entnahme wird im Lagerbuch eingetragen.\nSeite 2"),
-                new FileChapter("Lehrvideo: Spill-Kit anwenden", "chapters/lehrvideo-spill-kit.mp4", ChapterKind.Video),
+                File("Lehrvideo: Spill-Kit anwenden", "chapters/lehrvideo-spill-kit.mp4", ChapterKind.Video),
                 Text(
                     "Wareneingang von Zytostatika",
                     "Zytostatika werden beim Wareneingang mit Handschuhen ausgepackt. Eine beschädigte Umverpackung wird nicht geöffnet, sondern im Abzug kontrolliert und der Schaden dem Großhandel gemeldet."),
@@ -149,6 +143,11 @@ public static class TestDraftExamples
     private static PdfChapter Pdf(
         string title,
         string text) => new(title, text);
+
+    private static FileChapter File(
+        string title,
+        string blob,
+        ChapterKind kind) => new(title, blob, kind);
 
     /// <summary>A chapter of an example's course, in the version's order.</summary>
     private abstract record ExampleChapter(string Title)

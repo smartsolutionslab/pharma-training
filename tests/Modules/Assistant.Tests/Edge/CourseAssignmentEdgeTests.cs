@@ -70,7 +70,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         query["page"].ToString().ShouldBe("2");
         query["pageSize"].ToString().ShouldBe("100");
         request.Authorization.ShouldBe("Bearer " + CallerToken, "Compliance decides whether the caller may assign");
-        result.Value.Items.ShouldBe([new PharmacyMember(anna, "Anna Schmidt")]);
+        IReadOnlyList<PharmacyMember> expected = [new PharmacyMember(anna, "Anna Schmidt")];
+        result.Value.Items.ShouldBe(expected);
         result.Value.TotalCount.ShouldBe(101);
         result.Value.Page.ShouldBe(2);
         result.Value.PageSize.ShouldBe(100);
@@ -132,7 +133,8 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
         root.GetProperty("dueDate").GetString().ShouldBe("2027-01-31");
         root.GetProperty("recurrenceMonths").GetInt32().ShouldBe(12);
         result.Value.Assigned.ShouldBe([anna]);
-        result.Value.Refused.ShouldBe([new RefusedPerson(ben, "compliance.learner-already-assigned")]);
+        IReadOnlyList<RefusedPerson> expected = [new RefusedPerson(ben, "compliance.learner-already-assigned")];
+        result.Value.Refused.ShouldBe(expected);
     }
 
     [Fact]
@@ -314,11 +316,12 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             lock (Requests)
             {
-                Requests.Add(new SentRequest(
+                var sentRequest = new SentRequest(
                     request.Method,
                     request.RequestUri!,
                     request.Headers.Authorization?.ToString(),
-                    body));
+                    body);
+                Requests.Add(sentRequest);
             }
 
             var contentType = answer.Status is HttpStatusCode.OK ? "application/json" : "application/problem+json";

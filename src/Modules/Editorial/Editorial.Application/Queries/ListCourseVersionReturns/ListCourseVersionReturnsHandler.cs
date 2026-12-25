@@ -23,10 +23,11 @@ public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions
         if (!found.HasValue) return Failure(CourseVersionFailures.NotFound(query.Version));
 
         var page = found.Value;
-        return Success(new PagedResult<EditorialCourseVersionReturnDto>(
+        var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
             [.. page.Items.Select(record => record.ToDto())],
             page.TotalCount,
             page.Page,
-            page.PageSize));
+            page.PageSize);
+        return Success(pagedResult);
     }
 }

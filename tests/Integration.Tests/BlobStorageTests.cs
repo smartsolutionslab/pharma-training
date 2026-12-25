@@ -353,13 +353,14 @@ public class BlobStorageTests(AspireFixture aspire)
         uploaded.HasValue.ShouldBeTrue("the uploaded blob is found");
         uploaded.Value.IsCopy.ShouldBeFalse("a blob put directly is no copy");
         copied.HasValue.ShouldBeTrue("the copied blob is found");
-        copied.Value.ShouldBe(new StoredBlob(
+        var expected = new StoredBlob(
             copy,
             "application/pdf",
             300,
             IsBlockBlob: true,
             IsCopy: true,
-            ETag: copied.Value.ETag));
+            ETag: copied.Value.ETag);
+        copied.Value.ShouldBe(expected);
     }
 
     [Fact]
@@ -674,12 +675,13 @@ public class BlobStorageTests(AspireFixture aspire)
 
         outcome.ShouldBe(BlobWriteOutcome.Created);
         written.HasValue.ShouldBeTrue("the blob lies in Certification's own container");
-        written.Value.ShouldBe(new StoredBlob(
+        var expected = new StoredBlob(
             name,
             "application/pdf",
             300,
             IsBlockBlob: true,
-            ETag: written.Value.ETag));
+            ETag: written.Value.ETag);
+        written.Value.ShouldBe(expected);
         (await blobs.ReadStartAsync(
             written.Value,
             content.Length,

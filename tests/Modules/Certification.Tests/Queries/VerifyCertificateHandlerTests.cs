@@ -22,14 +22,15 @@ public class VerifyCertificateHandlerTests
     public async Task A_stored_code_shows_the_holder_the_course_both_days_and_valid_through_the_last_german_day()
     {
         var certificate = Stored();
-        var time = new FakeTimeProvider(new DateTimeOffset(
+        var dateTimeOffset = new DateTimeOffset(
             2028,
             3,
             2,
             22,
             59,
             0,
-            TimeSpan.Zero)); // 23:59 on 2 March in Germany
+            TimeSpan.Zero);
+        var time = new FakeTimeProvider(dateTimeOffset); // 23:59 on 2 March in Germany
 
         var result = await new VerifyCertificateHandler(store, time).HandleAsync(
             new VerifyCertificate(certificate.VerificationCode.Value),
@@ -47,14 +48,15 @@ public class VerifyCertificateHandlerTests
     public async Task A_stored_code_is_expired_from_the_next_german_day()
     {
         var certificate = Stored();
-        var time = new FakeTimeProvider(new DateTimeOffset(
+        var dateTimeOffset = new DateTimeOffset(
             2028,
             3,
             2,
             23,
             0,
             0,
-            TimeSpan.Zero)); // 00:00 on 3 March in Germany
+            TimeSpan.Zero);
+        var time = new FakeTimeProvider(dateTimeOffset); // 00:00 on 3 March in Germany
 
         var result = await new VerifyCertificateHandler(store, time).HandleAsync(
             new VerifyCertificate(certificate.VerificationCode.Value),
@@ -146,8 +148,12 @@ public class VerifyCertificateHandlerTests
         store.VerificationLookups.ShouldBe(1);
     }
 
-    private VerifyCertificateHandler Handler() =>
-        new(store, new FakeTimeProvider(new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.Zero)));
+    private VerifyCertificateHandler Handler()
+    {
+        var fakeTimeProvider = new FakeTimeProvider(new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.Zero));
+
+        return new(store, fakeTimeProvider);
+    }
 
     private Certificate Stored()
     {

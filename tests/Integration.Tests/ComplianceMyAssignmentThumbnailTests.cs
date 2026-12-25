@@ -155,10 +155,8 @@ public class ComplianceMyAssignmentThumbnailTests(AspireFixture aspire)
         using var manager = await aspire.CreateHostClientAsync("developer");
         var person = await organisation.SubjectOfAsync("employee-a");
         var dueDate = DayInGermany(TimeProvider.System.GetUtcNow()).AddDays(30);
-        using var response = await manager.PostAsJsonAsync(
-            AssignmentsUri(pharmacy),
-            new { courseId = course, personIds = new[] { person }, dueDate },
-            cancellationToken);
+        var payload = new { courseId = course, personIds = new[] { person }, dueDate };
+        using var response = await manager.PostAsJsonAsync(AssignmentsUri(pharmacy), payload, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, body);
         JsonSerializer.Deserialize<AssignmentAnswer>(

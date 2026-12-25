@@ -34,12 +34,13 @@ public sealed class ExaminationViewProjection : SingleStreamProjection<Examinati
         Ensure.That(started).IsNotNull();
         Ensure.That(view).IsNotNull();
 
-        view.Attempts.Add(new ExaminationAttemptView
+        var examinationAttemptView = new ExaminationAttemptView
         {
             Id = started.Attempt.Value,
             Number = started.Number.Value,
             QuestionIds = [.. started.Questions.Select(question => question.Value)],
-        });
+        };
+        view.Attempts.Add(examinationAttemptView);
     }
 
     public void Apply(
@@ -53,11 +54,12 @@ public sealed class ExaminationViewProjection : SingleStreamProjection<Examinati
         if (AttemptOf(view, answered.Attempt) is not { } attempt) return;
 
         attempt.Answers.RemoveAll(answer => answer.QuestionId == answered.Question.Value);
-        attempt.Answers.Add(new ExaminationAnswerView
+        var examinationAnswerView = new ExaminationAnswerView
         {
             QuestionId = answered.Question.Value,
             OptionIds = [.. answered.Chosen.Select(option => option.Value)],
-        });
+        };
+        attempt.Answers.Add(examinationAnswerView);
     }
 
     public void Apply(

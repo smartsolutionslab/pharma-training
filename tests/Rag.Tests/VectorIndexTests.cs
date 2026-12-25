@@ -120,13 +120,12 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
         await courses.IndexAsync("others/b/1", "a passage about storage", cancellationToken);
 
-        await courses.ReplaceAsync(
-            "others/a/",
-            [
-                new IndexedText("others/a/1", "a passage about labels"),
-                new IndexedText("others/a/2", "a passage about doses"),
-            ],
-            cancellationToken);
+        IReadOnlyList<IndexedText> records =
+        [
+            new IndexedText("others/a/1", "a passage about labels"),
+            new IndexedText("others/a/2", "a passage about doses"),
+        ];
+        await courses.ReplaceAsync("others/a/", records, cancellationToken);
 
         (await RecordsUnderAsync("others/", cancellationToken)).ShouldBe(
         [
@@ -141,21 +140,19 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
-        await courses.ReplaceAsync(
-            "again/",
-            [
-                new IndexedText("again/1", "the first passage"),
-                new IndexedText("again/2", "the second passage"),
-            ],
-            cancellationToken);
+        IReadOnlyList<IndexedText> records =
+        [
+            new IndexedText("again/1", "the first passage"),
+            new IndexedText("again/2", "the second passage"),
+        ];
+        await courses.ReplaceAsync("again/", records, cancellationToken);
 
-        await courses.ReplaceAsync(
-            "again/",
-            [
-                new IndexedText("again/2", "the second passage rewritten"),
-                new IndexedText("again/3", "the third passage"),
-            ],
-            cancellationToken);
+        IReadOnlyList<IndexedText> indexedTexts =
+        [
+            new IndexedText("again/2", "the second passage rewritten"),
+            new IndexedText("again/3", "the third passage"),
+        ];
+        await courses.ReplaceAsync("again/", indexedTexts, cancellationToken);
 
         (await RecordsUnderAsync("again/", cancellationToken)).ShouldBe(
         [
@@ -172,13 +169,12 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
-        await courses.ReplaceAsync(
-            "emptied/",
-            [
-                new IndexedText("emptied/1", "a passage to remove"),
-                new IndexedText("emptied/2", "another passage to remove"),
-            ],
-            cancellationToken);
+        IReadOnlyList<IndexedText> records =
+        [
+            new IndexedText("emptied/1", "a passage to remove"),
+            new IndexedText("emptied/2", "another passage to remove"),
+        ];
+        await courses.ReplaceAsync("emptied/", records, cancellationToken);
 
         await courses.ReplaceAsync("emptied/", [], cancellationToken);
 
@@ -212,10 +208,8 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
         var cancellationToken = TestContext.Current.CancellationToken;
         var prefix = $"miscounted/{difference}/";
         var courses = new ModuleVectorIndex<SampleCoursesDbContext>(() => DataSource, generator);
-        await courses.ReplaceAsync(
-            prefix,
-            [new IndexedText($"{prefix}kept", "a passage that stays")],
-            cancellationToken);
+        IReadOnlyList<IndexedText> records = [new IndexedText($"{prefix}kept", "a passage that stays")];
+        await courses.ReplaceAsync(prefix, records, cancellationToken);
         var model = Substitute.For<IEmbeddingGenerator<string, Embedding<float>>>();
         model.GenerateAsync(
             Arg.Any<IEnumerable<string>>(),
@@ -293,7 +287,8 @@ public sealed class VectorIndexTests(ApplicationDatabase database) : IAsyncLifet
             holder,
             hold))
         {
-            held.Parameters.Add(new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(new float[VectorTables.Dimensions]) });
+            var npgsqlParameter = new Npgsql.NpgsqlParameter { Value = new Pgvector.Vector(new float[VectorTables.Dimensions]) };
+            held.Parameters.Add(npgsqlParameter);
             await held.ExecuteNonQueryAsync(cancellationToken);
         }
 

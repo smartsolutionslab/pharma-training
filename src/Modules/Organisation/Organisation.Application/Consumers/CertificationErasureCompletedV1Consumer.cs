@@ -15,8 +15,6 @@ public sealed partial class CertificationErasureCompletedV1Consumer(
     TimeProvider time,
     ILogger<CertificationErasureCompletedV1Consumer> logger)
 {
-    private static readonly ErasureModule Certification = ErasureModule.From("certification");
-
     private readonly IErasureStore erasures = erasures;
     private readonly IOrganisationUnitOfWork unitOfWork = unitOfWork;
     private readonly TimeProvider time = time;
@@ -30,14 +28,14 @@ public sealed partial class CertificationErasureCompletedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.ErasureId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
+        var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
         if (!found.HasValue)
         {
             ErasureUnknown(logger, message.ErasureId);
             return;
         }
 
-        found.Value.CompleteStep(Certification, Timestamp.From(time.GetUtcNow()));
+        found.Value.CompleteStep(ErasureModule.Certification, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

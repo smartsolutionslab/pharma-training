@@ -55,7 +55,7 @@ public class GetAssignmentTests
         dto.Status.ShouldBe(ComplianceAssignmentStatus.Cancelled);
         dto.StartedAt.ShouldBe(Timestamp.From(started).Value);
         dto.CompletedAt.ShouldBeNull();
-        dto.History.ShouldBe(
+        IReadOnlyList<ComplianceAssignmentChangeDto> expected =
         [
             new ComplianceAssignmentChangeDto(
                 ComplianceAssignmentChangeKind.DueDateChanged,
@@ -73,7 +73,8 @@ public class GetAssignmentTests
                 null,
                 ChangeReason.Withdrawn.Value,
                 BySelf: false),
-        ]);
+        ];
+        dto.History.ShouldBe(expected);
     }
 
     [Fact]

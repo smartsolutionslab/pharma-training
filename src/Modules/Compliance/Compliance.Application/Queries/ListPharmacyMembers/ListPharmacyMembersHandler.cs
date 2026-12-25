@@ -42,10 +42,11 @@ public sealed class ListPharmacyMembersHandler(IMemberStore members)
             .Skip(query.Page.Skip(query.PageSize))
             .Take(query.PageSize.Value)
             .Select(membership => membership.ToDto());
-        return Success(new PagedResult<ComplianceMemberDto>(
+        var pagedResult = new PagedResult<ComplianceMemberDto>(
             [.. items],
             rows.Count,
             query.Page.Value,
-            query.PageSize.Value));
+            query.PageSize.Value);
+        return Success(pagedResult);
     }
 }

@@ -8,6 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging.Tests;
 public sealed class FlushUnitOfWork(IDbContextOutbox<FlushDbContext> outbox)
     : RaceAnsweringUnitOfWork<FlushDbContext>(
         outbox,
-        new IntegrationEventMetadata(new FakeTimeProvider()),
+        Metadata(),
         [],
-        NullLogger.Instance);
+        NullLogger.Instance)
+{
+    private static IntegrationEventMetadata Metadata() => new(new FakeTimeProvider());
+}

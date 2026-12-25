@@ -70,10 +70,11 @@ public class BlueprintApprovalResetTests
             version.DomainEvents[index].ShouldBeSameAs(eventsBefore[index]);
         }
 
-        version.DomainEvents[^1].ShouldBe(new QuestionApprovalsReset(
+        var expected = new QuestionApprovalsReset(
             version.Id,
             Reviewer,
-            ApprovalResetReason.TestSettingsChanged));
+            ApprovalResetReason.TestSettingsChanged);
+        version.DomainEvents[^1].ShouldBe(expected);
     }
 
     [Fact]

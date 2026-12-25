@@ -172,11 +172,12 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
 
-        var export = await HandleAsync(new ExportPharmacyCertificates(
+        var exportPharmacyCertificates = new ExportPharmacyCertificates(
             pharmacy.Value,
             manager.Value,
             DateOf(from),
-            DateOf(to)));
+            DateOf(to));
+        var export = await HandleAsync(exportPharmacyCertificates);
 
         ShouldBeRefused(export, HttpStatusCode.BadRequest, "certification.invalid-export-period");
     }
@@ -186,11 +187,12 @@ public class ExportPharmacyCertificatesTests
     {
         Start(manager, MembershipRole.Manager, LongAgo);
 
-        var export = await HandleAsync(new ExportPharmacyCertificates(
+        var exportPharmacyCertificates = new ExportPharmacyCertificates(
             pharmacy.Value,
             manager.Value,
             new DateOnly(2020, 1, 1),
-            new DateOnly(2025, 1, 1)));
+            new DateOnly(2025, 1, 1));
+        var export = await HandleAsync(exportPharmacyCertificates);
 
         export.IsSuccess.ShouldBeTrue(export.IsFailure ? export.Error.Code : string.Empty);
     }
@@ -304,11 +306,12 @@ public class ExportPharmacyCertificatesTests
         var certificate = Issue(both, new DateTimeOffset(2025, 5, 10, 9, 0, 0, TimeSpan.Zero));
 
         (await ExportedAsync()).ShouldBe([certificate.Id]);
-        (await ExportedAsync(new ExportPharmacyCertificates(
+        var exportPharmacyCertificates = new ExportPharmacyCertificates(
             other.Value,
             manager.Value,
             From,
-            To))).ShouldBe([certificate.Id]);
+            To);
+        (await ExportedAsync(exportPharmacyCertificates)).ShouldBe([certificate.Id]);
     }
 
     [Fact]
@@ -337,11 +340,12 @@ public class ExportPharmacyCertificatesTests
         var dayAfter = Issue(member, new DateTimeOffset(2025, 6, 30, 22, 0, 0, TimeSpan.Zero));
         var later = Issue(member, new DateTimeOffset(2025, 7, 1, 12, 0, 0, TimeSpan.Zero));
 
-        var exported = await ExportedAsync(new ExportPharmacyCertificates(
+        var exportPharmacyCertificates = new ExportPharmacyCertificates(
             pharmacy.Value,
             manager.Value,
             new DateOnly(2025, 5, 1),
-            new DateOnly(2025, 6, 30)));
+            new DateOnly(2025, 6, 30));
+        var exported = await ExportedAsync(exportPharmacyCertificates);
 
         exported.ShouldBe([firstDay.Id, middle.Id, lastDay.Id]);
         exported.ShouldNotContain(dayBefore.Id);
@@ -359,11 +363,12 @@ public class ExportPharmacyCertificatesTests
         var both = Issue(member, new DateTimeOffset(2025, 5, 20, 9, 0, 0, TimeSpan.Zero));
         Issue(member, new DateTimeOffset(2025, 7, 20, 9, 0, 0, TimeSpan.Zero));
 
-        var exported = await ExportedAsync(new ExportPharmacyCertificates(
+        var exportPharmacyCertificates = new ExportPharmacyCertificates(
             pharmacy.Value,
             manager.Value,
             new DateOnly(2025, 5, 1),
-            new DateOnly(2025, 6, 30)));
+            new DateOnly(2025, 6, 30));
+        var exported = await ExportedAsync(exportPharmacyCertificates);
 
         exported.ShouldBe([both.Id]);
     }
@@ -566,11 +571,12 @@ public class ExportPharmacyCertificatesTests
         var recent = Issue(member, new DateTimeOffset(2026, 12, 15, 10, 0, 0, TimeSpan.Zero));
         time.SetUtcNow(MidJune2025.AddYears(3));
 
-        var exported = await ExportedAsync(new ExportPharmacyCertificates(
+        var exportPharmacyCertificates = new ExportPharmacyCertificates(
             pharmacy.Value,
             manager.Value,
             new DateOnly(2025, 1, 1),
-            new DateOnly(2027, 12, 31)));
+            new DateOnly(2027, 12, 31));
+        var exported = await ExportedAsync(exportPharmacyCertificates);
 
         exported.ShouldBe([recent.Id]);
         exported.ShouldNotContain(threeYearsOld.Id);

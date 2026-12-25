@@ -427,13 +427,14 @@ public sealed partial class AspireFixture : IAsyncLifetime
     public async Task<string> RequestAccessTokenAsync(string user)
     {
         using var identity = new HttpClient { BaseAddress = App.GetEndpoint("keycloak", "http") };
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var entries = new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["client_id"] = "pharma-training-web",
             ["username"] = user,
             ["password"] = user,
-        });
+        };
+        using var form = new FormUrlEncodedContent(entries);
         using var response = await identity.PostAsync(
             new Uri("/realms/pharma-training/protocol/openid-connect/token", UriKind.Relative),
             form);

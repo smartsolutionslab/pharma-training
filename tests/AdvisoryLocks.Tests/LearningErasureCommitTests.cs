@@ -125,7 +125,8 @@ public sealed class LearningErasureCommitTests(ApplicationDatabase database)
     private async Task<IHost> StartLearningAsync(FailingCommit commit)
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.Configuration.AddInMemoryCollection([new("ConnectionStrings:database", LearningDatabase)]);
+        IEnumerable<KeyValuePair<string, string?>> initialData = [new("ConnectionStrings:database", LearningDatabase)];
+        builder.Configuration.AddInMemoryCollection(initialData);
         var learning = new LearningModule();
         learning.AddServices(builder.Services, builder.Configuration);
         builder.Services.RemoveAll<IHostedService>();

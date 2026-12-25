@@ -60,7 +60,7 @@ public class ListMyAssignmentsTests
         var result = await ListAsync(Anna);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Items.ShouldBe(
+        IReadOnlyList<ComplianceMyAssignmentDto> expected =
         [
             new ComplianceMyAssignmentDto(
                 mine.Id.Value,
@@ -72,7 +72,8 @@ public class ListMyAssignmentsTests
                 false,
                 null,
                 null),
-        ]);
+        ];
+        result.Value.Items.ShouldBe(expected);
         result.Value.TotalCount.ShouldBe(1);
         result.Value.Page.ShouldBe(1);
         result.Value.PageSize.ShouldBe(PageSize.Default.Value);

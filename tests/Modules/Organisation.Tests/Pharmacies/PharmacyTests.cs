@@ -523,14 +523,15 @@ public class PharmacyTests
         var changes = pharmacy.DomainEvents.OfType<MembershipChanged>().ToList();
         changes.Count.ShouldBe(2);
         changes[0].Version.ShouldBe(MembershipVersion.From(2));
-        changes[1].ShouldBe(new MembershipChanged(
+        var expected = new MembershipChanged(
             pharmacy.Id,
             anna,
             Anna,
             DisplayName.From("Anna Berger"),
             JobFunction.Pka,
             MembershipRole.Manager,
-            MembershipVersion.From(3)));
+            MembershipVersion.From(3));
+        changes[1].ShouldBe(expected);
     }
 
     [Fact]

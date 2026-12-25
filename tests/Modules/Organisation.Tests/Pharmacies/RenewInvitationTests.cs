@@ -247,13 +247,14 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
+        var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start));
         var refused = await new RenewInvitationHandler(
             store,
             store,
             store,
             store,
             store,
-            new FakeDatabaseClock(new FakeTimeProvider(Start)),
+            fakeDatabaseClock,
             InvitationMailLimits.Default,
             RecipientAndSenderMailLimits.Default,
             logger)
@@ -285,13 +286,14 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
+        var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start));
         var renewed = await new RenewInvitationHandler(
             store,
             store,
             store,
             store,
             store,
-            new FakeDatabaseClock(new FakeTimeProvider(Start)),
+            fakeDatabaseClock,
             InvitationMailLimits.Default,
             RecipientAndSenderMailLimits.Default,
             logger)
@@ -324,13 +326,14 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
+        var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start));
         var refused = await new RenewInvitationHandler(
             store,
             store,
             store,
             store,
             store,
-            new FakeDatabaseClock(new FakeTimeProvider(Start)),
+            fakeDatabaseClock,
             capOfOne,
             RecipientAndSenderMailLimits.Default,
             logger)
@@ -359,13 +362,14 @@ public class RenewInvitationTests
         pharmacy.Stored(store);
         var logger = new FakeLogger<RenewInvitationHandler>();
 
+        var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start));
         var refused = await new RenewInvitationHandler(
             store,
             store,
             store,
             store,
             store,
-            new FakeDatabaseClock(new FakeTimeProvider(Start)),
+            fakeDatabaseClock,
             InvitationMailLimits.Default,
             RecipientAndSenderMailLimits.Default,
             logger)
@@ -388,6 +392,7 @@ public class RenewInvitationTests
             Timestamp.From(Start),
             InvitationMailLimits.Default).Value;
         pharmacy.Stored(store);
+        var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start.AddMinutes(4)));
         await using var services = new ServiceCollection()
             .AddSingleton<IPharmacyStore>(store)
             .AddSingleton<IInvitationRecipientStore>(store)
@@ -395,7 +400,7 @@ public class RenewInvitationTests
             .AddSingleton<IErasureStore>(store)
             .AddSingleton<IOrganisationUnitOfWork>(store)
             .AddSingleton<TimeProvider>(new FakeTimeProvider(Start.AddDays(3)))
-            .AddSingleton<IDatabaseClock>(new FakeDatabaseClock(new FakeTimeProvider(Start.AddMinutes(4))))
+            .AddSingleton<IDatabaseClock>(fakeDatabaseClock)
             .AddSingleton(InvitationMailLimits.Default)
             .AddSingleton(RecipientAndSenderMailLimits.Default)
             .AddLogging()
@@ -489,14 +494,15 @@ public class RenewInvitationTests
         refused.IsSuccess.ShouldBeFalse("a sender capped at one mail a day renewed a second");
         refused.Error.Code.ShouldBe("organisation.too-many-invitations-sent-today");
         refused.Error.Status.ShouldBe(HttpStatusCode.TooManyRequests);
-        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(new DateTimeOffset(
+        var expected = new DateTimeOffset(
             2027,
             4,
             2,
             0,
             0,
             0,
-            TimeSpan.Zero));
+            TimeSpan.Zero);
+        refused.Error.ShouldBeOfType<RetryLaterFailure>().RetryAt.ShouldBe(expected);
         store.Commits.ShouldBe(0);
         store.Published.ShouldBeEmpty();
         store.StoredSenders.ShouldHaveSingleItem().MailsThatDay.Value.ShouldBe(1);
@@ -688,16 +694,21 @@ public class RenewInvitationTests
             recipientAndSender ?? RecipientAndSenderMailLimits.Default,
             NullLogger<RenewInvitationHandler>.Instance);
 
-    private static RenewInvitationHandler Handler(InMemoryPharmacyStore store) => new(
-        store,
-        store,
-        store,
-        store,
-        store,
-        new FakeDatabaseClock(new FakeTimeProvider(Start)),
-        InvitationMailLimits.Default,
-        RecipientAndSenderMailLimits.Default,
-        NullLogger<RenewInvitationHandler>.Instance);
+    private static RenewInvitationHandler Handler(InMemoryPharmacyStore store)
+    {
+        var fakeDatabaseClock = new FakeDatabaseClock(new FakeTimeProvider(Start));
+
+        return new(
+            store,
+            store,
+            store,
+            store,
+            store,
+            fakeDatabaseClock,
+            InvitationMailLimits.Default,
+            RecipientAndSenderMailLimits.Default,
+            NullLogger<RenewInvitationHandler>.Instance);
+    }
 
     private static InvitationToken Token() => InvitationToken.From(RandomNumberGenerator.GetHexString(64));
 }

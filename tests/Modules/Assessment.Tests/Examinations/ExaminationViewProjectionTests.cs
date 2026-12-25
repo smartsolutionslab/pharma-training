@@ -134,18 +134,18 @@ public class ExaminationViewProjectionTests
         var examination = ExaminationId.New();
         var attempt = AttemptId.New();
 
-        var view = ExaminationViews.ProjectOnto(
-            new ExaminationView { Id = examination.Value },
-            [
-                new QuestionAnswered(examination, attempt, AttemptFixture.Q1, [AttemptFixture.A], Now),
-                new AttemptSubmitted(
-                    examination,
-                    attempt,
-                    ScorePercent.From(50),
-                    AttemptOutcome.Failed,
-                    [AttemptFixture.Gloves],
-                    Now),
-            ]);
+        IEnumerable<BuildingBlocks.EventSourcing.IDomainEvent> events =
+        [
+            new QuestionAnswered(examination, attempt, AttemptFixture.Q1, [AttemptFixture.A], Now),
+            new AttemptSubmitted(
+                examination,
+                attempt,
+                ScorePercent.From(50),
+                AttemptOutcome.Failed,
+                [AttemptFixture.Gloves],
+                Now),
+        ];
+        var view = ExaminationViews.ProjectOnto(new ExaminationView { Id = examination.Value }, events);
 
         view.Opened.ShouldBeFalse();
         view.Attempts.ShouldBeEmpty();

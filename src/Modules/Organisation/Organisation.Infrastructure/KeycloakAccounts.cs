@@ -50,10 +50,11 @@ public sealed class KeycloakAccounts(
         var staff = await HoldsStaffRoleAsync(person, token, cancellationToken);
         if (!staff.HasValue) return Option<Account>.None;
 
-        return Option<Account>.Some(new Account(
+        var account = new Account(
             VerifiedAddress(user.RootElement),
             IsServiceAccount(user.RootElement),
-            staff.Value));
+            staff.Value);
+        return Option<Account>.Some(account);
     }
 
     public async Task DeleteAsync(
@@ -277,16 +278,17 @@ public sealed class KeycloakAccounts(
     private async Task<string> MintTokenAsync(CancellationToken cancellationToken)
     {
         var current = settings.Value;
+        IEnumerable<KeyValuePair<string, string>> credentials =
+        [
+            new("grant_type", "client_credentials"),
+            new("client_id", current.ClientId),
+            new("client_secret", current.ClientSecret),
+        ];
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
             $"{Address(current)}/realms/{Uri.EscapeDataString(current.Realm)}/protocol/openid-connect/token")
         {
-            Content = new FormUrlEncodedContent(
-            [
-                new("grant_type", "client_credentials"),
-                new("client_id", current.ClientId),
-                new("client_secret", current.ClientSecret),
-            ]),
+            Content = new FormUrlEncodedContent(credentials),
         };
         using var response = await http.SendAsync(request, cancellationToken);
         if (response.StatusCode != HttpStatusCode.OK) throw Unavailable("token", response.StatusCode);

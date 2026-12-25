@@ -43,7 +43,7 @@ public static partial class ModelNotConfiguredResponses
 
             httpContext.Response.StatusCode = (int)Refusal.Status;
 
-            await problemDetails.TryWriteAsync(new ProblemDetailsContext
+            var problemDetailsContext = new ProblemDetailsContext
             {
                 HttpContext = httpContext,
                 ProblemDetails =
@@ -53,7 +53,8 @@ public static partial class ModelNotConfiguredResponses
                     Detail = "AI actions are unavailable until the application's model is configured; everything else keeps working.",
                     Extensions = { ["code"] = Refusal.Code },
                 },
-            });
+            };
+            await problemDetails.TryWriteAsync(problemDetailsContext);
 
             return true;
         }

@@ -84,14 +84,13 @@ public class ReplaceTextChapterTests
         var version = DraftWithApprovedQuestion(out var chapter, out _);
         store.Stored.Add(version);
 
-        var replaced = await Handler(store).HandleAsync(
-            new ReplaceTextChapter(
-                version.Id,
-                chapter,
-                ChapterTitle.From("Händehygiene, überarbeitet"),
-                MarkdownText.From("Neu: **vor** und nach …"),
-                Reviewer),
-            TestContext.Current.CancellationToken);
+        var replaceTextChapter = new ReplaceTextChapter(
+            version.Id,
+            chapter,
+            ChapterTitle.From("Händehygiene, überarbeitet"),
+            MarkdownText.From("Neu: **vor** und nach …"),
+            Reviewer);
+        var replaced = await Handler(store).HandleAsync(replaceTextChapter, TestContext.Current.CancellationToken);
 
         replaced.IsSuccess.ShouldBeTrue();
         version.DomainEvents.OfType<QuestionApprovalsReset>().ShouldHaveSingleItem()

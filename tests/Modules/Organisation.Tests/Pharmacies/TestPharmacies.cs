@@ -6,14 +6,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Organisation.Tests.Pharmacies
 /// <summary>Pharmacies as the use cases find them in the store: registered, with members who accepted their invitation.</summary>
 internal static class TestPharmacies
 {
-    public static readonly Timestamp RegisteredAt = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.Zero));
+    public static readonly Timestamp RegisteredAt =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
 
     /// <summary>A pharmacy whose founder is its only active manager.</summary>
     public static Pharmacy Register(

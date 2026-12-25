@@ -42,14 +42,14 @@ public sealed class PersonErasureRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
 
         // Held before anything of the person is read or forgotten, so no approval, return or copy writes the name between
         // the forgetting and the tombstone.
         await erased.HoldAsync(person, cancellationToken);
         if (!await erased.IsErasedAsync(person, cancellationToken))
         {
-            erased.Add(ErasedPerson.Of(person, Timestamp.From(time.GetUtcNow())));
+            erased.Add(ErasedPerson.Of(person, time.ToTimestamp()));
         }
 
         await names.ForgetAsync(person, cancellationToken);

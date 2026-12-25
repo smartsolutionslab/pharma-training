@@ -88,7 +88,7 @@ public class PublishCourseVersionTests
         var next = NextInReview(first);
         store.Stored.AddRange([first, next]);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(next.Id, Author),
             TestContext.Current.CancellationToken);
 
@@ -108,7 +108,7 @@ public class PublishCourseVersionTests
         var version = InReviewWithASecondApprover(Approver);
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Approver),
             TestContext.Current.CancellationToken);
 
@@ -147,7 +147,7 @@ public class PublishCourseVersionTests
         next.SubmitForReview(Author).IsSuccess.ShouldBeTrue();
         store.Stored.AddRange([first, next]);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(next.Id, Approver),
             TestContext.Current.CancellationToken);
 
@@ -168,7 +168,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Reviewer),
             TestContext.Current.CancellationToken);
 
@@ -184,7 +184,7 @@ public class PublishCourseVersionTests
         var version = InReview();
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.SingleEditor)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.SingleEditor }).HandleAsync(
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
@@ -428,11 +428,12 @@ public class PublishCourseVersionTests
         released.CourseVersionId.ShouldBe(version.Id.Value);
         var pdfUrl = urls.UrlFor(pdfFile, lifetime, "r");
         var videoUrl = urls.UrlFor(videoFile, lifetime, "r");
-        released.Files.ShouldBe(
+        IReadOnlyList<ReleasedChapterFileV1> expected =
         [
             new ReleasedChapterFileV1(pdf.Value, ChapterKindV1.Pdf, pdfUrl.Url, Start.AddMinutes(15)),
             new ReleasedChapterFileV1(video.Value, ChapterKindV1.Video, videoUrl.Url, Start.AddMinutes(15)),
-        ]);
+        ];
+        released.Files.ShouldBe(expected);
         store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem().CourseVersionId.ShouldBe(version.Id.Value);
         store.Published.Count(announced => announced is not CourseContentIndexRequestedV1).ShouldBe(
@@ -544,7 +545,7 @@ public class PublishCourseVersionTests
         var version = InReviewWithFiles(out _, out _);
         store.Stored.Add(version);
 
-        var published = await Handler(new ReviewSettings(ReviewPolicy.FourEyes)).HandleAsync(
+        var published = await Handler(new ReviewSettings { Policy = ReviewPolicy.FourEyes }).HandleAsync(
             new PublishCourseVersion(version.Id, Author),
             TestContext.Current.CancellationToken);
 
@@ -652,10 +653,11 @@ public class PublishCourseVersionTests
         announced.Title.ShouldBe("Hygiene 2027");
         announced.ValidityMonths.ShouldBe(version.Blueprint.Validity.Value);
         announced.Description.ShouldBe(CourseVersionBuilder.DefaultDescription.Value);
-        announced.Content.ShouldBe(new ContentReleaseV1(
+        var expected = new ContentReleaseV1(
             hash,
             urls.UrlFor(written.Name, lifetime, "r").Url,
-            Start.AddMinutes(15)));
+            Start.AddMinutes(15));
+        announced.Content.ShouldBe(expected);
     }
 
     /// <summary>docs/adr/0054, #553: V3, then test definition V2, then the file release, in one commit.</summary>
@@ -805,10 +807,11 @@ public class PublishCourseVersionTests
         announced.CourseVersionId.ShouldBe(version.Id.Value);
         announced.PassingScorePercent.ShouldBe(version.Blueprint.PassingScore.Value);
         announced.MaxAttempts.ShouldBe(3);
-        announced.Questions.ShouldBe(new ContentReleaseV1(
+        var expected = new ContentReleaseV1(
             hash,
             urls.UrlFor(written.Name, lifetime, "r").Url,
-            Start.AddMinutes(15)));
+            Start.AddMinutes(15));
+        announced.Questions.ShouldBe(expected);
     }
 
     private static string PdfFile(CourseVersion version) => $"course-versions/{version.Id.Value:D}/0193a1b2-0000-7000-8000-000000000001.pdf";

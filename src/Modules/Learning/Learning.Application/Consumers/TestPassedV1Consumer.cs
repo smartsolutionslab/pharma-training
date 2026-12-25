@@ -36,7 +36,7 @@ public sealed class TestPassedV1Consumer(
             message.CourseVersionId,
             cancellationToken);
 
-        session.Finish(Timestamp.From(message.PassedAt));
+        session.Finish(message.ToTimestamp());
         if (((IEventSourced)session).PendingEvents.Count > 0)
         {
             await sessions.SaveAsync(session, cancellationToken);

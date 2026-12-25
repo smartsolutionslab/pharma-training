@@ -23,12 +23,12 @@ public class ListPharmacyMembersTests
         TestPharmacies.AddMember(pharmacy, Ben, MembershipRole.Employee, name: "Ben Baker");
         pharmacy.Stored(store);
 
-        var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Owner,
-                PageOf(2),
-                PageSizeOf(2)), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Owner,
+            PageOf(2),
+            PageSizeOf(2));
+        var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
         listed.Value.Items.Select(member => member.Name).ShouldBe(["Cleo Clerk", "Olaf Owner"]);
@@ -47,15 +47,16 @@ public class ListPharmacyMembersTests
         var anna = TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee, name: "Anna Berger");
         pharmacy.Stored(store);
 
-        var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Owner,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Owner,
+            Page.First,
+            PageSize.Default);
+        var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
-        listed.Value.Items.ShouldBe([
+        IReadOnlyList<PharmacyMemberDto> expected =
+        [
             new PharmacyMemberDto(
                 anna.Value,
                 Anna.Value,
@@ -70,7 +71,8 @@ public class ListPharmacyMembersTests
                 OrganisationJobFunction.Pharmacist,
                 OrganisationMembershipRole.Manager,
                 TestPharmacies.RegisteredAt.Value),
-        ]);
+        ];
+        listed.Value.Items.ShouldBe(expected);
     }
 
     [Fact]
@@ -86,12 +88,12 @@ public class ListPharmacyMembersTests
         pharmacy.RevokeInvitation(revoked).IsSuccess.ShouldBeTrue();
         pharmacy.Stored(store);
 
-        var listed = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Owner,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Owner,
+            Page.First,
+            PageSize.Default);
+        var listed = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         listed.IsSuccess.ShouldBeTrue();
         listed.Value.Items.Select(member => member.MembershipId)
@@ -107,12 +109,12 @@ public class ListPharmacyMembersTests
         TestPharmacies.AddMember(pharmacy, Anna, MembershipRole.Employee);
         pharmacy.Stored(store);
 
-        var refused = await Handler(store).HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Anna,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            Anna,
+            Page.First,
+            PageSize.Default);
+        var refused = await Handler(store).HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("organisation.capability-missing");
@@ -129,18 +131,18 @@ public class ListPharmacyMembersTests
         pharmacy.Stored(store);
         var handler = Handler(store);
 
-        var stranger = await handler.HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                PersonId.From(Guid.CreateVersion7()),
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
-        var ended = await handler.HandleAsync(
-            new ListPharmacyMembers(
-                pharmacy.Id,
-                Ben,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+        var listPharmacyMembers = new ListPharmacyMembers(
+            pharmacy.Id,
+            PersonId.From(Guid.CreateVersion7()),
+            Page.First,
+            PageSize.Default);
+        var stranger = await handler.HandleAsync(listPharmacyMembers, TestContext.Current.CancellationToken);
+        var query = new ListPharmacyMembers(
+            pharmacy.Id,
+            Ben,
+            Page.First,
+            PageSize.Default);
+        var ended = await handler.HandleAsync(query, TestContext.Current.CancellationToken);
 
         stranger.IsSuccess.ShouldBeFalse();
         stranger.Error.Code.ShouldBe("organisation.pharmacy-not-found");
@@ -153,12 +155,13 @@ public class ListPharmacyMembersTests
     [Fact]
     public async Task An_unknown_pharmacy_is_not_found()
     {
+        var listPharmacyMembers = new ListPharmacyMembers(
+            PharmacyId.New(),
+            Owner,
+            Page.First,
+            PageSize.Default);
         var refused = await Handler(new InMemoryPharmacyStore()).HandleAsync(
-            new ListPharmacyMembers(
-                PharmacyId.New(),
-                Owner,
-                Page.First,
-                PageSize.Default), TestContext.Current.CancellationToken);
+            listPharmacyMembers, TestContext.Current.CancellationToken);
 
         refused.IsSuccess.ShouldBeFalse();
         refused.Error.Code.ShouldBe("organisation.pharmacy-not-found");

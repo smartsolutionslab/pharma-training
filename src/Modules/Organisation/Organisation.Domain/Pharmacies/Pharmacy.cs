@@ -71,14 +71,15 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             now);
         pharmacy.memberships.Add(membership);
         pharmacy.Raise(new PharmacyRegistered(id, name));
-        pharmacy.Raise(new MembershipStarted(
+        var membershipStarted = new MembershipStarted(
             id,
             membership.Id,
             founder,
             founderName,
             founderJobFunction,
             MembershipRole.Manager,
-            now));
+            now);
+        pharmacy.Raise(membershipStarted);
         return pharmacy;
     }
 

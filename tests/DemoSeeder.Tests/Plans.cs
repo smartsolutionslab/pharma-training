@@ -99,15 +99,18 @@ internal static class Plans
         int? recurrenceMonths = null) =>
         new(Pharmacy, [learner], Course, version, dueInDays, recurrenceMonths, outcome);
 
-    public static DemoChapter Chapter(int number) => new(
-        Title: $"Kapitel {number}",
-        Text: $"Text des Kapitels {number}.",
-        Video: null,
-        Questions: [new DemoQuestion(
-            $"Frage zu Kapitel {number}?",
-            [new DemoOption(
-                $"Richtig {number}",
-                true), new DemoOption($"Falsch {number}a", false), new DemoOption($"Falsch {number}b", false)])]);
+    public static DemoChapter Chapter(int number)
+    {
+        IReadOnlyList<DemoOption> options =
+        [
+            new DemoOption($"Richtig {number}", true),
+            new DemoOption($"Falsch {number}a", false),
+            new DemoOption($"Falsch {number}b", false),
+        ];
+
+        IReadOnlyList<DemoQuestion> questions = [new DemoQuestion($"Frage zu Kapitel {number}?", options)];
+        return new(Title: $"Kapitel {number}", Text: $"Text des Kapitels {number}.", Video: null, Questions: questions);
+    }
 
     /// <summary>One video course, <see cref="VideoCourse"/>, with its thumbnail, and the scenarios a test names on it.</summary>
     public static SeedPlan WithMedia(params DemoScenario[] scenarios) => WithMedia(
@@ -191,15 +194,25 @@ internal static class Plans
 
     private static DemoCourse VideoCourseOf(
         string title,
-        bool thumbnail) => new DemoCourse(
+        bool thumbnail)
+    {
+        IReadOnlyList<DemoChapter> chapters =
+        [
+            Chapter(1),
+            new DemoChapter(Title: VideoChapter, Text: null, Video: Video.Id, Questions: []),
+            Chapter(3),
+        ];
+
+        return new DemoCourse(
         title,
         "Beschreibung des Videokurses.",
-        [Chapter(1), new DemoChapter(Title: VideoChapter, Text: null, Video: Video.Id, Questions: []), Chapter(3)],
+        chapters,
         new DemoBlueprint(2, 80, 12),
         []) with
         {
             Thumbnail = thumbnail ? Image.Id : null,
         };
+    }
 
     private static byte[] Padded(
         byte[] head,
@@ -207,8 +220,9 @@ internal static class Plans
 
     private static SeedPlan Plan(
         bool secondVersion,
-        DemoScenario[] scenarios) => new(
-        new DemoEditors(Author, Approver, Publisher),
+        DemoScenario[] scenarios)
+    {
+        IReadOnlyList<DemoUser> users =
         [
             new DemoUser(Author, "Petra", "Autorin", $"{Author}@example.com", "editor"),
             new DemoUser(Approver, "Jonas", "Prüfer", $"{Approver}@example.com", "editor"),
@@ -220,16 +234,24 @@ internal static class Plans
                 $"Nummer {index + 1}",
                 $"{employee}@example.com",
                 null)),
-        ],
-        [new DemoPharmacy(
-            Pharmacy,
-            Manager,
-            [.. Employees.Select(employee => new DemoEmployee(employee, DemoJobFunction.Pta))])],
-        [new DemoCourse(
-            Course,
-            "Beschreibung der Schulung.",
-            [Chapter(1), Chapter(2)],
-            new DemoBlueprint(2, 80, 12),
-            secondVersion ? [Chapter(3)] : [])],
-        scenarios);
+        ];
+
+        IReadOnlyList<DemoPharmacy> pharmacies =
+        [
+            new DemoPharmacy(
+                Pharmacy,
+                Manager,
+                [.. Employees.Select(employee => new DemoEmployee(employee, DemoJobFunction.Pta))]),
+        ];
+        IReadOnlyList<DemoCourse> courses =
+        [
+            new DemoCourse(
+                Course,
+                "Beschreibung der Schulung.",
+                [Chapter(1), Chapter(2)],
+                new DemoBlueprint(2, 80, 12),
+                secondVersion ? [Chapter(3)] : []),
+        ];
+        return new(new DemoEditors(Author, Approver, Publisher), users, pharmacies, courses, scenarios);
+    }
 }

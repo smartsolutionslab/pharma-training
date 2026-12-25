@@ -119,14 +119,15 @@ public class AssignmentMappingsTests
 
         var dto = change.ToDto(learner: Anna);
 
-        dto.ShouldBe(new ComplianceAssignmentChangeDto(
+        var expected = new ComplianceAssignmentChangeDto(
             ComplianceAssignmentChangeKind.DueDateChanged,
             Manager.Value,
             at.Value,
             EndOfMarch.Value,
             EndOfApril.Value,
             "Urlaub",
-            BySelf: false));
+            BySelf: false);
+        dto.ShouldBe(expected);
     }
 
     [Fact]
@@ -137,14 +138,15 @@ public class AssignmentMappingsTests
 
         var dto = change.ToDto(learner: Anna);
 
-        dto.ShouldBe(new ComplianceAssignmentChangeDto(
+        var expected = new ComplianceAssignmentChangeDto(
             ComplianceAssignmentChangeKind.Cancelled,
             Anna.Value,
             at.Value,
             null,
             null,
             null,
-            BySelf: true));
+            BySelf: true);
+        dto.ShouldBe(expected);
     }
 
     [Fact]

@@ -58,12 +58,13 @@ public sealed class AgentCaller : IDisposable
     public static AgentCaller SignedIn(
         string name,
         Guid subject,
-        params Endpoint[] endpoints) =>
-        new(
-            new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim(ClaimTypes.Name, name), new Claim("sub", subject.ToString())],
-                "Test")),
-            endpoints);
+        params Endpoint[] endpoints)
+    {
+        IEnumerable<Claim> claims = [new Claim(ClaimTypes.Name, name), new Claim("sub", subject.ToString())];
+
+        var claimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
+        return new(claimsPrincipal, endpoints);
+    }
 
     /// <summary>A request of no one signed in to a host with these endpoints.</summary>
     public static AgentCaller Anonymous(params Endpoint[] endpoints)

@@ -27,7 +27,7 @@ public class CourseVersionWorkflowErrorTests
     [InlineData(nameof(QuestionNotApproved), HttpStatusCode.Conflict, "editorial.question-not-approved")]
     [InlineData(nameof(FourEyesRequired), HttpStatusCode.Forbidden, "editorial.four-eyes")]
     [InlineData(nameof(PublisherApprovedQuestions), HttpStatusCode.Forbidden, "editorial.publisher-approved-questions")]
-    [InlineData(nameof(TooFewOptions), HttpStatusCode.UnprocessableEntity, "editorial.too-few-options")]
+    [InlineData(nameof(TooFewAnswers), HttpStatusCode.UnprocessableEntity, "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), HttpStatusCode.UnprocessableEntity, "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), HttpStatusCode.UnprocessableEntity, "editorial.multiple-choice-a-correct")]
     public void Each_workflow_error_is_mapped_to_its_status_and_code(
@@ -57,7 +57,7 @@ public class CourseVersionWorkflowErrorTests
     [InlineData(nameof(QuestionNotApproved), HttpStatusCode.Conflict, "editorial.question-not-approved")]
     [InlineData(nameof(FourEyesRequired), HttpStatusCode.Forbidden, "editorial.four-eyes")]
     [InlineData(nameof(PublisherApprovedQuestions), HttpStatusCode.Forbidden, "editorial.publisher-approved-questions")]
-    [InlineData(nameof(TooFewOptions), HttpStatusCode.UnprocessableEntity, "editorial.too-few-options")]
+    [InlineData(nameof(TooFewAnswers), HttpStatusCode.UnprocessableEntity, "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), HttpStatusCode.UnprocessableEntity, "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), HttpStatusCode.UnprocessableEntity, "editorial.multiple-choice-a-correct")]
     public void Each_workflow_case_maps_to_the_same_code_and_status_through_both_overloads(
@@ -88,7 +88,7 @@ public class CourseVersionWorkflowErrorTests
     [InlineData(nameof(QuestionNotApproved), "editorial.question-not-approved")]
     [InlineData(nameof(FourEyesRequired), "editorial.four-eyes")]
     [InlineData(nameof(PublisherApprovedQuestions), "editorial.publisher-approved-questions")]
-    [InlineData(nameof(TooFewOptions), "editorial.too-few-options")]
+    [InlineData(nameof(TooFewAnswers), "editorial.too-few-options")]
     [InlineData(nameof(SingleChoiceNeedsOneCorrect), "editorial.single-choice-one-correct")]
     [InlineData(nameof(MultipleChoiceNeedsACorrect), "editorial.multiple-choice-a-correct")]
     public void Each_case_converts_to_the_union_and_is_its_value(
@@ -144,7 +144,7 @@ public class CourseVersionWorkflowErrorTests
             nameof(QuestionNotApproved) => new QuestionNotApproved(Version, Question),
             nameof(FourEyesRequired) => new FourEyesRequired(Version),
             nameof(PublisherApprovedQuestions) => new PublisherApprovedQuestions(Version),
-            nameof(TooFewOptions) => new TooFewOptions(Question),
+            nameof(TooFewAnswers) => new TooFewAnswers(Question),
             nameof(SingleChoiceNeedsOneCorrect) => new SingleChoiceNeedsOneCorrect(Question),
             nameof(MultipleChoiceNeedsACorrect) => new MultipleChoiceNeedsACorrect(Question),
             _ => throw new InvalidOperationException($"No workflow error is named {name}."),

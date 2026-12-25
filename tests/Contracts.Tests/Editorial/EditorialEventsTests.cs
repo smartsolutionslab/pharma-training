@@ -11,30 +11,32 @@ public class EditorialEventsTests
     [Fact]
     public void CourseVersionPublishedV1_survives_the_wire()
     {
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(
+                Guid.CreateVersion7(),
+                1,
+                "Grundlagen",
+                ChapterKindV1.Text,
+                null,
+                "# Grundlagen\n\nHände waschen.",
+                null),
+            new CourseChapterV1(
+                Guid.CreateVersion7(),
+                2,
+                "Praxis",
+                ChapterKindV1.Video,
+                754,
+                null,
+                "courses/hygiene/v3/praxis.mp4"),
+        ];
         var published = new CourseVersionPublishedV1(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             3,
             "Hygiene in der Apotheke",
             24,
-            [
-                new CourseChapterV1(
-                    Guid.CreateVersion7(),
-                    1,
-                    "Grundlagen",
-                    ChapterKindV1.Text,
-                    null,
-                    "# Grundlagen\n\nHände waschen.",
-                    null),
-                new CourseChapterV1(
-                    Guid.CreateVersion7(),
-                    2,
-                    "Praxis",
-                    ChapterKindV1.Video,
-                    754,
-                    null,
-                    "courses/hygiene/v3/praxis.mp4"),
-            ]);
+            chapters);
 
         var json = Wire.ShouldSurviveTheWire(published);
 
@@ -44,32 +46,33 @@ public class EditorialEventsTests
     [Fact]
     public void TestDefinitionPublishedV1_survives_the_wire()
     {
-        var published = new TestDefinitionPublishedV1(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            80,
-            3,
-            [
-                new TestQuestionV1(
-                    Guid.CreateVersion7(),
-                    Guid.CreateVersion7(),
-                    QuestionTypeV1.SingleChoice,
-                    "Wie lange wäscht man die Hände?",
-                    [
-                        new AnswerOptionV1(Guid.CreateVersion7(), "30 Sekunden", true),
-                        new AnswerOptionV1(Guid.CreateVersion7(), "3 Sekunden", false),
-                    ]),
-                new TestQuestionV1(
-                    Guid.CreateVersion7(),
-                    Guid.CreateVersion7(),
-                    QuestionTypeV1.MultipleChoice,
-                    "Was gehört zur Händedesinfektion?",
-                    [
-                        new AnswerOptionV1(Guid.CreateVersion7(), "Fingerkuppen", true),
-                        new AnswerOptionV1(Guid.CreateVersion7(), "Daumen", true),
-                        new AnswerOptionV1(Guid.CreateVersion7(), "Ellenbogen", false),
-                    ]),
-            ]);
+        IReadOnlyList<AnswerOptionV1> options =
+        [
+            new AnswerOptionV1(Guid.CreateVersion7(), "30 Sekunden", true),
+            new AnswerOptionV1(Guid.CreateVersion7(), "3 Sekunden", false),
+        ];
+        IReadOnlyList<AnswerOptionV1> answerOptions =
+        [
+            new AnswerOptionV1(Guid.CreateVersion7(), "Fingerkuppen", true),
+            new AnswerOptionV1(Guid.CreateVersion7(), "Daumen", true),
+            new AnswerOptionV1(Guid.CreateVersion7(), "Ellenbogen", false),
+        ];
+        IReadOnlyList<TestQuestionV1> questions =
+        [
+            new TestQuestionV1(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                QuestionTypeV1.SingleChoice,
+                "Wie lange wäscht man die Hände?",
+                options),
+            new TestQuestionV1(
+                Guid.CreateVersion7(),
+                Guid.CreateVersion7(),
+                QuestionTypeV1.MultipleChoice,
+                "Was gehört zur Händedesinfektion?",
+                answerOptions),
+        ];
+        var published = new TestDefinitionPublishedV1(Guid.CreateVersion7(), Guid.CreateVersion7(), 80, 3, questions);
 
         var json = Wire.ShouldSurviveTheWire(published);
 
@@ -104,20 +107,20 @@ public class EditorialEventsTests
     [Fact]
     public void ChapterFilesReleasedV1_survives_the_wire()
     {
-        var released = new ChapterFilesReleasedV1(
-            Guid.CreateVersion7(),
-            [
-                new ReleasedChapterFileV1(
-                    Guid.CreateVersion7(),
-                    ChapterKindV1.Pdf,
-                    new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/handout.pdf?sp=r&rsct=application%2Fpdf&rscd=inline&sig=fake"),
-                    new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))),
-                new ReleasedChapterFileV1(
-                    Guid.CreateVersion7(),
-                    ChapterKindV1.Video,
-                    new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/praxis.mp4?sp=r&rsct=video%2Fmp4&rscd=inline&sig=fake"),
-                    new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))),
-            ]);
+        IReadOnlyList<ReleasedChapterFileV1> files =
+        [
+            new ReleasedChapterFileV1(
+                Guid.CreateVersion7(),
+                ChapterKindV1.Pdf,
+                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/handout.pdf?sp=r&rsct=application%2Fpdf&rscd=inline&sig=fake"),
+                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))),
+            new ReleasedChapterFileV1(
+                Guid.CreateVersion7(),
+                ChapterKindV1.Video,
+                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/praxis.mp4?sp=r&rsct=video%2Fmp4&rscd=inline&sig=fake"),
+                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))),
+        ];
+        var released = new ChapterFilesReleasedV1(Guid.CreateVersion7(), files);
 
         var json = Wire.ShouldSurviveTheWire(released);
 
@@ -127,15 +130,15 @@ public class EditorialEventsTests
     [Fact]
     public void ReleasedChapterFileV1_carries_the_kind_by_name()
     {
-        var released = new ChapterFilesReleasedV1(
-            Guid.CreateVersion7(),
-            [
-                new ReleasedChapterFileV1(
-                    Guid.CreateVersion7(),
-                    ChapterKindV1.Video,
-                    new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/praxis.mp4?sp=r&sig=fake"),
-                    new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))),
-            ]);
+        IReadOnlyList<ReleasedChapterFileV1> files =
+        [
+            new ReleasedChapterFileV1(
+                Guid.CreateVersion7(),
+                ChapterKindV1.Video,
+                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/praxis.mp4?sp=r&sig=fake"),
+                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))),
+        ];
+        var released = new ChapterFilesReleasedV1(Guid.CreateVersion7(), files);
 
         var json = Wire.ShouldSurviveTheWire(released);
 
@@ -168,22 +171,24 @@ public class EditorialEventsTests
     [Fact]
     public void CourseVersionPublishedV2_survives_the_wire_with_its_description()
     {
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(
+                Guid.CreateVersion7(),
+                1,
+                "Grundlagen",
+                ChapterKindV1.Text,
+                null,
+                "# Grundlagen\n\nHände waschen.",
+                null),
+        ];
         var published = new CourseVersionPublishedV2(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             3,
             "Hygiene in der Apotheke",
             24,
-            [
-                new CourseChapterV1(
-                    Guid.CreateVersion7(),
-                    1,
-                    "Grundlagen",
-                    ChapterKindV1.Text,
-                    null,
-                    "# Grundlagen\n\nHände waschen.",
-                    null),
-            ],
+            chapters,
             "Was die Apotheke täglich für saubere Hände tut.\nZwei Absätze sind erlaubt.");
 
         var json = Wire.ShouldSurviveTheWire(published);
@@ -282,6 +287,10 @@ public class EditorialEventsTests
     [Fact]
     public void CourseVersionPublishedV3_survives_the_wire()
     {
+        var contentRelease = new ContentReleaseV1(
+            new string('a', 64),
+            new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/0193/published/content-aaaa.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=fake"),
+            new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1)));
         var published = new CourseVersionPublishedV3(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
@@ -289,10 +298,7 @@ public class EditorialEventsTests
             "Hygiene in der Apotheke",
             24,
             "Was die Apotheke täglich für saubere Hände tut.",
-            new ContentReleaseV1(
-                new string('a', 64),
-                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/0193/published/content-aaaa.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=fake"),
-                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))));
+            contentRelease);
 
         var json = Wire.ShouldSurviveTheWire(published);
 
@@ -347,6 +353,7 @@ public class EditorialEventsTests
     {
         var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{Guid.CreateVersion7()}/published/content-{new string('f', 64)}.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=";
         var readUrl = new Uri(prefix + new string('A', 2048 - prefix.Length));
+        var contentRelease = new ContentReleaseV1(new string('f', 64), readUrl, DateTimeOffset.MaxValue);
         var published = new CourseVersionPublishedV3(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
@@ -354,7 +361,7 @@ public class EditorialEventsTests
             new string('ü', 150),
             int.MaxValue,
             new string('ß', 500),
-            new ContentReleaseV1(new string('f', 64), readUrl, DateTimeOffset.MaxValue));
+            contentRelease);
 
         var json = Wire.ShouldSurviveTheWire(published);
         var bytes = Encoding.UTF8.GetByteCount(json);
@@ -421,15 +428,16 @@ public class EditorialEventsTests
     [Fact]
     public void TestDefinitionPublishedV2_survives_the_wire()
     {
+        var contentRelease = new ContentReleaseV1(
+            new string('c', 64),
+            new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/0193/published/test-definition-cccc.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=fake"),
+            new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1)));
         var published = new TestDefinitionPublishedV2(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             80,
             3,
-            new ContentReleaseV1(
-                new string('c', 64),
-                new Uri("https://probeaccount.blob.core.windows.net/editorial/course-versions/0193/published/test-definition-cccc.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=fake"),
-                new DateTimeOffset(2026, 11, 21, 9, 45, 0, TimeSpan.FromHours(1))));
+            contentRelease);
 
         var json = Wire.ShouldSurviveTheWire(published);
 
@@ -492,12 +500,13 @@ public class EditorialEventsTests
     {
         var prefix = $"https://probeaccount.blob.core.windows.net/editorial/course-versions/{Guid.CreateVersion7()}/published/test-definition-{new string('f', 64)}.json?sp=r&rsct=application%2Fjson&rscd=attachment&sig=";
         var readUrl = new Uri(prefix + new string('A', 2048 - prefix.Length));
+        var contentRelease = new ContentReleaseV1(new string('f', 64), readUrl, DateTimeOffset.MaxValue);
         var published = new TestDefinitionPublishedV2(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             int.MaxValue,
             int.MaxValue,
-            new ContentReleaseV1(new string('f', 64), readUrl, DateTimeOffset.MaxValue));
+            contentRelease);
 
         var json = Wire.ShouldSurviveTheWire(published);
         var bytes = Encoding.UTF8.GetByteCount(json);
@@ -559,55 +568,63 @@ public class EditorialEventsTests
         Guid question,
         Guid chapter,
         Guid right,
-        Guid wrong) =>
-        new(
-            version,
-            [
-                new TestQuestionV1(
-                    question,
-                    chapter,
-                    QuestionTypeV1.SingleChoice,
-                    "Wie lange wäscht man die Hände, „gründlich“?",
-                    [
-                        new AnswerOptionV1(right, "30 Sekunden", true),
-                        new AnswerOptionV1(wrong, "3 Sekunden", false),
-                    ]),
-            ]);
+        Guid wrong)
+    {
+        IReadOnlyList<AnswerOptionV1> options =
+        [
+            new AnswerOptionV1(right, "30 Sekunden", true),
+            new AnswerOptionV1(wrong, "3 Sekunden", false),
+        ];
+
+        IReadOnlyList<TestQuestionV1> questions =
+        [
+            new TestQuestionV1(
+                question,
+                chapter,
+                QuestionTypeV1.SingleChoice,
+                "Wie lange wäscht man die Hände, „gründlich“?",
+                options),
+        ];
+        return new(version, questions);
+    }
 
     /// <summary>A version's content with a text, a PDF and a video chapter, the text in German.</summary>
     private static CourseVersionContentV1 Content(
         Guid version,
         Guid text,
         Guid pdf,
-        Guid video) =>
-        new(
-            version,
-            [
-                new CourseChapterV1(
-                    text,
-                    1,
-                    "Grundlagen",
-                    ChapterKindV1.Text,
-                    null,
-                    "# Grundlagen\n\nHände waschen, „gründlich“.",
-                    null),
-                new CourseChapterV1(
-                    pdf,
-                    2,
-                    "Handout",
-                    ChapterKindV1.Pdf,
-                    null,
-                    null,
-                    "course-versions/hygiene/v3/handout.pdf"),
-                new CourseChapterV1(
-                    video,
-                    3,
-                    "Praxis",
-                    ChapterKindV1.Video,
-                    754,
-                    null,
-                    "course-versions/hygiene/v3/praxis.mp4"),
-            ]);
+        Guid video)
+    {
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(
+                text,
+                1,
+                "Grundlagen",
+                ChapterKindV1.Text,
+                null,
+                "# Grundlagen\n\nHände waschen, „gründlich“.",
+                null),
+            new CourseChapterV1(
+                pdf,
+                2,
+                "Handout",
+                ChapterKindV1.Pdf,
+                null,
+                null,
+                "course-versions/hygiene/v3/handout.pdf"),
+            new CourseChapterV1(
+                video,
+                3,
+                "Praxis",
+                ChapterKindV1.Video,
+                754,
+                null,
+                "course-versions/hygiene/v3/praxis.mp4"),
+        ];
+
+        return new(version, chapters);
+    }
 
     /// <summary>The primary constructor's parameters as "Name:Type", in order, nullability aside.</summary>
     private static List<string> Parameters(Type type)

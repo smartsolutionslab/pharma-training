@@ -181,9 +181,8 @@ public sealed class ClientRateLimitEndpointTests : IAsyncDisposable
         var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         if (subject is not null)
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim("sub", subject)],
-                authenticationType: "Bearer"));
+            IEnumerable<Claim> claims = [new Claim("sub", subject)];
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Bearer"));
         }
 
         context.Connection.RemoteIpAddress = remote;
