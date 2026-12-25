@@ -19,11 +19,11 @@ public sealed partial class TalkToTheAssistantHandler(
     IDispatcher dispatcher,
     AssistantRun run,
     ILogger<TalkToTheAssistantHandler> logger)
-    : IQueryHandler<TalkToTheAssistant, Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>
+    : IQueryHandler<TalkToTheAssistant, Result<IAsyncEnumerable<ChatResponseUpdate>>>
 {
     private const string PharmacyProperty = "pharmacyId";
 
-    public Task<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>> HandleAsync(
+    public Task<Result<IAsyncEnumerable<ChatResponseUpdate>>> HandleAsync(
         TalkToTheAssistant query,
         CancellationToken cancellationToken)
     {
@@ -38,7 +38,7 @@ public sealed partial class TalkToTheAssistantHandler(
             dispatcher).RunStreamingAsync(
             messages,
             cancellationToken: cancellationToken).AsChatResponseUpdatesAsync();
-        return Task.FromResult<Result<IAsyncEnumerable<ChatResponseUpdate>, ApiError>>(Success(updates));
+        return Task.FromResult<Result<IAsyncEnumerable<ChatResponseUpdate>>>(Success(updates));
     }
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "The panel's state named a pharmacyId that is no pharmacy (a {ValueKind}); it is ignored.")]

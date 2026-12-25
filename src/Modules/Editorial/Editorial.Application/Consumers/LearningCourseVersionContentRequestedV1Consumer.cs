@@ -25,10 +25,10 @@ public sealed class LearningCourseVersionContentRequestedV1Consumer(IDispatcher 
         var released = await dispatcher.SendAsync(
             new ReleaseCourseVersionContent(message.ToCourseVersionId()),
             cancellationToken);
-        if (released is FailureOutcome<ApiError> failure)
+        if (released.IsFailure)
         {
             // The release answers success for any version, published or not; a failure is a bug, retried and dead-lettered.
-            throw new InvalidOperationException($"Releasing course version {message.CourseVersionId:D} failed: {failure.Error.Code}.");
+            throw new InvalidOperationException($"Releasing course version {message.CourseVersionId:D} failed: {released.Error.Code}.");
         }
     }
 }

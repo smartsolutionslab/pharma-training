@@ -174,8 +174,9 @@ public sealed class PharmacyToolsInAnAgentRunTests
             TalkToTheAssistant.Start(messages, null),
             cancellationToken);
         run.IsSuccess.ShouldBeTrue();
+        var stream = run.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in run.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }
@@ -256,8 +257,9 @@ public sealed class PharmacyToolsInAnAgentRunTests
             cancellationToken);
 
         run.IsSuccess.ShouldBeTrue();
+        var stream = run.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in run.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }

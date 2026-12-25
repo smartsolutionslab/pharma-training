@@ -15,9 +15,9 @@ project:
   backend.api-style: minimal-apis
   backend.api-protocols: [rest]
   backend.errors: result
-  backend.result-style: typed-outcomes
+  backend.result-style: union
   backend.guards: ensure-that
-  backend.absence: option
+  backend.absence: nullable
   backend.auth: keycloak
   backend.authorization: [roles]
   backend.tenancy: none

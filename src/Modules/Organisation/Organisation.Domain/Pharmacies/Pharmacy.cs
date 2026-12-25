@@ -106,7 +106,8 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             return Failure(PharmacyErrors.AlreadyMemberOrInvited(Id, email));
         }
 
-        if (DailyCapReached(now, limits.DailyMailCap) is Some<Timestamp> tomorrow)
+        var tomorrow = DailyCapReached(now, limits.DailyMailCap);
+        if (tomorrow.HasValue)
         {
             return Failure<InviteError>(PharmacyErrors.TooManyInvitationsToday(Id, tomorrow.Value, now));
         }
@@ -137,14 +138,14 @@ public sealed class Pharmacy : AggregateRoot<PharmacyId>
             return Failure<RenewInvitationError>(PharmacyErrors.NoOpenInvitation(Id, membership));
         }
 
-        if (invited.RenewableFrom(
-            now,
-            limits.RenewCooldown) is Some<Timestamp> renewableFrom && now < renewableFrom.Value)
+        var renewableFrom = invited.RenewableFrom(now, limits.RenewCooldown);
+        if (renewableFrom.HasValue && now < renewableFrom.Value)
         {
             return Failure(PharmacyErrors.InvitationRenewedTooSoon(Id, membership, renewableFrom.Value, now));
         }
 
-        if (DailyCapReached(now, limits.DailyMailCap) is Some<Timestamp> tomorrow)
+        var tomorrow = DailyCapReached(now, limits.DailyMailCap);
+        if (tomorrow.HasValue)
         {
             return Failure<RenewInvitationError>(PharmacyErrors.TooManyInvitationsToday(Id, tomorrow.Value, now));
         }

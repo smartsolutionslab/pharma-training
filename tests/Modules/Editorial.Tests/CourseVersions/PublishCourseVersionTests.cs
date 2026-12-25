@@ -577,9 +577,9 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        var written = writes.ContentWrites.ShouldHaveSingleItem("one content document per publish");
-        written.ContentType.ShouldBe("application/json");
-        var content = ContentDocuments.Deserialize<CourseVersionContentV1>(written.Content);
+        var (_, bytes, contentType, _) = writes.ContentWrites.ShouldHaveSingleItem("one content document per publish");
+        contentType.ShouldBe("application/json");
+        var content = ContentDocuments.Deserialize<CourseVersionContentV1>(bytes);
         content.CourseVersionId.ShouldBe(version.Id.Value);
         content.Chapters.Select(chapter => chapter.ChapterId).ShouldBe([text.Value, pdf.Value, video.Value]);
         content.Chapters.Select(chapter => chapter.Position).ShouldBe([1, 2, 3]);
@@ -649,9 +649,9 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        var written = writes.ContentWrites.ShouldHaveSingleItem();
-        var hash = ContentDocuments.Sha256Of(written.Content);
-        urls.Reads.ShouldContain((written.Name, lifetime, BlobReadHeaders.Attachment("application/json")));
+        var (name, bytes, _, _) = writes.ContentWrites.ShouldHaveSingleItem();
+        var hash = ContentDocuments.Sha256Of(bytes);
+        urls.Reads.ShouldContain((name, lifetime, BlobReadHeaders.Attachment("application/json")));
         var announced = store.Published.OfType<CourseVersionPublishedV3>().ShouldHaveSingleItem();
         announced.CourseId.ShouldBe(version.Course.Value);
         announced.CourseVersionId.ShouldBe(version.Id.Value);
@@ -661,7 +661,7 @@ public class PublishCourseVersionTests
         announced.Description.ShouldBe(CourseVersionBuilder.DefaultDescription.Value);
         var expected = new ContentReleaseV1(
             hash,
-            urls.UrlFor(written.Name, lifetime, "r").Url,
+            urls.UrlFor(name, lifetime, "r").Url,
             Start.AddMinutes(15));
         announced.Content.ShouldBe(expected);
     }
@@ -731,16 +731,16 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        var written = writes.TestDefinitionWrites.ShouldHaveSingleItem("one test definition document per publish");
-        written.ContentType.ShouldBe("application/json");
-        var document = ContentDocuments.Deserialize<TestDefinitionContentV1>(written.Content);
+        var (_, bytes, contentType, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem("one test definition document per publish");
+        contentType.ShouldBe("application/json");
+        var document = ContentDocuments.Deserialize<TestDefinitionContentV1>(bytes);
         document.CourseVersionId.ShouldBe(version.Id.Value);
         var stored = document.Questions.ShouldHaveSingleItem();
         stored.QuestionId.ShouldBe(question.Id.Value);
         stored.Text.ShouldBe(question.Text.Value);
         stored.Options.Select(option => option.AnswerOptionId).ShouldBe([.. question.Options.Select(option => option.Id.Value)]);
         stored.Options.Select(option => option.IsCorrect).ShouldBe([.. question.Options.Select(option => option.Correctness == Correctness.Correct)]);
-        written.Content.ShouldBe(
+        bytes.ShouldBe(
             ContentDocuments.Serialize(version.ToTestDefinitionContentV1()),
             "the document is the version's questions, serialized by ContentDocuments");
     }
@@ -785,9 +785,9 @@ public class PublishCourseVersionTests
         published.IsSuccess.ShouldBeTrue();
         calls.IndexOf("write test definition").ShouldBeGreaterThanOrEqualTo(0, "the test definition was never written");
         calls.IndexOf("write test definition").ShouldBeLessThan(calls.IndexOf("publish"), string.Join(", ", calls));
-        var written = writes.TestDefinitionWrites.ShouldHaveSingleItem();
-        written.Name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/test-definition-{ContentDocuments.Sha256Of(written.Content)}.json"));
-        written.ContentType.ShouldBe("application/json");
+        var (name, bytes, contentType, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem();
+        name.ShouldBe(BlobName.From($"course-versions/{version.Id.Value:D}/published/test-definition-{ContentDocuments.Sha256Of(bytes)}.json"));
+        contentType.ShouldBe("application/json");
     }
 
     /// <summary>
@@ -807,9 +807,9 @@ public class PublishCourseVersionTests
             TestContext.Current.CancellationToken);
 
         published.IsSuccess.ShouldBeTrue();
-        var written = writes.TestDefinitionWrites.ShouldHaveSingleItem();
-        var hash = ContentDocuments.Sha256Of(written.Content);
-        urls.TestDefinitionReads.ShouldBe([(written.Name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
+        var (name, bytes, _, _) = writes.TestDefinitionWrites.ShouldHaveSingleItem();
+        var hash = ContentDocuments.Sha256Of(bytes);
+        urls.TestDefinitionReads.ShouldBe([(name, lifetime, BlobReadHeaders.Attachment("application/json"))]);
         var announced = store.Published.OfType<TestDefinitionPublishedV2>().ShouldHaveSingleItem();
         announced.CourseId.ShouldBe(version.Course.Value);
         announced.CourseVersionId.ShouldBe(version.Id.Value);
@@ -817,7 +817,7 @@ public class PublishCourseVersionTests
         announced.MaxAttempts.ShouldBe(3);
         var expected = new ContentReleaseV1(
             hash,
-            urls.UrlFor(written.Name, lifetime, "r").Url,
+            urls.UrlFor(name, lifetime, "r").Url,
             Start.AddMinutes(15));
         announced.Questions.ShouldBe(expected);
     }

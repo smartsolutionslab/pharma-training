@@ -7,15 +7,15 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.Queries.
 /// Asks the model through <see cref="IChatClient"/>, whichever provider the project chose. The answer is the model's
 /// output: untrusted input, returned as text and never executed or put into SQL or markup.
 /// </summary>
-public sealed class AskTheModelHandler(IChatClient model) : IQueryHandler<AskTheModel, Result<string, ApiError>>
+public sealed class AskTheModelHandler(IChatClient model) : IQueryHandler<AskTheModel, Result<string>>
 {
-    public async Task<Result<string, ApiError>> HandleAsync(
+    public async Task<Result<string>> HandleAsync(
         AskTheModel query,
         CancellationToken cancellationToken)
     {
         Ensure.That(query).IsNotNull();
 
         var response = await model.GetResponseAsync(query.Question, cancellationToken: cancellationToken);
-        return Success(response.Text);
+        return response.Text;
     }
 }

@@ -19,7 +19,7 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     }
 
     public FakePdfTextExtractor(PdfChapterText answer)
-        : this(Success(answer))
+        : this(Result<PdfChapterText, PdfReadersBusy>.Success(answer))
     {
     }
 

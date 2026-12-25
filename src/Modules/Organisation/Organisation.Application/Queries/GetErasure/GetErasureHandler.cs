@@ -17,10 +17,8 @@ public sealed class GetErasureHandler(IErasureStore erasures) : IQueryHandler<Ge
         if (query.Id == Guid.Empty) return Failure(ErasureFailures.NotFound(query.Id));
 
         var found = await erasures.FindAsync(ErasureId.From(query.Id), cancellationToken);
-        return found switch
-        {
-            Some<Erasure> some => Success(some.Value.ToDto()),
-            None => Failure(ErasureFailures.NotFound(query.Id)),
-        };
+        if (!found.HasValue) return Failure(ErasureFailures.NotFound(query.Id));
+
+        return Success(found.Value.ToDto());
     }
 }

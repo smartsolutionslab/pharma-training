@@ -63,6 +63,35 @@ public class CatalogCourseVersionContentRequestedV1ConsumerTests
         dispatcher.ReceivedCalls().ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task A_release_that_fails_throws_with_its_code_so_the_request_is_retried()
+    {
+        var version = Guid.CreateVersion7();
+        ApiError refusal = new ReleaseRefused();
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
+            .Returns(Result<Unit, ApiError>.Failure(refusal));
+
+        var thrown = await Should.ThrowAsync<InvalidOperationException>(() =>
+            new CatalogCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(
+                Requested(version),
+                TestContext.Current.CancellationToken));
+
+        thrown.Message.ShouldBe($"Releasing course version {version:D} failed: tests.release-refused.");
+    }
+
+    /// <summary>What a dispatcher nobody set up answers: neither a value nor an error, and never a release that worked.</summary>
+    [Fact]
+    public async Task A_release_that_answers_nothing_is_no_success()
+    {
+        dispatcher.SendAsync(Arg.Any<ICommand<Result<Unit, ApiError>>>(), Arg.Any<CancellationToken>())
+            .Returns(default(Result<Unit, ApiError>));
+
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            new CatalogCourseVersionContentRequestedV1Consumer(dispatcher).HandleAsync(
+                Requested(Guid.CreateVersion7()),
+                TestContext.Current.CancellationToken));
+    }
+
     private static CatalogCourseVersionContentRequestedV1 Requested(Guid version) =>
         new(version)
         {

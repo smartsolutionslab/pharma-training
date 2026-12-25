@@ -2,9 +2,9 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 
 namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 
-public sealed class ListWordsHandler : IQueryHandler<ListWords, Result<PagedResult<string>, ApiError>>
+public sealed class ListWordsHandler : IQueryHandler<ListWords, Result<PagedResult<string>>>
 {
-    public Task<Result<PagedResult<string>, ApiError>> HandleAsync(
+    public Task<Result<PagedResult<string>>> HandleAsync(
         ListWords query,
         CancellationToken cancellationToken)
     {
@@ -13,6 +13,6 @@ public sealed class ListWordsHandler : IQueryHandler<ListWords, Result<PagedResu
         var words = query.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         List<string> page = [.. words.Skip(query.Page.Skip(query.PageSize)).Take(query.PageSize.Value)];
         var result = new PagedResult<string>(page, words.Length, query.Page.Value, query.PageSize.Value);
-        return Task.FromResult<Result<PagedResult<string>, ApiError>>(Success(result));
+        return Task.FromResult<Result<PagedResult<string>>>(result);
     }
 }

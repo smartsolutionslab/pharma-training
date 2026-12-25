@@ -30,17 +30,17 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
     /// <summary>How many times a stream was replayed or asked for, found or not.</summary>
     public int Loads { get; private set; }
 
-    public Task<Option<TAggregate>> LoadAsync<TAggregate>(
+    public Task<TAggregate?> LoadAsync<TAggregate>(
         IAggregateId id,
         CancellationToken cancellationToken)
         where TAggregate : class, IEventSourced
     {
         Loads++;
-        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult(Option<TAggregate>.None);
+        if (!streams.TryGetValue(id.Value, out var history)) return Task.FromResult<TAggregate?>(null);
 
         var aggregate = (TAggregate)Activator.CreateInstance(typeof(TAggregate), nonPublic: true)!;
         aggregate.Replay(history);
-        return Task.FromResult(Option<TAggregate>.Some(aggregate));
+        return Task.FromResult<TAggregate?>(aggregate);
     }
 
     /// <summary>Stages the aggregate's pending events; the module's unit of work stores them when it commits.</summary>

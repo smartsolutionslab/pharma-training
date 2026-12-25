@@ -3,4 +3,4 @@ using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 namespace SmartSolutionsLab.PharmaTraining.Agents.Tests;
 
 /// <summary>A query whose argument no JSON can build: a tool of it refuses every call before dispatch.</summary>
-public sealed record FindShelf(ShelfCode Code) : IQuery<Result<string, ApiError>>;
+public sealed record FindShelf(ShelfCode Code) : IQuery<Result<string>>;

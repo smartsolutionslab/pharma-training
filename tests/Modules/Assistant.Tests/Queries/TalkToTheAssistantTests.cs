@@ -581,8 +581,9 @@ public class TalkToTheAssistantTests
             cancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
+        var stream = result.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in result.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }

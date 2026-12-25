@@ -27,8 +27,7 @@ public sealed class AgentTests
             new AskAboutWords("How many words are in 'one two three'?"),
             TestContext.Current.CancellationToken);
 
-        answer.IsSuccess.ShouldBeTrue();
-        answer.Value.ShouldBe("The tool said: 3");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: 3");
         object[] sent = [new AskAboutWords("How many words are in 'one two three'?"), new CountWords("one two three")];
         dispatcher.Requests.ShouldBe(sent);
         model.Offered[0].ShouldContain("count_words");
@@ -60,7 +59,7 @@ public sealed class AgentTests
             new AskAboutWords("How many words are in ' '?"),
             TestContext.Current.CancellationToken);
 
-        answer.Value.ShouldStartWith("The tool said: Failed: samples.nothing-to-count");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: Failed: samples.nothing-to-count");
     }
 
     [Fact]
@@ -74,7 +73,7 @@ public sealed class AgentTests
             new AskAboutWords("How many words?"),
             TestContext.Current.CancellationToken);
 
-        answer.Value.ShouldStartWith("The tool said: The arguments are not a CountWords");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: The arguments are not a CountWords");
         dispatcher.Requests.ShouldNotContain(request => request is CountWords);
     }
 
@@ -109,7 +108,7 @@ public sealed class AgentTests
             new AskAboutWords("Which words come third and fourth in 'a b c d e'?"),
             TestContext.Current.CancellationToken);
 
-        answer.Value.ShouldBe("The tool said: {\"items\":[\"c\",\"d\"],\"totalCount\":5,\"page\":2,\"pageSize\":2}");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: {\"items\":[\"c\",\"d\"],\"totalCount\":5,\"page\":2,\"pageSize\":2}");
         var request = dispatcher.Requests.OfType<ListWords>().ShouldHaveSingleItem();
         request.Page.Value.ShouldBe(2);
         request.PageSize.Value.ShouldBe(2);
@@ -179,8 +178,8 @@ public sealed class AgentTests
             new AskAboutWords("Which words are in 'a b c'?"),
             TestContext.Current.CancellationToken);
 
-        answer.Value.ShouldStartWith("The tool said: The arguments are not a ListWords");
-        answer.Value.ShouldContain($"from 1 to {Page.Maximum}");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: The arguments are not a ListWords");
+        answer.Value.ShouldBeOfType<string>().ShouldContain($"from 1 to {Page.Maximum}");
         dispatcher.Requests.ShouldNotContain(request => request is ListWords);
     }
 
@@ -201,8 +200,7 @@ public sealed class AgentTests
             new AskAboutWords("Which words are in 'a b c'?"),
             TestContext.Current.CancellationToken);
 
-        answer.IsSuccess.ShouldBeTrue();
-        answer.Value.ShouldStartWith("The tool said: The arguments are not a ListWords");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: The arguments are not a ListWords");
         dispatcher.Requests.ShouldNotContain(request => request is ListWords);
     }
 
@@ -250,7 +248,7 @@ public sealed class AgentTests
             new AskAboutWords("Which word is the longest in ' '?"),
             TestContext.Current.CancellationToken);
 
-        answer.Value.ShouldBe("The tool said: null");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: null");
         dispatcher.Requests.ShouldContain(new LongestWord(" ", Option<int>.None));
     }
 
@@ -272,7 +270,7 @@ public sealed class AgentTests
             TestContext.Current.CancellationToken);
 
         ValueOrNull(schema).GetProperty("type").GetString().ShouldBe("integer");
-        answer.Value.ShouldBe("The tool said: cccc");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: cccc");
         dispatcher.Requests.ShouldContain(new LongestWord("a bb cccc", Option<int>.Some(2)));
     }
 
@@ -289,8 +287,8 @@ public sealed class AgentTests
             new AskAboutWords("Which word of 'a bb cccc' is the longest?"),
             TestContext.Current.CancellationToken);
 
-        answer.Value.ShouldStartWith("The tool said: The arguments are not a LongestWord");
-        answer.Value.ShouldContain("atLeast");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: The arguments are not a LongestWord");
+        answer.Value.ShouldBeOfType<string>().ShouldContain("atLeast");
         dispatcher.Requests.ShouldNotContain(request => request is LongestWord);
     }
 
@@ -395,9 +393,8 @@ public sealed class AgentTests
         using var caller = AgentCaller.SignedIn("visitor", AgentCaller.Sending<CountWords>(AgentCaller.ManagePolicy));
         var (answer, dispatcher) = await AskAsync();
 
-        answer.IsSuccess.ShouldBeTrue();
-        answer.Value.ShouldStartWith("The tool said: Refused: ");
-        answer.Value.ShouldContain(AgentCaller.ManagePolicy);
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: Refused: ");
+        answer.Value.ShouldBeOfType<string>().ShouldContain(AgentCaller.ManagePolicy);
         dispatcher.Requests.ShouldNotContain(request => request is CountWords);
     }
 
@@ -407,7 +404,7 @@ public sealed class AgentTests
         using var caller = AgentCaller.SignedIn("manager", AgentCaller.Sending<CountWords>(AgentCaller.ManagePolicy));
         var (answer, dispatcher) = await AskAsync();
 
-        answer.Value.ShouldBe("The tool said: 3");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: 3");
         dispatcher.Requests.ShouldContain(new CountWords("one two three"));
     }
 
@@ -420,7 +417,7 @@ public sealed class AgentTests
             AgentCaller.Sending<CountWords>(AgentCaller.ManagePolicy));
         var (answer, dispatcher) = await AskAsync();
 
-        answer.Value.ShouldStartWith("The tool said: Refused: ");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: Refused: ");
         dispatcher.Requests.ShouldNotContain(request => request is CountWords);
     }
 
@@ -430,7 +427,7 @@ public sealed class AgentTests
         using var caller = AgentCaller.SignedIn("visitor", AgentCaller.Sending<CountWords>());
         var (answer, _) = await AskAsync();
 
-        answer.Value.ShouldBe("The tool said: 3");
+        answer.Value.ShouldBeOfType<string>().ShouldBe("The tool said: 3");
     }
 
     [Fact]
@@ -439,7 +436,7 @@ public sealed class AgentTests
         using var caller = AgentCaller.Anonymous(AgentCaller.Sending<CountWords>());
         var (answer, dispatcher) = await AskAsync();
 
-        answer.Value.ShouldStartWith("The tool said: Refused: ");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: Refused: ");
         dispatcher.Requests.ShouldNotContain(request => request is CountWords);
     }
 
@@ -449,8 +446,8 @@ public sealed class AgentTests
         using var caller = AgentCaller.SignedIn("manager", AgentCaller.Sending<ListWords>());
         var (answer, dispatcher) = await AskAsync();
 
-        answer.Value.ShouldStartWith("The tool said: Refused: ");
-        answer.Value.ShouldContain("no endpoint sends CountWords");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: Refused: ");
+        answer.Value.ShouldBeOfType<string>().ShouldContain("no endpoint sends CountWords");
         dispatcher.Requests.ShouldNotContain(request => request is CountWords);
     }
 
@@ -459,8 +456,8 @@ public sealed class AgentTests
     {
         var (answer, dispatcher) = await AskAsync();
 
-        answer.Value.ShouldStartWith("The tool said: Refused: ");
-        answer.Value.ShouldContain("signed-in caller");
+        answer.Value.ShouldBeOfType<string>().ShouldStartWith("The tool said: Refused: ");
+        answer.Value.ShouldBeOfType<string>().ShouldContain("signed-in caller");
         dispatcher.Requests.ShouldNotContain(request => request is CountWords);
     }
 
@@ -477,7 +474,7 @@ public sealed class AgentTests
     }
 
     /// <summary>The sample agent asked to count the words of 'one two three', and the dispatcher that saw what it sent.</summary>
-    private static async Task<(Result<string, ApiError> Answer, RecordingDispatcher Dispatcher)> AskAsync()
+    private static async Task<(Result<string> Answer, RecordingDispatcher Dispatcher)> AskAsync()
     {
         using var model = new ToolCallingChatClient(
             "count_words",
@@ -578,10 +575,10 @@ public sealed class AgentTests
             .AddScoped<Dispatcher>(provider => new Dispatcher(provider.GetRequiredService))
             .AddScoped<RecordingDispatcher>(provider => new RecordingDispatcher(provider.GetRequiredService<Dispatcher>()))
             .AddScoped<IDispatcher>(provider => provider.GetRequiredService<RecordingDispatcher>())
-            .AddScoped<IQueryHandler<AskAboutWords, Result<string, ApiError>>, AskAboutWordsHandler>()
-            .AddScoped<IQueryHandler<CountWords, Result<int, ApiError>>, CountWordsHandler>()
-            .AddScoped<IQueryHandler<ListWords, Result<PagedResult<string>, ApiError>>, ListWordsHandler>()
-            .AddScoped<IQueryHandler<BrowseWords, Result<PagedResult<string>, ApiError>>, BrowseWordsHandler>()
+            .AddScoped<IQueryHandler<AskAboutWords, Result<string>>, AskAboutWordsHandler>()
+            .AddScoped<IQueryHandler<CountWords, Result<int>>, CountWordsHandler>()
+            .AddScoped<IQueryHandler<ListWords, Result<PagedResult<string>>>, ListWordsHandler>()
+            .AddScoped<IQueryHandler<BrowseWords, Result<PagedResult<string>>>, BrowseWordsHandler>()
             .AddScoped<IQueryHandler<LongestWord, Result<Option<string>, ApiError>>, LongestWordHandler>()
             .BuildServiceProvider();
 }

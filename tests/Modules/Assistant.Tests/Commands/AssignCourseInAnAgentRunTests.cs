@@ -218,8 +218,9 @@ public sealed class AssignCourseInAnAgentRunTests
             cancellationToken);
 
         run.IsSuccess.ShouldBeTrue();
+        var stream = run.Value.ShouldBeAssignableTo<IAsyncEnumerable<ChatResponseUpdate>>();
         List<ChatResponseUpdate> updates = [];
-        await foreach (var update in run.Value.WithCancellation(cancellationToken))
+        await foreach (var update in stream.WithCancellation(cancellationToken))
         {
             updates.Add(update);
         }
