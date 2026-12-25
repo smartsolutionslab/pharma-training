@@ -32,10 +32,7 @@ public static class ResultHttpExtensions
         public Results<NoContent, ProblemHttpResult> ToNoContentHttpResult() =>
             result.Match<Results<NoContent, ProblemHttpResult>>(
                 _ => TypedResults.NoContent(),
-                error => TypedResults.Problem(
-                    title: error.Message,
-                    statusCode: (int)error.Status,
-                    extensions: new Dictionary<string, object?> { ["code"] = error.Code }));
+                error => ProblemOf(error));
     }
 
     extension<TValue, TError>(Result<TValue, TError> result)
