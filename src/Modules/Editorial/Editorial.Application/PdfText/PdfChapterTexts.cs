@@ -26,16 +26,16 @@ public static class PdfChapterTexts
 
         var replaced = false;
         var extracted = await extractor.ExtractAsync(
-            async token =>
+            async Task<ReadOnlyMemory<byte>?> (token) =>
             {
                 var content = await blobs.ReadStartAsync(pdf, checked((int)pdf.Length), token);
                 if (content.Length < pdf.Length)
                 {
                     replaced = true;
-                    return Option<ReadOnlyMemory<byte>>.None;
+                    return null;
                 }
 
-                return Option<ReadOnlyMemory<byte>>.Some(content);
+                return content;
             },
             cancellationToken);
         if (extracted is PdfReadersBusy error) return PdfTextFailures.From(error);

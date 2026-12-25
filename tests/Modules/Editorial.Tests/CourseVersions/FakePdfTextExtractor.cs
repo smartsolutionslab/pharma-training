@@ -38,15 +38,14 @@ internal sealed class FakePdfTextExtractor : IPdfTextExtractor
     public static FakePdfTextExtractor Busy(DateTimeOffset retryAt) => new(new PdfReadersBusy(retryAt));
 
     public async Task<Result<PdfChapterText, PdfReadersBusy>> ExtractAsync(
-        Func<CancellationToken, Task<Option<ReadOnlyMemory<byte>>>> read,
+        Func<CancellationToken, Task<ReadOnlyMemory<byte>?>> read,
         CancellationToken cancellationToken)
     {
         if (answer.IsFailure) return answer;
 
-        var pdf = await read(cancellationToken);
-        if (!pdf.HasValue) return NoText;
+        if (await read(cancellationToken) is not { } pdf) return NoText;
 
-        Read.Add(pdf.Value.ToArray());
+        Read.Add(pdf.ToArray());
         return answer;
     }
 }

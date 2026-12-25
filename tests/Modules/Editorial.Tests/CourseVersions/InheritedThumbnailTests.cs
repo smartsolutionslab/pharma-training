@@ -109,7 +109,7 @@ public class InheritedThumbnailTests
 
         ThumbnailUploads.TypeOf(CourseVersionThumbnailTests.ThumbnailOf(
             earlier,
-            extension)).ShouldBe(Option<ThumbnailType>.Some(type));
+            extension)).ShouldBe(type);
     }
 
     [Theory]

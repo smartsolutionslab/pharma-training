@@ -53,13 +53,12 @@ public sealed class QuestionEndpoints : IEndpoint
             "/course-versions/{id:guid}/questions/{questionId:guid}",
             async (Guid id, Guid questionId, EditorialQuestionRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, questionId) is { HasValue: true } unknown)
+                if (Unknown(id, questionId) is { } unknown)
                 {
-                    return Result<Unit, ApiError>.Failure(unknown.Value).ToHttpResult();
+                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
                 }
@@ -71,7 +70,7 @@ public sealed class QuestionEndpoints : IEndpoint
                     id.ToCourseVersionId(),
                     questionId.ToQuestionId(),
                     drafted.Value,
-                    editor.Value);
+                    editor);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -79,9 +78,9 @@ public sealed class QuestionEndpoints : IEndpoint
             "/course-versions/{id:guid}/questions/{questionId:guid}",
             async (Guid id, Guid questionId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, questionId) is { HasValue: true } unknown)
+                if (Unknown(id, questionId) is { } unknown)
                 {
-                    return Result<Unit, ApiError>.Failure(unknown.Value).ToHttpResult();
+                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
                 return (await dispatcher.SendAsync(
@@ -93,19 +92,17 @@ public sealed class QuestionEndpoints : IEndpoint
             "/course-versions/{id:guid}/questions/{questionId:guid}/approve",
             async (Guid id, Guid questionId, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, questionId) is { HasValue: true } unknown)
+                if (Unknown(id, questionId) is { } unknown)
                 {
-                    return Result<Unit, ApiError>.Failure(unknown.Value).ToHttpResult();
+                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
-                var approver = EditorialCaller.PersonOf(user);
-                if (!approver.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } approver)
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
                 }
 
-                var approverName = EditorialCaller.NameOf(user);
-                if (!approverName.HasValue)
+                if (EditorialCaller.NameOf(user) is not { } approverName)
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.ReviewerNameMissing()).ToHttpResult();
                 }
@@ -113,25 +110,22 @@ public sealed class QuestionEndpoints : IEndpoint
                 var command = new ApproveQuestion(
                     id.ToCourseVersionId(),
                     questionId.ToQuestionId(),
-                    approver.Value,
-                    approverName.Value);
+                    approver,
+                    approverName);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }
 
     /// <summary>The empty Guid is no version's and no question's id: not found, before anything is loaded.</summary>
-    private static Option<ApiError> Unknown(
+    private static ApiError? Unknown(
         Guid id,
         Guid questionId)
     {
-        if (id == Guid.Empty) return Option<ApiError>.Some(CourseVersionFailures.NotFound(id));
+        if (id == Guid.Empty) return CourseVersionFailures.NotFound(id);
 
-        if (questionId == Guid.Empty)
-        {
-            return Option<ApiError>.Some(CourseVersionFailures.UnknownQuestion(id, questionId));
-        }
+        if (questionId == Guid.Empty) return CourseVersionFailures.UnknownQuestion(id, questionId);
 
-        return Option<ApiError>.None;
+        return null;
     }
 
     /// <summary>

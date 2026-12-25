@@ -9,7 +9,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries
 /// <see cref="MaximumQuestionLength"/> characters, and a search asks for 1 to <see cref="MaximumCount"/> passages.
 /// </summary>
 public sealed record SearchCourseContent(
-    string Question,
+    string? Question,
     int Count) : IQuery<Result<EditorialCourseContentSearchDto, ApiError>>
 {
     public const int MaximumQuestionLength = 1000;

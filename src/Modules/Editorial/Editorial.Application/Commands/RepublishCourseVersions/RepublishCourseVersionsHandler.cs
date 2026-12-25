@@ -60,13 +60,13 @@ public sealed partial class RepublishCourseVersionsHandler(
         Ensure.That(command).IsNotNull();
 
         var taken = await runLock.TryTakeAsync(cancellationToken);
-        if (taken is not { } takenValue)
+        if (taken is null)
         {
             Refused(logger, command.Editor.Value);
             return CourseVersionFailures.RepublishRunning();
         }
 
-        await using var held = takenValue;
+        await using var held = taken;
         var courseVersions = 0;
         var testDefinitions = 0;
         var fileReleases = 0;
@@ -167,10 +167,9 @@ public sealed partial class RepublishCourseVersionsHandler(
     {
         foreach (var id in announced)
         {
-            var found = await versions.FindAsync(id, cancellationToken);
-            if (!found.HasValue) continue;
+            if (await versions.FindAsync(id, cancellationToken) is not { } version) continue;
 
-            yield return found.Value;
+            yield return version;
         }
     }
 

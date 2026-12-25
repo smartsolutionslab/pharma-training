@@ -15,14 +15,13 @@ public sealed class ListCourseVersionReturnsHandler(ICourseVersionStore versions
 
         if (query.Version == Guid.Empty) return CourseVersionFailures.NotFound(query.Version);
 
-        var found = await versions.ListReturnsAsync(
+        var page = await versions.ListReturnsAsync(
             CourseVersionId.From(query.Version),
             query.Page,
             query.PageSize,
             cancellationToken);
-        if (found is not { } foundValue) return CourseVersionFailures.NotFound(query.Version);
+        if (page is null) return CourseVersionFailures.NotFound(query.Version);
 
-        var page = foundValue;
         var pagedResult = new PagedResult<EditorialCourseVersionReturnDto>(
             [.. page.Items.Select(record => record.ToDto())],
             page.TotalCount,

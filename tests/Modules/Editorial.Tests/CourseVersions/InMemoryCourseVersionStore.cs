@@ -75,7 +75,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Task.FromResult((PagedResult<CourseVersionReturn>?)pagedResult);
     }
 
-    public Task<Option<CourseVersion>> FindAsync(
+    public Task<CourseVersion?> FindAsync(
         CourseVersionId id,
         CancellationToken cancellationToken)
     {
@@ -83,7 +83,7 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return Find(id);
     }
 
-    public Task<Option<CourseVersion>> FindForUpdateAsync(
+    public Task<CourseVersion?> FindForUpdateAsync(
         CourseVersionId id,
         CancellationToken cancellationToken)
     {
@@ -97,8 +97,8 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         VersionNumber number,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored.SingleOrDefault(version => version.Course == course && version.Number == number) is { } version
-            ? (CourseVersionId?)version.Id
-            : (CourseVersionId?)null);
+            ? version.Id
+            : null);
 
     public Task<PagedResult<CourseVersion>> ListAsync(
         CourseVersionStatus? status,
@@ -125,15 +125,13 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
     }
 
     /// <summary>The course's published version (the newest, as the store in Infrastructure takes it), the stored one itself; none while the course has none.</summary>
-    public Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+    public Task<CourseVersion?> FindPublishedOfCourseAsync(
         CourseId course,
         CancellationToken cancellationToken) =>
         Task.FromResult(Stored
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
             .OrderByDescending(version => version.Number.Value)
-            .FirstOrDefault() is { } version
-            ? Option<CourseVersion>.Some(version)
-            : Option<CourseVersion>.None);
+            .FirstOrDefault());
 
     /// <summary>
     /// The committed versions whose publish or retirement was announced, by course and then by version number; what is
@@ -207,6 +205,6 @@ internal sealed class InMemoryCourseVersionStore : ICourseVersionStore, IEditori
         return CommitAsync(cancellationToken);
     }
 
-    private Task<Option<CourseVersion>> Find(CourseVersionId id) =>
-        Task.FromResult(Stored.SingleOrDefault(version => version.Id == id) is { } version ? Option<CourseVersion>.Some(version) : Option<CourseVersion>.None);
+    private Task<CourseVersion?> Find(CourseVersionId id) =>
+        Task.FromResult(Stored.SingleOrDefault(version => version.Id == id));
 }

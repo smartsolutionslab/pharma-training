@@ -22,8 +22,7 @@ public sealed class CourseEndpoints : IEndpoint
             "/courses",
             async (CreateEditorialCourseRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
                     return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
                 }
@@ -35,7 +34,7 @@ public sealed class CourseEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new CreateCourse(title, editor.Value),
+                    new CreateCourse(title, editor),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -48,14 +47,13 @@ public sealed class CourseEndpoints : IEndpoint
                     return Result<Guid, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
                 }
 
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
                     return Result<Guid, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
                 }
 
                 return (await dispatcher.SendAsync(
-                    new DraftNextVersion(id.ToCourseVersionId(), editor.Value),
+                    new DraftNextVersion(id.ToCourseVersionId(), editor),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

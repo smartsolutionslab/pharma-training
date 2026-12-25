@@ -45,10 +45,10 @@ public static class CourseVersionChanges
             Ensure.That(id).IsNotNull();
             Ensure.That(change).IsNotNull();
 
-            var found = await versions.FindForUpdateAsync(id, cancellationToken);
-            if (!found.HasValue) return CourseVersionFailures.NotFound(id.Value);
+            var version = await versions.FindForUpdateAsync(id, cancellationToken);
+            if (version is null) return CourseVersionFailures.NotFound(id.Value);
 
-            var changed = await change(found.Value);
+            var changed = await change(version);
             if (changed.IsFailure) return changed.Error;
 
             var saved = await unitOfWork.TryCommitAsync(cancellationToken);

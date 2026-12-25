@@ -30,8 +30,7 @@ public sealed class BlueprintEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
                 }
 
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
                 }
@@ -40,7 +39,7 @@ public sealed class BlueprintEndpoints : IEndpoint
                 if (blueprint is ApiError error) return Result<Unit, ApiError>.Failure(error).ToHttpResult();
 
                 return (await dispatcher.SendAsync(
-                    new SetTestBlueprint(id.ToCourseVersionId(), blueprint.Value, editor.Value),
+                    new SetTestBlueprint(id.ToCourseVersionId(), blueprint.Value, editor),
                     cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

@@ -18,14 +18,14 @@ public sealed class CourseVersionAnnouncement
     private readonly ContentReleaseV1 content;
     private readonly ContentReleaseV1 questions;
     private readonly Dictionary<ChapterId, BlobUrl> readUrls;
-    private readonly Option<BlobUrl> thumbnailUrl;
+    private readonly BlobUrl? thumbnailUrl;
 
     private CourseVersionAnnouncement(
         CourseVersion version,
         ContentReleaseV1 content,
         ContentReleaseV1 questions,
         Dictionary<ChapterId, BlobUrl> readUrls,
-        Option<BlobUrl> thumbnailUrl)
+        BlobUrl? thumbnailUrl)
     {
         this.version = version;
         this.content = content;
@@ -38,7 +38,7 @@ public sealed class CourseVersionAnnouncement
     public bool ReleasesFiles => readUrls.Count > 0;
 
     /// <summary>Whether the announcement releases the version's thumbnail: it signed a read URL on it.</summary>
-    public bool ReleasesThumbnail => thumbnailUrl.HasValue;
+    public bool ReleasesThumbnail => thumbnailUrl is not null;
 
     /// <summary>
     /// The whole announcement of a publish or a republish, signed in this order: a read URL on each PDF and video
@@ -71,7 +71,7 @@ public sealed class CourseVersionAnnouncement
         CancellationToken cancellationToken)
     {
         var (content, questions) = await new PublishedContent(writes, urls).ReleaseAsync(version, cancellationToken);
-        return new CourseVersionAnnouncement(version, content, questions, [], Option<BlobUrl>.None);
+        return new CourseVersionAnnouncement(version, content, questions, [], thumbnailUrl: null);
     }
 
     /// <summary>
@@ -92,9 +92,9 @@ public sealed class CourseVersionAnnouncement
             }
         }
 
-        if (thumbnailUrl.HasValue)
+        if (thumbnailUrl is not null)
         {
-            await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl.Value));
+            await unitOfWork.PublishAsync(version.ToCourseThumbnailReleasedV1(thumbnailUrl));
         }
     }
 }

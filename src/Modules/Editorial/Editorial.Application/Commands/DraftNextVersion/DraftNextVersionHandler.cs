@@ -24,10 +24,9 @@ public sealed class DraftNextVersionHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindAsync(command.Version, cancellationToken);
-        if (!found.HasValue) return CourseVersionFailures.NotFound(command.Version.Value);
+        var source = await versions.FindAsync(command.Version, cancellationToken);
+        if (source is null) return CourseVersionFailures.NotFound(command.Version.Value);
 
-        var source = found.Value;
         var erasedReviewers = await ErasedReviewersAsync(source, cancellationToken);
         var drafted = source.DraftNext(
             CourseVersionId.New(),
@@ -40,7 +39,7 @@ public sealed class DraftNextVersionHandler(
 
         var next = drafted.Value;
         var existing = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-        if (existing.HasValue) return CourseVersionFailures.NextVersionExists();
+        if (existing is not null) return CourseVersionFailures.NextVersionExists();
 
         versions.Add(next);
         var saved = await unitOfWork.TryCommitAsync(cancellationToken);
@@ -51,7 +50,7 @@ public sealed class DraftNextVersionHandler(
             // transaction that holds the copied reviewers (#115), so it is rolled back before the number is read again.
             await unitOfWork.RollbackAsync(cancellationToken);
             var concurrent = await versions.FindByNumberAsync(next.Course, next.Number, cancellationToken);
-            if (concurrent.HasValue) return CourseVersionFailures.NextVersionExists();
+            if (concurrent is not null) return CourseVersionFailures.NextVersionExists();
 
             return CourseVersionFailures.LostRace(saved.Error, command.Version.Value);
         }

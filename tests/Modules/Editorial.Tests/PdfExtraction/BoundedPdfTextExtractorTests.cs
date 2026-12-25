@@ -205,7 +205,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
         var extractor = Bounded(honouring, 1);
 
         var extracted = await extractor.ExtractAsync(
-            _ => Task.FromResult(Option<ReadOnlyMemory<byte>>.None),
+            _ => Task.FromResult<ReadOnlyMemory<byte>?>(null),
             Cancellation);
 
         extracted.Value.Extraction.ShouldBe(PdfTextExtraction.NoText);
@@ -244,7 +244,7 @@ public sealed class BoundedPdfTextExtractorTests : IDisposable
             _ =>
             {
                 reads++;
-                return Task.FromResult(Option<ReadOnlyMemory<byte>>.Some(Pdf));
+                return Task.FromResult<ReadOnlyMemory<byte>?>(Pdf);
             },
             Cancellation);
         time.Advance(BoundedPdfTextExtractor.SlotWait);

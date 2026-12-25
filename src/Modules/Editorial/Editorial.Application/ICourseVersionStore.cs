@@ -23,7 +23,7 @@ public interface ICourseVersionStore
         CancellationToken cancellationToken);
 
     /// <summary>The version with its chapters in order, as it is stored, for a query: nothing that changes it is saved.</summary>
-    Task<Option<CourseVersion>> FindAsync(
+    Task<CourseVersion?> FindAsync(
         CourseVersionId id,
         CancellationToken cancellationToken);
 
@@ -32,7 +32,7 @@ public interface ICourseVersionStore
     /// Both finds read in a transaction of their own (one snapshot for the split queries), so neither may be called inside
     /// a transaction the caller opened.
     /// </summary>
-    Task<Option<CourseVersion>> FindForUpdateAsync(
+    Task<CourseVersion?> FindForUpdateAsync(
         CourseVersionId id,
         CancellationToken cancellationToken);
 
@@ -60,7 +60,7 @@ public interface ICourseVersionStore
     /// The course's published version with its chapters in order, read afresh and untracked; none while the course has
     /// no published version (#616).
     /// </summary>
-    Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+    Task<CourseVersion?> FindPublishedOfCourseAsync(
         CourseId course,
         CancellationToken cancellationToken);
 

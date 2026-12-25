@@ -50,7 +50,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// <summary>
     /// The version as it is read back, untracked, loaded in one snapshot by <see cref="FindInOneSnapshotAsync"/>.
     /// </summary>
-    public Task<Option<CourseVersion>> FindAsync(
+    public Task<CourseVersion?> FindAsync(
         CourseVersionId id,
         CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent().AsNoTracking(), id, cancellationToken);
@@ -61,7 +61,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// the save, which the unit of work runs in a transaction of its own; the row version read in the snapshot still
     /// guards that save, so the loser of a race is told the version changed.
     /// </summary>
-    public Task<Option<CourseVersion>> FindForUpdateAsync(
+    public Task<CourseVersion?> FindForUpdateAsync(
         CourseVersionId id,
         CancellationToken cancellationToken) =>
         FindInOneSnapshotAsync(WithContent(), id, cancellationToken);
@@ -74,9 +74,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
             .AsNoTracking()
             .Where(version => version.Course == course && version.Number == number)
             .Select(version => version.Id)
-            .SingleOrDefaultAsync(cancellationToken) is { } stored
-            ? stored
-            : null;
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<PagedResult<CourseVersion>> ListAsync(
         CourseVersionStatus? status,
@@ -119,7 +117,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// Untracked, with the chapters in order: the passages to index are cut from them. Publishing supersedes the course's
     /// other published versions in the same save, so there is one; the newest is taken should there ever be more.
     /// </summary>
-    public async Task<Option<CourseVersion>> FindPublishedOfCourseAsync(
+    public async Task<CourseVersion?> FindPublishedOfCourseAsync(
         CourseId course,
         CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
@@ -129,9 +127,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
                 ChapterConfiguration.Position)))
             .Where(version => version.Course == course && version.Status == CourseVersionStatus.Published)
             .OrderByDescending(version => version.Number)
-            .FirstOrDefaultAsync(cancellationToken) is { } published
-            ? Option<CourseVersion>.Some(published)
-            : Option<CourseVersion>.None;
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<CourseVersionId>> ListAnnouncedAsync(CancellationToken cancellationToken) =>
         await context.Set<CourseVersion>()
@@ -147,7 +143,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
     /// one snapshot: a change committed between them (a chapter added or removed, a question's options replaced) shows
     /// in none of them or in all, never in some, which EF Core would refuse with a concurrency exception.
     /// </summary>
-    private Task<Option<CourseVersion>> FindInOneSnapshotAsync(
+    private Task<CourseVersion?> FindInOneSnapshotAsync(
         IQueryable<CourseVersion> versions,
         CourseVersionId id,
         CancellationToken cancellationToken) =>
@@ -157,11 +153,7 @@ public sealed class CourseVersionStore(EditorialDbContext context) : ICourseVers
                 await using var snapshot = await context.Database.BeginTransactionAsync(
                     IsolationLevel.RepeatableRead,
                     cancellation);
-                var found = await versions.SingleOrDefaultAsync(
-                    version => version.Id == id,
-                    cancellation) is { } version
-                    ? Option<CourseVersion>.Some(version)
-                    : Option<CourseVersion>.None;
+                var found = await versions.SingleOrDefaultAsync(version => version.Id == id, cancellation);
                 await snapshot.CommitAsync(cancellation);
                 return found;
             },

@@ -25,12 +25,9 @@ public sealed class GetCourseVersionHandler(
         if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
         var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return CourseVersionFailures.NotFound(query.Id);
+        if (version is null) return CourseVersionFailures.NotFound(query.Id);
 
-        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(
-            version.Value,
-            logger,
-            cancellationToken);
-        return version.Value.ToDto(thumbnailUrl.Match<Uri?>(signed => signed.Url, () => null));
+        var thumbnailUrl = await urls.SignThumbnailReadUrlAsync(version, logger, cancellationToken);
+        return version.ToDto(thumbnailUrl?.Url);
     }
 }

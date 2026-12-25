@@ -62,13 +62,12 @@ public sealed class ChapterEndpoints : IEndpoint
             "/course-versions/{id:guid}/chapters/{chapterId:guid}",
             async (Guid id, Guid chapterId, EditorialChapterRequest request, ClaimsPrincipal user, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, chapterId) is { HasValue: true } unknown)
+                if (Unknown(id, chapterId) is { } unknown)
                 {
-                    return Result<Unit, ApiError>.Failure(unknown.Value).ToHttpResult();
+                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
-                var editor = EditorialCaller.PersonOf(user);
-                if (!editor.HasValue)
+                if (EditorialCaller.PersonOf(user) is not { } editor)
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
                 }
@@ -88,7 +87,7 @@ public sealed class ChapterEndpoints : IEndpoint
                         content.Kind,
                         file,
                         content.Duration,
-                        editor.Value);
+                        editor);
                     return (await dispatcher.SendAsync(replaceFile, cancellationToken)).ToHttpResult();
                 }
 
@@ -97,7 +96,7 @@ public sealed class ChapterEndpoints : IEndpoint
                     chapter,
                     content.Title,
                     content.Text ?? throw new UnreachableException("A text chapter has its text."),
-                    editor.Value);
+                    editor);
                 return (await dispatcher.SendAsync(replaceText, cancellationToken)).ToHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -105,9 +104,9 @@ public sealed class ChapterEndpoints : IEndpoint
             "/course-versions/{id:guid}/chapters/{chapterId:guid}",
             async (Guid id, Guid chapterId, IDispatcher dispatcher, CancellationToken cancellationToken) =>
             {
-                if (Unknown(id, chapterId) is { HasValue: true } unknown)
+                if (Unknown(id, chapterId) is { } unknown)
                 {
-                    return Result<Unit, ApiError>.Failure(unknown.Value).ToHttpResult();
+                    return Result<Unit, ApiError>.Failure(unknown).ToHttpResult();
                 }
 
                 return (await dispatcher.SendAsync(
@@ -125,7 +124,7 @@ public sealed class ChapterEndpoints : IEndpoint
                 }
 
                 // The binder leaves a property the body lacks null, whatever the record says; that is no order either.
-                if (request.Chapters is not { } chapters || chapters.Contains(Guid.Empty))
+                if (request.Chapters is not { } chapters || chapters.Any(chapter => chapter == Guid.Empty))
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidChapterOrder()).ToHttpResult();
                 }
@@ -185,15 +184,15 @@ public sealed class ChapterEndpoints : IEndpoint
             StringComparison.Ordinal) && name.Split('/').All(segment => segment.Length > 0 && segment != "." && segment != "..");
 
     /// <summary>The empty Guid is no version's and no chapter's id: not found, before anything is loaded.</summary>
-    private static Option<ApiError> Unknown(
+    private static ApiError? Unknown(
         Guid id,
         Guid chapterId)
     {
-        if (id == Guid.Empty) return Option<ApiError>.Some(CourseVersionFailures.NotFound(id));
+        if (id == Guid.Empty) return CourseVersionFailures.NotFound(id);
 
-        if (chapterId == Guid.Empty) return Option<ApiError>.Some(CourseVersionFailures.UnknownChapter(id, chapterId));
+        if (chapterId == Guid.Empty) return CourseVersionFailures.UnknownChapter(id, chapterId);
 
-        return Option<ApiError>.None;
+        return null;
     }
 
     /// <summary>A chapter as the body describes it: its text for a text chapter, its file and a video's duration otherwise.</summary>

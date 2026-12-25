@@ -76,10 +76,9 @@ public static class TestDrafter
 
     private static Result<TestDraftAnswer, ApiError> Read(string text)
     {
-        var answer = ModelAnswers.Read<TestDraftAnswer>(text, AnswerJson, IsWhole);
-        if (answer is not { } answerValue) return Unreadable();
+        if (ModelAnswers.Read<TestDraftAnswer>(text, AnswerJson, IsWhole) is not { } answer) return Unreadable();
 
-        return answerValue;
+        return answer;
     }
 
     /// <summary>No question and no option of the answer is null.</summary>

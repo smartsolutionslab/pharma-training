@@ -35,11 +35,15 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     {
     }
 
-    public CourseId Course { get; } = default!;
+    public CourseId Course => field ?? throw NotLoaded();
 
-    public VersionNumber Number { get; } = default!;
+    public VersionNumber Number => field ?? throw NotLoaded();
 
-    public CourseTitle Title { get; private set; } = default!;
+    public CourseTitle Title
+    {
+        get => field ?? throw NotLoaded();
+        private set;
+    }
 
     /// <summary>The course's description (#503), required to submit and to publish; null until an editor sets one.</summary>
     public CourseDescription? Description { get; private set; }
@@ -50,7 +54,11 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// </summary>
     public BlobReference? Thumbnail { get; private set; }
 
-    public TestBlueprint Blueprint { get; private set; } = default!;
+    public TestBlueprint Blueprint
+    {
+        get => field ?? throw NotLoaded();
+        private set;
+    }
 
     public CourseVersionStatus Status { get; private set; }
 
@@ -59,7 +67,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
     /// <summary>A read-only view: a cast does not lead back to the list behind it.</summary>
     public IReadOnlyList<Question> Questions => questions.AsReadOnly();
 
-    public PersonId CreatedBy { get; } = default!;
+    public PersonId CreatedBy => field ?? throw NotLoaded();
 
     public PersonId? SubmittedBy { get; private set; }
 
@@ -444,10 +452,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
         }
 
         // Every case of the workflow union is a DomainError, so the pattern always matches a defect.
-        if (question.Defect(id) is { HasValue: true } defect && defect.Value.Value is DomainError refusal)
-        {
-            return refusal;
-        }
+        if (question.Defect(id) is { } defect && defect.Value is DomainError refusal) return refusal;
 
         question.Approve(editor, name, now);
         FirstApprovedAt ??= now;
@@ -550,7 +555,7 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
         foreach (var question in questions)
         {
-            if (question.Defect(question.Id) is { HasValue: true } defect) return defect.Value;
+            if (question.Defect(question.Id) is { } defect) return defect;
         }
 
         // #503: checked after the content, as SubmitForReview checks it. Checked here too: a version submitted before
@@ -622,6 +627,9 @@ public sealed class CourseVersion : AggregateRoot<CourseVersionId>
 
         return approvalReset;
     }
+
+    private static InvalidOperationException NotLoaded() =>
+        new("The course version was read before EF Core had set it: a stored version has a value here.");
 
     /// <summary>Whether a chapter of the version other than <paramref name="chapter"/> holds the file: one file, one chapter.</summary>
     private bool IsHeldByAnotherChapter(

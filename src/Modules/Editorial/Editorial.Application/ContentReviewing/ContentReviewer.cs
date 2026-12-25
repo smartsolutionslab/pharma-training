@@ -102,9 +102,9 @@ public static class ContentReviewer
             return Unreadable();
         }
 
-        if (!answer.HasValue) return Unreadable();
+        if (answer is null) return Unreadable();
 
-        return answer.Value;
+        return answer;
     }
 
     /// <summary>No hint of the answer is null.</summary>

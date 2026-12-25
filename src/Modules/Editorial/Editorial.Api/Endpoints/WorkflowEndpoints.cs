@@ -113,14 +113,13 @@ public sealed class WorkflowEndpoints : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var name = EditorialCaller.NameOf(user);
-        if (!name.HasValue) return CourseVersionFailures.ReviewerNameMissing();
+        if (EditorialCaller.NameOf(user) is not { } name) return CourseVersionFailures.ReviewerNameMissing();
 
         var request = await ReadAsync(http, options, cancellationToken);
         if (!request.TryToReturnReason(out var reason)) return CourseVersionFailures.InvalidReturnReason();
 
         return await dispatcher.SendAsync(
-            new ReturnToDraft(id.ToCourseVersionId(), editor, name.Value, reason),
+            new ReturnToDraft(id.ToCourseVersionId(), editor, name, reason),
             cancellationToken);
     }
 
@@ -189,12 +188,11 @@ public sealed class WorkflowEndpoints : IEndpoint
     {
         if (id == Guid.Empty) return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToHttpResult();
 
-        var editor = EditorialCaller.PersonOf(user);
-        if (!editor.HasValue)
+        if (EditorialCaller.PersonOf(user) is not { } editor)
         {
             return Result<Unit, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
         }
 
-        return (await step(editor.Value)).ToHttpResult();
+        return (await step(editor)).ToHttpResult();
     }
 }

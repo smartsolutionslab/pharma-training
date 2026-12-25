@@ -28,15 +28,15 @@ public sealed partial class ReleaseCourseVersionContentHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        var found = await versions.FindAsync(command.Version, cancellationToken);
-        if (!found.HasValue || found.Value.PublishedAt is null)
+        var version = await versions.FindAsync(command.Version, cancellationToken);
+        if (version is not { PublishedAt: not null })
         {
             NotPublished(logger, command.Version.Value);
             return Unit.Value;
         }
 
         var announcement = await CourseVersionAnnouncement.SignContentAsync(
-            found.Value,
+            version,
             writes,
             urls,
             cancellationToken);

@@ -24,9 +24,9 @@ public sealed class ReviewContentHandler(
         if (query.Id == Guid.Empty) return CourseVersionFailures.NotFound(query.Id);
 
         var version = await versions.FindAsync(CourseVersionId.From(query.Id), cancellationToken);
-        if (!version.HasValue) return CourseVersionFailures.NotFound(query.Id);
+        if (version is null) return CourseVersionFailures.NotFound(query.Id);
 
-        var review = await ContentReviewer.ReviewAsync(model, version.Value, cancellationToken);
+        var review = await ContentReviewer.ReviewAsync(model, version, cancellationToken);
         if (review is ApiError error) return error;
 
         return review.Value.ToDto();

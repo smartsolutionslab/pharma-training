@@ -90,10 +90,10 @@ public static class IssuedUploads
         if (version == Guid.Empty) return CourseVersionFailures.NotFound(version);
 
         var id = CourseVersionId.From(version);
-        var found = await versions.FindAsync(id, cancellationToken);
-        if (!found.HasValue) return CourseVersionFailures.NotFound(version);
+        var draft = await versions.FindAsync(id, cancellationToken);
+        if (draft is null) return CourseVersionFailures.NotFound(version);
 
-        var accepts = found.Value.AcceptsUploads();
+        var accepts = draft.AcceptsUploads();
         if (accepts is DomainError error) return CourseVersionFailures.From(error);
 
         var name = nameFor(id);

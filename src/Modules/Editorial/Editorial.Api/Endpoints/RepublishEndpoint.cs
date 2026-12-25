@@ -32,14 +32,13 @@ public sealed class RepublishEndpoint : IEndpoint
         IDispatcher dispatcher,
         CancellationToken cancellationToken)
     {
-        var editor = EditorialCaller.PersonOf(user);
-        if (!editor.HasValue)
+        if (EditorialCaller.PersonOf(user) is not { } editor)
         {
             return Result<EditorialRepublishedEventsDto, ApiError>.Failure(CourseVersionFailures.IdentityIncomplete()).ToHttpResult();
         }
 
         return (await dispatcher.SendAsync(
-            new RepublishCourseVersions(editor.Value),
+            new RepublishCourseVersions(editor),
             cancellationToken)).ToHttpResult();
     }
 }
