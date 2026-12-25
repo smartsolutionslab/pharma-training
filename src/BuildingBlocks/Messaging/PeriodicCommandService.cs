@@ -13,6 +13,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Messaging;
 /// anything else at Error, a unique violation of another constraint included, and the next interval runs again.
 /// Stopping the host ends the loop quietly.
 /// </summary>
+[ResolvesAtRunTime("each pass sends its command in a scope of its own")]
 public sealed partial class PeriodicCommandService<TCommand> : BackgroundService
     where TCommand : ICommand<Result<Unit, ApiError>>, new()
 {

@@ -24,6 +24,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Persistence;
 /// moving a schema a role made to the administrator, would run as whoever touches the storage. Cancellation reaches every
 /// statement, the migration's included.
 /// </summary>
+[ResolvesAtRunTime("it asks the host it builds itself for that host's message store, which no constructor of this project's takes")]
 public static class ModuleMessageStorage
 {
     /// <summary>The schema Wolverine's storage lives in, in every module's database.</summary>

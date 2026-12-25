@@ -11,6 +11,7 @@ namespace SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 /// first <c>IndexAsync</c>, <c>ReplaceAsync</c> or <c>SearchAsync</c>. It is no second generator: it asks for the one
 /// registration every call, which the container keeps once it has been made, and never disposes it.
 /// </summary>
+[ResolvesAtRunTime("the generator is made at the first embedding, so that a host without a model still starts")]
 internal sealed class DeferredEmbeddingGenerator(Func<IEmbeddingGenerator<string, Embedding<float>>> generator)
     : IEmbeddingGenerator<string, Embedding<float>>
 {
