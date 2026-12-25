@@ -61,7 +61,7 @@ public sealed class AssistantEvalModulesTests
 
         var result = await catalog.ListCoursesAsync(PageOf(1), SizeOf(100), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<AssistantCourseDto>).ShouldBeTrue();
         var titles = result.Value.Items.Select(course => course.Title).ToList();
         titles.ShouldContain("Hygiene");
         titles.ShouldContain("Datenschutz am HV-Tisch");
@@ -81,7 +81,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<PharmacyMember>).ShouldBeTrue();
         var names = result.Value.Items.Select(member => member.Name).ToList();
         names.ShouldContain("Lena Lernt");
         names.ShouldContain("Anna Berger");
@@ -100,7 +100,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.module-not-found");
     }
 
@@ -118,7 +118,7 @@ public sealed class AssistantEvalModulesTests
             null,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is CourseAssignmentOutcome).ShouldBeTrue();
         result.Value.Assigned.ShouldBe(people);
         result.Value.Refused.ShouldBeEmpty();
     }
@@ -145,7 +145,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(pageSize),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<AssistantOpenCourseDto>).ShouldBeTrue();
         return result.Value;
     }
 
@@ -159,7 +159,7 @@ public sealed class AssistantEvalModulesTests
             SizeOf(pageSize),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantTeamOverdueDto).ShouldBeTrue();
         return result.Value.Members;
     }
 }

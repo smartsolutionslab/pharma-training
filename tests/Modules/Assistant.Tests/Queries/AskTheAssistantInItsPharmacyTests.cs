@@ -148,7 +148,7 @@ public sealed class AskTheAssistantInItsPharmacyTests
             cancellationToken);
 
         model.Offered[0].ShouldContain(tool);
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantAnswerDto).ShouldBeTrue();
         return result.Value.Text;
     }
 

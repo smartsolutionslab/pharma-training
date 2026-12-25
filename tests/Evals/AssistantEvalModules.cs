@@ -17,7 +17,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         string question,
         CancellationToken cancellationToken)
     {
-        Result<AssistantCourseContentDto, ApiError> found = Success(new AssistantCourseContentDto(passages));
+        Result<AssistantCourseContentDto, ApiError> found = new AssistantCourseContentDto(passages);
         return Task.FromResult(found);
     }
 
@@ -30,7 +30,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        Result<PagedResult<AssistantOpenCourseDto>, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<PagedResult<AssistantOpenCourseDto>, ApiError> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
             var courses = AssistantExamples.OpenCourses;
@@ -39,7 +39,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
                 courses.Count,
                 page.Value,
                 pageSize.Value);
-            result = Success(pagedResult);
+            result = pagedResult;
         }
 
         return Task.FromResult(result);
@@ -54,7 +54,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        Result<AssistantTeamOverdueDto, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<AssistantTeamOverdueDto, ApiError> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
             var members = new PagedResult<AssistantOverdueMemberDto>(
@@ -66,7 +66,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
                 AssistantExamples.TeamOverdueAssignments,
                 AssistantExamples.TeamAssignments,
                 members);
-            result = Success(assistantTeamOverdueDto);
+            result = assistantTeamOverdueDto;
         }
 
         return Task.FromResult(result);
@@ -81,7 +81,7 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(pageSize).IsNotNull();
 
         var courses = PageOf(AssistantExamples.Courses, page, pageSize);
-        Result<PagedResult<AssistantCourseDto>, ApiError> result = Success(courses);
+        Result<PagedResult<AssistantCourseDto>, ApiError> result = courses;
         return Task.FromResult(result);
     }
 
@@ -94,10 +94,10 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
         Ensure.That(page).IsNotNull();
         Ensure.That(pageSize).IsNotNull();
 
-        Result<PagedResult<PharmacyMember>, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<PagedResult<PharmacyMember>, ApiError> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
-            result = Success(PageOf(AssistantExamples.Members, page, pageSize));
+            result = PageOf(AssistantExamples.Members, page, pageSize);
         }
 
         return Task.FromResult(result);
@@ -113,10 +113,10 @@ public sealed class AssistantEvalModules(IReadOnlyList<AssistantCoursePassageDto
     {
         Ensure.That(personIds).IsNotNull();
 
-        Result<CourseAssignmentOutcome, ApiError> result = Failure(AssistantFailures.ModuleNotFound());
+        Result<CourseAssignmentOutcome, ApiError> result = AssistantFailures.ModuleNotFound();
         if (pharmacy == AssistantExamples.Pharmacy)
         {
-            result = Success(new CourseAssignmentOutcome([.. personIds], []));
+            result = new CourseAssignmentOutcome([.. personIds], []);
         }
 
         return Task.FromResult(result);

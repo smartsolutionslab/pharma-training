@@ -26,7 +26,7 @@ public sealed class AskTheAssistantHandler(
 
         if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > AskTheAssistant.MaximumQuestionLength)
         {
-            return Failure(AssistantFailures.InvalidQuestion());
+            return AssistantFailures.InvalidQuestion();
         }
 
         // The tools this run sends stay in the question's pharmacy, or in none for none or the empty Guid (#684).
@@ -40,8 +40,8 @@ public sealed class AskTheAssistantHandler(
             messages,
             cancellationToken: cancellationToken);
         var answer = response.ToAssistantAnswerDto();
-        if (answer.Text.Length == 0) return Failure(AssistantFailures.NoAnswer());
+        if (answer.Text.Length == 0) return AssistantFailures.NoAnswer();
 
-        return Success(answer);
+        return answer;
     }
 }

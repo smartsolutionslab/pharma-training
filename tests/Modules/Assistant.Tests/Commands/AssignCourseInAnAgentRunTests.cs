@@ -137,7 +137,7 @@ public sealed class AssignCourseInAnAgentRunTests
             new AssignCourse(Other, "Hygiene", ["Anna Schmidt"], DueDate, null),
             cancellationToken);
 
-        result.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
         await assignments.Received(1).AssignAsync(
             Other,
             course,

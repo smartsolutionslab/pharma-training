@@ -152,8 +152,8 @@ public sealed class PharmacyToolsInAnAgentRunTests
             new ListTeamOverdueCourses(Other, Page.First, PageSize.Default),
             cancellationToken);
 
-        open.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the query string");
-        overdue.IsSuccess.ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
+        (open is PagedResult<AssistantOpenCourseDto>).ShouldBeTrue("the endpoint's caller names the pharmacy in the query string");
+        (overdue is AssistantTeamOverdueDto).ShouldBeTrue("the endpoint's caller names the pharmacy in the route");
         AskedFor(MyOpenCourses).ShouldBe([Other]);
         AskedFor(TeamOverdueCourses).ShouldBe([Other]);
     }
@@ -186,7 +186,7 @@ public sealed class PharmacyToolsInAnAgentRunTests
             cancellationToken);
 
         updates.ShouldNotBeEmpty();
-        answer.IsSuccess.ShouldBeTrue();
+        (answer is AssistantAnswerDto).ShouldBeTrue();
         var tools = model.Options.ShouldHaveSingleItem().ShouldNotBeNull().Tools.ShouldNotBeNull();
         var answeringTools = answeringModel.Options.ShouldHaveSingleItem().ShouldNotBeNull().Tools.ShouldNotBeNull();
         answeringTools.ShouldNotBeEmpty("a question's agent offers the read tools too");

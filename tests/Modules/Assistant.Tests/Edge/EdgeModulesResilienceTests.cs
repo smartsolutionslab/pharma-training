@@ -41,7 +41,7 @@ public sealed class EdgeModulesResilienceTests
                 options.TotalRequestTimeout.Timeout = TimeSpan.FromMilliseconds(300);
             });
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.module-unavailable");
         result.Error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
@@ -60,7 +60,7 @@ public sealed class EdgeModulesResilienceTests
                 options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);
             });
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.module-unavailable");
         edge.Attempts.ShouldBe(4, "one attempt plus the standard handler's three retries: the pipeline is attached");
     }
@@ -89,9 +89,9 @@ public sealed class EdgeModulesResilienceTests
             var attemptsWhileOpening = edge.Attempts;
             var whileOpen = await content.SearchAsync(Question, TestContext.Current.CancellationToken);
 
-            opening.IsFailure.ShouldBeTrue();
+            (opening is ApiError).ShouldBeTrue();
             opening.Error.Code.ShouldBe("assistant.module-unavailable");
-            whileOpen.IsFailure.ShouldBeTrue();
+            (whileOpen is ApiError).ShouldBeTrue();
             whileOpen.Error.Code.ShouldBe("assistant.module-unavailable");
             whileOpen.Error.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
             edge.Attempts.ShouldBe(

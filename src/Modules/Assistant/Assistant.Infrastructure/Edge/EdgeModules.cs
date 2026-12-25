@@ -56,9 +56,9 @@ public sealed class EdgeModules(
             CultureInfo.InvariantCulture,
             $"/editorial/course-content/search?question={Uri.EscapeDataString(question)}&count={PassageCount}");
         var answer = await GetAsync<SearchAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError error) return error;
 
-        return Success(answer.Value.ToAssistantCourseContentDto());
+        return answer.Value.ToAssistantCourseContentDto();
     }
 
     public async Task<Result<PagedResult<AssistantOpenCourseDto>, ApiError>> ListOpenCoursesAsync(
@@ -74,14 +74,14 @@ public sealed class EdgeModules(
             CultureInfo.InvariantCulture,
             $"/compliance/me/assignments?pharmacyId={pharmacy:D}&page={page.Value}&pageSize={pageSize.Value}");
         var answer = await GetAsync<AssignmentsAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError error) return error;
 
         List<AssistantOpenCourseDto> courses = [];
         foreach (var assignment in answer.Value.Items)
         {
             if (!States.TryGetValue(assignment.State, out var state))
             {
-                return Failure(AssistantFailures.ModuleUnavailable());
+                return AssistantFailures.ModuleUnavailable();
             }
 
             courses.Add(assignment.ToAssistantOpenCourseDto(state));
@@ -92,7 +92,7 @@ public sealed class EdgeModules(
             answer.Value.TotalCount,
             answer.Value.Page,
             answer.Value.PageSize);
-        return Success(pagedResult);
+        return pagedResult;
     }
 
     public async Task<Result<AssistantTeamOverdueDto, ApiError>> ListOverdueCoursesAsync(
@@ -108,7 +108,7 @@ public sealed class EdgeModules(
             CultureInfo.InvariantCulture,
             $"/compliance/pharmacies/{pharmacy:D}/matrix?page={page.Value}&pageSize={pageSize.Value}");
         var answer = await GetAsync<MatrixAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError error) return error;
 
         var matrix = answer.Value;
         var titles = new Dictionary<Guid, string>();
@@ -119,7 +119,7 @@ public sealed class EdgeModules(
 
         // A cell in a state Compliance does not name: the contract broke, before anything is taken for not overdue.
         var cells = matrix.Members.Items.SelectMany(member => member.Cells);
-        if (!cells.All(cell => cell.IsKnown)) return Failure(AssistantFailures.ModuleUnavailable());
+        if (!cells.All(cell => cell.IsKnown)) return AssistantFailures.ModuleUnavailable();
 
         List<AssistantOverdueMemberDto> members = [];
         foreach (var member in matrix.Members.Items)
@@ -130,7 +130,7 @@ public sealed class EdgeModules(
                 if (!titles.TryGetValue(cell.CourseId, out var title))
                 {
                     // A course the matrix has no column for: the contract broke.
-                    return Failure(AssistantFailures.ModuleUnavailable());
+                    return AssistantFailures.ModuleUnavailable();
                 }
 
                 overdue.Add(cell.ToAssistantOverdueCourseDto(title));
@@ -143,7 +143,7 @@ public sealed class EdgeModules(
             }
         }
 
-        return Success(matrix.ToAssistantTeamOverdueDto(members));
+        return matrix.ToAssistantTeamOverdueDto(members);
     }
 
     public async Task<Result<PagedResult<AssistantCourseDto>, ApiError>> ListCoursesAsync(
@@ -158,14 +158,14 @@ public sealed class EdgeModules(
             CultureInfo.InvariantCulture,
             $"/catalog/courses?page={page.Value}&pageSize={pageSize.Value}");
         var answer = await GetAsync<CoursesAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError error) return error;
 
         var pagedResult = new PagedResult<AssistantCourseDto>(
             [.. answer.Value.Items.Select(course => course.ToAssistantCourseDto())],
             answer.Value.TotalCount,
             answer.Value.Page,
             answer.Value.PageSize);
-        return Success(pagedResult);
+        return pagedResult;
     }
 
     public async Task<Result<PagedResult<PharmacyMember>, ApiError>> ListMembersAsync(
@@ -181,14 +181,14 @@ public sealed class EdgeModules(
             CultureInfo.InvariantCulture,
             $"/compliance/pharmacies/{pharmacy:D}/members?page={page.Value}&pageSize={pageSize.Value}");
         var answer = await GetAsync<MembersAnswer>(path, cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError error) return error;
 
         var pagedResult = new PagedResult<PharmacyMember>(
             [.. answer.Value.Items.Select(member => member.ToMember())],
             answer.Value.TotalCount,
             answer.Value.Page,
             answer.Value.PageSize);
-        return Success(pagedResult);
+        return pagedResult;
     }
 
     public async Task<Result<CourseAssignmentOutcome, ApiError>> AssignAsync(
@@ -206,9 +206,9 @@ public sealed class EdgeModules(
         var answer = await SendAsync<AssignAnswer>(
             token => http.PostAsJsonAsync(new Uri(path, UriKind.Relative), request, Json, token),
             cancellationToken);
-        if (answer.IsFailure) return Failure(answer.Error);
+        if (answer is ApiError error) return error;
 
-        return Success(answer.Value.ToOutcome());
+        return answer.Value.ToOutcome();
     }
 
     /// <summary>One fixed code per answer of the owning module (ADR 0027); its own problem details are never read.</summary>
@@ -236,36 +236,36 @@ public sealed class EdgeModules(
         CancellationToken cancellationToken)
         where TAnswer : class, IAnswer
     {
-        if (!CallerBearer.Of(accessor).HasValue) return Failure(AssistantFailures.NoCaller());
+        if (!CallerBearer.Of(accessor).HasValue) return AssistantFailures.NoCaller();
 
         try
         {
             using var response = await send(cancellationToken);
-            if (!response.IsSuccessStatusCode) return Failure(Refusal(response.StatusCode));
+            if (!response.IsSuccessStatusCode) return Refusal(response.StatusCode);
 
             var answer = await response.Content.ReadFromJsonAsync<TAnswer>(Json, cancellationToken);
             // A null answer, or a null element of a list (the serializer lets one through): the contract broke.
-            if (answer is null || !answer.IsWhole) return Failure(AssistantFailures.ModuleUnavailable());
+            if (answer is null || !answer.IsWhole) return AssistantFailures.ModuleUnavailable();
 
-            return Success(answer);
+            return answer;
         }
         catch (HttpRequestException)
         {
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
         catch (TaskCanceledException exception) when (exception.InnerException is TimeoutException)
         {
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
         catch (ExecutionRejectedException)
         {
             // The host's resilience pipeline gave up: a timeout (attempt or total) or an open circuit. The caller's own
             // cancellation is an OperationCanceledException, not one of these, and is never caught.
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
         catch (JsonException)
         {
-            return Failure(AssistantFailures.ModuleUnavailable());
+            return AssistantFailures.ModuleUnavailable();
         }
     }
 

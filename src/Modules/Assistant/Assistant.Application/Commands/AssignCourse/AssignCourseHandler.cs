@@ -36,14 +36,14 @@ public sealed class AssignCourseHandler(
     {
         Ensure.That(command).IsNotNull();
 
-        if (!run.Allows(command.Pharmacy)) return Failure(AssistantFailures.NotTheSelectedPharmacy());
-        if (!IsValid(command)) return Failure(AssistantFailures.InvalidAssignment());
+        if (!run.Allows(command.Pharmacy)) return AssistantFailures.NotTheSelectedPharmacy();
+        if (!IsValid(command)) return AssistantFailures.InvalidAssignment();
 
         var people = await ResolveLearnersAsync(command, cancellationToken);
-        if (people.IsFailure) return Failure(people.Error);
+        if (people is ApiError error) return error;
 
         var course = await ResolveCourseAsync(command.CourseTitle, cancellationToken);
-        if (course.IsFailure) return Failure(course.Error);
+        if (course is ApiError courseError) return courseError;
 
         var names = people.Value.ToDictionary(person => person.PersonId, person => person.Name);
         var outcome = await assignments.AssignAsync(
@@ -53,13 +53,13 @@ public sealed class AssignCourseHandler(
             command.DueDate,
             command.RecurrenceMonths,
             cancellationToken);
-        if (outcome.IsFailure) return Failure(outcome.Error);
+        if (outcome is ApiError outcomeError) return outcomeError;
 
         // A person Compliance names that the assistant did not send: the contract broke.
         var answered = outcome.Value.Assigned.Concat(outcome.Value.Refused.Select(refused => refused.PersonId));
-        if (!answered.All(names.ContainsKey)) return Failure(AssistantFailures.ModuleUnavailable());
+        if (!answered.All(names.ContainsKey)) return AssistantFailures.ModuleUnavailable();
 
-        return Success(outcome.Value.ToAssistantCourseAssignmentDto(course.Value.Title, command.DueDate, names));
+        return outcome.Value.ToAssistantCourseAssignmentDto(course.Value.Title, command.DueDate, names);
     }
 
     private static bool IsValid(AssignCourse command)
@@ -114,15 +114,15 @@ public sealed class AssignCourseHandler(
             if (!Page.TryFrom(number, out var page)) break;
 
             var answer = await read(page, Size);
-            if (answer.IsFailure) return Failure(answer.Error);
+            if (answer is ApiError error) return error;
 
             var found = answer.Value;
             items.AddRange(found.Items);
             if (found.Items.Count == 0 || page.Skip(Size) + found.Items.Count >= found.TotalCount) break;
-            if (number == maximumPages) return Failure(AssistantFailures.TooManyRecords());
+            if (number == maximumPages) return AssistantFailures.TooManyRecords();
         }
 
-        return Success(items);
+        return items;
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ public sealed class AssignCourseHandler(
         var listed = await ReadAsync<PharmacyMember>(
             (page, pageSize) => members.ListMembersAsync(command.Pharmacy, page, pageSize, cancellationToken),
             MaximumMemberPages);
-        if (listed.IsFailure) return Failure(listed.Error);
+        if (listed is ApiError error) return error;
 
         var byKey = listed.Value
             .DistinctBy(member => member.PersonId)
@@ -145,13 +145,13 @@ public sealed class AssignCourseHandler(
         foreach (var name in command.Learners)
         {
             var matches = byKey[Key(name)].ToList();
-            if (matches.Count == 0) return Failure(AssistantFailures.LearnerNotFound());
-            if (matches.Count > 1) return Failure(AssistantFailures.LearnerAmbiguous());
+            if (matches.Count == 0) return AssistantFailures.LearnerNotFound();
+            if (matches.Count > 1) return AssistantFailures.LearnerAmbiguous();
 
             people.Add(new PharmacyMember(matches[0].PersonId, name));
         }
 
-        return Success(people);
+        return people;
     }
 
     /// <summary>The one course of the catalog with the title, or why there is none.</summary>
@@ -162,16 +162,16 @@ public sealed class AssignCourseHandler(
         var listed = await ReadAsync<AssistantCourseDto>(
             (page, pageSize) => catalog.ListCoursesAsync(page, pageSize, cancellationToken),
             MaximumCoursePages);
-        if (listed.IsFailure) return Failure(listed.Error);
+        if (listed is ApiError error) return error;
 
         var key = Key(title);
         var matches = listed.Value
             .DistinctBy(course => course.CourseId)
             .Where(course => string.Equals(Key(course.Title), key, StringComparison.OrdinalIgnoreCase))
             .ToList();
-        if (matches.Count == 0) return Failure(AssistantFailures.CourseNotFound());
-        if (matches.Count > 1) return Failure(AssistantFailures.CourseAmbiguous());
+        if (matches.Count == 0) return AssistantFailures.CourseNotFound();
+        if (matches.Count > 1) return AssistantFailures.CourseAmbiguous();
 
-        return Success(matches[0]);
+        return matches[0];
     }
 }

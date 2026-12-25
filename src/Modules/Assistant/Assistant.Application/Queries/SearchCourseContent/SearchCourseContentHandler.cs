@@ -19,7 +19,7 @@ public sealed class SearchCourseContentHandler(ICourseContent courseContent)
 
         if (string.IsNullOrWhiteSpace(query.Question) || query.Question.Length > SearchCourseContent.MaximumQuestionLength)
         {
-            return Failure(AssistantFailures.InvalidQuestion());
+            return AssistantFailures.InvalidQuestion();
         }
 
         return await courseContent.SearchAsync(query.Question, cancellationToken);

@@ -56,7 +56,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(command);
 
-        result.IsFailure.ShouldBeTrue(invalid);
+        (result is ApiError).ShouldBeTrue(invalid);
         result.Error.Code.ShouldBe("assistant.invalid-assignment");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await members.DidNotReceiveWithAnyArgs().ListMembersAsync(
@@ -107,7 +107,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", [given]));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
@@ -130,7 +130,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", [given]));
 
-        result.IsFailure.ShouldBeTrue("a name matches in full, never in part");
+        (result is ApiError).ShouldBeTrue("a name matches in full, never in part");
         result.Error.Code.ShouldBe("assistant.learner-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         result.Error.Message.ShouldBe(
@@ -149,7 +149,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.learner-ambiguous");
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         result.Error.Message.ShouldBe(
@@ -171,7 +171,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("  hygiene IN der   apotheke ", ["Anna Schmidt"]));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
@@ -192,7 +192,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command(given, ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue("a title matches in full, never in part");
+        (result is ApiError).ShouldBeTrue("a title matches in full, never in part");
         result.Error.Code.ShouldBe("assistant.course-not-found");
         result.Error.Status.ShouldBe(HttpStatusCode.NotFound);
         await NothingWasAssignedAsync();
@@ -208,7 +208,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.course-ambiguous");
         result.Error.Status.ShouldBe(HttpStatusCode.Conflict);
         await NothingWasAssignedAsync();
@@ -222,7 +222,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue("Compliance refuses a caller who may not assign courses there");
+        (result is ApiError).ShouldBeTrue("Compliance refuses a caller who may not assign courses there");
         result.Error.Code.ShouldBe("assistant.module-refused");
         await catalog.DidNotReceiveWithAnyArgs().ListCoursesAsync(
             default!,
@@ -247,7 +247,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         for (var page = 1; page <= 20; page++)
         {
             var asked = page;
@@ -278,7 +278,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsSuccess.ShouldBeTrue("Anna is on the second page of members");
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue("Anna is on the second page of members");
         members.ReceivedCalls().Count().ShouldBe(2);
     }
 
@@ -298,7 +298,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         for (var page = 1; page <= 10; page++)
         {
             var asked = page;
@@ -328,7 +328,7 @@ public sealed class AssignCourseTests
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
         members.ReceivedCalls().Count().ShouldBe(20, "20 full pages of 2001 members");
-        result.IsFailure.ShouldBeTrue("a match among the members read is unique only when every member was read");
+        (result is ApiError).ShouldBeTrue("a match among the members read is unique only when every member was read");
         result.Error.Code.ShouldBe("assistant.too-many-records");
         result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         await NothingWasAssignedAsync();
@@ -353,7 +353,7 @@ public sealed class AssignCourseTests
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
         catalog.ReceivedCalls().Count().ShouldBe(10, "10 full pages of 1001 courses");
-        result.IsFailure.ShouldBeTrue("a match among the courses read is unique only when every course was read");
+        (result is ApiError).ShouldBeTrue("a match among the courses read is unique only when every course was read");
         result.Error.Code.ShouldBe("assistant.too-many-records");
         result.Error.Status.ShouldBe(HttpStatusCode.UnprocessableEntity);
         await NothingWasAssignedAsync();
@@ -382,7 +382,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsSuccess.ShouldBeTrue("2000 members and 1000 courses are read in full, nothing is left unread");
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue("2000 members and 1000 courses are read in full, nothing is left unread");
         members.ReceivedCalls().Count().ShouldBe(20);
         catalog.ReceivedCalls().Count().ShouldBe(10);
         await assignments.Received(1).AssignAsync(
@@ -410,7 +410,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["anna schmidt", "Ben Kurz"]));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
@@ -440,7 +440,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(new AssignCourse(Pharmacy, "Hygiene", ["Anna Schmidt"], DueDate, null));
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantCourseAssignmentDto).ShouldBeTrue();
         await assignments.Received(1).AssignAsync(
             Pharmacy,
             course,
@@ -466,7 +466,7 @@ public sealed class AssignCourseTests
 
         var result = await SendAsync(Command("Hygiene", ["Anna Schmidt"]));
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.module-rejected");
     }
 

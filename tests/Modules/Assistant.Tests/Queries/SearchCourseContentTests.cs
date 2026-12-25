@@ -29,7 +29,7 @@ public class SearchCourseContentTests
             new SearchCourseContent(question),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.invalid-question");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);
@@ -47,7 +47,7 @@ public class SearchCourseContentTests
             searchCourseContent,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.invalid-question");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         await courseContent.DidNotReceiveWithAnyArgs().SearchAsync(default!, TestContext.Current.CancellationToken);

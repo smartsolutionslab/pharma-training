@@ -46,7 +46,7 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             SizeOf(50),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<AssistantCourseDto>).ShouldBeTrue();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe("http://host/catalog/courses");
@@ -81,7 +81,7 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             SizeOf(2),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<AssistantCourseDto>).ShouldBeTrue();
         result.Value.TotalCount.ShouldBe(12);
         result.Value.Page.ShouldBe(2);
         result.Value.PageSize.ShouldBe(2);
@@ -104,7 +104,7 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
@@ -119,7 +119,7 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.module-refused");
     }
 
@@ -133,7 +133,7 @@ public sealed class CourseCatalogEdgeTests : IDisposable
             PageSize.Default,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue("the contract broke; a course is never null");
+        (result is ApiError).ShouldBeTrue("the contract broke; a course is never null");
         result.Error.Code.ShouldBe("assistant.module-unavailable");
     }
 

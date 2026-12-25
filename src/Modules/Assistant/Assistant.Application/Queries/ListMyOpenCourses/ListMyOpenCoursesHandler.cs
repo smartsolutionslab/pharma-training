@@ -19,7 +19,7 @@ public sealed class ListMyOpenCoursesHandler(
     {
         Ensure.That(query).IsNotNull();
 
-        if (!run.Allows(query.Pharmacy)) return Failure(AssistantFailures.NotTheSelectedPharmacy());
+        if (!run.Allows(query.Pharmacy)) return AssistantFailures.NotTheSelectedPharmacy();
 
         return await myAssignments.ListOpenCoursesAsync(
             query.Pharmacy,

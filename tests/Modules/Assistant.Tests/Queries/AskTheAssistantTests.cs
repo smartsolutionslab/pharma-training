@@ -32,7 +32,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantAnswerDto).ShouldBeTrue();
         result.Value.Text.ShouldBe("Insulin lagert ungeöffnet im Kühlschrank.");
         result.Value.Sources.ShouldBeEmpty();
     }
@@ -46,7 +46,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Erzähl mir alles.", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantAnswerDto).ShouldBeTrue();
         result.Value.Text.Length.ShouldBe(8000);
         result.Value.Text.ShouldBe(kept);
     }
@@ -61,7 +61,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Wie lagere ich Insulin?", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.no-answer");
         result.Error.Status.ShouldBe(HttpStatusCode.BadGateway);
     }
@@ -120,7 +120,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, "Wie lagere ich Insulin?", cancellationToken, pharmacy);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantAnswerDto).ShouldBeTrue();
         result.Value.Text.ShouldBe("Insulin lagert bei 2 bis 8 °C (Kühlkette in der Apotheke, Insulin lagern).");
         IReadOnlyList<AssistantAnswerSourceDto> expected =
         [
@@ -147,7 +147,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, question, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.invalid-question");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         model.Requests.ShouldBeEmpty();
@@ -161,7 +161,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, new string('a', 4001), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeFalse();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.invalid-question");
         result.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
         model.Requests.ShouldBeEmpty();
@@ -175,7 +175,7 @@ public class AskTheAssistantTests
 
         var result = await AskAsync(services, new string('a', 4000), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is AssistantAnswerDto).ShouldBeTrue();
         result.Value.Text.ShouldBe("Gern.");
         model.Requests.ShouldHaveSingleItem();
     }

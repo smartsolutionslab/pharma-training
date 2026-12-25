@@ -62,7 +62,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is PagedResult<PharmacyMember>).ShouldBeTrue();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Get);
         request.Uri.GetLeftPart(UriPartial.Path).ShouldBe($"http://host/compliance/pharmacies/{pharmacy:D}/members");
@@ -92,7 +92,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe(code);
     }
 
@@ -118,7 +118,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             12,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is CourseAssignmentOutcome).ShouldBeTrue();
         var request = edge.Requests.ShouldHaveSingleItem();
         request.Method.ShouldBe(HttpMethod.Post);
         request.Uri.ShouldBe(new Uri($"http://host/compliance/pharmacies/{pharmacy:D}/assignments"));
@@ -150,7 +150,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             null,
             TestContext.Current.CancellationToken);
 
-        result.IsSuccess.ShouldBeTrue();
+        (result is CourseAssignmentOutcome).ShouldBeTrue();
         using var body = JsonDocument.Parse(edge.Requests.ShouldHaveSingleItem().Body.ShouldNotBeNull());
         body.RootElement.GetProperty("recurrenceMonths").ValueKind.ShouldBe(JsonValueKind.Null);
     }
@@ -173,7 +173,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             12,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe(code);
     }
 
@@ -188,7 +188,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             12,
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
@@ -202,7 +202,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
             SizeOf(100),
             TestContext.Current.CancellationToken);
 
-        result.IsFailure.ShouldBeTrue();
+        (result is ApiError).ShouldBeTrue();
         result.Error.Code.ShouldBe("assistant.no-caller");
         edge.Requests.ShouldBeEmpty();
     }
@@ -224,7 +224,7 @@ public sealed class CourseAssignmentEdgeTests : IDisposable
                 12,
                 TestContext.Current.CancellationToken);
 
-            result.IsFailure.ShouldBeTrue();
+            (result is ApiError).ShouldBeTrue();
             result.Error.Code.ShouldBe("assistant.module-unavailable");
             edge.Requests.Count.ShouldBe(1, "a POST gets one attempt; nothing opts it into retrying");
         }
