@@ -32,7 +32,7 @@ public class SetRetentionPeriodTests
 
         var result = await HandleAsync(7);
 
-        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
         retention.Stored[pharmacy].Period.ShouldBe(RetentionPeriod.From(7));
     }
 
@@ -44,7 +44,7 @@ public class SetRetentionPeriodTests
         await HandleAsync(7);
         var result = await HandleAsync(3);
 
-        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
         retention.Stored.ShouldHaveSingleItem().Value.Period.ShouldBe(RetentionPeriod.From(3));
     }
 
@@ -148,7 +148,7 @@ public class SetRetentionPeriodTests
 
         var result = await HandleAsync(years);
 
-        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
         retention.Stored[pharmacy].Period.ShouldBe(RetentionPeriod.From(years));
     }
 
@@ -242,7 +242,7 @@ public class SetRetentionPeriodTests
 
         var result = await HandleAsync(7);
 
-        (result is Unit).ShouldBeTrue(result.IsFailure ? result.Error.Code : string.Empty);
+        (result is Unit).ShouldBeTrue(result is ApiError failure ? failure.Code : string.Empty);
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
 
@@ -303,10 +303,10 @@ public class SetRetentionPeriodTests
         logger.Collector.GetSnapshot().ShouldBeEmpty();
     }
 
-    private Task<Result<Unit, ApiError>> HandleAsync(int? years) =>
+    private Task<Result<Unit>> HandleAsync(int? years) =>
         HandleAsync(Option<PharmacyId>.Some(pharmacy), years, Option<PersonId>.Some(manager));
 
-    private Task<Result<Unit, ApiError>> HandleAsync(
+    private Task<Result<Unit>> HandleAsync(
         Option<PharmacyId> where,
         int? years,
         Option<PersonId> caller) =>
@@ -331,13 +331,14 @@ public class SetRetentionPeriodTests
     }
 
     private void ShouldBeRefused(
-        Result<Unit, ApiError> result,
+        Result<Unit> result,
         HttpStatusCode status,
         string code)
     {
         (result is ApiError).ShouldBeTrue();
-        result.Error.Code.ShouldBe(code);
-        result.Error.Status.ShouldBe(status);
+        var error = result.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe(code);
+        error.Status.ShouldBe(status);
         retention.Stored.ShouldBeEmpty();
     }
 }

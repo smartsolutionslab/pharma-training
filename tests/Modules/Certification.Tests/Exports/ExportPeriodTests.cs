@@ -16,8 +16,8 @@ public class ExportPeriodTests
         var period = ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30));
 
         (period is ExportPeriod).ShouldBeTrue();
-        period.Value.From.ShouldBe(CalendarDate.From(new DateOnly(2025, 5, 1)));
-        period.Value.To.ShouldBe(CalendarDate.From(new DateOnly(2025, 6, 30)));
+        period.Value.ShouldBeOfType<ExportPeriod>().From.ShouldBe(CalendarDate.From(new DateOnly(2025, 5, 1)));
+        period.Value.ShouldBeOfType<ExportPeriod>().To.ShouldBe(CalendarDate.From(new DateOnly(2025, 6, 30)));
     }
 
     [Fact]
@@ -63,7 +63,8 @@ public class ExportPeriodTests
     [Fact]
     public void In_winter_time_it_runs_from_midnight_in_germany_to_midnight_after_the_last_day()
     {
-        var period = ExportPeriod.Of(new DateOnly(2025, 1, 10), new DateOnly(2025, 1, 20)).Value;
+        var period = ExportPeriod.Of(new DateOnly(2025, 1, 10), new DateOnly(2025, 1, 20))
+            .Value.ShouldBeOfType<ExportPeriod>();
 
         period.Start.ShouldBe(Timestamp.From(new DateTimeOffset(2025, 1, 9, 23, 0, 0, TimeSpan.Zero)));
         period.End.ShouldBe(Timestamp.From(new DateTimeOffset(2025, 1, 20, 23, 0, 0, TimeSpan.Zero)));
@@ -72,7 +73,8 @@ public class ExportPeriodTests
     [Fact]
     public void In_summer_time_it_runs_from_midnight_in_germany_to_midnight_after_the_last_day()
     {
-        var period = ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30)).Value;
+        var period = ExportPeriod.Of(new DateOnly(2025, 5, 1), new DateOnly(2025, 6, 30))
+            .Value.ShouldBeOfType<ExportPeriod>();
 
         period.Start.ShouldBe(Timestamp.From(new DateTimeOffset(2025, 4, 30, 22, 0, 0, TimeSpan.Zero)));
         period.End.ShouldBe(Timestamp.From(new DateTimeOffset(2025, 6, 30, 22, 0, 0, TimeSpan.Zero)));
@@ -82,16 +84,18 @@ public class ExportPeriodTests
     public void A_period_ending_on_the_day_summer_time_begins_ends_at_midnight_summer_time()
     {
         // Clocks go forward at 02:00 on 30 March 2025: that day starts in winter time, the next in summer time.
-        var period = ExportPeriod.Of(new DateOnly(2025, 3, 30), new DateOnly(2025, 3, 30)).Value;
+        var period = ExportPeriod.Of(new DateOnly(2025, 3, 30), new DateOnly(2025, 3, 30))
+            .Value.ShouldBeOfType<ExportPeriod>();
 
         period.Start.ShouldBe(Timestamp.From(new DateTimeOffset(2025, 3, 29, 23, 0, 0, TimeSpan.Zero)));
         period.End.ShouldBe(Timestamp.From(new DateTimeOffset(2025, 3, 30, 22, 0, 0, TimeSpan.Zero)));
     }
 
-    private static void ShouldBeInvalid(Result<ExportPeriod, ApiError> period)
+    private static void ShouldBeInvalid(Result<ExportPeriod> period)
     {
         (period is ApiError).ShouldBeTrue();
-        period.Error.Code.ShouldBe("certification.invalid-export-period");
-        period.Error.Status.ShouldBe(HttpStatusCode.BadRequest);
+        var error = period.Value.ShouldBeAssignableTo<ApiError>();
+        error.Code.ShouldBe("certification.invalid-export-period");
+        error.Status.ShouldBe(HttpStatusCode.BadRequest);
     }
 }

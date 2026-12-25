@@ -26,9 +26,9 @@ public sealed class ExportPharmacyCertificatesHandler(
     IPharmacyRetentionStore retention,
     IBlobReads blobs,
     TimeProvider time)
-    : IQueryHandler<ExportPharmacyCertificates, Result<CertificateExportArchive, ApiError>>
+    : IQueryHandler<ExportPharmacyCertificates, Result<CertificateExportArchive>>
 {
-    public async Task<Result<CertificateExportArchive, ApiError>> HandleAsync(
+    public async Task<Result<CertificateExportArchive>> HandleAsync(
         ExportPharmacyCertificates query,
         CancellationToken cancellationToken)
     {
@@ -48,9 +48,18 @@ public sealed class ExportPharmacyCertificatesHandler(
             cancellationToken);
         if (access is ApiError error) return error;
 
-        var period = ExportPeriod.Of(query.From, query.To);
-        if (period is ApiError periodError) return periodError;
+        return ExportPeriod.Of(query.From, query.To) switch
+        {
+            ApiError periodError => periodError,
+            ExportPeriod period => await ExportAsync(pharmacy, period, cancellationToken),
+        };
+    }
 
+    private async Task<Result<CertificateExportArchive>> ExportAsync(
+        PharmacyId pharmacy,
+        ExportPeriod period,
+        CancellationToken cancellationToken)
+    {
         // Retention (#53, docs/adr/0034) is applied in the query, before the limit is counted: a certificate the pharmacy
         // no longer keeps neither appears in the export nor makes it too large.
         var now = Timestamp.From(time.GetUtcNow());
@@ -61,14 +70,14 @@ public sealed class ExportPharmacyCertificatesHandler(
             () => RetentionPeriod.Default);
         var chosen = await certificates.IssuedInPharmacyAsync(
             pharmacy,
-            period.Value.Start,
-            period.Value.End,
+            period.Start,
+            period.End,
             now,
             keptFor,
             CertificateExportArchive.MaxCertificates + 1,
             cancellationToken);
         if (chosen.Count > CertificateExportArchive.MaxCertificates) return ExportFailures.TooLarge();
 
-        return new CertificateExportArchive(period.Value, chosen, blobs);
+        return new CertificateExportArchive(period, chosen, blobs);
     }
 }

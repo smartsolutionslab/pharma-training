@@ -13,9 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class GetRetentionPeriodHandler(
     IMembershipStore memberships,
     IPharmacyRetentionStore retention)
-    : IQueryHandler<GetRetentionPeriod, Result<CertificationRetentionPeriodDto, ApiError>>
+    : IQueryHandler<GetRetentionPeriod, Result<CertificationRetentionPeriodDto>>
 {
-    public async Task<Result<CertificationRetentionPeriodDto, ApiError>> HandleAsync(
+    public async Task<Result<CertificationRetentionPeriodDto>> HandleAsync(
         GetRetentionPeriod query,
         CancellationToken cancellationToken)
     {

@@ -13,9 +13,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class ListMyCertificatesHandler(
     ICertificateStore certificates,
     TimeProvider time)
-    : IQueryHandler<ListMyCertificates, Result<PagedResult<HeldCertificateDto>, ApiError>>
+    : IQueryHandler<ListMyCertificates, Result<PagedResult<HeldCertificateDto>>>
 {
-    public async Task<Result<PagedResult<HeldCertificateDto>, ApiError>> HandleAsync(
+    public async Task<Result<PagedResult<HeldCertificateDto>>> HandleAsync(
         ListMyCertificates query,
         CancellationToken cancellationToken)
     {

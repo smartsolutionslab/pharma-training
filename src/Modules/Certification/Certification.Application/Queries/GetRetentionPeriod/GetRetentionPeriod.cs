@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 /// <summary>The retention period of the pharmacy, for its manager (#391).</summary>
 public sealed record GetRetentionPeriod(
     Guid PharmacyId,
-    Guid Caller) : IQuery<Result<CertificationRetentionPeriodDto, ApiError>>;
+    Guid Caller) : IQuery<Result<CertificationRetentionPeriodDto>>;

@@ -43,9 +43,13 @@ public sealed class CertificateExportEndpoint : IEndpoint
         var export = await dispatcher.QueryAsync(
             new ExportPharmacyCertificates(id, caller, from, to),
             cancellationToken);
-        return export.ToStreamHttpResult(archive => TypedResults.Stream(
-            body => archive.WriteAsync(body, cancellationToken),
-            CertificateExportArchive.ContentType,
-            archive.FileName));
+        return export switch
+        {
+            ApiError error => error.ToProblem(),
+            CertificateExportArchive archive => TypedResults.Stream(
+                body => archive.WriteAsync(body, cancellationToken),
+                CertificateExportArchive.ContentType,
+                archive.FileName),
+        };
     }
 }

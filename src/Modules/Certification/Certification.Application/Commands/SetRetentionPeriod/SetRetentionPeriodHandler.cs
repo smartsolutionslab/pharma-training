@@ -17,9 +17,9 @@ public sealed partial class SetRetentionPeriodHandler(
     IMembershipStore memberships,
     IPharmacyRetentionStore retention,
     ILogger<SetRetentionPeriodHandler> logger)
-    : ICommandHandler<SetRetentionPeriod, Result<Unit, ApiError>>
+    : ICommandHandler<SetRetentionPeriod, Result<Unit>>
 {
-    public async Task<Result<Unit, ApiError>> HandleAsync(
+    public async Task<Result<Unit>> HandleAsync(
         SetRetentionPeriod command,
         CancellationToken cancellationToken)
     {

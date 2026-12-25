@@ -16,7 +16,7 @@ public static class CertificationAccess
     /// is still on its way or was dead-lettered, and Certification cannot tell which one ended. It fails closed: the
     /// capability holds only when every one of them grants it.
     /// </summary>
-    public static async Task<Result<Unit, ApiError>> RequireAsync(
+    public static async Task<Result<Unit>> RequireAsync(
         IMembershipStore memberships,
         PersonId person,
         PharmacyId pharmacy,

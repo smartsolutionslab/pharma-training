@@ -16,11 +16,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class GetCertificateDocumentHandler(
     ICertificateStore certificates,
     IBlobUrls urls)
-    : IQueryHandler<GetCertificateDocument, Result<CertificationDocumentUrlDto, ApiError>>
+    : IQueryHandler<GetCertificateDocument, Result<CertificationDocumentUrlDto>>
 {
     private static readonly TimeSpan UrlLifetime = TimeSpan.FromMinutes(5);
 
-    public async Task<Result<CertificationDocumentUrlDto, ApiError>> HandleAsync(
+    public async Task<Result<CertificationDocumentUrlDto>> HandleAsync(
         GetCertificateDocument query,
         CancellationToken cancellationToken)
     {

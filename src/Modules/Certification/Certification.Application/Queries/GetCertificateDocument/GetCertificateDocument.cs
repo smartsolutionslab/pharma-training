@@ -6,4 +6,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 /// <summary>A short-lived read URL on a certificate's stored PDF, for its holder alone (#50).</summary>
 public sealed record GetCertificateDocument(
     Guid CertificateId,
-    Guid Caller) : IQuery<Result<CertificationDocumentUrlDto, ApiError>>;
+    Guid Caller) : IQuery<Result<CertificationDocumentUrlDto>>;

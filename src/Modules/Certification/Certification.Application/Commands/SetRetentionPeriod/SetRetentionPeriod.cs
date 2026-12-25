@@ -12,4 +12,4 @@ public sealed record SetRetentionPeriod(
     Option<PharmacyId> Pharmacy,
     RequestedRetentionYears Years,
     Option<PersonId> Caller)
-    : ICommand<Result<Unit, ApiError>>;
+    : ICommand<Result<Unit>>;

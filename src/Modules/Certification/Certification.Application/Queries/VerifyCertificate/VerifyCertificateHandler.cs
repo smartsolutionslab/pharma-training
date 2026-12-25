@@ -11,9 +11,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed class VerifyCertificateHandler(
     ICertificateStore certificates,
     TimeProvider time)
-    : IQueryHandler<VerifyCertificate, Result<CertificateVerificationDto, ApiError>>
+    : IQueryHandler<VerifyCertificate, Result<CertificateVerificationDto>>
 {
-    public async Task<Result<CertificateVerificationDto, ApiError>> HandleAsync(
+    public async Task<Result<CertificateVerificationDto>> HandleAsync(
         VerifyCertificate query,
         CancellationToken cancellationToken)
     {

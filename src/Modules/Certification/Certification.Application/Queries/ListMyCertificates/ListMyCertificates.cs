@@ -7,4 +7,4 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Certification.Application.Que
 public sealed record ListMyCertificates(
     Guid Caller,
     Page Page,
-    PageSize PageSize) : IQuery<Result<PagedResult<HeldCertificateDto>, ApiError>>;
+    PageSize PageSize) : IQuery<Result<PagedResult<HeldCertificateDto>>>;
