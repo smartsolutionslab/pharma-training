@@ -107,8 +107,13 @@ public class PollingTests
             Plans.Scenario(dueLater, DemoOutcome.Open, dueInDays: 30)));
 
         // 23:30 UTC on 10 March is 00:30 on 11 March in Germany: today there is the 11th.
+        IEnumerable<(string, DateOnly)> expected =
+        [
+            (dueToday, new DateOnly(2026, 3, 11)),
+            (dueLater, new DateOnly(2026, 4, 10)),
+        ];
         harness.App.Api.Assignments.Select(assignment => (assignment.User, assignment.Due)).ShouldBe(
-            [(dueToday, new DateOnly(2026, 3, 11)), (dueLater, new DateOnly(2026, 4, 10))],
+            expected,
             ignoreOrder: true);
         harness.App.EdgeRequests.Where(request => request.Method == "POST" && request.Route == "/compliance/pharmacies/{id}/assignments")
             .ShouldAllBe(request => request.Status == 200, "No due date is refused as in the past.");

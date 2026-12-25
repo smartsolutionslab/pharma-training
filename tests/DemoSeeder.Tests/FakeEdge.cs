@@ -322,12 +322,13 @@ public sealed class FakeEdge(
         var name = call.Body["name"]?.GetValue<string>() ?? string.Empty;
         var pharmacy = new Pharmacy(Id(), name);
         pharmacies.Add(pharmacy);
-        memberships.Add(new Membership(
+        var membership = new Membership(
             Id(),
             pharmacy.Id,
             call.User,
             "Manager",
-            call.Body["jobFunction"]?.GetValue<string>() ?? "Pharmacist"));
+            call.Body["jobFunction"]?.GetValue<string>() ?? "Pharmacist");
+        memberships.Add(membership);
         return Changed(FakeResponses.Created(pharmacy.Id, $"/organisation/pharmacies/{pharmacy.Id}"));
     }
 
@@ -397,12 +398,13 @@ public sealed class FakeEdge(
         }
 
         invitation.Open = false;
-        memberships.Add(new Membership(
+        var membership = new Membership(
             invitation.MembershipId,
             invitation.PharmacyId,
             call.User,
             "Employee",
-            invitation.JobFunction));
+            invitation.JobFunction);
+        memberships.Add(membership);
         return Changed(FakeResponses.Ok(invitation.MembershipId));
     }
 
@@ -430,36 +432,40 @@ public sealed class FakeEdge(
     private HttpResponseMessage GetVersion(Call call)
     {
         var version = versions.SingleOrDefault(each => each.Id == call.Route["id"]);
-        return version is null ? FakeResponses.Problem(
-            HttpStatusCode.NotFound,
-            "editorial.course-version-not-found") : FakeResponses.Ok(new
+        if (version is null)
+        {
+            return FakeResponses.Problem(HttpStatusCode.NotFound, "editorial.course-version-not-found");
+        }
+
+        var body = new
+        {
+            id = version.Id,
+            courseId = version.CourseId,
+            number = version.Number,
+            title = version.Title,
+            status = version.Status,
+            chapters = version.Chapters.Select((chapter, index) => new { id = chapter.Id, position = index + 1, title = chapter.Title, kind = chapter.Kind, text = chapter.Text, file = chapter.File, durationSeconds = chapter.DurationSeconds, pdfText = (string?)null }),
+            questions = version.Questions.Select((question, index) => new
             {
-                id = version.Id,
-                courseId = version.CourseId,
-                number = version.Number,
-                title = version.Title,
-                status = version.Status,
-                chapters = version.Chapters.Select((chapter, index) => new { id = chapter.Id, position = index + 1, title = chapter.Title, kind = chapter.Kind, text = chapter.Text, file = chapter.File, durationSeconds = chapter.DurationSeconds, pdfText = (string?)null }),
-                questions = version.Questions.Select((question, index) => new
-                {
-                    id = question.Id,
-                    position = index + 1,
-                    chapterId = question.ChapterId,
-                    text = question.Text,
-                    type = "SingleChoice",
-                    options = question.Options.Select(option => new { id = option.Id, text = option.Text, correct = option.Correct }),
-                    provenance = "Human",
-                    origin = question.Copied ? "Copied" : "HandWritten",
-                    review = question.ApprovedBy is null ? "Unreviewed" : "Approved",
-                    reviewedBy = question.ApprovedBy,
-                    reviewedAt = (DateTimeOffset?)null,
-                    approvedByName = question.ApprovedBy,
-                    approvedAt = (DateTimeOffset?)null,
-                }),
-                blueprint = new { questions = version.Blueprint?.Questions ?? 0, passingScorePercent = version.Blueprint?.PassingScorePercent ?? 0, validityMonths = version.Blueprint?.ValidityMonths ?? 0 },
-                description = version.Description,
-                thumbnailUrl = version.Thumbnail is null ? null : storage.ReadUrl(version.Thumbnail),
-            });
+                id = question.Id,
+                position = index + 1,
+                chapterId = question.ChapterId,
+                text = question.Text,
+                type = "SingleChoice",
+                options = question.Options.Select(option => new { id = option.Id, text = option.Text, correct = option.Correct }),
+                provenance = "Human",
+                origin = question.Copied ? "Copied" : "HandWritten",
+                review = question.ApprovedBy is null ? "Unreviewed" : "Approved",
+                reviewedBy = question.ApprovedBy,
+                reviewedAt = (DateTimeOffset?)null,
+                approvedByName = question.ApprovedBy,
+                approvedAt = (DateTimeOffset?)null,
+            }),
+            blueprint = new { questions = version.Blueprint?.Questions ?? 0, passingScorePercent = version.Blueprint?.PassingScorePercent ?? 0, validityMonths = version.Blueprint?.ValidityMonths ?? 0 },
+            description = version.Description,
+            thumbnailUrl = version.Thumbnail is null ? null : storage.ReadUrl(version.Thumbnail),
+        };
+        return FakeResponses.Ok(body);
     }
 
     private HttpResponseMessage InDraft(
@@ -736,13 +742,14 @@ public sealed class FakeEdge(
         // Copied questions come back unreviewed: whoever approves them in this version is asked again.
         foreach (var question in version.Questions)
         {
-            next.Questions.Add(new Question(
+            var otherQuestion = new Question(
                 Id(),
                 chapters[question.ChapterId],
                 question.Text,
                 [.. question.Options.Select(option => option with { Id = Id() })],
                 question.Author,
-                Copied: true));
+                Copied: true);
+            next.Questions.Add(otherQuestion);
         }
 
         versions.Add(next);
@@ -865,7 +872,7 @@ public sealed class FakeEdge(
         }).ToList();
         var compliant = held.Count(assignment => StateOf(assignment) == "Completed");
         var overdue = held.Count(assignment => StateOf(assignment) == "Overdue");
-        return FakeResponses.Ok(new
+        var body = new
         {
             courses = held.Select(assignment => assignment.CourseId).Distinct().Select(course => new { courseId = course, title = TitleOf(course), assignments = held.Count(each => each.CourseId == course), compliantAssignments = 0, overdueAssignments = 0, complianceRate = (double?)null }),
             members = new { items = rows.Skip((page - 1) * pageSize).Take(pageSize), totalCount = rows.Count, page, pageSize },
@@ -873,7 +880,8 @@ public sealed class FakeEdge(
             compliantAssignments = compliant,
             overdueAssignments = overdue,
             complianceRate = held.Count == 0 ? (double?)null : (double)compliant / held.Count,
-        });
+        };
+        return FakeResponses.Ok(body);
     }
 
     private object SessionDto(Session session)
@@ -1067,7 +1075,7 @@ public sealed class FakeEdge(
             certificates.Add(new Certificate(Id(), call.User, version.CourseId, version.Title, Today));
         }
 
-        return Changed(FakeResponses.Ok(new
+        var body = new
         {
             attemptId = attempt.Id,
             number = exam.AttemptsUsed,
@@ -1076,7 +1084,8 @@ public sealed class FakeEdge(
             outcome = passed ? "Passed" : "Failed",
             chaptersToRepeat = Array.Empty<string>(),
             attemptsLeft = MaxAttempts - exam.AttemptsUsed,
-        }));
+        };
+        return Changed(FakeResponses.Ok(body));
     }
 
     private HttpResponseMessage MyCertificates(Call call) => Paged(

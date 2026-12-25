@@ -126,7 +126,11 @@ public class SeedingOrderTests
         learnerWrites.First(each => each.request.Route == "/learning/sessions").index.ShouldBeGreaterThan(
             assigned,
             "The learner starts only once the course is assigned.");
-        harness.App.Api.Assignments.ShouldBe([(learner, Plans.Course, new DateOnly(2026, 4, 10), (int?)null)]);
+        IReadOnlyList<(string User, string Course, DateOnly Due, int? RecurrenceMonths)> expected =
+        [
+            (learner, Plans.Course, new DateOnly(2026, 4, 10), (int?)null),
+        ];
+        harness.App.Api.Assignments.ShouldBe(expected);
         harness.App.Api.Certificates.ShouldBe([(learner, Plans.Course)]);
     }
 
