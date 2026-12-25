@@ -16,9 +16,13 @@ public sealed class OnlyTheAgentListAdmitsTheEdgesToken : IArchitectureRule
 {
     private const string AgentList = "host.list-agents";
 
-    private static readonly ClaimsPrincipal Edge = new(new ClaimsIdentity(
-        [new Claim("aud", "pharma-training-agents"), new Claim("sub", Guid.CreateVersion7().ToString())],
-        "edge"));
+    private static readonly Claim[] EdgeClaims =
+    [
+        new Claim("aud", "pharma-training-agents"),
+        new Claim("sub", Guid.CreateVersion7().ToString()),
+    ];
+
+    private static readonly ClaimsPrincipal Edge = new(new ClaimsIdentity(EdgeClaims, "edge"));
 
     public string Description => "Only the list of a service's agents admits the edge's own token.";
 

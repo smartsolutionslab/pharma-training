@@ -87,18 +87,19 @@ public class PublishedRealmTests
 
         client.ShouldNotBeNull($"{relativePath} has no client {ErasureClient}.");
         var actual = ErasureClientSettings.ToDictionary(key => key, key => Value(client, key), StringComparer.Ordinal);
+        var expected = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["enabled"] = "true",
+            ["publicClient"] = "false",
+            ["clientAuthenticatorType"] = "client-secret",
+            ["secret"] = "${KEYCLOAK_ERASURE_CLIENT_SECRET}",
+            ["serviceAccountsEnabled"] = "true",
+            ["standardFlowEnabled"] = "false",
+            ["implicitFlowEnabled"] = "false",
+            ["directAccessGrantsEnabled"] = "false",
+        };
         actual.ShouldBe(
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["enabled"] = "true",
-                ["publicClient"] = "false",
-                ["clientAuthenticatorType"] = "client-secret",
-                ["secret"] = "${KEYCLOAK_ERASURE_CLIENT_SECRET}",
-                ["serviceAccountsEnabled"] = "true",
-                ["standardFlowEnabled"] = "false",
-                ["implicitFlowEnabled"] = "false",
-                ["directAccessGrantsEnabled"] = "false",
-            },
+            expected,
             $"{relativePath}'s {ErasureClient} must be a confidential client with the client credentials grant alone, its secret from Keycloak's environment, never a literal.");
     }
 
@@ -324,18 +325,19 @@ public class PublishedRealmTests
 
         mail.ShouldNotBeNull("The published realm has no smtpServer.");
         var actual = MailDifferences.ToDictionary(key => key, key => Value(mail, key), StringComparer.Ordinal);
+        var expected = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["host"] = "${SMTP_HOST}",
+            ["from"] = "${SMTP_FROM}",
+            ["user"] = "${SMTP_USERNAME}",
+            ["password"] = "${SMTP_PASSWORD}",
+            ["port"] = "${SMTP_PORT:587}",
+            ["starttls"] = "${SMTP_STARTTLS:true}",
+            ["ssl"] = "false",
+            ["auth"] = "${SMTP_AUTH:true}",
+        };
         actual.ShouldBe(
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["host"] = "${SMTP_HOST}",
-                ["from"] = "${SMTP_FROM}",
-                ["user"] = "${SMTP_USERNAME}",
-                ["password"] = "${SMTP_PASSWORD}",
-                ["port"] = "${SMTP_PORT:587}",
-                ["starttls"] = "${SMTP_STARTTLS:true}",
-                ["ssl"] = "false",
-                ["auth"] = "${SMTP_AUTH:true}",
-            },
+            expected,
             "The published realm's smtpServer must name the deployment's SMTP server, its port, STARTTLS and authentication through Keycloak's environment, defaulting to the relay's 587 with STARTTLS and authentication when a variable is missing (#442), and never SSL on connect.");
     }
 
