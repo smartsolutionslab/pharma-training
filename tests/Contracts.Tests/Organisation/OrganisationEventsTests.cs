@@ -50,11 +50,12 @@ public class OrganisationEventsTests
     [Fact]
     public void MembershipEndedV1_survives_the_wire()
     {
-        Wire.ShouldSurviveTheWire(new MembershipEndedV1(
+        var membershipEnded = new MembershipEndedV1(
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
             Guid.CreateVersion7(),
-            new DateTimeOffset(2026, 11, 30, 17, 0, 0, TimeSpan.FromHours(1))));
+            new DateTimeOffset(2026, 11, 30, 17, 0, 0, TimeSpan.FromHours(1)));
+        Wire.ShouldSurviveTheWire(membershipEnded);
     }
 
     [Fact]
