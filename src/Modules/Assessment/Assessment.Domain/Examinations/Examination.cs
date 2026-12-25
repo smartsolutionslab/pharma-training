@@ -17,31 +17,45 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
     {
     }
 
-    public LearningSessionId Session { get; private set; } = null!;
+    public LearningSessionId Session
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
-    public PersonId Learner { get; private set; } = null!;
+    public PersonId Learner
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
-    public CourseId Course { get; private set; } = null!;
+    public CourseId Course
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
-    public CourseVersionId CourseVersion { get; private set; } = null!;
+    public CourseVersionId CourseVersion
+    {
+        get => field ?? throw NotOpened();
+        private set;
+    }
 
     public ExaminationStatus Status { get; private set; }
 
-    /// <summary>When the examination was last exhausted; null until it first is. A completion published after it unlocks (docs/adr/0012).</summary>
-    public Timestamp? ExhaustedAt { get; private set; }
+    /// <summary>When the examination was last exhausted; <see cref="NeverExhausted"/> until it first is. A completion published after it unlocks (docs/adr/0012).</summary>
+    public LastExhaustion ExhaustedAt { get; private set; } = new NeverExhausted();
 
     public IReadOnlyList<TestAttempt> Attempts => attempts;
 
     /// <summary>The open attempt, or none.</summary>
-    public TestAttempt? CurrentAttempt => OpenAttempt is { } open ? open : null;
+    public TestAttempt? CurrentAttempt => attempts.LastOrDefault(attempt => attempt.State is AttemptOpen);
 
     /// <summary>The attempts since the examination was opened or last unlocked, oldest first, the open one included.</summary>
     public IReadOnlyList<TestAttempt> AttemptsSinceUnlock => attemptsSinceUnlock;
 
     /// <summary>Every chapter failed since the last unlock, once the examination is exhausted; none otherwise.</summary>
     public IReadOnlyList<ChapterId> ChaptersToRelearn { get; private set; } = [];
-
-    private TestAttempt? OpenAttempt => attempts.LastOrDefault(attempt => attempt.Outcome is null);
 
     /// <summary>First ContentCompleted of a session: the examination exists and is unlocked.</summary>
     public static Examination Open(
@@ -78,7 +92,10 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(completedAt).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status != ExaminationStatus.Exhausted || ExhaustedAt is not { } exhaustedAt) return Unit.Value;
+        if (Status != ExaminationStatus.Exhausted || ExhaustedAt is not LastExhaustedAt { Instant: var exhaustedAt })
+        {
+            return Unit.Value;
+        }
 
         if (completedAt <= exhaustedAt)
         {
@@ -128,7 +145,7 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(questions).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (OpenAttempt is not { } attempt) return ExaminationErrors.NoOpenAttempt(Id);
+        if (CurrentAttempt is not { } attempt) return ExaminationErrors.NoOpenAttempt(Id);
 
         if (!attempt.Questions.Contains(question)) return ExaminationErrors.QuestionNotInAttempt(Id, question);
 
@@ -156,7 +173,7 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
         Ensure.That(definition).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (OpenAttempt is not { } attempt) return ExaminationErrors.NoOpenAttempt(Id);
+        if (CurrentAttempt is not { } attempt) return ExaminationErrors.NoOpenAttempt(Id);
 
         if (definition.CourseVersion != CourseVersion)
         {
@@ -193,6 +210,9 @@ public sealed class Examination : EventSourcedAggregate<ExaminationId>
 
         return outcome;
     }
+
+    private static InvalidOperationException NotOpened() =>
+        new("The examination has no events yet; its first one, ExaminationOpened, fills it.");
 
     // Apply: the only place state changes; replaying the stream rebuilds the same examination.
     private void Apply(ExaminationOpened opened)

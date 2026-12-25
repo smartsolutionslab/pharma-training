@@ -26,13 +26,12 @@ public sealed class TestDefinitionCopies(AssessmentDbContext context) : ITestDef
     {
         Ensure.That(version).IsNotNull();
 
-        var copy = await context.Set<TestDefinitionCopy>()
+        return await context.Set<TestDefinitionCopy>()
             .AsNoTracking()
             .Include(definition => definition.Questions.OrderBy(question => question.Position))
             .ThenInclude(question => question.Options.OrderBy(option => option.Position))
             .AsSplitQuery()
             .SingleOrDefaultAsync(definition => definition.CourseVersionId == version.Value, cancellationToken);
-        return copy is null ? null : copy;
     }
 
     public void Add(TestDefinitionCopy definition)

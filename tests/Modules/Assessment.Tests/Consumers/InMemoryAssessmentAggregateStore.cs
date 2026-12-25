@@ -70,14 +70,14 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
     public void LoseNextCommit(LostRace? how = null) => losesTo = how ?? LostRaces.VersionMovedOn();
 
     /// <summary>For the unit of work: stores what is staged, or answers how the race on a stream was lost, with nothing stored.</summary>
-    public Option<LostRace> CommitStaged()
+    public LostRace? CommitStaged()
     {
         if (losesTo is { } lost)
         {
             losesTo = null;
             staged.Clear();
             Steps.RemoveRange(stepsBefore, Steps.Count - stepsBefore);
-            return Option<LostRace>.Some(lost);
+            return lost;
         }
 
         foreach (var (stream, version, events) in staged)
@@ -93,7 +93,7 @@ internal sealed class InMemoryAssessmentAggregateStore(List<string>? steps = nul
         }
 
         staged.Clear();
-        return Option<LostRace>.None;
+        return null;
     }
 
     /// <summary>One save's events, appended to their stream at the version it was loaded at.</summary>

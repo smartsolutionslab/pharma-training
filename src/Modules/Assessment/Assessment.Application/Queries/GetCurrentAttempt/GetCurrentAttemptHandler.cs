@@ -8,9 +8,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 public sealed class GetCurrentAttemptHandler(
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies)
-    : IQueryHandler<GetCurrentAttempt, Result<AssessmentAttemptDto, ApiError>>
+    : IQueryHandler<GetCurrentAttempt, Result<AssessmentAttemptDto>>
 {
-    public async Task<Result<AssessmentAttemptDto, ApiError>> HandleAsync(
+    public async Task<Result<AssessmentAttemptDto>> HandleAsync(
         GetCurrentAttempt query,
         CancellationToken cancellationToken)
     {
@@ -19,23 +19,22 @@ public sealed class GetCurrentAttemptHandler(
         if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
+        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {
             return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        var examination = loaded.Value;
-        if (!examination.CurrentAttempt.HasValue)
+        if (examination.CurrentAttempt is not { } current)
         {
             return ExaminationFailures.From(ExaminationErrors.NoOpenAttempt(examination.Id));
         }
 
-        var copy = await copies.FindAsync(examination.CourseVersion, cancellationToken);
-        if (copy is not { } copyValue)
+        var found = await copies.FindAsync(examination.CourseVersion, cancellationToken);
+        if (found is not { } copy)
         {
             throw new InvalidOperationException($"The test definition of course version {examination.CourseVersion} is gone, although examination {examination.Id} started an attempt on it.");
         }
 
-        return examination.CurrentAttempt.Value.ToAssessmentAttemptDto(copyValue);
+        return current.ToAssessmentAttemptDto(copy);
     }
 }

@@ -28,7 +28,7 @@ internal sealed class InMemoryTestDefinitionCopies : ITestDefinitionCopies, IAss
         CancellationToken cancellationToken)
     {
         var stored = Definitions.SingleOrDefault(candidate => candidate.CourseVersionId == version.Value);
-        if (stored is null) return Task.FromResult((TestDefinitionCopy?)null);
+        if (stored is null) return Task.FromResult<TestDefinitionCopy?>(null);
 
         foreach (var question in stored.Questions)
         {
@@ -36,7 +36,7 @@ internal sealed class InMemoryTestDefinitionCopies : ITestDefinitionCopies, IAss
         }
 
         stored.Questions = [.. stored.Questions.OrderBy(question => question.Position)];
-        return Task.FromResult((TestDefinitionCopy?)stored);
+        return Task.FromResult<TestDefinitionCopy?>(stored);
     }
 
     public void Add(TestDefinitionCopy definition) => added.Add(definition);

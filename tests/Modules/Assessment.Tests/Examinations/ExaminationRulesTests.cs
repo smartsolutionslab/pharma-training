@@ -34,7 +34,7 @@ public class ExaminationRulesTests
         var answered = examination.Answer(Q1, [NewOption()], Answerables.Of(Definition), Now);
 
         (answered is ExaminationError).ShouldBeTrue("an option the question does not offer was accepted");
-        answered.Error.Value.ShouldBeOfType<OptionNotInQuestion>().Question.ShouldBe(Q1);
+        answered.Refusal.ShouldBeOfType<OptionNotInQuestion>().Question.ShouldBe(Q1);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class ExaminationRulesTests
         var answered = examination.Answer(Q1, [A, D], Answerables.Of(Definition), Now);
 
         (answered is ExaminationError).ShouldBeTrue("two options were accepted for a single-choice question");
-        answered.Error.Value.ShouldBeOfType<SingleChoiceTakesOneOption>().Question.ShouldBe(Q1);
+        answered.Refusal.ShouldBeOfType<SingleChoiceTakesOneOption>().Question.ShouldBe(Q1);
     }
 
     [Fact]
@@ -59,12 +59,12 @@ public class ExaminationRulesTests
         examination.Status.ShouldBe(
             ExaminationStatus.Exhausted,
             "a completion before the exhaustion unlocked new attempts");
-        unlocked.Error.Value.ShouldBeOfType<CompletionPredatesExhaustion>().ExhaustedAt.ShouldBe(Now);
+        unlocked.Refusal.ShouldBeOfType<CompletionPredatesExhaustion>().ExhaustedAt.ShouldBe(Now);
     }
 
     [Fact]
     public void A_completion_at_the_instant_of_the_exhaustion_unlocks_nothing() =>
-        Exhausted().Unlock(Now, Now).Error.Value.ShouldBeOfType<CompletionPredatesExhaustion>();
+        Exhausted().Unlock(Now, Now).Refusal.ShouldBeOfType<CompletionPredatesExhaustion>();
 
     [Fact]
     public void A_completion_after_the_exhaustion_unlocks_three_new_attempts()

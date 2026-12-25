@@ -18,9 +18,8 @@ public class GetExaminationBySessionTests
     {
         await fixture.OpenAsync();
 
-        var read = await fixture.BySessionAsync();
+        var read = (await fixture.BySessionAsync()).ShouldSucceed();
 
-        (read is AssessmentExaminationDto).ShouldBeTrue();
         var expected = new AssessmentExaminationDto(
             ExaminationId.For(fixture.Session).Value,
             fixture.Session.Value,
@@ -31,7 +30,7 @@ public class GetExaminationBySessionTests
             MaxAttempts: 3,
             CurrentAttempt: null,
             LastResult: null);
-        read.Value.ShouldBe(expected);
+        read.ShouldBe(expected);
     }
 
     [Fact]
@@ -41,9 +40,9 @@ public class GetExaminationBySessionTests
 
         var read = await fixture.BySessionAsync(by: Guid.CreateVersion7());
 
-        (read is ApiError).ShouldBeTrue();
-        read.Error.Code.ShouldBe("assessment.examination-not-found");
-        read.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = read.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Theory]
@@ -55,9 +54,9 @@ public class GetExaminationBySessionTests
 
         var read = await fixture.BySessionAsync(session: empty ? Guid.Empty : Guid.CreateVersion7());
 
-        (read is ApiError).ShouldBeTrue();
-        read.Error.Code.ShouldBe("assessment.examination-not-found");
-        read.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = read.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -65,31 +64,30 @@ public class GetExaminationBySessionTests
     {
         await fixture.OpenAsync(withDefinition: false);
 
-        var read = await fixture.BySessionAsync();
+        var read = (await fixture.BySessionAsync()).ShouldSucceed();
 
-        (read is AssessmentExaminationDto).ShouldBeTrue();
-        read.Value.Status.ShouldBe(AssessmentExaminationStatus.Unlocked);
-        read.Value.MaxAttempts.ShouldBeNull();
-        read.Value.AttemptsUsed.ShouldBe(0);
+        read.Status.ShouldBe(AssessmentExaminationStatus.Unlocked);
+        read.MaxAttempts.ShouldBeNull();
+        read.AttemptsUsed.ShouldBe(0);
     }
 
     [Fact]
     public async Task An_open_attempt_is_shown_as_current_and_counts_as_used()
     {
         await fixture.OpenAsync();
-        var started = await fixture.StartAsync();
+        var started = (await fixture.StartAsync()).ShouldSucceed();
         ((await fixture.AnswerAsync(Q2, C, B)) is Unit).ShouldBeTrue();
 
-        var read = await fixture.BySessionAsync();
+        var read = (await fixture.BySessionAsync()).ShouldSucceed();
 
-        read.Value.Status.ShouldBe(AssessmentExaminationStatus.InAttempt);
-        read.Value.AttemptsUsed.ShouldBe(1);
-        read.Value.LastResult.ShouldBeNull();
-        var current = read.Value.CurrentAttempt.ShouldNotBeNull();
-        current.Id.ShouldBe(started.Value.Value);
+        read.Status.ShouldBe(AssessmentExaminationStatus.InAttempt);
+        read.AttemptsUsed.ShouldBe(1);
+        read.LastResult.ShouldBeNull();
+        var current = read.CurrentAttempt.ShouldNotBeNull();
+        current.Id.ShouldBe(started.Value);
         current.Number.ShouldBe(1);
         current.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(
-            started.Value,
+            started,
             [Q1, Q2]).Select(question => question.Value));
         current.Questions.Single(question => question.Id == Q2.Value).ChosenOptionIds.ShouldBe(
             [C.Value, B.Value],
@@ -101,17 +99,17 @@ public class GetExaminationBySessionTests
     public async Task After_a_failed_attempt_the_last_result_is_shown_and_no_current_attempt()
     {
         await fixture.OpenAsync();
-        var submitted = await fixture.AttemptAsync([D], [B, C]);
+        var submitted = (await fixture.AttemptAsync([D], [B, C])).ShouldSucceed();
 
-        var read = await fixture.BySessionAsync();
+        var read = (await fixture.BySessionAsync()).ShouldSucceed();
 
-        read.Value.Status.ShouldBe(AssessmentExaminationStatus.Unlocked);
-        read.Value.AttemptsUsed.ShouldBe(1);
-        read.Value.MaxAttempts.ShouldBe(3);
-        read.Value.CurrentAttempt.ShouldBeNull();
-        var last = read.Value.LastResult.ShouldNotBeNull();
+        read.Status.ShouldBe(AssessmentExaminationStatus.Unlocked);
+        read.AttemptsUsed.ShouldBe(1);
+        read.MaxAttempts.ShouldBe(3);
+        read.CurrentAttempt.ShouldBeNull();
+        var last = read.LastResult.ShouldNotBeNull();
         (last.AttemptId, last.Number, last.ScorePercent, last.PassingScorePercent, last.Outcome, last.AttemptsLeft)
-            .ShouldBe((submitted.Value.Value, 1, 50, 80, AssessmentAttemptOutcome.Failed, 2));
+            .ShouldBe((submitted.Value, 1, 50, 80, AssessmentAttemptOutcome.Failed, 2));
         last.ChaptersToRepeat.ShouldBe([Hygiene.Value]);
     }
 }

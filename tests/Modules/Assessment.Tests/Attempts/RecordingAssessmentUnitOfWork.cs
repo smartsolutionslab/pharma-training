@@ -35,7 +35,7 @@ internal sealed class RecordingAssessmentUnitOfWork(
 
     public async Task CommitAsync(CancellationToken cancellationToken)
     {
-        if ((await TryCommitAsync(cancellationToken)).IsFailure)
+        if (await TryCommitAsync(cancellationToken) is LostRace)
         {
             throw new InvalidOperationException("The stream moved on since it was loaded.");
         }
@@ -45,12 +45,11 @@ internal sealed class RecordingAssessmentUnitOfWork(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var stored = examinations?.Saves;
-        var lost = examinations?.CommitStaged() ?? Option<LostRace>.None;
-        if (lost.HasValue)
+        if (examinations?.CommitStaged() is { } lost)
         {
             queued.Clear();
             markers?.RollBack();
-            return Task.FromResult<Result<Unit, LostRace>>(lost.Value);
+            return Task.FromResult<Result<Unit, LostRace>>(lost);
         }
 
         var onlyStores = queued.Count == 0 && examinations?.Saves != stored;

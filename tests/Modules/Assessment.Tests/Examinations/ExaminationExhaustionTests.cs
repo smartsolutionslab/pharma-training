@@ -34,7 +34,7 @@ public class ExaminationExhaustionTests
     [Fact]
     public void A_new_examination_was_never_exhausted()
     {
-        Open().ExhaustedAt.ShouldBeNull();
+        Open().ExhaustedAt.ShouldBeOfType<NeverExhausted>();
     }
 
     [Fact]
@@ -45,8 +45,9 @@ public class ExaminationExhaustionTests
         Exhaust(examination, from: 1);
 
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
-        examination.ExhaustedAt.ShouldBe(T3);
-        examination.ExhaustedAt.ShouldBe(Pending(examination).OfType<ExaminationExhausted>().Single().ExhaustedAt);
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(T3));
+        var exhausted = Pending(examination).OfType<ExaminationExhausted>().Single();
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(exhausted.ExhaustedAt));
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public class ExaminationExhaustionTests
         (examination.Unlock(T4, T4) is Unit).ShouldBeTrue();
 
         examination.Status.ShouldBe(ExaminationStatus.Unlocked);
-        examination.ExhaustedAt.ShouldBe(T3);
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(T3));
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class ExaminationExhaustionTests
         Exhaust(examination, from: 5);
 
         examination.Status.ShouldBe(ExaminationStatus.Exhausted);
-        examination.ExhaustedAt.ShouldBe(T7);
+        examination.ExhaustedAt.ShouldBe(new LastExhaustedAt(T7));
     }
 
     private static Examination Open() =>

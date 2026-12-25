@@ -386,8 +386,7 @@ public class ContentCompletedV1ConsumerTests
         var loaded = await examinations.LoadAsync<Examination>(
             ExaminationId.For(LearningSessionId.From(completed.SessionId)),
             TestContext.Current.CancellationToken);
-        loaded.HasValue.ShouldBeTrue("the session's examination is stored");
-        return loaded.Value;
+        return loaded.ShouldNotBeNull("the session's examination is stored");
     }
 
     /// <summary>Three failed attempts through the domain, saved: the examination is exhausted.</summary>
@@ -418,6 +417,8 @@ public class ContentCompletedV1ConsumerTests
         var now = Timestamp.From(time.GetUtcNow());
         (examination.StartAttempt(AttemptId.New(), [Question], now) is AttemptId).ShouldBeTrue();
         (examination.Answer(Question, [chosen], Answerables.Of(definition), now) is Unit).ShouldBeTrue();
-        return examination.Submit(definition, now).Value;
+        return examination.Submit(definition, now) is AttemptOutcome outcome
+            ? outcome
+            : throw new InvalidOperationException("The examination refused the submit.");
     }
 }

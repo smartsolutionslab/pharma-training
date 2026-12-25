@@ -15,8 +15,6 @@ public sealed class ExaminationViews(IDocumentStore store) : IExaminationViews
         Ensure.That(id).IsNotNull();
 
         await using var session = store.QuerySession();
-        return await session.LoadAsync<ExaminationView>(id.Value, cancellationToken) is { } view
-            ? view
-            : null;
+        return await session.LoadAsync<ExaminationView>(id.Value, cancellationToken);
     }
 }

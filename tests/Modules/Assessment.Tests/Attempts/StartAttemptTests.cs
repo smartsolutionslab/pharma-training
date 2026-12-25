@@ -21,13 +21,12 @@ public class StartAttemptTests
         await fixture.OpenAsync();
         fixture.Time.Advance(TimeSpan.FromMinutes(5));
 
-        var started = await fixture.StartAsync();
+        var started = (await fixture.StartAsync()).ShouldSucceed();
 
-        (started is AttemptId).ShouldBeTrue();
         var stored = fixture.Stream().OfType<AttemptStarted>().ShouldHaveSingleItem();
-        stored.Attempt.ShouldBe(started.Value);
+        stored.Attempt.ShouldBe(started);
         stored.Number.ShouldBe(AttemptNumber.First);
-        stored.Questions.ShouldBe(AttemptShuffle.Questions(started.Value, [Q1, Q2]));
+        stored.Questions.ShouldBe(AttemptShuffle.Questions(started, [Q1, Q2]));
         stored.StartedAt.ShouldBe(Timestamp.From(fixture.Time.GetUtcNow()));
         fixture.Saves.ShouldBe(1);
     }
@@ -36,30 +35,29 @@ public class StartAttemptTests
     public async Task The_current_attempt_shows_the_options_in_the_derived_order_with_id_and_text_only()
     {
         await fixture.OpenAsync();
-        var started = await fixture.StartAsync();
+        var started = (await fixture.StartAsync()).ShouldSucceed();
 
-        var current = await fixture.CurrentAttemptAsync();
+        var current = (await fixture.CurrentAttemptAsync()).ShouldSucceed();
 
-        (current is AssessmentAttemptDto).ShouldBeTrue();
-        current.Value.Id.ShouldBe(started.Value.Value);
-        current.Value.Number.ShouldBe(1);
-        current.Value.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(
-            started.Value,
+        current.Id.ShouldBe(started.Value);
+        current.Number.ShouldBe(1);
+        current.Questions.Select(question => question.Id).ShouldBe(AttemptShuffle.Questions(
+            started,
             [Q1, Q2]).Select(question => question.Value));
 
-        var single = current.Value.Questions.Single(question => question.Id == Q1.Value);
+        var single = current.Questions.Single(question => question.Id == Q1.Value);
         single.Type.ShouldBe(AssessmentQuestionType.SingleChoice);
         single.Text.ShouldBe(Q1Text);
         single.Options.ShouldBe([.. AttemptShuffle.Options(
-            started.Value,
+            started,
             [A, D]).Select(option => new AssessmentAnswerOptionDto(option.Value, TextOf(option)))]);
         single.ChosenOptionIds.ShouldBeEmpty();
 
-        var multiple = current.Value.Questions.Single(question => question.Id == Q2.Value);
+        var multiple = current.Questions.Single(question => question.Id == Q2.Value);
         multiple.Type.ShouldBe(AssessmentQuestionType.MultipleChoice);
         multiple.Text.ShouldBe(Q2Text);
         multiple.Options.ShouldBe([.. AttemptShuffle.Options(
-            started.Value,
+            started,
             [B, C, E]).Select(option => new AssessmentAnswerOptionDto(option.Value, TextOf(option)))]);
         multiple.ChosenOptionIds.ShouldBeEmpty();
 
@@ -77,9 +75,9 @@ public class StartAttemptTests
 
         var again = await fixture.StartAsync();
 
-        (again is ApiError).ShouldBeTrue();
-        again.Error.Code.ShouldBe("assessment.examination-not-unlocked");
-        again.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = again.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-unlocked");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().OfType<AttemptStarted>().ShouldHaveSingleItem();
         fixture.Saves.ShouldBe(saves);
     }
@@ -105,9 +103,9 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        (started is ApiError).ShouldBeTrue();
-        started.Error.Code.ShouldBe("assessment.examination-not-unlocked");
-        started.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = started.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-unlocked");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().Count.ShouldBe(stored);
     }
 
@@ -118,9 +116,9 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        (started is ApiError).ShouldBeTrue();
-        started.Error.Code.ShouldBe("assessment.test-definition-missing");
-        started.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = started.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.test-definition-missing");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().ShouldHaveSingleItem().ShouldBeOfType<ExaminationOpened>();
         fixture.Saves.ShouldBe(0);
     }
@@ -132,9 +130,9 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync(by: PersonId.From(Guid.CreateVersion7()));
 
-        (started is ApiError).ShouldBeTrue();
-        started.Error.Code.ShouldBe("assessment.examination-not-found");
-        started.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = started.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
         fixture.Stream().ShouldHaveSingleItem();
         fixture.Saves.ShouldBe(0);
     }
@@ -146,9 +144,9 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync(examination: ExaminationId.New());
 
-        (started is ApiError).ShouldBeTrue();
-        started.Error.Code.ShouldBe("assessment.examination-not-found");
-        started.Error.Status.ShouldBe(HttpStatusCode.NotFound);
+        var refusal = started.ShouldBeRefused();
+        refusal.Code.ShouldBe("assessment.examination-not-found");
+        refusal.Status.ShouldBe(HttpStatusCode.NotFound);
         fixture.Saves.ShouldBe(0);
     }
 
@@ -160,9 +158,9 @@ public class StartAttemptTests
 
         var started = await fixture.StartAsync();
 
-        (started is ApiError).ShouldBeTrue("the lost append was answered as a success");
-        started.Error.Code.ShouldBe("assessment.examination-changed");
-        started.Error.Status.ShouldBe(HttpStatusCode.Conflict);
+        var refusal = started.ShouldBeRefused("the lost append was answered as a success");
+        refusal.Code.ShouldBe("assessment.examination-changed");
+        refusal.Status.ShouldBe(HttpStatusCode.Conflict);
         fixture.Stream().ShouldHaveSingleItem().ShouldBeOfType<ExaminationOpened>();
     }
 
@@ -170,15 +168,15 @@ public class StartAttemptTests
     public async Task Each_attempt_orders_the_questions_by_its_own_id()
     {
         await fixture.OpenAsync();
-        var first = await fixture.StartAsync();
+        var first = (await fixture.StartAsync()).ShouldSucceed();
         ((await fixture.SubmitAsync()) is AttemptId).ShouldBeTrue();
 
-        var second = await fixture.StartAsync();
+        var second = (await fixture.StartAsync()).ShouldSucceed();
 
         var stored = fixture.Stream().OfType<AttemptStarted>().ToList();
         stored.Count.ShouldBe(2);
-        stored[0].Questions.ShouldBe(AttemptShuffle.Questions(first.Value, [Q1, Q2]));
-        stored[1].Questions.ShouldBe(AttemptShuffle.Questions(second.Value, [Q1, Q2]));
+        stored[0].Questions.ShouldBe(AttemptShuffle.Questions(first, [Q1, Q2]));
+        stored[1].Questions.ShouldBe(AttemptShuffle.Questions(second, [Q1, Q2]));
         stored[1].Number.ShouldBe(AttemptNumber.From(2));
     }
 }

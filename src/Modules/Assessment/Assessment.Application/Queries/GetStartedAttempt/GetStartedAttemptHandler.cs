@@ -15,9 +15,9 @@ public sealed class GetStartedAttemptHandler(
     IExaminationViews views,
     IAssessmentAggregateStore store,
     ITestDefinitionCopies copies)
-    : IQueryHandler<GetStartedAttempt, Result<AssessmentStartedAttemptDto, ApiError>>
+    : IQueryHandler<GetStartedAttempt, Result<AssessmentStartedAttemptDto>>
 {
-    public async Task<Result<AssessmentStartedAttemptDto, ApiError>> HandleAsync(
+    public async Task<Result<AssessmentStartedAttemptDto>> HandleAsync(
         GetStartedAttempt query,
         CancellationToken cancellationToken)
     {
@@ -30,9 +30,8 @@ public sealed class GetStartedAttemptHandler(
 
         var id = ExaminationId.From(query.ExaminationId);
         var found = await views.FindAsync(id, cancellationToken);
-        if (found.HasValue && found.Value.Opened)
+        if (found is { Opened: true } view)
         {
-            var view = found.Value;
             var viewed = view.Attempts.Find(candidate => candidate.Id == query.AttemptId);
             if (view.LearnerId != query.Learner || viewed is null)
             {
@@ -44,12 +43,11 @@ public sealed class GetStartedAttemptHandler(
         }
 
         var loaded = await store.LoadAsync<Examination>(id, cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
+        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {
             return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        var examination = loaded.Value;
         var attempt = examination.Attempts.FirstOrDefault(candidate => candidate.Id.Value == query.AttemptId);
         if (attempt is null) return ExaminationFailures.NotFound(query.ExaminationId);
 
@@ -63,11 +61,11 @@ public sealed class GetStartedAttemptHandler(
         CancellationToken cancellationToken)
     {
         var copy = await copies.FindAsync(version, cancellationToken);
-        if (copy is not { } copyValue)
+        if (copy is null)
         {
             throw new InvalidOperationException($"The test definition of course version {version} is gone, although examination {examination} started an attempt on it.");
         }
 
-        return copyValue;
+        return copy;
     }
 }

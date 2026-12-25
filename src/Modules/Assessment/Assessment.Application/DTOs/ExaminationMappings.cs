@@ -16,8 +16,7 @@ public static class ExaminationMappings
         {
             Ensure.That(examination).IsNotNull();
 
-            var current = examination.CurrentAttempt;
-            var last = examination.Attempts.LastOrDefault(attempt => attempt.Outcome is not null);
+            var last = examination.Attempts.LastOrDefault(attempt => attempt.State is AttemptClosed);
             return new AssessmentExaminationDto(
                 examination.Id.Value,
                 examination.Session.Value,
@@ -25,9 +24,11 @@ public static class ExaminationMappings
                 examination.CourseVersion.Value,
                 ToStatus(examination.Status),
                 examination.AttemptsSinceUnlock.Count,
-                copy.HasValue ? copy.Value.MaxAttempts : null,
-                copy.HasValue && current.HasValue ? current.Value.ToAssessmentAttemptDto(copy.Value) : null,
-                copy.HasValue && last is not null ? examination.ToAssessmentAttemptResultDto(last, copy.Value) : null);
+                copy?.MaxAttempts,
+                copy is not null && examination.CurrentAttempt is { } current ? current.ToAssessmentAttemptDto(copy) : null,
+                copy is not null && last is { State: AttemptClosed closed }
+                    ? examination.ToAssessmentAttemptResultDto(last, closed, copy)
+                    : null);
         }
     }
 
@@ -103,20 +104,22 @@ public static class ExaminationMappings
         /// </summary>
         public AssessmentAttemptResultDto ToAssessmentAttemptResultDto(
             TestAttempt attempt,
+            AttemptClosed closed,
             TestDefinitionCopy copy)
         {
             Ensure.That(examination).IsNotNull();
             Ensure.That(attempt).IsNotNull();
+            Ensure.That(closed).IsNotNull();
             Ensure.That(copy).IsNotNull();
 
-            var passed = attempt.Outcome == AttemptOutcome.Passed;
+            var passed = closed.Outcome == AttemptOutcome.Passed;
             var toRepeat = passed
                 ? []
-                : examination.Status == ExaminationStatus.Exhausted ? examination.ChaptersToRelearn : attempt.FailedChapters;
+                : examination.Status == ExaminationStatus.Exhausted ? examination.ChaptersToRelearn : closed.FailedChapters;
             return new AssessmentAttemptResultDto(
                 attempt.Id.Value,
                 attempt.Number.Value,
-                attempt.Score?.Value ?? 0,
+                closed.Score.Value,
                 copy.PassingScorePercent,
                 passed ? AssessmentAttemptOutcome.Passed : AssessmentAttemptOutcome.Failed,
                 [.. toRepeat.Select(chapter => chapter.Value)],

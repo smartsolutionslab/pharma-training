@@ -59,7 +59,7 @@ public class ExaminationReplayTests
         replayed.Learner.ShouldBe(examination.Learner);
         replayed.Course.ShouldBe(examination.Course);
         replayed.CourseVersion.ShouldBe(examination.CourseVersion);
-        replayed.Attempts.Select(attempt => (attempt.Id, attempt.Number, attempt.Score, attempt.Outcome)).ShouldBe(
+        replayed.Attempts.Select(attempt => (attempt.Id, attempt.Number, Closed(attempt).Score, Closed(attempt).Outcome)).ShouldBe(
         [
             (examination.Attempts[0].Id, AttemptNumber.From(1), ScorePercent.From(0), AttemptOutcome.Failed),
             (examination.Attempts[1].Id, AttemptNumber.From(2), ScorePercent.From(0), AttemptOutcome.Failed),
@@ -129,7 +129,7 @@ public class ExaminationReplayTests
         var replayedOpen = Replay(open);
         var replayedExhausted = Replay(exhausted);
 
-        var current = replayedOpen.CurrentAttempt.Value;
+        var current = replayedOpen.CurrentAttempt.ShouldNotBeNull();
         current.Id.ShouldBe(attempt);
         current.Questions.ShouldBe([GlovesQuestion, HygieneQuestion]);
         current.Answers[HygieneQuestion].ShouldBe([Right]);
@@ -137,7 +137,7 @@ public class ExaminationReplayTests
         replayedOpen.AttemptsSinceUnlock.ShouldHaveSingleItem().Id.ShouldBe(attempt);
         replayedOpen.ChaptersToRelearn.ShouldBeEmpty();
 
-        replayedExhausted.CurrentAttempt.HasValue.ShouldBeFalse();
+        replayedExhausted.CurrentAttempt.ShouldBeNull();
         replayedExhausted.AttemptsSinceUnlock.Select(failed => failed.FailedChapters.ShouldHaveSingleItem()).ShouldBe([Hygiene, Gloves, Hygiene]);
         replayedExhausted.ChaptersToRelearn.ShouldBe([Hygiene, Gloves], ignoreOrder: true);
     }
@@ -152,9 +152,11 @@ public class ExaminationReplayTests
 
         var replayed = Replay(examination);
 
-        replayed.ExhaustedAt.ShouldNotBeNull();
+        replayed.ExhaustedAt.ShouldBeOfType<LastExhaustedAt>();
         replayed.ExhaustedAt.ShouldBe(examination.ExhaustedAt);
     }
+
+    private static AttemptClosed Closed(TestAttempt attempt) => attempt.State.ShouldBeOfType<AttemptClosed>();
 
     private static Examination Open() =>
         Examination.Open(

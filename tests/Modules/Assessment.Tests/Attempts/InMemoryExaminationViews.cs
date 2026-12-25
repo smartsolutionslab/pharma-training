@@ -22,17 +22,17 @@ internal sealed class InMemoryExaminationViews(InMemoryAssessmentAggregateStore 
     {
         Ensure.That(id).IsNotNull();
 
-        if (!store.Streams.TryGetValue(id.Value, out var stream)) return Task.FromResult((ExaminationView?)null);
+        if (!store.Streams.TryGetValue(id.Value, out var stream)) return Task.FromResult<ExaminationView?>(null);
 
         if (!forgotten.TryGetValue(id.Value, out var before))
         {
-            return Task.FromResult((ExaminationView?)ExaminationViews.Project(stream));
+            return Task.FromResult<ExaminationView?>(ExaminationViews.Project(stream));
         }
 
-        if (stream.Count == before) return Task.FromResult((ExaminationView?)null);
+        if (stream.Count == before) return Task.FromResult<ExaminationView?>(null);
 
         var view = ExaminationViews.ProjectOnto(new ExaminationView { Id = id.Value }, stream.Skip(before));
-        return Task.FromResult((ExaminationView?)view);
+        return Task.FromResult<ExaminationView?>(view);
     }
 
     /// <summary>The examination's events so far were stored before the projection existed.</summary>

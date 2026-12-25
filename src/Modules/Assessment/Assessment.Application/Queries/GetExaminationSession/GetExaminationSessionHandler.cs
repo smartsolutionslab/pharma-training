@@ -5,9 +5,9 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Querie
 
 /// <summary>Loads the examination read only and answers its learning session; an unknown one and another person's are not found.</summary>
 public sealed class GetExaminationSessionHandler(IAssessmentAggregateStore store)
-    : IQueryHandler<GetExaminationSession, Result<Guid, ApiError>>
+    : IQueryHandler<GetExaminationSession, Result<Guid>>
 {
-    public async Task<Result<Guid, ApiError>> HandleAsync(
+    public async Task<Result<Guid>> HandleAsync(
         GetExaminationSession query,
         CancellationToken cancellationToken)
     {
@@ -16,11 +16,11 @@ public sealed class GetExaminationSessionHandler(IAssessmentAggregateStore store
         if (query.ExaminationId == Guid.Empty) return ExaminationFailures.NotFound(query.ExaminationId);
 
         var loaded = await store.LoadAsync<Examination>(ExaminationId.From(query.ExaminationId), cancellationToken);
-        if (!loaded.HasValue || loaded.Value.Learner.Value != query.Learner)
+        if (loaded is not { } examination || examination.Learner.Value != query.Learner)
         {
             return ExaminationFailures.NotFound(query.ExaminationId);
         }
 
-        return loaded.Value.Session.Value;
+        return examination.Session.Value;
     }
 }
