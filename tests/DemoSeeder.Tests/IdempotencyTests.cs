@@ -109,9 +109,9 @@ public class IdempotencyTests
             1,
             "Only the missing question is added.");
         harness.App.Api.Versions.ShouldBe([(Plans.Course, 1, "Published")]);
-        var resumed = harness.App.Api.ContentOf(Plans.Course, 1);
-        resumed.Chapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
-        resumed.Questions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?"]);
+        var (resumedChapters, resumedQuestions) = harness.App.Api.ContentOf(Plans.Course, 1);
+        resumedChapters.ShouldBe(["Kapitel 1", "Kapitel 2"]);
+        resumedQuestions.ShouldBe(["Frage zu Kapitel 1?", "Frage zu Kapitel 2?"]);
     }
 
     [Fact]

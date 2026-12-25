@@ -91,10 +91,10 @@ public class DemoSeederTests(AspireFixture aspire)
             4,
             "The first run took the two videos and two images the three catalog courses use from the mirror, each once.");
 
-        var second = await DemoSeederProcess.RunAsync(settings, cancellationToken);
+        var (secondExitCode, secondOutput) = await DemoSeederProcess.RunAsync(settings, cancellationToken);
 
-        second.ExitCode.ShouldBe(0, $"The second run failed:\n{second.Output}");
-        second.Output.ShouldContain("Demo data: 0 created");
+        secondExitCode.ShouldBe(0, $"The second run failed:\n{secondOutput}");
+        secondOutput.ShouldContain("Demo data: 0 created");
         (await CountAsync(cancellationToken)).ShouldBe(seeded, "The second run changed what the first seeded.");
     }
 

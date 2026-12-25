@@ -252,14 +252,15 @@ public sealed class EdgeModulesTests : IDisposable
     {
         var course = Guid.CreateVersion7();
         var chapter = Guid.CreateVersion7();
-        var second = (Course: Guid.CreateVersion7(), Chapter: Guid.CreateVersion7());
+        var secondCourse = Guid.CreateVersion7();
+        var secondChapter = Guid.CreateVersion7();
         edge.Answer(
             HttpStatusCode.OK,
             $$"""
             {"passages":[
               {"courseId":"{{course:D}}","courseVersionId":"{{Guid.CreateVersion7():D}}","chapterId":"{{chapter:D}}",
                "courseTitle":"Insulin","chapterTitle":"Lagerung","text":"Kühl lagern.","somethingNew":1},
-              {"courseId":"{{second.Course:D}}","courseVersionId":"{{Guid.CreateVersion7():D}}","chapterId":"{{second.Chapter:D}}",
+              {"courseId":"{{secondCourse:D}}","courseVersionId":"{{Guid.CreateVersion7():D}}","chapterId":"{{secondChapter:D}}",
                "courseTitle":"Hygiene","chapterTitle":"Hände","text":"Hände waschen."}
             ]}
             """);
@@ -272,7 +273,7 @@ public sealed class EdgeModulesTests : IDisposable
         IReadOnlyList<AssistantCoursePassageDto> expected =
         [
             new AssistantCoursePassageDto(course, chapter, "Insulin", "Lagerung", "Kühl lagern."),
-            new AssistantCoursePassageDto(second.Course, second.Chapter, "Hygiene", "Hände", "Hände waschen."),
+            new AssistantCoursePassageDto(secondCourse, secondChapter, "Hygiene", "Hände", "Hände waschen."),
         ];
         result.Value.Passages.ShouldBe(expected);
     }
