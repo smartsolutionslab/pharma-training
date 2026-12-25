@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.Extensions.AI;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Rag;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.SearchCourseContent;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Infrastructure.Persistence;
@@ -31,18 +30,6 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
     /// </summary>
     private const int Breadth = SearchCourseContent.MaximumCount;
 
-    /// <summary>How many words <see cref="WordAsync"/> tries; about one in two hundred shares a dimension.</summary>
-    private const int WordAttempts = 100;
-
-    /// <summary>
-    /// The passage every course of the run holds: <see cref="EditorialWorkflow.ReadyToSubmitAsync"/> gives each one
-    /// its chapter, under a header of the course's title (the stem and a Guid) and the chapter's title. A searched word
-    /// that shares a dimension with one of its words lies nearer to that short passage of every published course than
-    /// to the test's own longer one, so the run's published courses alone could fill all <see cref="Breadth"/> places.
-    /// </summary>
-    private const string EveryCoursesPassage =
-        $"{CourseTitleStem} — {ChapterTitle}\n\n{ChapterText}";
-
     private static readonly TimeSpan Within = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
@@ -60,8 +47,8 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
         using var visitor = await aspire.CreateHostClientAsync("visitor");
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
-        var publishedWord = await WordAsync("Desinfektionsplan", cancellationToken);
-        var draftWord = await WordAsync("Entwurfsnotiz", cancellationToken);
+        var publishedWord = SearchWord("Desinfektionsplan");
+        var draftWord = SearchWord("Entwurfsnotiz");
         await using var rival = new PublishedRival(editor);
         await rival.PublishAsync(publisher, visitor, generator, publishedWord, cancellationToken);
 
@@ -262,8 +249,8 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
         Rivals rivals,
         CancellationToken cancellationToken)
     {
-        var textWord = await WordAsync("Handregel", cancellationToken);
-        var pdfWord = await WordAsync("Lagerregel", cancellationToken);
+        var textWord = SearchWord("Handregel");
+        var pdfWord = SearchWord("Lagerregel");
         var pdfLine = $"Lagerung nach {pdfWord} getrennt von anderen Arzneimitteln.";
         await rivals.IndexAsync(textWord, cancellationToken);
         await rivals.IndexAsync(pdfWord, cancellationToken);
@@ -301,40 +288,6 @@ public class EditorialCourseContentSearchTests(AspireFixture aspire)
             pdfKey,
             "the index holds the PDF chapter's passage the test asks about, among those a search of its word is given");
         return new IndexedPdfPassage(draft, text, pdf, pdfKey, textWord, pdfWord);
-    }
-
-    /// <summary>
-    /// A word to search for, the stem and a Guid, that shares no dimension of <see cref="FakeEmbeddingGenerator"/>
-    /// with <see cref="EveryCoursesPassage"/>, so the passage every course holds never lies nearer to it than the
-    /// test's own passage (#779). Other courses' passages that hold another word of its dimension still may: each test
-    /// indexes such a rival on purpose and finds its own passage among the <see cref="Breadth"/> nearest.
-    /// </summary>
-    private static async Task<string> WordAsync(
-        string stem,
-        CancellationToken cancellationToken)
-    {
-        using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
-        var shared = await generator.GenerateVectorAsync(EveryCoursesPassage, cancellationToken: cancellationToken);
-        for (var attempt = 0; attempt < WordAttempts; attempt++)
-        {
-            var candidate = $"{stem}{Guid.CreateVersion7():N}";
-            var embedded = await generator.GenerateVectorAsync(candidate, cancellationToken: cancellationToken);
-            if (!SharesADimension(embedded.Span, shared.Span)) return candidate;
-        }
-
-        throw new InvalidOperationException($"All {WordAttempts} words share a dimension with every course's passage.");
-    }
-
-    private static bool SharesADimension(
-        ReadOnlySpan<float> first,
-        ReadOnlySpan<float> second)
-    {
-        for (var dimension = 0; dimension < first.Length; dimension++)
-        {
-            if (first[dimension] != 0 && second[dimension] != 0) return true;
-        }
-
-        return false;
     }
 
     /// <summary>

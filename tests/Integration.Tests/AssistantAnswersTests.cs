@@ -17,7 +17,8 @@ namespace SmartSolutionsLab.PharmaTraining.Integration.Tests;
 /// source, a member's open courses come from Compliance, and Compliance's refusals reach the model as the assistant's
 /// own codes. The tool's passages are the five nearest, and another course's passage of fewer words that holds a twin
 /// of the word asked lies nearer than the course's own (#789), so the test publishes such a rival first and finds its
-/// course's passage among them by its course, never by its place. #684: a run reads only the pharmacy the panel's state selected; a call for another fails in the
+/// course's passage among them by its course, never by its place. Its word shares no dimension with the passage every
+/// course holds (<see cref="EditorialWorkflow.SearchWord"/>), so the run's courses never all lie nearer. #684: a run reads only the pharmacy the panel's state selected; a call for another fails in the
 /// assistant, though the caller is a member there. The agent runs as employee-a (three runs here and two in
 /// AssistantAssignCourseTests, below <see cref="AspireFixture.AgentRunLimit"/>), employee-b and employee-c, never as
 /// visitor, whose whole run budget AgentUiTests spends; <c>POST /assistant/answers</c> has a budget of its own.
@@ -42,7 +43,7 @@ public class AssistantAnswersTests(AspireFixture aspire)
         using var editor = await aspire.CreateHostClientAsync("editor");
         using var publisher = await aspire.CreateHostClientAsync(Publisher);
         using var generator = new FakeEmbeddingGenerator(VectorTables.Dimensions);
-        var word = $"Rezepturhygiene{Guid.CreateVersion7():N}";
+        var word = SearchWord("Rezepturhygiene");
         var twin = generator.TwinOf(word);
         var rivalChapter = await PublishedChapterAsync(
             editor,

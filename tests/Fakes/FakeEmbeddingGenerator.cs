@@ -76,6 +76,29 @@ public sealed class FakeEmbeddingGenerator(int dimensions) : IEmbeddingGenerator
         return hash;
     }
 
+    /// <summary>
+    /// A word to search for, <paramref name="stem"/> and a Guid, whose dimension no word of <paramref name="text"/> adds
+    /// to (#779, #789): a passage that holds the text, and no other word of the word's dimension, then has nothing in
+    /// common with the word, so it never lies nearer to it than a passage that holds the word itself.
+    /// </summary>
+    public string WordApartFrom(
+        string stem,
+        string text)
+    {
+        Ensure.That(stem).IsNotNullOrWhiteSpace();
+        Ensure.That(text).IsNotNull();
+
+        HashSet<uint> taken = [.. text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(DimensionOf)];
+        const int Attempts = 100;
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var candidate = $"{stem}{Guid.CreateVersion7():N}";
+            if (!taken.Contains(DimensionOf(candidate))) return candidate;
+        }
+
+        throw new InvalidOperationException($"All {Attempts} words share a dimension with the text.");
+    }
+
     /// <summary>The dimension a word adds to, compared without case as <see cref="Embed"/> compares it.</summary>
     private uint DimensionOf(string word) => Hash(word.ToUpperInvariant()) % (uint)dimensions;
 
