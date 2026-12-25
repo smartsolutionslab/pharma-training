@@ -10,11 +10,11 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Integra
 /// How a course version is announced to other modules; pure, no I/O. The course version goes out with its chapters
 /// and without questions; its test, with the solutions, goes out separately and to Assessment only; the files of its PDF
 /// and video chapters go out with the read URLs Editorial signed on them, for Learning to copy (#41); its retirement
-/// names the course and the version. Since #503 the version also goes out as V2, V1 with its description, and its
-/// thumbnail on its own with the read URL Editorial signed on it (docs/adr/0051). Since #547 the chapters also go out
-/// as a content document, and V3 carries V2's fields with a claim check on that document instead of the chapters;
-/// likewise the questions go out as a test definition document, and test definition V2 carries V1's fields with a claim
-/// check on it (docs/adr/0054).
+/// names the course and the version. Since #503 its thumbnail goes out on its own with the read URL Editorial signed on it
+/// (docs/adr/0051). Since #547 the chapters go out as a content document, and V3 carries the version's fields and its
+/// description with a claim check on that document instead of the chapters; likewise the questions go out as a test
+/// definition document, and test definition V2 carries V1's fields with a claim check on it (docs/adr/0054). V1 of both
+/// is no longer sent (#553); it only fills the documents.
 /// </summary>
 public static class EditorialIntegrationEventMappings
 {
@@ -53,28 +53,14 @@ public static class EditorialIntegrationEventMappings
                     chapter.File?.Value))]);
         }
 
-        /// <summary>V1's payload with the course's description after it (#503); none for a version published before descriptions.</summary>
-        public CourseVersionPublishedV2 ToCourseVersionPublishedV2()
-        {
-            var first = version.ToCourseVersionPublishedV1();
-            return new CourseVersionPublishedV2(
-                first.CourseId,
-                first.CourseVersionId,
-                first.VersionNumber,
-                first.Title,
-                first.ValidityMonths,
-                first.Chapters,
-                version.Description?.Value);
-        }
-
-        /// <summary>The version's chapters as the content document the claim check points at (#547, docs/adr/0054): V2's chapters, in order, with their text.</summary>
+        /// <summary>The version's chapters as the content document the claim check points at (#547, docs/adr/0054): V1's chapters, in order, with their text.</summary>
         public CourseVersionContentV1 ToCourseVersionContentV1()
         {
             var first = version.ToCourseVersionPublishedV1();
             return new CourseVersionContentV1(first.CourseVersionId, first.Chapters);
         }
 
-        /// <summary>V2's fields without the chapters, and the claim check on the content document (#547, docs/adr/0054).</summary>
+        /// <summary>The version's fields without its chapters, its description, and the claim check on the content document (#547, docs/adr/0054).</summary>
         public CourseVersionPublishedV3 ToCourseVersionPublishedV3(ContentReleaseV1 content)
         {
             Ensure.That(version).IsNotNull();

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.BuildingBlocks.Storage;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
@@ -32,7 +33,8 @@ public class GetCourseVersionThumbnailTests
         version.SetThumbnail(thumbnail).IsSuccess.ShouldBeTrue();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -50,7 +52,8 @@ public class GetCourseVersionThumbnailTests
         var version = Draft();
         store.Stored.Add(version);
 
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(version.Id.Value),
             TestContext.Current.CancellationToken);
 
@@ -62,7 +65,8 @@ public class GetCourseVersionThumbnailTests
     [Fact]
     public async Task An_unknown_version_signs_nothing()
     {
-        var read = await new GetCourseVersionHandler(store, urls).HandleAsync(
+        var handler = new GetCourseVersionHandler(store, urls, NullLogger<GetCourseVersionHandler>.Instance);
+        var read = await handler.HandleAsync(
             new GetCourseVersion(Guid.CreateVersion7()),
             TestContext.Current.CancellationToken);
 

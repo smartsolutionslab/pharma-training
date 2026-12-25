@@ -196,7 +196,7 @@ public class IntegrationEventMappingsTests
         Should.Throw<GuardException>(() => version.ToChapterFileReleasesV1(onlyThePdf));
     }
 
-    /// <summary>#547: the content document holds the chapters exactly as V1 and V2 carry them, in order, with their text.</summary>
+    /// <summary>#547: the content document holds the chapters exactly as V1 carries them, in order, with their text.</summary>
     [Fact]
     public void The_content_document_holds_every_chapter_in_order_with_its_text_kind_duration_and_file()
     {
@@ -212,12 +212,12 @@ public class IntegrationEventMappingsTests
         content.Chapters.Select(chapter => chapter.VideoDurationSeconds).ShouldBe([null, null, 754]);
         content.Chapters.Select(chapter => chapter.Text).ShouldBe(["# Grundlagen", null, null]);
         content.Chapters.Select(chapter => chapter.File).ShouldBe([null, "courses/kuehlkette/merkblatt.pdf", "courses/kuehlkette/praxis.mp4"]);
-        content.Chapters.ShouldBe(version.ToCourseVersionPublishedV2().Chapters);
+        content.Chapters.ShouldBe(version.ToCourseVersionPublishedV1().Chapters);
     }
 
-    /// <summary>#547: V3 is V2 without its chapters, plus the claim check it is given.</summary>
+    /// <summary>#547: V3 is V1 without its chapters, plus the description and the claim check it is given.</summary>
     [Fact]
-    public void V3_carries_v2s_fields_and_the_given_claim_check()
+    public void V3_carries_v1s_fields_the_description_and_the_given_claim_check()
     {
         var version = PublishedWithEveryKind(out _, out _, out _);
         var uri = new Uri($"https://blobs.example/editorial-blobs/course-versions/{version.Id.Value:D}/published/content-{new string('a', 64)}.json?sp=r&sig=content");
@@ -225,13 +225,13 @@ public class IntegrationEventMappingsTests
             new string('a', 64),
             uri,
             new DateTimeOffset(2027, 3, 1, 9, 15, 0, TimeSpan.Zero));
-        var second = version.ToCourseVersionPublishedV2();
+        var first = version.ToCourseVersionPublishedV1();
 
         var announced = version.ToCourseVersionPublishedV3(release);
 
-        announced.CourseId.ShouldBe(second.CourseId);
-        announced.CourseVersionId.ShouldBe(second.CourseVersionId);
-        announced.VersionNumber.ShouldBe(second.VersionNumber);
+        announced.CourseId.ShouldBe(first.CourseId);
+        announced.CourseVersionId.ShouldBe(first.CourseVersionId);
+        announced.VersionNumber.ShouldBe(first.VersionNumber);
         announced.Title.ShouldBe("Kühlkette 2027");
         announced.ValidityMonths.ShouldBe(24);
         announced.Description.ShouldBe(CourseVersionBuilder.DefaultDescription.Value);

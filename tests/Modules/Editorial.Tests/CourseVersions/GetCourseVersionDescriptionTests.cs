@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Application.Queries.GetCourseVersion;
 using SmartSolutionsLab.PharmaTraining.Modules.Editorial.Domain.CourseVersions;
@@ -41,6 +42,6 @@ public class GetCourseVersionDescriptionTests
     {
         var fakeBlobUrls = new FakeBlobUrls(new FakeTimeProvider());
 
-        return new(store, fakeBlobUrls);
+        return new(store, fakeBlobUrls, NullLogger<GetCourseVersionHandler>.Instance);
     }
 }
