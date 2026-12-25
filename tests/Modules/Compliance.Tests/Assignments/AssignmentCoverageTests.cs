@@ -8,14 +8,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// <summary>What the reference tests leave out of the Assignment aggregate: each refusal of each step, and each error's code.</summary>
 public class AssignmentCoverageTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());
@@ -49,12 +43,13 @@ public class AssignmentCoverageTests
         assignment.CompletedAt.ShouldBeNull();
         assignment.Certificate.ShouldBeNull();
         assignment.History.ShouldBeEmpty();
-        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(
+        var expected = new CourseAssigned(
             id,
             Anna,
             Pharmacy,
             Hygiene,
-            DueInDays(30)));
+            DueInDays(30));
+        assignment.DomainEvents.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -170,15 +165,16 @@ public class AssignmentCoverageTests
         assignment.TestAccess.ShouldBe(TestAccess.Available);
         assignment.CompletedAt.ShouldBe(Later(5));
         assignment.Certificate.ShouldBe(certificate);
+        var expected = new AssignmentCompleted(
+            assignment.Id,
+            Anna,
+            Pharmacy,
+            Hygiene,
+            certificate,
+            Later(5),
+            DueInDays(30));
         assignment.DomainEvents.ShouldHaveSingleItem()
-            .ShouldBe(new AssignmentCompleted(
-                assignment.Id,
-                Anna,
-                Pharmacy,
-                Hygiene,
-                certificate,
-                Later(5),
-                DueInDays(30)));
+            .ShouldBe(expected);
     }
 
     [Fact]
@@ -230,12 +226,13 @@ public class AssignmentCoverageTests
         next.Recurrence.ShouldBe(RecurrenceInterval.Yearly);
         next.AssignedBy.ShouldBe(Manager);
         next.AssignedAt.ShouldBe(Later(10));
-        next.DomainEvents.ShouldHaveSingleItem().ShouldBe(new CourseAssigned(
+        var expected = new CourseAssigned(
             id,
             Anna,
             Pharmacy,
             Hygiene,
-            next.DueDate));
+            next.DueDate);
+        next.DomainEvents.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Theory]
@@ -296,10 +293,11 @@ public class AssignmentCoverageTests
     [Fact]
     public void A_due_date_in_the_past_says_so_without_the_date()
     {
-        var error = AssignmentErrors.DueDateInThePast(DueDate.From(new DateOnly(
+        var dateOnly = new DateOnly(
             2027,
             2,
-            28))).Value.ShouldBeOfType<DueDateInThePast>();
+            28);
+        var error = AssignmentErrors.DueDateInThePast(DueDate.From(dateOnly)).Value.ShouldBeOfType<DueDateInThePast>();
 
         error.Message.ShouldBe("The due date is in the past.");
     }

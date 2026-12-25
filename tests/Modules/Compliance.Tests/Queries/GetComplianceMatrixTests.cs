@@ -159,13 +159,14 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        matrix.Courses.ShouldHaveSingleItem().ShouldBe(new ComplianceMatrixCourseDto(
+        var expected = new ComplianceMatrixCourseDto(
             firstAid.Value,
             "Erste Hilfe",
             0,
             0,
             0,
-            null));
+            null);
+        matrix.Courses.ShouldHaveSingleItem().ShouldBe(expected);
         matrix.Members.Items.Select(row => row.PersonId).ShouldBe([Anna.Value, Manager.Value]);
         matrix.Members.Items.ShouldAllBe(row => row.Cells.Count == 0);
         matrix.Assignments.ShouldBe(0);
@@ -195,13 +196,14 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        matrix.Courses.ShouldHaveSingleItem().ShouldBe(new ComplianceMatrixCourseDto(
+        var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
             "Hygiene",
             0,
             0,
             0,
-            null));
+            null);
+        matrix.Courses.ShouldHaveSingleItem().ShouldBe(expected);
         matrix.Members.Items.ShouldHaveSingleItem().PersonId.ShouldBe(Manager.Value);
         matrix.Members.Items[0].Cells.ShouldBeEmpty();
         matrix.Assignments.ShouldBe(0);
@@ -228,7 +230,7 @@ public class GetComplianceMatrixTests
         var matrix = (await MatrixAsync(Manager)).Value;
 
         var cells = RowOf(matrix, Anna).Cells;
-        cells.ShouldBe(
+        IReadOnlyList<ComplianceMatrixCellDto> expected =
         [
             new ComplianceMatrixCellDto(
                 open.Course.Value,
@@ -265,7 +267,8 @@ public class GetComplianceMatrixTests
                 new DateOnly(2026, 11, 1),
                 new DateOnly(2026, 11, 5),
                 new DateOnly(2027, 11, 5)),
-        ]);
+        ];
+        cells.ShouldBe(expected);
         matrix.Courses.Select(course => course.CourseId).ShouldBe(cells.Select(cell => cell.CourseId));
     }
 
@@ -305,21 +308,22 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ShouldBe(
-            new ComplianceMatrixCellDto(
-                hygiene.Value,
-                followUp.Id.Value,
-                ComplianceAssignmentState.Open,
-                new DateOnly(2027, 11, 21),
-                new DateOnly(2026, 11, 21),
-                null));
-        matrix.Courses.ShouldHaveSingleItem().ShouldBe(new ComplianceMatrixCourseDto(
+        var expected = new ComplianceMatrixCellDto(
+            hygiene.Value,
+            followUp.Id.Value,
+            ComplianceAssignmentState.Open,
+            new DateOnly(2027, 11, 21),
+            new DateOnly(2026, 11, 21),
+            null);
+        RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ShouldBe(expected);
+        var expectedComplianceMatrixCourseDto = new ComplianceMatrixCourseDto(
             hygiene.Value,
             "Hygiene",
             1,
             1,
             0,
-            1.0));
+            1.0);
+        matrix.Courses.ShouldHaveSingleItem().ShouldBe(expectedComplianceMatrixCourseDto);
     }
 
     [Fact]
@@ -337,14 +341,14 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ShouldBe(
-            new ComplianceMatrixCellDto(
-                hygiene.Value,
-                completed.Id.Value,
-                ComplianceAssignmentState.Completed,
-                InThreeWeeks,
-                new DateOnly(2026, 11, 10),
-                new DateOnly(2027, 11, 10)));
+        var expected = new ComplianceMatrixCellDto(
+            hygiene.Value,
+            completed.Id.Value,
+            ComplianceAssignmentState.Completed,
+            InThreeWeeks,
+            new DateOnly(2026, 11, 10),
+            new DateOnly(2027, 11, 10));
+        RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -416,13 +420,14 @@ public class GetComplianceMatrixTests
         matrix.CompliantAssignments.ShouldBe(1);
         matrix.OverdueAssignments.ShouldBe(0);
         matrix.ComplianceRate.ShouldBe(1.0);
-        matrix.Courses.ShouldHaveSingleItem().ShouldBe(new ComplianceMatrixCourseDto(
+        var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
             "Hygiene",
             1,
             1,
             0,
-            1.0));
+            1.0);
+        matrix.Courses.ShouldHaveSingleItem().ShouldBe(expected);
     }
 
     [Fact]
@@ -448,19 +453,20 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        RowOf(matrix, Anna).Cells.First(cell => cell.CourseId == firstAid.Value).ShouldBe(
-            new ComplianceMatrixCellDto(
-                firstAid.Value,
-                expired.Id.Value,
-                ComplianceAssignmentState.Completed,
-                new DateOnly(2025, 10, 15),
-                new DateOnly(2025, 10, 1),
-                new DateOnly(2026, 10, 1)));
-        matrix.Courses.ShouldBe(
+        var expected = new ComplianceMatrixCellDto(
+            firstAid.Value,
+            expired.Id.Value,
+            ComplianceAssignmentState.Completed,
+            new DateOnly(2025, 10, 15),
+            new DateOnly(2025, 10, 1),
+            new DateOnly(2026, 10, 1));
+        RowOf(matrix, Anna).Cells.First(cell => cell.CourseId == firstAid.Value).ShouldBe(expected);
+        IReadOnlyList<ComplianceMatrixCourseDto> expectedComplianceMatrixCourseDtos =
         [
             new ComplianceMatrixCourseDto(firstAid.Value, "Erste Hilfe", 1, 0, 0, 0.0),
             new ComplianceMatrixCourseDto(hygiene.Value, "Hygiene", 3, 2, 1, 2d / 3d),
-        ]);
+        ];
+        matrix.Courses.ShouldBe(expectedComplianceMatrixCourseDtos);
         matrix.Assignments.ShouldBe(4);
         matrix.CompliantAssignments.ShouldBe(2);
         matrix.OverdueAssignments.ShouldBe(1);
@@ -603,13 +609,14 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        matrix.Courses.ShouldHaveSingleItem().ShouldBe(new ComplianceMatrixCourseDto(
+        var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
             "Hygiene",
             3,
             3,
             0,
-            1.0));
+            1.0);
+        matrix.Courses.ShouldHaveSingleItem().ShouldBe(expected);
         (matrix.Assignments, matrix.CompliantAssignments, matrix.OverdueAssignments, matrix.ComplianceRate).ShouldBe((3, 3, 0, 1.0));
     }
 
@@ -630,11 +637,12 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        matrix.Courses.ShouldBe(
+        IReadOnlyList<ComplianceMatrixCourseDto> expected =
         [
             new ComplianceMatrixCourseDto(firstAid.Value, "Erste Hilfe", 2, 2, 0, 1.0),
             new ComplianceMatrixCourseDto(hygiene.Value, "Hygiene", 2, 1, 1, 0.5),
-        ]);
+        ];
+        matrix.Courses.ShouldBe(expected);
         matrix.Assignments.ShouldBe(4);
         matrix.CompliantAssignments.ShouldBe(3);
         matrix.OverdueAssignments.ShouldBe(1);
@@ -655,11 +663,12 @@ public class GetComplianceMatrixTests
 
         matrix.Members.Items.ShouldHaveSingleItem().PersonId.ShouldBe(Anna.Value);
         matrix.Members.TotalCount.ShouldBe(1);
-        matrix.Courses.ShouldBe(
+        IReadOnlyList<ComplianceMatrixCourseDto> expected =
         [
             new ComplianceMatrixCourseDto(firstAid.Value, "Erste Hilfe", 0, 0, 0, null),
             new ComplianceMatrixCourseDto(hygiene.Value, "Hygiene", 1, 0, 1, 0.0),
-        ]);
+        ];
+        matrix.Courses.ShouldBe(expected);
         matrix.Assignments.ShouldBe(1);
         matrix.CompliantAssignments.ShouldBe(0);
         matrix.OverdueAssignments.ShouldBe(1);
@@ -685,11 +694,12 @@ public class GetComplianceMatrixTests
         second.Members.Page.ShouldBe(2);
         second.Members.PageSize.ShouldBe(2);
         second.Courses.ShouldBe(first.Courses);
-        second.Courses.ShouldBe(
+        IReadOnlyList<ComplianceMatrixCourseDto> expected =
         [
             new ComplianceMatrixCourseDto(firstAid.Value, "Erste Hilfe", 1, 1, 0, 1.0),
             new ComplianceMatrixCourseDto(hygiene.Value, "Hygiene", 2, 1, 1, 0.5),
-        ]);
+        ];
+        second.Courses.ShouldBe(expected);
         (second.Assignments, second.CompliantAssignments, second.OverdueAssignments, second.ComplianceRate).ShouldBe((3, 2, 1, 2d / 3d));
         (first.Assignments, first.CompliantAssignments, first.OverdueAssignments, first.ComplianceRate).ShouldBe((3, 2, 1, 2d / 3d));
     }
@@ -704,13 +714,14 @@ public class GetComplianceMatrixTests
 
         var matrix = (await MatrixAsync(Manager)).Value;
 
-        matrix.Courses.ShouldHaveSingleItem().ShouldBe(new ComplianceMatrixCourseDto(
+        var expected = new ComplianceMatrixCourseDto(
             hygiene.Value,
             "Hygiene",
             1,
             1,
             0,
-            1.0));
+            1.0);
+        matrix.Courses.ShouldHaveSingleItem().ShouldBe(expected);
         RowOf(matrix, Anna).Cells.ShouldHaveSingleItem().CourseId.ShouldBe(hygiene.Value);
         (matrix.Assignments, matrix.CompliantAssignments, matrix.OverdueAssignments, matrix.ComplianceRate).ShouldBe((1, 1, 0, 1.0));
     }

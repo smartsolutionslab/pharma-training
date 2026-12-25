@@ -13,14 +13,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 
 public class AssignmentTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
     private static readonly PersonId Anna = PersonId.From(Guid.CreateVersion7());
     private static readonly PersonId Manager = PersonId.From(Guid.CreateVersion7());
     private static readonly PharmacyId Pharmacy = PharmacyId.From(Guid.CreateVersion7());

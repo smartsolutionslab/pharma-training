@@ -52,6 +52,10 @@ public class ComplianceCallerTests
         Should.Throw<GuardException>(() => ComplianceCaller.PersonOf(null!));
     }
 
-    private static ClaimsPrincipal Caller(params Claim[] claims) =>
-        new(new ClaimsIdentity([new Claim("name", "Erika Mustermann"), .. claims], authenticationType: "Bearer"));
+    private static ClaimsPrincipal Caller(params Claim[] claims)
+    {
+        IEnumerable<Claim> otherClaims = [new Claim("name", "Erika Mustermann"), .. claims];
+
+        return new(new ClaimsIdentity(otherClaims, authenticationType: "Bearer"));
+    }
 }

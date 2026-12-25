@@ -113,13 +113,14 @@ public sealed class ComplianceMatrix
             var validUntil = state is AssignmentState.Completed or AssignmentState.CompletedLate && shown.CompletedAt is { } completedAt
                 ? column.ValidityOf(CertifiedVersionOf(shown, certifiedVersions)).ValidUntil(completedAt)
                 : null;
-            cells.Add(new ComplianceMatrixCell(
+            var complianceMatrixCell = new ComplianceMatrixCell(
                 column.Course,
                 shown.Id,
                 state,
                 shown.DueDate,
                 lastCompleted?.DayInGermany(),
-                validUntil));
+                validUntil);
+            cells.Add(complianceMatrixCell);
         }
 
         return cells;

@@ -23,23 +23,16 @@ internal static class CourseVersionEvents
         int versionNumber,
         string title,
         int validityMonths,
-        string? description = null) =>
-        new(
-            courseId,
-            courseVersionId,
-            versionNumber,
-            title,
-            validityMonths,
-            [new CourseChapterV1(
-                Guid.CreateVersion7(),
-                1,
-                "Grundlagen",
-                ChapterKindV1.Text,
-                null,
-                "# Grundlagen",
-                null)],
-            description)
+        string? description = null)
+    {
+        IReadOnlyList<CourseChapterV1> chapters =
+        [
+            new CourseChapterV1(Guid.CreateVersion7(), 1, "Grundlagen", ChapterKindV1.Text, null, "# Grundlagen", null),
+        ];
+
+        return new(courseId, courseVersionId, versionNumber, title, validityMonths, chapters, description)
         { Metadata = NewMetadata() };
+    }
 
     /// <summary>#547: the version as Compliance takes it since V3, its content behind a claim check it never reads.</summary>
     public static CourseVersionPublishedV3 PublishedV3(

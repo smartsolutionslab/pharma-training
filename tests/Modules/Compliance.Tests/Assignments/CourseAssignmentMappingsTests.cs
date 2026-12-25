@@ -21,19 +21,30 @@ public class CourseAssignmentMappingsTests
         var refusal = AssignmentFailures.AlreadyActive(AssignmentErrors.AlreadyActive(
             clara,
             CourseId.From(Guid.CreateVersion7())));
-        var batch = new AssignmentBatch(
-            [new LearnerAssigned(anna, annasAssignment), new LearnerAssigned(ben, bensAssignment)],
-            [new LearnerRefused(clara, refusal)]);
+        IReadOnlyList<LearnerAssigned> assigned =
+        [
+            new LearnerAssigned(anna, annasAssignment),
+            new LearnerAssigned(ben, bensAssignment),
+        ];
+        IReadOnlyList<LearnerRefused> refused = [new LearnerRefused(clara, refusal)];
+        var batch = new AssignmentBatch(assigned, refused);
 
         var dto = batch.ToDto();
 
-        dto.Assigned.ShouldBe([new ComplianceAssignedLearnerDto(
-            anna.Value,
-            annasAssignment.Value), new ComplianceAssignedLearnerDto(ben.Value, bensAssignment.Value)]);
-        dto.Refused.ShouldBe([new ComplianceRefusedLearnerDto(
-            clara.Value,
-            "compliance.assignment-already-active",
-            refusal.Message)]);
+        IReadOnlyList<ComplianceAssignedLearnerDto> expected =
+        [
+            new ComplianceAssignedLearnerDto(anna.Value, annasAssignment.Value),
+            new ComplianceAssignedLearnerDto(ben.Value, bensAssignment.Value),
+        ];
+        dto.Assigned.ShouldBe(expected);
+        IReadOnlyList<ComplianceRefusedLearnerDto> expectedComplianceRefusedLearnerDtos =
+        [
+            new ComplianceRefusedLearnerDto(
+                clara.Value,
+                "compliance.assignment-already-active",
+                refusal.Message),
+        ];
+        dto.Refused.ShouldBe(expectedComplianceRefusedLearnerDtos);
     }
 
     [Fact]

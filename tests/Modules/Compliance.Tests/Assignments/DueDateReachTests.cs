@@ -10,14 +10,8 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Compliance.Tests.Assignments;
 /// </summary>
 public class DueDateReachTests
 {
-    private static readonly Timestamp Monday = Timestamp.From(new DateTimeOffset(
-        2027,
-        3,
-        1,
-        9,
-        0,
-        0,
-        TimeSpan.FromHours(1)));
+    private static readonly Timestamp Monday =
+        Timestamp.From(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.FromHours(1)));
     private static readonly CalendarDate Today = Monday.DayInGermany();
 
     [Fact]

@@ -125,13 +125,14 @@ public sealed class Assignment : AggregateRoot<AssignmentId>
 
         if (newDueDate == DueDate) return Success(Unit.Value);
 
-        history.Add(new AssignmentChange(
+        var assignmentChange = new AssignmentChange(
             AssignmentChangeKind.DueDateChanged,
             changedBy,
             now,
             DueDate,
             newDueDate,
-            reason));
+            reason);
+        history.Add(assignmentChange);
         DueDate = newDueDate;
         Raise(new AssignmentDueDateChanged(Id, newDueDate));
         return Success(Unit.Value);
