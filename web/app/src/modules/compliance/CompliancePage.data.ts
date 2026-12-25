@@ -42,9 +42,9 @@ const cell = (
 });
 
 /**
- * The current pharmacy's matrix (GET /compliance/pharmacies/{id}/matrix): three courses by four members, every status
+ * The current pharmacy's matrix (GET /compliance/pharmacies/{id}/matrix): three courses by five members, every status
  * once (Carl's privacy completion ran out on 2026-11-22, so it shows Expired), an empty cell (Anna has no hygiene
- * course), and the emergency course with no rate, as under a job function none of whose members has it.
+ * course), and the emergency course with no rate, as under a job function none of whose members has it. The first member's data was erased: the host has no name for them.
  */
 const matrix = {
   courses: [
@@ -75,6 +75,7 @@ const matrix = {
   ],
   members: {
     items: [
+      { personId: '0198c1a0-0000-7000-8000-0000000000e5', name: null, jobFunction: 'Pta', cells: [] },
       {
         personId: '0198c1a0-0000-7000-8000-0000000000e1',
         name: 'Anna Albers',
@@ -106,7 +107,7 @@ const matrix = {
         cells: [cell(privacy, 6, 'Open', '2027-03-15'), cell(hygiene, 7, 'Locked', '2026-12-31')],
       },
     ],
-    totalCount: 4,
+    totalCount: 5,
     page: 1,
     pageSize: 50,
   },

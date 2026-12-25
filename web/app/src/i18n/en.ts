@@ -12,6 +12,7 @@ export const en: MessageSchema = {
     en: 'English',
   },
   glossary: {
+    erasedPerson: 'Erased person',
     membershipRole: {
       Manager: 'Pharmacy manager',
       Employee: 'Employee',

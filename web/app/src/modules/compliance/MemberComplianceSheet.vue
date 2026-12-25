@@ -5,6 +5,7 @@ import type { ComplianceMatrixCourseDto, ComplianceMatrixRowDto } from '@/api/ge
 import AssignmentStatusLabel from '@/components/status/AssignmentStatusLabel.vue';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { calendarDate } from '@/i18n/formats';
+import { personName } from '@/i18n/personName';
 import { cellStatus } from './cellStatus';
 
 // A member's training status, from the row already loaded: every course assigned to them in the matrix's column order,
@@ -66,7 +67,7 @@ function returnFocus(event: Event) {
     <SheetContent side="right" class="overflow-y-auto" @close-auto-focus="returnFocus">
       <template v-if="row !== undefined">
         <SheetHeader>
-          <SheetTitle class="text-title">{{ row.name }}</SheetTitle>
+          <SheetTitle class="text-title">{{ personName(row.name) }}</SheetTitle>
           <SheetDescription class="text-body">{{ description }}</SheetDescription>
         </SheetHeader>
         <div class="flex flex-col gap-4 px-4 pb-4">

@@ -113,8 +113,14 @@ async function renderPage(address = '/compliance') {
   return container;
 }
 
-// The check sees what it claims to check: the matrix with its example, or the page with nothing to show.
-const showsTheMatrix = () => expect(screen.getByRole('table')).toBeInTheDocument();
+// The check sees what it claims to check: the matrix with its example, an erased person's row included, or the page with
+// nothing to show.
+const showsTheMatrix = () =>
+  expect(
+    within(screen.getByRole('table')).getByRole('button', {
+      name: t('compliance.matrix.table.openPerson', { name: t('glossary.erasedPerson') }),
+    }),
+  ).toHaveTextContent(t('glossary.erasedPerson'));
 const showsNothingToShow = () => expect(screen.getByText(t('compliance.matrix.empty.noCourses'))).toBeInTheDocument();
 
 /** The page with the example's matrix narrowed to one course and one job function. */
@@ -128,9 +134,8 @@ async function renderFiltered() {
 }
 
 /** The page with a member's sheet open; the sheet is rendered outside the page, so axe checks the whole document. */
-async function openSheet() {
+async function openSheet(name = 'Berta Braun') {
   await renderPage();
-  const name = 'Berta Braun';
   await userEvent
     .setup()
     .click(screen.getByRole('button', { name: t('compliance.matrix.table.openPerson', { name }) }));
@@ -202,6 +207,13 @@ describe.each(languages)('in %s', (language) => {
   test('the Compliance page passes axe with a member’s sheet open', async () => {
     shown.examples = examples;
     const page = await openSheet();
+
+    expect(await axe(page)).toHaveNoViolations();
+  });
+
+  test('the Compliance page passes axe with an erased person’s sheet open', async () => {
+    shown.examples = examples;
+    const page = await openSheet(t('glossary.erasedPerson'));
 
     expect(await axe(page)).toHaveNoViolations();
   });

@@ -57,7 +57,8 @@ export interface MatrixCourse extends MatrixTally {
 
 export interface MatrixRow {
   personId: string;
-  name: string;
+  /** Null once the person is erased (#827). */
+  name: string | null;
   jobFunction: ComplianceJobFunction;
   cells: MatrixCell[];
 }
@@ -187,6 +188,23 @@ export const dora: MatrixRow = {
   name: 'Dora Dietz',
   jobFunction: 'Trainee',
   cells: [],
+};
+
+/** A person whose data was erased (#827) while their membership still counts: no name, and one overdue course. */
+export const erased: MatrixRow = {
+  personId: '0198c1a0-0000-7000-8000-0000000000e5',
+  name: null,
+  jobFunction: 'Pta',
+  cells: [
+    {
+      courseId: hygiene.courseId,
+      assignmentId: '0198c1a0-0000-7000-8000-0000000000f8',
+      state: 'Overdue',
+      dueDate: '2026-11-22',
+      lastCompletedOn: null,
+      validUntil: null,
+    },
+  ],
 };
 
 /**
