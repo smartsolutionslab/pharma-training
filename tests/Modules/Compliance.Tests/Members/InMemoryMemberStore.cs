@@ -152,7 +152,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
         CancellationToken cancellationToken)
     {
         MembershipCalls.Add("hold");
-        if (HoldsTimeOut) return Failure(LostRaces.Deadlocked("55P03"));
+        if (HoldsTimeOut) return LostRaces.Deadlocked("55P03");
 
         if (NextHoldWaitsFor is { } holder)
         {
@@ -161,7 +161,7 @@ internal sealed class InMemoryMemberStore : IMemberStore, IErasedPersonStore, IC
         }
 
         HeldMemberships.AddRange(persons.Select(person => (pharmacy, person)));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     public Task HoldAsync(

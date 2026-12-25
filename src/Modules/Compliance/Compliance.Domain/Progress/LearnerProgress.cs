@@ -61,16 +61,13 @@ public sealed class LearnerProgress
     }
 
     /// <summary>The session the learner has not finished yet; none when every start was followed by a certificate.</summary>
-    public Option<LearningSessionStart> RunningSession()
+    public LearningSessionStart? RunningSession()
     {
         var finishedUntil = certificates.Select(certificate => certificate.IssuedAt).Max();
-        var running = starts
+        return starts
             .Where(start => finishedUntil is null || start.StartedAt > finishedUntil)
             .OrderByDescending(start => start.StartedAt)
             .ThenByDescending(start => start.Id.Value)
             .FirstOrDefault();
-        if (running is null) return Option<LearningSessionStart>.None;
-
-        return Option<LearningSessionStart>.Some(running);
     }
 }

@@ -126,10 +126,10 @@ public sealed partial class MemberStore(
         catch (Exception exception) when (Ended(exception) is { } ended)
         {
             LogHoldEnded(logger, ended.SqlState, pharmacy.Value);
-            return Failure(LostRaces.Deadlocked(ended.SqlState));
+            return LostRaces.Deadlocked(ended.SqlState);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>

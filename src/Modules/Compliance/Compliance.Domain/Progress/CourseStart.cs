@@ -21,24 +21,22 @@ public sealed class CourseStart
 
     public CourseStartKind Kind { get; }
 
-    public static Option<CourseStart> For(
-        Option<LearningSessionStart> running,
+    public static CourseStart? For(
+        LearningSessionStart? running,
         PublishedCourse course)
     {
         Ensure.That(course).IsNotNull();
 
-        if (running.HasValue)
+        if (running is { } session)
         {
-            var session = running.Value;
             Ensure.That(session.Course.ToString(), nameof(running)).Satisfies(
                 _ => session.Course == course.Course,
                 $"session {session.Id} belongs to another course than {course.Course}.");
-            return Option<CourseStart>.Some(new CourseStart(session.Version, CourseStartKind.Resume));
+            return new CourseStart(session.Version, CourseStartKind.Resume);
         }
 
-        var current = course.CurrentVersion();
-        if (!current.HasValue) return Option<CourseStart>.None;
+        if (course.CurrentVersion() is not { } current) return null;
 
-        return Option<CourseStart>.Some(new CourseStart(current.Value.Id, CourseStartKind.Begin));
+        return new CourseStart(current.Id, CourseStartKind.Begin);
     }
 }

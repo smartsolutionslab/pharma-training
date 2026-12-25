@@ -75,7 +75,7 @@ public class CourseThumbnailReleasedV1ConsumerTests
         await Consumer().HandleAsync(Released(version, sent), TestContext.Current.CancellationToken);
 
         var thumbnail = store.Thumbnails.ShouldHaveSingleItem();
-        thumbnail.CourseVersionId.ShouldBe(version);
+        thumbnail.Id.Value.ShouldBe(version);
         thumbnail.Type.ShouldBe(recorded);
         store.Commits.ShouldBe(1);
     }
@@ -91,7 +91,7 @@ public class CourseThumbnailReleasedV1ConsumerTests
 
         await Consumer().HandleAsync(Released(version, ThumbnailTypeV1.Png), TestContext.Current.CancellationToken);
 
-        store.Thumbnails.ShouldHaveSingleItem().CourseVersionId.ShouldBe(version);
+        store.Thumbnails.ShouldHaveSingleItem().Id.Value.ShouldBe(version);
         store.Commits.ShouldBe(1);
     }
 
@@ -126,7 +126,7 @@ public class CourseThumbnailReleasedV1ConsumerTests
 
         await Consumer().HandleAsync(Released(version, ThumbnailTypeV1.Jpeg), TestContext.Current.CancellationToken);
 
-        store.Thumbnails.ShouldHaveSingleItem().CourseVersionId.ShouldBe(version);
+        store.Thumbnails.ShouldHaveSingleItem().Id.Value.ShouldBe(version);
     }
 
     [Fact]

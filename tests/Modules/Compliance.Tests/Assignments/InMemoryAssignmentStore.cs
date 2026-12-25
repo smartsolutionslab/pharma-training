@@ -31,14 +31,11 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
     /// <summary>What was asked of the assignments, in order: the read <c>active-learners</c>.</summary>
     public List<string> Calls { get; } = calls ?? [];
 
-    public Task<Option<Assignment>> ReadAsync(
+    public Task<Assignment?> ReadAsync(
         AssignmentId assignment,
         CancellationToken cancellationToken)
     {
-        var found = Stored.FirstOrDefault(stored => stored.Id == assignment);
-        if (found is null) return Task.FromResult(Option<Assignment>.None);
-
-        return Task.FromResult(Option<Assignment>.Some(found));
+        return Task.FromResult(Stored.FirstOrDefault(stored => stored.Id == assignment));
     }
 
     public Task<bool> HasFollowUpAsync(
@@ -100,13 +97,13 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
     }
 
     /// <summary>The stored instance itself, so what the caller changes is "tracked" and stays changed.</summary>
-    public Task<Option<Assignment>> FindInPharmacyAsync(
+    public Task<Assignment?> FindInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
         Task.FromResult(InPharmacy(pharmacy, assignment));
 
-    public Task<Option<Assignment>> ReadInPharmacyAsync(
+    public Task<Assignment?> ReadInPharmacyAsync(
         PharmacyId pharmacy,
         AssignmentId assignment,
         CancellationToken cancellationToken) =>
@@ -177,20 +174,17 @@ internal sealed class InMemoryAssignmentStore(List<string>? calls = null) : IAss
             loseNextCommit = false;
             added.Clear();
             queued.Clear();
-            return Failure(how);
+            return how;
         }
 
         await CommitAsync(cancellationToken);
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
-    private Option<Assignment> InPharmacy(
+    private Assignment? InPharmacy(
         PharmacyId pharmacy,
         AssignmentId id)
     {
-        var found = Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
-        if (found is null) return Option<Assignment>.None;
-
-        return Option<Assignment>.Some(found);
+        return Stored.FirstOrDefault(assignment => assignment.Id == id && assignment.Pharmacy == pharmacy);
     }
 }

@@ -9,20 +9,20 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Catalog.Application;
 public interface ICourseVersionStore
 {
     Task<bool> ExistsAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 
     void Add(CourseVersion version);
 
     Task<bool> IsRetiredAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 
     void Add(CourseVersionRetirement retirement);
 
     /// <summary>The version with its chapters, retired or not, for a query: nothing that changes it is saved.</summary>
     Task<Option<CourseVersion>> FindAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -30,8 +30,8 @@ public interface ICourseVersionStore
     /// version supersedes the one given.
     /// </summary>
     Task<bool> HasNewerVersionAsync(
-        Guid courseId,
-        int versionNumber,
+        CourseIdentifier courseId,
+        VersionNumber versionNumber,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -45,18 +45,18 @@ public interface ICourseVersionStore
 
     /// <summary>Whether Catalog recorded its copy of the version's thumbnail.</summary>
     Task<bool> HasThumbnailAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 
     void Add(CourseVersionThumbnail thumbnail);
 
     /// <summary>The version's recorded thumbnail, for a query: nothing that changes it is saved.</summary>
     Task<Option<CourseVersionThumbnail>> FindThumbnailAsync(
-        Guid courseVersionId,
+        CourseVersionIdentifier courseVersionId,
         CancellationToken cancellationToken);
 
     /// <summary>The recorded thumbnails of the versions given, in one query, for a query: nothing that changes them is saved.</summary>
     Task<IReadOnlyList<CourseVersionThumbnail>> FindThumbnailsAsync(
-        IReadOnlyCollection<Guid> courseVersionIds,
+        IReadOnlyCollection<CourseVersionIdentifier> courseVersionIds,
         CancellationToken cancellationToken);
 }

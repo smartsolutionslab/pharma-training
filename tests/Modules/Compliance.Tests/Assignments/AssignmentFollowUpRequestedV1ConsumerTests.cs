@@ -294,9 +294,9 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
             recurrence,
             manager,
             Timestamp.From(AssignedAt)).Value;
-        assignment.Complete(
+        (assignment.Complete(
             CertificateId.From(Guid.CreateVersion7()),
-            Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+            Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;
     }
@@ -312,7 +312,7 @@ public class AssignmentFollowUpRequestedV1ConsumerTests
             RecurrenceInterval.Yearly,
             manager,
             Timestamp.From(AssignedAt)).Value;
-        assignment.Cancel(manager, ChangeReason.From("Versehen"), Timestamp.From(IssuedAt)).IsSuccess.ShouldBeTrue();
+        (assignment.Cancel(manager, ChangeReason.From("Versehen"), Timestamp.From(IssuedAt)) is Unit).ShouldBeTrue();
         store.Stored.Add(assignment);
         return assignment;
     }
