@@ -43,7 +43,7 @@ public sealed partial class MembershipChangedV1Consumer(
         Ensure.That(message.PharmacyId).IsNotEmpty();
         Ensure.That(message.Version).AtLeast(2);
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -53,8 +53,8 @@ public sealed partial class MembershipChangedV1Consumer(
         }
 
         if (await memberships.HasChangeAsync(
-            MembershipId.From(message.MembershipId),
-            MembershipVersion.From(message.Version),
+            message.ToMembershipId(),
+            message.ToMembershipVersion(),
             cancellationToken))
         {
             return;

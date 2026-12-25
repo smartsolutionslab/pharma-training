@@ -45,12 +45,12 @@ public sealed partial class ContentCompletedV1Consumer(
         var eventIdentifier = message.Metadata.EventIdentifier;
         if (await handled.ContainsAsync(eventIdentifier, cancellationToken)) return;
 
-        var session = LearningSessionId.From(message.SessionId);
-        var learner = PersonId.From(message.PersonId);
-        var course = CourseId.From(message.CourseId);
-        var version = CourseVersionId.From(message.CourseVersionId);
+        var session = message.ToLearningSessionId();
+        var learner = message.ToPersonId();
+        var course = message.ToCourseId();
+        var version = message.ToCourseVersionId();
         var id = ExaminationId.For(session);
-        var now = Timestamp.From(time.GetUtcNow());
+        var now = time.ToTimestamp();
 
         var loaded = await examinations.LoadAsync<Examination>(id, cancellationToken);
         Examination examination;
@@ -66,7 +66,7 @@ public sealed partial class ContentCompletedV1Consumer(
             // Only a completion Learning published after the last exhaustion earns new attempts, the examination's own rule: a
             // redelivery or a replay of an older one, even one whose handled marker was never committed, finds it as it is
             // (docs/adr/0012, #696).
-            var unlocked = examination.Unlock(Timestamp.From(message.Metadata.OccurredAt), now);
+            var unlocked = examination.Unlock(message.ToTimestamp(), now);
             if (unlocked.IsFailure)
             {
                 // The rule compares Learning's clock with Assessment's: if skew ever strands a learner, it shows here.

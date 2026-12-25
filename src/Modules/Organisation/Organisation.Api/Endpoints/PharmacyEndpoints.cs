@@ -34,7 +34,7 @@ public sealed class PharmacyEndpoints : IEndpoint
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.IdentityIncomplete()).ToCreatedHttpResult(Location);
                 }
 
-                if (!PharmacyName.TryFrom(request.Name, out var name))
+                if (!request.TryToPharmacyName(out var name))
                 {
                     return Result<Guid, ApiError>.Failure(PharmacyFailures.InvalidName()).ToCreatedHttpResult(Location);
                 }
@@ -47,7 +47,7 @@ public sealed class PharmacyEndpoints : IEndpoint
 
                 var founder = caller.Value;
                 // Only a verified address may found a pharmacy; the use case refuses an unverified one.
-                var email = AccountEmail.From(founder.Email, CallerClaims.HasVerifiedEmail(user));
+                var email = founder.ToAccountEmail(CallerClaims.HasVerifiedEmail(user));
                 var command = new RegisterPharmacy(name, jobFunction.ToDomain(), founder.Person, founder.Name, email);
                 return (await dispatcher.SendAsync(command, cancellationToken)).ToCreatedHttpResult(Location);
             }).RequireAuthorization();

@@ -68,7 +68,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         ChangeReason? reason = null;
         if (!string.IsNullOrWhiteSpace(request.Reason))
         {
-            if (!ChangeReason.TryFrom(request.Reason, out var given))
+            if (!request.TryToChangeReason(out var given))
             {
                 return Refused(AssignmentFailures.InvalidChangeReason());
             }
@@ -77,7 +77,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
         }
 
         var (pharmacy, assignment, caller) = target.Value;
-        var command = new ChangeAssignmentDueDate(pharmacy, assignment, DueDate.From(dueDate), reason, caller);
+        var command = new ChangeAssignmentDueDate(pharmacy, assignment, dueDate.ToDueDate(), reason, caller);
         return (await dispatcher.SendAsync(command, cancellationToken)).ToHttpResult();
     }
 
@@ -113,7 +113,7 @@ public sealed class AssignmentChangeEndpoints : IEndpoint
 
         if (assignmentId == Guid.Empty) return Failure(AssignmentFailures.AssignmentNotFound(assignmentId));
 
-        return Success((PharmacyId.From(id), AssignmentId.From(assignmentId), caller.Value));
+        return Success((id.ToPharmacyId(), assignmentId.ToAssignmentId(), caller.Value));
     }
 
     private static Results<Ok<Unit>, ProblemHttpResult> Refused(ApiError error) =>

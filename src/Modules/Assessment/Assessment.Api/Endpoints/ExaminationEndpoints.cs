@@ -74,7 +74,7 @@ public sealed class ExaminationEndpoints : IEndpoint
         if (id == Guid.Empty) return Refused(ExaminationFailures.NotFound(id));
 
         var started = await dispatcher.SendAsync(
-            new StartAttempt(ExaminationId.From(id), learner.Value),
+            new StartAttempt(id.ToExaminationId(), learner.Value),
             cancellationToken);
         if (started.IsFailure) return Refused(started.Error);
 
@@ -116,10 +116,10 @@ public sealed class ExaminationEndpoints : IEndpoint
             distinct => distinct == request.OptionIds.Count,
             "each option is chosen once.");
         var answer = new AnswerQuestion(
-            ExaminationId.From(id),
+            id.ToExaminationId(),
             learner.Value,
-            QuestionVersionId.From(questionId),
-            [.. request.OptionIds.Select(AnswerOptionId.From)]);
+            questionId.ToQuestionVersionId(),
+            [.. request.OptionIds.Select(each => each.ToAnswerOptionId())]);
         return (await dispatcher.SendAsync(answer, cancellationToken)).ToNoContentHttpResult();
     }
 
@@ -141,7 +141,7 @@ public sealed class ExaminationEndpoints : IEndpoint
         }
 
         var submitted = await dispatcher.SendAsync(
-            new SubmitAttempt(ExaminationId.From(id), learner.Value),
+            new SubmitAttempt(id.ToExaminationId(), learner.Value),
             cancellationToken);
         if (submitted.IsFailure)
         {

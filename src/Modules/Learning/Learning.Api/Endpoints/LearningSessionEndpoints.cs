@@ -50,7 +50,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
         }
 
         var started = await dispatcher.SendAsync(
-            new StartLearningSession(learner.Value, CourseVersionId.From(request.CourseVersionId)),
+            new StartLearningSession(learner.Value, request.ToCourseVersionId()),
             cancellationToken);
         if (started.IsFailure) return Refused(started.Error);
 
@@ -101,10 +101,10 @@ public sealed class LearningSessionEndpoints : IEndpoint
             _ => request.Percent.HasValue,
             "percent is required.");
         var report = new ReportProgress(
-            LearningSessionId.From(id),
+            id.ToLearningSessionId(),
             learner.Value,
-            ChapterId.From(request.ChapterId),
-            ProgressPercent.From(request.Percent.GetValueOrDefault()));
+            request.ToChapterId(),
+            request.ToProgressPercent());
         var reported = await dispatcher.SendAsync(report, cancellationToken);
         if (reported.IsFailure) return Result<LearningSessionDto, ApiError>.Failure(reported.Error).ToHttpResult();
 

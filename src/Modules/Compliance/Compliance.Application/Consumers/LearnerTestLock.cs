@@ -28,7 +28,7 @@ public static class LearnerTestLock
         var active = await assignments.ActiveOfLearnerAsync(learner, course, cancellationToken);
         if (active.Count == 0) return;
 
-        var at = EventTime.Of(message, time);
+        var at = message.ToTimestampNoLaterThanNow(time);
         foreach (var assignment in active)
         {
             step(assignment, at);

@@ -29,7 +29,7 @@ public sealed class CourseEndpoints : IEndpoint
                 }
 
                 // A title the caller got wrong is refused before it becomes a value object, whose factory would throw on it.
-                if (!CourseTitle.TryFrom(request.Title, out var title))
+                if (!request.TryToCourseTitle(out var title))
                 {
                     return Result<Guid, ApiError>.Failure(CourseVersionFailures.InvalidCourseTitle()).ToCreatedHttpResult(CourseVersionEndpoints.Location);
                 }
@@ -55,7 +55,7 @@ public sealed class CourseEndpoints : IEndpoint
                 }
 
                 return (await dispatcher.SendAsync(
-                    new DraftNextVersion(CourseVersionId.From(id), editor.Value),
+                    new DraftNextVersion(id.ToCourseVersionId(), editor.Value),
                     cancellationToken)).ToCreatedHttpResult(CourseVersionEndpoints.Location);
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

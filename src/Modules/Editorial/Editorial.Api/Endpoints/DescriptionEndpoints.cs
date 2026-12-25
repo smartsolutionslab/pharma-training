@@ -29,13 +29,13 @@ public sealed class DescriptionEndpoints : IEndpoint
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.NotFound(id)).ToNoContentHttpResult();
                 }
 
-                if (!CourseDescription.TryFrom(request?.Description, out var description))
+                if (!request.TryToCourseDescription(out var description))
                 {
                     return Result<Unit, ApiError>.Failure(CourseVersionFailures.InvalidDescription()).ToNoContentHttpResult();
                 }
 
                 return (await dispatcher.SendAsync(
-                    new SetCourseDescription(CourseVersionId.From(id), description),
+                    new SetCourseDescription(id.ToCourseVersionId(), description),
                     cancellationToken)).ToNoContentHttpResult();
             }).RequireAuthorization(EditorialPolicyNames.Edit);
     }

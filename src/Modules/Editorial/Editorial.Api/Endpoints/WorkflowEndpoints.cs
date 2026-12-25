@@ -51,7 +51,7 @@ public sealed class WorkflowEndpoints : IEndpoint
                     id,
                     user,
                     editor => dispatcher.SendAsync(
-                        new SubmitForReview(CourseVersionId.From(id), editor),
+                        new SubmitForReview(id.ToCourseVersionId(), editor),
                         cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -84,7 +84,7 @@ public sealed class WorkflowEndpoints : IEndpoint
                     id,
                     user,
                     editor => dispatcher.SendAsync(
-                        new PublishCourseVersion(CourseVersionId.From(id), editor),
+                        new PublishCourseVersion(id.ToCourseVersionId(), editor),
                         cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
 
@@ -95,7 +95,7 @@ public sealed class WorkflowEndpoints : IEndpoint
                     id,
                     user,
                     editor => dispatcher.SendAsync(
-                        new RetireCourseVersion(CourseVersionId.From(id), editor),
+                        new RetireCourseVersion(id.ToCourseVersionId(), editor),
                         cancellationToken)))
             .RequireAuthorization(EditorialPolicyNames.Edit);
     }
@@ -117,13 +117,13 @@ public sealed class WorkflowEndpoints : IEndpoint
         if (!name.HasValue) return Failure(CourseVersionFailures.ReviewerNameMissing());
 
         var request = await ReadAsync(http, options, cancellationToken);
-        if (!ReturnReason.TryFrom(request?.Reason, out var reason))
+        if (!request.TryToReturnReason(out var reason))
         {
             return Failure(CourseVersionFailures.InvalidReturnReason());
         }
 
         return await dispatcher.SendAsync(
-            new ReturnToDraft(CourseVersionId.From(id), editor, name.Value, reason),
+            new ReturnToDraft(id.ToCourseVersionId(), editor, name.Value, reason),
             cancellationToken);
     }
 

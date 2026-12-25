@@ -48,7 +48,7 @@ public sealed class ErasureEndpoints : IEndpoint
     {
         // The empty Guid is no erasure's: ErasureId.From refuses it, which the host answers with 400 invalid-argument.
         var recorded = await dispatcher.SendAsync(
-            new RecordErasureAccountDeleted(ErasureId.From(id)),
+            new RecordErasureAccountDeleted(id.ToErasureId()),
             cancellationToken);
         if (recorded.IsFailure) return Result<OrganisationErasureDto, ApiError>.Failure(recorded.Error).ToHttpResult();
 
@@ -65,7 +65,7 @@ public sealed class ErasureEndpoints : IEndpoint
         if (!caller.HasValue) return Refused(PharmacyFailures.IdentityIncomplete());
 
         // The empty Guid is no person's: PersonId.From refuses it, which the host answers with 400 invalid-argument.
-        var command = new RequestErasure(PersonId.From(request.PersonId), caller.Value);
+        var command = new RequestErasure(request.ToPersonId(), caller.Value);
         var requested = await dispatcher.SendAsync(command, cancellationToken);
         if (requested.IsFailure) return Refused(requested.Error);
 

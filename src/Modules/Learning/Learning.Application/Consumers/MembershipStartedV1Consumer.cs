@@ -42,7 +42,7 @@ public sealed partial class MembershipStartedV1Consumer(
         Ensure.That(message.PersonId).IsNotEmpty();
         Ensure.That(message.PharmacyId).IsNotEmpty();
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         await erased.HoldAsync(person, cancellationToken);
         if (await erased.IsErasedAsync(person, cancellationToken))
         {
@@ -51,7 +51,7 @@ public sealed partial class MembershipStartedV1Consumer(
             return;
         }
 
-        if (await memberships.ExistsAsync(MembershipId.From(message.MembershipId), cancellationToken)) return;
+        if (await memberships.ExistsAsync(message.ToMembershipId(), cancellationToken)) return;
 
         memberships.Add(new MemberCopy { Id = message.MembershipId, PersonId = message.PersonId, PharmacyId = message.PharmacyId });
         await unitOfWork.CommitAsync(cancellationToken);

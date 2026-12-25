@@ -35,7 +35,7 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
+        var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
         if (!found.HasValue)
         {
             ErasureGone(logger, message.ErasureId);
@@ -49,7 +49,7 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
             return;
         }
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         var account = await accounts.FindAsync(person, cancellationToken);
         if (account.HasValue)
         {
@@ -71,7 +71,7 @@ public sealed partial class AccountDeletionRequestedV1Consumer(
             await accounts.DeleteAsync(person, cancellationToken);
         }
 
-        erasure.CompleteStep(ErasureModule.Keycloak, Timestamp.From(time.GetUtcNow()));
+        erasure.CompleteStep(ErasureModule.Keycloak, time.ToTimestamp());
         await unitOfWork.CommitAsync(cancellationToken);
     }
 

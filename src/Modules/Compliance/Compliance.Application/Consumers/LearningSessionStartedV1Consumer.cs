@@ -33,18 +33,18 @@ public sealed class LearningSessionStartedV1Consumer(
         Ensure.That(message.CourseId).IsNotEmpty();
         Ensure.That(message.CourseVersionId).IsNotEmpty();
 
-        var session = LearningSessionId.From(message.SessionId);
+        var session = message.ToLearningSessionId();
         if (await progress.HasSessionStartAsync(session, cancellationToken)) return;
 
-        var person = PersonId.From(message.PersonId);
-        var course = CourseId.From(message.CourseId);
+        var person = message.ToPersonId();
+        var course = message.ToCourseId();
         // The copy keeps when the event counts as having happened, as the assignment does (docs/adr/0023).
-        var at = EventTime.Of(message, time);
+        var at = message.ToTimestampNoLaterThanNow(time);
         progress.Add(LearningSessionStart.Of(
             session,
             person,
             course,
-            CourseVersionId.From(message.CourseVersionId),
+            message.ToCourseVersionId(),
             at));
 
         foreach (var assignment in await assignments.ActiveOfLearnerAsync(person, course, cancellationToken))

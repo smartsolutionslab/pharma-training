@@ -62,7 +62,7 @@ public sealed class RetentionPeriodEndpoints : IEndpoint
         Ensure.That(request).IsNotNull();
         var command = new SetRetentionPeriod(
             PharmacyOf(id),
-            RequestedRetentionYears.From(request.Years),
+            request.ToRequestedRetentionYears(),
             CertificationCaller.PersonOf(user));
         return (await dispatcher.SendAsync(command, cancellationToken)).ToNoContentHttpResult();
     }
@@ -72,6 +72,6 @@ public sealed class RetentionPeriodEndpoints : IEndpoint
     {
         if (id == Guid.Empty) return Option<PharmacyId>.None;
 
-        return Option<PharmacyId>.Some(PharmacyId.From(id));
+        return Option<PharmacyId>.Some(id.ToPharmacyId());
     }
 }

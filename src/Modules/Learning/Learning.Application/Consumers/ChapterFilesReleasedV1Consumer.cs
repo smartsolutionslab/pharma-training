@@ -48,10 +48,10 @@ public sealed class ChapterFilesReleasedV1Consumer(IBlobCopies copies)
             Ensure.That(file.ReadUrl).IsNotNull();
         }
 
-        var version = CourseVersionId.From(message.CourseVersionId);
+        var version = message.ToCourseVersionId();
         foreach (var file in message.Files)
         {
-            var target = ChapterMedia.NameFor(version, ChapterId.From(file.ChapterId), KindOf(file.Kind));
+            var target = ChapterMedia.NameFor(version, file.ChapterId.ToChapterId(), KindOf(file.Kind));
             await copies.CopyFromAsync(new BlobUrl(file.ReadUrl, file.ExpiresAt), target, cancellationToken);
         }
     }

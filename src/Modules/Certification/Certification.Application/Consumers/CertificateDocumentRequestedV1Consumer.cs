@@ -40,7 +40,7 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
         Ensure.That(message).IsNotNull();
         Ensure.That(message.CertificateId).IsNotEmpty();
 
-        var id = CertificateId.From(message.CertificateId);
+        var id = message.ToCertificateId();
         var found = await certificates.LoadAsync(id, cancellationToken);
         if (!found.HasValue)
         {
@@ -81,7 +81,7 @@ public sealed partial class CertificateDocumentRequestedV1Consumer(
             KeptEarlierBlob(logger, message.CertificateId);
         }
 
-        certificate.AttachDocument(DocumentReference.From(name.Value));
+        certificate.AttachDocument(name.ToDocumentReference());
         await unitOfWork.CommitAsync(cancellationToken);
         Stored(logger, message.CertificateId);
     }

@@ -48,11 +48,11 @@ public sealed class AttemptsExhaustedV1Consumer(
             message.CourseVersionId,
             cancellationToken);
 
-        var notice = ExhaustionNotice.From(message.Metadata.EventIdentifier);
+        var notice = message.ToExhaustionNotice();
         var reopened = session.ReopenChapters(
             notice,
-            [.. message.FailedChapterIds.Select(ChapterId.From)],
-            Timestamp.From(time.GetUtcNow()));
+            [.. message.FailedChapterIds.Select(chapter => chapter.ToChapterId())],
+            time.ToTimestamp());
         if (reopened.IsFailure)
         {
             var detail = reopened.Error is ChapterNotInCourse notInCourse ? $" Chapter {notInCourse.Chapter} is not in it." : string.Empty;

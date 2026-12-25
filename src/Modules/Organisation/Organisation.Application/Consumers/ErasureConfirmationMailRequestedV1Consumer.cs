@@ -58,7 +58,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
         Ensure.That(message.ErasureId).IsNotEmpty();
         Ensure.That(message.PersonId).IsNotEmpty();
 
-        var found = await erasures.LoadAsync(ErasureId.From(message.ErasureId), cancellationToken);
+        var found = await erasures.LoadAsync(message.ToErasureId(), cancellationToken);
         if (!found.HasValue)
         {
             ErasureGone(logger, message.ErasureId);
@@ -72,7 +72,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
             return;
         }
 
-        var person = PersonId.From(message.PersonId);
+        var person = message.ToPersonId();
         var addresses = await pharmacies.AddressesOfAsync(person, cancellationToken);
         var confirmTo = addresses.Count > 0 ? addresses : await AccountAddressAsync(
             erasure.Id,
@@ -111,7 +111,7 @@ public sealed partial class ErasureConfirmationMailRequestedV1Consumer(
 
         await senders.RemoveAsync(person, cancellationToken);
 
-        var now = Timestamp.From(time.GetUtcNow());
+        var now = time.ToTimestamp();
         erasure.ConfirmationHandled(Confirmation(confirmTo.Count, mailed), now);
         erasure.CompleteStep(ErasureModule.Organisation, now);
         await unitOfWork.PublishAsync(new PersonErasureRequestedV1(erasure.Id.Value, person.Value));
