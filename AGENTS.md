@@ -338,12 +338,6 @@ Agents coordinate through GitHub only: issues, labels, branches and the board. T
 - Handlers never build a `*Dto` themselves: not with `new`, not in a lambda, not in a private `ToDto`/`Map` helper. An architecture rule fails the build. Mappings are pure: no I/O, no `Result`, no logging.
 - No other type builds a `*Dto` either: not an endpoint, a consumer or an infrastructure adapter; they call the mapping. A DTO gets no factory of its own either (`InvoiceDto.From(invoice)`): only its constructors chaining to one another build it. The architecture rule `<Module>OnlyMappingsBuildDtos` names every type outside `*Mappings` that builds one; it reports them, as a skipped test, until `fabric.yaml` records fabric 0.13.0, and fails from then on.
 
-## CQRS: none
-
-- A module has one model: use cases read and write the same entities. A use case that changes state may return the changed data.
-- Do not add read models or projections (`*ReadModel`, `*Projection`); an architecture rule fails the build. Return DTOs mapped from the entities instead.
-- A module whose reads outgrow its entities needs CQRS chosen for it; escalate with `needs:decision` rather than building a read side by hand.
-
 ## Module communication: integration events
 
 - To tell other modules something happened, add a record `<Something>V1 : IntegrationEvent` under `src/Contracts/<Module>/`, publish it with `I<Module>UnitOfWork.PublishAsync(...)` and then `CommitAsync(...)`. Never publish outside the unit of work.

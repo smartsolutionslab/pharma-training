@@ -26,15 +26,15 @@ public sealed class ListCoursesHandler(
                 cancellationToken);
             foreach (var thumbnail in thumbnails)
             {
-                thumbnailUrls[thumbnail.CourseVersionId] = await urls.SignReadUrlAsync(
-                    thumbnail.CourseVersionId,
+                thumbnailUrls[thumbnail.Id.Value] = await urls.SignReadUrlAsync(
+                    thumbnail.Id.Value,
                     thumbnail.Type,
                     cancellationToken);
             }
         }
 
         var dtos = new PagedResult<CatalogCourseDto>(
-            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id)))],
+            [.. page.Items.Select(version => version.ToCatalogCourseDto(thumbnailUrls.GetValueOrDefault(version.Id.Value)))],
             page.TotalCount,
             page.Page,
             page.PageSize);

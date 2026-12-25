@@ -53,18 +53,20 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         Ensure.That(message.Content.ReadUrl).IsNotNull();
         Ensure.That(message.Content.Sha256).IsNotNull().Matches(Sha256(), "must be 64 lower-case hex characters.");
 
-        if (await versions.ExistsAsync(message.CourseVersionId, cancellationToken)) return;
+        var id = message.ToCourseVersionIdentifier();
+        if (await versions.ExistsAsync(id, cancellationToken)) return;
 
         var read = await claimChecks.ReadAsync(
             new BlobUrl(message.Content.ReadUrl, message.Content.ExpiresAt),
             message.Content.Sha256,
-            BlobName.From($"course-versions/{message.CourseVersionId:D}/content-{message.Content.Sha256}.json"),
+            message.ToContentCopyName(),
             cancellationToken);
         switch (read)
         {
             case ClaimCheckContent content:
                 await StoreAsync(
                     message,
+                    id,
                     ContentDocuments.Deserialize<CourseVersionContentV1>(content.Bytes.Span),
                     cancellationToken);
                 break;
@@ -114,44 +116,22 @@ public sealed partial class CourseVersionPublishedV3Consumer(
         }
     }
 
-    private static CourseChapter ToChapter(
-        Guid courseVersionId,
-        CourseChapterV1 chapter) => new()
-        {
-            CourseVersionId = courseVersionId,
-            ChapterId = chapter.ChapterId,
-            Position = chapter.Position,
-            Title = chapter.Title,
-            Kind = ToKind(chapter.Kind),
-            VideoDurationSeconds = chapter.VideoDurationSeconds,
-            Text = chapter.Text,
-            File = chapter.File,
-        };
-
-    private static ChapterKind ToKind(ChapterKindV1 kind) => kind switch
-    {
-        ChapterKindV1.Text => ChapterKind.Text,
-        ChapterKindV1.Pdf => ChapterKind.Pdf,
-        ChapterKindV1.Video => ChapterKind.Video,
-        _ => throw new InvalidOperationException($"Chapter kind {kind} has no counterpart in the catalog."),
-    };
-
     private async Task StoreAsync(
         CourseVersionPublishedV3 message,
+        CourseVersionIdentifier id,
         CourseVersionContentV1 document,
         CancellationToken cancellationToken)
     {
         EnsureChapters(message, document);
-        var courseVersion = new CourseVersion
-        {
-            Id = message.CourseVersionId,
-            CourseId = message.CourseId,
-            VersionNumber = message.VersionNumber,
-            Title = message.Title,
-            ValidityMonths = message.ValidityMonths,
-            Description = message.Description,
-            Chapters = [.. document.Chapters.Select(chapter => ToChapter(message.CourseVersionId, chapter))],
-        };
+        List<CourseChapter> chapters = [.. document.Chapters.Select(chapter => chapter.ToCourseChapter(id))];
+        var courseVersion = CourseVersion.Published(
+            id,
+            message.ToCourseIdentifier(),
+            message.ToVersionNumber(),
+            message.ToCourseTitle(),
+            message.ToValidityMonths(),
+            message.ToCourseDescription(),
+            chapters);
         versions.Add(courseVersion);
         await unitOfWork.CommitAsync(cancellationToken);
     }
