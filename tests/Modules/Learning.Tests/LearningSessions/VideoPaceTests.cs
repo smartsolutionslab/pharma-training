@@ -52,7 +52,7 @@ public class VideoPaceTests
 
         if (accepted)
         {
-            reported.IsSuccess.ShouldBeTrue($"{gain} points after {elapsedMs} ms were refused");
+            (reported is Unit).ShouldBeTrue($"{gain} points after {elapsedMs} ms were refused");
             Pending(session).OfType<ChapterProgressRecorded>().ShouldHaveSingleItem().Progress.ShouldBe(ProgressPercent.From(gain));
         }
         else
@@ -70,11 +70,11 @@ public class VideoPaceTests
         // 7 points of a 420 s film need 23.52 s; one batch every 30 s.
         for (var step = 1; step <= 13; step++)
         {
-            Report(session, Film, 7 * step, At(30 * step)).IsSuccess.ShouldBeTrue($"{7 * step} % at {30 * step} s");
+            (Report(session, Film, 7 * step, At(30 * step)) is Unit).ShouldBeTrue($"{7 * step} % at {30 * step} s");
         }
 
         // 4 points need 13.44 s.
-        Report(session, Film, 95, At(405)).IsSuccess.ShouldBeTrue("95 % at 405 s");
+        (Report(session, Film, 95, At(405)) is Unit).ShouldBeTrue("95 % at 405 s");
 
         Pending(session).OfType<ChapterProgressRecorded>().Count().ShouldBe(14);
         Pending(session).OfType<ChapterCompleted>().ShouldHaveSingleItem().Chapter.ShouldBe(Film);
@@ -84,17 +84,17 @@ public class VideoPaceTests
     public void The_clock_runs_from_the_sessions_last_recorded_progress_in_any_chapter()
     {
         var session = Started();
-        Report(session, Intro, 100, At(300)).IsSuccess.ShouldBeTrue();
+        (Report(session, Intro, 100, At(300)) is Unit).ShouldBeTrue();
 
         ShouldBeTooFast(Report(session, Film, 95, At(310)));
-        Report(session, Film, 95, AtMs(300_000 + 319_200)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, AtMs(300_000 + 319_200)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
     public void Two_videos_cannot_be_credited_for_the_same_time()
     {
         var session = Started(videoChapters: [Film, Demo]);
-        Report(session, Film, 95, At(320)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, At(320)) is Unit).ShouldBeTrue();
 
         ShouldBeTooFast(Report(session, Demo, 95, At(321)));
         session.CompletedChapters.ShouldBe([Film]);
@@ -107,22 +107,22 @@ public class VideoPaceTests
         ShouldBeTooFast(Report(session, Film, 95, At(10)));
 
         // Measured from +10 s, 310 s would be too little; measured from the start, 320 s is enough.
-        Report(session, Film, 95, At(320)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, At(320)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
     public void A_lower_or_repeated_video_report_is_never_refused_and_does_not_move_the_clock()
     {
         var session = Started();
-        Report(session, Film, 50, At(210)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 50, At(210)) is Unit).ShouldBeTrue();
         var stored = Pending(session).Count;
 
-        Report(session, Film, 40, At(211)).IsSuccess.ShouldBeTrue();
-        Report(session, Film, 50, At(211)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 40, At(211)) is Unit).ShouldBeTrue();
+        (Report(session, Film, 50, At(211)) is Unit).ShouldBeTrue();
         Pending(session).Count.ShouldBe(stored);
 
         // 45 points need 151.2 s, measured from +210 s.
-        Report(session, Film, 95, At(210 + 189)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, At(210 + 189)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
@@ -130,8 +130,8 @@ public class VideoPaceTests
     {
         var session = Started();
 
-        Report(session, Intro, 100, Start).IsSuccess.ShouldBeTrue();
-        Report(session, Handbook, 100, Start).IsSuccess.ShouldBeTrue();
+        (Report(session, Intro, 100, Start) is Unit).ShouldBeTrue();
+        (Report(session, Handbook, 100, Start) is Unit).ShouldBeTrue();
 
         session.CompletedChapters.ShouldBe([Intro, Handbook], ignoreOrder: true);
     }
@@ -140,11 +140,11 @@ public class VideoPaceTests
     public void Reaching_100_percent_follows_the_same_pace()
     {
         var session = Started();
-        Report(session, Film, 95, At(320)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, At(320)) is Unit).ShouldBeTrue();
 
         // 5 points need 16.8 s.
         ShouldBeTooFast(Report(session, Film, 100, At(330)));
-        Report(session, Film, 100, At(337)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 100, At(337)) is Unit).ShouldBeTrue();
 
         Pending(session).OfType<ChapterCompleted>().ShouldHaveSingleItem().Chapter.ShouldBe(Film);
     }
@@ -153,15 +153,15 @@ public class VideoPaceTests
     public void After_chapters_reopen_the_clock_runs_from_the_reopening()
     {
         var session = Started();
-        Report(session, Film, 95, At(320)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, At(320)) is Unit).ShouldBeTrue();
         var reopenedAt = Timestamp.From(Start.Value.AddHours(1));
-        session.ReopenChapters(
+        (session.ReopenChapters(
             ExhaustionNotice.From(Guid.CreateVersion7()),
             [Film],
-            reopenedAt).IsSuccess.ShouldBeTrue();
+            reopenedAt) is Unit).ShouldBeTrue();
 
         ShouldBeTooFast(Report(session, Film, 95, Timestamp.From(reopenedAt.Value.AddSeconds(10))));
-        Report(session, Film, 95, Timestamp.From(reopenedAt.Value.AddSeconds(320))).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, Timestamp.From(reopenedAt.Value.AddSeconds(320))) is Unit).ShouldBeTrue();
     }
 
     /// <summary>
@@ -172,19 +172,19 @@ public class VideoPaceTests
     public void A_reopening_stamped_before_the_last_progress_does_not_move_the_clock_back()
     {
         var session = Started();
-        Report(session, Intro, 100, At(3600)).IsSuccess.ShouldBeTrue();
-        session.ReopenChapters(ExhaustionNotice.From(Guid.CreateVersion7()), [Intro], At(600)).IsSuccess.ShouldBeTrue();
+        (Report(session, Intro, 100, At(3600)) is Unit).ShouldBeTrue();
+        (session.ReopenChapters(ExhaustionNotice.From(Guid.CreateVersion7()), [Intro], At(600)) is Unit).ShouldBeTrue();
 
         ShouldBeTooFast(Report(session, Film, 95, At(3610)));
-        Report(session, Film, 95, At(3600 + 320)).IsSuccess.ShouldBeTrue();
+        (Report(session, Film, 95, At(3600 + 320)) is Unit).ShouldBeTrue();
     }
 
     [Fact]
     public void Replaying_the_stored_events_keeps_the_clock()
     {
         var original = Started();
-        Report(original, Intro, 100, At(60)).IsSuccess.ShouldBeTrue();
-        Report(original, Film, 50, At(300)).IsSuccess.ShouldBeTrue();
+        (Report(original, Intro, 100, At(60)) is Unit).ShouldBeTrue();
+        (Report(original, Film, 50, At(300)) is Unit).ShouldBeTrue();
 
         var replayed = Replay(Pending(original));
 
@@ -192,7 +192,7 @@ public class VideoPaceTests
         foreach (var session in new[] { original, replayed })
         {
             ShouldBeTooFast(Report(session, Film, 95, At(400)));
-            Report(session, Film, 95, At(452)).IsSuccess.ShouldBeTrue();
+            (Report(session, Film, 95, At(452)) is Unit).ShouldBeTrue();
         }
     }
 
@@ -207,7 +207,7 @@ public class VideoPaceTests
         open.RecordProgress(
             ChapterId.From(Guid.CreateVersion7()),
             ProgressPercent.From(95),
-            Option<VideoDuration>.Some(FilmDuration),
+            FilmDuration,
             At(1))
             .Error.Value.ShouldBeOfType<ChapterNotInCourse>();
     }
@@ -230,18 +230,18 @@ public class VideoPaceTests
         Should.Throw<InvalidOperationException>(() => session.RecordProgress(
             Film,
             ProgressPercent.From(10),
-            Option<VideoDuration>.None,
+            null,
             At(420)));
-        session.RecordProgress(
+        (session.RecordProgress(
             Intro,
             ProgressPercent.From(10),
-            Option<VideoDuration>.None,
-            Start).IsSuccess.ShouldBeTrue();
+            null,
+            Start) is Unit).ShouldBeTrue();
     }
 
     private static void ShouldBeTooFast(Result<Unit, RecordProgressError> reported)
     {
-        reported.IsFailure.ShouldBeTrue("the report was accepted although the video cannot have been watched that fast");
+        (reported is RecordProgressError).ShouldBeTrue("the report was accepted although the video cannot have been watched that fast");
         reported.Error.Value.ShouldBeOfType<ProgressTooFast>().Code.ShouldBe("learning.progress-too-fast");
     }
 
@@ -254,7 +254,7 @@ public class VideoPaceTests
         session.RecordProgress(
             chapter,
             ProgressPercent.From(percent),
-            chapter == Film || chapter == Demo ? Option<VideoDuration>.Some(FilmDuration) : Option<VideoDuration>.None,
+            chapter == Film || chapter == Demo ? FilmDuration : null,
             now);
 
     private static Timestamp At(int seconds) => Timestamp.From(Start.Value.AddSeconds(seconds));

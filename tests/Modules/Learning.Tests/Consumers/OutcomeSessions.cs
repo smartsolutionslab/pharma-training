@@ -60,22 +60,22 @@ internal sealed class OutcomeSessions
         var id = await StartedAsync();
         await ChangeAsync(id, session =>
         {
-            session.RecordProgress(
+            (session.RecordProgress(
                 Intro,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.None,
-                Now()).IsSuccess.ShouldBeTrue();
-            session.RecordProgress(
+                null,
+                Now()) is Unit).ShouldBeTrue();
+            (session.RecordProgress(
                 Handbook,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.None,
-                Now()).IsSuccess.ShouldBeTrue();
+                null,
+                Now()) is Unit).ShouldBeTrue();
             // The film was watched to the end since the session started (ADR 0024).
-            session.RecordProgress(
+            (session.RecordProgress(
                 Film,
                 ProgressPercent.Complete,
-                Option<VideoDuration>.Some(FilmDuration),
-                Timestamp.From(Time.GetUtcNow().AddSeconds(FilmDuration.Value))).IsSuccess.ShouldBeTrue();
+                FilmDuration,
+                Timestamp.From(Time.GetUtcNow().AddSeconds(FilmDuration.Value))) is Unit).ShouldBeTrue();
         });
         (await LoadAsync(id)).Status.ShouldBe(SessionStatus.ContentCompleted);
         return id;

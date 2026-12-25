@@ -136,7 +136,7 @@ public class GetChapterMediaTests
             new GetChapterMedia(chapter, learner.Value),
             TestContext.Current.CancellationToken);
 
-        media.IsSuccess.ShouldBeTrue(media.IsFailure ? media.Error.Code : string.Empty);
+        (media is LearningMediaUrlDto).ShouldBeTrue(media.IsFailure ? media.Error.Code : string.Empty);
         media.Value.Kind.ShouldBe(LearningChapterKind.Pdf);
     }
 
@@ -284,7 +284,7 @@ public class GetChapterMediaTests
         var started = await handler.HandleAsync(
             new StartLearningSession(learner, CourseVersionId.From(version.Id)),
             TestContext.Current.CancellationToken);
-        started.IsSuccess.ShouldBeTrue();
+        (started is SmartSolutionsLab.PharmaTraining.Modules.Learning.Application.LearningSessionStart).ShouldBeTrue();
     }
 
     private void ShouldHaveSignedNothing()

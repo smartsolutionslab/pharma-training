@@ -58,9 +58,9 @@ public class StartLearningSessionTests
         session.RecordProgress(
             ChapterId.From(Film),
             ProgressPercent.From(95),
-            Option<VideoDuration>.Some(VideoDuration.From(CourseVersionCopies.VideoSeconds)),
+            VideoDuration.From(CourseVersionCopies.VideoSeconds),
             watched);
-        session.RecordProgress(ChapterId.From(Intro), ProgressPercent.From(99), Option<VideoDuration>.None, watched);
+        session.RecordProgress(ChapterId.From(Intro), ProgressPercent.From(99), null, watched);
         session.CompletedChapters.ShouldBe([ChapterId.From(Film)]);
         sessions.Streams[started.Value.Id].OfType<SessionStarted>().ShouldHaveSingleItem().StartedAt.ShouldBe(Timestamp.From(time.GetUtcNow()));
     }
@@ -259,7 +259,7 @@ public class StartLearningSessionTests
 
         var started = await StartAsync(moved);
 
-        started.IsSuccess.ShouldBeTrue();
+        (started is LearningSessionStart).ShouldBeTrue();
         started.Value.Created.ShouldBeTrue();
     }
 
@@ -372,7 +372,7 @@ public class StartLearningSessionTests
             new StartLearningSession(learner, CourseVersionId.From(Guid.CreateVersion7())),
             TestContext.Current.CancellationToken);
 
-        started.IsFailure.ShouldBeTrue();
+        (started is ApiError).ShouldBeTrue();
         sessions.Published.ShouldBeEmpty();
         sessions.Commits.ShouldBe(0);
         sessions.Steps.ShouldBeEmpty();
@@ -441,7 +441,7 @@ public class StartLearningSessionTests
 
     private static void ShouldBeRefusedAsNonMember(Result<LearningSessionStart, ApiError> started)
     {
-        started.IsSuccess.ShouldBeFalse("the handler let a person who is no active member start or resume a session");
+        (started is ApiError).ShouldBeTrue("the handler let a person who is no active member start or resume a session");
         started.Error.Code.ShouldBe("learning.membership-missing");
         started.Error.Status.ShouldBe(HttpStatusCode.Forbidden);
     }

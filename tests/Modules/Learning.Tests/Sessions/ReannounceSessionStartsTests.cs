@@ -71,7 +71,7 @@ public class ReannounceSessionStartsTests
         time.Advance(TimeSpan.FromMinutes(3));
         var commits = sessions.Commits;
 
-        (await PassAsync(Settings())).IsSuccess.ShouldBeTrue();
+        ((await PassAsync(Settings())) is Unit).ShouldBeTrue();
 
         sessions.Published.Count.ShouldBe(1, "a pass announced a start whose marker is committed");
         sessions.Commits.ShouldBe(commits);
@@ -88,7 +88,7 @@ public class ReannounceSessionStartsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
 
         // The in-memory unit of work leaves the metadata to the real one, so the payloads compare as the mapping builds them.
         sessions.Published.ShouldBe([older.ToIntegrationEvent(), newer.ToIntegrationEvent()]);
@@ -145,7 +145,7 @@ public class ReannounceSessionStartsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         sessions.Published.ShouldBe([readable.ToIntegrationEvent()]);
         announced.Committed.ShouldHaveSingleItem().StreamId.ShouldBe(readable.Session.Value);
         var skipped = logger.Collector.GetSnapshot()
@@ -182,7 +182,7 @@ public class ReannounceSessionStartsTests
     {
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.ShouldHaveSingleItem();
         sessions.Published.ShouldBeEmpty();
         announced.Added.ShouldBeEmpty();

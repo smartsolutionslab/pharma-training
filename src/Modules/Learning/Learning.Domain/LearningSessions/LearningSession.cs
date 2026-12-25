@@ -78,33 +78,33 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
     public Result<Unit, RecordProgressError> RecordProgress(
         ChapterId chapter,
         ProgressPercent reported,
-        Option<VideoDuration> duration,
+        VideoDuration? duration,
         Timestamp now)
     {
         Ensure.That(chapter).IsNotNull();
         Ensure.That(reported).IsNotNull();
         Ensure.That(now).IsNotNull();
 
-        if (Status == SessionStatus.Finished) return Failure(LearningSessionErrors.FinishedAlready(Id));
+        if (Status == SessionStatus.Finished) return LearningSessionErrors.FinishedAlready(Id);
 
         if (!chapters.TryGetValue(chapter, out var kind))
         {
-            return Failure(LearningSessionErrors.ChapterNotInCourse(Id, chapter));
+            return LearningSessionErrors.ChapterNotInCourse(Id, chapter);
         }
 
-        if (reported <= progress[chapter]) return Success(Unit.Value);
+        if (reported <= progress[chapter]) return Unit.Value;
 
         if (kind == ChapterKind.Video)
         {
             // Learning's copy refuses a video chapter without a duration, so its absence here is broken data.
-            if (!duration.HasValue)
+            if (duration is not { } durationValue)
             {
                 throw new InvalidOperationException($"Session {Id.Value} has no duration for its video chapter {chapter.Value}.");
             }
 
-            if (!VideoPace.Allows(progress[chapter], reported, duration.Value, lastRecordedAt, now))
+            if (!VideoPace.Allows(progress[chapter], reported, durationValue, lastRecordedAt, now))
             {
-                return Failure(LearningSessionErrors.ProgressTooFast(Id, chapter));
+                return LearningSessionErrors.ProgressTooFast(Id, chapter);
             }
         }
 
@@ -120,7 +120,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
             Raise(new ContentCompleted(Id, Learner, Course, CourseVersion, now));
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -142,17 +142,17 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
         if (Status == SessionStatus.Finished)
         {
             // A passed test outranks a late lock.
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         if (notices.Contains(notice))
         {
             // This lock was delivered before.
-            return Success(Unit.Value);
+            return Unit.Value;
         }
 
         var outside = failedChapters.FirstOrDefault(chapter => !chapters.ContainsKey(chapter));
-        if (outside is not null) return Failure(LearningSessionErrors.FailedChapterNotInCourse(Id, outside));
+        if (outside is not null) return LearningSessionErrors.FailedChapterNotInCourse(Id, outside);
 
         var toReopen = failedChapters.Where(completed.Contains).Distinct().ToList();
         if (toReopen.Count > 0)
@@ -162,7 +162,7 @@ public sealed class LearningSession : EventSourcedAggregate<LearningSessionId>
 
         // Noted even when nothing reopens, so a redelivery never reopens what the learner completed meanwhile.
         Raise(new ExhaustionNoted(Id, notice, now));
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>The test was passed (TestPassed). Idempotent.</summary>

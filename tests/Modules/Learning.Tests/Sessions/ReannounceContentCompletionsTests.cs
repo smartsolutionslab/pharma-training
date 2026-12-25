@@ -44,7 +44,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         // The in-memory unit of work leaves the metadata to the real one, so the payloads compare as the mapping builds them.
         unitOfWork.Published.ShouldBe([older.Completed.ToIntegrationEvent(), newer.Completed.ToIntegrationEvent()]);
         announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion, marker.AnnouncedAt))
@@ -72,7 +72,7 @@ public class ReannounceContentCompletionsTests
     {
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.ShouldHaveSingleItem();
         unitOfWork.Published.ShouldBeEmpty();
         announced.Added.ShouldBeEmpty();
@@ -124,7 +124,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unitOfWork.Published.ShouldBe([older.Completed.ToIntegrationEvent(), newer.Completed.ToIntegrationEvent()]);
         announced.Added.Select(marker => (marker.StreamId, marker.StreamVersion))
             .ShouldBe([(older.Completed.Session.Value, 9L), (newer.Completed.Session.Value, 4L)]);
@@ -154,7 +154,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings());
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(3);
         var warnings = logger.Collector.GetSnapshot().Where(record => record.Level >= LogLevel.Warning).ToList();
         warnings.Count.ShouldBe(2);
@@ -186,7 +186,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings(batchSize: "3"));
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unitOfWork.Published.ShouldBe([readable.Completed.ToIntegrationEvent()]);
         announced.Added.ShouldHaveSingleItem().StreamVersion.ShouldBe(7);
         unitOfWork.Commits.ShouldBe(1);
@@ -223,7 +223,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings(batchSize: "1"));
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.Count.ShouldBe(AnnouncementSweepSettings.MostPagesPerPass);
         unitOfWork.Published.ShouldBeEmpty();
         unitOfWork.Commits.ShouldBe(0);
@@ -243,7 +243,7 @@ public class ReannounceContentCompletionsTests
 
         var passed = await PassAsync(Settings(batchSize: AnnouncementSweepSettings.MostBatchSize.ToString(CultureInfo.InvariantCulture)));
 
-        passed.IsSuccess.ShouldBeTrue();
+        (passed is Unit).ShouldBeTrue();
         unannounced.Asked.Sum(question => question.Limit).ShouldBe(AnnouncementSweepSettings.MostEventsPerPass);
         var skipped = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ShouldHaveSingleItem();
         skipped.GetStructuredStateValue("Count").ShouldBe(AnnouncementSweepSettings.MostEventsPerPass.ToString(CultureInfo.InvariantCulture));

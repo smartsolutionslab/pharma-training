@@ -31,14 +31,14 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
 
     public void Add(CourseVersionCopy version) => added.Add(version);
 
-    public Task<Option<CourseVersionCopy>> FindAsync(
+    public Task<CourseVersionCopy?> FindAsync(
         CourseVersionId version,
         CancellationToken cancellationToken) =>
         Task.FromResult(Versions.FirstOrDefault(stored => stored.Id == version.Value) is { } found
-            ? Option<CourseVersionCopy>.Some(found)
-            : Option<CourseVersionCopy>.None);
+            ? (CourseVersionCopy?)found
+            : (CourseVersionCopy?)null);
 
-    public Task<Option<VideoDuration>> FindVideoDurationAsync(
+    public Task<VideoDuration?> FindVideoDurationAsync(
         CourseVersionId version,
         ChapterId chapter,
         CancellationToken cancellationToken) =>
@@ -46,8 +46,8 @@ internal sealed class InMemoryCourseVersionCopies : ICourseVersionCopies, ILearn
             .Where(stored => stored.Id == version.Value)
             .SelectMany(stored => stored.Chapters)
             .FirstOrDefault(stored => stored.ChapterId == chapter.Value && stored.Kind == ChapterKind.Video) is { VideoDurationSeconds: { } seconds }
-            ? Option<VideoDuration>.Some(VideoDuration.From(seconds))
-            : Option<VideoDuration>.None);
+            ? (VideoDuration?)VideoDuration.From(seconds)
+            : (VideoDuration?)null);
 
     public Task<bool> IsRetiredAsync(
         CourseVersionId version,

@@ -106,7 +106,7 @@ public class GetLearningSessionTests
             new GetLearningSession(started, learner.Value),
             TestContext.Current.CancellationToken);
 
-        session.IsSuccess.ShouldBeTrue();
+        (session is LearningSessionDto).ShouldBeTrue();
         session.Value.Id.ShouldBe(started);
     }
 

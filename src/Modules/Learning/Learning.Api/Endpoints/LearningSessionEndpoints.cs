@@ -52,7 +52,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
         var started = await dispatcher.SendAsync(
             new StartLearningSession(learner.Value, request.ToCourseVersionId()),
             cancellationToken);
-        if (started.IsFailure) return Refused(started.Error);
+        if (started is ApiError error) return Refused(error);
 
         return (await dispatcher.QueryAsync(
             new GetLearningSession(started.Value.Id, learner.Value.Value),
@@ -106,7 +106,7 @@ public sealed class LearningSessionEndpoints : IEndpoint
             request.ToChapterId(),
             request.ToProgressPercent());
         var reported = await dispatcher.SendAsync(report, cancellationToken);
-        if (reported.IsFailure) return Result<LearningSessionDto, ApiError>.Failure(reported.Error).ToHttpResult();
+        if (reported is ApiError error) return Result<LearningSessionDto, ApiError>.Failure(error).ToHttpResult();
 
         return (await dispatcher.QueryAsync(
             new GetLearningSession(id, learner.Value.Value),

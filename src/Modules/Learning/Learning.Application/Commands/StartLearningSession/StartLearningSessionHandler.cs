@@ -38,25 +38,25 @@ public sealed class StartLearningSessionHandler(
         Ensure.That(command).IsNotNull();
 
         var access = await LearnerAccess.RequireActiveMemberAsync(memberships, command.Learner, cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
         var copy = await versions.FindAsync(command.Version, cancellationToken);
-        if (!copy.HasValue) return Failure(LearningSessionFailures.CourseVersionNotFound(command.Version.Value));
+        if (copy is not { } copyValue) return LearningSessionFailures.CourseVersionNotFound(command.Version.Value);
 
         var runs = await sessions.ListAsync(command.Learner, command.Version, cancellationToken);
         var unfinished = runs
             .Where(run => run.Status != SessionStatus.Finished)
             .OrderByDescending(run => run.StartedAt)
             .FirstOrDefault();
-        if (unfinished is not null) return Success(new LearningSessionStart(unfinished.Id, Created: false));
+        if (unfinished is not null) return new LearningSessionStart(unfinished.Id, Created: false);
 
         if (await versions.IsRetiredAsync(command.Version, cancellationToken))
         {
-            return Failure(LearningSessionFailures.CourseVersionRetired(command.Version.Value));
+            return LearningSessionFailures.CourseVersionRetired(command.Version.Value);
         }
 
         var now = time.GetUtcNow();
-        var session = Start(command, copy.Value, SessionRun.From(runs.Count + 1), now);
+        var session = Start(command, copyValue, SessionRun.From(runs.Count + 1), now);
 
         // Saving clears the pending events, so the start is taken before, with the version Marten stores it at: the
         // session's version before the save plus its place among the pending events, counted from 1.
@@ -72,7 +72,7 @@ public sealed class StartLearningSessionHandler(
         await unitOfWork.PublishAsync(started.ToIntegrationEvent());
         announced.Add(new AnnouncedEvent { StreamId = session.Id.Value, StreamVersion = streamVersion, AnnouncedAt = now });
         await unitOfWork.CommitAsync(cancellationToken);
-        return Success(new LearningSessionStart(session.Id.Value, Created: true));
+        return new LearningSessionStart(session.Id.Value, Created: true);
     }
 
     private static LearningSession Start(

@@ -24,7 +24,7 @@ public sealed class GetLearningSessionHandler(
         Ensure.That(query).IsNotNull();
 
         var found = query.Id == Guid.Empty
-            ? Option<LearningSessionView>.None
+            ? (LearningSessionView?)null
             : await sessions.FindAsync(LearningSessionId.From(query.Id), cancellationToken);
         if (!found.HasValue || found.Value.LearnerId != query.Learner)
         {
@@ -33,13 +33,13 @@ public sealed class GetLearningSessionHandler(
 
         var session = found.Value;
         var version = await versions.FindAsync(CourseVersionId.From(session.CourseVersionId), cancellationToken);
-        if (!version.HasValue)
+        if (version is not { } versionValue)
         {
             // A session starts only on a version Learning holds, and a copy is never removed: this is a broken store.
             throw new InvalidOperationException($"Session {session.Id} is on course version {session.CourseVersionId}, which Learning does not hold.");
         }
 
-        return Success(session.ToDto(version.Value));
+        return session.ToDto(versionValue);
     }
 
     /// <summary>Not found for an active member, as before; anyone else is told that they are no active member.</summary>
@@ -51,8 +51,8 @@ public sealed class GetLearningSessionHandler(
             memberships,
             PersonId.From(query.Learner),
             cancellationToken);
-        if (access.IsFailure) return Failure(access.Error);
+        if (access is ApiError error) return error;
 
-        return Failure(LearningSessionFailures.SessionNotFound(query.Id));
+        return LearningSessionFailures.SessionNotFound(query.Id);
     }
 }

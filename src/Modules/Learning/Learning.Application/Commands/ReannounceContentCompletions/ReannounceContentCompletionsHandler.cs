@@ -52,9 +52,9 @@ public sealed partial class ReannounceContentCompletionsHandler(
             await foreach (var stored in pages)
             {
                 var announcement = await AnnouncementOfAsync(stored, unreadable, cancellationToken);
-                if (!announcement.HasValue) continue;
+                if (announcement is not { } announcementValue) continue;
 
-                await unitOfWork.PublishAsync(announcement.Value);
+                await unitOfWork.PublishAsync(announcementValue);
                 announced.Add(new AnnouncedEvent { StreamId = stored.StreamId, StreamVersion = stored.StreamVersion, AnnouncedAt = now });
                 LogReannounced(logger, EventType, stored.StreamId, stored.StreamVersion, stored.StoredAt);
                 await unitOfWork.CommitAsync(cancellationToken);
@@ -68,7 +68,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
             unreadable.LogSummary(logger);
         }
 
-        return Success(Unit.Value);
+        return Unit.Value;
     }
 
     /// <summary>
@@ -76,7 +76,7 @@ public sealed partial class ReannounceContentCompletionsHandler(
     /// Warning and skipped, and the pass reads on past it. It keeps no marker, so every pass tries it again until the
     /// lookback. A database failure is no unreadable data: it ends the pass.
     /// </summary>
-    private async Task<Option<ContentCompletedV1>> AnnouncementOfAsync(
+    private async Task<ContentCompletedV1?> AnnouncementOfAsync(
         UnannouncedEvent stored,
         UnreadableEvents unreadable,
         CancellationToken cancellationToken)
@@ -84,13 +84,13 @@ public sealed partial class ReannounceContentCompletionsHandler(
         try
         {
             var completed = await unannounced.LoadAsync(stored, cancellationToken);
-            return Option<ContentCompletedV1>.Some(completed.ToIntegrationEvent());
+            return completed.ToIntegrationEvent();
         }
         catch (Exception exception) when (exception is not (OperationCanceledException or DbException))
         {
             // Noted by its type alone: a message about the stored data may quote it, and it is about a learner.
             unreadable.Add(stored, exception);
-            return Option<ContentCompletedV1>.None;
+            return null;
         }
     }
 
