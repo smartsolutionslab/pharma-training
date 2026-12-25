@@ -1,6 +1,6 @@
 # 0016: Lost appends to a stream answer 409 through the use case
 
-**Status:** Accepted (#40); amended for #277: a sweep announces a stored completion or pass whose announcement never left; amended for #307 (owner decision of 2026-11-24, option A): Assessment's failures and locks are swept the same way; amended for #679 (owner decision of 2026-12-09, option A): Learning's session starts are swept the same way, and (owner decision of 2026-12-10) a start whose copy Compliance holds changes nothing there; amended for #676 (fabric 0.12.0): events, integration events and markers commit in one transaction, at the end.
+**Status:** Accepted (#40); amended for #277: a sweep announces a stored completion or pass whose announcement never left; amended for #307 (owner decision of 2026-11-24, option A): Assessment's failures and locks are swept the same way; amended for #679 (owner decision of 2026-12-09, option A): Learning's session starts are swept the same way, and (owner decision of 2026-12-10) a start whose copy Compliance holds changes nothing there; amended for #676 (fabric 0.12.0): events, integration events and markers commit in one transaction, at the end; amended for #709: Assessment's failures are no longer swept.
 
 ## Context
 
@@ -80,3 +80,22 @@ fabric 0.12.0's `MartenAggregateStore.SaveAsync` only stages an aggregate's even
 - **An announcement commits with what it announces.** fabric 0.12.0's `CommitAsync` stored a published event in the event store's transaction and the DbContext's rows in a later one, so a failed second commit left Learning's erasure announced as complete without the person's tombstone. `MartenUnitOfWork` here commits an announcement without staged events in the DbContext's own transaction, with its rows, through Wolverine's EF Core outbox, as the modules without an event store do. A commit that would mix staged events, rows and an announcement throws before anything is stored; events and rows without an announcement keep the order of [ADR 0012](0012-examination-ids-are-derived-from-the-learning-session.md), the events first.
 - **The sweeps stay** for the events a revision before this one stored without announcing them. Removing them is a change of its own.
 - A deadlock that no use case answers is the host's `409 concurrency-conflict`, no longer a `500`.
+
+## Amendment (#709): failures are no longer swept
+
+Since #676 a submit stores its events, their announcements and their markers in one transaction, so no submit leaves a
+failure unannounced any more, and nothing consumes `TestFailedV1`. Where this ADR describes the sweep of failures above,
+this holds:
+
+- **`ReannounceTestFailures` is gone**, with its adapter and `SweptEvents.MarkOnly`, the case only its passed
+  `AttemptSubmitted` used. A failure an earlier release stored without announcing it is never announced; no module hears
+  of it either way. The sweeps of passes and of locks stay: Learning, Certification or Compliance act on what they
+  announce.
+- **`TestFailedV1` stays**, published by the submit as before, with its topic; and so does the stored event
+  `AttemptSubmitted`, which an examination is rebuilt from.
+- **The submit still marks its `AttemptSubmitted`.** A replica of an earlier release that runs beside this one during a
+  rolling deploy, or alone after a rollback (ADR 0062), still sweeps failures, and would announce each one without a
+  marker a second time.
+- **The index goes with it.** `ix_mt_events_attempt_submitted_timestamp` belongs to no swept type any more, so the
+  MigrationRunner no longer builds it, and drops it where an earlier release built it. An earlier release needs it for
+  speed only, and its own MigrationRunner builds it again on a rollback.

@@ -17,7 +17,7 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Application.Comman
 /// Warning for all it skipped, naming how many, the first and the last, and the first failure's type (#360). Of two
 /// writers that announce the same event (a replica's sweep, the late submit), the marker's primary key lets one commit
 /// through; the other throws, and the hosted service logs it. The pass has no failure of its own: anything else throws.
-/// The pass itself is <see cref="AnnouncementSweepPass"/>, which the sweeps of failures and locks run too (#307).
+/// The pass itself is <see cref="AnnouncementSweepPass"/>, which the sweep of locks runs too (#307).
 /// </summary>
 public sealed class ReannounceTestPassesHandler(
     IUnannouncedTestPasses unannounced,

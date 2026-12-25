@@ -14,7 +14,7 @@ using static SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts.
 namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 
 /// <summary>
-/// Loading a stored failure or lock for Assessment's sweeps (#307): the examination's stream is read up to the event's
+/// Loading a stored lock for Assessment's sweep (#307): the examination's stream is read up to the event's
 /// version and replayed, so the event comes with its examination as the stream held it then. A database failure Marten
 /// wraps once its command runs arrives as the DbException it wraps (#337), so the pass ends on the outage instead of
 /// skipping the event as unreadable; a stream that no longer holds the event at its version is unreadable.
@@ -22,21 +22,25 @@ namespace SmartSolutionsLab.PharmaTraining.Modules.Assessment.Tests.Attempts;
 public class UnannouncedExaminationEventsTests
 {
     [Fact]
-    public async Task A_stored_failure_is_loaded_with_its_examination_as_the_stream_held_it_then()
+    public async Task A_stored_lock_is_loaded_with_its_examination_as_the_stream_held_it_then()
     {
         var fixture = new AttemptFixture();
         await fixture.OpenAsync();
-        await fixture.AttemptThroughTheDomainAsync([D], [B, C]);
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            await fixture.AttemptThroughTheDomainAsync([D], [B, C]);
+        }
+
         var history = fixture.Stream().ToList();
-        var version = history.FindIndex(stored => stored is AttemptSubmitted) + 1;
+        var version = history.FindIndex(stored => stored is ExaminationExhausted) + 1;
         var found = new UnannouncedEvent(Guid.CreateVersion7(), fixture.Examination.Value, version, Now, 42);
-        var finder = new UnannouncedTestFailures(StoreHolding(found, [.. history.Take(version)]));
+        var finder = new UnannouncedExhaustions(StoreHolding(found, [.. history.Take(version)]));
 
         var loaded = await finder.LoadAsync(found, TestContext.Current.CancellationToken);
 
         loaded.Event.ShouldBeSameAs(history[version - 1]);
         loaded.Examination.Id.ShouldBe(fixture.Examination);
-        loaded.Examination.Attempts.ShouldHaveSingleItem().Number.ShouldBe(AttemptNumber.First);
+        loaded.Examination.Attempts.Count.ShouldBe(3);
         ((IEventSourced)loaded.Examination).Version.ShouldBe(version);
     }
 
@@ -63,22 +67,6 @@ public class UnannouncedExaminationEventsTests
             new NpgsqlCommand("select data from mt_events"),
             dropped);
         var finder = new UnannouncedExhaustions(StoreThatFailsWith(martenCommandException));
-
-        var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
-            Found(),
-            TestContext.Current.CancellationToken));
-
-        thrown.ShouldBeSameAs(dropped);
-    }
-
-    [Fact]
-    public async Task A_database_failure_Marten_wraps_while_a_failure_is_loaded_arrives_as_the_DbException_it_wraps()
-    {
-        var dropped = new NpgsqlException("Exception while reading from stream", new EndOfStreamException());
-        var martenCommandException = new MartenCommandException(
-            new NpgsqlCommand("select data from mt_events"),
-            dropped);
-        var finder = new UnannouncedTestFailures(StoreThatFailsWith(martenCommandException));
 
         var thrown = await Should.ThrowAsync<DbException>(() => finder.LoadAsync(
             Found(),
